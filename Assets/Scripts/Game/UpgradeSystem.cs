@@ -35,6 +35,7 @@ public class UpgradeSystem : MonoBehaviour
 
     void OnLeveledUp()
     {
+        if (DebugOptions.NoLevelUps) return;
         pending++;
         if (!showing) ShowNext();
     }

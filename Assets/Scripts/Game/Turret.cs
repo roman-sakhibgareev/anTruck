@@ -1,8 +1,9 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Auto turret: picks the nearest bug in range, turns toward it (360° yaw + limited pitch)
-// and fires pooled projectiles once roughly aimed. Stats come from TruckStats.
+// Auto turret: picks the nearest bug in range (or, with no bugs around, the nearest hive /
+// construction site), turns toward it (360° yaw + limited pitch) and fires pooled
+// projectiles once roughly aimed. Stats come from TruckStats.
 public class Turret : MonoBehaviour
 {
     public TruckStats stats;
@@ -34,6 +35,7 @@ public class Turret : MonoBehaviour
     readonly Stack<Transform> projectilePool = new Stack<Transform>();
 
     BugManager.Bug target;
+    BugGroup structureTarget;
     float retargetTimer;
     float cooldown;
     float recoil;
@@ -52,22 +54,30 @@ public class Turret : MonoBehaviour
         if (dt <= 0f) return;
 
         var bugs = BugManager.Instance;
+        var hives = HiveSystem.Instance != null && HiveSystem.Instance.Active ? HiveSystem.Instance : null;
         float range = stats.Range;
+        Vector3 from = yawPivot.position;
 
-        if (target != null && (!target.alive || FlatDistance(target.position, yawPivot.position) > range))
+        if (target != null && (DebugOptions.TurretIgnoresBugs || !target.alive || FlatDistance(target.position, from) > range))
             target = null;
+        if (structureTarget != null && (hives == null || DebugOptions.TurretIgnoresHives || !hives.InRange(structureTarget, from, range)))
+            structureTarget = null;
 
+        // Bugs always take priority: while shooting a structure keep looking for bugs.
         retargetTimer -= dt;
         if (target == null && retargetTimer <= 0f)
         {
-            target = bugs.FindNearest(yawPivot.position, range);
             retargetTimer = retargetInterval;
+            target = DebugOptions.TurretIgnoresBugs ? null : bugs.FindNearest(from, range);
+            if (target != null) structureTarget = null;
+            else if (structureTarget == null && hives != null && !DebugOptions.TurretIgnoresHives)
+                structureTarget = hives.FindNearestStructure(from, range);
         }
 
         cooldown = Mathf.Max(0f, cooldown - dt);
-        if (target != null)
+        if (target != null || structureTarget != null)
         {
-            Vector3 aimPoint = target.position;
+            Vector3 aimPoint = target != null ? target.position : structureTarget.AimPoint;
             Aim(aimPoint, dt);
             // Only the horizontal aim gates firing: the projectile flies straight at the target
             // anyway, and bugs hugging the truck can be below the barrel's pitch limit.
@@ -84,7 +94,7 @@ public class Turret : MonoBehaviour
         recoil = Mathf.MoveTowards(recoil, 0f, dt * 6f);
         barrel.localPosition = barrelRestPos - Vector3.forward * (recoil * recoilDistance);
 
-        UpdateShots(dt, bugs);
+        UpdateShots(dt, bugs, hives);
     }
 
     void Aim(Vector3 point, float dt)
@@ -116,7 +126,7 @@ public class Turret : MonoBehaviour
         recoil = 1f;
     }
 
-    void UpdateShots(float dt, BugManager bugs)
+    void UpdateShots(float dt, BugManager bugs, HiveSystem hives)
     {
         for (int i = shots.Count - 1; i >= 0; i--)
         {
@@ -126,9 +136,11 @@ public class Turret : MonoBehaviour
             s.life -= dt;
 
             BugManager.Bug hit = bugs.SweepTest(from, to, projectileRadius);
+            BugGroup hitStructure = hit == null && hives != null ? hives.SweepStructures(from, to, projectileRadius) : null;
             if (hit != null) bugs.Damage(hit, s.damage);
+            else if (hitStructure != null) hives.DamageStructure(hitStructure, s.damage);
 
-            if (hit != null || s.life <= 0f || to.y < bugs.GroundHeight(to))
+            if (hit != null || hitStructure != null || s.life <= 0f || to.y < bugs.GroundHeight(to))
             {
                 s.transform.gameObject.SetActive(false);
                 projectilePool.Push(s.transform);

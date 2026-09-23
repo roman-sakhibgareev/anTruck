@@ -8,7 +8,7 @@ using UnityEngine;
 public static class PrototypeSceneBuilder
 {
     const string Root = "Assets/Prototype";
-    const float MapSize = 600f;
+    const float MapSize = 1600f;
     const float MapHeight = 30f;
     const float BaseLevel = 13f;      // terrain height (m) that ends up at world y = 0
     const float BaseInner = 34f;      // inner size of the square base
@@ -48,6 +48,14 @@ public static class PrototypeSceneBuilder
         var projectileMat = Mat("Projectile", new Color(1f, 0.85f, 0.3f), new Color(1f, 0.6f, 0.1f) * 1.5f);
         var rangeMat = Mat("RangeRing", new Color(1f, 0.9f, 0.4f), null, "Universal Render Pipeline/Unlit");
 
+        var hiveSettings = LoadOrCreateHiveSettings();
+        var hiveMats = new Material[hiveSettings.levels.Length];
+        for (int i = 0; i < hiveMats.Length; i++) hiveMats[i] = Mat($"HiveLevel{i + 1}", hiveSettings.levels[i].color);
+        var siteMat = Mat("ConstructionSite", new Color(0.9f, 0.75f, 0.2f, 0.35f), null, "Universal Render Pipeline/Lit", true);
+        var siteProgressMat = Mat("ConstructionProgress", new Color(0.55f, 0.3f, 0.6f, 0.8f), null, "Universal Render Pipeline/Lit", true);
+        var barBgMat = Mat("HealthBarBg", new Color(0.05f, 0.05f, 0.05f), null, "Universal Render Pipeline/Unlit");
+        var barFillMat = Mat("HealthBarFill", new Color(0.9f, 0.15f, 0.15f), null, "Universal Render Pipeline/Unlit");
+
         var terrain = BuildTerrain();
         BuildBase(wallMat, padMat);
         BuildMapBounds(boundsMat);
@@ -65,7 +73,13 @@ public static class PrototypeSceneBuilder
         var game = systems.AddComponent<GameManager>();
         var ui = systems.AddComponent<GameUI>();
         var upgrades = systems.AddComponent<UpgradeSystem>();
+        var hives = systems.AddComponent<HiveSystem>();
+        var minimap = systems.AddComponent<MinimapUI>();
+        var overlay = systems.AddComponent<DebugOverlay>();
+        var debugOptions = systems.AddComponent<DebugOptions>();
+        debugOptions.truckBody = car.GetComponent<Rigidbody>();
 
+        bugs.settings = hiveSettings;
         bugs.player = car.transform;
         bugs.playerBody = car.GetComponent<BoxCollider>();
         bugs.playerHealth = health;
@@ -78,7 +92,29 @@ public static class PrototypeSceneBuilder
         game.truckHealth = health;
         game.experience = experience;
         game.bugs = bugs;
+        game.hives = hives;
         game.ui = ui;
+
+        hives.settings = hiveSettings;
+        hives.bugs = bugs;
+        hives.player = car.transform;
+        hives.terrain = terrain;
+        hives.hiveMaterials = hiveMats;
+        hives.siteMaterial = siteMat;
+        hives.siteProgressMaterial = siteProgressMat;
+        hives.healthBarBackground = barBgMat;
+        hives.healthBarFill = barFillMat;
+
+        minimap.player = car.transform;
+        minimap.terrain = terrain;
+        minimap.hives = hives;
+        minimap.settings = hiveSettings;
+
+        overlay.game = game;
+        overlay.bugs = bugs;
+        overlay.hives = hives;
+        overlay.settings = hiveSettings;
+        overlay.options = debugOptions;
 
         ui.game = game;
         ui.health = health;
@@ -105,7 +141,7 @@ public static class PrototypeSceneBuilder
         var cam = Camera.main;
         if (cam != null)
         {
-            cam.farClipPlane = 1000f;
+            cam.farClipPlane = 1500f;
             var follow = cam.GetComponent<CameraFollow>();
             if (follow != null)
             {
@@ -125,11 +161,22 @@ public static class PrototypeSceneBuilder
         Debug.Log("Truck prototype scene built.");
     }
 
+    // Kept between rebuilds so tuning done in the inspector survives.
+    static HiveSettings LoadOrCreateHiveSettings()
+    {
+        string path = Root + "/HiveSettings.asset";
+        var settings = AssetDatabase.LoadAssetAtPath<HiveSettings>(path);
+        if (settings != null) return settings;
+        settings = ScriptableObject.CreateInstance<HiveSettings>();
+        AssetDatabase.CreateAsset(settings, path);
+        return settings;
+    }
+
     // ---------- Terrain ----------
 
     static Terrain BuildTerrain()
     {
-        const int res = 513;
+        const int res = 1025;
         string dataPath = Root + "/Terrain/MapTerrain.asset";
         AssetDatabase.DeleteAsset(dataPath);
 
@@ -159,7 +206,7 @@ public static class PrototypeSceneBuilder
         data.terrainLayers = new[] { grass, dirt };
 
         // Dirt on slopes and in lowlands, grass elsewhere.
-        const int alphaRes = 256;
+        const int alphaRes = 512;
         data.alphamapResolution = alphaRes;
         var alphas = new float[alphaRes, alphaRes, 2];
         for (int z = 0; z < alphaRes; z++)
@@ -308,7 +355,7 @@ public static class PrototypeSceneBuilder
         return go;
     }
 
-    static Material Mat(string name, Color color, Color? emission = null, string shader = "Universal Render Pipeline/Lit")
+    static Material Mat(string name, Color color, Color? emission = null, string shader = "Universal Render Pipeline/Lit", bool transparent = false)
     {
         string path = $"{Root}/Materials/{name}.mat";
         var mat = AssetDatabase.LoadAssetAtPath<Material>(path);
@@ -330,6 +377,17 @@ public static class PrototypeSceneBuilder
         {
             mat.DisableKeyword("_EMISSION");
             mat.SetColor("_EmissionColor", Color.black);
+        }
+        if (transparent)
+        {
+            mat.SetFloat("_Surface", 1f);
+            mat.SetFloat("_Blend", 0f);
+            mat.SetOverrideTag("RenderType", "Transparent");
+            mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            mat.SetFloat("_ZWrite", 0f);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
         }
         EditorUtility.SetDirty(mat);
         return mat;

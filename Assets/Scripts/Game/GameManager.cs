@@ -10,17 +10,23 @@ public class GameManager : MonoBehaviour
     public TruckHealth truckHealth;
     public Experience experience;
     public BugManager bugs;
+    public HiveSystem hives;
     public GameUI ui;
 
     [Tooltip("Truck must be slower than this (m/s) to be put back on its wheels with F.")]
     public float maxFlipSpeed = 3f;
 
+    [Tooltip("Game speeds cycled with F2 (for testing hive growth and expansion).")]
+    public float[] timeSpeeds = { 1f, 5f, 10f };
+
     public int Kills { get; private set; }
     public bool IsGameOver { get; private set; }
-    public bool IsPaused => Time.timeScale == 0f;
+    public bool IsPaused { get; private set; }
+    public float TimeSpeed => timeSpeeds[speedIndex];
     public float SurvivalTime => Time.timeSinceLevelLoad;
 
     Rigidbody truckBody;
+    int speedIndex;
 
     void Awake()
     {
@@ -33,12 +39,14 @@ public class GameManager : MonoBehaviour
     {
         bugs.BugKilled += OnBugKilled;
         truckHealth.Died += OnTruckDied;
+        if (hives != null) hives.StructureDestroyed += OnStructureDestroyed;
     }
 
     void OnDisable()
     {
         bugs.BugKilled -= OnBugKilled;
         truckHealth.Died -= OnTruckDied;
+        if (hives != null) hives.StructureDestroyed -= OnStructureDestroyed;
     }
 
     void Update()
@@ -51,7 +59,13 @@ public class GameManager : MonoBehaviour
             if (kb.rKey.wasPressedThisFrame) Restart();
             return;
         }
-        if (!IsPaused && kb.fKey.wasPressedThisFrame) FlipTruck();
+        if (IsPaused) return;
+        if (kb.fKey.wasPressedThisFrame) FlipTruck();
+        if (kb.f2Key.wasPressedThisFrame)
+        {
+            speedIndex = (speedIndex + 1) % timeSpeeds.Length;
+            Time.timeScale = TimeSpeed;
+        }
     }
 
     void OnBugKilled(BugManager.Bug bug)
@@ -60,9 +74,15 @@ public class GameManager : MonoBehaviour
         experience.Add(bugs.xpPerBug);
     }
 
+    void OnStructureDestroyed(BugGroup structure, int xp)
+    {
+        experience.Add(xp);
+    }
+
     void OnTruckDied()
     {
         IsGameOver = true;
+        IsPaused = true;
         Time.timeScale = 0f;
         ui.HideLevelUp();
         ui.ShowGameOver(SurvivalTime, Kills, experience.Level);
@@ -71,7 +91,8 @@ public class GameManager : MonoBehaviour
     public void SetPaused(bool paused)
     {
         if (IsGameOver) return;
-        Time.timeScale = paused ? 0f : 1f;
+        IsPaused = paused;
+        Time.timeScale = paused ? 0f : TimeSpeed;
     }
 
     public void Restart()

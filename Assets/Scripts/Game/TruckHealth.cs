@@ -33,7 +33,7 @@ public class TruckHealth : MonoBehaviour
 
     public void TakeDamage(float amount)
     {
-        if (IsDead) return;
+        if (IsDead || DebugOptions.Invulnerable) return;
         Current -= amount;
         if (Current <= 0f)
         {

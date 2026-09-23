@@ -1,0 +1,188 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+// F1: hive/bug statistics plus clickable DebugOptions switches. The current game speed
+// (F2 in GameManager) is always shown when it differs from x1.
+public class DebugOverlay : MonoBehaviour
+{
+    public GameManager game;
+    public BugManager bugs;
+    public HiveSystem hives;
+    public HiveSettings settings;
+    public DebugOptions options;
+
+    GameObject panel;
+    Text text;
+    Text speedText;
+    bool visible;
+    float fps;
+    readonly StringBuilder sb = new StringBuilder();
+    readonly List<(Text label, Func<string> caption)> buttons = new List<(Text, Func<string>)>();
+    Font font;
+
+    void Awake()
+    {
+        var canvasGo = new GameObject("DebugCanvas", typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+        canvasGo.transform.SetParent(transform, false);
+        var canvas = canvasGo.GetComponent<Canvas>();
+        canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        canvas.sortingOrder = 2;
+        var scaler = canvasGo.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 0.5f;
+
+        font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        panel = new GameObject("DebugPanel", typeof(RectTransform));
+        panel.transform.SetParent(canvasGo.transform, false);
+        var panelRt = (RectTransform)panel.transform;
+        panelRt.anchorMin = Vector2.zero;
+        panelRt.anchorMax = Vector2.one;
+        panelRt.offsetMin = panelRt.offsetMax = Vector2.zero;
+        text = NewText(panel.transform, font, 20, TextAnchor.UpperLeft, new Vector2(20f, -390f), new Vector2(560f, -110f));
+        BuildButtons();
+        speedText = NewText(canvasGo.transform, font, 30, TextAnchor.UpperCenter, Vector2.zero, Vector2.zero, true);
+        speedText.color = new Color(1f, 0.85f, 0.3f);
+        var speedRt = speedText.rectTransform;
+        speedRt.anchorMin = speedRt.anchorMax = new Vector2(0.5f, 1f);
+        speedRt.offsetMin = new Vector2(-200f, -160f);
+        speedRt.offsetMax = new Vector2(200f, -115f);
+        panel.SetActive(false);
+    }
+
+    void BuildButtons()
+    {
+        if (options == null) return;
+        AddToggle(() => options.noLevelUps, v => options.noLevelUps = v, "Без повышения уровня");
+        AddToggle(() => options.bugsIgnorePlayer, v => options.bugsIgnorePlayer = v, "Жуки игнорируют грузовик");
+        AddToggle(() => options.turretIgnoresBugs, v => options.turretIgnoresBugs = v, "Пушка не бьёт жуков");
+        AddToggle(() => options.turretIgnoresHives, v => options.turretIgnoresHives = v, "Пушка не бьёт ульи");
+        AddToggle(() => options.freezeTruck, v => options.freezeTruck = v, "Заморозить грузовик");
+        AddToggle(() => options.invulnerable, v => options.invulnerable = v, "Бессмертие");
+        AddButton(() => "→ к ближайшему улью", options.TeleportToNearestHive);
+        AddButton(() => "→ на базу", options.TeleportToBase);
+        AddButton(() => "+ 6 ульев ур.3 вокруг", () => options.SpawnHivesAroundTruck());
+        AddButton(() => "Заполнить все ульи", options.FillHives);
+        AddButton(() => "Экспансия сейчас", options.ExpandNow);
+    }
+
+    void AddToggle(Func<bool> get, Action<bool> set, string title)
+    {
+        AddButton(() => (get() ? "[x] " : "[  ] ") + title, () => set(!get()));
+    }
+
+    void AddButton(Func<string> caption, Action onClick)
+    {
+        float top = -400f - buttons.Count * 38f;
+        var go = new GameObject("DebugButton", typeof(RectTransform), typeof(Image), typeof(Button));
+        go.transform.SetParent(panel.transform, false);
+        var rt = (RectTransform)go.transform;
+        rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
+        rt.offsetMin = new Vector2(20f, top - 34f);
+        rt.offsetMax = new Vector2(360f, top);
+        go.GetComponent<Image>().color = new Color(0.1f, 0.12f, 0.16f, 0.85f);
+        go.GetComponent<Button>().onClick.AddListener(() => onClick());
+        var label = NewText(go.transform, font, 18, TextAnchor.MiddleLeft, Vector2.zero, Vector2.zero);
+        var lrt = label.rectTransform;
+        lrt.anchorMin = Vector2.zero;
+        lrt.anchorMax = Vector2.one;
+        lrt.offsetMin = new Vector2(10f, 0f);
+        lrt.offsetMax = Vector2.zero;
+        buttons.Add((label, caption));
+    }
+
+    void Update()
+    {
+        var kb = Keyboard.current;
+        if (kb != null && kb.f1Key.wasPressedThisFrame)
+        {
+            visible = !visible;
+            panel.SetActive(visible);
+        }
+
+        float dt = Time.unscaledDeltaTime;
+        if (dt > 0f) fps = Mathf.Lerp(fps, 1f / dt, 0.05f);
+
+        float speed = game.TimeSpeed;
+        speedText.text = speed != 1f ? $"СКОРОСТЬ x{speed:0}" : "";
+
+        if (!visible) return;
+        text.text = BuildReport();
+        foreach (var (label, caption) in buttons) label.text = caption();
+    }
+
+    string BuildReport()
+    {
+        sb.Clear();
+        sb.Append("<b>ОТЛАДКА (F1)</b>   F2 — скорость времени\n");
+        sb.Append($"FPS: {fps:0}   режим: {settings.spawnMode}\n");
+        sb.Append($"Жуков на сцене: {bugs.AliveCount} / {settings.maxMaterializedBugs}   (одичавших {bugs.FeralCount})\n");
+
+        if (hives != null && hives.Active)
+        {
+            int l1 = 0, l2 = 0, l3 = 0;
+            foreach (var h in hives.Hives)
+            {
+                if (h.level == 1) l1++;
+                else if (h.level == 2) l2++;
+                else l3++;
+            }
+            int traveling = 0, building = 0;
+            foreach (var s in hives.Squads)
+            {
+                if (s.building) building++;
+                else traveling++;
+            }
+            sb.Append($"Ульев: {hives.Hives.Count} / {settings.maxHives}   (ур.1: {l1}, ур.2: {l2}, ур.3: {l3})\n");
+            sb.Append($"Всего жуков (численность): {hives.TotalPopulation}\n");
+            sb.Append($"Отрядов в пути: {traveling}   строек: {building}   стай: {hives.Packs.Count}\n");
+            sb.Append($"Построено ульев: {hives.HivesBuilt}   уничтожено: {hives.HivesDestroyed}   экспансий сорвано: {hives.ExpansionsCancelled}\n");
+
+            Hive nearest = null;
+            float best = float.MaxValue;
+            Vector3 p = bugs.player.position;
+            foreach (var h in hives.Hives)
+            {
+                float d = Vector3.Distance(p, h.position);
+                if (d < best)
+                {
+                    best = d;
+                    nearest = h;
+                }
+            }
+            if (nearest != null)
+            {
+                sb.Append($"\nБлижайший улей: {best:0} м, ур.{nearest.level}, HP {nearest.health:0}/{nearest.maxHealth:0}\n");
+                sb.Append($"  численность {nearest.population}, на сцене {nearest.Materialized}, агр: {(nearest.aggro ? "да" : "нет")}\n");
+                sb.Append($"  до экспансии {Mathf.Max(0f, nearest.expansionTimer):0} с, до уровня {Mathf.Max(0f, settings.levelUpInterval - nearest.levelTimer):0} с");
+            }
+        }
+        return sb.ToString();
+    }
+
+    static Text NewText(Transform parent, Font font, int size, TextAnchor anchor, Vector2 min, Vector2 max, bool bold = false)
+    {
+        var go = new GameObject("Text", typeof(RectTransform), typeof(Text), typeof(Outline));
+        go.transform.SetParent(parent, false);
+        var rt = (RectTransform)go.transform;
+        rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
+        rt.offsetMin = min;
+        rt.offsetMax = max;
+        var t = go.GetComponent<Text>();
+        t.font = font;
+        t.fontSize = size;
+        t.fontStyle = bold ? FontStyle.Bold : FontStyle.Normal;
+        t.alignment = anchor;
+        t.color = Color.white;
+        t.raycastTarget = false;
+        t.supportRichText = true;
+        t.horizontalOverflow = HorizontalWrapMode.Overflow;
+        t.verticalOverflow = VerticalWrapMode.Overflow;
+        go.GetComponent<Outline>().effectColor = new Color(0f, 0f, 0f, 0.9f);
+        return t;
+    }
+}

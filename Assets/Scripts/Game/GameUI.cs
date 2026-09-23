@@ -146,7 +146,7 @@ public class GameUI : MonoBehaviour
         Place(infoText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-440f, -300f), new Vector2(-20f, -60f));
 
         var help = CreateText("Help", root, 20, TextAnchor.LowerLeft);
-        help.text = "WASD — езда    Space — тормоз    F — поставить на колёса    ПКМ + мышь — камера    Колесо — зум";
+        help.text = "WASD — езда    Space — тормоз    F — поставить на колёса    ПКМ + мышь — камера    Колесо — зум    F1 — отладка    F2 — скорость времени";
         Place(help.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(20f, 16f), new Vector2(-20f, 60f));
 
         BuildLevelUpPanel(root);

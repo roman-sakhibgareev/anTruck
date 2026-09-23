@@ -1,0 +1,70 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fb8184095743d1b4dae00b74ac780d76, type: 3}
+  m_Name: HiveSettings
+  m_EditorClassIdentifier: Assembly-CSharp::HiveSettings
+  spawnMode: 1
+  seed: 12345
+  simTickInterval: 0.5
+  materializeRadius: 150
+  dematerializeHysteresis: 25
+  maxMaterializedBugs: 300
+  maxSpawnsPerFrame: 20
+  maxDespawnsPerFrame: 40
+  guardRadius: 25
+  aggroRadius: 40
+  leashRadius: 80
+  formationRadius: 5
+  levels:
+  - populationCap: 20
+    productionInterval: 6
+    health: 500
+    diameter: 12
+    color: {r: 0.55, g: 0.3, b: 0.65, a: 1}
+  - populationCap: 35
+    productionInterval: 4
+    health: 1000
+    diameter: 15
+    color: {r: 0.6, g: 0.15, b: 0.35, a: 1}
+  - populationCap: 50
+    productionInterval: 3
+    health: 2000
+    diameter: 18
+    color: {r: 0.3, g: 0.05, b: 0.12, a: 1}
+  levelUpInterval: 180
+  hiveKillXp: 20
+  maxHives: 40
+  baseCenter: {x: 0, y: 0, z: 0}
+  baseExclusionRadius: 300
+  initialHives: 6
+  initialHivePopulation: 10
+  initialHiveSpacing: 250
+  expansionMinPopulation: 15
+  expansionCooldown: 90
+  squadSize: 8
+  squadSpeed: 3
+  expansionMinDistance: 80
+  expansionMaxDistance: 200
+  hiveMinSpacing: 60
+  maxHiveSlope: 20
+  siteSearchAttempts: 15
+  buildTime: 20
+  siteHealth: 150
+  siteDiameter: 12
+  siteKillXp: 5
+  packMinHiveLevel: 2
+  packCooldown: {x: 60, y: 150}
+  packSizeMin: 5
+  packSizeMax: 10
+  packHiveReserve: 10
+  packSpeed: 3.5
+  packMaxTravel: 400
