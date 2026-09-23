@@ -1,0 +1,72 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// Turns level-ups into "pick 1 of 3" choices. Several level-ups gained at once are queued
+// and offered one after another while the game stays paused.
+public class UpgradeSystem : MonoBehaviour
+{
+    public struct Option
+    {
+        public UpgradeType type;
+        public string title;
+        public string description;
+    }
+
+    static readonly Option[] Catalog =
+    {
+        new Option { type = UpgradeType.Range, title = "Дальнобойность", description = "+50% к радиусу стрельбы" },
+        new Option { type = UpgradeType.Damage, title = "Калибр", description = "+50% к урону" },
+        new Option { type = UpgradeType.FireRate, title = "Скорострельность", description = "+50% к скорострельности" },
+        new Option { type = UpgradeType.Health, title = "Броня", description = "+50% к здоровью грузовика" },
+        new Option { type = UpgradeType.Speed, title = "Мотор", description = "+50% к скорости грузовика" },
+    };
+
+    public TruckStats stats;
+    public Experience experience;
+    public GameUI ui;
+    public int choicesCount = 3;
+
+    int pending;
+    bool showing;
+    readonly List<Option> choices = new List<Option>();
+
+    void OnEnable() => experience.LeveledUp += OnLeveledUp;
+    void OnDisable() => experience.LeveledUp -= OnLeveledUp;
+
+    void OnLeveledUp()
+    {
+        pending++;
+        if (!showing) ShowNext();
+    }
+
+    void ShowNext()
+    {
+        showing = true;
+        GameManager.Instance.SetPaused(true);
+
+        var pool = new List<Option>(Catalog);
+        choices.Clear();
+        for (int i = 0; i < choicesCount && pool.Count > 0; i++)
+        {
+            int index = Random.Range(0, pool.Count);
+            choices.Add(pool[index]);
+            pool.RemoveAt(index);
+        }
+        ui.ShowLevelUp(choices, Choose);
+    }
+
+    void Choose(UpgradeType type)
+    {
+        if (!showing || GameManager.Instance.IsGameOver) return;
+        stats.ApplyUpgrade(type);
+        pending--;
+        if (pending > 0)
+        {
+            ShowNext();
+            return;
+        }
+        showing = false;
+        ui.HideLevelUp();
+        GameManager.Instance.SetPaused(false);
+    }
+}
