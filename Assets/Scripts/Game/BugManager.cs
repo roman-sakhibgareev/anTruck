@@ -37,7 +37,7 @@ public class BugManager : MonoBehaviour
     [Header("References")]
     public HiveSettings settings;
     public Transform player;
-    public BoxCollider playerBody;
+    public TruckEntity playerBody;
     public TruckHealth playerHealth;
     public Terrain terrain;
     public Material bugMaterial;
@@ -265,13 +265,7 @@ public class BugManager : MonoBehaviour
     bool HandleTruckContact(Bug b, float dt, float truckSpeed)
     {
         Transform t = playerBody.transform;
-        Vector3 half = playerBody.size * 0.5f;
-        Vector3 local = t.InverseTransformPoint(b.position) - playerBody.center;
-        Vector3 clamped = new Vector3(
-            Mathf.Clamp(local.x, -half.x, half.x),
-            Mathf.Clamp(local.y, -half.y, half.y),
-            Mathf.Clamp(local.z, -half.z, half.z));
-        Vector3 closest = t.TransformPoint(clamped + playerBody.center);
+        Vector3 closest = playerBody.ClosestHullPoint(b.position);
         Vector3 delta = b.position - closest;
         delta.y = 0f;
         float dist = delta.magnitude;
@@ -285,7 +279,7 @@ public class BugManager : MonoBehaviour
 
         if (dist < bugRadius)
         {
-            Vector3 normal = dist > 0.001f ? delta / dist : t.right * Mathf.Sign(local.x == 0f ? 1f : local.x);
+            Vector3 normal = dist > 0.001f ? delta / dist : t.right * Mathf.Sign(Vector3.Dot(b.position - t.position, t.right) >= 0f ? 1f : -1f);
             normal.y = 0f;
             b.position = closest + normal.normalized * bugRadius;
         }

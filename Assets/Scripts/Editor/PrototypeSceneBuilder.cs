@@ -77,7 +77,7 @@ public static class PrototypeSceneBuilder
         // Truck: start in the middle of the base facing the gate.
         car.transform.SetPositionAndRotation(new Vector3(0f, 0.3f, 0f), Quaternion.identity);
         var carBody = car.GetComponent<Rigidbody>();
-        var carCollider = car.GetComponent<BoxCollider>();
+        var entity = BuildTruckModel(car);
         var stats = GetOrAdd<TruckStats>(car);
         stats.definition = truckDefinition;
         var health = GetOrAdd<TruckHealth>(car);
@@ -109,7 +109,7 @@ public static class PrototypeSceneBuilder
 
         bugs.settings = hiveSettings;
         bugs.player = car.transform;
-        bugs.playerBody = carCollider;
+        bugs.playerBody = entity;
         bugs.playerHealth = health;
         bugs.terrain = terrain;
         bugs.bugMaterial = bugMat;
@@ -128,7 +128,7 @@ public static class PrototypeSceneBuilder
 
         baseController.economy = economy;
         baseController.truck = car.transform;
-        baseController.truckCollider = carCollider;
+        baseController.truckEntity = entity;
         baseController.truckHealth = health;
         baseController.cargo = cargo;
 
@@ -448,6 +448,81 @@ public static class PrototypeSceneBuilder
         Box("Bound_W", root, new Vector3(-edge, 0f, 0f), new Vector3(thickness, height, MapSize), mat);
     }
 
+    // ---------- Truck model (GAZ-AA from fromBlender) ----------
+
+    const string TruckModelPath = "Assets/Models/Trucks/01_GAZ_AA.fbx";
+    // Suspension top sits this far above the wheel centre (keeps the old ride height offset).
+    const float WheelColliderLift = 0.15f;
+
+    // Replaces the truck visuals with the GAZ-AA model, moves the wheel colliders onto its
+    // wheels and fits simple box colliders to cab, hood, bed and frame. Rigidbody, suspension,
+    // friction and CarController tuning are left as they were.
+    static TruckEntity BuildTruckModel(GameObject car)
+    {
+        foreach (var name in new[] { "TruckBody", "FL_WheelPivot", "FR_WheelPivot", "RL_WheelPivot", "RR_WheelPivot", "Model", "Colliders" })
+        {
+            var old = car.transform.Find(name);
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+        }
+        var rootBox = car.GetComponent<BoxCollider>();
+        if (rootBox != null) Object.DestroyImmediate(rootBox);
+
+        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(TruckModelPath);
+        var model = (GameObject)PrefabUtility.InstantiatePrefab(prefab, car.transform);
+        model.name = "Model";
+        model.transform.localPosition = Vector3.zero;
+        model.transform.localRotation = Quaternion.identity;
+        // Only the single-platform mount set is used for now.
+        foreach (var rack in new[] { "GAZ_AA_Rack_2", "GAZ_AA_Rack_3", "GAZ_AA_Rack_4" })
+            model.transform.Find(rack).gameObject.SetActive(false);
+
+        // Wheels are separate objects in the model; map them by position (model front is +Z).
+        var controller = car.GetComponent<CarController>();
+        Transform FindWheel(bool front, bool left)
+        {
+            foreach (Transform t in model.transform)
+            {
+                if (!t.name.StartsWith("GAZ_AA_Wheel_")) continue;
+                if ((t.localPosition.z > 0f) == front && (t.localPosition.x < 0f) == left) return t;
+            }
+            return null;
+        }
+        controller.frontLeftMesh = SetupWheel(controller.frontLeft, FindWheel(true, true));
+        controller.frontRightMesh = SetupWheel(controller.frontRight, FindWheel(true, false));
+        controller.rearLeftMesh = SetupWheel(controller.rearLeft, FindWheel(false, true));
+        controller.rearRightMesh = SetupWheel(controller.rearRight, FindWheel(false, false));
+        controller.meshAxisCorrectionEuler = Vector3.zero;
+
+        var colliders = new GameObject("Colliders").transform;
+        colliders.SetParent(car.transform, false);
+        ColliderBox(colliders, "Cab", new Vector3(0f, 1.25f, 0.15f), new Vector3(1.8f, 1.4f, 1.2f));
+        ColliderBox(colliders, "Hood", new Vector3(0f, 0.95f, 1.5f), new Vector3(1.8f, 0.8f, 1.5f));
+        ColliderBox(colliders, "Bed", new Vector3(0f, 1.07f, -1.68f), new Vector3(2f, 0.8f, 2.54f));
+        ColliderBox(colliders, "Frame", new Vector3(0f, 0.62f, -0.35f), new Vector3(1.2f, 0.3f, 5.2f));
+
+        var entity = GetOrAdd<TruckEntity>(car);
+        entity.hullCenter = new Vector3(0f, 1.25f, -0.35f);
+        entity.hullSize = new Vector3(2f, 1.4f, 5.2f);
+        return entity;
+    }
+
+    static Transform SetupWheel(WheelCollider col, Transform wheel)
+    {
+        var mesh = wheel.GetComponent<MeshFilter>().sharedMesh;
+        col.radius = mesh.bounds.extents.y;
+        col.transform.localPosition = wheel.localPosition + Vector3.up * WheelColliderLift;
+        return wheel;
+    }
+
+    static void ColliderBox(Transform parent, string name, Vector3 center, Vector3 size)
+    {
+        var go = new GameObject(name, typeof(BoxCollider));
+        go.transform.SetParent(parent, false);
+        var box = go.GetComponent<BoxCollider>();
+        box.center = center;
+        box.size = size;
+    }
+
     static Turret BuildTurret(Transform car, TruckStats stats, TruckVisuals visuals, Material bodyMat, Material barrelMat, Material projectileMat)
     {
         var root = new GameObject("Turret").transform;
@@ -521,19 +596,19 @@ public static class PrototypeSceneBuilder
         light.SetParent(car, false);
         foreach (float side in new[] { -1f, 1f })
         {
-            Plate(light, new Vector3(0.92f * side, 1.35f, 1.9f), new Vector3(0.1f, 0.9f, 2.2f), mat);
-            Plate(light, new Vector3(0.87f * side, 1.15f, -1.4f), new Vector3(0.1f, 0.6f, 3.6f), mat);
+            Plate(light, new Vector3(0.95f * side, 1.2f, 0.15f), new Vector3(0.08f, 0.8f, 1.1f), mat);
+            Plate(light, new Vector3(1.04f * side, 1.1f, -1.68f), new Vector3(0.08f, 0.5f, 2.4f), mat);
         }
 
         var heavy = new GameObject("ArmorHeavy").transform;
         heavy.SetParent(car, false);
         foreach (float side in new[] { -1f, 1f })
         {
-            Plate(heavy, new Vector3(0.97f * side, 1.35f, 1.9f), new Vector3(0.22f, 1.1f, 2.4f), mat);
-            Plate(heavy, new Vector3(0.92f * side, 1.15f, -1.4f), new Vector3(0.22f, 0.8f, 3.8f), mat);
+            Plate(heavy, new Vector3(0.98f * side, 1.2f, 0.15f), new Vector3(0.16f, 1.0f, 1.2f), mat);
+            Plate(heavy, new Vector3(1.07f * side, 1.1f, -1.68f), new Vector3(0.16f, 0.7f, 2.5f), mat);
+            Plate(heavy, new Vector3(0.93f * side, 0.95f, 1.5f), new Vector3(0.12f, 0.6f, 1.3f), mat);
         }
-        Plate(heavy, new Vector3(0f, 1.05f, 3.25f), new Vector3(2f, 0.9f, 0.2f), mat);
-        Plate(heavy, new Vector3(0f, 2.28f, 1.9f), new Vector3(1.7f, 0.12f, 2.2f), mat);
+        Plate(heavy, new Vector3(0f, 0.9f, 2.3f), new Vector3(1.7f, 0.7f, 0.14f), mat);
 
         light.gameObject.SetActive(false);
         heavy.gameObject.SetActive(false);

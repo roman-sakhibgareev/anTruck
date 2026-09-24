@@ -9,7 +9,7 @@ public class BaseController : MonoBehaviour
 {
     public EconomySettings economy;
     public Transform truck;
-    public BoxCollider truckCollider;
+    public TruckEntity truckEntity;
     public TruckHealth truckHealth;
     public TruckCargo cargo;
 
@@ -96,7 +96,7 @@ public class BaseController : MonoBehaviour
     {
         Bounds closed = new Bounds(transform.TransformPoint(gateClosedLocal), Vector3.Scale(gateCollider.size, gate.lossyScale));
         closed.Expand(new Vector3(0.5f, 0f, 0.5f));
-        return truckCollider.bounds.Intersects(closed);
+        return truckEntity.HullBounds.Intersects(closed);
     }
 
     public bool TrySpend(int amount)
