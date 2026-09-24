@@ -34,8 +34,10 @@ public class UpgradeSystem : MonoBehaviour
 
     TruckEntity Truck => game.LocalTruck;
 
-    void OnEnable() => Truck.Experience.LeveledUp += OnLeveledUp;
-    void OnDisable()
+    // Start, not OnEnable: TruckEntity finds its Experience in its own Awake, which may run
+    // after this component's OnEnable.
+    void Start() => Truck.Experience.LeveledUp += OnLeveledUp;
+    void OnDestroy()
     {
         if (Truck != null && Truck.Experience != null) Truck.Experience.LeveledUp -= OnLeveledUp;
     }
