@@ -16,6 +16,8 @@ public class TruckPart : ScriptableObject
     public int price;
     public bool isDefault;
     public PartVisual visual;
+    [Tooltip("Weapon parts: the weapon put on the mount.")]
+    public WeaponDefinition weapon;
     public StatModifier[] modifiers = new StatModifier[0];
 
     public static string SlotName(PartSlot slot)

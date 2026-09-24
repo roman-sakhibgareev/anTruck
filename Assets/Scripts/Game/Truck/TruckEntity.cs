@@ -4,9 +4,16 @@ using UnityEngine;
 // (bugs biting / being crushed, the base gate): it covers cab, hood and bed of the model.
 public class TruckEntity : MonoBehaviour
 {
+    public int Id { get; private set; }
+
     [Header("Hull (truck-local box)")]
     public Vector3 hullCenter = new Vector3(0f, 1.25f, -0.35f);
     public Vector3 hullSize = new Vector3(2f, 1.4f, 5.2f);
+
+    void Awake()
+    {
+        if (Id == 0) Id = EntityIds.Next();
+    }
 
     // Closest point of the hull box to 'point', in world space.
     public Vector3 ClosestHullPoint(Vector3 point)

@@ -1,0 +1,224 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// All weapon projectiles in flight (pooled). Projectiles are real: they fly straight from the
+// muzzle and can miss. Each step sweeps against bugs, bug structures and the ground — never
+// against trucks, so a truck can't shoot itself (or another truck). Also owns the simple
+// effects: muzzle flashes, tracers (the projectile visual) and shell bursts.
+public class ProjectileSystem : MonoBehaviour
+{
+    public static ProjectileSystem Instance { get; private set; }
+
+    public BugManager bugs;
+    public HiveSystem hives;
+    public Material tracerMaterial;
+    public Material flashMaterial;
+    public Material explosionMaterial;
+    public float projectileRadius = 0.15f;
+
+    class Projectile
+    {
+        public int id;
+        public int ownerId;
+        public WeaponDefinition weapon;
+        public Transform visual;
+        public Vector3 position;
+        public Vector3 velocity;
+        public float traveled;
+        public float maxDistance;
+        public float damage;
+    }
+
+    class Effect
+    {
+        public Transform transform;
+        public float age;
+        public float life;
+        public float size;
+        public bool grows;      // explosion: grows then shrinks; flash: shrinks
+    }
+
+    readonly List<Projectile> flying = new List<Projectile>();
+    readonly Stack<Projectile> projectilePool = new Stack<Projectile>();
+    readonly List<Effect> effects = new List<Effect>();
+    readonly Stack<Transform> flashPool = new Stack<Transform>();
+    readonly Stack<Transform> explosionPool = new Stack<Transform>();
+    readonly List<BugManager.Bug> splashHits = new List<BugManager.Bug>();
+    Transform root;
+
+    public int FlyingCount => flying.Count;
+
+    void Awake()
+    {
+        Instance = this;
+        root = new GameObject("Projectiles").transform;
+    }
+
+    // One projectile. 'damage' is before distance falloff.
+    public int Fire(WeaponDefinition weapon, int ownerId, Vector3 origin, Vector3 direction, float damage, float range)
+    {
+        Projectile p = projectilePool.Count > 0 ? projectilePool.Pop() : new Projectile { visual = CreateTracer() };
+        p.id = EntityIds.Next();
+        p.ownerId = ownerId;
+        p.weapon = weapon;
+        p.position = origin;
+        p.velocity = direction.normalized * weapon.projectileSpeed;
+        p.traveled = 0f;
+        p.maxDistance = range * 1.1f;
+        p.damage = damage;
+        p.visual.localScale = new Vector3(weapon.tracerWidth, weapon.tracerWidth, weapon.tracerLength);
+        PlaceTracer(p);
+        p.visual.gameObject.SetActive(true);
+        flying.Add(p);
+        return p.id;
+    }
+
+    public void MuzzleFlash(Vector3 position, Vector3 forward, float size)
+    {
+        Transform t = flashPool.Count > 0 ? flashPool.Pop() : CreateSphere("MuzzleFlash", flashMaterial);
+        t.position = position + forward * size * 0.3f;
+        t.rotation = Quaternion.LookRotation(forward);
+        t.gameObject.SetActive(true);
+        effects.Add(new Effect { transform = t, life = 0.06f, size = size });
+    }
+
+    void Update()
+    {
+        float dt = Time.deltaTime;
+        if (dt <= 0f) return;
+        UpdateProjectiles(dt);
+        UpdateEffects(dt);
+    }
+
+    void UpdateProjectiles(float dt)
+    {
+        var structures = hives != null && hives.Active ? hives : null;
+        for (int i = flying.Count - 1; i >= 0; i--)
+        {
+            Projectile p = flying[i];
+            Vector3 from = p.position;
+            Vector3 step = p.velocity * dt;
+            float stepLength = step.magnitude;
+            bool expired = p.traveled + stepLength >= p.maxDistance;
+            if (expired) step *= Mathf.Max(0f, p.maxDistance - p.traveled) / Mathf.Max(stepLength, 1e-5f);
+            Vector3 to = from + step;
+
+            BugManager.Bug hitBug = bugs.SweepTest(from, to, projectileRadius);
+            BugGroup hitStructure = hitBug == null && structures != null ? structures.SweepStructures(from, to, projectileRadius) : null;
+            float ground = bugs.GroundHeight(to);
+            bool hitGround = hitBug == null && hitStructure == null && to.y < ground;
+
+            if (hitBug != null || hitStructure != null || hitGround || expired)
+            {
+                Vector3 impact = hitBug != null ? ClosestOnSegment(from, to, hitBug.position)
+                    : hitGround ? new Vector3(to.x, ground, to.z) : to;
+                float distance = p.traveled + Vector3.Distance(from, impact);
+                float damage = p.damage * p.weapon.Falloff(distance);
+
+                if (p.weapon.splashRadius > 0f)
+                {
+                    Explode(p, impact, damage, structures);
+                }
+                else if (hitBug != null)
+                {
+                    bugs.Damage(hitBug, damage, p.ownerId);
+                }
+                else if (hitStructure != null)
+                {
+                    structures.DamageStructure(hitStructure, damage, p.ownerId);
+                }
+                Release(i);
+                continue;
+            }
+
+            p.position = to;
+            p.traveled += stepLength;
+            PlaceTracer(p);
+        }
+    }
+
+    // Shell burst: full damage to every bug and structure within the splash radius.
+    void Explode(Projectile p, Vector3 point, float damage, HiveSystem structures)
+    {
+        float radius = p.weapon.splashRadius;
+        splashHits.Clear();
+        bugs.QueryRadius(point, radius, splashHits);
+        foreach (var b in splashHits) bugs.Damage(b, damage, p.ownerId);
+        if (structures != null) structures.DamageStructuresInRadius(point, radius, damage, p.ownerId);
+
+        Transform t = explosionPool.Count > 0 ? explosionPool.Pop() : CreateSphere("Burst", explosionMaterial);
+        t.position = point;
+        t.gameObject.SetActive(true);
+        effects.Add(new Effect { transform = t, life = 0.3f, size = radius * 2f, grows = true });
+    }
+
+    void PlaceTracer(Projectile p)
+    {
+        // Tail of the tracer at the projectile, pointing along the flight.
+        Vector3 dir = p.velocity.normalized;
+        float length = Mathf.Min(p.weapon.tracerLength, p.traveled + 0.01f);
+        p.visual.localScale = new Vector3(p.weapon.tracerWidth, p.weapon.tracerWidth, length);
+        p.visual.SetPositionAndRotation(p.position - dir * (length * 0.5f), Quaternion.LookRotation(dir));
+    }
+
+    void Release(int index)
+    {
+        Projectile p = flying[index];
+        p.visual.gameObject.SetActive(false);
+        projectilePool.Push(p);
+        flying[index] = flying[flying.Count - 1];
+        flying.RemoveAt(flying.Count - 1);
+    }
+
+    void UpdateEffects(float dt)
+    {
+        for (int i = effects.Count - 1; i >= 0; i--)
+        {
+            Effect e = effects[i];
+            e.age += dt;
+            float t = e.age / e.life;
+            if (t >= 1f)
+            {
+                e.transform.gameObject.SetActive(false);
+                (e.grows ? explosionPool : flashPool).Push(e.transform);
+                effects[i] = effects[effects.Count - 1];
+                effects.RemoveAt(effects.Count - 1);
+                continue;
+            }
+            float scale = e.grows ? e.size * Mathf.Sin(Mathf.Min(1f, t * 1.4f) * Mathf.PI * 0.5f) * (1f - t * t) + 0.01f : e.size * (1f - t);
+            e.transform.localScale = e.grows ? Vector3.one * scale : new Vector3(scale * 0.7f, scale * 0.7f, scale * 1.6f);
+        }
+    }
+
+    Transform CreateTracer()
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        go.name = "Tracer";
+        Destroy(go.GetComponent<Collider>());
+        go.transform.SetParent(root, false);
+        var r = go.GetComponent<Renderer>();
+        r.sharedMaterial = tracerMaterial;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        return go.transform;
+    }
+
+    Transform CreateSphere(string name, Material material)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        go.name = name;
+        Destroy(go.GetComponent<Collider>());
+        go.transform.SetParent(root, false);
+        var r = go.GetComponent<Renderer>();
+        r.sharedMaterial = material;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        return go.transform;
+    }
+
+    static Vector3 ClosestOnSegment(Vector3 a, Vector3 b, Vector3 p)
+    {
+        Vector3 ab = b - a;
+        float len = ab.sqrMagnitude;
+        float t = len > 0f ? Mathf.Clamp01(Vector3.Dot(p - a, ab) / len) : 0f;
+        return a + ab * t;
+    }
+}

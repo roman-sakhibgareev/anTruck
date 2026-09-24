@@ -10,21 +10,13 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2f83c32d7c84ebd49aa92d0665180bd8, type: 3}
-  m_Name: weapon_machinegun
+  m_Name: weapon_spas12
   m_EditorClassIdentifier: Assembly-CSharp::TruckPart
-  id: weapon_machinegun
+  id: weapon_spas12
   slot: 1
-  displayName: "\u041F\u0443\u043B\u0435\u043C\u0451\u0442"
-  price: 80
+  displayName: SPAS-12
+  price: 60
   isDefault: 0
-  visual: 2
-  modifiers:
-  - stat: 3
-    kind: 2
-    value: 0.3
-  - stat: 4
-    kind: 2
-    value: 4
-  - stat: 5
-    kind: 2
-    value: 0.8
+  visual: 0
+  weapon: {fileID: 11400000, guid: 1367b2ae113ef6b46990a8488b593014, type: 2}
+  modifiers: []

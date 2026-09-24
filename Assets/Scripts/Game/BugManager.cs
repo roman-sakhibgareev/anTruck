@@ -15,9 +15,11 @@ public class BugManager : MonoBehaviour
 {
     public class Bug
     {
+        public int id;                  // stable entity id, new for every spawn of a pooled bug
         public Transform transform;
         public Renderer body;
         public Vector3 position;
+        public Vector3 velocity;        // last frame's movement, m/s (turrets lead with it)
         public Vector3 heading = Vector3.forward;
         public Vector3 wanderTarget;
         public Vector3 offset;          // formation slot / home spot relative to the group anchor
@@ -187,6 +189,7 @@ public class BugManager : MonoBehaviour
         }
 
         if (distSq < 100f * 100f) move += Separation(b) * separationStrength;
+        Vector3 previous = b.position;
         b.position += move * dt;
 
         if (distSq < 15f * 15f && HandleTruckContact(b, dt, truckSpeed)) return;
@@ -197,6 +200,7 @@ public class BugManager : MonoBehaviour
         b.position.z = Mathf.Clamp(b.position.z, mapMin.y, mapMax.y);
         b.position.y = GroundHeight(b.position) + bugSize.y * 0.5f;
 
+        b.velocity = (b.position - previous) / dt;
         move.y = 0f;
         if (move.sqrMagnitude > 0.01f)
             b.heading = Vector3.Slerp(b.heading, move.normalized, 10f * dt);
@@ -336,7 +340,10 @@ public class BugManager : MonoBehaviour
 
     // ---------- Queries used by the turret ----------
 
-    public Bug FindNearest(Vector3 from, float range)
+    public Bug FindNearest(Vector3 from, float range) => FindNearest(from, range, null);
+
+    // Nearest bug within 'range' (flat distance) that passes 'filter'.
+    public Bug FindNearest(Vector3 from, float range, Func<Bug, bool> filter)
     {
         Bug best = null;
         float bestSq = range * range;
@@ -345,13 +352,31 @@ public class BugManager : MonoBehaviour
             Vector3 d = alive[i].position - from;
             d.y = 0f;
             float sq = d.sqrMagnitude;
-            if (sq < bestSq)
+            if (sq < bestSq && (filter == null || filter(alive[i])))
             {
                 bestSq = sq;
                 best = alive[i];
             }
         }
         return best;
+    }
+
+    // Bugs whose body is within 'radius' of 'center' (splash damage).
+    public void QueryRadius(Vector3 center, float radius, List<Bug> results)
+    {
+        float reach = radius + bugRadius;
+        int x0 = Cell(center.x - reach), x1 = Cell(center.x + reach);
+        int z0 = Cell(center.z - reach), z1 = Cell(center.z + reach);
+        for (int x = x0; x <= x1; x++)
+        for (int z = z0; z <= z1; z++)
+        {
+            if (!grid.TryGetValue(Key(x, z), out var list)) continue;
+            for (int i = 0; i < list.Count; i++)
+            {
+                Bug o = list[i];
+                if (o.alive && (o.position - center).sqrMagnitude <= reach * reach) results.Add(o);
+            }
+        }
     }
 
     // First bug touched by a sphere of the given radius moving from 'from' to 'to'.
@@ -384,7 +409,7 @@ public class BugManager : MonoBehaviour
         return best;
     }
 
-    public void Damage(Bug b, float amount)
+    public void Damage(Bug b, float amount, int sourceId = 0)
     {
         if (!b.alive) return;
         b.health -= amount;
@@ -491,7 +516,9 @@ public class BugManager : MonoBehaviour
     {
         Bug b = pool.Count > 0 ? pool.Pop() : CreateBug();
         pos.y = GroundHeight(pos) + bugSize.y * 0.5f;
+        b.id = EntityIds.Next();
         b.position = pos;
+        b.velocity = Vector3.zero;
         b.heading = Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f) * Vector3.forward;
         b.wanderTarget = pos;
         b.wanderTimer = UnityEngine.Random.Range(0f, 3f);

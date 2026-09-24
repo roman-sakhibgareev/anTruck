@@ -1,6 +1,6 @@
 using System;
 
-public enum StatType { MaxHealth, Speed, Grip, Damage, FireRate, Range, Capacity }
+public enum StatType { MaxHealth, Speed, Grip, Damage, FireRate, Range, Capacity, TurnSpeed, Spread }
 
 public enum ModifierKind
 {
@@ -26,7 +26,11 @@ public struct StatModifier
 
 public static class StatInfo
 {
-    public const int Count = 7;
+    public const int Count = 9;
+
+    // Stats whose base value comes from the installed weapon, not from TruckDefinition.
+    public static bool IsWeaponStat(StatType stat) =>
+        stat == StatType.Damage || stat == StatType.FireRate || stat == StatType.Range || stat == StatType.TurnSpeed || stat == StatType.Spread;
 
     public static string Name(StatType stat)
     {
@@ -39,9 +43,14 @@ public static class StatInfo
             case StatType.FireRate: return "Выстрелов/с";
             case StatType.Range: return "Радиус";
             case StatType.Capacity: return "Кузов";
+            case StatType.TurnSpeed: return "Поворот";
+            case StatType.Spread: return "Разброс";
             default: return stat.ToString();
         }
     }
+
+    // Smaller is better (garage comparisons colour a decrease green).
+    public static bool LowerIsBetter(StatType stat) => stat == StatType.Spread;
 
     public static string Format(StatType stat, float value)
     {
@@ -51,6 +60,8 @@ public static class StatInfo
             case StatType.Grip: return $"x{value:0.##}";
             case StatType.Range: return $"{value:0.#} м";
             case StatType.FireRate: return $"{value:0.#}";
+            case StatType.TurnSpeed: return $"{value:0}°/с";
+            case StatType.Spread: return $"{value:0.#}°";
             default: return $"{value:0.#}";
         }
     }

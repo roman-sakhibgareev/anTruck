@@ -10,12 +10,13 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2f83c32d7c84ebd49aa92d0665180bd8, type: 3}
-  m_Name: weapon_cannon
+  m_Name: weapon_cannon30
   m_EditorClassIdentifier: Assembly-CSharp::TruckPart
-  id: weapon_cannon
+  id: weapon_cannon30
   slot: 1
-  displayName: "\u041F\u0443\u0448\u043A\u0430"
-  price: 0
-  isDefault: 1
-  visual: 1
+  displayName: "\u041F\u0443\u0448\u043A\u0430 30 \u043C\u043C"
+  price: 250
+  isDefault: 0
+  visual: 0
+  weapon: {fileID: 11400000, guid: ab2c037b01814e54297206646db89d78, type: 2}
   modifiers: []

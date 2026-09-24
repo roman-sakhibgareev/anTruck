@@ -548,7 +548,18 @@ public class HiveSystem : MonoBehaviour
         return null;
     }
 
-    public void DamageStructure(BugGroup g, float amount)
+    // Every structure whose footprint is within 'radius' of 'point' (shell bursts).
+    public void DamageStructuresInRadius(Vector3 point, float radius, float amount, int sourceId = 0)
+    {
+        for (int i = groups.Count - 1; i >= 0; i--)
+        {
+            if (i >= groups.Count) continue;
+            BugGroup g = groups[i];
+            if (g.IsStructure && FlatDistance(point, g.position) - g.radius <= radius) DamageStructure(g, amount, sourceId);
+        }
+    }
+
+    public void DamageStructure(BugGroup g, float amount, int sourceId = 0)
     {
         if (g.removed || !g.IsStructure) return;
         g.health -= amount;

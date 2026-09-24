@@ -96,10 +96,13 @@ public class GarageUI : MonoBehaviour
         }
     }
 
+    static readonly StatType[] WeaponStats = { StatType.Damage, StatType.FireRate, StatType.Range, StatType.Spread, StatType.TurnSpeed };
+
     string Describe(TruckPart part, bool installed)
     {
         sb.Clear();
         sb.Append("<b>").Append(part.displayName).Append("</b>\n");
+        if (part.weapon != null) return DescribeWeapon(part.weapon, installed);
         string key = TruckLoadout.SourceKey(part.slot);
         bool any = false;
         for (int i = 0; i < StatInfo.Count; i++)
@@ -109,12 +112,35 @@ public class GarageUI : MonoBehaviour
             float after = stats.Preview(stat, key, part.modifiers);
             if (Mathf.Abs(after - now) < 0.001f) continue;
             any = true;
-            string color = (after > now) ? "#90ff90" : "#ff9090";
+            string color = (after > now) != StatInfo.LowerIsBetter(stat) ? "#90ff90" : "#ff9090";
             sb.Append("<size=17>").Append(StatInfo.Name(stat)).Append(": ")
               .Append(StatInfo.Format(stat, now)).Append(" → <color=").Append(color).Append('>')
               .Append(StatInfo.Format(stat, after)).Append("</color></size>\n");
         }
         if (!any) sb.Append(installed ? "<size=17>установлено</size>" : "<size=17>без изменений</size>");
+        return sb.ToString();
+    }
+
+    // Weapon card: its stats with this truck's cards, compared with the installed weapon.
+    string DescribeWeapon(WeaponDefinition weapon, bool installed)
+    {
+        var current = stats.PrimaryWeapon;
+        foreach (var stat in WeaponStats)
+        {
+            float value = stats.GetWeapon(weapon, stat);
+            string text = StatInfo.Format(stat, value);
+            if (stat == StatType.Damage && weapon.pellets > 1) text += $" ×{weapon.pellets}";
+            string color = "#ffffff";
+            if (!installed && current != null)
+            {
+                float now = stats.GetWeapon(current, stat);
+                if (stat == StatType.Damage) { value *= weapon.pellets; now *= current.pellets; }
+                if (Mathf.Abs(value - now) > 0.001f) color = (value > now) != StatInfo.LowerIsBetter(stat) ? "#90ff90" : "#ff9090";
+            }
+            sb.Append("<size=17>").Append(StatInfo.Name(stat)).Append(": <color=").Append(color).Append('>').Append(text).Append("</color></size>\n");
+        }
+        if (weapon.splashRadius > 0f) sb.Append($"<size=17>Разрыв: {weapon.splashRadius:0.#} м</size>\n");
+        if (weapon.falloffMinFactor < 1f) sb.Append($"<size=17>Урон {weapon.falloffMinFactor * 100f:0}% на {weapon.falloffEnd:0} м</size>\n");
         return sb.ToString();
     }
 
@@ -132,12 +158,16 @@ public class GarageUI : MonoBehaviour
         closeLabel.text = "Закрыть (E / Esc)";
         UIFactory.Place((RectTransform)close.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-250f, -64f), new Vector2(-20f, -16f));
 
-        const float rowHeight = 185f;
         const float top = -84f;
-        int row = 0;
+        const float left = 260f, right = 1480f;
+        int maxCards = 1;
+        foreach (PartSlot slot in Enum.GetValues(typeof(PartSlot))) maxCards = Mathf.Max(maxCards, catalog.ForSlot(slot).Count);
+        float cardStep = (right - left) / maxCards;
+        float y = top;
         foreach (PartSlot slot in Enum.GetValues(typeof(PartSlot)))
         {
-            float y = top - row * rowHeight;
+            // Weapon cards list five stats: that row is taller.
+            float rowHeight = slot == PartSlot.Weapon ? 230f : 170f;
             var title = UIFactory.Text("Slot" + slot, panel.transform, 26, TextAnchor.MiddleLeft);
             UIFactory.Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, y - rowHeight + 10f), new Vector2(250f, y));
             slotTitles[slot] = title;
@@ -145,10 +175,10 @@ public class GarageUI : MonoBehaviour
             var parts = catalog.ForSlot(slot);
             for (int i = 0; i < parts.Count; i++)
             {
-                float x = 260f + i * 405f;
-                cards.Add(BuildCard(panel.transform, parts[i], new Vector2(x, y - rowHeight + 10f), new Vector2(x + 395f, y)));
+                float x = left + i * cardStep;
+                cards.Add(BuildCard(panel.transform, parts[i], new Vector2(x, y - rowHeight + 10f), new Vector2(x + cardStep - 10f, y)));
             }
-            row++;
+            y -= rowHeight;
         }
     }
 

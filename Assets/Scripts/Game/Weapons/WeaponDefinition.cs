@@ -1,0 +1,88 @@
+using UnityEngine;
+
+// A turret weapon: model + mounting data (from fromBlender/weapons_mounts_spec.json) +
+// base combat values. Truck stats and upgrade cards modify these per truck (TruckStats).
+[CreateAssetMenu(menuName = "Truck Prototype/Weapon", fileName = "Weapon")]
+public class WeaponDefinition : ScriptableObject
+{
+    [Tooltip("Stable id.")]
+    public string id;
+    public string displayName;
+
+    [Header("Model (fromBlender)")]
+    [Tooltip("FBX with <prefix>_Yaw / <prefix>_Pitch / <prefix>_Muzzle_N objects.")]
+    public GameObject model;
+    [Tooltip("spec: spacer_class")]
+    public string spacerClass = "S";
+    [Tooltip("spec: barrel_axis_height — barrel axis above the weapon base.")]
+    public float barrelAxisHeight = 1.65f;
+    [Tooltip("spec: barrel_reach_forward — muzzle distance in front of the yaw axis.")]
+    public float barrelReach = 1f;
+
+    [Header("Combat (base values)")]
+    public float damage = 10f;
+    [Tooltip("Projectiles per shot (shotgun pellets). Damage is per projectile.")]
+    public int pellets = 1;
+    public float fireRate = 3f;
+    public float range = 30f;
+    [Tooltip("Full angle of the spread cone, degrees.")]
+    public float spread = 3f;
+    [Tooltip("Turret turn speed = baseTurnSpeed × this.")]
+    public float turnSpeedMultiplier = 1f;
+    [Tooltip("Degrees per second at multiplier 1.")]
+    public float baseTurnSpeed = 120f;
+    [Tooltip("Pitch speed as a fraction of the yaw speed.")]
+    public float pitchSpeedFactor = 0.75f;
+
+    [Header("Damage falloff (1 = none)")]
+    [Tooltip("Full damage up to this distance…")]
+    public float falloffStart = 0f;
+    [Tooltip("…decreasing linearly to falloffMinFactor at this distance.")]
+    public float falloffEnd = 0f;
+    public float falloffMinFactor = 1f;
+
+    [Header("Explosive shells")]
+    [Tooltip("Damage radius around the impact point, 0 = none.")]
+    public float splashRadius = 0f;
+
+    [Header("Projectile / effects")]
+    public float projectileSpeed = 100f;
+    public float tracerLength = 1f;
+    public float tracerWidth = 0.12f;
+    public float muzzleFlashSize = 0.5f;
+    public float recoil = 0.1f;
+
+    [Header("Elevation limits, degrees (spec has none)")]
+    public float minElevation = -40f;
+    public float maxElevation = 40f;
+
+    [Header("Clearance (filled by the scene builder)")]
+    [Tooltip("Swept profile of the rotating base (<prefix>_Yaw): per height band x = bottom, y = top, z = max radius from the yaw axis.")]
+    public Vector3[] baseProfile = new Vector3[0];
+
+    public float TurnSpeed => baseTurnSpeed * turnSpeedMultiplier;
+
+    public float BaseStat(StatType stat)
+    {
+        switch (stat)
+        {
+            case StatType.Damage: return damage;
+            case StatType.FireRate: return fireRate;
+            case StatType.Range: return range;
+            case StatType.Spread: return spread;
+            case StatType.TurnSpeed: return TurnSpeed;
+            default: return 0f;
+        }
+    }
+
+    // Damage factor of a projectile that flew 'distance' metres.
+    public float Falloff(float distance)
+    {
+        if (falloffMinFactor >= 1f || falloffEnd <= falloffStart) return 1f;
+        float t = Mathf.InverseLerp(falloffStart, falloffEnd, distance);
+        return Mathf.Lerp(1f, falloffMinFactor, t);
+    }
+
+    // Name prefix of the model's objects: "W03_HMG_12_7".
+    public string ModelPrefix => model != null ? model.name : "";
+}

@@ -33,7 +33,7 @@ public class GameManager : MonoBehaviour
     public TruckStats truckStats;
     public TruckLoadout loadout;
     public TruckCargo cargo;
-    public Turret turret;
+    public TruckWeapons weapons;
     public GameObject rangeIndicator;
 
     [Header("Systems")]
@@ -296,10 +296,13 @@ public class GameManager : MonoBehaviour
 
     void SetTruckActive(bool active)
     {
+        // Weapon models are rebuilt on every install, so collect the renderers each time.
+        truckRenderers = truck.GetComponentsInChildren<Renderer>(true);
         foreach (var r in truckRenderers) r.enabled = active;
         truckBody.isKinematic = !active;
         truck.inputEnabled = active;
-        turret.enabled = active;
+        weapons.SetFiring(active);
+        if (active) weapons.ResetAim();
         if (rangeIndicator != null) rangeIndicator.SetActive(active);
     }
 

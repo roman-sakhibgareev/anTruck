@@ -2,15 +2,18 @@ using System;
 using UnityEngine;
 
 // Parts installed on the current truck, one per slot. Each slot is a modifier source in
-// TruckStats; installing a part replaces that slot's modifiers and visuals.
+// TruckStats; installing a part replaces that slot's modifiers and visuals. Weapons are per
+// mount point: the Weapon slot is mount 0, further mounts are set with InstallWeapon.
 public class TruckLoadout : MonoBehaviour
 {
     public PartCatalog catalog;
     public TruckStats stats;
     public TruckVisuals visuals;
+    public TruckWeapons weapons;
 
     static readonly int SlotCount = Enum.GetValues(typeof(PartSlot)).Length;
     readonly TruckPart[] installed = new TruckPart[SlotCount];
+    TruckPart[] weaponParts = new TruckPart[0];
 
     public event Action Changed;
 
@@ -21,13 +24,31 @@ public class TruckLoadout : MonoBehaviour
 
     public TruckPart Get(PartSlot slot) => installed[(int)slot];
 
+    public TruckPart GetWeapon(int mount) => mount >= 0 && mount < weaponParts.Length ? weaponParts[mount] : null;
+
     public static string SourceKey(PartSlot slot) => "part:" + slot;
 
     public void Install(TruckPart part)
     {
+        if (part.slot == PartSlot.Weapon)
+        {
+            InstallWeapon(0, part);
+            return;
+        }
         installed[(int)part.slot] = part;
         stats.SetModifiers(SourceKey(part.slot), part.modifiers);
         if (visuals != null) visuals.Apply(part);
+        Changed?.Invoke();
+    }
+
+    // Weapon part on a mount (null clears it). Mount 0 is the garage's Weapon slot.
+    public void InstallWeapon(int mount, TruckPart part)
+    {
+        if (weapons == null || mount < 0 || mount >= weapons.MountCount) return;
+        if (weaponParts.Length != weapons.MountCount) Array.Resize(ref weaponParts, weapons.MountCount);
+        weaponParts[mount] = part;
+        if (mount == 0) installed[(int)PartSlot.Weapon] = part;
+        weapons.Install(mount, part != null ? part.weapon : null);
         Changed?.Invoke();
     }
 
@@ -38,6 +59,8 @@ public class TruckLoadout : MonoBehaviour
             var part = catalog.GetDefault(slot);
             if (part != null) Install(part);
         }
+        if (weapons != null)
+            for (int m = 1; m < weapons.MountCount; m++) InstallWeapon(m, null);
     }
 
     public string[] PartIds()
@@ -47,14 +70,31 @@ public class TruckLoadout : MonoBehaviour
         return ids;
     }
 
-    public void Restore(string[] ids)
+    public string[] WeaponIds()
+    {
+        var ids = new string[weaponParts.Length];
+        for (int i = 0; i < ids.Length; i++) ids[i] = weaponParts[i] != null ? weaponParts[i].id : null;
+        return ids;
+    }
+
+    public void Restore(string[] ids, string[] weaponIds = null)
     {
         ResetToDefaults();
-        if (ids == null) return;
-        foreach (var id in ids)
+        if (ids != null)
         {
-            var part = catalog.Find(id);
-            if (part != null) Install(part);
+            foreach (var id in ids)
+            {
+                var part = catalog.Find(id);
+                if (part != null) Install(part);
+            }
+        }
+        if (weaponIds != null)
+        {
+            for (int m = 0; m < weaponIds.Length; m++)
+            {
+                var part = catalog.Find(weaponIds[m]);
+                if (part != null && part.slot == PartSlot.Weapon) InstallWeapon(m, part);
+            }
         }
     }
 }

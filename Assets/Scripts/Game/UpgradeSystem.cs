@@ -19,6 +19,8 @@ public class UpgradeSystem : MonoBehaviour
         new Option { type = UpgradeType.FireRate, title = "Скорострельность", description = "+50% к скорострельности" },
         new Option { type = UpgradeType.Health, title = "Броня", description = "+50% к здоровью грузовика" },
         new Option { type = UpgradeType.Speed, title = "Мотор", description = "+50% к скорости грузовика" },
+        new Option { type = UpgradeType.TurnSpeed, title = "Поворотный механизм", description = "+50% к скорости поворота пушки" },
+        new Option { type = UpgradeType.Accuracy, title = "Точность", description = "Разброс ×0.7" },
     };
 
     public TruckStats stats;

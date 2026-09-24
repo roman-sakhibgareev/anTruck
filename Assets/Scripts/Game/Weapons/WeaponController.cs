@@ -1,0 +1,251 @@
+using System;
+using UnityEngine;
+
+// Current values of a weapon's stats (a truck applies its cards, a base tower might not).
+public interface IWeaponStats
+{
+    float Damage { get; }
+    float FireRate { get; }
+    float Range { get; }
+    float Spread { get; }        // full cone angle, degrees
+    float TurnSpeed { get; }     // degrees per second
+}
+
+// Plain weapon values, for mounts without an upgrade system.
+public class BaseWeaponStats : IWeaponStats
+{
+    readonly WeaponDefinition weapon;
+    public BaseWeaponStats(WeaponDefinition weapon) => this.weapon = weapon;
+    public float Damage => weapon.damage;
+    public float FireRate => weapon.fireRate;
+    public float Range => weapon.range;
+    public float Spread => weapon.spread;
+    public float TurnSpeed => weapon.TurnSpeed;
+}
+
+// One automatic weapon on a mount — the whole behaviour, reusable on trucks and (later) base
+// towers: picks a target (bugs first, then hives / construction sites), leads it, turns the
+// yaw and pitch pivots at the weapon's turn speed within the elevation limits, fires real
+// projectiles inside the spread cone once aimed, and with no target for idleReturnDelay
+// slowly returns to the rest pose (barrel forward along the mount).
+public class WeaponController : MonoBehaviour
+{
+    public WeaponDefinition weapon;
+    public Transform yawPivot;
+    public Transform pitchPivot;
+    public Transform[] muzzles;
+    [Tooltip("Entity id of the owner (truck); its projectiles never hurt it.")]
+    public int ownerId;
+
+    public float retargetInterval = 0.15f;
+    [Tooltip("Fires when the barrel is within max(this, spread/2) degrees of the aim point.")]
+    public float aimTolerance = 3f;
+    public float idleReturnDelay = 1.5f;
+    [Tooltip("Return-to-rest speed as a fraction of the combat turn speed.")]
+    public float idleReturnSpeedFactor = 0.35f;
+
+    public IWeaponStats Stats { get; set; }
+    // Lowest allowed elevation for a yaw angle (from WeaponClearance), degrees.
+    public Func<float, float> MinElevationAt { get; set; }
+
+    // Current aim (mount frame): yaw 0 = forward, elevation > 0 = up.
+    public float Yaw { get; private set; }
+    public float Elevation { get; private set; }
+    public bool HasTarget => bugTarget != null || structureTarget != null;
+    public Vector3 AimPoint { get; private set; }
+    public int ShotsFired { get; private set; }
+
+    BugManager.Bug bugTarget;
+    int bugTargetId;
+    BugGroup structureTarget;
+    float retargetTimer;
+    float cooldown;
+    float idleTime;
+    float recoil;
+    int nextMuzzle;
+    Vector3 pitchRest;
+    System.Random rng;
+
+    void Awake()
+    {
+        if (pitchPivot != null) pitchRest = pitchPivot.localPosition;
+    }
+
+    public void Initialize(WeaponDefinition def, Transform yaw, Transform pitch, Transform[] muzzlePoints, int owner, int seed)
+    {
+        weapon = def;
+        yawPivot = yaw;
+        pitchPivot = pitch;
+        muzzles = muzzlePoints;
+        ownerId = owner;
+        pitchRest = pitch.localPosition;
+        rng = new System.Random(seed);
+        if (Stats == null) Stats = new BaseWeaponStats(def);
+    }
+
+    float MinElevation(float yaw) => Mathf.Max(weapon.minElevation, MinElevationAt != null ? MinElevationAt(yaw) : weapon.minElevation);
+
+    Vector3 PivotPosition => pitchPivot.position;
+    Transform Mount => yawPivot.parent;
+
+    void Update()
+    {
+        float dt = Time.deltaTime;
+        if (dt <= 0f || weapon == null) return;
+        if (rng == null) rng = new System.Random(ownerId * 7919 + 1);
+
+        var bugs = BugManager.Instance;
+        var hives = HiveSystem.Instance != null && HiveSystem.Instance.Active ? HiveSystem.Instance : null;
+        float range = Stats.Range;
+
+        ValidateTargets(bugs, hives, range);
+        retargetTimer -= dt;
+        if (retargetTimer <= 0f)
+        {
+            retargetTimer = retargetInterval;
+            // Bugs always take priority over structures; keep the current bug while it's valid.
+            if (bugTarget == null) FindTarget(bugs, hives, range);
+        }
+
+        float turn = Stats.TurnSpeed;
+        cooldown = Mathf.Max(0f, cooldown - dt);
+
+        if (HasTarget)
+        {
+            idleTime = 0f;
+            Vector3 point = LeadPoint();
+            AimPoint = point;
+            AngleTo(point, out float wantYaw, out float wantElevation);
+            TurnTowards(wantYaw, wantElevation, turn, dt);
+
+            Vector3 toAim = point - PivotPosition;
+            float error = Vector3.Angle(pitchPivot.forward, toAim);
+            if (cooldown <= 0f && error <= Mathf.Max(aimTolerance, Stats.Spread * 0.5f))
+            {
+                Fire(range);
+                cooldown += 1f / Mathf.Max(0.01f, Stats.FireRate);
+            }
+        }
+        else
+        {
+            idleTime += dt;
+            if (idleTime >= idleReturnDelay) TurnTowards(0f, 0f, turn * idleReturnSpeedFactor, dt);
+        }
+
+        recoil = Mathf.MoveTowards(recoil, 0f, dt * 8f);
+        pitchPivot.localPosition = pitchRest - pitchPivot.localRotation * Vector3.forward * (recoil * weapon.recoil);
+    }
+
+    void ValidateTargets(BugManager bugs, HiveSystem hives, float range)
+    {
+        if (bugTarget != null && (DebugOptions.TurretIgnoresBugs || !bugTarget.alive || bugTarget.id != bugTargetId || !CanEngage(bugTarget.position, range)))
+            bugTarget = null;
+        if (structureTarget != null && (hives == null || DebugOptions.TurretIgnoresHives || !hives.InRange(structureTarget, PivotPosition, range)))
+            structureTarget = null;
+    }
+
+    void FindTarget(BugManager bugs, HiveSystem hives, float range)
+    {
+        if (!DebugOptions.TurretIgnoresBugs && bugs != null)
+        {
+            var bug = bugs.FindNearest(PivotPosition, range, b => CanEngage(b.position, range));
+            if (bug != null)
+            {
+                bugTarget = bug;
+                bugTargetId = bug.id;
+                structureTarget = null;
+                return;
+            }
+        }
+        if (structureTarget == null && hives != null && !DebugOptions.TurretIgnoresHives)
+            structureTarget = hives.FindNearestStructure(PivotPosition, range);
+    }
+
+    // In range and inside the elevation limits (not in the dead zone next to the truck).
+    bool CanEngage(Vector3 point, float range)
+    {
+        Vector3 d = point - PivotPosition;
+        if (d.x * d.x + d.z * d.z > range * range) return false;
+        AngleTo(point, out float yaw, out float elevation);
+        return elevation >= MinElevation(yaw) - 1f && elevation <= weapon.maxElevation;
+    }
+
+    // Where to aim so a projectile meets the target (straight flight at projectileSpeed).
+    Vector3 LeadPoint()
+    {
+        if (bugTarget == null) return structureTarget.AimPoint;
+        Vector3 origin = PivotPosition;
+        Vector3 p = bugTarget.position;
+        Vector3 v = bugTarget.velocity;
+        float speed = Mathf.Max(1f, weapon.projectileSpeed);
+        for (int i = 0; i < 3; i++)
+        {
+            float t = Vector3.Distance(origin, p) / speed;
+            p = bugTarget.position + v * t;
+        }
+        return p;
+    }
+
+    // Yaw / elevation (mount frame, degrees) that point the barrel at 'point'.
+    void AngleTo(Vector3 point, out float yaw, out float elevation)
+    {
+        Vector3 local = Mount.InverseTransformPoint(point);
+        Vector3 pivot = Mount.InverseTransformPoint(PivotPosition);
+        Vector3 d = local - new Vector3(0f, pivot.y, 0f);
+        yaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+        elevation = Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg;
+    }
+
+    void TurnTowards(float wantYaw, float wantElevation, float speed, float dt)
+    {
+        Yaw = Mathf.MoveTowardsAngle(Yaw, wantYaw, speed * dt);
+        Yaw = Mathf.Repeat(Yaw + 180f, 360f) - 180f;
+        float min = MinElevation(Yaw);
+        wantElevation = Mathf.Clamp(wantElevation, min, weapon.maxElevation);
+        Elevation = Mathf.MoveTowards(Elevation, wantElevation, speed * weapon.pitchSpeedFactor * dt);
+        // Swinging over the cab lifts the barrel right away (the limit is a hard stop).
+        Elevation = Mathf.Clamp(Elevation, min, weapon.maxElevation);
+        yawPivot.localRotation = Quaternion.Euler(0f, Yaw, 0f);
+        pitchPivot.localRotation = Quaternion.Euler(-Elevation, 0f, 0f);
+    }
+
+    void Fire(float range)
+    {
+        Transform muzzle = muzzles.Length > 0 ? muzzles[nextMuzzle++ % muzzles.Length] : pitchPivot;
+        Vector3 forward = pitchPivot.forward;
+        var projectiles = ProjectileSystem.Instance;
+        if (projectiles == null) return;
+        int pellets = Mathf.Max(1, weapon.pellets);
+        for (int i = 0; i < pellets; i++)
+            projectiles.Fire(weapon, ownerId, muzzle.position, SpreadDirection(forward, Stats.Spread), Stats.Damage, range);
+        projectiles.MuzzleFlash(muzzle.position, forward, weapon.muzzleFlashSize);
+        recoil = 1f;
+        ShotsFired++;
+    }
+
+    // Uniform random direction inside a cone of full angle 'spread' around 'forward'.
+    Vector3 SpreadDirection(Vector3 forward, float spread)
+    {
+        float half = Mathf.Max(0f, spread) * 0.5f * Mathf.Deg2Rad;
+        if (half <= 0f) return forward;
+        float cosTheta = 1f - (float)rng.NextDouble() * (1f - Mathf.Cos(half));
+        float sinTheta = Mathf.Sqrt(Mathf.Max(0f, 1f - cosTheta * cosTheta));
+        float phi = (float)rng.NextDouble() * Mathf.PI * 2f;
+        Vector3 right = Vector3.Cross(Vector3.up, forward);
+        if (right.sqrMagnitude < 1e-4f) right = Vector3.right;
+        right.Normalize();
+        Vector3 up = Vector3.Cross(forward, right);
+        return (forward * cosTheta + (right * Mathf.Cos(phi) + up * Mathf.Sin(phi)) * sinTheta).normalized;
+    }
+
+    // Snap back to the rest pose (new weapon installed, truck respawned).
+    public void ResetAim()
+    {
+        Yaw = 0f;
+        Elevation = 0f;
+        bugTarget = null;
+        structureTarget = null;
+        if (yawPivot != null) yawPivot.localRotation = Quaternion.identity;
+        if (pitchPivot != null) pitchPivot.localRotation = Quaternion.identity;
+    }
+}

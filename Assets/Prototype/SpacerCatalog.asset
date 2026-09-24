@@ -1,0 +1,45 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 1ee17ca8ea93f914e8d6001ea6fa757c, type: 3}
+  m_Name: SpacerCatalog
+  m_EditorClassIdentifier: Assembly-CSharp::SpacerCatalog
+  spacers:
+  - id: SP_S_025
+    spacerClass: S
+    height: 0.25
+    flangeRadius: 0.3
+    model: {fileID: 919132149155446097, guid: 962a9d14f78fc2b43bc2b208be4558e7, type: 3}
+  - id: SP_S_050
+    spacerClass: S
+    height: 0.5
+    flangeRadius: 0.3
+    model: {fileID: 919132149155446097, guid: b0cbf13a5f947c341815a0b99a1b0195, type: 3}
+  - id: SP_S_100
+    spacerClass: S
+    height: 1
+    flangeRadius: 0.3
+    model: {fileID: 919132149155446097, guid: 46bcababa1dd64f42bf78658d691d05f, type: 3}
+  - id: SP_M_025
+    spacerClass: M
+    height: 0.25
+    flangeRadius: 0.5
+    model: {fileID: 919132149155446097, guid: 6dbbc41f5e69f6448ad7046d67988803, type: 3}
+  - id: SP_M_050
+    spacerClass: M
+    height: 0.5
+    flangeRadius: 0.5
+    model: {fileID: 919132149155446097, guid: 34e4796ac0184af4985a673a898dce17, type: 3}
+  - id: SP_M_100
+    spacerClass: M
+    height: 1
+    flangeRadius: 0.5
+    model: {fileID: 919132149155446097, guid: d481c43b9e4e42e4e847358ce64cbb38, type: 3}

@@ -1,0 +1,215 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+// Weapon mount points of a truck. Every mount has a slot: a weapon standing on a stack of
+// spacers. Any number of slots can be filled at once (the garage currently offers only the
+// first, unlockedMounts = 1). Installing a weapon picks the spacer stack (see ChooseSpacers),
+// builds spacers + weapon model on the mount and drives it with a WeaponController.
+public class TruckWeapons : MonoBehaviour
+{
+    public TruckStats stats;
+    public TruckDefinition definition;
+    public SpacerCatalog spacerCatalog;
+    [Tooltip("Mount points in slot order (from the truck model, e.g. GAZ_AA_WeaponMount).")]
+    public Transform[] mounts = new Transform[0];
+    [Tooltip("How many mounts the garage lets the player use.")]
+    public int unlockedMounts = 1;
+    [Tooltip("Box colliders of the truck body (the weapon must clear them).")]
+    public Transform collidersRoot;
+
+    public class Slot
+    {
+        public int mountIndex;
+        public WeaponDefinition weapon;
+        public SpacerCatalog.Spacer[] spacers = new SpacerCatalog.Spacer[0];
+        public WeaponClearance.Result clearance;
+        public WeaponController controller;
+        public GameObject root;             // spacers + weapon model
+    }
+
+    // Stat values of one mounted weapon with this truck's cards and parts.
+    class SlotStats : IWeaponStats
+    {
+        readonly TruckStats stats;
+        readonly WeaponDefinition weapon;
+        public SlotStats(TruckStats stats, WeaponDefinition weapon) { this.stats = stats; this.weapon = weapon; }
+        public float Damage => stats.GetWeapon(weapon, StatType.Damage);
+        public float FireRate => stats.GetWeapon(weapon, StatType.FireRate);
+        public float Range => stats.GetWeapon(weapon, StatType.Range);
+        public float Spread => stats.GetWeapon(weapon, StatType.Spread);
+        public float TurnSpeed => stats.GetWeapon(weapon, StatType.TurnSpeed);
+    }
+
+    Slot[] slots;
+    TruckEntity entity;
+
+    public event Action Changed;
+
+    public int MountCount => mounts.Length;
+    public Slot GetSlot(int mount) => Slots[mount];
+    public WeaponController Primary => Slots.Length > 0 && Slots[0].controller != null ? Slots[0].controller : null;
+    public WeaponDefinition PrimaryWeapon => Slots.Length > 0 ? Slots[0].weapon : null;
+
+    Slot[] Slots
+    {
+        get
+        {
+            if (slots == null)
+            {
+                slots = new Slot[mounts.Length];
+                for (int i = 0; i < slots.Length; i++) slots[i] = new Slot { mountIndex = i };
+            }
+            return slots;
+        }
+    }
+
+    void Awake()
+    {
+        entity = GetComponent<TruckEntity>();
+    }
+
+    public void Install(int mountIndex, WeaponDefinition weapon)
+    {
+        if (mountIndex < 0 || mountIndex >= mounts.Length) return;
+        Slot slot = Slots[mountIndex];
+        if (slot.root != null) Destroy(slot.root);
+        slot.root = null;
+        slot.controller = null;
+        slot.weapon = weapon;
+        slot.clearance = null;
+        slot.spacers = new SpacerCatalog.Spacer[0];
+
+        if (weapon != null)
+        {
+            slot.spacers = ChooseSpacers(mountIndex, weapon, out slot.clearance, null);
+            Build(slot);
+        }
+        if (mountIndex == 0) stats.PrimaryWeapon = weapon;
+        Changed?.Invoke();
+    }
+
+    public void SetFiring(bool on)
+    {
+        foreach (var s in Slots)
+            if (s.controller != null) s.controller.enabled = on;
+    }
+
+    public void ResetAim()
+    {
+        foreach (var s in Slots)
+            if (s.controller != null) s.controller.ResetAim();
+    }
+
+    // ---------- Spacer choice ----------
+
+    // Spacer stack of the weapon's class. A stack is acceptable when the barrel axis is at least
+    // 0.35 m above the cab roof (README rule), the barrel clears the truck through 360° at level
+    // aim, the rotating base never touches the truck and the barrel can dip at least
+    // TruckDefinition.requiredDepressionOverCab over the cab. Among acceptable stacks the one
+    // with the smallest ground dead zone next to the truck wins (the lower one on a tie): a
+    // little height lets the barrel dip over the cab, too much height lifts it over bugs that
+    // hug the truck. 'report' gets every candidate.
+    public SpacerCatalog.Spacer[] ChooseSpacers(int mountIndex, WeaponDefinition weapon, out WeaponClearance.Result result,
+        List<KeyValuePair<SpacerCatalog.Spacer[], WeaponClearance.Result>> report)
+    {
+        result = null;
+        var stacks = spacerCatalog != null ? spacerCatalog.Stacks(weapon.spacerClass) : new List<SpacerCatalog.Spacer[]> { new SpacerCatalog.Spacer[0] };
+        SpacerCatalog.Spacer[] chosen = null;
+        foreach (var stack in stacks)
+        {
+            var r = Analyze(mountIndex, weapon, SpacerCatalog.Height(stack));
+            report?.Add(new KeyValuePair<SpacerCatalog.Spacer[], WeaponClearance.Result>(stack, r));
+            bool ok = r.readmeRuleOk && r.barrelClearAtLevel && r.baseClear
+                      && -r.lowestLimitOverCab >= definition.requiredDepressionOverCab - 0.01f;
+            if (ok && (chosen == null || r.deadZoneMax < result.deadZoneMax - 0.05f))
+            {
+                chosen = stack;
+                result = r;
+            }
+        }
+        if (chosen == null)
+        {
+            // Nothing passes: take the tallest stack and let the elevation limits keep the barrel safe.
+            chosen = stacks[stacks.Count - 1];
+            result = Analyze(mountIndex, weapon, SpacerCatalog.Height(chosen));
+            Debug.LogWarning($"{weapon.displayName}: no spacer stack passes the clearance checks on mount {mountIndex}. {result.Summary()}");
+        }
+        return chosen;
+    }
+
+    public WeaponClearance.Result Analyze(int mountIndex, WeaponDefinition weapon, float spacerHeight)
+    {
+        var setup = new WeaponClearance.Setup
+        {
+            mountPosition = transform.InverseTransformPoint(mounts[mountIndex].position),
+            mountRotation = Quaternion.Inverse(transform.rotation) * mounts[mountIndex].rotation,
+            spacerHeight = spacerHeight,
+            barrelAxisHeight = weapon.barrelAxisHeight,
+            minElevation = weapon.minElevation,
+            cabRoofHeight = definition.cabRoofHeight,
+        };
+        foreach (var box in collidersRoot.GetComponentsInChildren<BoxCollider>(true))
+            if (!box.isTrigger) setup.truckBoxes.Add(WeaponClearance.BoxOf(box, transform));
+        var e = entity != null ? entity : GetComponent<TruckEntity>();
+        setup.hull = new WeaponClearance.Obb(e.hullCenter, e.hullSize * 0.5f, Quaternion.identity);
+
+        string prefix = weapon.ModelPrefix;
+        Transform model = weapon.model.transform;
+        setup.barrel = WeaponClearance.MeshBox(FindDeep(model, prefix + "_Pitch"));
+        setup.weaponBase = WeaponClearance.MeshBox(FindDeep(model, prefix + "_Yaw"));
+        setup.baseProfile = weapon.baseProfile;
+        return WeaponClearance.Analyze(setup);
+    }
+
+    // ---------- Building the model ----------
+
+    void Build(Slot slot)
+    {
+        Transform mount = mounts[slot.mountIndex];
+        var root = new GameObject($"Weapon{slot.mountIndex}_{slot.weapon.id}").transform;
+        root.SetParent(mount, false);
+        slot.root = root.gameObject;
+
+        Transform top = root;
+        foreach (var spacer in slot.spacers)
+        {
+            var s = Instantiate(spacer.model, top, false);
+            s.name = spacer.id;
+            top = FindDeep(s.transform, spacer.id + "_Top") ?? s.transform;
+        }
+
+        var model = Instantiate(slot.weapon.model, top, false);
+        model.name = slot.weapon.id;
+        string prefix = slot.weapon.ModelPrefix;
+        Transform yaw = FindDeep(model.transform, prefix + "_Yaw");
+        Transform pitch = FindDeep(model.transform, prefix + "_Pitch");
+        var muzzles = new List<Transform>();
+        for (int i = 1; i <= 4; i++)
+        {
+            var m = FindDeep(model.transform, $"{prefix}_Muzzle_{i}");
+            if (m != null) muzzles.Add(m);
+        }
+        foreach (var r in model.GetComponentsInChildren<Renderer>())
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+
+        var controller = model.AddComponent<WeaponController>();
+        controller.Stats = new SlotStats(stats, slot.weapon);
+        var clearance = slot.clearance;
+        controller.MinElevationAt = yawAngle => clearance.MinElevationAt(yawAngle);
+        int owner = entity != null ? entity.Id : 0;
+        controller.Initialize(slot.weapon, yaw, pitch, muzzles.ToArray(), owner, owner * 31 + slot.mountIndex + 1);
+        slot.controller = controller;
+    }
+
+    public static Transform FindDeep(Transform t, string name)
+    {
+        if (t.name == name) return t;
+        foreach (Transform child in t)
+        {
+            var found = FindDeep(child, name);
+            if (found != null) return found;
+        }
+        return null;
+    }
+}

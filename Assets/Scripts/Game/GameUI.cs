@@ -66,9 +66,12 @@ public class GameUI : MonoBehaviour
 
         infoText.text =
             $"Убито жуков: {game.Kills}\n\n" +
+            $"{(stats.PrimaryWeapon != null ? stats.PrimaryWeapon.displayName : "Без оружия")}\n" +
             $"Радиус: {stats.Range:0.#} м\n" +
-            $"Урон: {stats.Damage:0.#}\n" +
+            $"Урон: {stats.Damage:0.#}{(stats.PrimaryWeapon != null && stats.PrimaryWeapon.pellets > 1 ? $" ×{stats.PrimaryWeapon.pellets}" : "")}\n" +
             $"Выстрелов/с: {stats.FireRate:0.#}\n" +
+            $"Разброс: {stats.Spread:0.#}°\n" +
+            $"Поворот: {stats.TurnSpeed:0}°/с\n" +
             $"Скорость: {stats.Speed * 3.6f:0} км/ч\n" +
             $"Сцепление: x{stats.Grip:0.##}";
 
