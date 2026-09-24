@@ -7,7 +7,7 @@ using UnityEngine.UI;
 // map an arrow on the edge points to it. Markers are pooled UI images.
 public class MinimapUI : MonoBehaviour
 {
-    public Transform player;
+    public GameManager game;
     public Terrain terrain;
     public HiveSystem hives;
     public HiveSettings settings;
@@ -19,6 +19,10 @@ public class MinimapUI : MonoBehaviour
     static readonly Color SiteColor = new Color(1f, 0.85f, 0.2f);
     static readonly Color PackColor = new Color(1f, 0.5f, 0.15f);
     static readonly Color PlayerColor = new Color(0.3f, 0.9f, 1f);
+    static readonly Color OtherTruckColor = new Color(0.95f, 0.95f, 0.95f);
+
+    // Centred on the local player's truck.
+    Transform player => game.LocalTruck.transform;
 
     GameObject frame;
     RectTransform map;
@@ -63,6 +67,9 @@ public class MinimapUI : MonoBehaviour
             foreach (var pk in hives.Packs)
                 Marker(pk.position, 4f, PackColor, dot);
         }
+
+        foreach (var truck in TruckEntity.All)
+            if (truck != game.LocalTruck && truck.IsAlive) Marker(truck.transform.position, 8f, OtherTruckColor, triangle);
 
         for (int i = usedMarkers; i < markers.Count; i++)
             if (markers[i].gameObject.activeSelf) markers[i].gameObject.SetActive(false);

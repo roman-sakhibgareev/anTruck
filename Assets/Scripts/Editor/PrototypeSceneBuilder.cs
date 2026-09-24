@@ -98,12 +98,14 @@ public static class PrototypeSceneBuilder
         loadout.stats = stats;
         loadout.visuals = visuals;
         loadout.weapons = weapons;
+        GetOrAdd<Experience>(car);
         BuildArmor(car.transform, visuals, armorMat);
 
         var systems = new GameObject("GameSystems");
         var bugs = systems.AddComponent<BugManager>();
-        var experience = systems.AddComponent<Experience>();
         var game = systems.AddComponent<GameManager>();
+        var input = systems.AddComponent<LocalTruckInput>();
+        input.game = game;
         var ui = systems.AddComponent<GameUI>();
         var upgrades = systems.AddComponent<UpgradeSystem>();
         var hives = systems.AddComponent<HiveSystem>();
@@ -119,12 +121,9 @@ public static class PrototypeSceneBuilder
         projectiles.tracerMaterial = projectileMat;
         projectiles.flashMaterial = flashMat;
         projectiles.explosionMaterial = burstMat;
-        debugOptions.truckBody = carBody;
+        debugOptions.game = game;
 
         bugs.settings = hiveSettings;
-        bugs.player = car.transform;
-        bugs.playerBody = entity;
-        bugs.playerHealth = health;
         bugs.terrain = terrain;
         bugs.bugMaterial = bugMat;
         bugs.bugHitMaterial = bugHitMat;
@@ -132,7 +131,6 @@ public static class PrototypeSceneBuilder
 
         hives.settings = hiveSettings;
         hives.bugs = bugs;
-        hives.player = car.transform;
         hives.terrain = terrain;
         hives.hiveMaterials = hiveMats;
         hives.siteMaterial = siteMat;
@@ -141,15 +139,8 @@ public static class PrototypeSceneBuilder
         hives.healthBarFill = barFillMat;
 
         baseController.economy = economy;
-        baseController.truck = car.transform;
-        baseController.truckEntity = entity;
-        baseController.truckHealth = health;
-        baseController.cargo = cargo;
 
         biomass.economy = economy;
-        biomass.truck = car.transform;
-        biomass.cargo = cargo;
-        biomass.truckHealth = health;
         biomass.material = biomassMat;
 
         var ringGo = new GameObject("RangeIndicator", typeof(LineRenderer));
@@ -181,14 +172,8 @@ public static class PrototypeSceneBuilder
             cam.transform.LookAt(car.transform);
         }
 
-        game.truck = car.GetComponent<CarController>();
-        game.truckHealth = health;
-        game.truckStats = stats;
-        game.loadout = loadout;
-        game.cargo = cargo;
-        game.weapons = weapons;
+        game.localTruck = entity;
         game.rangeIndicator = ringGo;
-        game.experience = experience;
         game.upgrades = upgrades;
         game.bugs = bugs;
         game.hives = hives;
@@ -202,10 +187,6 @@ public static class PrototypeSceneBuilder
         game.cameraFollow = follow;
 
         ui.game = game;
-        ui.health = health;
-        ui.experience = experience;
-        ui.stats = stats;
-        ui.cargo = cargo;
         ui.baseController = baseController;
         ui.bugs = bugs;
 
@@ -213,15 +194,12 @@ public static class PrototypeSceneBuilder
 
         garage.game = game;
         garage.baseController = baseController;
-        garage.loadout = loadout;
-        garage.stats = stats;
         garage.catalog = catalog;
 
-        upgrades.stats = stats;
-        upgrades.experience = experience;
+        upgrades.game = game;
         upgrades.ui = ui;
 
-        minimap.player = car.transform;
+        minimap.game = game;
         minimap.terrain = terrain;
         minimap.hives = hives;
         minimap.settings = hiveSettings;

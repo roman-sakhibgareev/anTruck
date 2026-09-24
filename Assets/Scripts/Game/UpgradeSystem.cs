@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Turns level-ups into "pick 1 of 3" choices. Several level-ups gained at once are queued
-// and offered one after another while the game stays paused.
+// Turns the local truck's level-ups into "pick 1 of 3" choices. Several level-ups gained at
+// once are queued and offered one after another while the game stays paused.
 public class UpgradeSystem : MonoBehaviour
 {
     public struct Option
@@ -23,17 +23,24 @@ public class UpgradeSystem : MonoBehaviour
         new Option { type = UpgradeType.Accuracy, title = "Точность", description = "Разброс ×0.7" },
     };
 
-    public TruckStats stats;
-    public Experience experience;
+    public GameManager game;
     public GameUI ui;
     public int choicesCount = 3;
 
     int pending;
     bool showing;
     readonly List<Option> choices = new List<Option>();
+    System.Random rng = new System.Random(5);
 
-    void OnEnable() => experience.LeveledUp += OnLeveledUp;
-    void OnDisable() => experience.LeveledUp -= OnLeveledUp;
+    TruckEntity Truck => game.LocalTruck;
+
+    void OnEnable() => Truck.Experience.LeveledUp += OnLeveledUp;
+    void OnDisable()
+    {
+        if (Truck != null && Truck.Experience != null) Truck.Experience.LeveledUp -= OnLeveledUp;
+    }
+
+    public void SetSeed(int seed) => rng = new System.Random(seed ^ 0x0C4D);
 
     void OnLeveledUp()
     {
@@ -67,7 +74,7 @@ public class UpgradeSystem : MonoBehaviour
         choices.Clear();
         for (int i = 0; i < choicesCount && pool.Count > 0; i++)
         {
-            int index = Random.Range(0, pool.Count);
+            int index = rng.Next(0, pool.Count);
             choices.Add(pool[index]);
             pool.RemoveAt(index);
         }
@@ -77,7 +84,7 @@ public class UpgradeSystem : MonoBehaviour
     void Choose(UpgradeType type)
     {
         if (!showing || GameManager.Instance.IsTruckDead) return;
-        stats.ApplyUpgrade(type);
+        Truck.Stats.ApplyUpgrade(type);
         pending--;
         if (pending > 0)
         {

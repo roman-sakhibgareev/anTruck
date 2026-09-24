@@ -1,21 +1,30 @@
 using System;
 using UnityEngine;
 
-public class TruckHealth : MonoBehaviour
+// Truck health logic over TruckState.health / dead. Damage arrives through
+// WorldActions.ApplyDamage (this component is the truck's IDamageable).
+public class TruckHealth : MonoBehaviour, IDamageable
 {
     public TruckStats stats;
 
-    public float Current { get; private set; }
+    TruckEntity entity;
+    TruckEntity Entity => entity != null ? entity : entity = GetComponent<TruckEntity>();
+    TruckState State => Entity.State;
+
+    public int Id => Entity.Id;
+    public bool IsAlive => !IsDead;
+    public float Current => State.health;
     public float Max { get; private set; }
-    public bool IsDead { get; private set; }
+    public bool IsDead => State.dead;
 
     public event Action Died;
-    public event Action<float> Damaged;
+    // (amount, source entity id)
+    public event Action<float, int> Damaged;
 
     void Awake()
     {
         Max = stats.MaxHealth;
-        Current = Max;
+        if (State.health <= 0f && !State.dead) State.health = Max;
         stats.Changed += OnStatsChanged;
     }
 
@@ -27,44 +36,44 @@ public class TruckHealth : MonoBehaviour
     void OnStatsChanged()
     {
         float newMax = stats.MaxHealth;
-        if (newMax > Max) Current += newMax - Max; // added max health arrives already filled
+        if (newMax > Max && !IsDead) State.health += newMax - Max; // added max health arrives already filled
         Max = newMax;
-        Current = Mathf.Min(Current, Max);
+        State.health = Mathf.Min(State.health, Max);
     }
 
-    public void TakeDamage(float amount)
+    public void TakeDamage(float amount, int sourceId)
     {
         if (IsDead || DebugOptions.Invulnerable) return;
-        Current -= amount;
-        Damaged?.Invoke(amount);
-        if (Current <= 0f) Kill();
+        State.health -= amount;
+        Damaged?.Invoke(amount, sourceId);
+        if (State.health <= 0f) Kill(sourceId);
     }
 
-    public void Kill()
+    public void Kill(int sourceId)
     {
         if (IsDead) return;
-        Current = 0f;
-        IsDead = true;
+        State.health = 0f;
+        State.dead = true;
         Died?.Invoke();
     }
 
     public void Heal(float amount)
     {
         if (IsDead) return;
-        Current = Mathf.Min(Max, Current + amount);
+        State.health = Mathf.Min(Max, State.health + amount);
     }
 
     // Fresh truck: alive with full health.
     public void Revive()
     {
         Max = stats.MaxHealth;
-        Current = Max;
-        IsDead = false;
+        State.health = Max;
+        State.dead = false;
     }
 
     public void Restore(float health)
     {
         Revive();
-        Current = Mathf.Clamp(health, 1f, Max);
+        State.health = Mathf.Clamp(health, 1f, Max);
     }
 }

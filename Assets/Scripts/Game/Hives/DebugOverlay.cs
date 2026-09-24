@@ -153,7 +153,7 @@ public class DebugOverlay : MonoBehaviour
 
             Hive nearest = null;
             float best = float.MaxValue;
-            Vector3 p = bugs.player.position;
+            Vector3 p = game.LocalTruck.transform.position;
             foreach (var h in hives.Hives)
             {
                 float d = Vector3.Distance(p, h.position);

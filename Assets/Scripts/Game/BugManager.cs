@@ -6,15 +6,20 @@ using UnityEngine;
 // pooled GameObjects without colliders/rigidbodies or their own Update — one loop here moves
 // them all and snaps them onto the terrain, which keeps hundreds of bugs cheap.
 //
+// Bugs attack trucks, not "the player": each bug goes for the nearest truck that isn't dead or
+// safe in the base (TruckEntity.All), and can bite / be crushed by any truck it touches. All
+// damage goes through WorldActions; randomness comes from this manager's seeded System.Random.
+//
 // Where bugs come from depends on HiveSettings.spawnMode:
 //  * Hives — HiveSystem simulates hives/squads/packs as numbers and asks this manager to
-//    materialize some of their bugs near the truck (Bug.group points at the owner).
+//    materialize some of their bugs near the players' trucks (Bug.group points at the owner).
 //  * AroundPlayer — the old prototype spawner below: the map is seeded with initialBugs and a
-//    "director" keeps at least N bugs within nearbyRadius of the truck, spawning on a ring.
+//    "director" keeps at least N bugs within nearbyRadius of every player truck.
 public class BugManager : MonoBehaviour
 {
-    public class Bug
+    public class Bug : IDamageable
     {
+        public BugManager owner;
         public int id;                  // stable entity id, new for every spawn of a pooled bug
         public Transform transform;
         public Renderer body;
@@ -32,15 +37,17 @@ public class BugManager : MonoBehaviour
         public bool alive;
         public int index;
         public BugGroup group;
+
+        public int Id => id;
+        public bool IsAlive => alive;
+        public void TakeDamage(float amount, int sourceId) => owner.Damage(this, amount, sourceId);
+        public void Kill(int sourceId) => owner.Kill(this, true, sourceId);
     }
 
     public static BugManager Instance { get; private set; }
 
     [Header("References")]
     public HiveSettings settings;
-    public Transform player;
-    public TruckEntity playerBody;
-    public TruckHealth playerHealth;
     public Terrain terrain;
     public Material bugMaterial;
     public Material bugHitMaterial;
@@ -66,8 +73,6 @@ public class BugManager : MonoBehaviour
     public Vector3 safeZoneCenter = Vector3.zero;
     [Tooltip("Bugs never enter this radius around the base centre (covers walls and gate).")]
     public float baseBlockRadius = 26f;
-    [Tooltip("Truck inside this square (half size) is 'at the base': bugs lose interest.")]
-    public float baseSafeHalfSize = 17f;
     public float mapMargin = 15f;
 
     [Header("AroundPlayer spawn mode")]
@@ -92,18 +97,19 @@ public class BugManager : MonoBehaviour
     readonly Dictionary<long, List<Bug>> grid = new Dictionary<long, List<Bug>>();
     readonly List<long> usedCells = new List<long>();
 
-    Rigidbody playerRb;
+    readonly List<TruckEntity> targets = new List<TruckEntity>();   // trucks bugs may chase and bite
+    readonly List<TruckEntity> contacts = new List<TruckEntity>();  // live trucks (pushing, roadkill)
+    System.Random rng = new System.Random(1);
     Vector2 mapMin, mapMax;
     float spawnBudget;
     float bugRadius;
     Transform bugRoot;
 
-    public event Action<Bug> BugKilled;
+    // (bug, id of the entity that killed it — a truck, 0 = world)
+    public event Action<Bug, int> BugKilled;
 
     public int AliveCount => alive.Count;
     public int FeralCount { get; private set; }
-    // Truck is inside the base (or bugs are told to ignore it for debugging): no chasing, no biting.
-    public bool PlayerSafe { get; private set; }
     public float BugRadius => bugRadius;
     bool LegacyMode => settings == null || settings.spawnMode == SpawnMode.AroundPlayer;
     float Minutes => GameManager.Instance != null ? GameManager.Instance.GameTime / 60f : 0f;
@@ -112,7 +118,6 @@ public class BugManager : MonoBehaviour
     void Awake()
     {
         Instance = this;
-        playerRb = player.GetComponent<Rigidbody>();
         bugRadius = Mathf.Max(bugSize.x, bugSize.z) * 0.5f;
         bugRoot = new GameObject("Bugs").transform;
 
@@ -131,16 +136,26 @@ public class BugManager : MonoBehaviour
     }
 
     // Called by GameManager when a game starts (the world is empty in the main menu).
-    public void BeginLegacySpawn()
+    public void BeginLegacySpawn(int seed)
     {
+        rng = new System.Random(seed ^ 0x2F6B3A1);
         started = true;
         if (!LegacyMode) return;
         int attempts = initialBugs * 4;
         while (alive.Count < initialBugs && attempts-- > 0)
         {
-            var pos = new Vector3(UnityEngine.Random.Range(mapMin.x, mapMax.x), 0f, UnityEngine.Random.Range(mapMin.y, mapMax.y));
+            var pos = new Vector3(Range(mapMin.x, mapMax.x), 0f, Range(mapMin.y, mapMax.y));
             if (IsValidLegacySpawn(pos)) Spawn(pos);
         }
+    }
+
+    float Range(float min, float max) => min + (float)rng.NextDouble() * (max - min);
+
+    Vector2 InsideUnitCircle()
+    {
+        float a = (float)rng.NextDouble() * Mathf.PI * 2f;
+        float r = Mathf.Sqrt((float)rng.NextDouble());
+        return new Vector2(Mathf.Cos(a) * r, Mathf.Sin(a) * r);
     }
 
     void Update()
@@ -151,48 +166,90 @@ public class BugManager : MonoBehaviour
         if (LegacyMode && started) RunDirector(dt);
         RebuildGrid();
 
-        Vector3 playerPos = player.position;
-        PlayerSafe = (Mathf.Abs(playerPos.x - safeZoneCenter.x) < baseSafeHalfSize && Mathf.Abs(playerPos.z - safeZoneCenter.z) < baseSafeHalfSize)
-            || playerHealth.IsDead || DebugOptions.BugsIgnorePlayer;
+        targets.Clear();
+        contacts.Clear();
+        foreach (var truck in TruckEntity.All)
+        {
+            if (!truck.IsAlive) continue;
+            contacts.Add(truck);
+            if (!truck.IgnoredByBugs) targets.Add(truck);
+        }
         float speed = Mathf.Min(maxChaseSpeed, chaseSpeed + chaseSpeedGrowthPerMinute * Minutes);
-        float truckSpeed = playerRb != null ? playerRb.linearVelocity.magnitude : 0f;
 
         // Iterate backwards: a bug removed here is swap-removed with the last (already updated) one.
         for (int i = alive.Count - 1; i >= 0; i--)
-            UpdateBug(alive[i], dt, playerPos, speed, truckSpeed);
+            UpdateBug(alive[i], dt, speed);
     }
 
-    void UpdateBug(Bug b, float dt, Vector3 playerPos, float speed, float truckSpeed)
+    // Nearest truck in 'list' (flat), or null.
+    static TruckEntity Nearest(List<TruckEntity> list, Vector3 from, out float distSq)
     {
-        Vector3 toPlayer = playerPos - b.position;
-        toPlayer.y = 0f;
-        float distSq = toPlayer.sqrMagnitude;
+        TruckEntity best = null;
+        distSq = float.MaxValue;
+        for (int i = 0; i < list.Count; i++)
+        {
+            Vector3 d = list[i].transform.position - from;
+            float sq = d.x * d.x + d.z * d.z;
+            if (sq < distSq)
+            {
+                distSq = sq;
+                best = list[i];
+            }
+        }
+        return best;
+    }
+
+    // Distance from 'from' to the nearest truck of a player (materialization anchors).
+    public static float DistanceToPlayers(Vector3 from)
+    {
+        TruckEntity.Nearest(from, t => t.PlayerId != 0, out float d);
+        return d;
+    }
+
+    static Vector3 FlatTo(Vector3 from, Vector3 to)
+    {
+        Vector3 d = to - from;
+        d.y = 0f;
+        return d;
+    }
+
+    void UpdateBug(Bug b, float dt, float speed)
+    {
+        TruckEntity target = Nearest(targets, b.position, out float targetDistSq);
 
         Vector3 move;
         if (b.group != null)
         {
-            move = GroupMove(b, dt, toPlayer, distSq, speed);
+            move = GroupMove(b, dt, target, targetDistSq, speed);
         }
         else if (b.feral)
         {
             float despawn = settings.materializeRadius + settings.dematerializeHysteresis;
-            if (distSq > despawn * despawn)
+            if (DistanceToPlayers(b.position) > despawn)
             {
-                Kill(b, false);
+                Kill(b, false, 0);
                 return;
             }
-            move = PlayerSafe ? Wander(b, dt, b.position, 15f) : toPlayer.normalized * speed;
+            move = target == null ? Wander(b, dt, b.position, 15f) : FlatTo(b.position, target.transform.position).normalized * speed;
         }
         else
         {
-            move = LegacyMove(b, dt, toPlayer, distSq, speed);
+            move = LegacyMove(b, dt, target, targetDistSq, speed);
         }
 
-        if (distSq < 100f * 100f) move += Separation(b) * separationStrength;
+        Nearest(contacts, b.position, out float contactDistSq);
+        if (contactDistSq < 100f * 100f) move += Separation(b) * separationStrength;
         Vector3 previous = b.position;
         b.position += move * dt;
 
-        if (distSq < 15f * 15f && HandleTruckContact(b, dt, truckSpeed)) return;
+        if (contactDistSq < 15f * 15f)
+        {
+            for (int i = 0; i < contacts.Count; i++)
+            {
+                Vector3 d = contacts[i].transform.position - b.position;
+                if (d.x * d.x + d.z * d.z < 15f * 15f && HandleTruckContact(b, contacts[i], dt)) return;
+            }
+        }
 
         KeepOutOfCircle(b, safeZoneCenter, baseBlockRadius);
         if (b.group is Hive hive) KeepOutOfCircle(b, hive.position, hive.radius + bugRadius);
@@ -213,14 +270,24 @@ public class BugManager : MonoBehaviour
         }
     }
 
-    // Hive / squad / pack bug: attack when the group is aggroed, otherwise keep formation
-    // (traveling groups) or guard the anchor, running back home when too far from it.
-    Vector3 GroupMove(Bug b, float dt, Vector3 toPlayer, float distSq, float speed)
+    // Hive / squad / pack bug: attack the group's target truck when the group is aggroed,
+    // otherwise keep formation (traveling groups) or guard the anchor, running back home when
+    // too far from it. A truck coming close to any of the group's bugs aggroes the whole group.
+    Vector3 GroupMove(Bug b, float dt, TruckEntity nearest, float nearestDistSq, float speed)
     {
         BugGroup g = b.group;
         float aggro = settings.aggroRadius;
-        if (!PlayerSafe && !g.aggro && distSq < aggro * aggro) g.aggro = true;
-        if (g.aggro && !PlayerSafe) return toPlayer.normalized * speed;
+        if (!g.aggro && nearest != null && nearestDistSq < aggro * aggro)
+        {
+            g.aggro = true;
+            g.targetTruckId = nearest.Id;
+        }
+        if (g.aggro)
+        {
+            TruckEntity target = TruckEntity.Find(g.targetTruckId);
+            if (target == null || target.IgnoredByBugs) target = nearest;
+            if (target != null) return FlatTo(b.position, target.transform.position).normalized * speed;
+        }
 
         Vector3 toAnchor = g.position - b.position;
         toAnchor.y = 0f;
@@ -243,11 +310,11 @@ public class BugManager : MonoBehaviour
         return Wander(b, dt, g.position, guard);
     }
 
-    Vector3 LegacyMove(Bug b, float dt, Vector3 toPlayer, float distSq, float speed)
+    Vector3 LegacyMove(Bug b, float dt, TruckEntity target, float distSq, float speed)
     {
-        if (PlayerSafe || distSq > loseAggroRadius * loseAggroRadius) b.chasing = false;
+        if (target == null || distSq > loseAggroRadius * loseAggroRadius) b.chasing = false;
         else if (distSq < aggroRadius * aggroRadius) b.chasing = true;
-        return b.chasing ? toPlayer.normalized * speed : Wander(b, dt, b.position, 15f);
+        return b.chasing ? FlatTo(b.position, target.transform.position).normalized * speed : Wander(b, dt, b.position, 15f);
     }
 
     // Slow walk to random points within 'radius' of 'center' with pauses.
@@ -256,9 +323,9 @@ public class BugManager : MonoBehaviour
         b.wanderTimer -= dt;
         if (b.wanderTimer <= 0f)
         {
-            Vector2 r = UnityEngine.Random.insideUnitCircle * radius;
+            Vector2 r = InsideUnitCircle() * radius;
             b.wanderTarget = center + new Vector3(r.x, 0f, r.y);
-            b.wanderTimer = UnityEngine.Random.Range(3f, 7f);
+            b.wanderTimer = Range(3f, 7f);
         }
         Vector3 toTarget = b.wanderTarget - b.position;
         toTarget.y = 0f;
@@ -266,18 +333,18 @@ public class BugManager : MonoBehaviour
     }
 
     // Returns true if the bug died (was run over).
-    bool HandleTruckContact(Bug b, float dt, float truckSpeed)
+    bool HandleTruckContact(Bug b, TruckEntity truck, float dt)
     {
-        Transform t = playerBody.transform;
-        Vector3 closest = playerBody.ClosestHullPoint(b.position);
+        Transform t = truck.transform;
+        Vector3 closest = truck.ClosestHullPoint(b.position);
         Vector3 delta = b.position - closest;
         delta.y = 0f;
         float dist = delta.magnitude;
         if (dist > bugRadius + 0.3f) return false;
 
-        if (truckSpeed >= roadkillSpeed)
+        if (truck.Speed >= roadkillSpeed)
         {
-            Kill(b, true);
+            WorldActions.Kill(b.id, truck.Id);
             return true;
         }
 
@@ -289,10 +356,10 @@ public class BugManager : MonoBehaviour
         }
 
         b.biteTimer -= dt;
-        if (b.biteTimer <= 0f && !PlayerSafe)
+        if (b.biteTimer <= 0f && !truck.IgnoredByBugs)
         {
             b.biteTimer = biteInterval;
-            if (playerHealth != null) playerHealth.TakeDamage(contactDamage);
+            WorldActions.ApplyDamage(truck.Id, contactDamage, b.id);
         }
         return false;
     }
@@ -328,7 +395,7 @@ public class BugManager : MonoBehaviour
                 if (sq >= minDistSq) continue;
                 if (sq < 0.0001f)
                 {
-                    d = new Vector3(UnityEngine.Random.Range(-1f, 1f), 0f, UnityEngine.Random.Range(-1f, 1f));
+                    d = new Vector3(Range(-1f, 1f), 0f, Range(-1f, 1f));
                     sq = Mathf.Max(d.sqrMagnitude, 0.0001f);
                 }
                 float dist = Mathf.Sqrt(sq);
@@ -409,16 +476,23 @@ public class BugManager : MonoBehaviour
         return best;
     }
 
-    public void Damage(Bug b, float amount, int sourceId = 0)
+    // Use WorldActions.ApplyDamage(bug.id, ...) from gameplay code.
+    public void Damage(Bug b, float amount, int sourceId)
     {
         if (!b.alive) return;
         b.health -= amount;
         if (b.health <= 0f)
         {
-            Kill(b, true);
+            Kill(b, true, sourceId);
             return;
         }
-        if (b.group != null && !PlayerSafe) b.group.aggro = true;
+        // The group turns on whoever shot it.
+        var source = TruckEntity.Find(sourceId);
+        if (b.group != null && source != null && !source.IgnoredByBugs)
+        {
+            b.group.aggro = true;
+            b.group.targetTruckId = source.Id;
+        }
         b.flashTimer = 0.08f;
         b.body.sharedMaterial = bugHitMaterial;
     }
@@ -448,7 +522,7 @@ public class BugManager : MonoBehaviour
 
     // Returns the bug to the pool without touching its group's population (it goes back to
     // being "just a number" in the hive/squad).
-    public void Despawn(Bug b) => Kill(b, false);
+    public void Despawn(Bug b) => Kill(b, false, 0);
 
     // The bug's group is gone (e.g. hive destroyed): it keeps attacking on its own.
     public void MakeFeral(Bug b)
@@ -462,39 +536,42 @@ public class BugManager : MonoBehaviour
 
     // ---------- AroundPlayer spawning ----------
 
+    // Keeps the bug count up around every player's truck.
     void RunDirector(float dt)
     {
         int target = Mathf.Min(nearbyTargetMax, Mathf.RoundToInt(nearbyTargetStart + nearbyTargetPerMinute * Minutes));
-        int nearby = CountWithin(player.position, nearbyRadius);
-        if (nearby >= target)
-        {
-            spawnBudget = 0f;
-            return;
-        }
-
         spawnBudget += spawnPerSecond * dt;
-        while (spawnBudget >= 1f && nearby < target)
+        bool anyShort = false;
+        foreach (var truck in TruckEntity.All)
         {
-            spawnBudget -= 1f;
-            if (!TrySpawnNearPlayer()) break;
-            nearby++;
+            if (truck.PlayerId == 0) continue;
+            int nearby = CountWithin(truck.transform.position, nearbyRadius);
+            while (spawnBudget >= 1f && nearby < target)
+            {
+                anyShort = true;
+                spawnBudget -= 1f;
+                if (!TrySpawnNear(truck.transform.position)) break;
+                nearby++;
+            }
+            if (nearby < target) anyShort = true;
         }
+        if (!anyShort) spawnBudget = 0f;
     }
 
-    bool TrySpawnNearPlayer()
+    bool TrySpawnNear(Vector3 center)
     {
         for (int attempt = 0; attempt < 10; attempt++)
         {
-            float angle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
-            float radius = UnityEngine.Random.Range(spawnRingMin, spawnRingMax);
-            Vector3 pos = player.position + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
+            float angle = Range(0f, Mathf.PI * 2f);
+            float radius = Range(spawnRingMin, spawnRingMax);
+            Vector3 pos = center + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
             if (!IsValidLegacySpawn(pos)) continue;
 
             if (alive.Count >= maxBugs)
             {
-                Bug far = FindFarthest(player.position, recycleDistance);
+                Bug far = FindFarthestFromPlayers(recycleDistance);
                 if (far == null) return false;
-                Kill(far, false);
+                Kill(far, false, 0);
             }
             Spawn(pos);
             return true;
@@ -519,9 +596,9 @@ public class BugManager : MonoBehaviour
         b.id = EntityIds.Next();
         b.position = pos;
         b.velocity = Vector3.zero;
-        b.heading = Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f) * Vector3.forward;
+        b.heading = Quaternion.Euler(0f, Range(0f, 360f), 0f) * Vector3.forward;
         b.wanderTarget = pos;
-        b.wanderTimer = UnityEngine.Random.Range(0f, 3f);
+        b.wanderTimer = Range(0f, 3f);
         b.health = baseHealth * (1f + healthGrowthPerMinute * Minutes);
         b.biteTimer = 0f;
         b.flashTimer = 0f;
@@ -534,14 +611,17 @@ public class BugManager : MonoBehaviour
         b.transform.gameObject.SetActive(true);
         b.index = alive.Count;
         alive.Add(b);
+        WorldActions.Register(b);
         return b;
     }
 
-    // byPlayer: the truck killed it (reward + population loss). Otherwise it is only despawned.
-    void Kill(Bug b, bool byPlayer)
+    // killed: really died (population loss, BugKilled with the killer's id). Otherwise the bug is
+    // only despawned back into its group's numbers.
+    void Kill(Bug b, bool killed, int sourceId)
     {
         if (!b.alive) return;
         b.alive = false;
+        WorldActions.Unregister(b.id);
         b.transform.gameObject.SetActive(false);
 
         int last = alive.Count - 1;
@@ -554,7 +634,7 @@ public class BugManager : MonoBehaviour
         if (b.group != null)
         {
             b.group.bugs.Remove(b);
-            if (byPlayer) b.group.population--;
+            if (killed) b.group.population--;
             b.group = null;
         }
         if (b.feral)
@@ -563,7 +643,7 @@ public class BugManager : MonoBehaviour
             FeralCount--;
         }
 
-        if (byPlayer) BugKilled?.Invoke(b);
+        if (killed) BugKilled?.Invoke(b, sourceId);
     }
 
     Bug CreateBug()
@@ -578,7 +658,7 @@ public class BugManager : MonoBehaviour
         CreatePart(PrimitiveType.Cube, "EyeL", root, new Vector3(-bugSize.x * 0.25f, eyeY, eyeZ), eyeSize, bugEyeMaterial);
         CreatePart(PrimitiveType.Cube, "EyeR", root, new Vector3(bugSize.x * 0.25f, eyeY, eyeZ), eyeSize, bugEyeMaterial);
 
-        return new Bug { transform = root, body = body };
+        return new Bug { owner = this, transform = root, body = body };
     }
 
     static Renderer CreatePart(PrimitiveType type, string name, Transform parent, Vector3 localPos, Vector3 scale, Material mat)
@@ -608,18 +688,17 @@ public class BugManager : MonoBehaviour
         return count;
     }
 
-    Bug FindFarthest(Vector3 from, float minDistance)
+    // Bug farthest from every player truck (at least minDistance away).
+    Bug FindFarthestFromPlayers(float minDistance)
     {
         Bug best = null;
-        float bestSq = minDistance * minDistance;
+        float bestDist = minDistance;
         for (int i = 0; i < alive.Count; i++)
         {
-            Vector3 d = alive[i].position - from;
-            d.y = 0f;
-            float sq = d.sqrMagnitude;
-            if (sq > bestSq)
+            float d = DistanceToPlayers(alive[i].position);
+            if (d > bestDist)
             {
-                bestSq = sq;
+                bestDist = d;
                 best = alive[i];
             }
         }

@@ -121,11 +121,11 @@ public class ProjectileSystem : MonoBehaviour
                 }
                 else if (hitBug != null)
                 {
-                    bugs.Damage(hitBug, damage, p.ownerId);
+                    WorldActions.ApplyDamage(hitBug.id, damage, p.ownerId);
                 }
                 else if (hitStructure != null)
                 {
-                    structures.DamageStructure(hitStructure, damage, p.ownerId);
+                    WorldActions.ApplyDamage(hitStructure.id, damage, p.ownerId);
                 }
                 Release(i);
                 continue;
@@ -143,7 +143,7 @@ public class ProjectileSystem : MonoBehaviour
         float radius = p.weapon.splashRadius;
         splashHits.Clear();
         bugs.QueryRadius(point, radius, splashHits);
-        foreach (var b in splashHits) bugs.Damage(b, damage, p.ownerId);
+        foreach (var b in splashHits) WorldActions.ApplyDamage(b.id, damage, p.ownerId);
         if (structures != null) structures.DamageStructuresInRadius(point, radius, damage, p.ownerId);
 
         Transform t = explosionPool.Count > 0 ? explosionPool.Pop() : CreateSphere("Burst", explosionMaterial);

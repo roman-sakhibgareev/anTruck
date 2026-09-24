@@ -4,12 +4,20 @@ using UnityEngine;
 
 public static class SaveSystem
 {
+    // Bump when the save layout changes incompatibly. 2: players list, entity ids, weapons per mount.
+    public const int Version = 2;
+
     public static string FilePath => Path.Combine(Application.persistentDataPath, "save.json");
 
-    public static bool Exists => File.Exists(FilePath);
+    // A save file exists and can be continued.
+    public static bool Exists => File.Exists(FilePath) && ReadVersion() == Version;
+
+    // A save file exists but was written by an older (or newer) version of the game.
+    public static bool IncompatibleSave => File.Exists(FilePath) && ReadVersion() != Version;
 
     public static void Save(SaveData data)
     {
+        data.version = Version;
         // Write to a temp file first so a crash mid-write can't corrupt the existing save.
         string tmp = FilePath + ".tmp";
         File.WriteAllText(tmp, JsonUtility.ToJson(data, true));
@@ -24,7 +32,7 @@ public static class SaveSystem
         try
         {
             data = JsonUtility.FromJson<SaveData>(File.ReadAllText(FilePath));
-            return data != null;
+            return data != null && data.version == Version;
         }
         catch (Exception e)
         {
@@ -35,7 +43,26 @@ public static class SaveSystem
 
     public static void Delete()
     {
-        if (Exists) File.Delete(FilePath);
+        if (File.Exists(FilePath)) File.Delete(FilePath);
+    }
+
+    [Serializable]
+    class VersionOnly
+    {
+        public int version;
+    }
+
+    static int ReadVersion()
+    {
+        try
+        {
+            var v = JsonUtility.FromJson<VersionOnly>(File.ReadAllText(FilePath));
+            return v != null ? v.version : 0;
+        }
+        catch (Exception)
+        {
+            return 0;
+        }
     }
 }
 

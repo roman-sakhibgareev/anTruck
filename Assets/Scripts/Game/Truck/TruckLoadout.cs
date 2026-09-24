@@ -38,6 +38,7 @@ public class TruckLoadout : MonoBehaviour
         installed[(int)part.slot] = part;
         stats.SetModifiers(SourceKey(part.slot), part.modifiers);
         if (visuals != null) visuals.Apply(part);
+        SyncState();
         Changed?.Invoke();
     }
 
@@ -49,6 +50,7 @@ public class TruckLoadout : MonoBehaviour
         weaponParts[mount] = part;
         if (mount == 0) installed[(int)PartSlot.Weapon] = part;
         weapons.Install(mount, part != null ? part.weapon : null);
+        SyncState();
         Changed?.Invoke();
     }
 
@@ -61,6 +63,15 @@ public class TruckLoadout : MonoBehaviour
         }
         if (weapons != null)
             for (int m = 1; m < weapons.MountCount; m++) InstallWeapon(m, null);
+    }
+
+    // Installed part ids go into the truck state (saved per player).
+    void SyncState()
+    {
+        var entity = GetComponent<TruckEntity>();
+        if (entity == null) return;
+        entity.State.parts = PartIds();
+        entity.State.weapons = WeaponIds();
     }
 
     public string[] PartIds()

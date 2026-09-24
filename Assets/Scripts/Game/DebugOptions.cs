@@ -16,7 +16,11 @@ public class DebugOptions : MonoBehaviour
     public bool freezeTruck;
     public bool invulnerable;
 
-    public Rigidbody truckBody;
+    public GameManager game;
+
+    // Debug tools act on the local player's truck.
+    TruckEntity Truck => game != null ? game.LocalTruck : null;
+    Rigidbody truckBody => Truck != null ? Truck.Body : null;
 
     [Header("Autopilot (drives the truck to a point, for tests)")]
     public bool autopilot;
@@ -42,8 +46,7 @@ public class DebugOptions : MonoBehaviour
         if (truckBody != null && appliedFreeze != freezeTruck)
         {
             appliedFreeze = freezeTruck;
-            var game = GameManager.Instance;
-            if (game == null || !game.IsTruckDead) truckBody.isKinematic = freezeTruck;
+            if (!game.IsTruckDead) truckBody.isKinematic = freezeTruck;
         }
     }
 
@@ -138,16 +141,50 @@ public class DebugOptions : MonoBehaviour
 
     public void AddCargo(int amount)
     {
-        var game = GameManager.Instance;
-        if (game == null) return;
-        if (amount > 0) game.cargo.Add(amount);
-        else game.cargo.Set(game.cargo.Amount + amount);
+        if (Truck == null) return;
+        if (amount > 0) Truck.Cargo.Add(amount);
+        else Truck.Cargo.Set(Truck.Cargo.Amount + amount);
+    }
+
+    // Second truck without a player or input (weapons off), 'distance' m to the right of the
+    // local truck — to check that bugs pick the nearest of several trucks. Dies like any truck.
+    public TruckEntity SpawnDummyTruck(float distance = 12f)
+    {
+        var source = Truck;
+        if (source == null) return null;
+        Vector3 pos = source.transform.position + source.transform.right * distance + Vector3.up * 0.5f;
+        var bugs = BugManager.Instance;
+        if (bugs != null) pos.y = bugs.GroundHeight(pos) + 0.5f;
+        var rot = Quaternion.Euler(0f, source.transform.eulerAngles.y, 0f);
+
+        var clone = Instantiate(source.gameObject, pos, rot);
+        clone.name = "DummyTruck";
+        // The copied weapon models are driven by the source's slots: drop them, a fresh default
+        // weapon is built by the clone's own loadout (and stays silent).
+        foreach (var mount in clone.GetComponent<TruckWeapons>().mounts)
+            for (int i = mount.childCount - 1; i >= 0; i--) DestroyImmediate(mount.GetChild(i).gameObject);
+
+        var dummy = clone.GetComponent<TruckEntity>();
+        dummy.PlayerId = 0;
+        dummy.SetState(new TruckState());
+        dummy.Weapons.SetFiring(false);
+        dummy.Health.Revive();
+        dummy.Body.isKinematic = false;
+        dummy.Car.inputEnabled = true;
+        foreach (var r in clone.GetComponentsInChildren<Renderer>(true)) r.enabled = true;
+        if (game != null) game.Watch(dummy);
+        return dummy;
+    }
+
+    public void RemoveDummyTrucks()
+    {
+        for (int i = TruckEntity.All.Count - 1; i >= 0; i--)
+            if (TruckEntity.All[i].PlayerId == 0) Destroy(TruckEntity.All[i].gameObject);
     }
 
     public void KillTruck()
     {
-        var game = GameManager.Instance;
-        if (game != null) game.truckHealth.Kill();
+        if (Truck != null) WorldActions.Kill(Truck.Id, 0);
     }
 
     public void SaveNow()
@@ -182,8 +219,11 @@ public class DebugOptions : MonoBehaviour
         var game = GameManager.Instance;
         string s = $"t={(game != null ? game.GameTime : 0f) / 60f:0.0}min x{Time.timeScale:0} fps={1f / Mathf.Max(Time.unscaledDeltaTime, 0.0001f):0}";
         if (game != null)
-            s += $" started={game.IsStarted} hp={game.truckHealth.Current:0}/{game.truckHealth.Max:0} dead={game.IsTruckDead} lvl={game.experience.Level} kills={game.Kills} paused={game.IsPaused}"
-               + $" cargo={game.cargo.Amount}/{game.cargo.Capacity} storage={game.baseController.Storage} inBase={game.baseController.TruckInside} gate={game.baseController.GateOpen:0.00}";
+        {
+            var t = game.LocalTruck;
+            s += $" started={game.IsStarted} hp={t.Health.Current:0}/{t.Health.Max:0} dead={game.IsTruckDead} lvl={t.Experience.Level} kills={game.Kills} paused={game.IsPaused}"
+               + $" cargo={t.Cargo.Amount}/{t.Cargo.Capacity} storage={game.baseController.Storage} inBase={t.AtBase} gate={game.baseController.GateOpen:0.00} trucks={TruckEntity.All.Count}";
+        }
         if (bugs != null) s += $" onScene={bugs.AliveCount} feral={bugs.FeralCount}";
         if (hives != null && hives.Active)
         {

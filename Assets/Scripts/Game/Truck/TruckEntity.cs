@@ -1,18 +1,139 @@
+using System;
+using System.Collections.Generic;
 using UnityEngine;
 
-// A truck in the world. Hull is the simplified box the gameplay code uses for contacts
-// (bugs biting / being crushed, the base gate): it covers cab, hood and bed of the model.
+// A truck in the world, and the registry of all trucks. There is no "the player": bugs pick
+// targets from All, the materializer works around every player's truck, and the camera / UI
+// follow only the local player's one. The truck's game state lives in State (plain data);
+// the components on this object are the logic working on it. Hull is the simplified box the
+// gameplay code uses for contacts (bugs biting / being crushed, the base gate).
 public class TruckEntity : MonoBehaviour
 {
-    public int Id { get; private set; }
+    static readonly List<TruckEntity> all = new List<TruckEntity>();
+    public static IReadOnlyList<TruckEntity> All => all;
 
     [Header("Hull (truck-local box)")]
     public Vector3 hullCenter = new Vector3(0f, 1.25f, -0.35f);
     public Vector3 hullSize = new Vector3(2f, 1.4f, 5.2f);
 
+    public int Id { get; private set; }
+    // Owning player's id; 0 = nobody (e.g. the debug dummy truck).
+    public int PlayerId { get; set; }
+
+    // Filled by the truck's input source every frame; read by CarController.
+    public TruckCommands Commands;
+    TruckActions pendingActions;
+
+    // Set by BaseController: the truck is inside the walls / on the garage pad.
+    public bool AtBase { get; set; }
+    public bool InGarage { get; set; }
+
+    TruckState state;
+    public TruckState State
+    {
+        get
+        {
+            if (state == null) state = new TruckState { truckId = Id };
+            return state;
+        }
+    }
+
+    public CarController Car { get; private set; }
+    public Rigidbody Body { get; private set; }
+    public TruckHealth Health { get; private set; }
+    public TruckStats Stats { get; private set; }
+    public TruckLoadout Loadout { get; private set; }
+    public TruckCargo Cargo { get; private set; }
+    public Experience Experience { get; private set; }
+    public TruckWeapons Weapons { get; private set; }
+
+    public bool IsAlive => Health != null && !Health.IsDead && isActiveAndEnabled;
+    // Bugs neither chase nor bite a truck that is dead or safe inside the base.
+    public bool IgnoredByBugs => !IsAlive || AtBase || DebugOptions.BugsIgnorePlayer;
+    public float Speed => Body != null && !Body.isKinematic ? Body.linearVelocity.magnitude : 0f;
+
+    public event Action<TruckEntity> Removed;
+
     void Awake()
     {
-        if (Id == 0) Id = EntityIds.Next();
+        Car = GetComponent<CarController>();
+        Body = GetComponent<Rigidbody>();
+        Health = GetComponent<TruckHealth>();
+        Stats = GetComponent<TruckStats>();
+        Loadout = GetComponent<TruckLoadout>();
+        Cargo = GetComponent<TruckCargo>();
+        Experience = GetComponent<Experience>();
+        Weapons = GetComponent<TruckWeapons>();
+        if (Id == 0) SetId(EntityIds.Next());
+    }
+
+    void OnEnable()
+    {
+        if (!all.Contains(this)) all.Add(this);
+    }
+
+    void OnDisable() => all.Remove(this);
+
+    void OnDestroy()
+    {
+        all.Remove(this);
+        WorldActions.Unregister(Id);
+        Removed?.Invoke(this);
+    }
+
+    // New or restored id (the truck keeps it in saves).
+    public void SetId(int id)
+    {
+        if (Id != 0) WorldActions.Unregister(Id);
+        Id = id;
+        EntityIds.Reserve(id);
+        State.truckId = id;
+        if (Health != null) WorldActions.Register(Health);
+    }
+
+    // Replaces the state object (loading a save / fresh truck).
+    public void SetState(TruckState newState)
+    {
+        state = newState ?? new TruckState();
+        state.truckId = Id;
+    }
+
+    public void QueueAction(TruckActions action) => pendingActions |= action;
+
+    public TruckActions ConsumeActions()
+    {
+        var a = pendingActions;
+        pendingActions = TruckActions.None;
+        return a;
+    }
+
+    public static TruckEntity Find(int id)
+    {
+        if (id == 0) return null;
+        for (int i = 0; i < all.Count; i++)
+            if (all[i].Id == id) return all[i];
+        return null;
+    }
+
+    // Nearest truck (flat distance) that passes 'filter'; null if none.
+    public static TruckEntity Nearest(Vector3 position, Func<TruckEntity, bool> filter, out float distance)
+    {
+        TruckEntity best = null;
+        float bestSq = float.MaxValue;
+        for (int i = 0; i < all.Count; i++)
+        {
+            var t = all[i];
+            if (filter != null && !filter(t)) continue;
+            Vector3 d = t.transform.position - position;
+            float sq = d.x * d.x + d.z * d.z;
+            if (sq < bestSq)
+            {
+                bestSq = sq;
+                best = t;
+            }
+        }
+        distance = best != null ? Mathf.Sqrt(bestSq) : float.MaxValue;
+        return best;
     }
 
     // Closest point of the hull box to 'point', in world space.

@@ -1,0 +1,37 @@
+using System;
+
+// Plain game-state data, kept apart from GameObjects and visuals. Logic components change it,
+// UI only reads it, the save file stores it as is.
+
+[Serializable]
+public class PlayerState
+{
+    public int id;
+    public string name;
+    [NonSerialized] public bool isLocal;
+    public TruckState truck = new TruckState();
+}
+
+// A player's truck and everything that is lost with it.
+[Serializable]
+public class TruckState
+{
+    public int truckId;
+    public float health;
+    public bool dead;
+    public int cargo;
+    public int level = 1;
+    public int xp;
+    public int[] cardLevels = new int[0];   // index = UpgradeType
+    public string[] parts = new string[0];  // TruckPart.id per PartSlot
+    public string[] weapons = new string[0];// weapon TruckPart.id per mount point
+    public int kills;
+    public float lifetime;
+}
+
+// The shared player base.
+[Serializable]
+public class BaseState
+{
+    public int storage;
+}

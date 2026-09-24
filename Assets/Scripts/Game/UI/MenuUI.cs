@@ -10,6 +10,7 @@ public class MenuUI : MonoBehaviour
     GameObject pauseMenu;
     GameObject settingsMenu;
     Button continueButton;
+    Text saveNote;
     Text sensitivityValue, zoomValue, followLabel;
 
     void Awake()
@@ -35,9 +36,8 @@ public class MenuUI : MonoBehaviour
         msLabel.text = "Настройки";
         UIFactory.PlaceCentered((RectTransform)mSettings.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -160f), new Vector2(420f, 80f));
 
-        var note = UIFactory.Text("Note", bg.transform, 20, TextAnchor.MiddleCenter);
-        note.text = "«Новая игра» удаляет сохранение";
-        UIFactory.PlaceCentered(note.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -230f), new Vector2(800f, 40f));
+        saveNote = UIFactory.Text("Note", bg.transform, 20, TextAnchor.MiddleCenter);
+        UIFactory.PlaceCentered(saveNote.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -240f), new Vector2(1000f, 60f));
 
         var dim = UIFactory.Image("PauseMenu", root, new Color(0f, 0f, 0f, 0.6f));
         UIFactory.Stretch(dim.rectTransform);
@@ -132,9 +132,14 @@ public class MenuUI : MonoBehaviour
 
     public void CloseSettings() => ShowSettings(false);
 
-    public void ShowMainMenu(bool hasSave)
+    // incompatibleSave: there is a save file from another version of the game — it can't be
+    // continued, "Новая игра" replaces it.
+    public void ShowMainMenu(bool hasSave, bool incompatibleSave = false)
     {
         continueButton.interactable = hasSave;
+        saveNote.text = incompatibleSave
+            ? "<color=#ffb060>Сохранение от старой версии игры несовместимо — начните новую игру.</color>"
+            : "«Новая игра» удаляет сохранение";
         mainMenu.SetActive(true);
     }
 

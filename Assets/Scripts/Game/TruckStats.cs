@@ -20,8 +20,25 @@ public class TruckStats : MonoBehaviour
 
     readonly Dictionary<string, StatModifier[]> sources = new Dictionary<string, StatModifier[]>();
     readonly float[] values = new float[StatInfo.Count];
-    readonly int[] cardLevels = new int[UpgradeCount];
     bool initialized;
+    TruckEntity entity;
+
+    // Card levels live in TruckState (index = UpgradeType).
+    int[] cardLevels
+    {
+        get
+        {
+            if (entity == null) entity = GetComponent<TruckEntity>();
+            var state = entity.State;
+            if (state.cardLevels == null || state.cardLevels.Length != UpgradeCount)
+            {
+                var levels = new int[UpgradeCount];
+                if (state.cardLevels != null) Array.Copy(state.cardLevels, levels, Mathf.Min(levels.Length, state.cardLevels.Length));
+                state.cardLevels = levels;
+            }
+            return state.cardLevels;
+        }
+    }
     CarController car;
 
     public event Action Changed;
@@ -103,10 +120,14 @@ public class TruckStats : MonoBehaviour
 
     public void SetCardLevels(int[] levels)
     {
-        Array.Clear(cardLevels, 0, cardLevels.Length);
-        if (levels != null) Array.Copy(levels, cardLevels, Mathf.Min(levels.Length, cardLevels.Length));
+        var current = cardLevels;
+        Array.Clear(current, 0, current.Length);
+        if (levels != null) Array.Copy(levels, current, Mathf.Min(levels.Length, current.Length));
         RebuildCards();
     }
+
+    // Re-applies the card levels already stored in the truck state (after loading).
+    public void RefreshCards() => RebuildCards();
 
     public static StatType CardStat(UpgradeType type)
     {
@@ -125,13 +146,14 @@ public class TruckStats : MonoBehaviour
     void RebuildCards()
     {
         var mods = new List<StatModifier>();
-        for (int i = 0; i < cardLevels.Length; i++)
+        var levels = cardLevels;
+        for (int i = 0; i < levels.Length; i++)
         {
-            if (cardLevels[i] <= 0) continue;
+            if (levels[i] <= 0) continue;
             if ((UpgradeType)i == UpgradeType.Accuracy)
-                mods.Add(new StatModifier(StatType.Spread, ModifierKind.Multiply, Mathf.Pow(definition.accuracyCardFactor, cardLevels[i])));
+                mods.Add(new StatModifier(StatType.Spread, ModifierKind.Multiply, Mathf.Pow(definition.accuracyCardFactor, levels[i])));
             else
-                mods.Add(new StatModifier(CardStat((UpgradeType)i), ModifierKind.Percent, definition.cardBonus * cardLevels[i]));
+                mods.Add(new StatModifier(CardStat((UpgradeType)i), ModifierKind.Percent, definition.cardBonus * levels[i]));
         }
         SetModifiers(CardsSource, mods.ToArray());
     }

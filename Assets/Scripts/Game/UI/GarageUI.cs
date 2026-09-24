@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 // Garage window: one row per slot with every part for it — price, stat changes
@@ -12,9 +11,12 @@ public class GarageUI : MonoBehaviour
 {
     public GameManager game;
     public BaseController baseController;
-    public TruckLoadout loadout;
-    public TruckStats stats;
     public PartCatalog catalog;
+
+    // The local player's truck; purchases go through WorldActions.
+    TruckEntity Truck => game.LocalTruck;
+    TruckLoadout loadout => Truck.Loadout;
+    TruckStats stats => Truck.Stats;
 
     class Card
     {
@@ -41,17 +43,12 @@ public class GarageUI : MonoBehaviour
         window.SetActive(false);
     }
 
+    // Opening / closing with E arrives as the truck's Interact action (GameManager).
     void Update()
     {
-        var kb = Keyboard.current;
-        if (kb != null && kb.eKey.wasPressedThisFrame && !game.IsPaused)
-        {
-            if (IsOpen) Close();
-            else if (baseController.TruckInGarage) Open();
-        }
         if (IsOpen)
         {
-            if (!baseController.TruckInGarage) Close();
+            if (!Truck.InGarage) Close();
             else Refresh();
         }
     }
@@ -72,10 +69,7 @@ public class GarageUI : MonoBehaviour
 
     void Buy(TruckPart part)
     {
-        if (loadout.Get(part.slot) == part || !baseController.TrySpend(part.price)) return;
-        loadout.Install(part);
-        game.Save();
-        Refresh();
+        if (game.LocalPlayer != null && WorldActions.TryPurchasePart(game.LocalPlayer.id, part.id, 0)) Refresh();
     }
 
     void Refresh()

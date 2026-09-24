@@ -43,6 +43,7 @@ public class TruckWeapons : MonoBehaviour
 
     Slot[] slots;
     TruckEntity entity;
+    bool firing = true;
 
     public event Action Changed;
 
@@ -89,8 +90,10 @@ public class TruckWeapons : MonoBehaviour
         Changed?.Invoke();
     }
 
+    // Off while the truck is dead: also applies to weapons installed later (fresh loadout).
     public void SetFiring(bool on)
     {
+        firing = on;
         foreach (var s in Slots)
             if (s.controller != null) s.controller.enabled = on;
     }
@@ -199,6 +202,7 @@ public class TruckWeapons : MonoBehaviour
         controller.MinElevationAt = yawAngle => clearance.MinElevationAt(yawAngle);
         int owner = entity != null ? entity.Id : 0;
         controller.Initialize(slot.weapon, yaw, pitch, muzzles.ToArray(), owner, owner * 31 + slot.mountIndex + 1);
+        controller.enabled = firing;
         slot.controller = controller;
     }
 

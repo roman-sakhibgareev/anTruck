@@ -9,12 +9,15 @@ using UnityEngine.UI;
 public class GameUI : MonoBehaviour
 {
     public GameManager game;
-    public TruckHealth health;
-    public Experience experience;
-    public TruckStats stats;
-    public TruckCargo cargo;
     public BaseController baseController;
     public BugManager bugs;
+
+    // The HUD shows the local player's truck; it only reads state.
+    TruckEntity Truck => game.LocalTruck;
+    TruckHealth health => Truck.Health;
+    Experience experience => Truck.Experience;
+    TruckStats stats => Truck.Stats;
+    TruckCargo cargo => Truck.Cargo;
 
     static readonly Color CargoColor = new Color(0.35f, 0.85f, 0.4f);
     static readonly Color CargoFullColor = new Color(1f, 0.55f, 0.1f);
@@ -75,8 +78,8 @@ public class GameUI : MonoBehaviour
             $"Скорость: {stats.Speed * 3.6f:0} км/ч\n" +
             $"Сцепление: x{stats.Grip:0.##}";
 
-        if (baseController.TruckInGarage) hintText.text = "<b>E</b> — открыть гараж";
-        else if (baseController.TruckInside) hintText.text = health.Current < health.Max ? "На базе — ремонт" : "На базе";
+        if (Truck.InGarage) hintText.text = "<b>E</b> — открыть гараж";
+        else if (Truck.AtBase) hintText.text = health.Current < health.Max ? "На базе — ремонт" : "На базе";
         else hintText.text = "";
 
         toastTimer -= Time.unscaledDeltaTime;

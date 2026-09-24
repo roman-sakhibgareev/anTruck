@@ -4,16 +4,17 @@ using UnityEngine;
 
 // Simulation side of the bug world. Hives, expansion squads and roaming packs are plain data
 // (BugGroup) simulated across the whole map every simTickInterval, without bug GameObjects.
-// Every frame the materializer compares each group with the truck position and asks
-// BugManager to spawn/despawn real bugs so that groups near the truck are represented by
-// pooled bug objects (closest groups first, up to maxMaterializedBugs).
+// Every frame the materializer compares each group with the positions of all players' trucks
+// and asks BugManager to spawn/despawn real bugs so that groups near any player are
+// represented by pooled bug objects (closest groups first, up to maxMaterializedBugs).
+// Groups and structures have stable entity ids; randomness comes from a System.Random seeded
+// with the world seed.
 public class HiveSystem : MonoBehaviour
 {
     public static HiveSystem Instance { get; private set; }
 
     public HiveSettings settings;
     public BugManager bugs;
-    public Transform player;
     public Terrain terrain;
 
     [Header("Materials")]
@@ -33,10 +34,10 @@ public class HiveSystem : MonoBehaviour
     Vector2 mapMin, mapMax;
     float simTimer;
     Transform viewRoot;
-    int nextHiveId;
+    System.Random rng = new System.Random(1);
 
-    // (destroyed structure, xp reward)
-    public event Action<BugGroup, int> StructureDestroyed;
+    // (destroyed structure, xp reward, id of the entity that destroyed it)
+    public event Action<BugGroup, int, int> StructureDestroyed;
 
     public IReadOnlyList<Hive> Hives => hives;
     public IReadOnlyList<Squad> Squads => squads;
@@ -97,7 +98,26 @@ public class HiveSystem : MonoBehaviour
     public void Initialize(int seed)
     {
         Seed = seed;
+        rng = new System.Random(seed ^ 0x51ED27);
+        Clear();
         if (Active) GenerateInitialHives(seed);
+    }
+
+    // Removes every group (starting a new world in the same scene).
+    void Clear()
+    {
+        for (int i = groups.Count - 1; i >= 0; i--) RemoveGroup(groups[i]);
+        HivesBuilt = HivesDestroyed = ExpansionsCancelled = 0;
+        simTimer = 0f;
+    }
+
+    float Range(float min, float max) => min + (float)rng.NextDouble() * (max - min);
+
+    Vector3 RandomOffset(float radius)
+    {
+        float a = (float)rng.NextDouble() * Mathf.PI * 2f;
+        float r = Mathf.Sqrt((float)rng.NextDouble()) * radius;
+        return new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
     }
 
     // Best-candidate sampling with a seeded RNG: each new hive is the valid candidate farthest
@@ -175,16 +195,28 @@ public class HiveSystem : MonoBehaviour
         return arrived;
     }
 
+    // A group attacks the nearest truck that comes within aggroRadius of its anchor and gives
+    // up once its target is dead, safe in the base or beyond leashRadius (then it may pick
+    // another truck in range).
     void UpdateAggro()
     {
-        Vector3 p = player.position;
-        bool safe = bugs.PlayerSafe;
         for (int i = 0; i < groups.Count; i++)
         {
             BugGroup g = groups[i];
-            float d = FlatDistance(p, g.position);
-            if (safe || d > settings.leashRadius) g.aggro = false;  // safe also covers DebugOptions.BugsIgnorePlayer
-            else if (d < settings.aggroRadius) g.aggro = true;
+            if (g.aggro)
+            {
+                var target = TruckEntity.Find(g.targetTruckId);
+                if (target != null && !target.IgnoredByBugs && FlatDistance(target.transform.position, g.position) <= settings.leashRadius)
+                    continue;
+                g.aggro = false;
+                g.targetTruckId = 0;
+            }
+            var nearest = TruckEntity.Nearest(g.position, t => !t.IgnoredByBugs, out float d);
+            if (nearest != null && d < settings.aggroRadius)
+            {
+                g.aggro = true;
+                g.targetTruckId = nearest.Id;
+            }
         }
     }
 
@@ -249,22 +281,31 @@ public class HiveSystem : MonoBehaviour
 
     // ---------- Hives ----------
 
-    Hive CreateHive(Vector3 pos, int level, int population)
+    Hive CreateHive(Vector3 pos, int level, int population, int id = 0)
     {
         pos.y = bugs.GroundHeight(pos);
         var h = new Hive
         {
-            id = nextHiveId++,
             position = pos,
             population = population,
-            expansionTimer = settings.expansionCooldown * UnityEngine.Random.Range(0.7f, 1.3f),
-            packTimer = UnityEngine.Random.Range(settings.packCooldown.x, settings.packCooldown.y),
+            expansionTimer = settings.expansionCooldown * Range(0.7f, 1.3f),
+            packTimer = Range(settings.packCooldown.x, settings.packCooldown.y),
         };
         h.view = HiveView.Create(viewRoot, pos, healthBarBackground, healthBarFill);
         SetHiveLevel(h, level);
         hives.Add(h);
-        groups.Add(h);
+        AddGroup(h, id);
         return h;
+    }
+
+    // Registers a new group: stable id (new or restored) and, for structures, damageable by id.
+    void AddGroup(BugGroup g, int id = 0)
+    {
+        g.system = this;
+        g.id = id != 0 ? id : EntityIds.Next();
+        EntityIds.Reserve(g.id);
+        groups.Add(g);
+        if (g.IsStructure) WorldActions.Register(g);
     }
 
     void SetHiveLevel(Hive h, int level)
@@ -285,7 +326,6 @@ public class HiveSystem : MonoBehaviour
     {
         var save = new HiveWorldSave
         {
-            nextHiveId = nextHiveId,
             hivesBuilt = HivesBuilt,
             hivesDestroyed = HivesDestroyed,
             expansionsCancelled = ExpansionsCancelled,
@@ -304,6 +344,7 @@ public class HiveSystem : MonoBehaviour
         {
             save.squads.Add(new SquadSave
             {
+                id = s.id,
                 position = s.position, target = s.target, population = s.population,
                 parentId = s.parent != null && !s.parent.removed ? s.parent.id : -1,
                 building = s.building, buildTimer = s.buildTimer, health = s.health,
@@ -313,6 +354,7 @@ public class HiveSystem : MonoBehaviour
         {
             save.packs.Add(new PackSave
             {
+                id = p.id,
                 position = p.position, population = p.population,
                 destinationId = p.destination != null && !p.destination.removed ? p.destination.id : -1,
             });
@@ -326,13 +368,14 @@ public class HiveSystem : MonoBehaviour
     {
         Seed = seed;
         if (!Active || save == null) return;
-        for (int i = groups.Count - 1; i >= 0; i--) RemoveGroup(groups[i]);
+        // The generator's position isn't saved: continue with a fresh stream derived from the seed.
+        rng = new System.Random(seed ^ 0x51ED27 ^ save.hives.Count * 7919);
+        Clear();
 
         var byId = new Dictionary<int, Hive>();
         foreach (var hs in save.hives)
         {
-            nextHiveId = hs.id;
-            Hive h = CreateHive(hs.position, hs.level, hs.population);
+            Hive h = CreateHive(hs.position, hs.level, hs.population, hs.id);
             h.health = Mathf.Clamp(hs.health, 1f, h.maxHealth);
             h.view.SetHealth(h.health / h.maxHealth);
             h.productionTimer = hs.productionTimer;
@@ -352,7 +395,7 @@ public class HiveSystem : MonoBehaviour
             };
             byId.TryGetValue(ss.parentId, out s.parent);
             squads.Add(s);
-            groups.Add(s);
+            AddGroup(s, ss.id);
             if (ss.building)
             {
                 StartBuilding(s);
@@ -367,10 +410,9 @@ public class HiveSystem : MonoBehaviour
             var p = new Pack { position = ps.position, population = ps.population };
             byId.TryGetValue(ps.destinationId, out p.destination);
             packs.Add(p);
-            groups.Add(p);
+            AddGroup(p, ps.id);
         }
 
-        nextHiveId = save.nextHiveId;
         HivesBuilt = save.hivesBuilt;
         HivesDestroyed = save.hivesDestroyed;
         ExpansionsCancelled = save.expansionsCancelled;
@@ -412,17 +454,17 @@ public class HiveSystem : MonoBehaviour
             radius = settings.siteDiameter * 0.5f,
         };
         h.population -= settings.squadSize;
-        TransferBugs(h, s, settings.squadSize);
         squads.Add(s);
-        groups.Add(s);
+        AddGroup(s);
+        TransferBugs(h, s, settings.squadSize);
     }
 
     bool FindExpansionSpot(Vector3 origin, out Vector3 spot)
     {
         for (int i = 0; i < settings.siteSearchAttempts; i++)
         {
-            float angle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
-            float dist = UnityEngine.Random.Range(settings.expansionMinDistance, settings.expansionMaxDistance);
+            float angle = Range(0f, Mathf.PI * 2f);
+            float dist = Range(settings.expansionMinDistance, settings.expansionMaxDistance);
             spot = origin + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * dist;
             if (IsValidHiveSpot(spot, settings.hiveMinSpacing)) return true;
         }
@@ -451,6 +493,7 @@ public class HiveSystem : MonoBehaviour
         s.maxHealth = settings.siteHealth;
         s.health = s.maxHealth;
         s.view = SiteView.Create(viewRoot, s.position, settings.siteDiameter, siteMaterial, siteProgressMaterial, healthBarBackground, healthBarFill);
+        WorldActions.Register(s);   // a construction site can now be shot
         // Bugs now guard the site instead of walking in formation.
         for (int i = 0; i < s.bugs.Count; i++) s.bugs[i].offset = RandomOffset(s.radius + 6f);
     }
@@ -467,17 +510,17 @@ public class HiveSystem : MonoBehaviour
 
     void TrySendPack(Hive h)
     {
-        h.packTimer = UnityEngine.Random.Range(settings.packCooldown.x, settings.packCooldown.y);
-        int size = UnityEngine.Random.Range(settings.packSizeMin, settings.packSizeMax + 1);
+        h.packTimer = Range(settings.packCooldown.x, settings.packCooldown.y);
+        int size = rng.Next(settings.packSizeMin, settings.packSizeMax + 1);
         if (h.population - size < settings.packHiveReserve) return;
         Hive destination = PickPackDestination(h.position, h);
         if (destination == null) return;
 
         var p = new Pack { position = h.position, destination = destination, population = size };
         h.population -= size;
-        TransferBugs(h, p, size);
         packs.Add(p);
-        groups.Add(p);
+        AddGroup(p);
+        TransferBugs(h, p, size);
     }
 
     Hive PickPackDestination(Vector3 from, Hive exclude)
@@ -489,7 +532,7 @@ public class HiveSystem : MonoBehaviour
             Hive h = hives[i];
             if (h == exclude || FlatDistance(from, h.position) > settings.packMaxTravel) continue;
             // Reservoir sampling: uniform random pick without building a list.
-            if (UnityEngine.Random.Range(0, ++seen) == 0) pick = h;
+            if (rng.Next(0, ++seen) == 0) pick = h;
         }
         return pick;
     }
@@ -555,15 +598,21 @@ public class HiveSystem : MonoBehaviour
         {
             if (i >= groups.Count) continue;
             BugGroup g = groups[i];
-            if (g.IsStructure && FlatDistance(point, g.position) - g.radius <= radius) DamageStructure(g, amount, sourceId);
+            if (g.IsStructure && FlatDistance(point, g.position) - g.radius <= radius) WorldActions.ApplyDamage(g.id, amount, sourceId);
         }
     }
 
-    public void DamageStructure(BugGroup g, float amount, int sourceId = 0)
+    // Use WorldActions.ApplyDamage(structure.id, ...) from gameplay code.
+    public void DamageStructure(BugGroup g, float amount, int sourceId)
     {
         if (g.removed || !g.IsStructure) return;
         g.health -= amount;
-        if (!bugs.PlayerSafe) g.aggro = true;
+        var source = TruckEntity.Find(sourceId);
+        if (source != null && !source.IgnoredByBugs)
+        {
+            g.aggro = true;
+            g.targetTruckId = source.Id;
+        }
         if (g is Hive h)
         {
             h.view.Hit();
@@ -573,10 +622,10 @@ public class HiveSystem : MonoBehaviour
         {
             s.view.SetHealth(s.health / s.maxHealth);
         }
-        if (g.health <= 0f) DestroyStructure(g);
+        if (g.health <= 0f) DestroyStructure(g, sourceId);
     }
 
-    void DestroyStructure(BugGroup g)
+    void DestroyStructure(BugGroup g, int sourceId)
     {
         // Remaining materialized bugs turn feral and attack; the abstract rest is gone.
         for (int i = g.bugs.Count - 1; i >= 0; i--) bugs.MakeFeral(g.bugs[i]);
@@ -596,14 +645,13 @@ public class HiveSystem : MonoBehaviour
             StructureViews.Burst(g.position, g.radius * 0.6f, siteProgressMaterial, 12);
         }
         RemoveGroup(g);
-        StructureDestroyed?.Invoke(g, xp);
+        StructureDestroyed?.Invoke(g, xp, sourceId);
     }
 
     // ---------- Materialization ----------
 
     void Materialize()
     {
-        Vector3 p = player.position;
         float enter = settings.materializeRadius;
         float exit = enter + settings.dematerializeHysteresis;
 
@@ -611,7 +659,7 @@ public class HiveSystem : MonoBehaviour
         for (int i = 0; i < groups.Count; i++)
         {
             BugGroup g = groups[i];
-            g.playerDistance = FlatDistance(p, g.position);
+            g.playerDistance = BugManager.DistanceToPlayers(g.position);
             g.desired = 0;
             float radius = g.Materialized > 0 ? exit : enter;
             if (g.population > 0 && g.playerDistance < radius) candidates.Add(g);
@@ -633,7 +681,7 @@ public class HiveSystem : MonoBehaviour
             BugGroup g = groups[i];
             while (g.Materialized > g.desired && despawns > 0)
             {
-                bugs.Despawn(FarthestBug(g, p));
+                bugs.Despawn(FarthestBug(g));
                 despawns--;
             }
         }
@@ -656,22 +704,22 @@ public class HiveSystem : MonoBehaviour
         if (g.IsTraveling) return RandomOffset(settings.formationRadius);
         float inner = g.Kind == GroupKind.Hive ? g.radius + 2f : 0f;
         float outer = g.Kind == GroupKind.Hive ? settings.guardRadius : g.radius + 6f;
-        float angle = UnityEngine.Random.Range(0f, Mathf.PI * 2f);
-        float r = UnityEngine.Random.Range(inner, Mathf.Max(inner + 1f, outer));
+        float angle = Range(0f, Mathf.PI * 2f);
+        float r = Range(inner, Mathf.Max(inner + 1f, outer));
         return new Vector3(Mathf.Cos(angle) * r, 0f, Mathf.Sin(angle) * r);
     }
 
-    static BugManager.Bug FarthestBug(BugGroup g, Vector3 from)
+    // The group's bug farthest from every player truck (despawned first).
+    static BugManager.Bug FarthestBug(BugGroup g)
     {
         BugManager.Bug best = g.bugs[0];
-        float bestSq = -1f;
+        float bestDist = -1f;
         for (int i = 0; i < g.bugs.Count; i++)
         {
-            Vector3 d = g.bugs[i].position - from;
-            float sq = d.x * d.x + d.z * d.z;
-            if (sq > bestSq)
+            float d = BugManager.DistanceToPlayers(g.bugs[i].position);
+            if (d > bestDist)
             {
-                bestSq = sq;
+                bestDist = d;
                 best = g.bugs[i];
             }
         }
@@ -698,6 +746,7 @@ public class HiveSystem : MonoBehaviour
         for (int i = g.bugs.Count - 1; i >= 0; i--) bugs.Despawn(g.bugs[i]);
         g.removed = true;
         groups.Remove(g);
+        WorldActions.Unregister(g.id);
         switch (g)
         {
             case Hive h:
@@ -712,12 +761,6 @@ public class HiveSystem : MonoBehaviour
                 packs.Remove(p);
                 break;
         }
-    }
-
-    static Vector3 RandomOffset(float radius)
-    {
-        Vector2 r = UnityEngine.Random.insideUnitCircle * radius;
-        return new Vector3(r.x, 0f, r.y);
     }
 
     static float FlatDistance(Vector3 a, Vector3 b)
@@ -735,11 +778,12 @@ public class HiveSystem : MonoBehaviour
         var up = Vector3.up;
         UnityEditor.Handles.color = new Color(1f, 0.2f, 0.2f, 0.9f);
         UnityEditor.Handles.DrawWireDisc(settings.baseCenter, up, settings.baseExclusionRadius, 3f);
-        if (player != null)
+        foreach (var truck in TruckEntity.All)
         {
+            if (truck.PlayerId == 0) continue;
             UnityEditor.Handles.color = new Color(0.3f, 0.8f, 1f, 0.9f);
-            UnityEditor.Handles.DrawWireDisc(player.position, up, settings.materializeRadius, 2f);
-            UnityEditor.Handles.DrawWireDisc(player.position, up, settings.materializeRadius + settings.dematerializeHysteresis);
+            UnityEditor.Handles.DrawWireDisc(truck.transform.position, up, settings.materializeRadius, 2f);
+            UnityEditor.Handles.DrawWireDisc(truck.transform.position, up, settings.materializeRadius + settings.dematerializeHysteresis);
         }
         foreach (var h in hives)
         {

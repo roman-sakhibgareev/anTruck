@@ -1,17 +1,13 @@
 using System;
 using UnityEngine;
 
-// Player base: biomass storage, auto-unload and repair inside, the garage pad and the gate.
-// Bugs are kept out by BugManager (they never enter baseBlockRadius), so the gate only has
-// to deal with the truck: it sinks into the ground while the truck is near it and rises
-// once the truck is clear of the opening.
+// Player base, shared by all players: biomass storage (BaseState), auto-unload and repair of
+// every truck inside, the garage pad and the gate. Bugs are kept out by BugManager (they
+// never enter baseBlockRadius), so the gate only has to deal with trucks: it sinks into the
+// ground while any truck is near it and rises once the opening is clear.
 public class BaseController : MonoBehaviour
 {
     public EconomySettings economy;
-    public Transform truck;
-    public TruckEntity truckEntity;
-    public TruckHealth truckHealth;
-    public TruckCargo cargo;
 
     [Header("Layout (base-local, metres)")]
     [Tooltip("Half size of the area inside the walls.")]
@@ -24,7 +20,7 @@ public class BaseController : MonoBehaviour
     [Header("Gate")]
     public Transform gate;
     public float gateSpeed = 4f;
-    [Tooltip("Truck within this zone (half width, depth each side of the gate) opens it.")]
+    [Tooltip("A truck within this zone (half width, depth each side of the gate) opens it.")]
     public Vector2 gateZone = new Vector2(8f, 13f);
 
     Rigidbody gateBody;
@@ -32,15 +28,17 @@ public class BaseController : MonoBehaviour
     Vector3 gateClosedLocal;
     float gateHeight;
     float gateOpen;           // 0 closed .. 1 fully sunk
-    bool wasInside;
 
-    public int Storage { get; set; }
-    public bool TruckInside { get; private set; }
-    public bool TruckInGarage { get; private set; }
+    public BaseState State { get; private set; } = new BaseState();
+    public int Storage
+    {
+        get => State.storage;
+        set => State.storage = Mathf.Max(0, value);
+    }
     public float GateOpen => gateOpen;
 
-    // Amount unloaded when the truck drove in.
-    public event Action<int> Unloaded;
+    // (truck, biomass unloaded when it drove in)
+    public event Action<TruckEntity, int> Unloaded;
 
     void Awake()
     {
@@ -50,55 +48,60 @@ public class BaseController : MonoBehaviour
         gateHeight = gate.localScale.y;
     }
 
+    public void SetState(BaseState state) => State = state ?? new BaseState();
+
     void Update()
     {
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
 
-        Vector3 local = transform.InverseTransformPoint(truck.position);
-        bool alive = !truckHealth.IsDead;
-        TruckInside = alive && Mathf.Abs(local.x) < innerHalfSize.x && Mathf.Abs(local.z) < innerHalfSize.y;
-        TruckInGarage = TruckInside
-            && Mathf.Abs(local.x - garageCenter.x) < garageSize.x * 0.5f
-            && Mathf.Abs(local.z - garageCenter.y) < garageSize.y * 0.5f;
+        bool wantOpen = false;
+        foreach (var truck in TruckEntity.All)
+        {
+            Vector3 local = transform.InverseTransformPoint(truck.transform.position);
+            bool alive = truck.IsAlive;
+            bool inside = alive && Mathf.Abs(local.x) < innerHalfSize.x && Mathf.Abs(local.z) < innerHalfSize.y;
+            if (inside && !truck.AtBase) OnTruckEntered(truck);
+            truck.AtBase = inside;
+            truck.InGarage = inside
+                && Mathf.Abs(local.x - garageCenter.x) < garageSize.x * 0.5f
+                && Mathf.Abs(local.z - garageCenter.y) < garageSize.y * 0.5f;
 
-        if (TruckInside && !wasInside) OnTruckEntered();
-        wasInside = TruckInside;
+            if (inside) WorldActions.Repair(truck.Id, truck.Health.Max / economy.repairTime * dt);
 
-        if (TruckInside) truckHealth.Heal(truckHealth.Max / economy.repairTime * dt);
-
-        UpdateGate(dt, local);
+            // Never close onto a truck, even if it stopped inside the opening.
+            if (alive && (NearGate(local) || OverlapsGate(truck))) wantOpen = true;
+        }
+        UpdateGate(dt, wantOpen);
     }
 
-    void OnTruckEntered()
+    void OnTruckEntered(TruckEntity truck)
     {
-        int amount = cargo.Unload();
+        if (truck.Cargo == null) return;
+        int amount = truck.Cargo.Unload();
         Storage += amount;
-        Unloaded?.Invoke(amount);
+        Unloaded?.Invoke(truck, amount);
     }
 
-    void UpdateGate(float dt, Vector3 truckLocal)
-    {
-        Vector3 gateLocal = gateClosedLocal;
-        bool nearGate = !truckHealth.IsDead
-            && Mathf.Abs(truckLocal.x - gateLocal.x) < gateZone.x
-            && Mathf.Abs(truckLocal.z - gateLocal.z) < gateZone.y;
-        // Never close onto the truck, even if it stopped inside the opening.
-        bool wantOpen = nearGate || TruckOverlapsGate();
+    bool NearGate(Vector3 truckLocal) =>
+        Mathf.Abs(truckLocal.x - gateClosedLocal.x) < gateZone.x && Mathf.Abs(truckLocal.z - gateClosedLocal.z) < gateZone.y;
 
+    bool OverlapsGate(TruckEntity truck)
+    {
+        Bounds closed = new Bounds(transform.TransformPoint(gateClosedLocal), Vector3.Scale(gateCollider.size, gate.lossyScale));
+        closed.Expand(new Vector3(0.5f, 0f, 0.5f));
+        return truck.HullBounds.Intersects(closed);
+    }
+
+    void UpdateGate(float dt, bool wantOpen)
+    {
         gateOpen = Mathf.MoveTowards(gateOpen, wantOpen ? 1f : 0f, gateSpeed / gateHeight * dt);
         Vector3 target = transform.TransformPoint(gateClosedLocal + Vector3.down * (gateHeight + 0.1f) * gateOpen);
         if (gateBody != null) gateBody.MovePosition(target);
         else gate.position = target;
     }
 
-    bool TruckOverlapsGate()
-    {
-        Bounds closed = new Bounds(transform.TransformPoint(gateClosedLocal), Vector3.Scale(gateCollider.size, gate.lossyScale));
-        closed.Expand(new Vector3(0.5f, 0f, 0.5f));
-        return truckEntity.HullBounds.Intersects(closed);
-    }
-
+    // Spending goes through WorldActions.TryPurchasePart.
     public bool TrySpend(int amount)
     {
         if (Storage < amount) return false;

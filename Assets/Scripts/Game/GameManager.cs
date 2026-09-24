@@ -8,9 +8,11 @@ using UnityEngine.SceneManagement;
 public enum PauseReason { None = 0, LevelUp = 1, Menu = 2, Escape = 4 }
 
 // Game flow: main menu → start (new or loaded) → play → truck death → new truck at the base.
-// The world (hives, storage, game time) keeps going across truck deaths; everything on the
-// truck (parts, cards, level, cargo) is lost. Autosaves on entering the base, after garage
-// purchases, after death and on quit.
+// The world (hives, base storage, game time) is shared and keeps going across truck deaths;
+// everything on a truck (parts, cards, level, cargo) is lost with it. Players are a list
+// (one local player for now, no networking); each owns a truck. Trucks act through their
+// TruckCommands / TruckActions, kills reward the truck that made them. Autosaves on entering
+// the base, after garage purchases, after death and on quit.
 public class GameManager : MonoBehaviour
 {
     // What the player lost with the truck, for the death screen.
@@ -27,17 +29,11 @@ public class GameManager : MonoBehaviour
 
     public static GameManager Instance { get; private set; }
 
-    [Header("Truck")]
-    public CarController truck;
-    public TruckHealth truckHealth;
-    public TruckStats truckStats;
-    public TruckLoadout loadout;
-    public TruckCargo cargo;
-    public TruckWeapons weapons;
+    [Header("Local player's truck")]
+    public TruckEntity localTruck;
     public GameObject rangeIndicator;
 
     [Header("Systems")]
-    public Experience experience;
     public UpgradeSystem upgrades;
     public BugManager bugs;
     public HiveSystem hives;
@@ -54,34 +50,36 @@ public class GameManager : MonoBehaviour
     public float maxFlipSpeed = 3f;
     [Tooltip("Game speeds cycled with F2 (for testing hive growth and expansion).")]
     public float[] timeSpeeds = { 1f, 5f, 10f };
+    public string localPlayerName = "Игрок 1";
 
-    public int Kills { get; private set; }
+    readonly List<PlayerState> players = new List<PlayerState>();
+    public IReadOnlyList<PlayerState> Players => players;
+    public PlayerState LocalPlayer { get; private set; }
+    public TruckEntity LocalTruck => localTruck;
+
     public bool IsStarted { get; private set; }
-    public bool IsTruckDead => truckHealth.IsDead;
+    public bool IsTruckDead => localTruck.Health.IsDead;
+    public int Kills => localTruck.State.kills;
+    public float TruckLifetime => localTruck.State.lifetime;
     public bool IsPaused => pause != PauseReason.None;
     public float TimeSpeed => timeSpeeds[speedIndex];
     // World time, persisted in saves.
     public float GameTime { get; private set; }
-    public float TruckLifetime { get; private set; }
+    public int Seed { get; private set; }
 
-    Rigidbody truckBody;
-    Renderer[] truckRenderers;
     PauseReason pause;
     int speedIndex;
+    readonly HashSet<TruckEntity> subscribed = new HashSet<TruckEntity>();
 
     void Awake()
     {
         Instance = this;
-        truckBody = truck.GetComponent<Rigidbody>();
-        truckRenderers = truck.GetComponentsInChildren<Renderer>(true);
         SetPause(PauseReason.Menu, true);
     }
 
     void OnEnable()
     {
         bugs.BugKilled += OnBugKilled;
-        truckHealth.Died += OnTruckDied;
-        truckHealth.Damaged += OnTruckDamaged;
         baseController.Unloaded += OnUnloaded;
         if (hives != null) hives.StructureDestroyed += OnStructureDestroyed;
     }
@@ -89,31 +87,40 @@ public class GameManager : MonoBehaviour
     void OnDisable()
     {
         bugs.BugKilled -= OnBugKilled;
-        truckHealth.Died -= OnTruckDied;
-        truckHealth.Damaged -= OnTruckDamaged;
         baseController.Unloaded -= OnUnloaded;
         if (hives != null) hives.StructureDestroyed -= OnStructureDestroyed;
     }
 
     void Start()
     {
+        Watch(localTruck);
         var mode = GameSession.NextStart;
         GameSession.NextStart = GameSession.StartMode.Menu;
         if (mode == GameSession.StartMode.Continue && SaveSystem.Exists) StartGame(true);
         else if (mode == GameSession.StartMode.NewGame) NewGame();
-        else menu.ShowMainMenu(SaveSystem.Exists);
+        else menu.ShowMainMenu(SaveSystem.Exists, SaveSystem.IncompatibleSave);
+    }
+
+    // Death / damage events of a truck (players' trucks and debug dummies).
+    public void Watch(TruckEntity truck)
+    {
+        if (truck == null || !subscribed.Add(truck)) return;
+        truck.Health.Died += () => OnTruckDied(truck);
+        truck.Health.Damaged += (amount, source) => OnTruckDamaged(truck, amount);
+        truck.Removed += t => subscribed.Remove(t);
     }
 
     void Update()
     {
         if (!IsStarted) return;
-        GameTime += Time.deltaTime;
-        if (!IsTruckDead) TruckLifetime += Time.deltaTime;
+        float dt = Time.deltaTime;
+        GameTime += dt;
+        foreach (var truck in TruckEntity.All)
+            if (truck.PlayerId != 0 && truck.IsAlive) truck.State.lifetime += dt;
 
+        // Menu keys are the local client's UI, not truck input.
         var kb = Keyboard.current;
-        if (kb == null) return;
-
-        if (kb.escapeKey.wasPressedThisFrame)
+        if (kb != null && kb.escapeKey.wasPressedThisFrame)
         {
             if (garage.IsOpen) garage.Close();
             else if (menu.SettingsOpen) menu.CloseSettings();
@@ -121,22 +128,41 @@ public class GameManager : MonoBehaviour
         }
         if (IsPaused) return;
 
-        if (IsTruckDead)
+        for (int i = TruckEntity.All.Count - 1; i >= 0; i--)
         {
-            if (kb.enterKey.wasPressedThisFrame || kb.rKey.wasPressedThisFrame) RespawnTruck();
-            return;
+            var truck = TruckEntity.All[i];
+            ProcessActions(truck, truck.ConsumeActions());
         }
-        if (kb.fKey.wasPressedThisFrame) FlipTruck();
-        if (kb.f2Key.wasPressedThisFrame)
+        if (kb != null && kb.f2Key.wasPressedThisFrame)
         {
             speedIndex = (speedIndex + 1) % timeSpeeds.Length;
             ApplyTimeScale();
         }
     }
 
+    void ProcessActions(TruckEntity truck, TruckActions actions)
+    {
+        if (actions == TruckActions.None) return;
+        if ((actions & TruckActions.Respawn) != 0 && truck.Health.IsDead) RespawnTruck(truck);
+        if (!truck.IsAlive) return;
+        if ((actions & TruckActions.Flip) != 0) FlipTruck(truck);
+        if ((actions & TruckActions.Interact) != 0 && truck == localTruck)
+        {
+            if (garage.IsOpen) garage.Close();
+            else if (truck.InGarage) garage.Open();
+        }
+    }
+
     void OnApplicationQuit()
     {
         Save();
+    }
+
+    public TruckEntity TruckOfPlayer(int playerId)
+    {
+        foreach (var t in TruckEntity.All)
+            if (t.PlayerId == playerId && playerId != 0) return t;
+        return null;
     }
 
     // ---------- Pause ----------
@@ -165,6 +191,7 @@ public class GameManager : MonoBehaviour
     {
         IsStarted = true;
         menu.HideMainMenu();
+        EntityIds.Reset();
 
         if (load && SaveSystem.TryLoad(out SaveData data))
         {
@@ -172,16 +199,26 @@ public class GameManager : MonoBehaviour
         }
         else
         {
-            int seed = hiveSettings.useFixedSeed ? hiveSettings.seed : UnityEngine.Random.Range(1, int.MaxValue);
+            Seed = hiveSettings.useFixedSeed ? hiveSettings.seed : new System.Random().Next(1, int.MaxValue);
             GameTime = 0f;
-            baseController.Storage = 0;
-            hives.Initialize(seed);
-            ResetTruck();
+            baseController.SetState(new BaseState());
+            localTruck.SetState(new TruckState());
+            localTruck.SetId(EntityIds.Next());
+            LocalPlayer = new PlayerState { id = EntityIds.Next(), name = localPlayerName, isLocal = true, truck = localTruck.State };
+            players.Clear();
+            players.Add(LocalPlayer);
+            localTruck.PlayerId = LocalPlayer.id;
+            hives.Initialize(Seed);
+            ResetTruck(localTruck);
+            localTruck.Health.Revive();
             Save();
         }
-        bugs.BeginLegacySpawn();
-        PlaceTruckAtBase();
-        SetTruckActive(true);
+        bugs.BeginLegacySpawn(Seed);
+        biomass.SetSeed(Seed);
+        upgrades.SetSeed(Seed);
+        PlaceTruckAtBase(localTruck);
+        SetTruckActive(localTruck, true);
+        if (cameraFollow != null) cameraFollow.target = localTruck.transform;
         SetPause(PauseReason.Menu, false);
     }
 
@@ -195,32 +232,53 @@ public class GameManager : MonoBehaviour
     {
         var data = new SaveData
         {
-            seed = hives.Seed,
+            version = SaveSystem.Version,
+            seed = Seed,
             gameTime = GameTime,
-            storage = baseController.Storage,
+            nextEntityId = EntityIds.Peek,
+            playerBase = baseController.State,
             world = hives.CaptureState(),
         };
-        data.truck.level = experience.Level;
-        data.truck.xp = experience.Xp;
-        data.truck.cardLevels = truckStats.CardLevels;
-        data.truck.parts = loadout.PartIds();
-        // A dead truck is saved as the fresh one that will replace it.
-        data.truck.health = IsTruckDead ? truckStats.MaxHealth : truckHealth.Current;
-        data.truck.cargo = cargo.Amount;
+        foreach (var p in players)
+        {
+            // A dead truck is saved as the fresh one that will replace it.
+            var truck = TruckOfPlayer(p.id);
+            var copy = JsonUtility.FromJson<TruckState>(JsonUtility.ToJson(p.truck));
+            if (copy.dead && truck != null)
+            {
+                copy.dead = false;
+                copy.health = truck.Stats.MaxHealth;
+            }
+            data.players.Add(new PlayerState { id = p.id, name = p.name, truck = copy });
+        }
         return data;
     }
 
     void ApplySave(SaveData data)
     {
+        Seed = data.seed;
         GameTime = data.gameTime;
-        baseController.Storage = data.storage;
+        EntityIds.Restore(data.nextEntityId);
+        baseController.SetState(data.playerBase);
         hives.RestoreState(data.world, data.seed);
 
-        loadout.Restore(data.truck.parts);
-        truckStats.SetCardLevels(data.truck.cardLevels);
-        experience.Restore(data.truck.level, data.truck.xp);
-        truckHealth.Restore(data.truck.health);
-        cargo.Set(data.truck.cargo);
+        players.Clear();
+        players.AddRange(data.players);
+        if (players.Count == 0) players.Add(new PlayerState { id = EntityIds.Next(), name = localPlayerName });
+        // Single local player for now: the first saved player is this client.
+        LocalPlayer = players[0];
+        LocalPlayer.isLocal = true;
+        localTruck.PlayerId = LocalPlayer.id;
+        RestoreTruck(localTruck, LocalPlayer.truck);
+    }
+
+    void RestoreTruck(TruckEntity truck, TruckState state)
+    {
+        truck.SetId(state.truckId != 0 ? state.truckId : EntityIds.Next());
+        truck.SetState(state);
+        truck.Loadout.Restore(state.parts, state.weapons);
+        truck.Stats.RefreshCards();
+        truck.Health.Restore(state.health);
     }
 
     public void QuitToMenu()
@@ -241,125 +299,153 @@ public class GameManager : MonoBehaviour
 
     // ---------- Truck life cycle ----------
 
-    void OnTruckDied()
+    void OnTruckDied(TruckEntity truck)
     {
+        StructureViews.Burst(truck.transform.position + Vector3.up, 2.5f, FirstMaterial(truck), 25);
+
+        // A truck nobody drives (debug dummy) just disappears.
+        if (truck.PlayerId == 0)
+        {
+            Destroy(truck.gameObject);
+            return;
+        }
+
+        bool local = truck == localTruck;
         var report = new DeathReport
         {
-            level = experience.Level,
-            cargo = cargo.Amount,
-            lifetime = TruckLifetime,
-            kills = Kills,
+            level = truck.Experience.Level,
+            cargo = truck.Cargo.Amount,
+            lifetime = truck.State.lifetime,
+            kills = truck.State.kills,
         };
         foreach (UpgradeType type in Enum.GetValues(typeof(UpgradeType)))
         {
-            int lvl = truckStats.GetLevel(type);
+            int lvl = truck.Stats.GetLevel(type);
             if (lvl > 0) report.cards.Add($"{UpgradeSystem.Title(type)} x{lvl}");
         }
         foreach (PartSlot slot in Enum.GetValues(typeof(PartSlot)))
         {
-            var part = loadout.Get(slot);
+            var part = truck.Loadout.Get(slot);
             if (part != null && !part.isDefault) report.parts.Add(part.displayName);
         }
 
-        garage.Close();
-        upgrades.ResetPending();
-        StructureViews.Burst(truck.transform.position + Vector3.up, 2.5f, truckRenderers[0].sharedMaterial, 25);
-        SetTruckActive(false);
+        if (local)
+        {
+            garage.Close();
+            upgrades.ResetPending();
+        }
+        SetTruckActive(truck, false);
 
         // Everything on the truck is gone right away, so quitting on the death screen is safe.
-        ResetTruck();
+        ResetTruck(truck);
         report.storage = baseController.Storage;
         Save();
-        ui.ShowDeath(report);
+        if (local) ui.ShowDeath(report);
     }
 
-    public void RespawnTruck()
+    static Material FirstMaterial(TruckEntity truck)
     {
-        if (!IsTruckDead) return;
-        truckHealth.Revive();
-        Kills = 0;
-        TruckLifetime = 0f;
-        PlaceTruckAtBase();
-        SetTruckActive(true);
-        ui.HideDeath();
+        var r = truck.GetComponentInChildren<Renderer>();
+        return r != null ? r.sharedMaterial : null;
+    }
+
+    public void RespawnTruck() => RespawnTruck(localTruck);
+
+    public void RespawnTruck(TruckEntity truck)
+    {
+        if (!truck.Health.IsDead) return;
+        truck.Health.Revive();
+        truck.State.kills = 0;
+        truck.State.lifetime = 0f;
+        PlaceTruckAtBase(truck);
+        SetTruckActive(truck, true);
+        if (truck == localTruck) ui.HideDeath();
     }
 
     // Fresh truck state (the truck may still be dead; Revive happens on respawn).
-    void ResetTruck()
+    void ResetTruck(TruckEntity truck)
     {
-        truckStats.SetCardLevels(null);
-        loadout.ResetToDefaults();
-        experience.ResetProgress();
-        cargo.Set(0);
-        if (!IsTruckDead) truckHealth.Revive();
+        truck.Stats.SetCardLevels(null);
+        truck.Loadout.ResetToDefaults();
+        truck.Experience.ResetProgress();
+        truck.Cargo.Set(0);
+        if (!truck.Health.IsDead) truck.Health.Revive();
     }
 
-    void SetTruckActive(bool active)
+    void SetTruckActive(TruckEntity truck, bool active)
     {
         // Weapon models are rebuilt on every install, so collect the renderers each time.
-        truckRenderers = truck.GetComponentsInChildren<Renderer>(true);
-        foreach (var r in truckRenderers) r.enabled = active;
-        truckBody.isKinematic = !active;
-        truck.inputEnabled = active;
-        weapons.SetFiring(active);
-        if (active) weapons.ResetAim();
-        if (rangeIndicator != null) rangeIndicator.SetActive(active);
+        foreach (var r in truck.GetComponentsInChildren<Renderer>(true)) r.enabled = active;
+        truck.Body.isKinematic = !active;
+        truck.Car.inputEnabled = active;
+        truck.Weapons.SetFiring(active);
+        if (active) truck.Weapons.ResetAim();
+        if (truck == localTruck && rangeIndicator != null) rangeIndicator.SetActive(active);
     }
 
-    public void PlaceTruckAtBase()
+    public void PlaceTruckAtBase(TruckEntity truck)
     {
         Vector3 pos = baseController.SpawnPosition;
         Quaternion rot = baseController.SpawnRotation;
+        var body = truck.Body;
         truck.transform.SetPositionAndRotation(pos, rot);
-        truckBody.position = pos;
-        truckBody.rotation = rot;
-        if (!truckBody.isKinematic)
+        body.position = pos;
+        body.rotation = rot;
+        if (!body.isKinematic)
         {
-            truckBody.linearVelocity = Vector3.zero;
-            truckBody.angularVelocity = Vector3.zero;
+            body.linearVelocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
         }
     }
 
+    // Garage window: the local truck stands still while it is open.
     public void SetDrivingEnabled(bool enabled)
     {
-        truck.inputEnabled = enabled && !IsTruckDead;
+        localTruck.Car.inputEnabled = enabled && !IsTruckDead;
     }
 
     // Puts a stuck/overturned truck back upright, keeping its heading.
-    void FlipTruck()
+    void FlipTruck(TruckEntity truck)
     {
-        if (truckBody.isKinematic || truckBody.linearVelocity.magnitude > maxFlipSpeed) return;
+        var body = truck.Body;
+        if (body.isKinematic || body.linearVelocity.magnitude > maxFlipSpeed) return;
         Vector3 forward = Vector3.ProjectOnPlane(truck.transform.forward, Vector3.up);
         if (forward.sqrMagnitude < 0.01f) forward = Vector3.ProjectOnPlane(truck.transform.up, Vector3.up);
-        truckBody.position = truck.transform.position + Vector3.up * 1.5f;
-        truckBody.rotation = Quaternion.LookRotation(forward.normalized, Vector3.up);
-        truckBody.linearVelocity = Vector3.zero;
-        truckBody.angularVelocity = Vector3.zero;
+        body.position = truck.transform.position + Vector3.up * 1.5f;
+        body.rotation = Quaternion.LookRotation(forward.normalized, Vector3.up);
+        body.linearVelocity = Vector3.zero;
+        body.angularVelocity = Vector3.zero;
     }
 
     // ---------- Events ----------
 
-    void OnBugKilled(BugManager.Bug bug)
+    // XP and the kill count go to the truck that made the kill.
+    void OnBugKilled(BugManager.Bug bug, int killerId)
     {
-        Kills++;
-        experience.Add(bugs.xpPerBug);
+        var killer = TruckEntity.Find(killerId);
+        if (killer != null && killer.Experience != null && killer.PlayerId != 0)
+        {
+            killer.State.kills++;
+            killer.Experience.Add(bugs.xpPerBug);
+        }
         biomass.Drop(bug.position, economy.biomassPerBug);
     }
 
-    void OnStructureDestroyed(BugGroup structure, int xp)
+    void OnStructureDestroyed(BugGroup structure, int xp, int killerId)
     {
-        experience.Add(xp);
+        var killer = TruckEntity.Find(killerId);
+        if (killer != null && killer.Experience != null && killer.PlayerId != 0) killer.Experience.Add(xp);
         biomass.Drop(structure.position, structure is Hive ? economy.biomassPerHive : economy.biomassPerSite);
     }
 
-    void OnTruckDamaged(float amount)
+    void OnTruckDamaged(TruckEntity truck, float amount)
     {
-        if (cameraFollow != null) cameraFollow.Shake(Mathf.Clamp(amount / 10f, 0.2f, 1f));
+        if (truck == localTruck && cameraFollow != null) cameraFollow.Shake(Mathf.Clamp(amount / 10f, 0.2f, 1f));
     }
 
-    void OnUnloaded(int amount)
+    void OnUnloaded(TruckEntity truck, int amount)
     {
-        if (amount > 0) ui.ShowToast($"+{amount} биомассы на склад");
+        if (truck == localTruck && amount > 0) ui.ShowToast($"+{amount} биомассы на склад");
         Save();
     }
 }

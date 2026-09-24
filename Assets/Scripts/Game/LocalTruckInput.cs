@@ -1,0 +1,39 @@
+using UnityEngine;
+using UnityEngine.InputSystem;
+
+// Input source of the local player's truck: keyboard (or the debug autopilot) → TruckCommands
+// and one-shot TruckActions. The only place that reads driving keys.
+public class LocalTruckInput : MonoBehaviour
+{
+    public GameManager game;
+
+    void Update()
+    {
+        var truck = game != null ? game.LocalTruck : null;
+        if (truck == null) return;
+
+        var commands = new TruckCommands();
+        var kb = Keyboard.current;
+        bool playing = game.IsStarted && !game.IsPaused;
+
+        if (kb != null && playing)
+        {
+            if (kb.wKey.isPressed || kb.upArrowKey.isPressed) commands.throttle += 1f;
+            if (kb.sKey.isPressed || kb.downArrowKey.isPressed) commands.throttle -= 1f;
+            if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) commands.steer += 1f;
+            if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) commands.steer -= 1f;
+            commands.brake = kb.spaceKey.isPressed;
+
+            if (kb.fKey.wasPressedThisFrame) truck.QueueAction(TruckActions.Flip);
+            if (kb.enterKey.wasPressedThisFrame || kb.rKey.wasPressedThisFrame) truck.QueueAction(TruckActions.Respawn);
+            if (kb.eKey.wasPressedThisFrame) truck.QueueAction(TruckActions.Interact);
+        }
+        if (DebugOptions.TryGetAutopilot(truck.transform, out float autoThrottle, out float autoSteer))
+        {
+            commands.throttle = autoThrottle;
+            commands.steer = autoSteer;
+            commands.brake = false;
+        }
+        truck.Commands = commands;
+    }
+}

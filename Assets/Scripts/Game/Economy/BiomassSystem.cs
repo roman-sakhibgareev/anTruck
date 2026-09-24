@@ -1,14 +1,11 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Glowing biomass pickups on the ground (pooled). Near the truck they fly into the cargo
-// bed unless it is full; untouched pickups vanish after pickupLifetime.
+// Glowing biomass pickups on the ground (pooled). Near a truck with room in its bed they fly
+// into it (the nearest such truck); untouched pickups vanish after pickupLifetime.
 public class BiomassSystem : MonoBehaviour
 {
     public EconomySettings economy;
-    public Transform truck;
-    public TruckCargo cargo;
-    public TruckHealth truckHealth;
     public Material material;
 
     class Pickup
@@ -19,11 +16,13 @@ public class BiomassSystem : MonoBehaviour
         public float age;
         public float attractTime;
         public float phase;
+        public TruckEntity collector;
     }
 
     readonly List<Pickup> active = new List<Pickup>();
     readonly Stack<Transform> pool = new Stack<Transform>();
     Transform root;
+    System.Random rng = new System.Random(3);
 
     public int ActiveCount => active.Count;
 
@@ -31,6 +30,10 @@ public class BiomassSystem : MonoBehaviour
     {
         root = new GameObject("BiomassPickups").transform;
     }
+
+    public void SetSeed(int seed) => rng = new System.Random(seed ^ 0x1B10);
+
+    static bool CanCollect(TruckEntity t) => t.IsAlive && t.Cargo != null && !t.Cargo.IsFull;
 
     public void Drop(Vector3 position, int amount)
     {
@@ -41,7 +44,8 @@ public class BiomassSystem : MonoBehaviour
         float scatter = pieces > 1 ? 4f : 0.5f;
         for (int i = 0; i < pieces; i++)
         {
-            Vector2 r = Random.insideUnitCircle * scatter;
+            float a = (float)rng.NextDouble() * Mathf.PI * 2f, d = Mathf.Sqrt((float)rng.NextDouble()) * scatter;
+            Vector2 r = new Vector2(Mathf.Cos(a) * d, Mathf.Sin(a) * d);
             Spawn(position + new Vector3(r.x, 0f, r.y), each + (i < remainder ? 1 : 0));
         }
     }
@@ -59,7 +63,7 @@ public class BiomassSystem : MonoBehaviour
         t.position = position;
         t.localScale = Vector3.one * (0.45f + 0.08f * Mathf.Min(amount, 5));
         t.gameObject.SetActive(true);
-        active.Add(new Pickup { transform = t, ground = position, amount = amount, phase = Random.Range(0f, 6.28f) });
+        active.Add(new Pickup { transform = t, ground = position, amount = amount, phase = (float)rng.NextDouble() * 6.28f });
     }
 
     void Update()
@@ -67,9 +71,7 @@ public class BiomassSystem : MonoBehaviour
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
 
-        Vector3 target = truck.position + Vector3.up * 1.5f;
-        bool canCollect = !truckHealth.IsDead && !cargo.IsFull;
-        float radiusSq = economy.pickupRadius * economy.pickupRadius;
+        float radius = economy.pickupRadius;
         float time = Time.time;
 
         for (int i = active.Count - 1; i >= 0; i--)
@@ -83,21 +85,28 @@ public class BiomassSystem : MonoBehaviour
             }
 
             Vector3 pos = p.transform.position;
-            Vector3 toTruck = target - pos;
-            bool inRange = new Vector2(toTruck.x, toTruck.z).sqrMagnitude < radiusSq;
-            if (canCollect && (inRange || p.attractTime > 0f))
+            // A pickup already flying keeps its truck while that one can still take it.
+            if (p.collector != null && !CanCollect(p.collector)) p.collector = null;
+            if (p.collector == null)
             {
+                var nearest = TruckEntity.Nearest(pos, CanCollect, out float d);
+                if (nearest != null && d < radius) p.collector = nearest;
+            }
+            if (p.collector != null)
+            {
+                Vector3 toTruck = p.collector.transform.position + Vector3.up * 1.5f - pos;
                 p.attractTime += dt;
                 float step = economy.attractSpeed * (1f + p.attractTime * 3f) * dt;
                 if (toTruck.magnitude <= step + 1f)
                 {
-                    p.amount -= cargo.Add(p.amount);
+                    p.amount -= p.collector.Cargo.Add(p.amount);
                     if (p.amount <= 0)
                     {
                         Release(i);
                         continue;
                     }
                     p.attractTime = 0f; // bed filled up mid-flight: drop the rest here
+                    p.collector = null;
                     p.ground = pos;
                 }
                 else

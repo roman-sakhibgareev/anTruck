@@ -1,6 +1,7 @@
 using UnityEngine;
-using UnityEngine.InputSystem;
 
+// Drives the wheel colliders from the truck's TruckCommands (filled by its input source —
+// the local keyboard, the debug autopilot, later the network). Never reads input devices.
 public class CarController : MonoBehaviour
 {
     public WheelCollider frontLeft;
@@ -34,6 +35,7 @@ public class CarController : MonoBehaviour
     [HideInInspector] public bool inputEnabled = true;
 
     Rigidbody rb;
+    TruckEntity entity;
     WheelFrictionCurve baseForwardFriction;
     WheelFrictionCurve baseSidewaysFriction;
     bool frictionCaptured;
@@ -41,6 +43,7 @@ public class CarController : MonoBehaviour
     void Awake()
     {
         rb = GetComponent<Rigidbody>();
+        entity = GetComponent<TruckEntity>();
         rb.centerOfMass = new Vector3(0f, -0.5f, 0f);
         CaptureFriction();
     }
@@ -70,24 +73,10 @@ public class CarController : MonoBehaviour
 
     void FixedUpdate()
     {
-        var kb = Keyboard.current;
-        float vertical = 0f;
-        float horizontal = 0f;
-        bool brake = false;
-
-        if (kb != null && inputEnabled)
-        {
-            if (kb.wKey.isPressed || kb.upArrowKey.isPressed) vertical += 1f;
-            if (kb.sKey.isPressed || kb.downArrowKey.isPressed) vertical -= 1f;
-            if (kb.dKey.isPressed || kb.rightArrowKey.isPressed) horizontal += 1f;
-            if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) horizontal -= 1f;
-            brake = kb.spaceKey.isPressed;
-        }
-        if (inputEnabled && DebugOptions.TryGetAutopilot(transform, out float autoVertical, out float autoHorizontal))
-        {
-            vertical = autoVertical;
-            horizontal = autoHorizontal;
-        }
+        var commands = entity != null && inputEnabled ? entity.Commands : default;
+        float vertical = Mathf.Clamp(commands.throttle, -1f, 1f);
+        float horizontal = Mathf.Clamp(commands.steer, -1f, 1f);
+        bool brake = commands.brake;
 
         float motor = vertical * maxMotorTorque * powerMultiplier;
         float forwardSpeed = Vector3.Dot(rb.linearVelocity, transform.forward);

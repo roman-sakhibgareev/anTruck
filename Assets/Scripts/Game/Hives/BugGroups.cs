@@ -4,15 +4,18 @@ using UnityEngine;
 public enum GroupKind { Hive, Squad, Pack }
 
 // Abstract "owner" of bugs. population is the true number of bugs in the group; the ones
-// currently standing near the truck as GameObjects are listed in 'bugs' and are part of
+// currently standing near a truck as GameObjects are listed in 'bugs' and are part of
 // that number, not extra. Killing a materialized bug lowers population; despawning one
-// (truck drove away) does not.
-public abstract class BugGroup
+// (trucks drove away) does not. Structures (hives, construction sites) are damageable by id.
+public abstract class BugGroup : IDamageable
 {
+    public int id;                     // stable entity id (EntityIds), kept in saves
     public Vector3 position;           // anchor on the ground: hive centre / squad or pack position
     public int population;
-    public bool aggro;                 // whole group is attacking the truck
+    public bool aggro;                 // whole group is attacking a truck…
+    public int targetTruckId;          // …this one
     public bool removed;
+    public HiveSystem system;
     public readonly List<BugManager.Bug> bugs = new List<BugManager.Bug>();
 
     // Structure part (hive or construction site) that the turret can shoot.
@@ -31,11 +34,15 @@ public abstract class BugGroup
     public virtual Vector3 AimPoint => position + Vector3.up * 1.5f;
     // Structure hit volume is an ellipsoid: 'radius' wide, radius * HeightRatio tall.
     public virtual float HeightRatio => 0.6f;
+
+    public int Id => id;
+    public bool IsAlive => !removed && IsStructure;
+    public void TakeDamage(float amount, int sourceId) => system.DamageStructure(this, amount, sourceId);
+    public void Kill(int sourceId) => system.DamageStructure(this, health + 1f, sourceId);
 }
 
 public class Hive : BugGroup
 {
-    public int id;                     // stable id for save files (squad parents, pack destinations)
     public int level = 1;
     public float productionTimer;
     public float levelTimer;

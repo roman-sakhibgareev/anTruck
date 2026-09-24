@@ -2,33 +2,23 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-// JSON save file layout (JsonUtility: public fields, lists, no dictionaries).
+// JSON save file layout (JsonUtility: public fields, lists, no dictionaries). The world and the
+// base are shared; every player's truck and progress are stored under the player's id.
 [Serializable]
 public class SaveData
 {
     public int version = 1;
     public int seed;
     public float gameTime;
-    public int storage;
-    public TruckSave truck = new TruckSave();
+    public int nextEntityId;
+    public BaseState playerBase = new BaseState();
+    public List<PlayerState> players = new List<PlayerState>();
     public HiveWorldSave world = new HiveWorldSave();
-}
-
-[Serializable]
-public class TruckSave
-{
-    public int level = 1;
-    public int xp;
-    public int[] cardLevels = new int[0];   // index = UpgradeType
-    public string[] parts = new string[0];  // TruckPart.id per slot
-    public float health;
-    public int cargo;
 }
 
 [Serializable]
 public class HiveWorldSave
 {
-    public int nextHiveId;
     public int hivesBuilt;
     public int hivesDestroyed;
     public int expansionsCancelled;
@@ -55,6 +45,7 @@ public class HiveSave
 [Serializable]
 public class SquadSave
 {
+    public int id;
     public Vector3 position;
     public Vector3 target;
     public int population;
@@ -67,6 +58,7 @@ public class SquadSave
 [Serializable]
 public class PackSave
 {
+    public int id;
     public Vector3 position;
     public int population;
     public int destinationId = -1;
