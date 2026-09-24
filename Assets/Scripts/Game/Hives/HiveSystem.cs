@@ -33,6 +33,7 @@ public class HiveSystem : MonoBehaviour
     Vector2 mapMin, mapMax;
     float simTimer;
     Transform viewRoot;
+    int nextHiveId;
 
     // (destroyed structure, xp reward)
     public event Action<BugGroup, int> StructureDestroyed;
@@ -44,6 +45,7 @@ public class HiveSystem : MonoBehaviour
     public int HivesDestroyed { get; private set; }
     public int HivesBuilt { get; private set; }
     public int ExpansionsCancelled { get; private set; }
+    public int Seed { get; private set; }
 
     public int TotalPopulation
     {
@@ -68,12 +70,7 @@ public class HiveSystem : MonoBehaviour
 
     void Start()
     {
-        if (!Active)
-        {
-            enabled = false;
-            return;
-        }
-        GenerateInitialHives();
+        if (!Active) enabled = false;
     }
 
     void Update()
@@ -96,11 +93,18 @@ public class HiveSystem : MonoBehaviour
 
     // ---------- Map start ----------
 
+    // New game: initial hives from the seed. The world is empty until this (or RestoreState).
+    public void Initialize(int seed)
+    {
+        Seed = seed;
+        if (Active) GenerateInitialHives(seed);
+    }
+
     // Best-candidate sampling with a seeded RNG: each new hive is the valid candidate farthest
     // from the hives placed so far, which spreads them evenly and reproducibly.
-    void GenerateInitialHives()
+    void GenerateInitialHives(int seed)
     {
-        var rng = new System.Random(settings.seed);
+        var rng = new System.Random(seed);
         for (int i = 0; i < settings.initialHives; i++)
         {
             Vector3 best = default;
@@ -250,6 +254,7 @@ public class HiveSystem : MonoBehaviour
         pos.y = bugs.GroundHeight(pos);
         var h = new Hive
         {
+            id = nextHiveId++,
             position = pos,
             population = population,
             expansionTimer = settings.expansionCooldown * UnityEngine.Random.Range(0.7f, 1.3f),
@@ -272,6 +277,104 @@ public class HiveSystem : MonoBehaviour
         h.radius = stats.diameter * 0.5f;
         h.view.SetLevel(stats.diameter, hiveMaterials[Mathf.Clamp(level - 1, 0, hiveMaterials.Length - 1)]);
         h.view.SetHealth(h.health / h.maxHealth);
+    }
+
+    // ---------- Save / load ----------
+
+    public HiveWorldSave CaptureState()
+    {
+        var save = new HiveWorldSave
+        {
+            nextHiveId = nextHiveId,
+            hivesBuilt = HivesBuilt,
+            hivesDestroyed = HivesDestroyed,
+            expansionsCancelled = ExpansionsCancelled,
+            simTimer = simTimer,
+        };
+        foreach (var h in hives)
+        {
+            save.hives.Add(new HiveSave
+            {
+                id = h.id, position = h.position, level = h.level, population = h.population, health = h.health,
+                productionTimer = h.productionTimer, levelTimer = h.levelTimer,
+                expansionTimer = h.expansionTimer, packTimer = h.packTimer,
+            });
+        }
+        foreach (var s in squads)
+        {
+            save.squads.Add(new SquadSave
+            {
+                position = s.position, target = s.target, population = s.population,
+                parentId = s.parent != null && !s.parent.removed ? s.parent.id : -1,
+                building = s.building, buildTimer = s.buildTimer, health = s.health,
+            });
+        }
+        foreach (var p in packs)
+        {
+            save.packs.Add(new PackSave
+            {
+                position = p.position, population = p.population,
+                destinationId = p.destination != null && !p.destination.removed ? p.destination.id : -1,
+            });
+        }
+        return save;
+    }
+
+    // Rebuilds the world from a save. Only abstract state is stored: bugs near the truck
+    // are materialized again from the restored populations.
+    public void RestoreState(HiveWorldSave save, int seed)
+    {
+        Seed = seed;
+        if (!Active || save == null) return;
+        for (int i = groups.Count - 1; i >= 0; i--) RemoveGroup(groups[i]);
+
+        var byId = new Dictionary<int, Hive>();
+        foreach (var hs in save.hives)
+        {
+            nextHiveId = hs.id;
+            Hive h = CreateHive(hs.position, hs.level, hs.population);
+            h.health = Mathf.Clamp(hs.health, 1f, h.maxHealth);
+            h.view.SetHealth(h.health / h.maxHealth);
+            h.productionTimer = hs.productionTimer;
+            h.levelTimer = hs.levelTimer;
+            h.expansionTimer = hs.expansionTimer;
+            h.packTimer = hs.packTimer;
+            byId[h.id] = h;
+        }
+        foreach (var ss in save.squads)
+        {
+            var s = new Squad
+            {
+                position = ss.position,
+                target = ss.target,
+                population = ss.population,
+                radius = settings.siteDiameter * 0.5f,
+            };
+            byId.TryGetValue(ss.parentId, out s.parent);
+            squads.Add(s);
+            groups.Add(s);
+            if (ss.building)
+            {
+                StartBuilding(s);
+                s.buildTimer = ss.buildTimer;
+                s.health = Mathf.Clamp(ss.health, 1f, s.maxHealth);
+                s.view.SetProgress(1f - s.buildTimer / settings.buildTime);
+                s.view.SetHealth(s.health / s.maxHealth);
+            }
+        }
+        foreach (var ps in save.packs)
+        {
+            var p = new Pack { position = ps.position, population = ps.population };
+            byId.TryGetValue(ps.destinationId, out p.destination);
+            packs.Add(p);
+            groups.Add(p);
+        }
+
+        nextHiveId = save.nextHiveId;
+        HivesBuilt = save.hivesBuilt;
+        HivesDestroyed = save.hivesDestroyed;
+        ExpansionsCancelled = save.expansionsCancelled;
+        simTimer = save.simTimer;
     }
 
     // ---------- Debug helpers ----------

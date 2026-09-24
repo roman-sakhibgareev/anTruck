@@ -1,0 +1,146 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// Glowing biomass pickups on the ground (pooled). Near the truck they fly into the cargo
+// bed unless it is full; untouched pickups vanish after pickupLifetime.
+public class BiomassSystem : MonoBehaviour
+{
+    public EconomySettings economy;
+    public Transform truck;
+    public TruckCargo cargo;
+    public TruckHealth truckHealth;
+    public Material material;
+
+    class Pickup
+    {
+        public Transform transform;
+        public Vector3 ground;      // resting spot
+        public int amount;
+        public float age;
+        public float attractTime;
+        public float phase;
+    }
+
+    readonly List<Pickup> active = new List<Pickup>();
+    readonly Stack<Transform> pool = new Stack<Transform>();
+    Transform root;
+
+    public int ActiveCount => active.Count;
+
+    void Awake()
+    {
+        root = new GameObject("BiomassPickups").transform;
+    }
+
+    public void Drop(Vector3 position, int amount)
+    {
+        if (amount <= 0) return;
+        int pieces = Mathf.Clamp(amount, 1, economy.maxPickupsPerDrop);
+        int each = amount / pieces;
+        int remainder = amount % pieces;
+        float scatter = pieces > 1 ? 4f : 0.5f;
+        for (int i = 0; i < pieces; i++)
+        {
+            Vector2 r = Random.insideUnitCircle * scatter;
+            Spawn(position + new Vector3(r.x, 0f, r.y), each + (i < remainder ? 1 : 0));
+        }
+    }
+
+    public void ClearAll()
+    {
+        for (int i = active.Count - 1; i >= 0; i--) Release(i);
+    }
+
+    void Spawn(Vector3 position, int amount)
+    {
+        Transform t = pool.Count > 0 ? pool.Pop() : CreateVisual();
+        var bugs = BugManager.Instance;
+        position.y = bugs != null ? bugs.GroundHeight(position) : position.y;
+        t.position = position;
+        t.localScale = Vector3.one * (0.45f + 0.08f * Mathf.Min(amount, 5));
+        t.gameObject.SetActive(true);
+        active.Add(new Pickup { transform = t, ground = position, amount = amount, phase = Random.Range(0f, 6.28f) });
+    }
+
+    void Update()
+    {
+        float dt = Time.deltaTime;
+        if (dt <= 0f) return;
+
+        Vector3 target = truck.position + Vector3.up * 1.5f;
+        bool canCollect = !truckHealth.IsDead && !cargo.IsFull;
+        float radiusSq = economy.pickupRadius * economy.pickupRadius;
+        float time = Time.time;
+
+        for (int i = active.Count - 1; i >= 0; i--)
+        {
+            Pickup p = active[i];
+            p.age += dt;
+            if (p.age > economy.pickupLifetime)
+            {
+                Release(i);
+                continue;
+            }
+
+            Vector3 pos = p.transform.position;
+            Vector3 toTruck = target - pos;
+            bool inRange = new Vector2(toTruck.x, toTruck.z).sqrMagnitude < radiusSq;
+            if (canCollect && (inRange || p.attractTime > 0f))
+            {
+                p.attractTime += dt;
+                float step = economy.attractSpeed * (1f + p.attractTime * 3f) * dt;
+                if (toTruck.magnitude <= step + 1f)
+                {
+                    p.amount -= cargo.Add(p.amount);
+                    if (p.amount <= 0)
+                    {
+                        Release(i);
+                        continue;
+                    }
+                    p.attractTime = 0f; // bed filled up mid-flight: drop the rest here
+                    p.ground = pos;
+                }
+                else
+                {
+                    p.transform.position = pos + toTruck.normalized * step;
+                }
+            }
+            else
+            {
+                if (p.attractTime > 0f)
+                {
+                    p.attractTime = 0f;
+                    var bugs = BugManager.Instance;
+                    p.ground = new Vector3(pos.x, bugs != null ? bugs.GroundHeight(pos) : pos.y, pos.z);
+                }
+                p.transform.position = p.ground + Vector3.up * (0.6f + Mathf.Sin(time * 3f + p.phase) * 0.15f);
+            }
+
+            // Blink during the last seconds of life.
+            bool blinkOff = p.age > economy.pickupLifetime - 5f && Mathf.Repeat(time * 6f, 1f) < 0.3f;
+            p.transform.rotation = Quaternion.Euler(45f, time * 90f + p.phase * 57f, 45f);
+            if (p.transform.gameObject.activeSelf == blinkOff) p.transform.gameObject.SetActive(!blinkOff);
+        }
+    }
+
+    void Release(int index)
+    {
+        Transform t = active[index].transform;
+        t.gameObject.SetActive(false);
+        pool.Push(t);
+        active[index] = active[active.Count - 1];
+        active.RemoveAt(active.Count - 1);
+    }
+
+    Transform CreateVisual()
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        go.name = "Biomass";
+        Destroy(go.GetComponent<Collider>());
+        go.transform.SetParent(root, false);
+        var r = go.GetComponent<Renderer>();
+        r.sharedMaterial = material;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        return go.transform;
+    }
+}

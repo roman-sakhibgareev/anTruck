@@ -2,8 +2,9 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
-// Corner minimap: truck, base (with the hive-free zone), hives coloured by level, expansion
-// squads, construction sites and roaming packs. Markers are pooled UI images.
+// Corner minimap centred on the truck: base (with the hive-free zone), hives coloured by
+// level, expansion squads, construction sites and roaming packs. When the base is off the
+// map an arrow on the edge points to it. Markers are pooled UI images.
 public class MinimapUI : MonoBehaviour
 {
     public Transform player;
@@ -11,37 +12,41 @@ public class MinimapUI : MonoBehaviour
     public HiveSystem hives;
     public HiveSettings settings;
     public float size = 280f;
+    [Tooltip("World metres shown across the minimap.")]
+    public float viewSize = 700f;
 
     static readonly Color SquadColor = Color.white;
     static readonly Color SiteColor = new Color(1f, 0.85f, 0.2f);
     static readonly Color PackColor = new Color(1f, 0.5f, 0.15f);
     static readonly Color PlayerColor = new Color(0.3f, 0.9f, 1f);
 
+    GameObject frame;
     RectTransform map;
     RectTransform playerMarker;
+    RectTransform baseArrow;
     readonly List<Image> markers = new List<Image>();
     int usedMarkers;
-    Sprite dot, ring;
-    Vector2 worldMin, worldSize;
+    Sprite dot, ring, triangle;
 
     void Awake()
     {
-        Vector3 p = terrain.transform.position;
-        Vector3 s = terrain.terrainData.size;
-        worldMin = new Vector2(p.x, p.z);
-        worldSize = new Vector2(s.x, s.z);
         dot = CircleSprite(false);
         ring = CircleSprite(true);
+        triangle = TriangleSprite();
         Build();
     }
 
     void LateUpdate()
     {
+        var game = GameManager.Instance;
+        bool visible = game == null || game.IsStarted;
+        if (frame.activeSelf != visible) frame.SetActive(visible);
+        if (!visible) return;
         usedMarkers = 0;
 
         if (settings != null)
         {
-            float exclusion = settings.baseExclusionRadius * 2f * size / worldSize.x;
+            float exclusion = settings.baseExclusionRadius * 2f * size / viewSize;
             Marker(settings.baseCenter, exclusion, new Color(1f, 0.3f, 0.3f, 0.5f), ring);
             Marker(settings.baseCenter, 6f, new Color(0.8f, 0.8f, 0.8f), null);
         }
@@ -65,6 +70,22 @@ public class MinimapUI : MonoBehaviour
         playerMarker.anchoredPosition = ToMap(player.position);
         playerMarker.localEulerAngles = new Vector3(0f, 0f, -player.eulerAngles.y);
         playerMarker.SetAsLastSibling();
+        UpdateBaseArrow();
+    }
+
+    void UpdateBaseArrow()
+    {
+        Vector3 basePos = settings != null ? settings.baseCenter : Vector3.zero;
+        Vector2 offset = ToMap(basePos) - new Vector2(size, size) * 0.5f;
+        float half = size * 0.5f - 12f;
+        bool outside = Mathf.Abs(offset.x) > half || Mathf.Abs(offset.y) > half;
+        baseArrow.gameObject.SetActive(outside);
+        if (!outside) return;
+        // Clamp the direction onto the square edge.
+        float scale = half / Mathf.Max(Mathf.Abs(offset.x), Mathf.Abs(offset.y));
+        baseArrow.anchoredPosition = new Vector2(size, size) * 0.5f + offset * scale;
+        baseArrow.localEulerAngles = new Vector3(0f, 0f, Mathf.Atan2(offset.y, offset.x) * Mathf.Rad2Deg - 90f);
+        baseArrow.SetAsLastSibling();
     }
 
     void Marker(Vector3 world, float pixels, Color color, Sprite sprite)
@@ -90,9 +111,10 @@ public class MinimapUI : MonoBehaviour
 
     Vector2 ToMap(Vector3 world)
     {
+        Vector3 center = player.position;
         return new Vector2(
-            (world.x - worldMin.x) / worldSize.x * size,
-            (world.z - worldMin.y) / worldSize.y * size);
+            (world.x - center.x) / viewSize * size + size * 0.5f,
+            (world.z - center.z) / viewSize * size + size * 0.5f);
     }
 
     void Build()
@@ -107,14 +129,15 @@ public class MinimapUI : MonoBehaviour
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
 
-        var frame = NewImage("Minimap", canvasGo.transform, new Color(0f, 0f, 0f, 0.75f));
-        var frameRt = frame.rectTransform;
+        var frameImage = NewImage("Minimap", canvasGo.transform, new Color(0f, 0f, 0f, 0.75f));
+        frame = frameImage.gameObject;
+        var frameRt = frameImage.rectTransform;
         frameRt.anchorMin = frameRt.anchorMax = new Vector2(1f, 0f);
         frameRt.pivot = new Vector2(1f, 0f);
         frameRt.sizeDelta = new Vector2(size + 8f, size + 8f);
         frameRt.anchoredPosition = new Vector2(-16f, 70f);
 
-        var mapImage = NewImage("Map", frame.transform, new Color(0.35f, 0.38f, 0.25f, 0.9f));
+        var mapImage = NewImage("Map", frameImage.transform, new Color(0.35f, 0.38f, 0.25f, 0.9f));
         map = mapImage.rectTransform;
         map.anchorMin = map.anchorMax = map.pivot = new Vector2(0.5f, 0.5f);
         map.sizeDelta = new Vector2(size, size);
@@ -130,6 +153,30 @@ public class MinimapUI : MonoBehaviour
         var nose = NewImage("Heading", playerMarker, PlayerColor);
         nose.rectTransform.sizeDelta = new Vector2(2.5f, 9f);
         nose.rectTransform.anchoredPosition = new Vector2(0f, 7f);
+
+        var arrow = NewImage("BaseArrow", map, new Color(0.95f, 0.95f, 0.95f));
+        arrow.sprite = triangle;
+        baseArrow = arrow.rectTransform;
+        baseArrow.anchorMin = baseArrow.anchorMax = Vector2.zero;
+        baseArrow.sizeDelta = new Vector2(18f, 18f);
+    }
+
+    static Sprite TriangleSprite()
+    {
+        const int res = 64;
+        var tex = new Texture2D(res, res, TextureFormat.RGBA32, false);
+        var pixels = new Color[res * res];
+        for (int y = 0; y < res; y++)
+        for (int x = 0; x < res; x++)
+        {
+            // Pointing up: width shrinks linearly towards the top.
+            float halfWidth = (1f - y / (float)(res - 1)) * res * 0.5f;
+            bool inside = Mathf.Abs(x - (res - 1) * 0.5f) <= halfWidth;
+            pixels[y * res + x] = new Color(1f, 1f, 1f, inside ? 1f : 0f);
+        }
+        tex.SetPixels(pixels);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, res, res), new Vector2(0.5f, 0.5f));
     }
 
     static Image NewImage(string name, Transform parent, Color color)

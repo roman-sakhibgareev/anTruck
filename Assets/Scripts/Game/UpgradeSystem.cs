@@ -35,15 +35,31 @@ public class UpgradeSystem : MonoBehaviour
 
     void OnLeveledUp()
     {
-        if (DebugOptions.NoLevelUps) return;
+        if (DebugOptions.NoLevelUps || GameManager.Instance.IsTruckDead) return;
         pending++;
         if (!showing) ShowNext();
+    }
+
+    public static string Title(UpgradeType type)
+    {
+        foreach (var o in Catalog)
+            if (o.type == type) return o.title;
+        return type.ToString();
+    }
+
+    // Truck died: drop queued level-ups and close the panel.
+    public void ResetPending()
+    {
+        pending = 0;
+        showing = false;
+        ui.HideLevelUp();
+        GameManager.Instance.SetPause(PauseReason.LevelUp, false);
     }
 
     void ShowNext()
     {
         showing = true;
-        GameManager.Instance.SetPaused(true);
+        GameManager.Instance.SetPause(PauseReason.LevelUp, true);
 
         var pool = new List<Option>(Catalog);
         choices.Clear();
@@ -58,7 +74,7 @@ public class UpgradeSystem : MonoBehaviour
 
     void Choose(UpgradeType type)
     {
-        if (!showing || GameManager.Instance.IsGameOver) return;
+        if (!showing || GameManager.Instance.IsTruckDead) return;
         stats.ApplyUpgrade(type);
         pending--;
         if (pending > 0)
@@ -68,6 +84,6 @@ public class UpgradeSystem : MonoBehaviour
         }
         showing = false;
         ui.HideLevelUp();
-        GameManager.Instance.SetPaused(false);
+        GameManager.Instance.SetPause(PauseReason.LevelUp, false);
     }
 }

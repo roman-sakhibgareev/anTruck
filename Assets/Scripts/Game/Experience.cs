@@ -12,6 +12,14 @@ public class Experience : MonoBehaviour
 
     public event Action LeveledUp;
 
+    public void ResetProgress() => Restore(1, 0);
+
+    public void Restore(int level, int xp)
+    {
+        Level = Mathf.Max(1, level);
+        Xp = Mathf.Max(0, xp);
+    }
+
     public void Add(int amount)
     {
         Xp += amount;

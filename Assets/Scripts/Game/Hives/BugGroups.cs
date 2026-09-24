@@ -35,6 +35,7 @@ public abstract class BugGroup
 
 public class Hive : BugGroup
 {
+    public int id;                     // stable id for save files (squad parents, pack destinations)
     public int level = 1;
     public float productionTimer;
     public float levelTimer;

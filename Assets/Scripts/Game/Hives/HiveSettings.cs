@@ -26,7 +26,9 @@ public class HiveSettings : ScriptableObject
 
     [Header("Mode")]
     public SpawnMode spawnMode = SpawnMode.Hives;
-    [Tooltip("Seed for the initial hive layout.")]
+    [Tooltip("Use 'seed' for every new game instead of a random one (to reproduce a layout).")]
+    public bool useFixedSeed;
+    [Tooltip("Seed for the initial hive layout when useFixedSeed is on.")]
     public int seed = 12345;
 
     [Header("Simulation")]

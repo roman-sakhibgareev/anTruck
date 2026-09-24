@@ -19,6 +19,8 @@ public class DebugOverlay : MonoBehaviour
     Text text;
     Text speedText;
     bool visible;
+
+    public bool IsVisible => visible;
     float fps;
     readonly StringBuilder sb = new StringBuilder();
     readonly List<(Text label, Func<string> caption)> buttons = new List<(Text, Func<string>)>();
@@ -43,7 +45,7 @@ public class DebugOverlay : MonoBehaviour
         panelRt.anchorMin = Vector2.zero;
         panelRt.anchorMax = Vector2.one;
         panelRt.offsetMin = panelRt.offsetMax = Vector2.zero;
-        text = NewText(panel.transform, font, 20, TextAnchor.UpperLeft, new Vector2(20f, -390f), new Vector2(560f, -110f));
+        text = NewText(panel.transform, font, 20, TextAnchor.UpperLeft, new Vector2(20f, -470f), new Vector2(700f, -190f));
         BuildButtons();
         speedText = NewText(canvasGo.transform, font, 30, TextAnchor.UpperCenter, Vector2.zero, Vector2.zero, true);
         speedText.color = new Color(1f, 0.85f, 0.3f);
@@ -68,6 +70,11 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "+ 6 ульев ур.3 вокруг", () => options.SpawnHivesAroundTruck());
         AddButton(() => "Заполнить все ульи", options.FillHives);
         AddButton(() => "Экспансия сейчас", options.ExpandNow);
+        AddButton(() => "Склад +100 / кузов +10", () => { options.AddStorage(100); options.AddCargo(10); });
+        AddButton(() => "Склад −100 / кузов −10", () => { options.AddStorage(-100); options.AddCargo(-10); });
+        AddButton(() => "Убить грузовик", options.KillTruck);
+        AddButton(() => "Сохранить сейчас", options.SaveNow);
+        AddButton(() => "Загрузить сохранение", options.LoadNow);
     }
 
     void AddToggle(Func<bool> get, Action<bool> set, string title)
@@ -77,13 +84,15 @@ public class DebugOverlay : MonoBehaviour
 
     void AddButton(Func<string> caption, Action onClick)
     {
-        float top = -400f - buttons.Count * 38f;
+        // Two columns under the statistics text.
+        float top = -480f - (buttons.Count / 2) * 38f;
+        float left = 20f + (buttons.Count % 2) * 290f;
         var go = new GameObject("DebugButton", typeof(RectTransform), typeof(Image), typeof(Button));
         go.transform.SetParent(panel.transform, false);
         var rt = (RectTransform)go.transform;
         rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
-        rt.offsetMin = new Vector2(20f, top - 34f);
-        rt.offsetMax = new Vector2(360f, top);
+        rt.offsetMin = new Vector2(left, top - 34f);
+        rt.offsetMax = new Vector2(left + 280f, top);
         go.GetComponent<Image>().color = new Color(0.1f, 0.12f, 0.16f, 0.85f);
         go.GetComponent<Button>().onClick.AddListener(() => onClick());
         var label = NewText(go.transform, font, 18, TextAnchor.MiddleLeft, Vector2.zero, Vector2.zero);

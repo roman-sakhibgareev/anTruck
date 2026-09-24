@@ -9,8 +9,10 @@ public class Turret : MonoBehaviour
     public TruckStats stats;
     public Transform yawPivot;
     public Transform barrelPivot;
+    [Tooltip("Weapon model root, pushed back on recoil.")]
     public Transform barrel;
-    public Transform muzzle;
+    [Tooltip("Shots alternate between these (two for the machine gun).")]
+    public Transform[] muzzles;
     public Material projectileMaterial;
 
     public float turnSpeed = 300f;
@@ -41,11 +43,23 @@ public class Turret : MonoBehaviour
     float recoil;
     Vector3 barrelRestPos;
     Transform projectileRoot;
+    int nextMuzzle;
+
+    Transform Muzzle => muzzles[nextMuzzle % muzzles.Length];
 
     void Awake()
     {
         barrelRestPos = barrel.localPosition;
         projectileRoot = new GameObject("Projectiles").transform;
+    }
+
+    public void SetWeapon(Transform weaponRoot, Transform[] weaponMuzzles)
+    {
+        if (barrel != null) barrel.localPosition = barrelRestPos;
+        barrel = weaponRoot;
+        barrelRestPos = barrel.localPosition;
+        muzzles = weaponMuzzles;
+        nextMuzzle = 0;
     }
 
     void Update()
@@ -81,8 +95,8 @@ public class Turret : MonoBehaviour
             Aim(aimPoint, dt);
             // Only the horizontal aim gates firing: the projectile flies straight at the target
             // anyway, and bugs hugging the truck can be below the barrel's pitch limit.
-            Vector3 toTarget = aimPoint - muzzle.position;
-            Vector3 flatForward = Vector3.ProjectOnPlane(muzzle.forward, Vector3.up);
+            Vector3 toTarget = aimPoint - Muzzle.position;
+            Vector3 flatForward = Vector3.ProjectOnPlane(Muzzle.forward, Vector3.up);
             Vector3 flatToTarget = Vector3.ProjectOnPlane(toTarget, Vector3.up);
             if (cooldown <= 0f && Vector3.Angle(flatForward, flatToTarget) < aimTolerance)
             {
@@ -113,7 +127,8 @@ public class Turret : MonoBehaviour
     void Fire(Vector3 direction, float range)
     {
         Transform t = projectilePool.Count > 0 ? projectilePool.Pop() : CreateProjectile();
-        t.position = muzzle.position;
+        t.position = Muzzle.position;
+        nextMuzzle++;
         t.rotation = Quaternion.LookRotation(direction);
         t.gameObject.SetActive(true);
         shots.Add(new Shot

@@ -1,0 +1,32 @@
+using UnityEngine;
+
+public enum PartSlot { Wheels, Weapon, Armor, Cargo }
+
+public enum PartVisual { None, Cannon, MachineGun, LightArmor, HeavyArmor }
+
+// A garage part. Exactly one part per slot is installed on the truck; the slot's default
+// part (isDefault) is what a new truck starts with.
+[CreateAssetMenu(menuName = "Truck Prototype/Truck Part", fileName = "Part")]
+public class TruckPart : ScriptableObject
+{
+    [Tooltip("Stable id used in save files.")]
+    public string id;
+    public PartSlot slot;
+    public string displayName;
+    public int price;
+    public bool isDefault;
+    public PartVisual visual;
+    public StatModifier[] modifiers = new StatModifier[0];
+
+    public static string SlotName(PartSlot slot)
+    {
+        switch (slot)
+        {
+            case PartSlot.Wheels: return "Колёса";
+            case PartSlot.Weapon: return "Оружие";
+            case PartSlot.Armor: return "Броня";
+            case PartSlot.Cargo: return "Кузов";
+            default: return slot.ToString();
+        }
+    }
+}

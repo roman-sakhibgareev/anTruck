@@ -10,36 +10,61 @@ public class TruckHealth : MonoBehaviour
     public bool IsDead { get; private set; }
 
     public event Action Died;
+    public event Action<float> Damaged;
 
     void Awake()
     {
         Max = stats.MaxHealth;
         Current = Max;
-        stats.Upgraded += OnUpgraded;
+        stats.Changed += OnStatsChanged;
     }
 
     void OnDestroy()
     {
-        if (stats != null) stats.Upgraded -= OnUpgraded;
+        if (stats != null) stats.Changed -= OnStatsChanged;
     }
 
-    void OnUpgraded(UpgradeType type)
+    void OnStatsChanged()
     {
-        if (type != UpgradeType.Health) return;
         float newMax = stats.MaxHealth;
-        Current += newMax - Max; // the added max health arrives already filled
+        if (newMax > Max) Current += newMax - Max; // added max health arrives already filled
         Max = newMax;
+        Current = Mathf.Min(Current, Max);
     }
 
     public void TakeDamage(float amount)
     {
         if (IsDead || DebugOptions.Invulnerable) return;
         Current -= amount;
-        if (Current <= 0f)
-        {
-            Current = 0f;
-            IsDead = true;
-            Died?.Invoke();
-        }
+        Damaged?.Invoke(amount);
+        if (Current <= 0f) Kill();
+    }
+
+    public void Kill()
+    {
+        if (IsDead) return;
+        Current = 0f;
+        IsDead = true;
+        Died?.Invoke();
+    }
+
+    public void Heal(float amount)
+    {
+        if (IsDead) return;
+        Current = Mathf.Min(Max, Current + amount);
+    }
+
+    // Fresh truck: alive with full health.
+    public void Revive()
+    {
+        Max = stats.MaxHealth;
+        Current = Max;
+        IsDead = false;
+    }
+
+    public void Restore(float health)
+    {
+        Revive();
+        Current = Mathf.Clamp(health, 1f, Max);
     }
 }

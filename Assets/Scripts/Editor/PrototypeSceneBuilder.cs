@@ -23,6 +23,7 @@ public static class PrototypeSceneBuilder
         EnsureFolder("Assets", "Prototype");
         EnsureFolder(Root, "Materials");
         EnsureFolder(Root, "Terrain");
+        EnsureFolder(Root, "Parts");
 
         var car = GameObject.Find("CarRoot");
         if (car == null)
@@ -31,24 +32,37 @@ public static class PrototypeSceneBuilder
             return;
         }
 
-        foreach (var name in new[] { "Ground", "Obstacles", "Terrain", "Base", "MapBounds", "GameSystems" })
+        foreach (var name in new[] { "Ground", "Obstacles", "Terrain", "Base", "MapBounds", "GameSystems", "EventSystem" })
         {
             var old = GameObject.Find(name);
             if (old != null) Object.DestroyImmediate(old);
         }
+        foreach (var name in new[] { "Turret", "ArmorLight", "ArmorHeavy" })
+        {
+            var old = car.transform.Find(name);
+            if (old != null) Object.DestroyImmediate(old.gameObject);
+        }
 
         var wallMat = Mat("Wall", new Color(0.55f, 0.55f, 0.52f));
         var padMat = Mat("BasePad", new Color(0.42f, 0.42f, 0.42f));
+        var gateMat = Mat("Gate", new Color(0.5f, 0.42f, 0.28f));
+        var garageMat = Mat("GaragePad", new Color(0.85f, 0.7f, 0.2f));
         var boundsMat = Mat("MapBounds", new Color(0.3f, 0.28f, 0.26f));
         var turretMat = Mat("Turret", new Color(0.22f, 0.25f, 0.2f));
         var barrelMat = Mat("Barrel", new Color(0.12f, 0.12f, 0.12f));
+        var armorMat = Mat("Armor", new Color(0.32f, 0.36f, 0.3f));
         var bugMat = Mat("Bug", new Color(0.45f, 0.18f, 0.55f));
         var bugHitMat = Mat("BugHit", Color.white);
         var bugEyeMat = Mat("BugEye", new Color(1f, 0.85f, 0.1f), new Color(1f, 0.7f, 0f));
         var projectileMat = Mat("Projectile", new Color(1f, 0.85f, 0.3f), new Color(1f, 0.6f, 0.1f) * 1.5f);
+        var biomassMat = Mat("Biomass", new Color(0.35f, 1f, 0.45f), new Color(0.2f, 1f, 0.3f) * 1.5f);
         var rangeMat = Mat("RangeRing", new Color(1f, 0.9f, 0.4f), null, "Universal Render Pipeline/Unlit");
 
-        var hiveSettings = LoadOrCreateHiveSettings();
+        var hiveSettings = LoadOrCreate<HiveSettings>("HiveSettings");
+        var truckDefinition = LoadOrCreate<TruckDefinition>("TruckDefinition");
+        var economy = LoadOrCreate<EconomySettings>("EconomySettings");
+        var catalog = BuildPartCatalog();
+
         var hiveMats = new Material[hiveSettings.levels.Length];
         for (int i = 0; i < hiveMats.Length; i++) hiveMats[i] = Mat($"HiveLevel{i + 1}", hiveSettings.levels[i].color);
         var siteMat = Mat("ConstructionSite", new Color(0.9f, 0.75f, 0.2f, 0.35f), null, "Universal Render Pipeline/Lit", true);
@@ -57,15 +71,26 @@ public static class PrototypeSceneBuilder
         var barFillMat = Mat("HealthBarFill", new Color(0.9f, 0.15f, 0.15f), null, "Universal Render Pipeline/Unlit");
 
         var terrain = BuildTerrain();
-        BuildBase(wallMat, padMat);
+        var baseController = BuildBase(wallMat, padMat, gateMat, garageMat);
         BuildMapBounds(boundsMat);
 
         // Truck: start in the middle of the base facing the gate.
         car.transform.SetPositionAndRotation(new Vector3(0f, 0.3f, 0f), Quaternion.identity);
+        var carBody = car.GetComponent<Rigidbody>();
+        var carCollider = car.GetComponent<BoxCollider>();
         var stats = GetOrAdd<TruckStats>(car);
+        stats.definition = truckDefinition;
         var health = GetOrAdd<TruckHealth>(car);
         health.stats = stats;
-        var turret = BuildTurret(car.transform, stats, turretMat, barrelMat, projectileMat);
+        var cargo = GetOrAdd<TruckCargo>(car);
+        cargo.stats = stats;
+        var visuals = GetOrAdd<TruckVisuals>(car);
+        var loadout = GetOrAdd<TruckLoadout>(car);
+        loadout.catalog = catalog;
+        loadout.stats = stats;
+        loadout.visuals = visuals;
+        var turret = BuildTurret(car.transform, stats, visuals, turretMat, barrelMat, projectileMat);
+        BuildArmor(car.transform, visuals, armorMat);
 
         var systems = new GameObject("GameSystems");
         var bugs = systems.AddComponent<BugManager>();
@@ -74,26 +99,22 @@ public static class PrototypeSceneBuilder
         var ui = systems.AddComponent<GameUI>();
         var upgrades = systems.AddComponent<UpgradeSystem>();
         var hives = systems.AddComponent<HiveSystem>();
+        var biomass = systems.AddComponent<BiomassSystem>();
         var minimap = systems.AddComponent<MinimapUI>();
+        var menu = systems.AddComponent<MenuUI>();
+        var garage = systems.AddComponent<GarageUI>();
         var overlay = systems.AddComponent<DebugOverlay>();
         var debugOptions = systems.AddComponent<DebugOptions>();
-        debugOptions.truckBody = car.GetComponent<Rigidbody>();
+        debugOptions.truckBody = carBody;
 
         bugs.settings = hiveSettings;
         bugs.player = car.transform;
-        bugs.playerBody = car.GetComponent<BoxCollider>();
+        bugs.playerBody = carCollider;
         bugs.playerHealth = health;
         bugs.terrain = terrain;
         bugs.bugMaterial = bugMat;
         bugs.bugHitMaterial = bugHitMat;
         bugs.bugEyeMaterial = bugEyeMat;
-
-        game.truck = car.GetComponent<CarController>();
-        game.truckHealth = health;
-        game.experience = experience;
-        game.bugs = bugs;
-        game.hives = hives;
-        game.ui = ui;
 
         hives.settings = hiveSettings;
         hives.bugs = bugs;
@@ -105,26 +126,17 @@ public static class PrototypeSceneBuilder
         hives.healthBarBackground = barBgMat;
         hives.healthBarFill = barFillMat;
 
-        minimap.player = car.transform;
-        minimap.terrain = terrain;
-        minimap.hives = hives;
-        minimap.settings = hiveSettings;
+        baseController.economy = economy;
+        baseController.truck = car.transform;
+        baseController.truckCollider = carCollider;
+        baseController.truckHealth = health;
+        baseController.cargo = cargo;
 
-        overlay.game = game;
-        overlay.bugs = bugs;
-        overlay.hives = hives;
-        overlay.settings = hiveSettings;
-        overlay.options = debugOptions;
-
-        ui.game = game;
-        ui.health = health;
-        ui.experience = experience;
-        ui.stats = stats;
-        ui.bugs = bugs;
-
-        upgrades.stats = stats;
-        upgrades.experience = experience;
-        upgrades.ui = ui;
+        biomass.economy = economy;
+        biomass.truck = car.transform;
+        biomass.cargo = cargo;
+        biomass.truckHealth = health;
+        biomass.material = biomassMat;
 
         var ringGo = new GameObject("RangeIndicator", typeof(LineRenderer));
         ringGo.transform.SetParent(systems.transform, false);
@@ -138,11 +150,12 @@ public static class PrototypeSceneBuilder
         ring.stats = stats;
 
         // Camera: higher and further back so the swarm around the truck is visible.
+        CameraFollow follow = null;
         var cam = Camera.main;
         if (cam != null)
         {
             cam.farClipPlane = 1500f;
-            var follow = cam.GetComponent<CameraFollow>();
+            follow = cam.GetComponent<CameraFollow>();
             if (follow != null)
             {
                 follow.target = car.transform;
@@ -154,6 +167,57 @@ public static class PrototypeSceneBuilder
             cam.transform.LookAt(car.transform);
         }
 
+        game.truck = car.GetComponent<CarController>();
+        game.truckHealth = health;
+        game.truckStats = stats;
+        game.loadout = loadout;
+        game.cargo = cargo;
+        game.turret = turret;
+        game.rangeIndicator = ringGo;
+        game.experience = experience;
+        game.upgrades = upgrades;
+        game.bugs = bugs;
+        game.hives = hives;
+        game.biomass = biomass;
+        game.baseController = baseController;
+        game.economy = economy;
+        game.hiveSettings = hiveSettings;
+        game.ui = ui;
+        game.menu = menu;
+        game.garage = garage;
+        game.cameraFollow = follow;
+
+        ui.game = game;
+        ui.health = health;
+        ui.experience = experience;
+        ui.stats = stats;
+        ui.cargo = cargo;
+        ui.baseController = baseController;
+        ui.bugs = bugs;
+
+        menu.game = game;
+
+        garage.game = game;
+        garage.baseController = baseController;
+        garage.loadout = loadout;
+        garage.stats = stats;
+        garage.catalog = catalog;
+
+        upgrades.stats = stats;
+        upgrades.experience = experience;
+        upgrades.ui = ui;
+
+        minimap.player = car.transform;
+        minimap.terrain = terrain;
+        minimap.hives = hives;
+        minimap.settings = hiveSettings;
+
+        overlay.game = game;
+        overlay.bugs = bugs;
+        overlay.hives = hives;
+        overlay.settings = hiveSettings;
+        overlay.options = debugOptions;
+
         var scene = EditorSceneManager.GetActiveScene();
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
@@ -161,16 +225,75 @@ public static class PrototypeSceneBuilder
         Debug.Log("Truck prototype scene built.");
     }
 
-    // Kept between rebuilds so tuning done in the inspector survives.
-    static HiveSettings LoadOrCreateHiveSettings()
+    // Settings assets are created once and then kept, so tuning done in the inspector
+    // survives rebuilds.
+    static T LoadOrCreate<T>(string name) where T : ScriptableObject
     {
-        string path = Root + "/HiveSettings.asset";
-        var settings = AssetDatabase.LoadAssetAtPath<HiveSettings>(path);
-        if (settings != null) return settings;
-        settings = ScriptableObject.CreateInstance<HiveSettings>();
-        AssetDatabase.CreateAsset(settings, path);
-        return settings;
+        string path = $"{Root}/{name}.asset";
+        var asset = AssetDatabase.LoadAssetAtPath<T>(path);
+        if (asset != null) return asset;
+        asset = ScriptableObject.CreateInstance<T>();
+        AssetDatabase.CreateAsset(asset, path);
+        return asset;
     }
+
+    // ---------- Garage parts ----------
+
+    static PartCatalog BuildPartCatalog()
+    {
+        var parts = new[]
+        {
+            Part("wheels_basic", PartSlot.Wheels, "Базовые колёса", 0, true, PartVisual.None),
+            Part("wheels_reinforced", PartSlot.Wheels, "Усиленные колёса", 40, false, PartVisual.None,
+                new StatModifier(StatType.Speed, ModifierKind.Percent, 0.25f)),
+            Part("wheels_offroad", PartSlot.Wheels, "Внедорожные колёса", 120, false, PartVisual.None,
+                new StatModifier(StatType.Speed, ModifierKind.Percent, 0.5f),
+                new StatModifier(StatType.Grip, ModifierKind.Percent, 0.5f)),
+
+            Part("weapon_cannon", PartSlot.Weapon, "Пушка", 0, true, PartVisual.Cannon),
+            Part("weapon_machinegun", PartSlot.Weapon, "Пулемёт", 80, false, PartVisual.MachineGun,
+                new StatModifier(StatType.Damage, ModifierKind.Multiply, 0.3f),
+                new StatModifier(StatType.FireRate, ModifierKind.Multiply, 4f),
+                new StatModifier(StatType.Range, ModifierKind.Multiply, 0.8f)),
+
+            Part("armor_none", PartSlot.Armor, "Без брони", 0, true, PartVisual.None),
+            Part("armor_light", PartSlot.Armor, "Лёгкая броня", 50, false, PartVisual.LightArmor,
+                new StatModifier(StatType.MaxHealth, ModifierKind.Percent, 0.5f)),
+            Part("armor_heavy", PartSlot.Armor, "Тяжёлая броня", 150, false, PartVisual.HeavyArmor,
+                new StatModifier(StatType.MaxHealth, ModifierKind.Percent, 1f),
+                new StatModifier(StatType.Speed, ModifierKind.Percent, -0.1f)),
+
+            Part("cargo_basic", PartSlot.Cargo, "Стартовый кузов", 0, true, PartVisual.None),
+            Part("cargo_large", PartSlot.Cargo, "Увеличенный кузов", 60, false, PartVisual.None,
+                new StatModifier(StatType.Capacity, ModifierKind.Flat, 50f)),
+            Part("cargo_huge", PartSlot.Cargo, "Большой кузов", 150, false, PartVisual.None,
+                new StatModifier(StatType.Capacity, ModifierKind.Flat, 150f)),
+        };
+        var catalog = LoadOrCreate<PartCatalog>("PartCatalog");
+        catalog.parts = parts;
+        EditorUtility.SetDirty(catalog);
+        return catalog;
+    }
+
+    // Creates a part with these starting values only if its asset doesn't exist yet, so
+    // prices and values tuned in the inspector survive rebuilds.
+    static TruckPart Part(string id, PartSlot slot, string displayName, int price, bool isDefault, PartVisual visual, params StatModifier[] modifiers)
+    {
+        string path = $"{Root}/Parts/{id}.asset";
+        var part = AssetDatabase.LoadAssetAtPath<TruckPart>(path);
+        if (part != null) return part;
+        part = ScriptableObject.CreateInstance<TruckPart>();
+        part.id = id;
+        part.slot = slot;
+        part.displayName = displayName;
+        part.price = price;
+        part.isDefault = isDefault;
+        part.visual = visual;
+        part.modifiers = modifiers;
+        AssetDatabase.CreateAsset(part, path);
+        return part;
+    }
+
 
     // ---------- Terrain ----------
 
@@ -267,7 +390,7 @@ public static class PrototypeSceneBuilder
 
     // ---------- Level geometry ----------
 
-    static void BuildBase(Material wallMat, Material padMat)
+    static BaseController BuildBase(Material wallMat, Material padMat, Material gateMat, Material garageMat)
     {
         var root = new GameObject("Base").transform;
         float half = BaseInner * 0.5f;
@@ -287,6 +410,30 @@ public static class PrototypeSceneBuilder
         float segmentX = GateWidth * 0.5f + segment * 0.5f;
         Box("Wall_North_L", root, new Vector3(-segmentX, y, wallCenter), new Vector3(segment, WallHeight, WallThickness), wallMat);
         Box("Wall_North_R", root, new Vector3(segmentX, y, wallCenter), new Vector3(segment, WallHeight, WallThickness), wallMat);
+
+        // Gate fills the opening and sinks into the ground to open (moved by BaseController).
+        var gate = Box("Gate", root, new Vector3(0f, y, wallCenter), new Vector3(GateWidth, WallHeight, WallThickness * 0.8f), gateMat);
+        var gateBody = gate.AddComponent<Rigidbody>();
+        gateBody.isKinematic = true;
+        gateBody.interpolation = RigidbodyInterpolation.Interpolate;
+
+        // Garage pad marking (no collider).
+        var garageCenter = new Vector2(-9f, -8f);
+        var garageSize = new Vector2(10f, 12f);
+        var garage = Box("GaragePad", root, new Vector3(garageCenter.x, 0.07f, garageCenter.y), new Vector3(garageSize.x, 0.04f, garageSize.y), garageMat);
+        Object.DestroyImmediate(garage.GetComponent<Collider>());
+
+        var spawn = new GameObject("SpawnPoint").transform;
+        spawn.SetParent(root, false);
+        spawn.localPosition = new Vector3(0f, 0.3f, 0f);
+
+        var controller = root.gameObject.AddComponent<BaseController>();
+        controller.gate = gate.transform;
+        controller.spawnPoint = spawn;
+        controller.innerHalfSize = new Vector2(half, half);
+        controller.garageCenter = garageCenter;
+        controller.garageSize = garageSize;
+        return controller;
     }
 
     static void BuildMapBounds(Material mat)
@@ -301,11 +448,8 @@ public static class PrototypeSceneBuilder
         Box("Bound_W", root, new Vector3(-edge, 0f, 0f), new Vector3(thickness, height, MapSize), mat);
     }
 
-    static Turret BuildTurret(Transform car, TruckStats stats, Material bodyMat, Material barrelMat, Material projectileMat)
+    static Turret BuildTurret(Transform car, TruckStats stats, TruckVisuals visuals, Material bodyMat, Material barrelMat, Material projectileMat)
     {
-        var old = car.Find("Turret");
-        if (old != null) Object.DestroyImmediate(old.gameObject);
-
         var root = new GameObject("Turret").transform;
         root.SetParent(car, false);
         root.localPosition = new Vector3(0f, 1.8f, -1.4f);
@@ -319,27 +463,88 @@ public static class PrototypeSceneBuilder
         pitch.SetParent(yaw, false);
         pitch.localPosition = new Vector3(0f, 0.3f, 0.2f);
 
-        var barrel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        barrel.name = "Barrel";
-        Object.DestroyImmediate(barrel.GetComponent<Collider>());
-        barrel.transform.SetParent(pitch, false);
-        barrel.transform.localPosition = new Vector3(0f, 0f, 0.75f);
-        barrel.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-        barrel.transform.localScale = new Vector3(0.2f, 0.75f, 0.2f);
-        barrel.GetComponent<Renderer>().sharedMaterial = barrelMat;
+        // Cannon: one thick barrel.
+        var cannon = new GameObject("Cannon").transform;
+        cannon.SetParent(pitch, false);
+        Barrel(cannon, "Barrel", new Vector3(0f, 0f, 0.75f), 0.2f, 1.5f, barrelMat);
+        var cannonMuzzle = Muzzle(cannon, new Vector3(0f, 0f, 1.55f));
 
-        var muzzle = new GameObject("Muzzle").transform;
-        muzzle.SetParent(pitch, false);
-        muzzle.localPosition = new Vector3(0f, 0f, 1.55f);
+        // Machine gun: two thin, longer barrels (shots alternate between them).
+        var machineGun = new GameObject("MachineGun").transform;
+        machineGun.SetParent(pitch, false);
+        Barrel(machineGun, "BarrelL", new Vector3(-0.14f, 0f, 1f), 0.09f, 2f, barrelMat);
+        Barrel(machineGun, "BarrelR", new Vector3(0.14f, 0f, 1f), 0.09f, 2f, barrelMat);
+        var mgMuzzleL = Muzzle(machineGun, new Vector3(-0.14f, 0f, 2.05f));
+        var mgMuzzleR = Muzzle(machineGun, new Vector3(0.14f, 0f, 2.05f));
+        machineGun.gameObject.SetActive(false);
 
         var turret = root.gameObject.AddComponent<Turret>();
         turret.stats = stats;
         turret.yawPivot = yaw;
         turret.barrelPivot = pitch;
-        turret.barrel = barrel.transform;
-        turret.muzzle = muzzle;
+        turret.barrel = cannon;
+        turret.muzzles = new[] { cannonMuzzle };
         turret.projectileMaterial = projectileMat;
+
+        visuals.turret = turret;
+        visuals.cannon = cannon.gameObject;
+        visuals.cannonMuzzles = new[] { cannonMuzzle };
+        visuals.machineGun = machineGun.gameObject;
+        visuals.machineGunMuzzles = new[] { mgMuzzleL, mgMuzzleR };
         return turret;
+    }
+
+    static void Barrel(Transform parent, string name, Vector3 center, float thickness, float length, Material mat)
+    {
+        var barrel = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        barrel.name = name;
+        Object.DestroyImmediate(barrel.GetComponent<Collider>());
+        barrel.transform.SetParent(parent, false);
+        barrel.transform.localPosition = center;
+        barrel.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        barrel.transform.localScale = new Vector3(thickness, length * 0.5f, thickness);
+        barrel.GetComponent<Renderer>().sharedMaterial = mat;
+    }
+
+    static Transform Muzzle(Transform parent, Vector3 localPos)
+    {
+        var muzzle = new GameObject("Muzzle").transform;
+        muzzle.SetParent(parent, false);
+        muzzle.localPosition = localPos;
+        return muzzle;
+    }
+
+    // Armor plates hugging the cab and the bed; TruckVisuals enables the set matching the part.
+    static void BuildArmor(Transform car, TruckVisuals visuals, Material mat)
+    {
+        var light = new GameObject("ArmorLight").transform;
+        light.SetParent(car, false);
+        foreach (float side in new[] { -1f, 1f })
+        {
+            Plate(light, new Vector3(0.92f * side, 1.35f, 1.9f), new Vector3(0.1f, 0.9f, 2.2f), mat);
+            Plate(light, new Vector3(0.87f * side, 1.15f, -1.4f), new Vector3(0.1f, 0.6f, 3.6f), mat);
+        }
+
+        var heavy = new GameObject("ArmorHeavy").transform;
+        heavy.SetParent(car, false);
+        foreach (float side in new[] { -1f, 1f })
+        {
+            Plate(heavy, new Vector3(0.97f * side, 1.35f, 1.9f), new Vector3(0.22f, 1.1f, 2.4f), mat);
+            Plate(heavy, new Vector3(0.92f * side, 1.15f, -1.4f), new Vector3(0.22f, 0.8f, 3.8f), mat);
+        }
+        Plate(heavy, new Vector3(0f, 1.05f, 3.25f), new Vector3(2f, 0.9f, 0.2f), mat);
+        Plate(heavy, new Vector3(0f, 2.28f, 1.9f), new Vector3(1.7f, 0.12f, 2.2f), mat);
+
+        light.gameObject.SetActive(false);
+        heavy.gameObject.SetActive(false);
+        visuals.lightArmor = light.gameObject;
+        visuals.heavyArmor = heavy.gameObject;
+    }
+
+    static void Plate(Transform parent, Vector3 localPos, Vector3 size, Material mat)
+    {
+        var plate = Box("Plate", parent, localPos, size, mat);
+        Object.DestroyImmediate(plate.GetComponent<Collider>());
     }
 
     // ---------- Helpers ----------

@@ -62,8 +62,10 @@ public class BugManager : MonoBehaviour
 
     [Header("Base")]
     public Vector3 safeZoneCenter = Vector3.zero;
-    [Tooltip("Bugs never enter this radius around the base; while the truck is inside, bugs stop chasing.")]
-    public float baseBlockRadius = 24f;
+    [Tooltip("Bugs never enter this radius around the base centre (covers walls and gate).")]
+    public float baseBlockRadius = 26f;
+    [Tooltip("Truck inside this square (half size) is 'at the base': bugs lose interest.")]
+    public float baseSafeHalfSize = 17f;
     public float mapMargin = 15f;
 
     [Header("AroundPlayer spawn mode")]
@@ -102,7 +104,8 @@ public class BugManager : MonoBehaviour
     public bool PlayerSafe { get; private set; }
     public float BugRadius => bugRadius;
     bool LegacyMode => settings == null || settings.spawnMode == SpawnMode.AroundPlayer;
-    float Minutes => Time.timeSinceLevelLoad / 60f;
+    float Minutes => GameManager.Instance != null ? GameManager.Instance.GameTime / 60f : 0f;
+    bool started;
 
     void Awake()
     {
@@ -125,8 +128,10 @@ public class BugManager : MonoBehaviour
         }
     }
 
-    void Start()
+    // Called by GameManager when a game starts (the world is empty in the main menu).
+    public void BeginLegacySpawn()
     {
+        started = true;
         if (!LegacyMode) return;
         int attempts = initialBugs * 4;
         while (alive.Count < initialBugs && attempts-- > 0)
@@ -141,13 +146,12 @@ public class BugManager : MonoBehaviour
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
 
-        if (LegacyMode) RunDirector(dt);
+        if (LegacyMode && started) RunDirector(dt);
         RebuildGrid();
 
         Vector3 playerPos = player.position;
-        Vector3 playerFromBase = playerPos - safeZoneCenter;
-        playerFromBase.y = 0f;
-        PlayerSafe = playerFromBase.sqrMagnitude < baseBlockRadius * baseBlockRadius || DebugOptions.BugsIgnorePlayer;
+        PlayerSafe = (Mathf.Abs(playerPos.x - safeZoneCenter.x) < baseSafeHalfSize && Mathf.Abs(playerPos.z - safeZoneCenter.z) < baseSafeHalfSize)
+            || playerHealth.IsDead || DebugOptions.BugsIgnorePlayer;
         float speed = Mathf.Min(maxChaseSpeed, chaseSpeed + chaseSpeedGrowthPerMinute * Minutes);
         float truckSpeed = playerRb != null ? playerRb.linearVelocity.magnitude : 0f;
 
