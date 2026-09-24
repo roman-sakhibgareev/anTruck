@@ -13,23 +13,23 @@ public class SaveData
     public int nextEntityId;
     public BaseState playerBase = new BaseState();
     public List<PlayerState> players = new List<PlayerState>();
-    public HiveWorldSave world = new HiveWorldSave();
+    public AnthillWorldSave world = new AnthillWorldSave();
 }
 
 [Serializable]
-public class HiveWorldSave
+public class AnthillWorldSave
 {
-    public int hivesBuilt;
-    public int hivesDestroyed;
+    public int anthillsBuilt;
+    public int anthillsDestroyed;
     public int expansionsCancelled;
     public float simTimer;
-    public List<HiveSave> hives = new List<HiveSave>();
+    public List<AnthillSave> anthills = new List<AnthillSave>();
     public List<SquadSave> squads = new List<SquadSave>();
     public List<PackSave> packs = new List<PackSave>();
 }
 
 [Serializable]
-public class HiveSave
+public class AnthillSave
 {
     public int id;
     public Vector3 position;

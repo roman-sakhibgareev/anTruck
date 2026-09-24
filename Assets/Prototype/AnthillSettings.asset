@@ -10,14 +10,14 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: fb8184095743d1b4dae00b74ac780d76, type: 3}
-  m_Name: HiveSettings
-  m_EditorClassIdentifier: Assembly-CSharp::HiveSettings
+  m_Name: AnthillSettings
+  m_EditorClassIdentifier: Assembly-CSharp::AnthillSettings
   spawnMode: 1
   seed: 12345
   simTickInterval: 0.5
   materializeRadius: 150
   dematerializeHysteresis: 25
-  maxMaterializedBugs: 300
+  maxMaterializedAnts: 300
   maxSpawnsPerFrame: 20
   maxDespawnsPerFrame: 40
   guardRadius: 25
@@ -41,30 +41,30 @@ MonoBehaviour:
     diameter: 18
     color: {r: 0.3, g: 0.05, b: 0.12, a: 1}
   levelUpInterval: 180
-  hiveKillXp: 20
-  maxHives: 40
+  anthillKillXp: 20
+  maxAnthills: 40
   baseCenter: {x: 0, y: 0, z: 0}
   baseExclusionRadius: 300
-  initialHives: 6
-  initialHivePopulation: 10
-  initialHiveSpacing: 250
+  initialAnthills: 6
+  initialAnthillPopulation: 10
+  initialAnthillSpacing: 250
   expansionMinPopulation: 15
   expansionCooldown: 90
   squadSize: 8
   squadSpeed: 3
   expansionMinDistance: 80
   expansionMaxDistance: 200
-  hiveMinSpacing: 60
-  maxHiveSlope: 20
+  anthillMinSpacing: 60
+  maxAnthillSlope: 20
   siteSearchAttempts: 15
   buildTime: 20
   siteHealth: 150
   siteDiameter: 12
   siteKillXp: 5
-  packMinHiveLevel: 2
+  packMinAnthillLevel: 2
   packCooldown: {x: 60, y: 150}
   packSizeMin: 5
   packSizeMax: 10
-  packHiveReserve: 10
+  packAnthillReserve: 10
   packSpeed: 3.5
   packMaxTravel: 400

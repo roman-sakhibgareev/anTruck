@@ -23,14 +23,14 @@ public class RangeIndicator : MonoBehaviour
 
     void LateUpdate()
     {
-        var bugs = BugManager.Instance;
+        var ants = AntManager.Instance;
         float range = stats.Range;
         Vector3 c = center.position;
         for (int i = 0; i < segments; i++)
         {
             float a = i * Mathf.PI * 2f / segments;
             Vector3 p = c + new Vector3(Mathf.Cos(a) * range, 0f, Mathf.Sin(a) * range);
-            p.y = (bugs != null ? bugs.GroundHeight(p) : 0f) + heightOffset;
+            p.y = (ants != null ? ants.GroundHeight(p) : 0f) + heightOffset;
             points[i] = p;
         }
         line.SetPositions(points);

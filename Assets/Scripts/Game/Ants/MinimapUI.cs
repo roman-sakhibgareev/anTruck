@@ -2,15 +2,15 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
-// Corner minimap centred on the truck: base (with the hive-free zone), hives coloured by
+// Corner minimap centred on the truck: base (with the anthill-free zone), anthills coloured by
 // level, expansion squads, construction sites and roaming packs. When the base is off the
 // map an arrow on the edge points to it. Markers are pooled UI images.
 public class MinimapUI : MonoBehaviour
 {
     public GameManager game;
     public Terrain terrain;
-    public HiveSystem hives;
-    public HiveSettings settings;
+    public AnthillSystem anthills;
+    public AnthillSettings settings;
     public float size = 280f;
     [Tooltip("World metres shown across the minimap.")]
     public float viewSize = 700f;
@@ -55,16 +55,16 @@ public class MinimapUI : MonoBehaviour
             Marker(settings.baseCenter, 6f, new Color(0.8f, 0.8f, 0.8f), null);
         }
 
-        if (hives != null && hives.Active)
+        if (anthills != null && anthills.Active)
         {
-            foreach (var h in hives.Hives)
+            foreach (var h in anthills.Anthills)
                 Marker(h.position, 6f + 2.5f * h.level, settings.GetLevel(h.level).color * 1.6f, dot);
-            foreach (var sq in hives.Squads)
+            foreach (var sq in anthills.Squads)
             {
                 if (sq.building) Marker(sq.position, 10f, SiteColor, ring);
                 else Marker(sq.position, 5f, SquadColor, dot);
             }
-            foreach (var pk in hives.Packs)
+            foreach (var pk in anthills.Packs)
                 Marker(pk.position, 4f, PackColor, dot);
         }
 

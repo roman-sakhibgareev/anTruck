@@ -2,25 +2,25 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-// Owns every materialized bug: pooling, movement, contact damage and death. Bugs are plain
+// Owns every materialized ant: pooling, movement, contact damage and death. Ants are plain
 // pooled GameObjects without colliders/rigidbodies or their own Update — one loop here moves
-// them all and snaps them onto the terrain, which keeps hundreds of bugs cheap.
+// them all and snaps them onto the terrain, which keeps hundreds of ants cheap.
 //
-// Bugs attack trucks, not "the player": each bug goes for the nearest truck that isn't dead or
+// Ants attack trucks, not "the player": each ant goes for the nearest truck that isn't dead or
 // safe in the base (TruckEntity.All), and can bite / be crushed by any truck it touches. All
 // damage goes through WorldActions; randomness comes from this manager's seeded System.Random.
 //
-// Where bugs come from depends on HiveSettings.spawnMode:
-//  * Hives — HiveSystem simulates hives/squads/packs as numbers and asks this manager to
-//    materialize some of their bugs near the players' trucks (Bug.group points at the owner).
-//  * AroundPlayer — the old prototype spawner below: the map is seeded with initialBugs and a
-//    "director" keeps at least N bugs within nearbyRadius of every player truck.
-public class BugManager : MonoBehaviour
+// Where ants come from depends on AnthillSettings.spawnMode:
+//  * Anthills — AnthillSystem simulates anthills/squads/packs as numbers and asks this manager to
+//    materialize some of their ants near the players' trucks (Ant.group points at the owner).
+//  * AroundPlayer — the old prototype spawner below: the map is seeded with initialAnts and a
+//    "director" keeps at least N ants within nearbyRadius of every player truck.
+public class AntManager : MonoBehaviour
 {
-    public class Bug : IDamageable
+    public class Ant : IDamageable
     {
-        public BugManager owner;
-        public int id;                  // stable entity id, new for every spawn of a pooled bug
+        public AntManager owner;
+        public int id;                  // stable entity id, new for every spawn of a pooled ant
         public Transform transform;
         public Renderer body;
         public Vector3 position;
@@ -33,10 +33,10 @@ public class BugManager : MonoBehaviour
         public float biteTimer;
         public float flashTimer;
         public bool chasing;            // AroundPlayer mode only
-        public bool feral;              // lost its group (hive destroyed): attacks until despawned
+        public bool feral;              // lost its group (anthill destroyed): attacks until despawned
         public bool alive;
         public int index;
-        public BugGroup group;
+        public AntGroup group;
 
         public int Id => id;
         public bool IsAlive => alive;
@@ -44,19 +44,19 @@ public class BugManager : MonoBehaviour
         public void Kill(int sourceId) => owner.Kill(this, true, sourceId);
     }
 
-    public static BugManager Instance { get; private set; }
+    public static AntManager Instance { get; private set; }
 
     [Header("References")]
-    public HiveSettings settings;
+    public AnthillSettings settings;
     public Terrain terrain;
-    public Material bugMaterial;
-    public Material bugHitMaterial;
-    public Material bugEyeMaterial;
+    public Material antMaterial;
+    public Material antHitMaterial;
+    public Material antEyeMaterial;
 
-    [Header("Bug")]
-    public Vector3 bugSize = new Vector3(1.8f, 1.8f, 1.8f);
+    [Header("Ant")]
+    public Vector3 antSize = new Vector3(1.8f, 1.8f, 1.8f);
     public float baseHealth = 20f;
-    [Tooltip("Bug health grows by this fraction of baseHealth every minute.")]
+    [Tooltip("Ant health grows by this fraction of baseHealth every minute.")]
     public float healthGrowthPerMinute = 0.2f;
     public float wanderSpeed = 2f;
     public float chaseSpeed = 6.5f;
@@ -65,13 +65,13 @@ public class BugManager : MonoBehaviour
     public float separationStrength = 5f;
     public float contactDamage = 5f;
     public float biteInterval = 1f;
-    [Tooltip("Truck faster than this (m/s) crushes bugs it touches.")]
+    [Tooltip("Truck faster than this (m/s) crushes ants it touches.")]
     public float roadkillSpeed = 10f;
-    public int xpPerBug = 1;
+    public int xpPerAnt = 1;
 
     [Header("Base")]
     public Vector3 safeZoneCenter = Vector3.zero;
-    [Tooltip("Bugs never enter this radius around the base centre (covers walls and gate).")]
+    [Tooltip("Ants never enter this radius around the base centre (covers walls and gate).")]
     public float baseBlockRadius = 26f;
     public float mapMargin = 15f;
 
@@ -79,8 +79,8 @@ public class BugManager : MonoBehaviour
     public float aggroRadius = 30f;
     public float loseAggroRadius = 50f;
     public float noSpawnRadius = 70f;
-    public int initialBugs = 300;
-    public int maxBugs = 800;
+    public int initialAnts = 300;
+    public int maxAnts = 800;
     public float nearbyRadius = 90f;
     public float spawnRingMin = 55f;
     public float spawnRingMax = 80f;
@@ -92,25 +92,25 @@ public class BugManager : MonoBehaviour
 
     const float CellSize = 4f;
 
-    readonly List<Bug> alive = new List<Bug>();
-    readonly Stack<Bug> pool = new Stack<Bug>();
-    readonly Dictionary<long, List<Bug>> grid = new Dictionary<long, List<Bug>>();
+    readonly List<Ant> alive = new List<Ant>();
+    readonly Stack<Ant> pool = new Stack<Ant>();
+    readonly Dictionary<long, List<Ant>> grid = new Dictionary<long, List<Ant>>();
     readonly List<long> usedCells = new List<long>();
 
-    readonly List<TruckEntity> targets = new List<TruckEntity>();   // trucks bugs may chase and bite
+    readonly List<TruckEntity> targets = new List<TruckEntity>();   // trucks ants may chase and bite
     readonly List<TruckEntity> contacts = new List<TruckEntity>();  // live trucks (pushing, roadkill)
     System.Random rng = new System.Random(1);
     Vector2 mapMin, mapMax;
     float spawnBudget;
-    float bugRadius;
-    Transform bugRoot;
+    float antRadius;
+    Transform antRoot;
 
-    // (bug, id of the entity that killed it — a truck, 0 = world)
-    public event Action<Bug, int> BugKilled;
+    // (ant, id of the entity that killed it — a truck, 0 = world)
+    public event Action<Ant, int> AntKilled;
 
     public int AliveCount => alive.Count;
     public int FeralCount { get; private set; }
-    public float BugRadius => bugRadius;
+    public float AntRadius => antRadius;
     bool LegacyMode => settings == null || settings.spawnMode == SpawnMode.AroundPlayer;
     float Minutes => GameManager.Instance != null ? GameManager.Instance.GameTime / 60f : 0f;
     bool started;
@@ -118,8 +118,8 @@ public class BugManager : MonoBehaviour
     void Awake()
     {
         Instance = this;
-        bugRadius = Mathf.Max(bugSize.x, bugSize.z) * 0.5f;
-        bugRoot = new GameObject("Bugs").transform;
+        antRadius = Mathf.Max(antSize.x, antSize.z) * 0.5f;
+        antRoot = new GameObject("Ants").transform;
 
         if (terrain != null)
         {
@@ -141,8 +141,8 @@ public class BugManager : MonoBehaviour
         rng = new System.Random(seed ^ 0x2F6B3A1);
         started = true;
         if (!LegacyMode) return;
-        int attempts = initialBugs * 4;
-        while (alive.Count < initialBugs && attempts-- > 0)
+        int attempts = initialAnts * 4;
+        while (alive.Count < initialAnts && attempts-- > 0)
         {
             var pos = new Vector3(Range(mapMin.x, mapMax.x), 0f, Range(mapMin.y, mapMax.y));
             if (IsValidLegacySpawn(pos)) Spawn(pos);
@@ -172,13 +172,13 @@ public class BugManager : MonoBehaviour
         {
             if (!truck.IsAlive) continue;
             contacts.Add(truck);
-            if (!truck.IgnoredByBugs) targets.Add(truck);
+            if (!truck.IgnoredByAnts) targets.Add(truck);
         }
         float speed = Mathf.Min(maxChaseSpeed, chaseSpeed + chaseSpeedGrowthPerMinute * Minutes);
 
-        // Iterate backwards: a bug removed here is swap-removed with the last (already updated) one.
+        // Iterate backwards: an ant removed here is swap-removed with the last (already updated) one.
         for (int i = alive.Count - 1; i >= 0; i--)
-            UpdateBug(alive[i], dt, speed);
+            UpdateAnt(alive[i], dt, speed);
     }
 
     // Nearest truck in 'list' (flat), or null.
@@ -213,7 +213,7 @@ public class BugManager : MonoBehaviour
         return d;
     }
 
-    void UpdateBug(Bug b, float dt, float speed)
+    void UpdateAnt(Ant b, float dt, float speed)
     {
         TruckEntity target = Nearest(targets, b.position, out float targetDistSq);
 
@@ -252,10 +252,10 @@ public class BugManager : MonoBehaviour
         }
 
         KeepOutOfCircle(b, safeZoneCenter, baseBlockRadius);
-        if (b.group is Hive hive) KeepOutOfCircle(b, hive.position, hive.radius + bugRadius);
+        if (b.group is Anthill anthill) KeepOutOfCircle(b, anthill.position, anthill.radius + antRadius);
         b.position.x = Mathf.Clamp(b.position.x, mapMin.x, mapMax.x);
         b.position.z = Mathf.Clamp(b.position.z, mapMin.y, mapMax.y);
-        b.position.y = GroundHeight(b.position) + bugSize.y * 0.5f;
+        b.position.y = GroundHeight(b.position) + antSize.y * 0.5f;
 
         b.velocity = (b.position - previous) / dt;
         move.y = 0f;
@@ -266,16 +266,16 @@ public class BugManager : MonoBehaviour
         if (b.flashTimer > 0f)
         {
             b.flashTimer -= dt;
-            if (b.flashTimer <= 0f) b.body.sharedMaterial = bugMaterial;
+            if (b.flashTimer <= 0f) b.body.sharedMaterial = antMaterial;
         }
     }
 
-    // Hive / squad / pack bug: attack the group's target truck when the group is aggroed,
+    // Anthill / squad / pack ant: attack the group's target truck when the group is aggroed,
     // otherwise keep formation (traveling groups) or guard the anchor, running back home when
-    // too far from it. A truck coming close to any of the group's bugs aggroes the whole group.
-    Vector3 GroupMove(Bug b, float dt, TruckEntity nearest, float nearestDistSq, float speed)
+    // too far from it. A truck coming close to any of the group's ants aggroes the whole group.
+    Vector3 GroupMove(Ant b, float dt, TruckEntity nearest, float nearestDistSq, float speed)
     {
-        BugGroup g = b.group;
+        AntGroup g = b.group;
         float aggro = settings.aggroRadius;
         if (!g.aggro && nearest != null && nearestDistSq < aggro * aggro)
         {
@@ -285,7 +285,7 @@ public class BugManager : MonoBehaviour
         if (g.aggro)
         {
             TruckEntity target = TruckEntity.Find(g.targetTruckId);
-            if (target == null || target.IgnoredByBugs) target = nearest;
+            if (target == null || target.IgnoredByAnts) target = nearest;
             if (target != null) return FlatTo(b.position, target.transform.position).normalized * speed;
         }
 
@@ -301,7 +301,7 @@ public class BugManager : MonoBehaviour
             return toSlot / dist * Mathf.Min(speed, travelSpeed + dist * 1.5f);
         }
 
-        float guard = g.Kind == GroupKind.Hive ? settings.guardRadius : g.radius + 8f;
+        float guard = g.Kind == GroupKind.Anthill ? settings.guardRadius : g.radius + 8f;
         if (toAnchor.sqrMagnitude > guard * guard * 1.3f)
         {
             b.wanderTimer = 0f;
@@ -310,7 +310,7 @@ public class BugManager : MonoBehaviour
         return Wander(b, dt, g.position, guard);
     }
 
-    Vector3 LegacyMove(Bug b, float dt, TruckEntity target, float distSq, float speed)
+    Vector3 LegacyMove(Ant b, float dt, TruckEntity target, float distSq, float speed)
     {
         if (target == null || distSq > loseAggroRadius * loseAggroRadius) b.chasing = false;
         else if (distSq < aggroRadius * aggroRadius) b.chasing = true;
@@ -318,7 +318,7 @@ public class BugManager : MonoBehaviour
     }
 
     // Slow walk to random points within 'radius' of 'center' with pauses.
-    Vector3 Wander(Bug b, float dt, Vector3 center, float radius)
+    Vector3 Wander(Ant b, float dt, Vector3 center, float radius)
     {
         b.wanderTimer -= dt;
         if (b.wanderTimer <= 0f)
@@ -332,15 +332,15 @@ public class BugManager : MonoBehaviour
         return toTarget.sqrMagnitude > 1f ? toTarget.normalized * wanderSpeed : Vector3.zero;
     }
 
-    // Returns true if the bug died (was run over).
-    bool HandleTruckContact(Bug b, TruckEntity truck, float dt)
+    // Returns true if the ant died (was run over).
+    bool HandleTruckContact(Ant b, TruckEntity truck, float dt)
     {
         Transform t = truck.transform;
         Vector3 closest = truck.ClosestHullPoint(b.position);
         Vector3 delta = b.position - closest;
         delta.y = 0f;
         float dist = delta.magnitude;
-        if (dist > bugRadius + 0.3f) return false;
+        if (dist > antRadius + 0.3f) return false;
 
         if (truck.Speed >= roadkillSpeed)
         {
@@ -348,15 +348,15 @@ public class BugManager : MonoBehaviour
             return true;
         }
 
-        if (dist < bugRadius)
+        if (dist < antRadius)
         {
             Vector3 normal = dist > 0.001f ? delta / dist : t.right * Mathf.Sign(Vector3.Dot(b.position - t.position, t.right) >= 0f ? 1f : -1f);
             normal.y = 0f;
-            b.position = closest + normal.normalized * bugRadius;
+            b.position = closest + normal.normalized * antRadius;
         }
 
         b.biteTimer -= dt;
-        if (b.biteTimer <= 0f && !truck.IgnoredByBugs)
+        if (b.biteTimer <= 0f && !truck.IgnoredByAnts)
         {
             b.biteTimer = biteInterval;
             WorldActions.ApplyDamage(truck.Id, contactDamage, b.id);
@@ -364,7 +364,7 @@ public class BugManager : MonoBehaviour
         return false;
     }
 
-    void KeepOutOfCircle(Bug b, Vector3 center, float radius)
+    void KeepOutOfCircle(Ant b, Vector3 center, float radius)
     {
         Vector3 fromCenter = b.position - center;
         fromCenter.y = 0f;
@@ -375,10 +375,10 @@ public class BugManager : MonoBehaviour
         b.wanderTimer = 0f;
     }
 
-    Vector3 Separation(Bug b)
+    Vector3 Separation(Ant b)
     {
         int cx = Cell(b.position.x), cz = Cell(b.position.z);
-        float minDist = bugRadius * 2f;
+        float minDist = antRadius * 2f;
         float minDistSq = minDist * minDist;
         Vector3 push = Vector3.zero;
         for (int dx = -1; dx <= 1; dx++)
@@ -387,7 +387,7 @@ public class BugManager : MonoBehaviour
             if (!grid.TryGetValue(Key(cx + dx, cz + dz), out var list)) continue;
             for (int i = 0; i < list.Count; i++)
             {
-                Bug o = list[i];
+                Ant o = list[i];
                 if (o == b || !o.alive) continue;
                 Vector3 d = b.position - o.position;
                 d.y = 0f;
@@ -407,12 +407,12 @@ public class BugManager : MonoBehaviour
 
     // ---------- Queries used by the turret ----------
 
-    public Bug FindNearest(Vector3 from, float range) => FindNearest(from, range, null);
+    public Ant FindNearest(Vector3 from, float range) => FindNearest(from, range, null);
 
-    // Nearest bug within 'range' (flat distance) that passes 'filter'.
-    public Bug FindNearest(Vector3 from, float range, Func<Bug, bool> filter)
+    // Nearest ant within 'range' (flat distance) that passes 'filter'.
+    public Ant FindNearest(Vector3 from, float range, Func<Ant, bool> filter)
     {
-        Bug best = null;
+        Ant best = null;
         float bestSq = range * range;
         for (int i = 0; i < alive.Count; i++)
         {
@@ -428,10 +428,10 @@ public class BugManager : MonoBehaviour
         return best;
     }
 
-    // Bugs whose body is within 'radius' of 'center' (splash damage).
-    public void QueryRadius(Vector3 center, float radius, List<Bug> results)
+    // Ants whose body is within 'radius' of 'center' (splash damage).
+    public void QueryRadius(Vector3 center, float radius, List<Ant> results)
     {
-        float reach = radius + bugRadius;
+        float reach = radius + antRadius;
         int x0 = Cell(center.x - reach), x1 = Cell(center.x + reach);
         int z0 = Cell(center.z - reach), z1 = Cell(center.z + reach);
         for (int x = x0; x <= x1; x++)
@@ -440,22 +440,22 @@ public class BugManager : MonoBehaviour
             if (!grid.TryGetValue(Key(x, z), out var list)) continue;
             for (int i = 0; i < list.Count; i++)
             {
-                Bug o = list[i];
+                Ant o = list[i];
                 if (o.alive && (o.position - center).sqrMagnitude <= reach * reach) results.Add(o);
             }
         }
     }
 
-    // First bug touched by a sphere of the given radius moving from 'from' to 'to'.
-    public Bug SweepTest(Vector3 from, Vector3 to, float radius)
+    // First ant touched by a sphere of the given radius moving from 'from' to 'to'.
+    public Ant SweepTest(Vector3 from, Vector3 to, float radius)
     {
-        float reach = radius + bugRadius;
+        float reach = radius + antRadius;
         int x0 = Cell(Mathf.Min(from.x, to.x) - reach), x1 = Cell(Mathf.Max(from.x, to.x) + reach);
         int z0 = Cell(Mathf.Min(from.z, to.z) - reach), z1 = Cell(Mathf.Max(from.z, to.z) + reach);
         Vector3 seg = to - from;
         float segLenSq = seg.sqrMagnitude;
 
-        Bug best = null;
+        Ant best = null;
         float bestT = float.MaxValue;
         for (int x = x0; x <= x1; x++)
         for (int z = z0; z <= z1; z++)
@@ -463,7 +463,7 @@ public class BugManager : MonoBehaviour
             if (!grid.TryGetValue(Key(x, z), out var list)) continue;
             for (int i = 0; i < list.Count; i++)
             {
-                Bug o = list[i];
+                Ant o = list[i];
                 if (!o.alive) continue;
                 float t = segLenSq > 0f ? Mathf.Clamp01(Vector3.Dot(o.position - from, seg) / segLenSq) : 0f;
                 if ((o.position - (from + seg * t)).sqrMagnitude <= reach * reach && t < bestT)
@@ -476,8 +476,8 @@ public class BugManager : MonoBehaviour
         return best;
     }
 
-    // Use WorldActions.ApplyDamage(bug.id, ...) from gameplay code.
-    public void Damage(Bug b, float amount, int sourceId)
+    // Use WorldActions.ApplyDamage(ant.id, ...) from gameplay code.
+    public void Damage(Ant b, float amount, int sourceId)
     {
         if (!b.alive) return;
         b.health -= amount;
@@ -488,13 +488,13 @@ public class BugManager : MonoBehaviour
         }
         // The group turns on whoever shot it.
         var source = TruckEntity.Find(sourceId);
-        if (b.group != null && source != null && !source.IgnoredByBugs)
+        if (b.group != null && source != null && !source.IgnoredByAnts)
         {
             b.group.aggro = true;
             b.group.targetTruckId = source.Id;
         }
         b.flashTimer = 0.08f;
-        b.body.sharedMaterial = bugHitMaterial;
+        b.body.sharedMaterial = antHitMaterial;
     }
 
     public float GroundHeight(Vector3 pos)
@@ -502,33 +502,33 @@ public class BugManager : MonoBehaviour
         return terrain != null ? terrain.SampleHeight(pos) + terrain.transform.position.y : 0f;
     }
 
-    // ---------- Group API used by HiveSystem ----------
+    // ---------- Group API used by AnthillSystem ----------
 
-    public Bug SpawnForGroup(Vector3 pos, BugGroup group, Vector3 offset)
+    public Ant SpawnForGroup(Vector3 pos, AntGroup group, Vector3 offset)
     {
-        Bug b = Spawn(pos);
+        Ant b = Spawn(pos);
         AssignGroup(b, group, offset);
         return b;
     }
 
-    public void AssignGroup(Bug b, BugGroup group, Vector3 offset)
+    public void AssignGroup(Ant b, AntGroup group, Vector3 offset)
     {
-        if (b.group != null) b.group.bugs.Remove(b);
+        if (b.group != null) b.group.ants.Remove(b);
         b.group = group;
         b.offset = offset;
         b.wanderTimer = 0f;
-        group.bugs.Add(b);
+        group.ants.Add(b);
     }
 
-    // Returns the bug to the pool without touching its group's population (it goes back to
-    // being "just a number" in the hive/squad).
-    public void Despawn(Bug b) => Kill(b, false, 0);
+    // Returns the ant to the pool without touching its group's population (it goes back to
+    // being "just a number" in the anthill/squad).
+    public void Despawn(Ant b) => Kill(b, false, 0);
 
-    // The bug's group is gone (e.g. hive destroyed): it keeps attacking on its own.
-    public void MakeFeral(Bug b)
+    // The ant's group is gone (e.g. anthill destroyed): it keeps attacking on its own.
+    public void MakeFeral(Ant b)
     {
         if (!b.alive || b.feral) return;
-        if (b.group != null) b.group.bugs.Remove(b);
+        if (b.group != null) b.group.ants.Remove(b);
         b.group = null;
         b.feral = true;
         FeralCount++;
@@ -536,7 +536,7 @@ public class BugManager : MonoBehaviour
 
     // ---------- AroundPlayer spawning ----------
 
-    // Keeps the bug count up around every player's truck.
+    // Keeps the ant count up around every player's truck.
     void RunDirector(float dt)
     {
         int target = Mathf.Min(nearbyTargetMax, Mathf.RoundToInt(nearbyTargetStart + nearbyTargetPerMinute * Minutes));
@@ -567,9 +567,9 @@ public class BugManager : MonoBehaviour
             Vector3 pos = center + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
             if (!IsValidLegacySpawn(pos)) continue;
 
-            if (alive.Count >= maxBugs)
+            if (alive.Count >= maxAnts)
             {
-                Bug far = FindFarthestFromPlayers(recycleDistance);
+                Ant far = FindFarthestFromPlayers(recycleDistance);
                 if (far == null) return false;
                 Kill(far, false, 0);
             }
@@ -589,10 +589,10 @@ public class BugManager : MonoBehaviour
 
     // ---------- Pool ----------
 
-    Bug Spawn(Vector3 pos)
+    Ant Spawn(Vector3 pos)
     {
-        Bug b = pool.Count > 0 ? pool.Pop() : CreateBug();
-        pos.y = GroundHeight(pos) + bugSize.y * 0.5f;
+        Ant b = pool.Count > 0 ? pool.Pop() : CreateAnt();
+        pos.y = GroundHeight(pos) + antSize.y * 0.5f;
         b.id = EntityIds.Next();
         b.position = pos;
         b.velocity = Vector3.zero;
@@ -606,7 +606,7 @@ public class BugManager : MonoBehaviour
         b.feral = false;
         b.group = null;
         b.alive = true;
-        b.body.sharedMaterial = bugMaterial;
+        b.body.sharedMaterial = antMaterial;
         b.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(b.heading));
         b.transform.gameObject.SetActive(true);
         b.index = alive.Count;
@@ -615,9 +615,9 @@ public class BugManager : MonoBehaviour
         return b;
     }
 
-    // killed: really died (population loss, BugKilled with the killer's id). Otherwise the bug is
+    // killed: really died (population loss, AntKilled with the killer's id). Otherwise the ant is
     // only despawned back into its group's numbers.
-    void Kill(Bug b, bool killed, int sourceId)
+    void Kill(Ant b, bool killed, int sourceId)
     {
         if (!b.alive) return;
         b.alive = false;
@@ -625,7 +625,7 @@ public class BugManager : MonoBehaviour
         b.transform.gameObject.SetActive(false);
 
         int last = alive.Count - 1;
-        Bug moved = alive[last];
+        Ant moved = alive[last];
         alive[b.index] = moved;
         moved.index = b.index;
         alive.RemoveAt(last);
@@ -633,7 +633,7 @@ public class BugManager : MonoBehaviour
 
         if (b.group != null)
         {
-            b.group.bugs.Remove(b);
+            b.group.ants.Remove(b);
             if (killed) b.group.population--;
             b.group = null;
         }
@@ -643,22 +643,22 @@ public class BugManager : MonoBehaviour
             FeralCount--;
         }
 
-        if (killed) BugKilled?.Invoke(b, sourceId);
+        if (killed) AntKilled?.Invoke(b, sourceId);
     }
 
-    Bug CreateBug()
+    Ant CreateAnt()
     {
-        var root = new GameObject("Bug").transform;
-        root.SetParent(bugRoot, false);
+        var root = new GameObject("Ant").transform;
+        root.SetParent(antRoot, false);
 
-        var body = CreatePart(PrimitiveType.Cube, "Body", root, Vector3.zero, bugSize, bugMaterial);
-        float eyeY = bugSize.y * 0.2f;
-        float eyeZ = bugSize.z * 0.5f;
-        Vector3 eyeSize = Vector3.one * bugSize.x * 0.22f;
-        CreatePart(PrimitiveType.Cube, "EyeL", root, new Vector3(-bugSize.x * 0.25f, eyeY, eyeZ), eyeSize, bugEyeMaterial);
-        CreatePart(PrimitiveType.Cube, "EyeR", root, new Vector3(bugSize.x * 0.25f, eyeY, eyeZ), eyeSize, bugEyeMaterial);
+        var body = CreatePart(PrimitiveType.Cube, "Body", root, Vector3.zero, antSize, antMaterial);
+        float eyeY = antSize.y * 0.2f;
+        float eyeZ = antSize.z * 0.5f;
+        Vector3 eyeSize = Vector3.one * antSize.x * 0.22f;
+        CreatePart(PrimitiveType.Cube, "EyeL", root, new Vector3(-antSize.x * 0.25f, eyeY, eyeZ), eyeSize, antEyeMaterial);
+        CreatePart(PrimitiveType.Cube, "EyeR", root, new Vector3(antSize.x * 0.25f, eyeY, eyeZ), eyeSize, antEyeMaterial);
 
-        return new Bug { owner = this, transform = root, body = body };
+        return new Ant { owner = this, transform = root, body = body };
     }
 
     static Renderer CreatePart(PrimitiveType type, string name, Transform parent, Vector3 localPos, Vector3 scale, Material mat)
@@ -688,10 +688,10 @@ public class BugManager : MonoBehaviour
         return count;
     }
 
-    // Bug farthest from every player truck (at least minDistance away).
-    Bug FindFarthestFromPlayers(float minDistance)
+    // Ant farthest from every player truck (at least minDistance away).
+    Ant FindFarthestFromPlayers(float minDistance)
     {
-        Bug best = null;
+        Ant best = null;
         float bestDist = minDistance;
         for (int i = 0; i < alive.Count; i++)
         {
@@ -714,11 +714,11 @@ public class BugManager : MonoBehaviour
 
         for (int i = 0; i < alive.Count; i++)
         {
-            Bug b = alive[i];
+            Ant b = alive[i];
             long key = Key(Cell(b.position.x), Cell(b.position.z));
             if (!grid.TryGetValue(key, out var list))
             {
-                list = new List<Bug>(4);
+                list = new List<Ant>(4);
                 grid.Add(key, list);
             }
             if (list.Count == 0) usedCells.Add(key);

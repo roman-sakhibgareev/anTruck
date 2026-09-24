@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 
 // Player base, shared by all players: biomass storage (BaseState), auto-unload and repair of
-// every truck inside, the garage pad and the gate. Bugs are kept out by BugManager (they
+// every truck inside, the garage pad and the gate. Ants are kept out by AntManager (they
 // never enter baseBlockRadius), so the gate only has to deal with trucks: it sinks into the
 // ground while any truck is near it and rises once the opening is clear.
 public class BaseController : MonoBehaviour

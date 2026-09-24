@@ -21,7 +21,7 @@ public class MenuUI : MonoBehaviour
         UIFactory.Stretch(bg.rectTransform);
         mainMenu = bg.gameObject;
         var title = UIFactory.Text("Title", bg.transform, 80, TextAnchor.MiddleCenter);
-        title.text = "<b>ГРУЗОВИК ПРОТИВ ЖУКОВ</b>";
+        title.text = "<b>ГРУЗОВИК ПРОТИВ МУРАВЬЁВ</b>";
         UIFactory.PlaceCentered(title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 220f), new Vector2(1400f, 120f));
 
         continueButton = UIFactory.Button("Continue", bg.transform, () => game.ContinueGame(), out var cLabel, 34);

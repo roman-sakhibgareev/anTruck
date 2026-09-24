@@ -34,7 +34,7 @@ public class HealthBar
     }
 }
 
-public class HiveView : MonoBehaviour
+public class AnthillView : MonoBehaviour
 {
     Transform dome;
     Renderer domeRenderer;
@@ -42,12 +42,12 @@ public class HiveView : MonoBehaviour
     float punch;
     float diameter;
 
-    public static HiveView Create(Transform parent, Vector3 position, Material barBackground, Material barFill)
+    public static AnthillView Create(Transform parent, Vector3 position, Material barBackground, Material barFill)
     {
-        var go = new GameObject("Hive");
+        var go = new GameObject("Anthill");
         go.transform.SetParent(parent, false);
         go.transform.position = position;
-        var view = go.AddComponent<HiveView>();
+        var view = go.AddComponent<AnthillView>();
 
         var domeGo = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         domeGo.name = "Dome";

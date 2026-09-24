@@ -49,23 +49,23 @@ public static class PrototypeSceneBuilder
         var garageMat = Mat("GaragePad", new Color(0.85f, 0.7f, 0.2f));
         var boundsMat = Mat("MapBounds", new Color(0.3f, 0.28f, 0.26f));
         var armorMat = Mat("Armor", new Color(0.32f, 0.36f, 0.3f));
-        var bugMat = Mat("Bug", new Color(0.45f, 0.18f, 0.55f));
-        var bugHitMat = Mat("BugHit", Color.white);
-        var bugEyeMat = Mat("BugEye", new Color(1f, 0.85f, 0.1f), new Color(1f, 0.7f, 0f));
+        var antMat = Mat("Ant", new Color(0.45f, 0.18f, 0.55f));
+        var antHitMat = Mat("AntHit", Color.white);
+        var antEyeMat = Mat("AntEye", new Color(1f, 0.85f, 0.1f), new Color(1f, 0.7f, 0f));
         var projectileMat = Mat("Projectile", new Color(1f, 0.85f, 0.3f), new Color(1f, 0.6f, 0.1f) * 1.5f);
         var flashMat = Mat("MuzzleFlash", new Color(1f, 0.85f, 0.45f), null, "Universal Render Pipeline/Unlit");
         var burstMat = Mat("ShellBurst", new Color(1f, 0.55f, 0.15f), null, "Universal Render Pipeline/Unlit");
         var biomassMat = Mat("Biomass", new Color(0.35f, 1f, 0.45f), new Color(0.2f, 1f, 0.3f) * 1.5f);
         var rangeMat = Mat("RangeRing", new Color(1f, 0.9f, 0.4f), null, "Universal Render Pipeline/Unlit");
 
-        var hiveSettings = LoadOrCreate<HiveSettings>("HiveSettings");
+        var anthillSettings = LoadOrCreate<AnthillSettings>("AnthillSettings");
         var truckDefinition = LoadOrCreate<TruckDefinition>("TruckDefinition");
         var economy = LoadOrCreate<EconomySettings>("EconomySettings");
         var spacerCatalog = BuildSpacerCatalog();
         var catalog = BuildPartCatalog(BuildWeapons());
 
-        var hiveMats = new Material[hiveSettings.levels.Length];
-        for (int i = 0; i < hiveMats.Length; i++) hiveMats[i] = Mat($"HiveLevel{i + 1}", hiveSettings.levels[i].color);
+        var anthillMats = new Material[anthillSettings.levels.Length];
+        for (int i = 0; i < anthillMats.Length; i++) anthillMats[i] = Mat($"AnthillLevel{i + 1}", anthillSettings.levels[i].color);
         var siteMat = Mat("ConstructionSite", new Color(0.9f, 0.75f, 0.2f, 0.35f), null, "Universal Render Pipeline/Lit", true);
         var siteProgressMat = Mat("ConstructionProgress", new Color(0.55f, 0.3f, 0.6f, 0.8f), null, "Universal Render Pipeline/Lit", true);
         var barBgMat = Mat("HealthBarBg", new Color(0.05f, 0.05f, 0.05f), null, "Universal Render Pipeline/Unlit");
@@ -102,13 +102,13 @@ public static class PrototypeSceneBuilder
         BuildArmor(car.transform, visuals, armorMat);
 
         var systems = new GameObject("GameSystems");
-        var bugs = systems.AddComponent<BugManager>();
+        var ants = systems.AddComponent<AntManager>();
         var game = systems.AddComponent<GameManager>();
         var input = systems.AddComponent<LocalTruckInput>();
         input.game = game;
         var ui = systems.AddComponent<GameUI>();
         var upgrades = systems.AddComponent<UpgradeSystem>();
-        var hives = systems.AddComponent<HiveSystem>();
+        var anthills = systems.AddComponent<AnthillSystem>();
         var biomass = systems.AddComponent<BiomassSystem>();
         var minimap = systems.AddComponent<MinimapUI>();
         var menu = systems.AddComponent<MenuUI>();
@@ -116,8 +116,8 @@ public static class PrototypeSceneBuilder
         var overlay = systems.AddComponent<DebugOverlay>();
         var debugOptions = systems.AddComponent<DebugOptions>();
         var projectiles = systems.AddComponent<ProjectileSystem>();
-        projectiles.bugs = bugs;
-        projectiles.hives = hives;
+        projectiles.ants = ants;
+        projectiles.anthills = anthills;
         projectiles.tracerMaterial = projectileMat;
         projectiles.flashMaterial = flashMat;
         projectiles.explosionMaterial = burstMat;
@@ -125,20 +125,20 @@ public static class PrototypeSceneBuilder
         weaponDebug.lineMaterial = Mat("DebugLines", Color.white, null, "Sprites/Default");
         debugOptions.game = game;
 
-        bugs.settings = hiveSettings;
-        bugs.terrain = terrain;
-        bugs.bugMaterial = bugMat;
-        bugs.bugHitMaterial = bugHitMat;
-        bugs.bugEyeMaterial = bugEyeMat;
+        ants.settings = anthillSettings;
+        ants.terrain = terrain;
+        ants.antMaterial = antMat;
+        ants.antHitMaterial = antHitMat;
+        ants.antEyeMaterial = antEyeMat;
 
-        hives.settings = hiveSettings;
-        hives.bugs = bugs;
-        hives.terrain = terrain;
-        hives.hiveMaterials = hiveMats;
-        hives.siteMaterial = siteMat;
-        hives.siteProgressMaterial = siteProgressMat;
-        hives.healthBarBackground = barBgMat;
-        hives.healthBarFill = barFillMat;
+        anthills.settings = anthillSettings;
+        anthills.ants = ants;
+        anthills.terrain = terrain;
+        anthills.anthillMaterials = anthillMats;
+        anthills.siteMaterial = siteMat;
+        anthills.siteProgressMaterial = siteProgressMat;
+        anthills.healthBarBackground = barBgMat;
+        anthills.healthBarFill = barFillMat;
 
         baseController.economy = economy;
 
@@ -177,12 +177,12 @@ public static class PrototypeSceneBuilder
         game.localTruck = entity;
         game.rangeIndicator = ringGo;
         game.upgrades = upgrades;
-        game.bugs = bugs;
-        game.hives = hives;
+        game.ants = ants;
+        game.anthills = anthills;
         game.biomass = biomass;
         game.baseController = baseController;
         game.economy = economy;
-        game.hiveSettings = hiveSettings;
+        game.anthillSettings = anthillSettings;
         game.ui = ui;
         game.menu = menu;
         game.garage = garage;
@@ -190,7 +190,7 @@ public static class PrototypeSceneBuilder
 
         ui.game = game;
         ui.baseController = baseController;
-        ui.bugs = bugs;
+        ui.ants = ants;
 
         menu.game = game;
 
@@ -203,13 +203,13 @@ public static class PrototypeSceneBuilder
 
         minimap.game = game;
         minimap.terrain = terrain;
-        minimap.hives = hives;
-        minimap.settings = hiveSettings;
+        minimap.anthills = anthills;
+        minimap.settings = anthillSettings;
 
         overlay.game = game;
-        overlay.bugs = bugs;
-        overlay.hives = hives;
-        overlay.settings = hiveSettings;
+        overlay.ants = ants;
+        overlay.anthills = anthills;
+        overlay.settings = anthillSettings;
         overlay.options = debugOptions;
 
         var scene = EditorSceneManager.GetActiveScene();

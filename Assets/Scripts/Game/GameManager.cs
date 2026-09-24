@@ -8,7 +8,7 @@ using UnityEngine.SceneManagement;
 public enum PauseReason { None = 0, LevelUp = 1, Menu = 2, Escape = 4 }
 
 // Game flow: main menu → start (new or loaded) → play → truck death → new truck at the base.
-// The world (hives, base storage, game time) is shared and keeps going across truck deaths;
+// The world (anthills, base storage, game time) is shared and keeps going across truck deaths;
 // everything on a truck (parts, cards, level, cargo) is lost with it. Players are a list
 // (one local player for now, no networking); each owns a truck. Trucks act through their
 // TruckCommands / TruckActions, kills reward the truck that made them. Autosaves on entering
@@ -35,12 +35,12 @@ public class GameManager : MonoBehaviour
 
     [Header("Systems")]
     public UpgradeSystem upgrades;
-    public BugManager bugs;
-    public HiveSystem hives;
+    public AntManager ants;
+    public AnthillSystem anthills;
     public BiomassSystem biomass;
     public BaseController baseController;
     public EconomySettings economy;
-    public HiveSettings hiveSettings;
+    public AnthillSettings anthillSettings;
     public GameUI ui;
     public MenuUI menu;
     public GarageUI garage;
@@ -48,7 +48,7 @@ public class GameManager : MonoBehaviour
 
     [Tooltip("Truck must be slower than this (m/s) to be put back on its wheels with F.")]
     public float maxFlipSpeed = 3f;
-    [Tooltip("Game speeds cycled with F2 (for testing hive growth and expansion).")]
+    [Tooltip("Game speeds cycled with F2 (for testing anthill growth and expansion).")]
     public float[] timeSpeeds = { 1f, 5f, 10f };
     public string localPlayerName = "Игрок 1";
 
@@ -79,16 +79,16 @@ public class GameManager : MonoBehaviour
 
     void OnEnable()
     {
-        bugs.BugKilled += OnBugKilled;
+        ants.AntKilled += OnAntKilled;
         baseController.Unloaded += OnUnloaded;
-        if (hives != null) hives.StructureDestroyed += OnStructureDestroyed;
+        if (anthills != null) anthills.StructureDestroyed += OnStructureDestroyed;
     }
 
     void OnDisable()
     {
-        bugs.BugKilled -= OnBugKilled;
+        ants.AntKilled -= OnAntKilled;
         baseController.Unloaded -= OnUnloaded;
-        if (hives != null) hives.StructureDestroyed -= OnStructureDestroyed;
+        if (anthills != null) anthills.StructureDestroyed -= OnStructureDestroyed;
     }
 
     void Start()
@@ -199,7 +199,7 @@ public class GameManager : MonoBehaviour
         }
         else
         {
-            Seed = hiveSettings.useFixedSeed ? hiveSettings.seed : new System.Random().Next(1, int.MaxValue);
+            Seed = anthillSettings.useFixedSeed ? anthillSettings.seed : new System.Random().Next(1, int.MaxValue);
             GameTime = 0f;
             baseController.SetState(new BaseState());
             localTruck.SetState(new TruckState());
@@ -208,12 +208,12 @@ public class GameManager : MonoBehaviour
             players.Clear();
             players.Add(LocalPlayer);
             localTruck.PlayerId = LocalPlayer.id;
-            hives.Initialize(Seed);
+            anthills.Initialize(Seed);
             ResetTruck(localTruck);
             localTruck.Health.Revive();
             Save();
         }
-        bugs.BeginLegacySpawn(Seed);
+        ants.BeginLegacySpawn(Seed);
         biomass.SetSeed(Seed);
         upgrades.SetSeed(Seed);
         PlaceTruckAtBase(localTruck);
@@ -237,7 +237,7 @@ public class GameManager : MonoBehaviour
             gameTime = GameTime,
             nextEntityId = EntityIds.Peek,
             playerBase = baseController.State,
-            world = hives.CaptureState(),
+            world = anthills.CaptureState(),
         };
         foreach (var p in players)
         {
@@ -260,7 +260,7 @@ public class GameManager : MonoBehaviour
         GameTime = data.gameTime;
         EntityIds.Restore(data.nextEntityId);
         baseController.SetState(data.playerBase);
-        hives.RestoreState(data.world, data.seed);
+        anthills.RestoreState(data.world, data.seed);
 
         players.Clear();
         players.AddRange(data.players);
@@ -420,22 +420,22 @@ public class GameManager : MonoBehaviour
     // ---------- Events ----------
 
     // XP and the kill count go to the truck that made the kill.
-    void OnBugKilled(BugManager.Bug bug, int killerId)
+    void OnAntKilled(AntManager.Ant ant, int killerId)
     {
         var killer = TruckEntity.Find(killerId);
         if (killer != null && killer.Experience != null && killer.PlayerId != 0)
         {
             killer.State.kills++;
-            killer.Experience.Add(bugs.xpPerBug);
+            killer.Experience.Add(ants.xpPerAnt);
         }
-        biomass.Drop(bug.position, economy.biomassPerBug);
+        biomass.Drop(ant.position, economy.biomassPerAnt);
     }
 
-    void OnStructureDestroyed(BugGroup structure, int xp, int killerId)
+    void OnStructureDestroyed(AntGroup structure, int xp, int killerId)
     {
         var killer = TruckEntity.Find(killerId);
         if (killer != null && killer.Experience != null && killer.PlayerId != 0) killer.Experience.Add(xp);
-        biomass.Drop(structure.position, structure is Hive ? economy.biomassPerHive : economy.biomassPerSite);
+        biomass.Drop(structure.position, structure is Anthill ? economy.biomassPerAnthill : economy.biomassPerSite);
     }
 
     void OnTruckDamaged(TruckEntity truck, float amount)

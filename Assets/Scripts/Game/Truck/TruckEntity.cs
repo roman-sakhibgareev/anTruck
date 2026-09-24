@@ -2,11 +2,11 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-// A truck in the world, and the registry of all trucks. There is no "the player": bugs pick
+// A truck in the world, and the registry of all trucks. There is no "the player": ants pick
 // targets from All, the materializer works around every player's truck, and the camera / UI
 // follow only the local player's one. The truck's game state lives in State (plain data);
 // the components on this object are the logic working on it. Hull is the simplified box the
-// gameplay code uses for contacts (bugs biting / being crushed, the base gate).
+// gameplay code uses for contacts (ants biting / being crushed, the base gate).
 public class TruckEntity : MonoBehaviour
 {
     static readonly List<TruckEntity> all = new List<TruckEntity>();
@@ -48,8 +48,8 @@ public class TruckEntity : MonoBehaviour
     public TruckWeapons Weapons { get; private set; }
 
     public bool IsAlive => Health != null && !Health.IsDead && isActiveAndEnabled;
-    // Bugs neither chase nor bite a truck that is dead or safe inside the base.
-    public bool IgnoredByBugs => !IsAlive || AtBase || DebugOptions.BugsIgnorePlayer;
+    // Ants neither chase nor bite a truck that is dead or safe inside the base.
+    public bool IgnoredByAnts => !IsAlive || AtBase || DebugOptions.AntsIgnorePlayer;
     public float Speed => Body != null && !Body.isKinematic ? Body.linearVelocity.magnitude : 0f;
 
     public event Action<TruckEntity> Removed;

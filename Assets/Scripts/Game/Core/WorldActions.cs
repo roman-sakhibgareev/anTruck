@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Anything that can be damaged by id: trucks, bugs, hives and construction sites.
+// Anything that can be damaged by id: trucks, ants, anthills and construction sites.
 public interface IDamageable
 {
     int Id { get; }

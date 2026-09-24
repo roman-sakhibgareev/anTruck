@@ -5,14 +5,14 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
-// F1: hive/bug statistics plus clickable DebugOptions switches. The current game speed
+// F1: anthill/ant statistics plus clickable DebugOptions switches. The current game speed
 // (F2 in GameManager) is always shown when it differs from x1.
 public class DebugOverlay : MonoBehaviour
 {
     public GameManager game;
-    public BugManager bugs;
-    public HiveSystem hives;
-    public HiveSettings settings;
+    public AntManager ants;
+    public AnthillSystem anthills;
+    public AnthillSettings settings;
     public DebugOptions options;
 
     GameObject panel;
@@ -60,9 +60,9 @@ public class DebugOverlay : MonoBehaviour
     {
         if (options == null) return;
         AddToggle(() => options.noLevelUps, v => options.noLevelUps = v, "Без повышения уровня");
-        AddToggle(() => options.bugsIgnorePlayer, v => options.bugsIgnorePlayer = v, "Жуки игнорируют грузовик");
-        AddToggle(() => options.turretIgnoresBugs, v => options.turretIgnoresBugs = v, "Пушка не бьёт жуков");
-        AddToggle(() => options.turretIgnoresHives, v => options.turretIgnoresHives = v, "Пушка не бьёт ульи");
+        AddToggle(() => options.antsIgnorePlayer, v => options.antsIgnorePlayer = v, "Муравьи игнорируют грузовик");
+        AddToggle(() => options.turretIgnoresAnts, v => options.turretIgnoresAnts = v, "Пушка не бьёт муравьёв");
+        AddToggle(() => options.turretIgnoresAnthills, v => options.turretIgnoresAnthills = v, "Пушка не бьёт муравейники");
         AddToggle(() => options.freezeTruck, v => options.freezeTruck = v, "Заморозить грузовик");
         AddToggle(() => options.invulnerable, v => options.invulnerable = v, "Бессмертие");
         AddToggle(() => options.showWeaponDebug, v => options.showWeaponDebug = v, "Показать наводку");
@@ -72,10 +72,10 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Оружие: пушка 30 мм", () => options.GiveWeapon("weapon_cannon30"));
         AddButton(() => "+ Болванка грузовика", () => options.SpawnDummyTruck());
         AddButton(() => "Убрать болванки", options.RemoveDummyTrucks);
-        AddButton(() => "→ к ближайшему улью", options.TeleportToNearestHive);
+        AddButton(() => "→ к ближайшему муравейнику", options.TeleportToNearestAnthill);
         AddButton(() => "→ на базу", options.TeleportToBase);
-        AddButton(() => "+ 6 ульев ур.3 вокруг", () => options.SpawnHivesAroundTruck());
-        AddButton(() => "Заполнить все ульи", options.FillHives);
+        AddButton(() => "+ 6 муравейников ур.3", () => options.SpawnAnthillsAroundTruck());
+        AddButton(() => "Заполнить муравейники", options.FillAnthills);
         AddButton(() => "Экспансия сейчас", options.ExpandNow);
         AddButton(() => "Склад +100 / кузов +10", () => { options.AddStorage(100); options.AddCargo(10); });
         AddButton(() => "Склад −100 / кузов −10", () => { options.AddStorage(-100); options.AddCargo(-10); });
@@ -136,32 +136,32 @@ public class DebugOverlay : MonoBehaviour
         sb.Clear();
         sb.Append("<b>ОТЛАДКА (F1)</b>   F2 — скорость времени\n");
         sb.Append($"FPS: {fps:0}   режим: {settings.spawnMode}\n");
-        sb.Append($"Жуков на сцене: {bugs.AliveCount} / {settings.maxMaterializedBugs}   (одичавших {bugs.FeralCount})\n");
+        sb.Append($"Муравьёв на сцене: {ants.AliveCount} / {settings.maxMaterializedAnts}   (одичавших {ants.FeralCount})\n");
 
-        if (hives != null && hives.Active)
+        if (anthills != null && anthills.Active)
         {
             int l1 = 0, l2 = 0, l3 = 0;
-            foreach (var h in hives.Hives)
+            foreach (var h in anthills.Anthills)
             {
                 if (h.level == 1) l1++;
                 else if (h.level == 2) l2++;
                 else l3++;
             }
             int traveling = 0, building = 0;
-            foreach (var s in hives.Squads)
+            foreach (var s in anthills.Squads)
             {
                 if (s.building) building++;
                 else traveling++;
             }
-            sb.Append($"Ульев: {hives.Hives.Count} / {settings.maxHives}   (ур.1: {l1}, ур.2: {l2}, ур.3: {l3})\n");
-            sb.Append($"Всего жуков (численность): {hives.TotalPopulation}\n");
-            sb.Append($"Отрядов в пути: {traveling}   строек: {building}   стай: {hives.Packs.Count}\n");
-            sb.Append($"Построено ульев: {hives.HivesBuilt}   уничтожено: {hives.HivesDestroyed}   экспансий сорвано: {hives.ExpansionsCancelled}\n");
+            sb.Append($"Муравейников: {anthills.Anthills.Count} / {settings.maxAnthills}   (ур.1: {l1}, ур.2: {l2}, ур.3: {l3})\n");
+            sb.Append($"Всего муравьёв (численность): {anthills.TotalPopulation}\n");
+            sb.Append($"Отрядов в пути: {traveling}   строек: {building}   стай: {anthills.Packs.Count}\n");
+            sb.Append($"Построено муравейников: {anthills.AnthillsBuilt}   уничтожено: {anthills.AnthillsDestroyed}   экспансий сорвано: {anthills.ExpansionsCancelled}\n");
 
-            Hive nearest = null;
+            Anthill nearest = null;
             float best = float.MaxValue;
             Vector3 p = game.LocalTruck.transform.position;
-            foreach (var h in hives.Hives)
+            foreach (var h in anthills.Anthills)
             {
                 float d = Vector3.Distance(p, h.position);
                 if (d < best)
@@ -172,7 +172,7 @@ public class DebugOverlay : MonoBehaviour
             }
             if (nearest != null)
             {
-                sb.Append($"\nБлижайший улей: {best:0} м, ур.{nearest.level}, HP {nearest.health:0}/{nearest.maxHealth:0}\n");
+                sb.Append($"\nБлижайший муравейник: {best:0} м, ур.{nearest.level}, HP {nearest.health:0}/{nearest.maxHealth:0}\n");
                 sb.Append($"  численность {nearest.population}, на сцене {nearest.Materialized}, агр: {(nearest.aggro ? "да" : "нет")}\n");
                 sb.Append($"  до экспансии {Mathf.Max(0f, nearest.expansionTimer):0} с, до уровня {Mathf.Max(0f, settings.levelUpInterval - nearest.levelTimer):0} с");
             }

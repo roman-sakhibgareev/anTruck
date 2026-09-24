@@ -51,7 +51,7 @@ public static class WeaponClearance
         public bool baseClear;             // rotating base never touches the truck
         public float pivotHeight;          // barrel axis above the truck origin (ground)
         public bool readmeRuleOk;          // axis >= cab roof + 0.35 (README)
-        public float deadZoneMax;          // metres beyond the hull where a bug can't be hit
+        public float deadZoneMax;          // metres beyond the hull where an ant can't be hit
         public float deadZoneFront, deadZoneSide, deadZoneRear;
         public float lowestLimitOverCab;   // shallowest depression limit (worst heading)
 
@@ -76,7 +76,7 @@ public static class WeaponClearance
         }
     }
 
-    // Bug body the dead-zone estimate aims at (BugManager: 1.8 m cube, centre 0.9 m up).
+    // Ant body the dead-zone estimate aims at (AntManager: 1.8 m cube, centre 0.9 m up).
     const float TargetHeight = 0.9f;
     const float TargetRadius = 0.9f;
     const float ProjectileRadius = 0.15f;
@@ -196,7 +196,7 @@ public static class WeaponClearance
     }
 
     // Per heading: how far beyond the hull the barrel, at its depression limit, still passes
-    // above a bug standing on flat ground (the projectile flies from the pivot along the barrel).
+    // above an ant standing on flat ground (the projectile flies from the pivot along the barrel).
     static void ComputeDeadZone(Setup s, Result r, Vector3 pivot)
     {
         float front = 0f, side = 0f, rear = 0f;

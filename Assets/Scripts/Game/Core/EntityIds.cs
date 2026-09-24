@@ -1,5 +1,5 @@
-// Stable ids for everything the game logic refers to: players, trucks, hives and other bug
-// groups, bugs, projectiles. One counter for the whole world, persisted in the save so ids of
+// Stable ids for everything the game logic refers to: players, trucks, anthills and other ant
+// groups, ants, projectiles. One counter for the whole world, persisted in the save so ids of
 // restored entities never collide with new ones. 0 means "none".
 public static class EntityIds
 {

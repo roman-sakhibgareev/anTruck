@@ -58,8 +58,8 @@ public class BiomassSystem : MonoBehaviour
     void Spawn(Vector3 position, int amount)
     {
         Transform t = pool.Count > 0 ? pool.Pop() : CreateVisual();
-        var bugs = BugManager.Instance;
-        position.y = bugs != null ? bugs.GroundHeight(position) : position.y;
+        var ants = AntManager.Instance;
+        position.y = ants != null ? ants.GroundHeight(position) : position.y;
         t.position = position;
         t.localScale = Vector3.one * (0.45f + 0.08f * Mathf.Min(amount, 5));
         t.gameObject.SetActive(true);
@@ -119,8 +119,8 @@ public class BiomassSystem : MonoBehaviour
                 if (p.attractTime > 0f)
                 {
                     p.attractTime = 0f;
-                    var bugs = BugManager.Instance;
-                    p.ground = new Vector3(pos.x, bugs != null ? bugs.GroundHeight(pos) : pos.y, pos.z);
+                    var ants = AntManager.Instance;
+                    p.ground = new Vector3(pos.x, ants != null ? ants.GroundHeight(pos) : pos.y, pos.z);
                 }
                 p.transform.position = p.ground + Vector3.up * (0.6f + Mathf.Sin(time * 3f + p.phase) * 0.15f);
             }

@@ -111,7 +111,7 @@ public class TruckWeapons : MonoBehaviour
     // aim, the rotating base never touches the truck and the barrel can dip at least
     // TruckDefinition.requiredDepressionOverCab over the cab. Among acceptable stacks the one
     // with the smallest ground dead zone next to the truck wins (the lower one on a tie): a
-    // little height lets the barrel dip over the cab, too much height lifts it over bugs that
+    // little height lets the barrel dip over the cab, too much height lifts it over ants that
     // hug the truck. 'report' gets every candidate.
     public SpacerCatalog.Spacer[] ChooseSpacers(int mountIndex, WeaponDefinition weapon, out WeaponClearance.Result result,
         List<KeyValuePair<SpacerCatalog.Spacer[], WeaponClearance.Result>> report)

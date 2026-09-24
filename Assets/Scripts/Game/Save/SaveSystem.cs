@@ -4,8 +4,8 @@ using UnityEngine;
 
 public static class SaveSystem
 {
-    // Bump when the save layout changes incompatibly. 2: players list, entity ids, weapons per mount.
-    public const int Version = 2;
+    // Bump when the save layout changes incompatibly. 2: players list, entity ids, weapons per mount. 3: bugs/hives renamed to ants/anthills.
+    public const int Version = 3;
 
     public static string FilePath => Path.Combine(Application.persistentDataPath, "save.json");
 

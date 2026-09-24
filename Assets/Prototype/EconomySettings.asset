@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2cfbff48f541f6d48b02fd040f352df7, type: 3}
   m_Name: EconomySettings
   m_EditorClassIdentifier: Assembly-CSharp::EconomySettings
-  biomassPerBug: 1
-  biomassPerHive: 30
+  biomassPerAnt: 1
+  biomassPerAnthill: 30
   biomassPerSite: 5
   maxPickupsPerDrop: 10
   pickupRadius: 8

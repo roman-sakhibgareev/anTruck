@@ -8,10 +8,10 @@ public class DebugOptions : MonoBehaviour
 
     [Tooltip("XP still accumulates, but no upgrade choice pops up.")]
     public bool noLevelUps;
-    [Tooltip("Bugs never aggro on the truck and don't bite.")]
-    public bool bugsIgnorePlayer;
-    public bool turretIgnoresBugs;
-    public bool turretIgnoresHives;
+    [Tooltip("Ants never aggro on the truck and don't bite.")]
+    public bool antsIgnorePlayer;
+    public bool turretIgnoresAnts;
+    public bool turretIgnoresAnthills;
     [Tooltip("Truck rigidbody becomes kinematic: it can't roll away (and can't drive).")]
     public bool freezeTruck;
     public bool invulnerable;
@@ -32,9 +32,9 @@ public class DebugOptions : MonoBehaviour
     bool appliedFreeze;
 
     public static bool NoLevelUps => instance != null && instance.noLevelUps;
-    public static bool BugsIgnorePlayer => instance != null && instance.bugsIgnorePlayer;
-    public static bool TurretIgnoresBugs => instance != null && instance.turretIgnoresBugs;
-    public static bool TurretIgnoresHives => instance != null && instance.turretIgnoresHives;
+    public static bool AntsIgnorePlayer => instance != null && instance.antsIgnorePlayer;
+    public static bool TurretIgnoresAnts => instance != null && instance.turretIgnoresAnts;
+    public static bool TurretIgnoresAnthills => instance != null && instance.turretIgnoresAnthills;
     public static bool Invulnerable => instance != null && instance.invulnerable;
     public static bool ShowWeaponDebug => instance != null && instance.showWeaponDebug;
 
@@ -82,8 +82,8 @@ public class DebugOptions : MonoBehaviour
     public void TeleportTruck(Vector3 position)
     {
         if (truckBody == null) return;
-        var bugs = BugManager.Instance;
-        if (bugs != null) position.y = bugs.GroundHeight(position) + 1f;
+        var ants = AntManager.Instance;
+        if (ants != null) position.y = ants.GroundHeight(position) + 1f;
         truckBody.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, truckBody.transform.eulerAngles.y, 0f));
         truckBody.position = truckBody.transform.position;
         truckBody.rotation = truckBody.transform.rotation;
@@ -94,15 +94,15 @@ public class DebugOptions : MonoBehaviour
         }
     }
 
-    // Puts the truck ~35 m from the nearest hive (outside its guard ring, inside aggro range).
-    public void TeleportToNearestHive()
+    // Puts the truck ~35 m from the nearest anthill (outside its guard ring, inside aggro range).
+    public void TeleportToNearestAnthill()
     {
-        var hives = HiveSystem.Instance;
-        if (hives == null || !hives.Active || truckBody == null) return;
+        var anthills = AnthillSystem.Instance;
+        if (anthills == null || !anthills.Active || truckBody == null) return;
         Vector3 from = truckBody.position;
-        Hive nearest = null;
+        Anthill nearest = null;
         float best = float.MaxValue;
-        foreach (var h in hives.Hives)
+        foreach (var h in anthills.Anthills)
         {
             float d = Vector3.Distance(from, h.position);
             if (d < best)
@@ -120,17 +120,17 @@ public class DebugOptions : MonoBehaviour
 
     public void TeleportToBase() => TeleportTruck(Vector3.zero);
 
-    // Ring of full level-3 hives around the truck — for stress testing materialization.
-    public void SpawnHivesAroundTruck(int count = 6, float distance = 60f)
+    // Ring of full level-3 anthills around the truck — for stress testing materialization.
+    public void SpawnAnthillsAroundTruck(int count = 6, float distance = 60f)
     {
-        var hives = HiveSystem.Instance;
-        if (hives == null || !hives.Active || truckBody == null) return;
-        int cap = hives.settings.GetLevel(hives.settings.MaxLevel).populationCap;
+        var anthills = AnthillSystem.Instance;
+        if (anthills == null || !anthills.Active || truckBody == null) return;
+        int cap = anthills.settings.GetLevel(anthills.settings.MaxLevel).populationCap;
         for (int i = 0; i < count; i++)
         {
             float a = i * Mathf.PI * 2f / count;
             Vector3 pos = truckBody.position + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * distance;
-            hives.DebugSpawnHive(pos, hives.settings.MaxLevel, cap);
+            anthills.DebugSpawnAnthill(pos, anthills.settings.MaxLevel, cap);
         }
     }
 
@@ -150,14 +150,14 @@ public class DebugOptions : MonoBehaviour
     }
 
     // Second truck without a player or input (weapons off), 'distance' m to the right of the
-    // local truck — to check that bugs pick the nearest of several trucks. Dies like any truck.
+    // local truck — to check that ants pick the nearest of several trucks. Dies like any truck.
     public TruckEntity SpawnDummyTruck(float distance = 12f)
     {
         var source = Truck;
         if (source == null) return null;
         Vector3 pos = source.transform.position + source.transform.right * distance + Vector3.up * 0.5f;
-        var bugs = BugManager.Instance;
-        if (bugs != null) pos.y = bugs.GroundHeight(pos) + 0.5f;
+        var ants = AntManager.Instance;
+        if (ants != null) pos.y = ants.GroundHeight(pos) + 0.5f;
         var rot = Quaternion.Euler(0f, source.transform.eulerAngles.y, 0f);
 
         var clone = Instantiate(source.gameObject, pos, rot);
@@ -212,21 +212,21 @@ public class DebugOptions : MonoBehaviour
         if (game != null && SaveSystem.Exists) game.ReloadFromSave();
     }
 
-    public void FillHives()
+    public void FillAnthills()
     {
-        if (HiveSystem.Instance != null) HiveSystem.Instance.DebugFillHives();
+        if (AnthillSystem.Instance != null) AnthillSystem.Instance.DebugFillAnthills();
     }
 
     public void ExpandNow()
     {
-        if (HiveSystem.Instance != null) HiveSystem.Instance.DebugSetExpansionReady();
+        if (AnthillSystem.Instance != null) AnthillSystem.Instance.DebugSetExpansionReady();
     }
 
     // One-line state dump, handy from the Editor console / CLI eval.
     public static string Report()
     {
-        var bugs = BugManager.Instance;
-        var hives = HiveSystem.Instance;
+        var ants = AntManager.Instance;
+        var anthills = AnthillSystem.Instance;
         var game = GameManager.Instance;
         string s = $"t={(game != null ? game.GameTime : 0f) / 60f:0.0}min x{Time.timeScale:0} fps={1f / Mathf.Max(Time.unscaledDeltaTime, 0.0001f):0}";
         if (game != null)
@@ -235,12 +235,12 @@ public class DebugOptions : MonoBehaviour
             s += $" started={game.IsStarted} hp={t.Health.Current:0}/{t.Health.Max:0} dead={game.IsTruckDead} lvl={t.Experience.Level} kills={game.Kills} paused={game.IsPaused}"
                + $" cargo={t.Cargo.Amount}/{t.Cargo.Capacity} storage={game.baseController.Storage} inBase={t.AtBase} gate={game.baseController.GateOpen:0.00} trucks={TruckEntity.All.Count}";
         }
-        if (bugs != null) s += $" onScene={bugs.AliveCount} feral={bugs.FeralCount}";
-        if (hives != null && hives.Active)
+        if (ants != null) s += $" onScene={ants.AliveCount} feral={ants.FeralCount}";
+        if (anthills != null && anthills.Active)
         {
             int traveling = 0, building = 0;
-            foreach (var sq in hives.Squads) { if (sq.building) building++; else traveling++; }
-            s += $" hives={hives.Hives.Count} pop={hives.TotalPopulation} squads={traveling} sites={building} packs={hives.Packs.Count} built={hives.HivesBuilt} destroyed={hives.HivesDestroyed} cancelled={hives.ExpansionsCancelled}";
+            foreach (var sq in anthills.Squads) { if (sq.building) building++; else traveling++; }
+            s += $" anthills={anthills.Anthills.Count} pop={anthills.TotalPopulation} squads={traveling} sites={building} packs={anthills.Packs.Count} built={anthills.AnthillsBuilt} destroyed={anthills.AnthillsDestroyed} cancelled={anthills.ExpansionsCancelled}";
         }
         return s;
     }

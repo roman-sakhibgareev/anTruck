@@ -10,7 +10,7 @@ public class GameUI : MonoBehaviour
 {
     public GameManager game;
     public BaseController baseController;
-    public BugManager bugs;
+    public AntManager ants;
 
     // The HUD shows the local player's truck; it only reads state.
     TruckEntity Truck => game.LocalTruck;
@@ -68,7 +68,7 @@ public class GameUI : MonoBehaviour
         timeText.text = $"{(int)time.TotalMinutes:00}:{time.Seconds:00}";
 
         infoText.text =
-            $"Убито жуков: {game.Kills}\n\n" +
+            $"Убито муравьёв: {game.Kills}\n\n" +
             $"{(stats.PrimaryWeapon != null ? stats.PrimaryWeapon.displayName : "Без оружия")}\n" +
             $"Радиус: {stats.Range:0.#} м\n" +
             $"Урон: {stats.Damage:0.#}{(stats.PrimaryWeapon != null && stats.PrimaryWeapon.pellets > 1 ? $" ×{stats.PrimaryWeapon.pellets}" : "")}\n" +
@@ -131,7 +131,7 @@ public class GameUI : MonoBehaviour
         string parts = r.parts.Count > 0 ? string.Join(", ", r.parts) : "только стартовые";
         deathText.text =
             "<size=60><b>ГРУЗОВИК УНИЧТОЖЕН</b></size>\n" +
-            $"<size=24>прожил {(int)time.TotalMinutes:00}:{time.Seconds:00}, убил жуков: {r.kills}</size>\n\n" +
+            $"<size=24>прожил {(int)time.TotalMinutes:00}:{time.Seconds:00}, убил муравьёв: {r.kills}</size>\n\n" +
             "<color=#ff8080><b>Потеряно:</b></color>\n" +
             $"Уровень {r.level}\n" +
             $"Карточки: {cards}\n" +

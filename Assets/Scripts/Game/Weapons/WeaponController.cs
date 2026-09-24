@@ -24,7 +24,7 @@ public class BaseWeaponStats : IWeaponStats
 }
 
 // One automatic weapon on a mount — the whole behaviour, reusable on trucks and (later) base
-// towers: picks a target (bugs first, then hives / construction sites), leads it, turns the
+// towers: picks a target (ants first, then anthills / construction sites), leads it, turns the
 // yaw and pitch pivots at the weapon's turn speed within the elevation limits, fires real
 // projectiles inside the spread cone once aimed, and with no target for idleReturnDelay
 // slowly returns to the rest pose (barrel forward along the mount).
@@ -51,13 +51,13 @@ public class WeaponController : MonoBehaviour
     // Current aim (mount frame): yaw 0 = forward, elevation > 0 = up.
     public float Yaw { get; private set; }
     public float Elevation { get; private set; }
-    public bool HasTarget => bugTarget != null || structureTarget != null;
+    public bool HasTarget => antTarget != null || structureTarget != null;
     public Vector3 AimPoint { get; private set; }
     public int ShotsFired { get; private set; }
 
-    BugManager.Bug bugTarget;
-    int bugTargetId;
-    BugGroup structureTarget;
+    AntManager.Ant antTarget;
+    int antTargetId;
+    AntGroup structureTarget;
     float retargetTimer;
     float cooldown;
     float idleTime;
@@ -94,17 +94,17 @@ public class WeaponController : MonoBehaviour
         if (dt <= 0f || weapon == null) return;
         if (rng == null) rng = new System.Random(ownerId * 7919 + 1);
 
-        var bugs = BugManager.Instance;
-        var hives = HiveSystem.Instance != null && HiveSystem.Instance.Active ? HiveSystem.Instance : null;
+        var ants = AntManager.Instance;
+        var anthills = AnthillSystem.Instance != null && AnthillSystem.Instance.Active ? AnthillSystem.Instance : null;
         float range = Stats.Range;
 
-        ValidateTargets(bugs, hives, range);
+        ValidateTargets(ants, anthills, range);
         retargetTimer -= dt;
         if (retargetTimer <= 0f)
         {
             retargetTimer = retargetInterval;
-            // Bugs always take priority over structures; keep the current bug while it's valid.
-            if (bugTarget == null) FindTarget(bugs, hives, range);
+            // Ants always take priority over structures; keep the current ant while it's valid.
+            if (antTarget == null) FindTarget(ants, anthills, range);
         }
 
         float turn = Stats.TurnSpeed;
@@ -136,29 +136,29 @@ public class WeaponController : MonoBehaviour
         pitchPivot.localPosition = pitchRest - pitchPivot.localRotation * Vector3.forward * (recoil * weapon.recoil);
     }
 
-    void ValidateTargets(BugManager bugs, HiveSystem hives, float range)
+    void ValidateTargets(AntManager ants, AnthillSystem anthills, float range)
     {
-        if (bugTarget != null && (DebugOptions.TurretIgnoresBugs || !bugTarget.alive || bugTarget.id != bugTargetId || !CanEngage(bugTarget.position, range)))
-            bugTarget = null;
-        if (structureTarget != null && (hives == null || DebugOptions.TurretIgnoresHives || !hives.InRange(structureTarget, PivotPosition, range)))
+        if (antTarget != null && (DebugOptions.TurretIgnoresAnts || !antTarget.alive || antTarget.id != antTargetId || !CanEngage(antTarget.position, range)))
+            antTarget = null;
+        if (structureTarget != null && (anthills == null || DebugOptions.TurretIgnoresAnthills || !anthills.InRange(structureTarget, PivotPosition, range)))
             structureTarget = null;
     }
 
-    void FindTarget(BugManager bugs, HiveSystem hives, float range)
+    void FindTarget(AntManager ants, AnthillSystem anthills, float range)
     {
-        if (!DebugOptions.TurretIgnoresBugs && bugs != null)
+        if (!DebugOptions.TurretIgnoresAnts && ants != null)
         {
-            var bug = bugs.FindNearest(PivotPosition, range, b => CanEngage(b.position, range));
-            if (bug != null)
+            var ant = ants.FindNearest(PivotPosition, range, b => CanEngage(b.position, range));
+            if (ant != null)
             {
-                bugTarget = bug;
-                bugTargetId = bug.id;
+                antTarget = ant;
+                antTargetId = ant.id;
                 structureTarget = null;
                 return;
             }
         }
-        if (structureTarget == null && hives != null && !DebugOptions.TurretIgnoresHives)
-            structureTarget = hives.FindNearestStructure(PivotPosition, range);
+        if (structureTarget == null && anthills != null && !DebugOptions.TurretIgnoresAnthills)
+            structureTarget = anthills.FindNearestStructure(PivotPosition, range);
     }
 
     // In range and inside the elevation limits (not in the dead zone next to the truck).
@@ -173,15 +173,15 @@ public class WeaponController : MonoBehaviour
     // Where to aim so a projectile meets the target (straight flight at projectileSpeed).
     Vector3 LeadPoint()
     {
-        if (bugTarget == null) return structureTarget.AimPoint;
+        if (antTarget == null) return structureTarget.AimPoint;
         Vector3 origin = PivotPosition;
-        Vector3 p = bugTarget.position;
-        Vector3 v = bugTarget.velocity;
+        Vector3 p = antTarget.position;
+        Vector3 v = antTarget.velocity;
         float speed = Mathf.Max(1f, weapon.projectileSpeed);
         for (int i = 0; i < 3; i++)
         {
             float t = Vector3.Distance(origin, p) / speed;
-            p = bugTarget.position + v * t;
+            p = antTarget.position + v * t;
         }
         return p;
     }
@@ -243,7 +243,7 @@ public class WeaponController : MonoBehaviour
     {
         Yaw = 0f;
         Elevation = 0f;
-        bugTarget = null;
+        antTarget = null;
         structureTarget = null;
         if (yawPivot != null) yawPivot.localRotation = Quaternion.identity;
         if (pitchPivot != null) pitchPivot.localRotation = Quaternion.identity;
