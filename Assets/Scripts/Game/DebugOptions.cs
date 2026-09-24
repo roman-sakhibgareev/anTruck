@@ -15,6 +15,8 @@ public class DebugOptions : MonoBehaviour
     [Tooltip("Truck rigidbody becomes kinematic: it can't roll away (and can't drive).")]
     public bool freezeTruck;
     public bool invulnerable;
+    [Tooltip("Draw spread cones, elevation limit, aim line and mount point of every weapon.")]
+    public bool showWeaponDebug;
 
     public GameManager game;
 
@@ -34,6 +36,7 @@ public class DebugOptions : MonoBehaviour
     public static bool TurretIgnoresBugs => instance != null && instance.turretIgnoresBugs;
     public static bool TurretIgnoresHives => instance != null && instance.turretIgnoresHives;
     public static bool Invulnerable => instance != null && instance.invulnerable;
+    public static bool ShowWeaponDebug => instance != null && instance.showWeaponDebug;
 
     void Awake()
     {
@@ -180,6 +183,14 @@ public class DebugOptions : MonoBehaviour
     {
         for (int i = TruckEntity.All.Count - 1; i >= 0; i--)
             if (TruckEntity.All[i].PlayerId == 0) Destroy(TruckEntity.All[i].gameObject);
+    }
+
+    // Puts any weapon on the local truck's first mount, free of charge.
+    public void GiveWeapon(string partId)
+    {
+        if (Truck == null) return;
+        var part = Truck.Loadout.catalog.Find(partId);
+        if (part != null && part.slot == PartSlot.Weapon) Truck.Loadout.InstallWeapon(0, part);
     }
 
     public void KillTruck()

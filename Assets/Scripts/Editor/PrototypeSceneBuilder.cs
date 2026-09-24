@@ -121,6 +121,8 @@ public static class PrototypeSceneBuilder
         projectiles.tracerMaterial = projectileMat;
         projectiles.flashMaterial = flashMat;
         projectiles.explosionMaterial = burstMat;
+        var weaponDebug = systems.AddComponent<WeaponDebugView>();
+        weaponDebug.lineMaterial = Mat("DebugLines", Color.white, null, "Sprites/Default");
         debugOptions.game = game;
 
         bugs.settings = hiveSettings;

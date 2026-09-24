@@ -45,7 +45,7 @@ public class DebugOverlay : MonoBehaviour
         panelRt.anchorMin = Vector2.zero;
         panelRt.anchorMax = Vector2.one;
         panelRt.offsetMin = panelRt.offsetMax = Vector2.zero;
-        text = NewText(panel.transform, font, 20, TextAnchor.UpperLeft, new Vector2(20f, -470f), new Vector2(700f, -190f));
+        text = NewText(panel.transform, font, 20, TextAnchor.UpperLeft, new Vector2(20f, -600f), new Vector2(900f, -190f));
         BuildButtons();
         speedText = NewText(canvasGo.transform, font, 30, TextAnchor.UpperCenter, Vector2.zero, Vector2.zero, true);
         speedText.color = new Color(1f, 0.85f, 0.3f);
@@ -65,6 +65,13 @@ public class DebugOverlay : MonoBehaviour
         AddToggle(() => options.turretIgnoresHives, v => options.turretIgnoresHives = v, "Пушка не бьёт ульи");
         AddToggle(() => options.freezeTruck, v => options.freezeTruck = v, "Заморозить грузовик");
         AddToggle(() => options.invulnerable, v => options.invulnerable = v, "Бессмертие");
+        AddToggle(() => options.showWeaponDebug, v => options.showWeaponDebug = v, "Показать наводку");
+        AddButton(() => "Оружие: пулемёт 12,7", () => options.GiveWeapon("weapon_hmg127"));
+        AddButton(() => "Оружие: SPAS-12", () => options.GiveWeapon("weapon_spas12"));
+        AddButton(() => "Оружие: пушка 20 мм", () => options.GiveWeapon("weapon_cannon20"));
+        AddButton(() => "Оружие: пушка 30 мм", () => options.GiveWeapon("weapon_cannon30"));
+        AddButton(() => "+ Болванка грузовика", () => options.SpawnDummyTruck());
+        AddButton(() => "Убрать болванки", options.RemoveDummyTrucks);
         AddButton(() => "→ к ближайшему улью", options.TeleportToNearestHive);
         AddButton(() => "→ на базу", options.TeleportToBase);
         AddButton(() => "+ 6 ульев ур.3 вокруг", () => options.SpawnHivesAroundTruck());
@@ -84,9 +91,9 @@ public class DebugOverlay : MonoBehaviour
 
     void AddButton(Func<string> caption, Action onClick)
     {
-        // Two columns under the statistics text.
-        float top = -480f - (buttons.Count / 2) * 38f;
-        float left = 20f + (buttons.Count % 2) * 290f;
+        // Three columns under the statistics text.
+        float top = -620f - (buttons.Count / 3) * 38f;
+        float left = 20f + (buttons.Count % 3) * 290f;
         var go = new GameObject("DebugButton", typeof(RectTransform), typeof(Image), typeof(Button));
         go.transform.SetParent(panel.transform, false);
         var rt = (RectTransform)go.transform;
@@ -170,7 +177,28 @@ public class DebugOverlay : MonoBehaviour
                 sb.Append($"  до экспансии {Mathf.Max(0f, nearest.expansionTimer):0} с, до уровня {Mathf.Max(0f, settings.levelUpInterval - nearest.levelTimer):0} с");
             }
         }
+        AppendWeapons();
+        sb.Append($"\nГрузовиков: {TruckEntity.All.Count}");
         return sb.ToString();
+    }
+
+    // Aim state of the local truck's weapons.
+    void AppendWeapons()
+    {
+        var weapons = game.LocalTruck.Weapons;
+        if (weapons == null) return;
+        for (int m = 0; m < weapons.MountCount; m++)
+        {
+            var slot = weapons.GetSlot(m);
+            if (slot.weapon == null || slot.controller == null) continue;
+            var c = slot.controller;
+            var r = slot.clearance;
+            string spacers = slot.spacers.Length == 0 ? "нет" : string.Join("+", System.Array.ConvertAll(slot.spacers, x => x.id));
+            float min = r != null ? Mathf.Max(c.weapon.minElevation, r.MinElevationAt(c.Yaw)) : c.weapon.minElevation;
+            sb.Append($"\n<b>Крепление {m}:</b> {slot.weapon.displayName}, проставки: {spacers}, ось {(r != null ? r.pivotHeight : 0f):0.00} м\n");
+            sb.Append($"  поворот {c.Yaw:0}°, наклон {c.Elevation:0.#}° (допустимо {min:0.#}…{c.weapon.maxElevation:0}°), цель: {(c.HasTarget ? "есть" : "нет")}\n");
+            if (r != null) sb.Append($"  мёртвая зона: спереди {r.deadZoneFront:0.0} / сбоку {r.deadZoneSide:0.0} / сзади {r.deadZoneRear:0.0} м\n");
+        }
     }
 
     static Text NewText(Transform parent, Font font, int size, TextAnchor anchor, Vector2 min, Vector2 max, bool bold = false)
