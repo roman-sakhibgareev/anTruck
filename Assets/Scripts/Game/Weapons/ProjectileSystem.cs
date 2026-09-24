@@ -110,7 +110,7 @@ public class ProjectileSystem : MonoBehaviour
 
             if (hitAnt != null || hitStructure != null || hitGround || expired)
             {
-                Vector3 impact = hitAnt != null ? ClosestOnSegment(from, to, hitAnt.position)
+                Vector3 impact = hitAnt != null ? ClosestOnSegment(from, to, hitAnt.AimPoint)
                     : hitGround ? new Vector3(to.x, ground, to.z) : to;
                 float distance = p.traveled + Vector3.Distance(from, impact);
                 float damage = p.damage * p.weapon.Falloff(distance);

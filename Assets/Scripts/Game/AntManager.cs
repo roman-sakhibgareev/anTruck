@@ -2,46 +2,76 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-// Owns every materialized ant: pooling, movement, contact damage and death. Ants are plain
-// pooled GameObjects without colliders/rigidbodies or their own Update — one loop here moves
-// them all and snaps them onto the terrain, which keeps hundreds of ants cheap.
+// Owns every materialized ant: pooling, movement, animation, contact damage and death. Ants
+// are pooled model instances (AntRole.prefab, or a plain cube in the debug "ants as cubes"
+// mode) without colliders, rigidbodies or their own Update — one loop here moves them all,
+// snaps them onto the terrain and drives their Animators.
+//
+// Movement: behaviour asks for a velocity; the ant turns its body towards it at the role's
+// turn rate (in place, with Turn_L / Turn_R, when the direction is far off) and walks or runs
+// only along its heading, so the Locomotion clips (no root motion) are played at a speed
+// matching the real one (Gait / MoveSpeed parameters). Ants push each other apart by their
+// size and are softly pushed out of truck hulls.
 //
 // Ants attack trucks, not "the player": each ant goes for the nearest truck that isn't dead or
-// safe in the base (TruckEntity.All), and can bite / be crushed by any truck it touches. All
-// damage goes through WorldActions; randomness comes from this manager's seeded System.Random.
-//
-// Where ants come from depends on AnthillSettings.spawnMode:
-//  * Anthills — AnthillSystem simulates anthills/squads/packs as numbers and asks this manager to
-//    materialize some of their ants near the players' trucks (Ant.group points at the owner).
-//  * AroundPlayer — the old prototype spawner below: the map is seeded with initialAnts and a
-//    "director" keeps at least N ants within nearbyRadius of every player truck.
+// safe in the base (TruckEntity.All). All damage goes through WorldActions; randomness comes
+// from this manager's seeded System.Random. Where ants come from: AnthillSystem simulates
+// anthills and their groups as numbers and asks this manager to materialize some of their
+// ants near the players' trucks (Ant.group points at the owner).
 public class AntManager : MonoBehaviour
 {
     public class Ant : IDamageable
     {
         public AntManager owner;
         public int id;                  // stable entity id, new for every spawn of a pooled ant
+        public AntRole role;
         public Transform transform;
-        public Renderer body;
-        public Vector3 position;
+        public GameObject visual;
+        public Animator animator;
+        public Renderer[] renderers;
+        public bool cube;               // visual is the debug cube
+        public Vector3 position;        // on the ground, under the body centre
         public Vector3 velocity;        // last frame's movement, m/s (turrets lead with it)
         public Vector3 heading = Vector3.forward;
+        public Vector3 up = Vector3.up; // smoothed terrain normal
+        public float speed;             // forward speed for the animation (real, smoothed), m/s
+        public float moveSpeed;         // forward speed the ant walks at (steering), m/s
+        public float angularSpeed;      // °/s, > 0 turning right
         public Vector3 wanderTarget;
         public Vector3 offset;          // formation slot / home spot relative to the group anchor
         public float wanderTimer;
         public float health;
+        public float maxHealth;
         public float biteTimer;
+        public float actionTimer;       // attack animation playing: the ant stands still
         public float flashTimer;
-        public bool chasing;            // AroundPlayer mode only
         public bool feral;              // lost its group (anthill destroyed): attacks until despawned
         public bool alive;
         public int index;
         public AntGroup group;
+        // Animation
+        public int animState = -1;
+        public float corpseAge;
+        public float yOffset;           // corpse lowering / sinking
 
         public int Id => id;
         public bool IsAlive => alive;
+        public AntRoleType Role => role.type;
+        public float Radius => role.Radius;
+        // Weapons aim at the body centre, not at the feet.
+        public Vector3 AimPoint => position + up * role.CenterHeight;
         public void TakeDamage(float amount, int sourceId) => owner.Damage(this, amount, sourceId);
         public void Kill(int sourceId) => owner.Kill(this, true, sourceId);
+
+        // Body hit capsule (world): segment ends and radius.
+        public void HitCapsule(out Vector3 a, out Vector3 b, out float r)
+        {
+            Vector3 c = AimPoint;
+            Vector3 axis = heading * role.HitHalfLength;
+            a = c - axis;
+            b = c + axis;
+            r = role.HitRadius;
+        }
     }
 
     public static AntManager Instance { get; private set; }
@@ -49,25 +79,34 @@ public class AntManager : MonoBehaviour
     [Header("References")]
     public AnthillSettings settings;
     public Terrain terrain;
-    public Material antMaterial;
-    public Material antHitMaterial;
-    public Material antEyeMaterial;
+    [Tooltip("Indexed by AntRoleType: worker, soldier, queen.")]
+    public AntRole[] roles = new AntRole[AntRole.Count];
+    public Material cubeMaterial;
+    public Material cubeHitMaterial;
 
-    [Header("Ant")]
-    public Vector3 antSize = new Vector3(1.8f, 1.8f, 1.8f);
-    public float baseHealth = 20f;
-    [Tooltip("Ant health grows by this fraction of baseHealth every minute.")]
-    public float healthGrowthPerMinute = 0.2f;
-    public float wanderSpeed = 2f;
-    public float chaseSpeed = 6.5f;
-    public float chaseSpeedGrowthPerMinute = 0.3f;
-    public float maxChaseSpeed = 11f;
-    public float separationStrength = 5f;
-    public float contactDamage = 5f;
-    public float biteInterval = 1f;
+    [Header("Movement")]
+    [Tooltip("Direction further off than this (degrees) makes the ant stop and turn on the spot.")]
+    public float turnInPlaceAngle = 50f;
+    [Tooltip("Turn rate while walking / running, as a multiple of the role's turn speed.")]
+    public float movingTurnFactor = 2f;
+    public float acceleration = 12f;
+    [Tooltip("How hard overlapping ants push each other apart (1/s).")]
+    public float separationStrength = 4f;
+    [Tooltip("How fast an ant is pushed out of a truck hull (1/s).")]
+    public float truckPushStrength = 10f;
+    public float wanderSpeedFactor = 0.8f;
     [Tooltip("Truck faster than this (m/s) crushes ants it touches.")]
     public float roadkillSpeed = 10f;
-    public int xpPerAnt = 1;
+
+    [Header("Animation")]
+    public float crossFade = 0.15f;
+
+    [Header("Corpses")]
+    [Tooltip("Seconds a corpse lies before sinking into the ground.")]
+    public float corpseLifetime = 5f;
+    public float corpseSinkTime = 2f;
+    [Tooltip("At most this many corpses at once; the oldest one sinks right away.")]
+    public int maxCorpses = 40;
 
     [Header("Base")]
     public Vector3 safeZoneCenter = Vector3.zero;
@@ -75,25 +114,23 @@ public class AntManager : MonoBehaviour
     public float baseBlockRadius = 26f;
     public float mapMargin = 15f;
 
-    [Header("AroundPlayer spawn mode")]
-    public float aggroRadius = 30f;
-    public float loseAggroRadius = 50f;
-    public float noSpawnRadius = 70f;
-    public int initialAnts = 300;
-    public int maxAnts = 800;
-    public float nearbyRadius = 90f;
-    public float spawnRingMin = 55f;
-    public float spawnRingMax = 80f;
-    public int nearbyTargetStart = 40;
-    public float nearbyTargetPerMinute = 20f;
-    public int nearbyTargetMax = 300;
-    public float spawnPerSecond = 20f;
-    public float recycleDistance = 160f;
-
-    const float CellSize = 4f;
+    const float CellSize = 8f;
+    static readonly int LocomotionHash = Animator.StringToHash("Locomotion");
+    static readonly int TurnLHash = Animator.StringToHash("Turn_L");
+    static readonly int TurnRHash = Animator.StringToHash("Turn_R");
+    static readonly int AttackHash = Animator.StringToHash("Attack");
+    static readonly int DeathHash = Animator.StringToHash("Death");
+    static readonly int GaitParam = Animator.StringToHash("Gait");
+    static readonly int MoveSpeedParam = Animator.StringToHash("MoveSpeed");
+    static readonly int TurnSpeedParam = Animator.StringToHash("TurnSpeed");
+    static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+    const int StateLoco = 0, StateTurnL = 1, StateTurnR = 2, StateAttack = 3, StateDeath = 4;
+    const float AttackClipLength = 1f;
 
     readonly List<Ant> alive = new List<Ant>();
+    readonly List<Ant> corpses = new List<Ant>();
     readonly Stack<Ant> pool = new Stack<Ant>();
+    readonly Dictionary<int, Stack<GameObject>> visualPool = new Dictionary<int, Stack<GameObject>>();
     readonly Dictionary<long, List<Ant>> grid = new Dictionary<long, List<Ant>>();
     readonly List<long> usedCells = new List<long>();
 
@@ -101,25 +138,27 @@ public class AntManager : MonoBehaviour
     readonly List<TruckEntity> contacts = new List<TruckEntity>();  // live trucks (pushing, roadkill)
     System.Random rng = new System.Random(1);
     Vector2 mapMin, mapMax;
-    float spawnBudget;
-    float antRadius;
     Transform antRoot;
+    Material[] cubeMaterials;
+    MaterialPropertyBlock flashBlock;
+    float maxHitReach;
+    bool cubesMode;
 
     // (ant, id of the entity that killed it — a truck, 0 = world)
     public event Action<Ant, int> AntKilled;
 
     public int AliveCount => alive.Count;
+    public int CorpseCount => corpses.Count;
     public int FeralCount { get; private set; }
-    public float AntRadius => antRadius;
-    bool LegacyMode => settings == null || settings.spawnMode == SpawnMode.AroundPlayer;
-    float Minutes => GameManager.Instance != null ? GameManager.Instance.GameTime / 60f : 0f;
-    bool started;
+    public IReadOnlyList<Ant> Alive => alive;
+    public AntRole Role(AntRoleType type) => roles[(int)type];
 
     void Awake()
     {
         Instance = this;
-        antRadius = Mathf.Max(antSize.x, antSize.z) * 0.5f;
         antRoot = new GameObject("Ants").transform;
+        flashBlock = new MaterialPropertyBlock();
+        flashBlock.SetColor(BaseColorId, new Color(1f, 0.55f, 0.5f));
 
         if (terrain != null)
         {
@@ -133,21 +172,20 @@ public class AntManager : MonoBehaviour
             mapMin = new Vector2(-250f, -250f);
             mapMax = new Vector2(250f, 250f);
         }
-    }
 
-    // Called by GameManager when a game starts (the world is empty in the main menu).
-    public void BeginLegacySpawn(int seed)
-    {
-        rng = new System.Random(seed ^ 0x2F6B3A1);
-        started = true;
-        if (!LegacyMode) return;
-        int attempts = initialAnts * 4;
-        while (alive.Count < initialAnts && attempts-- > 0)
+        cubeMaterials = new Material[AntRole.Count];
+        foreach (var role in roles)
         {
-            var pos = new Vector3(Range(mapMin.x, mapMax.x), 0f, Range(mapMin.y, mapMax.y));
-            if (IsValidLegacySpawn(pos)) Spawn(pos);
+            if (role == null) continue;
+            maxHitReach = Mathf.Max(maxHitReach, role.HitHalfLength + role.HitRadius);
+            var m = new Material(cubeMaterial) { name = "AntCube_" + role.type };
+            m.SetColor(BaseColorId, role.cubeColor);
+            cubeMaterials[(int)role.type] = m;
         }
     }
+
+    // Called by GameManager when a game starts.
+    public void SetSeed(int seed) => rng = new System.Random(seed ^ 0x2F6B3A1);
 
     float Range(float min, float max) => min + (float)rng.NextDouble() * (max - min);
 
@@ -163,7 +201,7 @@ public class AntManager : MonoBehaviour
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
 
-        if (LegacyMode && started) RunDirector(dt);
+        if (cubesMode != DebugOptions.AntsAsCubes) SwapVisuals(DebugOptions.AntsAsCubes);
         RebuildGrid();
 
         targets.Clear();
@@ -174,11 +212,11 @@ public class AntManager : MonoBehaviour
             contacts.Add(truck);
             if (!truck.IgnoredByAnts) targets.Add(truck);
         }
-        float speed = Mathf.Min(maxChaseSpeed, chaseSpeed + chaseSpeedGrowthPerMinute * Minutes);
 
         // Iterate backwards: an ant removed here is swap-removed with the last (already updated) one.
         for (int i = alive.Count - 1; i >= 0; i--)
-            UpdateAnt(alive[i], dt, speed);
+            UpdateAnt(alive[i], dt);
+        UpdateCorpses(dt);
     }
 
     // Nearest truck in 'list' (flat), or null.
@@ -206,76 +244,140 @@ public class AntManager : MonoBehaviour
         return d;
     }
 
-    static Vector3 FlatTo(Vector3 from, Vector3 to)
+    static Vector3 Flat(Vector3 v)
     {
-        Vector3 d = to - from;
-        d.y = 0f;
-        return d;
+        v.y = 0f;
+        return v;
     }
 
-    void UpdateAnt(Ant b, float dt, float speed)
+    // What the behaviour wants this frame.
+    struct Intent
     {
-        TruckEntity target = Nearest(targets, b.position, out float targetDistSq);
+        public Vector3 move;            // desired velocity (flat)
+        public TruckEntity attack;      // bite this truck when in reach
+    }
 
-        Vector3 move;
-        if (b.group != null)
+    void UpdateAnt(Ant a, float dt)
+    {
+        TruckEntity target = Nearest(targets, a.position, out float targetDistSq);
+
+        Intent intent;
+        if (a.group != null)
         {
-            move = GroupMove(b, dt, target, targetDistSq, speed);
+            intent = GroupIntent(a, dt, target, targetDistSq);
         }
-        else if (b.feral)
+        else if (a.feral)
         {
             float despawn = settings.materializeRadius + settings.dematerializeHysteresis;
-            if (DistanceToPlayers(b.position) > despawn)
+            if (DistanceToPlayers(a.position) > despawn)
             {
-                Kill(b, false, 0);
+                Kill(a, false, 0);
                 return;
             }
-            move = target == null ? Wander(b, dt, b.position, 15f) : FlatTo(b.position, target.transform.position).normalized * speed;
+            intent = target == null ? new Intent { move = Wander(a, dt, a.position, 15f) } : Chase(a, target);
         }
         else
         {
-            move = LegacyMove(b, dt, target, targetDistSq, speed);
+            intent = new Intent { move = Wander(a, dt, a.position, 15f) };
         }
 
-        Nearest(contacts, b.position, out float contactDistSq);
-        if (contactDistSq < 100f * 100f) move += Separation(b) * separationStrength;
-        Vector3 previous = b.position;
-        b.position += move * dt;
+        // Walk around the round obstacles instead of pushing into them.
+        AvoidCircle(a, ref intent.move, safeZoneCenter, baseBlockRadius + a.Radius);
+        if (a.group is Anthill home) AvoidCircle(a, ref intent.move, home.position, home.radius + a.Radius * 0.5f);
 
-        if (contactDistSq < 15f * 15f)
+        Vector3 previous = a.position;
+        Steer(a, intent, dt);
+
+        Nearest(contacts, a.position, out float contactDistSq);
+        if (contactDistSq < 100f * 100f) a.position += Separation(a) * (separationStrength * dt);
+        if (contactDistSq < 20f * 20f)
         {
             for (int i = 0; i < contacts.Count; i++)
             {
-                Vector3 d = contacts[i].transform.position - b.position;
-                if (d.x * d.x + d.z * d.z < 15f * 15f && HandleTruckContact(b, contacts[i], dt)) return;
+                Vector3 d = contacts[i].transform.position - a.position;
+                if (d.x * d.x + d.z * d.z < 20f * 20f && HandleTruckContact(a, contacts[i], intent.attack, dt)) return;
             }
         }
 
-        KeepOutOfCircle(b, safeZoneCenter, baseBlockRadius);
-        if (b.group is Anthill anthill) KeepOutOfCircle(b, anthill.position, anthill.radius + antRadius);
-        b.position.x = Mathf.Clamp(b.position.x, mapMin.x, mapMax.x);
-        b.position.z = Mathf.Clamp(b.position.z, mapMin.y, mapMax.y);
-        b.position.y = GroundHeight(b.position) + antSize.y * 0.5f;
+        KeepOutOfCircle(a, safeZoneCenter, baseBlockRadius + a.Radius);
+        if (a.group is Anthill anthill) KeepOutOfCircle(a, anthill.position, anthill.radius + a.Radius * 0.5f);
+        a.position.x = Mathf.Clamp(a.position.x, mapMin.x, mapMax.x);
+        a.position.z = Mathf.Clamp(a.position.z, mapMin.y, mapMax.y);
+        a.position.y = GroundHeight(a.position);
 
-        b.velocity = (b.position - previous) / dt;
-        move.y = 0f;
-        if (move.sqrMagnitude > 0.01f)
-            b.heading = Vector3.Slerp(b.heading, move.normalized, 10f * dt);
-        b.transform.SetPositionAndRotation(b.position, Quaternion.LookRotation(b.heading));
+        a.velocity = (a.position - previous) / dt;
+        // Animation speed from the real displacement (pushes along the body count, sideways
+        // don't), clamped so a hard push-out doesn't spin the legs.
+        float forward = Mathf.Clamp(Vector3.Dot(Flat(a.velocity), a.heading), 0f, a.role.RunSpeed * 1.3f);
+        a.speed = Mathf.Lerp(a.speed, forward, Mathf.Min(1f, 15f * dt));
+        PlaceVisual(a, dt);
+        Animate(a, dt);
 
-        if (b.flashTimer > 0f)
+        if (a.flashTimer > 0f)
         {
-            b.flashTimer -= dt;
-            if (b.flashTimer <= 0f) b.body.sharedMaterial = antMaterial;
+            a.flashTimer -= dt;
+            if (a.flashTimer <= 0f) SetFlash(a, false);
         }
     }
 
-    // Anthill / squad / pack ant: attack the group's target truck when the group is aggroed,
-    // otherwise keep formation (traveling groups) or guard the anchor, running back home when
-    // too far from it. A truck coming close to any of the group's ants aggroes the whole group.
-    Vector3 GroupMove(Ant b, float dt, TruckEntity nearest, float nearestDistSq, float speed)
+    // Turns the body towards the wanted direction and moves along the heading.
+    void Steer(Ant a, Intent intent, float dt)
     {
-        AntGroup g = b.group;
+        var role = a.role;
+        float prevYaw = Mathf.Atan2(a.heading.x, a.heading.z) * Mathf.Rad2Deg;
+        Vector3 want = Flat(intent.move);
+        float wantSpeed = want.magnitude;
+        float targetSpeed = 0f;
+
+        if (a.actionTimer > 0f)
+        {
+            // Biting: stands still, keeps facing the victim.
+            a.actionTimer -= dt;
+            if (intent.attack != null) TurnTowards(a, Flat(intent.attack.transform.position - a.position), role.TurnSpeed * dt);
+        }
+        else if (wantSpeed > 0.05f)
+        {
+            Vector3 dir = want / wantSpeed;
+            float angle = Vector3.SignedAngle(a.heading, dir, Vector3.up);
+            if (Mathf.Abs(angle) > turnInPlaceAngle)
+            {
+                TurnTowards(a, dir, role.TurnSpeed * dt);
+            }
+            else
+            {
+                TurnTowards(a, dir, role.TurnSpeed * movingTurnFactor * dt);
+                targetSpeed = wantSpeed * Mathf.Cos(angle * Mathf.Deg2Rad);
+            }
+        }
+        else if (intent.attack != null)
+        {
+            TurnTowards(a, Flat(intent.attack.transform.position - a.position), role.TurnSpeed * dt);
+        }
+
+        // Ants stop almost at once (turning in place needs zero speed), accelerate gently.
+        float accel = targetSpeed < a.moveSpeed ? acceleration * 3f : acceleration;
+        a.moveSpeed = Mathf.MoveTowards(a.moveSpeed, targetSpeed, accel * dt);
+        a.position += a.heading * (a.moveSpeed * dt);
+
+        float yaw = Mathf.Atan2(a.heading.x, a.heading.z) * Mathf.Rad2Deg;
+        a.angularSpeed = Mathf.DeltaAngle(prevYaw, yaw) / dt;
+    }
+
+    static void TurnTowards(Ant a, Vector3 dir, float maxDegrees)
+    {
+        if (dir.sqrMagnitude < 1e-4f) return;
+        dir.Normalize();
+        float angle = Vector3.SignedAngle(a.heading, dir, Vector3.up);
+        float step = Mathf.Clamp(angle, -maxDegrees, maxDegrees);
+        a.heading = Quaternion.Euler(0f, step, 0f) * a.heading;
+    }
+
+    // Group ant: attack the group's target truck when the group is aggroed, otherwise keep
+    // formation (traveling groups) or guard the anchor, running back home when too far from
+    // it. A truck coming close to any of the group's ants aggroes the whole group.
+    Intent GroupIntent(Ant a, float dt, TruckEntity nearest, float nearestDistSq)
+    {
+        AntGroup g = a.group;
         float aggro = settings.aggroRadius;
         if (!g.aggro && nearest != null && nearestDistSq < aggro * aggro)
         {
@@ -286,100 +388,129 @@ public class AntManager : MonoBehaviour
         {
             TruckEntity target = TruckEntity.Find(g.targetTruckId);
             if (target == null || target.IgnoredByAnts) target = nearest;
-            if (target != null) return FlatTo(b.position, target.transform.position).normalized * speed;
+            if (target != null) return Chase(a, target);
         }
 
-        Vector3 toAnchor = g.position - b.position;
-        toAnchor.y = 0f;
+        var role = a.role;
+        Vector3 toAnchor = Flat(g.position - a.position);
 
         if (g.IsTraveling)
         {
-            Vector3 toSlot = toAnchor + b.offset;
+            Vector3 toSlot = toAnchor + a.offset;
             float dist = toSlot.magnitude;
-            if (dist < 0.3f) return Vector3.zero;
+            if (dist < 1f) return default;
             float travelSpeed = g is Squad ? settings.squadSpeed : settings.packSpeed;
-            return toSlot / dist * Mathf.Min(speed, travelSpeed + dist * 1.5f);
+            // Walk with the group, run to catch up when left behind.
+            float speed = Mathf.Min(role.RunSpeed, Mathf.Max(travelSpeed, role.WalkSpeed * Mathf.Clamp01(dist / 4f)) + Mathf.Max(0f, dist - 6f) * 0.5f);
+            return new Intent { move = toSlot / dist * speed };
         }
 
         float guard = g.Kind == GroupKind.Anthill ? settings.guardRadius : g.radius + 8f;
         if (toAnchor.sqrMagnitude > guard * guard * 1.3f)
         {
-            b.wanderTimer = 0f;
-            return toAnchor.normalized * speed;
+            a.wanderTimer = 0f;
+            return new Intent { move = toAnchor.normalized * role.RunSpeed };
         }
-        return Wander(b, dt, g.position, guard);
+        return new Intent { move = Wander(a, dt, g.position, guard) };
     }
 
-    Vector3 LegacyMove(Ant b, float dt, TruckEntity target, float distSq, float speed)
+    // Run at the truck; stop and bite when it is within reach.
+    Intent Chase(Ant a, TruckEntity truck)
     {
-        if (target == null || distSq > loseAggroRadius * loseAggroRadius) b.chasing = false;
-        else if (distSq < aggroRadius * aggroRadius) b.chasing = true;
-        return b.chasing ? FlatTo(b.position, target.transform.position).normalized * speed : Wander(b, dt, b.position, 15f);
+        Vector3 closest = truck.ClosestHullPoint(a.position);
+        Vector3 to = Flat(closest - a.position);
+        float dist = to.magnitude;
+        var intent = new Intent { attack = truck };
+        float reach = a.role.AttackRange;
+        if (dist > reach * 0.9f)
+            intent.move = to / Mathf.Max(dist, 0.01f) * (dist > reach * 2f ? a.role.RunSpeed : a.role.WalkSpeed);
+        return intent;
     }
 
     // Slow walk to random points within 'radius' of 'center' with pauses.
-    Vector3 Wander(Ant b, float dt, Vector3 center, float radius)
+    Vector3 Wander(Ant a, float dt, Vector3 center, float radius)
     {
-        b.wanderTimer -= dt;
-        if (b.wanderTimer <= 0f)
+        a.wanderTimer -= dt;
+        if (a.wanderTimer <= 0f)
         {
             Vector2 r = InsideUnitCircle() * radius;
-            b.wanderTarget = center + new Vector3(r.x, 0f, r.y);
-            b.wanderTimer = Range(3f, 7f);
+            a.wanderTarget = center + new Vector3(r.x, 0f, r.y);
+            a.wanderTimer = Range(4f, 9f);
         }
-        Vector3 toTarget = b.wanderTarget - b.position;
-        toTarget.y = 0f;
-        return toTarget.sqrMagnitude > 1f ? toTarget.normalized * wanderSpeed : Vector3.zero;
+        Vector3 toTarget = Flat(a.wanderTarget - a.position);
+        return toTarget.sqrMagnitude > a.Radius * a.Radius ? toTarget.normalized * (a.role.WalkSpeed * wanderSpeedFactor) : Vector3.zero;
     }
 
-    // Returns true if the ant died (was run over).
-    bool HandleTruckContact(Ant b, TruckEntity truck, float dt)
+    // Soft push out of the truck hull, roadkill, bites. Returns true if the ant died (run over).
+    bool HandleTruckContact(Ant a, TruckEntity truck, TruckEntity attackTarget, float dt)
     {
         Transform t = truck.transform;
-        Vector3 closest = truck.ClosestHullPoint(b.position);
-        Vector3 delta = b.position - closest;
-        delta.y = 0f;
+        Vector3 closest = truck.ClosestHullPoint(a.position);
+        Vector3 delta = Flat(a.position - closest);
         float dist = delta.magnitude;
-        if (dist > antRadius + 0.3f) return false;
+        float r = a.Radius;
+        float reach = a.role.AttackRange;
+        if (dist > Mathf.Max(r, reach) + 0.3f) return false;
 
-        if (truck.Speed >= roadkillSpeed)
+        if (dist < r)
         {
-            WorldActions.Kill(b.id, truck.Id);
-            return true;
+            if (truck.Speed >= roadkillSpeed && a.Role != AntRoleType.Queen)
+            {
+                WorldActions.Kill(a.id, truck.Id);
+                return true;
+            }
+            Vector3 normal = dist > 0.001f ? delta / dist : t.right * (Vector3.Dot(a.position - t.position, t.right) >= 0f ? 1f : -1f);
+            normal = Flat(normal).normalized;
+            // Soft: move out a part of the overlap per frame; never deeper than half the radius.
+            float depth = r - dist;
+            float push = Mathf.Max(depth * Mathf.Min(1f, truckPushStrength * dt), depth - r * 0.5f);
+            a.position += normal * push;
         }
 
-        if (dist < antRadius)
+        if (truck != attackTarget || truck.IgnoredByAnts || dist > reach) return false;
+        a.biteTimer -= dt;
+        if (a.biteTimer <= 0f && a.actionTimer <= 0f)
         {
-            Vector3 normal = dist > 0.001f ? delta / dist : t.right * Mathf.Sign(Vector3.Dot(b.position - t.position, t.right) >= 0f ? 1f : -1f);
-            normal.y = 0f;
-            b.position = closest + normal.normalized * antRadius;
-        }
-
-        b.biteTimer -= dt;
-        if (b.biteTimer <= 0f && !truck.IgnoredByAnts)
-        {
-            b.biteTimer = biteInterval;
-            WorldActions.ApplyDamage(truck.Id, contactDamage, b.id);
+            a.biteTimer = a.role.biteInterval;
+            PlayAttack(a);
+            WorldActions.ApplyDamage(truck.Id, a.role.damageToUnits, a.id);
         }
         return false;
     }
 
-    void KeepOutOfCircle(Ant b, Vector3 center, float radius)
+    // Near a circular obstacle, the part of the wanted move that points into it is turned
+    // along its edge (towards the side the ant was already heading).
+    static void AvoidCircle(Ant a, ref Vector3 move, Vector3 center, float radius)
     {
-        Vector3 fromCenter = b.position - center;
-        fromCenter.y = 0f;
+        Vector3 d = Flat(a.position - center);
+        float dist = d.magnitude;
+        float margin = a.Radius + 2f;
+        if (dist > radius + margin || dist < 0.01f || move.sqrMagnitude < 1e-4f) return;
+        Vector3 outward = d / dist;
+        float inward = -Vector3.Dot(move, outward);
+        if (inward <= 0f) return;
+        Vector3 tangent = Vector3.Cross(Vector3.up, outward);
+        if (Vector3.Dot(tangent, move) < 0f) tangent = -tangent;
+        float speed = move.magnitude;
+        // Closer to the edge → more of the move goes around.
+        float k = Mathf.Clamp01((radius + margin - dist) / margin);
+        move = Vector3.Lerp(move, tangent * speed, k).normalized * speed;
+    }
+
+    void KeepOutOfCircle(Ant a, Vector3 center, float radius)
+    {
+        Vector3 fromCenter = Flat(a.position - center);
         float sq = fromCenter.sqrMagnitude;
         if (sq >= radius * radius) return;
         Vector3 dir = sq > 0.001f ? fromCenter / Mathf.Sqrt(sq) : Vector3.forward;
-        b.position = center + dir * radius;
-        b.wanderTimer = 0f;
+        a.position = center + dir * radius;
+        a.wanderTimer = 0f;
     }
 
-    Vector3 Separation(Ant b)
+    // Overlap with neighbours (their radii summed), each pushes half.
+    Vector3 Separation(Ant a)
     {
-        int cx = Cell(b.position.x), cz = Cell(b.position.z);
-        float minDist = antRadius * 2f;
-        float minDistSq = minDist * minDist;
+        int cx = Cell(a.position.x), cz = Cell(a.position.z);
         Vector3 push = Vector3.zero;
         for (int dx = -1; dx <= 1; dx++)
         for (int dz = -1; dz <= 1; dz++)
@@ -388,24 +519,139 @@ public class AntManager : MonoBehaviour
             for (int i = 0; i < list.Count; i++)
             {
                 Ant o = list[i];
-                if (o == b || !o.alive) continue;
-                Vector3 d = b.position - o.position;
-                d.y = 0f;
+                if (o == a || !o.alive) continue;
+                float minDist = a.Radius + o.Radius;
+                Vector3 d = Flat(a.position - o.position);
                 float sq = d.sqrMagnitude;
-                if (sq >= minDistSq) continue;
+                if (sq >= minDist * minDist) continue;
                 if (sq < 0.0001f)
                 {
                     d = new Vector3(Range(-1f, 1f), 0f, Range(-1f, 1f));
                     sq = Mathf.Max(d.sqrMagnitude, 0.0001f);
                 }
                 float dist = Mathf.Sqrt(sq);
-                push += d / dist * (minDist - dist);
+                push += d / dist * ((minDist - dist) * 0.5f);
             }
         }
         return push;
     }
 
-    // ---------- Queries used by the turret ----------
+    // ---------- Visuals and animation ----------
+
+    void PlaceVisual(Ant a, float dt)
+    {
+        Vector3 n = GroundNormal(a.position);
+        a.up = Vector3.Slerp(a.up, n, Mathf.Min(1f, 8f * dt));
+        Vector3 fwd = Vector3.ProjectOnPlane(a.heading, a.up);
+        if (fwd.sqrMagnitude < 1e-4f) fwd = a.heading;
+        a.transform.SetPositionAndRotation(a.position + Vector3.up * a.yOffset, Quaternion.LookRotation(fwd, a.up));
+    }
+
+    // Locomotion blend by the real speed so the feet don't slide: Gait 0 idle, 1 walk, 2 run;
+    // MoveSpeed plays the clip faster / slower between and beyond the native speeds. Turning
+    // on the spot plays Turn_L / Turn_R at the real angular speed.
+    void Animate(Ant a, float dt)
+    {
+        if (a.animator == null || a.actionTimer > 0f) return;
+        var role = a.role;
+        float v = a.speed;
+        float w = a.angularSpeed;
+        if (v < 0.1f && Mathf.Abs(w) > 4f)
+        {
+            SetState(a, w > 0f ? StateTurnR : StateTurnL);
+            a.animator.SetFloat(TurnSpeedParam, Mathf.Abs(w) / role.nativeTurnSpeed);
+            return;
+        }
+        SetState(a, StateLoco);
+        float walk = role.NativeWalk, run = role.NativeRun;
+        float gait, mul;
+        if (v < 0.05f) { gait = 0f; mul = 1f; }
+        else if (v < walk * 0.3f) { gait = v / (walk * 0.3f); mul = 0.3f; }
+        else if (v <= walk) { gait = 1f; mul = v / walk; }
+        else if (v < run) { gait = 1f + (v - walk) / (run - walk); mul = 1f; }
+        else { gait = 2f; mul = v / run; }
+        a.animator.SetFloat(GaitParam, gait);
+        a.animator.SetFloat(MoveSpeedParam, mul);
+    }
+
+    void SetState(Ant a, int state)
+    {
+        if (a.animState == state) return;
+        a.animState = state;
+        if (a.animator == null) return;
+        int hash = state == StateTurnL ? TurnLHash : state == StateTurnR ? TurnRHash
+            : state == StateAttack ? AttackHash : state == StateDeath ? DeathHash : LocomotionHash;
+        a.animator.CrossFadeInFixedTime(hash, crossFade, 0);
+    }
+
+    void PlayAttack(Ant a)
+    {
+        a.actionTimer = AttackClipLength;
+        a.moveSpeed = 0f;
+        a.animState = -1;
+        SetState(a, StateAttack);
+        // Attack returns to Locomotion by itself: remember that.
+        a.animState = StateLoco;
+        if (a.animator != null) a.animator.SetFloat(GaitParam, 0f);
+    }
+
+    void SetFlash(Ant a, bool on)
+    {
+        if (a.cube)
+        {
+            a.renderers[0].sharedMaterial = on ? cubeHitMaterial : cubeMaterials[(int)a.Role];
+            return;
+        }
+        foreach (var r in a.renderers) r.SetPropertyBlock(on ? flashBlock : null);
+    }
+
+    // ---------- Corpses ----------
+
+    void UpdateCorpses(float dt)
+    {
+        for (int i = corpses.Count - 1; i >= 0; i--)
+        {
+            Ant c = corpses[i];
+            c.corpseAge += dt;
+            float rest = c.role.DeathRestHeight;
+            // Lower the body onto the ground while the Death clip ends (README: legs up)…
+            c.yOffset = -rest * Mathf.Clamp01(c.corpseAge / 1.5f);
+            // …then sink it.
+            float sink = (c.corpseAge - corpseLifetime) / corpseSinkTime;
+            if (sink > 0f) c.yOffset -= c.role.Height * Mathf.Clamp01(sink);
+            c.transform.position = c.position + Vector3.up * c.yOffset;
+            if (sink >= 1f) ReleaseCorpse(i);
+        }
+    }
+
+    void ReleaseCorpse(int i)
+    {
+        Ant c = corpses[i];
+        corpses[i] = corpses[corpses.Count - 1];
+        corpses.RemoveAt(corpses.Count - 1);
+        ReleaseVisual(c);
+        pool.Push(c);
+    }
+
+    void AddCorpse(Ant a)
+    {
+        if (a.flashTimer > 0f) SetFlash(a, false);
+        a.corpseAge = 0f;
+        a.yOffset = 0f;
+        a.animState = -1;
+        SetState(a, StateDeath);
+        corpses.Add(a);
+        // Over the limit: the oldest corpses start sinking now.
+        int excess = corpses.Count - maxCorpses;
+        for (int i = 0; i < corpses.Count && excess > 0; i++)
+        {
+            if (corpses[i].corpseAge >= corpseLifetime) continue;
+            corpses[i].corpseAge = corpseLifetime;
+            excess--;
+        }
+    }
+
+    // ---------- Queries used by weapons ----------
 
     public Ant FindNearest(Vector3 from, float range) => FindNearest(from, range, null);
 
@@ -416,8 +662,7 @@ public class AntManager : MonoBehaviour
         float bestSq = range * range;
         for (int i = 0; i < alive.Count; i++)
         {
-            Vector3 d = alive[i].position - from;
-            d.y = 0f;
+            Vector3 d = Flat(alive[i].position - from);
             float sq = d.sqrMagnitude;
             if (sq < bestSq && (filter == null || filter(alive[i])))
             {
@@ -428,10 +673,10 @@ public class AntManager : MonoBehaviour
         return best;
     }
 
-    // Ants whose body is within 'radius' of 'center' (splash damage).
+    // Ants whose body capsule is within 'radius' of 'center' (splash damage).
     public void QueryRadius(Vector3 center, float radius, List<Ant> results)
     {
-        float reach = radius + antRadius;
+        float reach = radius + maxHitReach;
         int x0 = Cell(center.x - reach), x1 = Cell(center.x + reach);
         int z0 = Cell(center.z - reach), z1 = Cell(center.z + reach);
         for (int x = x0; x <= x1; x++)
@@ -441,19 +686,20 @@ public class AntManager : MonoBehaviour
             for (int i = 0; i < list.Count; i++)
             {
                 Ant o = list[i];
-                if (o.alive && (o.position - center).sqrMagnitude <= reach * reach) results.Add(o);
+                if (!o.alive) continue;
+                o.HitCapsule(out Vector3 a, out Vector3 b, out float r);
+                float d = Vector3.Distance(center, ClosestOnSegment(a, b, center));
+                if (d <= radius + r) results.Add(o);
             }
         }
     }
 
-    // First ant touched by a sphere of the given radius moving from 'from' to 'to'.
+    // First ant whose body is touched by a sphere of the given radius moving from 'from' to 'to'.
     public Ant SweepTest(Vector3 from, Vector3 to, float radius)
     {
-        float reach = radius + antRadius;
+        float reach = radius + maxHitReach;
         int x0 = Cell(Mathf.Min(from.x, to.x) - reach), x1 = Cell(Mathf.Max(from.x, to.x) + reach);
         int z0 = Cell(Mathf.Min(from.z, to.z) - reach), z1 = Cell(Mathf.Max(from.z, to.z) + reach);
-        Vector3 seg = to - from;
-        float segLenSq = seg.sqrMagnitude;
 
         Ant best = null;
         float bestT = float.MaxValue;
@@ -465,8 +711,9 @@ public class AntManager : MonoBehaviour
             {
                 Ant o = list[i];
                 if (!o.alive) continue;
-                float t = segLenSq > 0f ? Mathf.Clamp01(Vector3.Dot(o.position - from, seg) / segLenSq) : 0f;
-                if ((o.position - (from + seg * t)).sqrMagnitude <= reach * reach && t < bestT)
+                o.HitCapsule(out Vector3 a, out Vector3 b, out float r);
+                float dist = SegmentDistance(from, to, a, b, out float t);
+                if (dist <= radius + r && t < bestT)
                 {
                     best = o;
                     bestT = t;
@@ -476,25 +723,66 @@ public class AntManager : MonoBehaviour
         return best;
     }
 
-    // Use WorldActions.ApplyDamage(ant.id, ...) from gameplay code.
-    public void Damage(Ant b, float amount, int sourceId)
+    // Closest distance between segments p0-p1 and q0-q1; t = parameter on the first one.
+    static float SegmentDistance(Vector3 p0, Vector3 p1, Vector3 q0, Vector3 q1, out float t)
     {
-        if (!b.alive) return;
-        b.health -= amount;
-        if (b.health <= 0f)
+        Vector3 d1 = p1 - p0, d2 = q1 - q0, r = p0 - q0;
+        float a = Vector3.Dot(d1, d1), e = Vector3.Dot(d2, d2), f = Vector3.Dot(d2, r);
+        float s;
+        if (a <= 1e-8f && e <= 1e-8f) { t = 0f; return r.magnitude; }
+        if (a <= 1e-8f)
         {
-            Kill(b, true, sourceId);
+            t = 0f;
+            s = Mathf.Clamp01(f / e);
+        }
+        else
+        {
+            float c = Vector3.Dot(d1, r);
+            if (e <= 1e-8f)
+            {
+                s = 0f;
+                t = Mathf.Clamp01(-c / a);
+            }
+            else
+            {
+                float b = Vector3.Dot(d1, d2);
+                float denom = a * e - b * b;
+                t = denom > 1e-8f ? Mathf.Clamp01((b * f - c * e) / denom) : 0f;
+                s = (b * t + f) / e;
+                if (s < 0f) { s = 0f; t = Mathf.Clamp01(-c / a); }
+                else if (s > 1f) { s = 1f; t = Mathf.Clamp01((b - c) / a); }
+            }
+        }
+        return Vector3.Distance(p0 + d1 * t, q0 + d2 * s);
+    }
+
+    static Vector3 ClosestOnSegment(Vector3 a, Vector3 b, Vector3 p)
+    {
+        Vector3 ab = b - a;
+        float len = ab.sqrMagnitude;
+        float t = len > 0f ? Mathf.Clamp01(Vector3.Dot(p - a, ab) / len) : 0f;
+        return a + ab * t;
+    }
+
+    // Use WorldActions.ApplyDamage(ant.id, ...) from gameplay code.
+    public void Damage(Ant a, float amount, int sourceId)
+    {
+        if (!a.alive) return;
+        a.health -= amount;
+        if (a.health <= 0f)
+        {
+            Kill(a, true, sourceId);
             return;
         }
         // The group turns on whoever shot it.
         var source = TruckEntity.Find(sourceId);
-        if (b.group != null && source != null && !source.IgnoredByAnts)
+        if (a.group != null && source != null && !source.IgnoredByAnts)
         {
-            b.group.aggro = true;
-            b.group.targetTruckId = source.Id;
+            a.group.aggro = true;
+            a.group.targetTruckId = source.Id;
         }
-        b.flashTimer = 0.08f;
-        b.body.sharedMaterial = antHitMaterial;
+        a.flashTimer = 0.08f;
+        SetFlash(a, true);
     }
 
     public float GroundHeight(Vector3 pos)
@@ -502,207 +790,212 @@ public class AntManager : MonoBehaviour
         return terrain != null ? terrain.SampleHeight(pos) + terrain.transform.position.y : 0f;
     }
 
-    // ---------- Group API used by AnthillSystem ----------
-
-    public Ant SpawnForGroup(Vector3 pos, AntGroup group, Vector3 offset)
+    public Vector3 GroundNormal(Vector3 pos)
     {
-        Ant b = Spawn(pos);
-        AssignGroup(b, group, offset);
-        return b;
+        if (terrain == null) return Vector3.up;
+        Vector3 local = pos - terrain.transform.position;
+        Vector3 size = terrain.terrainData.size;
+        return terrain.terrainData.GetInterpolatedNormal(local.x / size.x, local.z / size.z);
     }
 
-    public void AssignGroup(Ant b, AntGroup group, Vector3 offset)
+    // ---------- Group API used by AnthillSystem ----------
+
+    public Ant SpawnForGroup(Vector3 pos, AntGroup group, Vector3 offset, AntRoleType role)
     {
-        if (b.group != null) b.group.ants.Remove(b);
-        b.group = group;
-        b.offset = offset;
-        b.wanderTimer = 0f;
-        group.ants.Add(b);
+        Ant a = Spawn(pos, roles[(int)role]);
+        AssignGroup(a, group, offset);
+        return a;
+    }
+
+    public void AssignGroup(Ant a, AntGroup group, Vector3 offset)
+    {
+        if (a.group != null) a.group.ants.Remove(a);
+        a.group = group;
+        a.offset = offset;
+        a.wanderTimer = 0f;
+        group.ants.Add(a);
     }
 
     // Returns the ant to the pool without touching its group's population (it goes back to
     // being "just a number" in the anthill/squad).
-    public void Despawn(Ant b) => Kill(b, false, 0);
+    public void Despawn(Ant a) => Kill(a, false, 0);
 
     // The ant's group is gone (e.g. anthill destroyed): it keeps attacking on its own.
-    public void MakeFeral(Ant b)
+    public void MakeFeral(Ant a)
     {
-        if (!b.alive || b.feral) return;
-        if (b.group != null) b.group.ants.Remove(b);
-        b.group = null;
-        b.feral = true;
+        if (!a.alive || a.feral) return;
+        if (a.group != null) a.group.ants.Remove(a);
+        a.group = null;
+        a.feral = true;
         FeralCount++;
     }
 
-    // ---------- AroundPlayer spawning ----------
-
-    // Keeps the ant count up around every player's truck.
-    void RunDirector(float dt)
-    {
-        int target = Mathf.Min(nearbyTargetMax, Mathf.RoundToInt(nearbyTargetStart + nearbyTargetPerMinute * Minutes));
-        spawnBudget += spawnPerSecond * dt;
-        bool anyShort = false;
-        foreach (var truck in TruckEntity.All)
-        {
-            if (truck.PlayerId == 0) continue;
-            int nearby = CountWithin(truck.transform.position, nearbyRadius);
-            while (spawnBudget >= 1f && nearby < target)
-            {
-                anyShort = true;
-                spawnBudget -= 1f;
-                if (!TrySpawnNear(truck.transform.position)) break;
-                nearby++;
-            }
-            if (nearby < target) anyShort = true;
-        }
-        if (!anyShort) spawnBudget = 0f;
-    }
-
-    bool TrySpawnNear(Vector3 center)
-    {
-        for (int attempt = 0; attempt < 10; attempt++)
-        {
-            float angle = Range(0f, Mathf.PI * 2f);
-            float radius = Range(spawnRingMin, spawnRingMax);
-            Vector3 pos = center + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
-            if (!IsValidLegacySpawn(pos)) continue;
-
-            if (alive.Count >= maxAnts)
-            {
-                Ant far = FindFarthestFromPlayers(recycleDistance);
-                if (far == null) return false;
-                Kill(far, false, 0);
-            }
-            Spawn(pos);
-            return true;
-        }
-        return false;
-    }
-
-    bool IsValidLegacySpawn(Vector3 pos)
-    {
-        if (pos.x < mapMin.x || pos.x > mapMax.x || pos.z < mapMin.y || pos.z > mapMax.y) return false;
-        Vector3 fromBase = pos - safeZoneCenter;
-        fromBase.y = 0f;
-        return fromBase.sqrMagnitude >= noSpawnRadius * noSpawnRadius;
-    }
+    // Debug: a loose ant (no group, not feral) — it just wanders.
+    public Ant DebugSpawn(AntRoleType role, Vector3 pos) => Spawn(pos, roles[(int)role]);
 
     // ---------- Pool ----------
 
-    Ant Spawn(Vector3 pos)
+    Ant Spawn(Vector3 pos, AntRole role)
     {
-        Ant b = pool.Count > 0 ? pool.Pop() : CreateAnt();
-        pos.y = GroundHeight(pos) + antSize.y * 0.5f;
-        b.id = EntityIds.Next();
-        b.position = pos;
-        b.velocity = Vector3.zero;
-        b.heading = Quaternion.Euler(0f, Range(0f, 360f), 0f) * Vector3.forward;
-        b.wanderTarget = pos;
-        b.wanderTimer = Range(0f, 3f);
-        b.health = baseHealth * (1f + healthGrowthPerMinute * Minutes);
-        b.biteTimer = 0f;
-        b.flashTimer = 0f;
-        b.chasing = false;
-        b.feral = false;
-        b.group = null;
-        b.alive = true;
-        b.body.sharedMaterial = antMaterial;
-        b.transform.SetPositionAndRotation(pos, Quaternion.LookRotation(b.heading));
-        b.transform.gameObject.SetActive(true);
-        b.index = alive.Count;
-        alive.Add(b);
-        WorldActions.Register(b);
-        return b;
+        Ant a = pool.Count > 0 ? pool.Pop() : new Ant { owner = this };
+        a.role = role;
+        AttachVisual(a);
+        pos.y = GroundHeight(pos);
+        a.id = EntityIds.Next();
+        a.position = pos;
+        a.velocity = Vector3.zero;
+        a.heading = Quaternion.Euler(0f, Range(0f, 360f), 0f) * Vector3.forward;
+        a.up = GroundNormal(pos);
+        a.speed = 0f;
+        a.moveSpeed = 0f;
+        a.angularSpeed = 0f;
+        a.wanderTarget = pos;
+        a.wanderTimer = Range(0f, 3f);
+        a.maxHealth = role.health;
+        a.health = a.maxHealth;
+        a.biteTimer = 0f;
+        a.actionTimer = 0f;
+        a.flashTimer = 0f;
+        a.yOffset = 0f;
+        a.feral = false;
+        a.group = null;
+        a.alive = true;
+        a.animState = -1;
+        PlaceVisual(a, 1f);
+        a.visual.SetActive(true);
+        if (a.animator != null)
+        {
+            a.animator.Rebind();
+            // Desynchronize the idle / walk cycles of ants spawned together.
+            a.animator.Play(LocomotionHash, 0, Range(0f, 1f));
+            a.animator.SetFloat(GaitParam, 0f);
+            a.animState = StateLoco;
+        }
+        a.index = alive.Count;
+        alive.Add(a);
+        WorldActions.Register(a);
+        return a;
     }
 
-    // killed: really died (population loss, AntKilled with the killer's id). Otherwise the ant is
-    // only despawned back into its group's numbers.
-    void Kill(Ant b, bool killed, int sourceId)
+    // killed: really died (population loss, AntKilled with the killer's id, corpse). Otherwise
+    // the ant is only despawned back into its group's numbers.
+    void Kill(Ant a, bool killed, int sourceId)
     {
-        if (!b.alive) return;
-        b.alive = false;
-        WorldActions.Unregister(b.id);
-        b.transform.gameObject.SetActive(false);
+        if (!a.alive) return;
+        a.alive = false;
+        WorldActions.Unregister(a.id);
 
         int last = alive.Count - 1;
         Ant moved = alive[last];
-        alive[b.index] = moved;
-        moved.index = b.index;
+        alive[a.index] = moved;
+        moved.index = a.index;
         alive.RemoveAt(last);
-        pool.Push(b);
 
-        if (b.group != null)
+        if (a.group != null)
         {
-            b.group.ants.Remove(b);
-            if (killed) b.group.population--;
-            b.group = null;
+            a.group.ants.Remove(a);
+            if (killed) a.group.OnKilled(a.Role);
+            a.group = null;
         }
-        if (b.feral)
+        if (a.feral)
         {
-            b.feral = false;
+            a.feral = false;
             FeralCount--;
         }
 
-        if (killed) AntKilled?.Invoke(b, sourceId);
-    }
-
-    Ant CreateAnt()
-    {
-        var root = new GameObject("Ant").transform;
-        root.SetParent(antRoot, false);
-
-        var body = CreatePart(PrimitiveType.Cube, "Body", root, Vector3.zero, antSize, antMaterial);
-        float eyeY = antSize.y * 0.2f;
-        float eyeZ = antSize.z * 0.5f;
-        Vector3 eyeSize = Vector3.one * antSize.x * 0.22f;
-        CreatePart(PrimitiveType.Cube, "EyeL", root, new Vector3(-antSize.x * 0.25f, eyeY, eyeZ), eyeSize, antEyeMaterial);
-        CreatePart(PrimitiveType.Cube, "EyeR", root, new Vector3(antSize.x * 0.25f, eyeY, eyeZ), eyeSize, antEyeMaterial);
-
-        return new Ant { owner = this, transform = root, body = body };
-    }
-
-    static Renderer CreatePart(PrimitiveType type, string name, Transform parent, Vector3 localPos, Vector3 scale, Material mat)
-    {
-        var go = GameObject.CreatePrimitive(type);
-        go.name = name;
-        Destroy(go.GetComponent<Collider>());
-        go.transform.SetParent(parent, false);
-        go.transform.localPosition = localPos;
-        go.transform.localScale = scale;
-        var r = go.GetComponent<Renderer>();
-        r.sharedMaterial = mat;
-        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
-        return r;
-    }
-
-    int CountWithin(Vector3 center, float radius)
-    {
-        float rSq = radius * radius;
-        int count = 0;
-        for (int i = 0; i < alive.Count; i++)
+        if (killed && maxCorpses > 0)
         {
-            Vector3 d = alive[i].position - center;
-            d.y = 0f;
-            if (d.sqrMagnitude < rSq) count++;
+            AddCorpse(a);
         }
-        return count;
+        else
+        {
+            ReleaseVisual(a);
+            pool.Push(a);
+        }
+        if (killed) AntKilled?.Invoke(a, sourceId);
     }
 
-    // Ant farthest from every player truck (at least minDistance away).
-    Ant FindFarthestFromPlayers(float minDistance)
+    int VisualKey(AntRole role, bool cube) => (int)role.type * 2 + (cube ? 1 : 0);
+
+    void AttachVisual(Ant a)
     {
-        Ant best = null;
-        float bestDist = minDistance;
-        for (int i = 0; i < alive.Count; i++)
+        bool cube = cubesMode || a.role.prefab == null;
+        int key = VisualKey(a.role, cube);
+        GameObject go = null;
+        if (visualPool.TryGetValue(key, out var stack) && stack.Count > 0) go = stack.Pop();
+        if (go == null) go = cube ? CreateCube(a.role) : CreateModel(a.role);
+        a.visual = go;
+        a.transform = go.transform;
+        a.cube = cube;
+        a.animator = cube ? null : go.GetComponent<Animator>();
+        a.renderers = cube ? new[] { go.GetComponentInChildren<Renderer>() } : go.GetComponentsInChildren<Renderer>(true);
+        if (cube) a.renderers[0].sharedMaterial = cubeMaterials[(int)a.Role];
+    }
+
+    void ReleaseVisual(Ant a)
+    {
+        if (a.visual == null) return;
+        foreach (var r in a.renderers) if (!a.cube) r.SetPropertyBlock(null);
+        a.visual.SetActive(false);
+        int key = VisualKey(a.role, a.cube);
+        if (!visualPool.TryGetValue(key, out var stack)) visualPool[key] = stack = new Stack<GameObject>();
+        stack.Push(a.visual);
+        a.visual = null;
+        a.transform = null;
+        a.animator = null;
+    }
+
+    // Debug switch "ants as cubes": replace the visuals of everything on the map.
+    void SwapVisuals(bool cubes)
+    {
+        cubesMode = cubes;
+        for (int i = corpses.Count - 1; i >= 0; i--) ReleaseCorpse(i);
+        foreach (var a in alive)
         {
-            float d = DistanceToPlayers(alive[i].position);
-            if (d > bestDist)
+            ReleaseVisual(a);
+            AttachVisual(a);
+            a.animState = -1;
+            PlaceVisual(a, 1f);
+            a.visual.SetActive(true);
+            if (a.animator != null)
             {
-                bestDist = d;
-                best = alive[i];
+                a.animator.Rebind();
+                a.animator.Play(LocomotionHash, 0, Range(0f, 1f));
+                a.animState = StateLoco;
             }
         }
-        return best;
+    }
+
+    GameObject CreateModel(AntRole role)
+    {
+        var go = Instantiate(role.prefab, antRoot);
+        go.name = "Ant_" + role.type;
+        go.transform.localScale = Vector3.one * role.scale;
+        return go;
+    }
+
+    GameObject CreateCube(AntRole role)
+    {
+        var root = new GameObject("AntCube_" + role.type).transform;
+        root.SetParent(antRoot, false);
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        go.name = "Body";
+        Destroy(go.GetComponent<Collider>());
+        go.transform.SetParent(root, false);
+        // Roughly the body (without the legs).
+        Vector3 size = new Vector3(role.modelSize.x * 0.35f, role.modelSize.y * 0.55f, role.modelSize.z * 0.75f) * role.scale;
+        go.transform.localScale = size;
+        go.transform.localPosition = Vector3.up * role.CenterHeight;
+        var r = go.GetComponent<Renderer>();
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+        return root.gameObject;
+    }
+
+    // Removes every ant and corpse (new world in the same scene).
+    public void ClearAll()
+    {
+        for (int i = alive.Count - 1; i >= 0; i--) Kill(alive[i], false, 0);
+        for (int i = corpses.Count - 1; i >= 0; i--) ReleaseCorpse(i);
     }
 
     // ---------- Spatial grid ----------
@@ -714,15 +1007,15 @@ public class AntManager : MonoBehaviour
 
         for (int i = 0; i < alive.Count; i++)
         {
-            Ant b = alive[i];
-            long key = Key(Cell(b.position.x), Cell(b.position.z));
+            Ant a = alive[i];
+            long key = Key(Cell(a.position.x), Cell(a.position.z));
             if (!grid.TryGetValue(key, out var list))
             {
                 list = new List<Ant>(4);
                 grid.Add(key, list);
             }
             if (list.Count == 0) usedCells.Add(key);
-            list.Add(b);
+            list.Add(a);
         }
     }
 

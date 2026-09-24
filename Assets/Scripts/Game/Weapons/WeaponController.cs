@@ -138,7 +138,7 @@ public class WeaponController : MonoBehaviour
 
     void ValidateTargets(AntManager ants, AnthillSystem anthills, float range)
     {
-        if (antTarget != null && (DebugOptions.TurretIgnoresAnts || !antTarget.alive || antTarget.id != antTargetId || !CanEngage(antTarget.position, range)))
+        if (antTarget != null && (DebugOptions.TurretIgnoresAnts || !antTarget.alive || antTarget.id != antTargetId || !CanEngage(antTarget.AimPoint, range)))
             antTarget = null;
         if (structureTarget != null && (anthills == null || DebugOptions.TurretIgnoresAnthills || !anthills.InRange(structureTarget, PivotPosition, range)))
             structureTarget = null;
@@ -148,7 +148,7 @@ public class WeaponController : MonoBehaviour
     {
         if (!DebugOptions.TurretIgnoresAnts && ants != null)
         {
-            var ant = ants.FindNearest(PivotPosition, range, b => CanEngage(b.position, range));
+            var ant = ants.FindNearest(PivotPosition, range, b => CanEngage(b.AimPoint, range));
             if (ant != null)
             {
                 antTarget = ant;
@@ -175,13 +175,13 @@ public class WeaponController : MonoBehaviour
     {
         if (antTarget == null) return structureTarget.AimPoint;
         Vector3 origin = PivotPosition;
-        Vector3 p = antTarget.position;
+        Vector3 p = antTarget.AimPoint;
         Vector3 v = antTarget.velocity;
         float speed = Mathf.Max(1f, weapon.projectileSpeed);
         for (int i = 0; i < 3; i++)
         {
             float t = Vector3.Distance(origin, p) / speed;
-            p = antTarget.position + v * t;
+            p = antTarget.AimPoint + v * t;
         }
         return p;
     }

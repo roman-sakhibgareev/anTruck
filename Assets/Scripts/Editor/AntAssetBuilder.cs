@@ -36,6 +36,74 @@ public static class AntAssetBuilder
         AssetDatabase.SaveAssets();
     }
 
+    // ---------- Roles ----------
+
+    struct RoleSpec
+    {
+        public AntRoleType type;
+        public string name;
+        public float scale, center, hitRadius, hitHalf, collision, walk, run, turn, deathRest;
+        public Vector3 size;
+        public Color cube;
+        public float health, dmgUnits, dmgStructures, bite, reach;
+        public int xp, biomass;
+    }
+
+    // Sizes / native speeds from the model check and README; balance values only on creation,
+    // so tuning in the inspector survives rebuilds.
+    public static AntRole[] BuildRoles()
+    {
+        var specs = new[]
+        {
+            new RoleSpec { type = AntRoleType.Worker, name = "Строитель", scale = 1f, size = new Vector3(6.04f, 2.73f, 6.64f), center = 1.35f,
+                hitRadius = 0.8f, hitHalf = 2.3f, collision = 2.3f, walk = 3f, run = 6.1f, turn = 60f, deathRest = 0.25f,
+                cube = new Color(0.75f, 0.45f, 0.2f), health = 25f, dmgUnits = 3f, dmgStructures = 12f, bite = 1f, reach = 1f, xp = 1, biomass = 1 },
+            new RoleSpec { type = AntRoleType.Soldier, name = "Солдат", scale = 1f, size = new Vector3(8.71f, 4.2f, 10.63f), center = 2.1f,
+                hitRadius = 1.3f, hitHalf = 3.6f, collision = 3.7f, walk = 3f, run = 7.1f, turn = 48f, deathRest = 0.07f,
+                cube = new Color(0.55f, 0.1f, 0.1f), health = 90f, dmgUnits = 10f, dmgStructures = 5f, bite = 1.2f, reach = 1.5f, xp = 3, biomass = 2 },
+            new RoleSpec { type = AntRoleType.Queen, name = "Королева", scale = 0.48f, size = new Vector3(16.03f, 6.79f, 22.76f), center = 3.4f,
+                hitRadius = 2.6f, hitHalf = 8.5f, collision = 8f, walk = 3.2f, run = 6.7f, turn = 36f, deathRest = 0.73f,
+                cube = new Color(0.6f, 0.2f, 0.7f), health = 1500f, dmgUnits = 2f, dmgStructures = 0f, bite = 2f, reach = 1f, xp = 60, biomass = 40 },
+        };
+        var roles = new AntRole[specs.Length];
+        for (int i = 0; i < specs.Length; i++)
+        {
+            var sp = specs[i];
+            string path = $"{Folder}/Role_{RoleNames[i]}.asset";
+            var role = AssetDatabase.LoadAssetAtPath<AntRole>(path);
+            if (role == null)
+            {
+                role = ScriptableObject.CreateInstance<AntRole>();
+                role.scale = sp.scale;
+                role.health = sp.health;
+                role.damageToUnits = sp.dmgUnits;
+                role.damageToStructures = sp.dmgStructures;
+                role.biteInterval = sp.bite;
+                role.attackReach = sp.reach;
+                role.xp = sp.xp;
+                role.biomass = sp.biomass;
+                role.cubeColor = sp.cube;
+                AssetDatabase.CreateAsset(role, path);
+            }
+            // Model data always follows the models.
+            role.type = sp.type;
+            role.displayName = sp.name;
+            role.prefab = AntPrefab(i);
+            role.modelSize = sp.size;
+            role.bodyCenterHeight = sp.center;
+            role.hitRadius = sp.hitRadius;
+            role.hitHalfLength = sp.hitHalf;
+            role.collisionRadius = sp.collision;
+            role.nativeWalkSpeed = sp.walk;
+            role.nativeRunSpeed = sp.run;
+            role.nativeTurnSpeed = sp.turn;
+            role.deathRestHeight = sp.deathRest;
+            EditorUtility.SetDirty(role);
+            roles[i] = role;
+        }
+        return roles;
+    }
+
     public static GameObject AntPrefab(int role) => AssetDatabase.LoadAssetAtPath<GameObject>($"{Folder}/Ant_{RoleNames[role]}.prefab");
     public static GameObject AnthillPrefab(int level) => AssetDatabase.LoadAssetAtPath<GameObject>($"{Folder}/Anthill_L{level}.prefab");
 

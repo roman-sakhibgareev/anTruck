@@ -1,0 +1,38 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 646e785f61b49534695e2bf07177061d, type: 3}
+  m_Name: Role_Queen
+  m_EditorClassIdentifier: Assembly-CSharp::AntRole
+  type: 2
+  displayName: "\u041A\u043E\u0440\u043E\u043B\u0435\u0432\u0430"
+  prefab: {fileID: 7536155599415388430, guid: 6b95b5a13b10d5745b59ec4954ea108b, type: 3}
+  scale: 0.48
+  modelSize: {x: 16.03, y: 6.79, z: 22.76}
+  bodyCenterHeight: 3.4
+  hitRadius: 2.6
+  hitHalfLength: 8.5
+  collisionRadius: 8
+  cubeColor: {r: 0.6, g: 0.2, b: 0.7, a: 1}
+  nativeWalkSpeed: 3.2
+  nativeRunSpeed: 6.7
+  nativeTurnSpeed: 36
+  deathRestHeight: 0.73
+  walkSpeed: 0
+  runSpeed: 0
+  turnSpeed: 0
+  health: 1500
+  damageToUnits: 2
+  damageToStructures: 0
+  biteInterval: 2
+  attackReach: 1
+  xp: 60
+  biomass: 40

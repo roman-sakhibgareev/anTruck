@@ -17,6 +17,8 @@ public class DebugOptions : MonoBehaviour
     public bool invulnerable;
     [Tooltip("Draw spread cones, elevation limit, aim line and mount point of every weapon.")]
     public bool showWeaponDebug;
+    [Tooltip("Ants are drawn as plain cubes instead of animated models (performance comparison).")]
+    public bool antsAsCubes;
 
     public GameManager game;
 
@@ -37,6 +39,7 @@ public class DebugOptions : MonoBehaviour
     public static bool TurretIgnoresAnthills => instance != null && instance.turretIgnoresAnthills;
     public static bool Invulnerable => instance != null && instance.invulnerable;
     public static bool ShowWeaponDebug => instance != null && instance.showWeaponDebug;
+    public static bool AntsAsCubes => instance != null && instance.antsAsCubes;
 
     void Awake()
     {
@@ -210,6 +213,18 @@ public class DebugOptions : MonoBehaviour
     {
         var game = GameManager.Instance;
         if (game != null && SaveSystem.Exists) game.ReloadFromSave();
+    }
+
+    // Loose ants (no group) around the truck: they wander slowly, for looking at animation.
+    public void SpawnLooseAnts(AntRoleType role, int count, float distance = 25f)
+    {
+        var ants = AntManager.Instance;
+        if (ants == null || truckBody == null) return;
+        for (int i = 0; i < count; i++)
+        {
+            float a = i * Mathf.PI * 2f / Mathf.Max(1, count);
+            ants.DebugSpawn(role, truckBody.position + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * distance);
+        }
     }
 
     public void FillAnthills()

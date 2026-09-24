@@ -42,7 +42,7 @@ public class AnthillSystem : MonoBehaviour
     public IReadOnlyList<Anthill> Anthills => anthills;
     public IReadOnlyList<Squad> Squads => squads;
     public IReadOnlyList<Pack> Packs => packs;
-    public bool Active => settings != null && settings.spawnMode == SpawnMode.Anthills;
+    public bool Active => settings != null;
     public int AnthillsDestroyed { get; private set; }
     public int AnthillsBuilt { get; private set; }
     public int ExpansionsCancelled { get; private set; }
@@ -693,7 +693,9 @@ public class AnthillSystem : MonoBehaviour
             while (g.Materialized < g.desired && spawns > 0 && ants.AliveCount < settings.maxMaterializedAnts)
             {
                 Vector3 offset = SpawnOffset(g);
-                ants.SpawnForGroup(g.position + offset, g, offset);
+                // Mixed groups until the roles get their own numbers: about a third soldiers.
+                var role = g.MaterializedOf(AntRoleType.Soldier) < Mathf.RoundToInt(g.desired * 0.3f) ? AntRoleType.Soldier : AntRoleType.Worker;
+                ants.SpawnForGroup(g.position + offset, g, offset, role);
                 spawns--;
             }
         }

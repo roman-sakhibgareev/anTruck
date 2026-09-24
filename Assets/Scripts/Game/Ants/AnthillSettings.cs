@@ -1,14 +1,6 @@
 using System;
 using UnityEngine;
 
-public enum SpawnMode
-{
-    [Tooltip("Old prototype spawner: ants appear on a ring around the truck.")]
-    AroundPlayer,
-    [Tooltip("Ants live in anthills, breed and expand over the map.")]
-    Anthills,
-}
-
 [CreateAssetMenu(menuName = "Truck Prototype/Anthill Settings", fileName = "AnthillSettings")]
 public class AnthillSettings : ScriptableObject
 {
@@ -24,8 +16,7 @@ public class AnthillSettings : ScriptableObject
         public Color color;
     }
 
-    [Header("Mode")]
-    public SpawnMode spawnMode = SpawnMode.Anthills;
+    [Header("World")]
     [Tooltip("Use 'seed' for every new game instead of a random one (to reproduce a layout).")]
     public bool useFixedSeed;
     [Tooltip("Seed for the initial anthill layout when useFixedSeed is on.")]

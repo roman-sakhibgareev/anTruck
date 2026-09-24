@@ -66,6 +66,7 @@ public class DebugOverlay : MonoBehaviour
         AddToggle(() => options.freezeTruck, v => options.freezeTruck = v, "Заморозить грузовик");
         AddToggle(() => options.invulnerable, v => options.invulnerable = v, "Бессмертие");
         AddToggle(() => options.showWeaponDebug, v => options.showWeaponDebug = v, "Показать наводку");
+        AddToggle(() => options.antsAsCubes, v => options.antsAsCubes = v, "Муравьи кубами");
         AddButton(() => "Оружие: пулемёт 12,7", () => options.GiveWeapon("weapon_hmg127"));
         AddButton(() => "Оружие: SPAS-12", () => options.GiveWeapon("weapon_spas12"));
         AddButton(() => "Оружие: пушка 20 мм", () => options.GiveWeapon("weapon_cannon20"));
@@ -135,8 +136,8 @@ public class DebugOverlay : MonoBehaviour
     {
         sb.Clear();
         sb.Append("<b>ОТЛАДКА (F1)</b>   F2 — скорость времени\n");
-        sb.Append($"FPS: {fps:0}   режим: {settings.spawnMode}\n");
-        sb.Append($"Муравьёв на сцене: {ants.AliveCount} / {settings.maxMaterializedAnts}   (одичавших {ants.FeralCount})\n");
+        sb.Append($"FPS: {fps:0}\n");
+        sb.Append($"Муравьёв на сцене: {ants.AliveCount} / {settings.maxMaterializedAnts}   (одичавших {ants.FeralCount}, трупов {ants.CorpseCount})\n");
 
         if (anthills != null && anthills.Active)
         {

@@ -213,7 +213,7 @@ public class GameManager : MonoBehaviour
             localTruck.Health.Revive();
             Save();
         }
-        ants.BeginLegacySpawn(Seed);
+        ants.SetSeed(Seed);
         biomass.SetSeed(Seed);
         upgrades.SetSeed(Seed);
         PlaceTruckAtBase(localTruck);
@@ -426,9 +426,9 @@ public class GameManager : MonoBehaviour
         if (killer != null && killer.Experience != null && killer.PlayerId != 0)
         {
             killer.State.kills++;
-            killer.Experience.Add(ants.xpPerAnt);
+            killer.Experience.Add(ant.role.xp);
         }
-        biomass.Drop(ant.position, economy.biomassPerAnt);
+        biomass.Drop(ant.position, ant.role.biomass);
     }
 
     void OnStructureDestroyed(AntGroup structure, int xp, int killerId)

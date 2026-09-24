@@ -29,6 +29,16 @@ public abstract class AntGroup : IDamageable
 
     public abstract GroupKind Kind { get; }
     public int Materialized => ants.Count;
+
+    public int MaterializedOf(AntRoleType role)
+    {
+        int n = 0;
+        for (int i = 0; i < ants.Count; i++) if (ants[i].Role == role) n++;
+        return n;
+    }
+
+    // A materialized ant of this group was killed.
+    public virtual void OnKilled(AntRoleType role) => population--;
     public virtual bool IsTraveling => false;    // ants walk in formation around the moving anchor
     public virtual bool IsStructure => false;    // can be shot by the turret
     public virtual Vector3 AimPoint => position + Vector3.up * 1.5f;

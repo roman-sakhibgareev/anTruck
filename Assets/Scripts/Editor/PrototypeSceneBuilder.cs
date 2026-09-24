@@ -51,7 +51,6 @@ public static class PrototypeSceneBuilder
         var armorMat = Mat("Armor", new Color(0.32f, 0.36f, 0.3f));
         var antMat = Mat("Ant", new Color(0.45f, 0.18f, 0.55f));
         var antHitMat = Mat("AntHit", Color.white);
-        var antEyeMat = Mat("AntEye", new Color(1f, 0.85f, 0.1f), new Color(1f, 0.7f, 0f));
         var projectileMat = Mat("Projectile", new Color(1f, 0.85f, 0.3f), new Color(1f, 0.6f, 0.1f) * 1.5f);
         var flashMat = Mat("MuzzleFlash", new Color(1f, 0.85f, 0.45f), null, "Universal Render Pipeline/Unlit");
         var burstMat = Mat("ShellBurst", new Color(1f, 0.55f, 0.15f), null, "Universal Render Pipeline/Unlit");
@@ -127,9 +126,10 @@ public static class PrototypeSceneBuilder
 
         ants.settings = anthillSettings;
         ants.terrain = terrain;
-        ants.antMaterial = antMat;
-        ants.antHitMaterial = antHitMat;
-        ants.antEyeMaterial = antEyeMat;
+        AntAssetBuilder.Build();
+        ants.roles = AntAssetBuilder.BuildRoles();
+        ants.cubeMaterial = antMat;
+        ants.cubeHitMaterial = antHitMat;
 
         anthills.settings = anthillSettings;
         anthills.ants = ants;
