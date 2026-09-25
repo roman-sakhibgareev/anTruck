@@ -23,7 +23,25 @@ public class AntWorldSave
     public int anthillsDestroyed;
     public int expansionsCancelled;
     public float simTimer;
+    public bool graceSkipped;
+    public int raidsLaunched;
     public List<AnthillSave> anthills = new List<AnthillSave>();
+    public List<RaidSave> raids = new List<RaidSave>();
+}
+
+[Serializable]
+public class RaidSave
+{
+    public int id;
+    public Vector3 position;
+    public Vector3 waypoint;
+    public int state;
+    public int workers;
+    public int soldiers;
+    public int sourceId;
+    public bool enraged;
+    public bool insideBase;
+    public int siegeTarget = -1;
 }
 
 [Serializable]

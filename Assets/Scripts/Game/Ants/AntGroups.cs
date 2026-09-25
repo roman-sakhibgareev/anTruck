@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum GroupKind { Anthill }
+public enum GroupKind { Anthill, Raid }
+
+public enum RaidState { Roam, Chase, Siege }
 
 public enum AnthillState { Intact, Damaged, Ruins }
 
@@ -113,4 +115,23 @@ public class Anthill : AntGroup
         heading = Vector3.forward;
         return false;
     }
+}
+
+// Raid: raiders sent out by an anthill (or what is left of one whose queen died). Roams the
+// map with a drift towards the player's base, attacks trucks it meets, storms the base when
+// close enough (after the grace period), merges with other raids it meets.
+public class Raid : AntGroup
+{
+    public RaidState state;
+    public Vector3 waypoint;
+    public int sourceId;               // anthill it came from (0 = none)
+    public bool enraged;               // leftovers of a destroyed anthill: attack everything
+    public bool insideBase;            // storming: got through the walls
+    public int siegeTarget = -1;       // storming: wall segment / tower being attacked (-1 = none)
+
+    public override GroupKind Kind => GroupKind.Raid;
+    public override bool IsTraveling => true;
+    public override float TravelSpeed => system != null ? system.settings.raidSpeed : 3f;
+    public override bool Enraged => enraged;
+    public bool Storming => state == RaidState.Siege;
 }

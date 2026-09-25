@@ -24,6 +24,9 @@ public class AnthillSettings : ScriptableObject
         public float queenHealth;
         [Tooltip("The queen sits on top of the dome (else next to it — she is bigger than the small hill).")]
         public bool queenOnTop;
+        [Tooltip("A raid leaves when this many raiders have gathered (soldiers / workers).")]
+        public int raidSoldiers;
+        public int raidWorkers;
         [Tooltip("Colour on the maps.")]
         public Color color;
     }
@@ -62,9 +65,9 @@ public class AnthillSettings : ScriptableObject
     [Header("Anthills")]
     public AnthillLevel[] levels =
     {
-        new AnthillLevel { diameter = 7.5f, height = 3f, productionInterval = 6f, guardLimit = 6, workerShare = 0.3f, raiderCap = 30, queenHealth = 1500f, queenOnTop = false, color = new Color(0.8f, 0.55f, 0.3f) },
-        new AnthillLevel { diameter = 15f, height = 5.6f, productionInterval = 4.5f, guardLimit = 10, workerShare = 0.3f, raiderCap = 45, queenHealth = 2500f, queenOnTop = true, color = new Color(0.85f, 0.35f, 0.2f) },
-        new AnthillLevel { diameter = 22.5f, height = 8.2f, productionInterval = 3.5f, guardLimit = 14, workerShare = 0.3f, raiderCap = 60, queenHealth = 4000f, queenOnTop = true, color = new Color(0.75f, 0.12f, 0.1f) },
+        new AnthillLevel { diameter = 7.5f, height = 3f, productionInterval = 20f, guardLimit = 6, workerShare = 0.3f, raiderCap = 30, queenHealth = 1500f, queenOnTop = false, raidSoldiers = 10, raidWorkers = 4, color = new Color(0.8f, 0.55f, 0.3f) },
+        new AnthillLevel { diameter = 15f, height = 5.6f, productionInterval = 14f, guardLimit = 10, workerShare = 0.3f, raiderCap = 45, queenHealth = 2500f, queenOnTop = true, raidSoldiers = 14, raidWorkers = 6, color = new Color(0.85f, 0.35f, 0.2f) },
+        new AnthillLevel { diameter = 22.5f, height = 8.2f, productionInterval = 10f, guardLimit = 14, workerShare = 0.3f, raiderCap = 60, queenHealth = 4000f, queenOnTop = true, raidSoldiers = 18, raidWorkers = 8, color = new Color(0.75f, 0.12f, 0.1f) },
     };
     [Tooltip("Game seconds between anthill level-ups.")]
     public float levelUpInterval = 180f;
@@ -73,6 +76,29 @@ public class AnthillSettings : ScriptableObject
     [Tooltip("Seconds the ruins of a destroyed anthill stay on the map.")]
     public float ruinsLifetime = 90f;
     public int maxAnthills = 40;
+
+    [Header("Raids")]
+    [Tooltip("Walking speed of raids, m/s.")]
+    public float raidSpeed = 3f;
+    [Tooltip("Speed of a raid's anchor while it chases a truck (not materialized), m/s.")]
+    public float raidChaseSpeed = 6f;
+    [Tooltip("Length of one roaming leg, m.")]
+    public Vector2 raidStep = new Vector2(40f, 90f);
+    [Tooltip("0 = roam at random, 1 = walk straight to the base.")]
+    [Range(0f, 1f)] public float raidBaseBias = 0.45f;
+    [Tooltip("A raid gives up a truck that got this far from it.")]
+    public float raidLeashRadius = 140f;
+    [Tooltip("Roaming raids closer than this merge.")]
+    public float raidMergeRadius = 35f;
+    [Tooltip("A raid this close to the base storms it (if big enough and after the grace period).")]
+    public float siegeRadius = 250f;
+    public int siegeMinSize = 10;
+    [Tooltip("During the grace period raids keep at least this far from the base.")]
+    public float graceKeepOut = 320f;
+
+    [Header("Grace period")]
+    [Tooltip("Game seconds at the start of a new game without base assaults (expeditions are allowed).")]
+    public float gracePeriod = 600f;
 
     [Header("Player base")]
     public Vector3 baseCenter = Vector3.zero;

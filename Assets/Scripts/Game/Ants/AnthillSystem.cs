@@ -13,7 +13,14 @@ using UnityEngine;
 // and soldiers by the level's workerShare). Hills grow a level every levelUpInterval — a
 // bigger model, faster production, more guards, a tougher queen. Queen below
 // damagedThreshold → Damaged model; queen killed → Ruins: production stops, the remaining ants
-// attack everything, the ruins disappear after ruinsLifetime.
+// attack everything (they become an enraged raid), the ruins disappear after ruinsLifetime.
+//
+// Raids: once an anthill has gathered its level's raid (raidSoldiers + raidWorkers beyond the
+// guard) they leave as a group. A raid roams the map in legs of raidStep with a drift towards
+// the player's base (raidBaseBias), attacks a truck it meets at a run and gives it up when the
+// truck gets raidLeashRadius away. Close enough to the base (siegeRadius) and big enough
+// (siegeMinSize) it storms the base — never during the grace period at the start of a game,
+// when raids keep graceKeepOut away. Roaming raids that meet merge.
 // Groups have stable entity ids; randomness comes from a System.Random seeded with the world seed.
 public class AnthillSystem : MonoBehaviour
 {
@@ -22,9 +29,11 @@ public class AnthillSystem : MonoBehaviour
     public AnthillSettings settings;
     public AntManager ants;
     public Terrain terrain;
+    public BaseController baseController;
 
     readonly List<AntGroup> groups = new List<AntGroup>();
     readonly List<Anthill> anthills = new List<Anthill>();
+    readonly List<Raid> raids = new List<Raid>();
     readonly List<AntGroup> candidates = new List<AntGroup>();
 
     Vector2 mapMin, mapMax;
@@ -37,6 +46,13 @@ public class AnthillSystem : MonoBehaviour
 
     public IReadOnlyList<AntGroup> Groups => groups;
     public IReadOnlyList<Anthill> Anthills => anthills;
+    public IReadOnlyList<Raid> Raids => raids;
+    // Debug switch: the grace period is over right away.
+    public bool GraceSkipped { get; set; }
+    public float GraceLeft => GraceSkipped ? 0f : Mathf.Max(0f, settings.gracePeriod - GameTime);
+    public bool GraceActive => GraceLeft > 0f;
+    static float GameTime => GameManager.Instance != null ? GameManager.Instance.GameTime : 0f;
+    public int RaidsLaunched { get; private set; }
     public bool Active => settings != null;
     public int AnthillsDestroyed { get; private set; }
     public int AnthillsBuilt { get; private set; }
@@ -71,6 +87,7 @@ public class AnthillSystem : MonoBehaviour
         if (dt <= 0f) return;
 
         UpdateAggro();
+        MoveGroups(dt);
 
         simTimer += dt;
         while (simTimer >= settings.simTickInterval)
@@ -97,7 +114,8 @@ public class AnthillSystem : MonoBehaviour
     void Clear()
     {
         for (int i = groups.Count - 1; i >= 0; i--) RemoveGroup(groups[i]);
-        AnthillsBuilt = AnthillsDestroyed = ExpansionsCancelled = 0;
+        AnthillsBuilt = AnthillsDestroyed = ExpansionsCancelled = RaidsLaunched = 0;
+        GraceSkipped = false;
         simTimer = 0f;
     }
 
@@ -159,7 +177,8 @@ public class AnthillSystem : MonoBehaviour
         {
             AntGroup g = groups[i];
             float aggro = g.Enraged ? settings.materializeRadius : settings.aggroRadius;
-            float leash = g.Enraged ? settings.materializeRadius + settings.dematerializeHysteresis : settings.leashRadius;
+            float leash = g.Enraged ? settings.materializeRadius + settings.dematerializeHysteresis
+                : g.Kind == GroupKind.Raid ? settings.raidLeashRadius : settings.leashRadius;
             if (g.aggro)
             {
                 var target = TruckEntity.Find(g.targetTruckId);
@@ -181,6 +200,7 @@ public class AnthillSystem : MonoBehaviour
 
     void SimTick(float t)
     {
+        UpdateRaids();
         for (int i = anthills.Count - 1; i >= 0; i--)
         {
             Anthill h = anthills[i];
@@ -196,6 +216,7 @@ public class AnthillSystem : MonoBehaviour
                 continue;
             }
             Produce(h, t);
+            TryLaunchRaid(h);
             if (h.level < settings.MaxLevel)
             {
                 h.levelTimer += t;
@@ -204,6 +225,186 @@ public class AnthillSystem : MonoBehaviour
                     h.levelTimer = 0f;
                     SetAnthillLevel(h, h.level + 1);
                 }
+            }
+        }
+    }
+
+    // ---------- Raids ----------
+
+    void TryLaunchRaid(Anthill h)
+    {
+        var level = settings.GetLevel(h.level);
+        if (h.Soldiers - h.guardSoldiers < level.raidSoldiers || h.Workers < level.raidWorkers) return;
+        var r = CreateRaid(h.position + RandomOffset(h.radius + 10f), level.raidSoldiers, level.raidWorkers, h.id);
+        h.counts[(int)AntRoleType.Soldier] -= level.raidSoldiers;
+        h.counts[(int)AntRoleType.Worker] -= level.raidWorkers;
+        MoveExcess(h, r);
+        RaidsLaunched++;
+    }
+
+    Raid CreateRaid(Vector3 pos, int soldiers, int workers, int sourceId, int id = 0)
+    {
+        pos.y = ants.GroundHeight(pos);
+        var r = new Raid { position = pos, sourceId = sourceId, radius = 0f };
+        r.counts[(int)AntRoleType.Soldier] = soldiers;
+        r.counts[(int)AntRoleType.Worker] = workers;
+        raids.Add(r);
+        AddGroup(r, id);
+        r.waypoint = NextWaypoint(pos);
+        return r;
+    }
+
+    public Vector3 BaseCenter => baseController != null ? baseController.transform.position : settings.baseCenter;
+
+    // Next roaming leg: random direction pulled towards the base by raidBaseBias; during the
+    // grace period the raid stays graceKeepOut away from the base.
+    Vector3 NextWaypoint(Vector3 from)
+    {
+        Vector3 toBase = BaseCenter - from;
+        toBase.y = 0f;
+        float a = Range(0f, Mathf.PI * 2f);
+        Vector3 random = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+        Vector3 dir = (random * (1f - settings.raidBaseBias) + toBase.normalized * settings.raidBaseBias).normalized;
+        Vector3 wp = from + dir * Range(settings.raidStep.x, settings.raidStep.y);
+        if (GraceActive)
+        {
+            Vector3 fromBase = wp - BaseCenter;
+            fromBase.y = 0f;
+            if (fromBase.magnitude < settings.graceKeepOut)
+                wp = BaseCenter + (fromBase.sqrMagnitude > 1f ? fromBase.normalized : -dir) * settings.graceKeepOut;
+        }
+        wp.x = Mathf.Clamp(wp.x, mapMin.x, mapMax.x);
+        wp.z = Mathf.Clamp(wp.z, mapMin.y, mapMax.y);
+        wp.y = ants.GroundHeight(wp);
+        return wp;
+    }
+
+    // Where a storming raid gathers: outside the walls on its side of the base.
+    public Vector3 SiegePoint(Raid r)
+    {
+        Vector3 fromBase = r.position - BaseCenter;
+        fromBase.y = 0f;
+        if (fromBase.sqrMagnitude < 1f) fromBase = Vector3.forward;
+        float half = baseController != null ? Mathf.Max(baseController.innerHalfSize.x, baseController.innerHalfSize.y) : 20f;
+        Vector3 p = BaseCenter + fromBase.normalized * (half + 16f);
+        p.y = ants.GroundHeight(p);
+        return p;
+    }
+
+    void MoveGroups(float dt)
+    {
+        for (int i = raids.Count - 1; i >= 0; i--) MoveRaid(raids[i], dt);
+    }
+
+    void MoveRaid(Raid r, float dt)
+    {
+        if (r.aggro && r.state == RaidState.Roam) r.state = RaidState.Chase;
+        else if (!r.aggro && r.state == RaidState.Chase)
+        {
+            r.state = RaidState.Roam;
+            r.waypoint = NextWaypoint(r.position);
+        }
+
+        switch (r.state)
+        {
+            case RaidState.Chase:
+                // Materialized: the anchor follows the fighting ants (no jump when they vanish).
+                if (r.Materialized > 0) FollowAnts(r, dt);
+                else
+                {
+                    var truck = TruckEntity.Find(r.targetTruckId);
+                    if (truck != null) MoveTowards(r, truck.transform.position, settings.raidChaseSpeed * dt);
+                }
+                break;
+            case RaidState.Roam:
+                if (MoveTowards(r, r.waypoint, r.TravelSpeed * dt)) r.waypoint = NextWaypoint(r.position);
+                break;
+            case RaidState.Siege:
+                if (r.aggro && r.Materialized > 0) FollowAnts(r, dt);
+                else MoveTowards(r, SiegePoint(r), r.TravelSpeed * dt);
+                break;
+        }
+    }
+
+    // Anchor drifts to the centroid of the group's materialized ants.
+    void FollowAnts(AntGroup g, float dt)
+    {
+        Vector3 c = Vector3.zero;
+        for (int i = 0; i < g.ants.Count; i++) c += g.ants[i].position;
+        c /= g.ants.Count;
+        MoveTowards(g, c, settings.raidChaseSpeed * 1.5f * dt);
+    }
+
+    // Returns true when the target is reached.
+    bool MoveTowards(AntGroup g, Vector3 target, float step)
+    {
+        Vector3 to = target - g.position;
+        to.y = 0f;
+        float dist = to.magnitude;
+        bool arrived = dist <= step;
+        g.position = arrived ? new Vector3(target.x, g.position.y, target.z) : g.position + to / Mathf.Max(dist, 1e-4f) * step;
+        g.position.y = ants.GroundHeight(g.position);
+        return arrived;
+    }
+
+    void UpdateRaids()
+    {
+        for (int i = raids.Count - 1; i >= 0; i--)
+        {
+            Raid r = raids[i];
+            if (r.Population <= 0 && r.Materialized == 0)
+            {
+                RemoveGroup(r);
+                continue;
+            }
+            // Storm the base: near enough, big enough, grace period over.
+            if (r.state != RaidState.Siege && !GraceActive && r.Population >= settings.siegeMinSize
+                && FlatDistance(r.position, BaseCenter) < settings.siegeRadius)
+                r.state = RaidState.Siege;
+        }
+        // Raids that meet join up (the smaller one into the bigger one): roaming with roaming,
+        // storming with storming.
+        for (int i = raids.Count - 1; i >= 0; i--)
+        {
+            if (i >= raids.Count) continue;
+            Raid a = raids[i];
+            if (a.state == RaidState.Chase) continue;
+            for (int j = i - 1; j >= 0; j--)
+            {
+                Raid b = raids[j];
+                if (b.state != a.state || FlatDistance(a.position, b.position) > settings.raidMergeRadius) continue;
+                Raid big = a.Population >= b.Population ? a : b, small = big == a ? b : a;
+                MergeRaid(small, big);
+                break;
+            }
+        }
+    }
+
+    void MergeRaid(Raid from, Raid into)
+    {
+        for (int r = 0; r < AntRole.RegularCount; r++)
+        {
+            into.counts[r] += from.counts[r];
+            from.counts[r] = 0;
+        }
+        into.enraged |= from.enraged;
+        for (int i = from.ants.Count - 1; i >= 0; i--) ants.AssignGroup(from.ants[i], into, RandomOffset(settings.formationRadius));
+        RemoveGroup(from);
+    }
+
+    // After lowering 'from's counts: its materialized ants over the new numbers go to 'to'.
+    void MoveExcess(AntGroup from, AntGroup to)
+    {
+        for (int r = 0; r < AntRole.RegularCount; r++)
+        {
+            var role = (AntRoleType)r;
+            int excess = from.MaterializedOf(role) - from.counts[r];
+            for (int i = from.ants.Count - 1; i >= 0 && excess > 0; i--)
+            {
+                if (from.ants[i].Role != role) continue;
+                Vector3 offset = to.IsTraveling ? RandomOffset(settings.formationRadius) : from.ants[i].position - to.position;
+                ants.AssignGroup(from.ants[i], to, offset);
+                excess--;
             }
         }
     }
@@ -311,12 +512,21 @@ public class AnthillSystem : MonoBehaviour
             UpdateAnthillState(h);
             AnthillsDestroyed++;
             StructureViews.Burst(h.position, h.radius, h.view.RuinsMaterial(), 25);
-            // The rest attack: aggro on whoever did it.
-            var killer = TruckEntity.Find(sourceId);
-            if (killer != null)
+            // The rest leave the ruins as an enraged raid, on whoever did it.
+            if (h.Population > 0)
             {
-                h.aggro = true;
-                h.targetTruckId = killer.Id;
+                var r = CreateRaid(h.position, h.Soldiers, h.Workers, h.id);
+                r.enraged = true;
+                h.counts[0] = h.counts[1] = 0;
+                h.guardSoldiers = 0;
+                MoveExcess(h, r);
+                var killer = TruckEntity.Find(sourceId);
+                if (killer != null && !killer.IgnoredByAnts)
+                {
+                    r.aggro = true;
+                    r.targetTruckId = killer.Id;
+                    r.state = RaidState.Chase;
+                }
             }
         }
         QueenKilled?.Invoke(g, sourceId);
@@ -339,6 +549,17 @@ public class AnthillSystem : MonoBehaviour
             expansionsCancelled = ExpansionsCancelled,
             simTimer = simTimer,
         };
+        save.graceSkipped = GraceSkipped;
+        save.raidsLaunched = RaidsLaunched;
+        foreach (var r in raids)
+        {
+            save.raids.Add(new RaidSave
+            {
+                id = r.id, position = r.position, waypoint = r.waypoint, state = (int)r.state,
+                workers = r.Workers, soldiers = r.Soldiers, sourceId = r.sourceId, enraged = r.enraged,
+                insideBase = r.insideBase, siegeTarget = r.siegeTarget,
+            });
+        }
         foreach (var h in anthills)
         {
             save.anthills.Add(new AnthillSave
@@ -382,6 +603,18 @@ public class AnthillSystem : MonoBehaviour
             UpdateAnthillState(h);
         }
 
+        foreach (var rs in save.raids)
+        {
+            var r = CreateRaid(rs.position, rs.soldiers, rs.workers, rs.sourceId, rs.id);
+            r.waypoint = rs.waypoint;
+            // A chase can't be restored (the truck starts at the base): back to roaming.
+            r.state = (RaidState)rs.state == RaidState.Chase ? RaidState.Roam : (RaidState)rs.state;
+            r.enraged = rs.enraged;
+            r.insideBase = rs.insideBase;
+            r.siegeTarget = rs.siegeTarget;
+        }
+        GraceSkipped = save.graceSkipped;
+        RaidsLaunched = save.raidsLaunched;
         AnthillsBuilt = save.anthillsBuilt;
         AnthillsDestroyed = save.anthillsDestroyed;
         ExpansionsCancelled = save.expansionsCancelled;
@@ -396,6 +629,29 @@ public class AnthillSystem : MonoBehaviour
         var h = CreateAnthill(pos, Mathf.Clamp(level, 1, settings.MaxLevel));
         if (full) FillAnthill(h);
         return h;
+    }
+
+    public Raid DebugSpawnRaid(Vector3 pos, int soldiers, int workers)
+    {
+        var r = CreateRaid(pos, soldiers, workers, 0);
+        RaidsLaunched++;
+        return r;
+    }
+
+    // Debug "assault now": every raid (or a new one next to the base) storms the base.
+    public void DebugSiegeNow(int soldiers, int workers)
+    {
+        GraceSkipped = true;
+        if (raids.Count == 0)
+        {
+            Vector3 dir = Quaternion.Euler(0f, Range(0f, 360f), 0f) * Vector3.forward;
+            DebugSpawnRaid(BaseCenter + dir * (settings.siegeRadius * 0.6f), soldiers, workers);
+        }
+        foreach (var r in raids)
+        {
+            r.state = RaidState.Siege;
+            r.aggro = false;
+        }
     }
 
     public void DebugFillAnthills()
@@ -580,6 +836,10 @@ public class AnthillSystem : MonoBehaviour
             anthills.Remove(h);
             if (h.view != null) Destroy(h.view.gameObject);
         }
+        else if (g is Raid r)
+        {
+            raids.Remove(r);
+        }
     }
 
     static float FlatDistance(Vector3 a, Vector3 b)
@@ -604,6 +864,8 @@ public class AnthillSystem : MonoBehaviour
             UnityEditor.Handles.DrawWireDisc(truck.transform.position, up, settings.materializeRadius, 2f);
             UnityEditor.Handles.DrawWireDisc(truck.transform.position, up, settings.materializeRadius + settings.dematerializeHysteresis);
         }
+        UnityEditor.Handles.color = new Color(1f, 0.5f, 0.1f);
+        foreach (var r in raids) UnityEditor.Handles.DrawLine(r.position, r.state == RaidState.Siege ? SiegePoint(r) : r.waypoint);
         foreach (var h in anthills)
         {
             UnityEditor.Handles.color = Color.green;

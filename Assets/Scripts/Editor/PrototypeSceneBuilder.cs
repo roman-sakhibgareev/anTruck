@@ -136,6 +136,7 @@ public static class PrototypeSceneBuilder
         anthills.settings = anthillSettings;
         anthills.ants = ants;
         anthills.terrain = terrain;
+        anthills.baseController = baseController;
 
         baseController.economy = economy;
 

@@ -48,6 +48,11 @@ public static class AntAssetBuilder
         {
             var l = settings.levels[i];
             if (l.productionInterval <= 0f) l = defaults[i];
+            if (l.raidSoldiers <= 0)
+            {
+                l.raidSoldiers = defaults[i].raidSoldiers;
+                l.raidWorkers = defaults[i].raidWorkers;
+            }
             l.prefab = AnthillPrefab(i + 1);
             l.diameter = diameters[i];
             l.height = heights[i];

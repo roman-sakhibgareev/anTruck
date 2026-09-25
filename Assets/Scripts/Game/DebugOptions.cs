@@ -224,6 +224,25 @@ public class DebugOptions : MonoBehaviour
         }
     }
 
+    // Raid of 'soldiers' + 'workers' 'distance' m in front of the truck.
+    public void SpawnRaidAhead(int soldiers = 10, int workers = 4, float distance = 70f)
+    {
+        var anthills = AnthillSystem.Instance;
+        if (anthills == null || truckBody == null) return;
+        Vector3 fwd = Vector3.ProjectOnPlane(truckBody.transform.forward, Vector3.up).normalized;
+        anthills.DebugSpawnRaid(truckBody.position + fwd * distance, soldiers, workers);
+    }
+
+    public void SiegeNow()
+    {
+        if (AnthillSystem.Instance != null) AnthillSystem.Instance.DebugSiegeNow(14, 6);
+    }
+
+    public void SkipGrace()
+    {
+        if (AnthillSystem.Instance != null) AnthillSystem.Instance.GraceSkipped = true;
+    }
+
     public void FillAnthills()
     {
         if (AnthillSystem.Instance != null) AnthillSystem.Instance.DebugFillAnthills();
@@ -245,6 +264,9 @@ public class DebugOptions : MonoBehaviour
         if (ants != null) s += $" onScene={ants.AliveCount} feral={ants.FeralCount}";
         if (anthills != null && anthills.Active)
         {
+            int storming = 0;
+            foreach (var r in anthills.Raids) if (r.Storming) storming++;
+            s += $" raids={anthills.Raids.Count} storming={storming} grace={anthills.GraceLeft:0}";
             s += $" anthills={anthills.Anthills.Count} pop={anthills.TotalPopulation} built={anthills.AnthillsBuilt} destroyed={anthills.AnthillsDestroyed} cancelled={anthills.ExpansionsCancelled}";
         }
         return s;

@@ -29,37 +29,53 @@ MonoBehaviour:
   - prefab: {fileID: 3688458334777989502, guid: b88a6e0585430e648ba681d7f1b95cfb, type: 3}
     diameter: 7.5
     height: 3
-    productionInterval: 6
+    productionInterval: 20
     guardLimit: 6
     workerShare: 0.3
     raiderCap: 30
     queenHealth: 1500
     queenOnTop: 0
+    raidSoldiers: 10
+    raidWorkers: 4
     color: {r: 0.55, g: 0.3, b: 0.65, a: 1}
   - prefab: {fileID: 2940922678144947473, guid: 211e4260cb8171840973f47c12e3357b, type: 3}
     diameter: 15
     height: 5.6
-    productionInterval: 4
+    productionInterval: 14
     guardLimit: 10
     workerShare: 0.3
     raiderCap: 45
     queenHealth: 2500
     queenOnTop: 1
+    raidSoldiers: 14
+    raidWorkers: 6
     color: {r: 0.6, g: 0.15, b: 0.35, a: 1}
   - prefab: {fileID: 4679490172575280019, guid: f4436d25335d0394194f5aededb1cfbc, type: 3}
     diameter: 22.5
     height: 8.2
-    productionInterval: 3
+    productionInterval: 10
     guardLimit: 14
     workerShare: 0.3
     raiderCap: 60
     queenHealth: 4000
     queenOnTop: 1
+    raidSoldiers: 18
+    raidWorkers: 8
     color: {r: 0.3, g: 0.05, b: 0.12, a: 1}
   levelUpInterval: 180
   damagedThreshold: 0.5
   ruinsLifetime: 90
   maxAnthills: 40
+  raidSpeed: 3
+  raidChaseSpeed: 6
+  raidStep: {x: 40, y: 90}
+  raidBaseBias: 0.45
+  raidLeashRadius: 140
+  raidMergeRadius: 35
+  siegeRadius: 250
+  siegeMinSize: 10
+  graceKeepOut: 320
+  gracePeriod: 600
   baseCenter: {x: 0, y: 0, z: 0}
   baseExclusionRadius: 300
   initialAnthills: 6
