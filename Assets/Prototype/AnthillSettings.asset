@@ -65,7 +65,7 @@ MonoBehaviour:
   levelUpInterval: 180
   damagedThreshold: 0.5
   ruinsLifetime: 90
-  maxAnthills: 40
+  maxAnthills: 24
   raidSpeed: 3
   raidChaseSpeed: 6
   raidStep: {x: 40, y: 90}
@@ -76,7 +76,7 @@ MonoBehaviour:
   siegeMinSize: 10
   graceKeepOut: 320
   expeditionMinLevel: 2
-  expeditionCooldown: 150
+  expeditionCooldown: 300
   escortSoldiers: 6
   escortWorkers: 6
   expeditionAdvance: {x: 90, y: 170}

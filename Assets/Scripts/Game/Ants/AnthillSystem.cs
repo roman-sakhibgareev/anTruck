@@ -250,7 +250,8 @@ public class AnthillSystem : MonoBehaviour
     // ---------- Expeditions ----------
 
     // Level 2+ anthills raise a young queen every expeditionCooldown; she leaves once the escort
-    // has gathered. Returns true while the anthill is saving ants for the escort (no raid then).
+    // has gathered (raids keep going meanwhile). Returns false (raids may launch) except on the
+    // tick she leaves.
     bool TryExpedition(Anthill h, float t)
     {
         if (h.level < settings.expeditionMinLevel) return false;
@@ -261,7 +262,7 @@ public class AnthillSystem : MonoBehaviour
             h.expeditionTimer = settings.expeditionCooldown;
             return false;
         }
-        if (h.Soldiers - h.guardSoldiers < settings.escortSoldiers || h.Workers < settings.escortWorkers) return true;
+        if (h.Soldiers - h.guardSoldiers < settings.escortSoldiers || h.Workers < settings.escortWorkers) return false;
         h.expeditionTimer = settings.expeditionCooldown;
         if (!FindExpeditionSpot(h.position, out Vector3 spot)) return false;
 
@@ -270,7 +271,7 @@ public class AnthillSystem : MonoBehaviour
         h.counts[(int)AntRoleType.Soldier] -= settings.escortSoldiers;
         h.counts[(int)AntRoleType.Worker] -= settings.escortWorkers;
         MoveExcess(h, e);
-        return false;
+        return true;
     }
 
     Expedition CreateExpedition(Vector3 pos, Vector3 target, int parentId, int soldiers, int workers, float queenHealth, int id = 0)

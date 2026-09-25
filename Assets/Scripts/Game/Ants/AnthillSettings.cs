@@ -75,7 +75,7 @@ public class AnthillSettings : ScriptableObject
     public float damagedThreshold = 0.5f;
     [Tooltip("Seconds the ruins of a destroyed anthill stay on the map.")]
     public float ruinsLifetime = 90f;
-    public int maxAnthills = 40;
+    public int maxAnthills = 24;
 
     [Header("Raids")]
     [Tooltip("Walking speed of raids, m/s.")]
@@ -100,7 +100,7 @@ public class AnthillSettings : ScriptableObject
     [Tooltip("Anthills of this level or higher raise young queens.")]
     public int expeditionMinLevel = 2;
     [Tooltip("Game seconds between young queens of one anthill.")]
-    public float expeditionCooldown = 150f;
+    public float expeditionCooldown = 300f;
     public int escortSoldiers = 6;
     public int escortWorkers = 6;
     [Tooltip("The new anthill is this much closer to the base than its parent, m.")]
