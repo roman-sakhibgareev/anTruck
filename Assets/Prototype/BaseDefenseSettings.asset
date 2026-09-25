@@ -116,4 +116,6 @@ MonoBehaviour:
     - stat: 8
       kind: 2
       value: 0.6
+  repairCostPerHp: 0.02
+  rebuildCostFactor: 2.5
   breachMargin: 0.5

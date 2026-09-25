@@ -31,6 +31,12 @@ public class GameUI : MonoBehaviour
     RectTransform hqFill;
     Text hqText, defeatText, alertText;
     float lastAttackSeen = -999f;
+    // Health bars over queens near the local truck.
+    readonly List<RectTransform> queenBars = new List<RectTransform>();
+    readonly List<RectTransform> queenFills = new List<RectTransform>();
+    readonly List<Text> queenTexts = new List<Text>();
+    RectTransform hudRect;
+    public float queenBarDistance = 90f;
     float alertTimer;
     readonly List<Text> choiceTexts = new List<Text>();
     readonly List<GameObject> choiceButtons = new List<GameObject>();
@@ -91,6 +97,7 @@ public class GameUI : MonoBehaviour
         else hintText.text = "";
 
         UpdateBase(defense);
+        UpdateQueenBars();
 
         toastTimer -= Time.unscaledDeltaTime;
         toastText.color = new Color(1f, 1f, 1f, Mathf.Clamp01(toastTimer));
@@ -153,6 +160,45 @@ public class GameUI : MonoBehaviour
     }
 
     public void HideDeath() => deathPanel.SetActive(false);
+
+    void UpdateQueenBars()
+    {
+        int used = 0;
+        var cam = Camera.main;
+        var antManager = AntManager.Instance;
+        if (cam != null && antManager != null)
+        {
+            Vector3 truck = Truck.transform.position;
+            foreach (var a in antManager.Alive)
+            {
+                if (a.Role != AntRoleType.Queen || Vector3.Distance(a.position, truck) > queenBarDistance) continue;
+                Vector3 screen = cam.WorldToScreenPoint(a.position + Vector3.up * (a.role.Height + a.yOffset + 1.5f));
+                if (screen.z <= 0f) continue;
+                if (used == queenBars.Count) AddQueenBar();
+                var bar = queenBars[used];
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(hudRect, screen, null, out Vector2 local);
+                bar.anchoredPosition = local;
+                queenFills[used].anchorMax = new Vector2(Mathf.Clamp01(a.health / Mathf.Max(1f, a.maxHealth)), 1f);
+                queenTexts[used].text = $"Королева  {Mathf.CeilToInt(a.health)} / {Mathf.CeilToInt(a.maxHealth)}";
+                if (!bar.gameObject.activeSelf) bar.gameObject.SetActive(true);
+                used++;
+            }
+        }
+        for (int i = used; i < queenBars.Count; i++)
+            if (queenBars[i].gameObject.activeSelf) queenBars[i].gameObject.SetActive(false);
+    }
+
+    void AddQueenBar()
+    {
+        var fill = UIFactory.Bar("QueenBar", hud.transform, new Color(0.8f, 0.3f, 0.95f), out var label, out _);
+        var bar = (RectTransform)fill.parent.parent;
+        bar.anchorMin = bar.anchorMax = new Vector2(0.5f, 0.5f);
+        bar.sizeDelta = new Vector2(240f, 24f);
+        label.fontSize = 16;
+        queenBars.Add(bar);
+        queenFills.Add(fill);
+        queenTexts.Add(label);
+    }
 
     // HQ health bar and the "base under attack" alert with direction and distance.
     void UpdateBase(BaseDefense defense)
@@ -221,6 +267,7 @@ public class GameUI : MonoBehaviour
         hud = new GameObject("Hud", typeof(RectTransform));
         hud.transform.SetParent(root, false);
         UIFactory.Stretch((RectTransform)hud.transform);
+        hudRect = (RectTransform)hud.transform;
         var h = hud.transform;
 
         damageFlash = UIFactory.Image("DamageFlash", h, new Color(0.8f, 0f, 0f, 0f));
@@ -252,7 +299,7 @@ public class GameUI : MonoBehaviour
         UIFactory.Place(toastText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-400f, 210f), new Vector2(400f, 260f));
 
         var help = UIFactory.Text("Help", h, 20, TextAnchor.LowerLeft);
-        help.text = "WASD — езда    Space — тормоз    F — на колёса    Мышь — камера (Alt — курсор)    Колесо — зум    Esc — пауза    F1 — отладка    F2 — скорость";
+        help.text = "WASD — езда    Space — тормоз    F — на колёса    Мышь — камера (Alt — курсор)    Колесо — зум    M — карта    Esc — пауза    F1 — отладка    F2 — скорость";
         UIFactory.Place(help.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(20f, 16f), new Vector2(-20f, 60f));
 
         BuildLevelUpPanel(h);

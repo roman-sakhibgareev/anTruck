@@ -56,6 +56,7 @@ public class GarageUI : MonoBehaviour
     {
         Build();
         window.SetActive(false);
+        ShowTab(true);
     }
 
     // Opening / closing with E arrives as the truck's Interact action (GameManager).
@@ -286,7 +287,6 @@ public class GarageUI : MonoBehaviour
             }
             y -= rowHeight;
         }
-        ShowTab(true);
     }
 
     void BuildBaseTab(Transform tab)

@@ -20,6 +20,8 @@ public class DebugOptions : MonoBehaviour
     public bool antsAsCubes;
     [Tooltip("Base towers don't shoot.")]
     public bool towersHoldFire;
+    [Tooltip("Arrows and labels: where every ant group is going and what it is doing.")]
+    public bool showIntents;
 
     public GameManager game;
 
@@ -41,6 +43,7 @@ public class DebugOptions : MonoBehaviour
     public static bool ShowWeaponDebug => instance != null && instance.showWeaponDebug;
     public static bool AntsAsCubes => instance != null && instance.antsAsCubes;
     public static bool TowersHoldFire => instance != null && instance.towersHoldFire;
+    public static bool ShowIntents => instance != null && instance.showIntents;
 
     void Awake()
     {

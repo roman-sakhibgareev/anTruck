@@ -1,39 +1,48 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
-// Corner minimap centred on the truck: base (with the anthill-free zone), anthills coloured by
-// level, expansion squads, construction sites and roaming packs. When the base is off the
-// map an arrow on the edge points to it. Markers are pooled UI images.
+// Maps of the ant world. The corner minimap is centred on the truck; the big map (fullMap,
+// toggled with M) shows the whole terrain. Markers: the base (red and pulsing while it is
+// attacked), anthills by level (grey = ruins), young queens on expedition (purple ring and
+// dot) and their construction sites (yellow ring), raids (orange, size by numbers; storming
+// ones red and pulsing), other trucks. On the minimap an arrow on the edge points to the base
+// when it is off the map (red while the base is attacked). Markers are pooled UI images.
 public class MinimapUI : MonoBehaviour
 {
     public GameManager game;
     public Terrain terrain;
     public AnthillSystem anthills;
     public AnthillSettings settings;
+    [Tooltip("Big map of the whole terrain (M) instead of the corner minimap.")]
+    public bool fullMap;
     public float size = 280f;
-    [Tooltip("World metres shown across the minimap.")]
+    [Tooltip("World metres shown across the minimap (the big map shows the whole terrain).")]
     public float viewSize = 700f;
 
-    static readonly Color SquadColor = Color.white;
     static readonly Color SiteColor = new Color(1f, 0.85f, 0.2f);
-    static readonly Color PackColor = new Color(1f, 0.5f, 0.15f);
     static readonly Color QueenColor = new Color(0.85f, 0.35f, 1f);
     static readonly Color RaidColor = new Color(1f, 0.55f, 0.1f);
     static readonly Color SiegeColor = new Color(1f, 0.1f, 0.1f);
+    static readonly Color RuinsColor = new Color(0.45f, 0.45f, 0.45f);
+    static readonly Color BaseColor = new Color(0.85f, 0.85f, 0.85f);
     static readonly Color PlayerColor = new Color(0.3f, 0.9f, 1f);
     static readonly Color OtherTruckColor = new Color(0.95f, 0.95f, 0.95f);
 
-    // Centred on the local player's truck.
     Transform player => game.LocalTruck.transform;
 
     GameObject frame;
     RectTransform map;
     RectTransform playerMarker;
     RectTransform baseArrow;
+    Image baseArrowImage;
+    Text legend;
     readonly List<Image> markers = new List<Image>();
     int usedMarkers;
-    Sprite dot, ring, triangle;
+    Sprite dot, ring, triangle, square;
+    bool open;
+    float scale;                       // pixels per metre
 
     void Awake()
     {
@@ -43,33 +52,58 @@ public class MinimapUI : MonoBehaviour
         Build();
     }
 
+    Vector3 Center
+    {
+        get
+        {
+            if (!fullMap) return player.position;
+            return terrain.transform.position + terrain.terrainData.size * 0.5f;
+        }
+    }
+
+    float View => fullMap ? terrain.terrainData.size.x : viewSize;
+
     void LateUpdate()
     {
-        var game = GameManager.Instance;
-        bool visible = game == null || game.IsStarted;
+        var gm = GameManager.Instance;
+        bool started = gm == null || gm.IsStarted;
+        if (fullMap)
+        {
+            var kb = Keyboard.current;
+            if (kb != null && kb.mKey.wasPressedThisFrame && started) open = !open;
+            if (!started || (gm != null && gm.IsDefeated)) open = false;
+        }
+        bool visible = started && (!fullMap || open);
         if (frame.activeSelf != visible) frame.SetActive(visible);
         if (!visible) return;
         usedMarkers = 0;
+        scale = size / View;
+        float pulse = 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 7f);
 
-        if (settings != null)
-        {
-            float exclusion = settings.baseExclusionRadius * 2f * size / viewSize;
-            Marker(settings.baseCenter, exclusion, new Color(1f, 0.3f, 0.3f, 0.5f), ring);
-            Marker(settings.baseCenter, 6f, new Color(0.8f, 0.8f, 0.8f), null);
-        }
+        var defense = BaseDefense.Instance;
+        bool baseAttacked = defense != null && gm != null && (gm.GameTime - defense.LastAttackTime < 10f || defense.Invaded);
+        Vector3 basePos = defense != null ? defense.Center : settings != null ? settings.baseCenter : Vector3.zero;
+        float baseSize = Mathf.Max(8f, (defense != null ? defense.OuterHalf * 2f : 60f) * scale);
+        Marker(basePos, baseSize, baseAttacked ? new Color(1f, 0.15f, 0.1f, pulse) : BaseColor, square);
 
         if (anthills != null && anthills.Active)
         {
+            float k = fullMap ? 1.3f : 1f;
             foreach (var h in anthills.Anthills)
-                Marker(h.position, 6f + 2.5f * h.level, h.IsRuins ? new Color(0.45f, 0.45f, 0.45f) : settings.GetLevel(h.level).color * 1.3f, dot);
+                Marker(h.position, (6f + 2.5f * h.level) * k, h.IsRuins ? RuinsColor : settings.GetLevel(h.level).color * 1.3f, dot);
             foreach (var e in anthills.Expeditions)
             {
-                // Young queen: purple ring with a dot; a construction site: yellow ring.
-                Marker(e.Building ? e.target : e.position, 13f, e.Building ? new Color(1f, 0.85f, 0.2f) : QueenColor, ring);
-                Marker(e.position, 6f, QueenColor, dot);
+                if (e.Building) Marker(e.target, 13f * k, SiteColor, ring);
+                else Marker(e.target, 7f * k, new Color(QueenColor.r, QueenColor.g, QueenColor.b, 0.5f), ring);
+                Marker(e.position, 14f * k, QueenColor, ring);
+                Marker(e.position, 6f * k, QueenColor, dot);
             }
             foreach (var r in anthills.Raids)
-                Marker(r.position, 5f + Mathf.Sqrt(r.Population) * 1.2f, r.Storming ? SiegeColor : RaidColor, dot);
+            {
+                float px = (5f + Mathf.Sqrt(r.Population) * 1.2f) * k;
+                if (r.Storming) Marker(r.position, px * 1.6f, new Color(1f, 0.1f, 0.1f, 0.35f * pulse), dot);
+                Marker(r.position, px, r.Storming ? SiegeColor : RaidColor, dot);
+            }
         }
 
         foreach (var truck in TruckEntity.All)
@@ -81,21 +115,23 @@ public class MinimapUI : MonoBehaviour
         playerMarker.anchoredPosition = ToMap(player.position);
         playerMarker.localEulerAngles = new Vector3(0f, 0f, -player.eulerAngles.y);
         playerMarker.SetAsLastSibling();
-        UpdateBaseArrow();
+        if (!fullMap) UpdateBaseArrow(basePos, baseAttacked);
+        else baseArrow.gameObject.SetActive(false);
     }
 
-    void UpdateBaseArrow()
+    void UpdateBaseArrow(Vector3 basePos, bool attacked)
     {
-        Vector3 basePos = settings != null ? settings.baseCenter : Vector3.zero;
         Vector2 offset = ToMap(basePos) - new Vector2(size, size) * 0.5f;
         float half = size * 0.5f - 12f;
         bool outside = Mathf.Abs(offset.x) > half || Mathf.Abs(offset.y) > half;
         baseArrow.gameObject.SetActive(outside);
         if (!outside) return;
         // Clamp the direction onto the square edge.
-        float scale = half / Mathf.Max(Mathf.Abs(offset.x), Mathf.Abs(offset.y));
-        baseArrow.anchoredPosition = new Vector2(size, size) * 0.5f + offset * scale;
+        float k = half / Mathf.Max(Mathf.Abs(offset.x), Mathf.Abs(offset.y));
+        baseArrow.anchoredPosition = new Vector2(size, size) * 0.5f + offset * k;
         baseArrow.localEulerAngles = new Vector3(0f, 0f, Mathf.Atan2(offset.y, offset.x) * Mathf.Rad2Deg - 90f);
+        baseArrow.sizeDelta = Vector2.one * (attacked ? 24f : 18f);
+        baseArrowImage.color = attacked ? new Color(1f, 0.2f, 0.15f) : new Color(0.95f, 0.95f, 0.95f);
         baseArrow.SetAsLastSibling();
     }
 
@@ -122,54 +158,86 @@ public class MinimapUI : MonoBehaviour
 
     Vector2 ToMap(Vector3 world)
     {
-        Vector3 center = player.position;
-        return new Vector2(
-            (world.x - center.x) / viewSize * size + size * 0.5f,
-            (world.z - center.z) / viewSize * size + size * 0.5f);
+        Vector3 c = Center;
+        return new Vector2((world.x - c.x) * scale + size * 0.5f, (world.z - c.z) * scale + size * 0.5f);
     }
 
     void Build()
     {
-        var canvasGo = new GameObject("MinimapCanvas", typeof(Canvas), typeof(CanvasScaler));
+        var canvasGo = new GameObject(fullMap ? "BigMapCanvas" : "MinimapCanvas", typeof(Canvas), typeof(CanvasScaler));
         canvasGo.transform.SetParent(transform, false);
         var canvas = canvasGo.GetComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 1;
+        canvas.sortingOrder = fullMap ? 4 : 1;
         var scaler = canvasGo.GetComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
 
-        var frameImage = NewImage("Minimap", canvasGo.transform, new Color(0f, 0f, 0f, 0.75f));
+        var frameImage = NewImage(fullMap ? "BigMap" : "Minimap", canvasGo.transform, new Color(0f, 0f, 0f, 0.8f));
         frame = frameImage.gameObject;
         var frameRt = frameImage.rectTransform;
-        frameRt.anchorMin = frameRt.anchorMax = new Vector2(1f, 0f);
-        frameRt.pivot = new Vector2(1f, 0f);
+        if (fullMap)
+        {
+            frameRt.anchorMin = frameRt.anchorMax = frameRt.pivot = new Vector2(0.5f, 0.5f);
+            frameRt.anchoredPosition = Vector2.zero;
+        }
+        else
+        {
+            frameRt.anchorMin = frameRt.anchorMax = new Vector2(1f, 0f);
+            frameRt.pivot = new Vector2(1f, 0f);
+            frameRt.anchoredPosition = new Vector2(-16f, 70f);
+        }
         frameRt.sizeDelta = new Vector2(size + 8f, size + 8f);
-        frameRt.anchoredPosition = new Vector2(-16f, 70f);
 
         var mapImage = NewImage("Map", frameImage.transform, new Color(0.35f, 0.38f, 0.25f, 0.9f));
         map = mapImage.rectTransform;
         map.anchorMin = map.anchorMax = map.pivot = new Vector2(0.5f, 0.5f);
         map.sizeDelta = new Vector2(size, size);
-        var mask = mapImage.gameObject.AddComponent<RectMask2D>();
-        mask.enabled = true;
+        mapImage.gameObject.AddComponent<RectMask2D>();
+
+        square = SquareSprite();
 
         // Truck: a dot with a short bar pointing where it faces.
         var marker = NewImage("Player", map, PlayerColor);
         marker.sprite = dot;
         playerMarker = marker.rectTransform;
         playerMarker.anchorMin = playerMarker.anchorMax = Vector2.zero;
-        playerMarker.sizeDelta = new Vector2(9f, 9f);
+        playerMarker.sizeDelta = new Vector2(9f, 9f) * (fullMap ? 1.4f : 1f);
         var nose = NewImage("Heading", playerMarker, PlayerColor);
         nose.rectTransform.sizeDelta = new Vector2(2.5f, 9f);
         nose.rectTransform.anchoredPosition = new Vector2(0f, 7f);
 
-        var arrow = NewImage("BaseArrow", map, new Color(0.95f, 0.95f, 0.95f));
-        arrow.sprite = triangle;
-        baseArrow = arrow.rectTransform;
+        baseArrowImage = NewImage("BaseArrow", map, new Color(0.95f, 0.95f, 0.95f));
+        baseArrowImage.sprite = triangle;
+        baseArrow = baseArrowImage.rectTransform;
         baseArrow.anchorMin = baseArrow.anchorMax = Vector2.zero;
         baseArrow.sizeDelta = new Vector2(18f, 18f);
+
+        if (fullMap)
+        {
+            legend = UIFactory.Text("Legend", frameImage.transform, 20, TextAnchor.UpperLeft);
+            legend.text = "<b>Карта</b> (M)\n<color=#d98c4d>●</color> муравейник  <color=#737373>●</color> руины\n" +
+                          "<color=#d959ff>◎</color> молодая королева  <color=#ffd933>○</color> стройка\n" +
+                          "<color=#ff8c1a>●</color> рейд  <color=#ff1a1a>●</color> штурм базы\n<color=#d9d9d9>■</color> база";
+            UIFactory.Place(legend.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(12f, -170f), new Vector2(330f, 0f));
+        }
+    }
+
+    static Sprite SquareSprite()
+    {
+        const int res = 16;
+        var tex = new Texture2D(res, res, TextureFormat.RGBA32, false);
+        var pixels = new Color[res * res];
+        for (int i = 0; i < pixels.Length; i++)
+        {
+            int x = i % res, y = i / res;
+            bool edge = x < 2 || y < 2 || x >= res - 2 || y >= res - 2;
+            pixels[i] = new Color(1f, 1f, 1f, edge ? 1f : 0.35f);
+        }
+        tex.SetPixels(pixels);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, res, res), new Vector2(0.5f, 0.5f));
     }
 
     static Sprite TriangleSprite()

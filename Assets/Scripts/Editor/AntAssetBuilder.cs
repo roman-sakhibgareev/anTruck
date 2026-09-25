@@ -54,6 +54,7 @@ public static class AntAssetBuilder
                 l.raidWorkers = defaults[i].raidWorkers;
             }
             l.prefab = AnthillPrefab(i + 1);
+            l.color = defaults[i].color;
             l.diameter = diameters[i];
             l.height = heights[i];
             settings.levels[i] = l;

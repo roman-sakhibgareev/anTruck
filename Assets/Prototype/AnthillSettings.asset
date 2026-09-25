@@ -37,7 +37,7 @@ MonoBehaviour:
     queenOnTop: 0
     raidSoldiers: 10
     raidWorkers: 4
-    color: {r: 0.55, g: 0.3, b: 0.65, a: 1}
+    color: {r: 0.8, g: 0.55, b: 0.3, a: 1}
   - prefab: {fileID: 2940922678144947473, guid: 211e4260cb8171840973f47c12e3357b, type: 3}
     diameter: 15
     height: 5.6
@@ -49,7 +49,7 @@ MonoBehaviour:
     queenOnTop: 1
     raidSoldiers: 14
     raidWorkers: 6
-    color: {r: 0.6, g: 0.15, b: 0.35, a: 1}
+    color: {r: 0.85, g: 0.35, b: 0.2, a: 1}
   - prefab: {fileID: 4679490172575280019, guid: f4436d25335d0394194f5aededb1cfbc, type: 3}
     diameter: 22.5
     height: 8.2
@@ -61,7 +61,7 @@ MonoBehaviour:
     queenOnTop: 1
     raidSoldiers: 18
     raidWorkers: 8
-    color: {r: 0.3, g: 0.05, b: 0.12, a: 1}
+    color: {r: 0.75, g: 0.12, b: 0.1, a: 1}
   levelUpInterval: 180
   damagedThreshold: 0.5
   ruinsLifetime: 90

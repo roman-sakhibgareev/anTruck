@@ -107,6 +107,8 @@ public static class PrototypeSceneBuilder
         var anthills = systems.AddComponent<AnthillSystem>();
         var biomass = systems.AddComponent<BiomassSystem>();
         var minimap = systems.AddComponent<MinimapUI>();
+        var bigMap = systems.AddComponent<MinimapUI>();
+        var intents = systems.AddComponent<GroupIntentsView>();
         var menu = systems.AddComponent<MenuUI>();
         var garage = systems.AddComponent<GarageUI>();
         var overlay = systems.AddComponent<DebugOverlay>();
@@ -200,6 +202,15 @@ public static class PrototypeSceneBuilder
 
         upgrades.game = game;
         upgrades.ui = ui;
+
+        bigMap.game = game;
+        bigMap.terrain = terrain;
+        bigMap.anthills = anthills;
+        bigMap.settings = anthillSettings;
+        bigMap.fullMap = true;
+        bigMap.size = 900f;
+        intents.anthills = anthills;
+        intents.lineMaterial = weaponDebug.lineMaterial;
 
         minimap.game = game;
         minimap.terrain = terrain;
