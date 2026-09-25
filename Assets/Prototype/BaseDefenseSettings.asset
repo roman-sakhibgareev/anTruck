@@ -24,4 +24,96 @@ MonoBehaviour:
   gatePassableOpen: 0.7
   hqSize: {x: 10, y: 7, z: 10}
   hqHealth: 8000
+  towerWeapon: {fileID: 11400000, guid: ae59cf4d36753a0408c2e42224fcdc0f, type: 2}
+  towerHealth: 2500
+  towerHeight: 7
+  towerSize: 4
+  wallThreatDistance: 12
+  abstractHitChance: 0.6
+  towerLevels:
+  - price: 0
+    modifiers:
+    - stat: 3
+      kind: 2
+      value: 0.5
+    - stat: 4
+      kind: 2
+      value: 0.5
+    - stat: 5
+      kind: 0
+      value: 0
+    - stat: 7
+      kind: 1
+      value: 0
+    - stat: 8
+      kind: 2
+      value: 1
+  - price: 150
+    modifiers:
+    - stat: 3
+      kind: 2
+      value: 0.75
+    - stat: 4
+      kind: 2
+      value: 0.65
+    - stat: 5
+      kind: 0
+      value: 5
+    - stat: 7
+      kind: 1
+      value: 0.15
+    - stat: 8
+      kind: 2
+      value: 0.9
+  - price: 300
+    modifiers:
+    - stat: 3
+      kind: 2
+      value: 1
+    - stat: 4
+      kind: 2
+      value: 0.8
+    - stat: 5
+      kind: 0
+      value: 10
+    - stat: 7
+      kind: 1
+      value: 0.3
+    - stat: 8
+      kind: 2
+      value: 0.8
+  - price: 500
+    modifiers:
+    - stat: 3
+      kind: 2
+      value: 1.4
+    - stat: 4
+      kind: 2
+      value: 1
+    - stat: 5
+      kind: 0
+      value: 15
+    - stat: 7
+      kind: 1
+      value: 0.45
+    - stat: 8
+      kind: 2
+      value: 0.7
+  - price: 800
+    modifiers:
+    - stat: 3
+      kind: 2
+      value: 2
+    - stat: 4
+      kind: 2
+      value: 1.25
+    - stat: 5
+      kind: 0
+      value: 20
+    - stat: 7
+      kind: 1
+      value: 0.6
+    - stat: 8
+      kind: 2
+      value: 0.6
   breachMargin: 0.5

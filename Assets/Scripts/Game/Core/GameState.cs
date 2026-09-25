@@ -36,6 +36,7 @@ public class BaseState
     public int storage;
     // BaseDefense structures (walls, gate, towers, HQ) in build order.
     public float[] structureHealth;
+    public int towerLevel = 1;
 }
 
 // Counters for the end-of-game screen.

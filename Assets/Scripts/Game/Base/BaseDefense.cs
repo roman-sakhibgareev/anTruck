@@ -90,6 +90,7 @@ public class BaseDefense : MonoBehaviour
     static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
     public Transform GateRoot { get; private set; }
+    public BaseTowers Towers { get; private set; }
     public Bounds GateClosedBounds { get; private set; }
     public BaseStructure Headquarters { get; private set; }
     public IReadOnlyList<BaseStructure> Structures => structures;
@@ -116,6 +117,8 @@ public class BaseDefense : MonoBehaviour
         Instance = this;
         block = new MaterialPropertyBlock();
         Build();
+        Towers = GetComponent<BaseTowers>();
+        if (Towers != null) Towers.Build(this);
     }
 
     // ---------- Building ----------
@@ -248,17 +251,20 @@ public class BaseDefense : MonoBehaviour
         }
         AbstractAntsInside = 0;
         LastAttackTime = -999f;
+        if (Towers != null) Towers.SetLevel(1);
     }
 
     public void Capture(BaseState state)
     {
         state.structureHealth = new float[structures.Count];
         for (int i = 0; i < structures.Count; i++) state.structureHealth[i] = structures[i].health;
+        state.towerLevel = Towers != null ? Towers.Level : 1;
     }
 
     public void Restore(BaseState state)
     {
         ResetAll();
+        if (Towers != null) Towers.SetLevel(Mathf.Max(1, state.towerLevel));
         if (state.structureHealth == null || state.structureHealth.Length != structures.Count) return;
         for (int i = 0; i < structures.Count; i++) SetHealth(structures[i], state.structureHealth[i]);
     }

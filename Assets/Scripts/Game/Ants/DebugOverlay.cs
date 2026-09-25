@@ -67,6 +67,7 @@ public class DebugOverlay : MonoBehaviour
         AddToggle(() => options.invulnerable, v => options.invulnerable = v, "Бессмертие");
         AddToggle(() => options.showWeaponDebug, v => options.showWeaponDebug = v, "Показать наводку");
         AddToggle(() => options.antsAsCubes, v => options.antsAsCubes = v, "Муравьи кубами");
+        AddToggle(() => options.towersHoldFire, v => options.towersHoldFire = v, "Башни не стреляют");
         AddButton(() => "Оружие: пулемёт 12,7", () => options.GiveWeapon("weapon_hmg127"));
         AddButton(() => "Оружие: SPAS-12", () => options.GiveWeapon("weapon_spas12"));
         AddButton(() => "Оружие: пушка 20 мм", () => options.GiveWeapon("weapon_cannon20"));
@@ -83,6 +84,7 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Пропустить льготный период", options.SkipGrace);
         AddButton(() => "Повредить стены (−40%)", options.DamageWalls);
         AddButton(() => "Починить базу", options.RepairBase);
+        AddButton(() => $"Башни: ур. {(BaseDefense.Instance != null && BaseDefense.Instance.Towers != null ? BaseDefense.Instance.Towers.Level : 0)} → +1", options.TowersLevelUp);
         AddButton(() => "Склад +100 / кузов +10", () => { options.AddStorage(100); options.AddCargo(10); });
         AddButton(() => "Склад −100 / кузов −10", () => { options.AddStorage(-100); options.AddCargo(-10); });
         AddButton(() => "Убить грузовик", options.KillTruck);

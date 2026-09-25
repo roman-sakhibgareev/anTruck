@@ -197,6 +197,7 @@ public class TruckWeapons : MonoBehaviour
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
 
         var controller = model.AddComponent<WeaponController>();
+        controller.truckWeapon = true;
         controller.Stats = new SlotStats(stats, slot.weapon);
         var clearance = slot.clearance;
         controller.MinElevationAt = yawAngle => clearance.MinElevationAt(yawAngle);

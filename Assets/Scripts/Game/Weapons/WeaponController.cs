@@ -36,6 +36,8 @@ public class WeaponController : MonoBehaviour
     public Transform[] muzzles;
     [Tooltip("Entity id of the owner (truck); its projectiles never hurt it.")]
     public int ownerId;
+    [Tooltip("A truck's weapon: obeys the debug switch \"truck weapons don't shoot ants\" (towers don't).")]
+    public bool truckWeapon;
 
     public float retargetInterval = 0.15f;
     [Tooltip("Fires when the barrel is within max(this, spread/2) degrees of the aim point.")]
@@ -138,15 +140,17 @@ public class WeaponController : MonoBehaviour
         pitchPivot.localPosition = pitchRest - pitchPivot.localRotation * Vector3.forward * (recoil * weapon.recoil);
     }
 
+    bool Ignoring => truckWeapon && DebugOptions.TurretIgnoresAnts;
+
     void ValidateTargets(float range)
     {
-        if (antTarget != null && (DebugOptions.TurretIgnoresAnts || !antTarget.alive || antTarget.id != antTargetId || !CanEngage(antTarget.AimPoint, range)))
+        if (antTarget != null && (Ignoring || !antTarget.alive || antTarget.id != antTargetId || !CanEngage(antTarget.AimPoint, range)))
             antTarget = null;
     }
 
     void FindTarget(AntManager ants, float range)
     {
-        if (DebugOptions.TurretIgnoresAnts || ants == null) return;
+        if (Ignoring || ants == null) return;
         Func<AntManager.Ant, bool> reachable = b => CanEngage(b.AimPoint, range);
         var ant = TargetSelector != null ? TargetSelector(PivotPosition, range, reachable) : ants.FindNearest(PivotPosition, range, reachable);
         if (ant == null) return;

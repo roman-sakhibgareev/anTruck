@@ -18,6 +18,8 @@ public class DebugOptions : MonoBehaviour
     public bool showWeaponDebug;
     [Tooltip("Ants are drawn as plain cubes instead of animated models (performance comparison).")]
     public bool antsAsCubes;
+    [Tooltip("Base towers don't shoot.")]
+    public bool towersHoldFire;
 
     public GameManager game;
 
@@ -38,6 +40,7 @@ public class DebugOptions : MonoBehaviour
     public static bool Invulnerable => instance != null && instance.invulnerable;
     public static bool ShowWeaponDebug => instance != null && instance.showWeaponDebug;
     public static bool AntsAsCubes => instance != null && instance.antsAsCubes;
+    public static bool TowersHoldFire => instance != null && instance.towersHoldFire;
 
     void Awake()
     {
@@ -127,6 +130,12 @@ public class DebugOptions : MonoBehaviour
     public void DamageWalls()
     {
         if (BaseDefense.Instance != null) BaseDefense.Instance.DebugDamageWalls(0.4f);
+    }
+
+    public void TowersLevelUp()
+    {
+        var t = BaseDefense.Instance != null ? BaseDefense.Instance.Towers : null;
+        if (t != null) t.SetLevel(t.Level >= t.MaxLevel ? 1 : t.Level + 1);
     }
 
     public void RepairBase()

@@ -65,6 +65,7 @@ public static class PrototypeSceneBuilder
 
         var terrain = BuildTerrain();
         var defenseSettings = LoadOrCreate<BaseDefenseSettings>("BaseDefenseSettings");
+        SetupTowers(defenseSettings);
         var hqMat = Mat("Headquarters", new Color(0.3f, 0.42f, 0.55f));
         var rubbleMat = Mat("Rubble", new Color(0.38f, 0.36f, 0.33f));
         var baseController = BuildBase(padMat, garageMat, defenseSettings, wallMat, gateMat, hqMat, rubbleMat);
@@ -301,6 +302,60 @@ public static class PrototypeSceneBuilder
         return result;
     }
 
+    // Tower weapon: the 12.7 mm machine gun that can aim steeply down from the tower top.
+    // Levels 1..5: level 1 is weak (damage ×0.5, fire rate ×0.5 of the 12.7, radius 30 m).
+    // Values only on creation, so tuning in the inspector survives rebuilds.
+    static void SetupTowers(BaseDefenseSettings settings)
+    {
+        string path = $"{Root}/Weapons/tower_hmg127.asset";
+        var def = AssetDatabase.LoadAssetAtPath<WeaponDefinition>(path);
+        var hmg = AssetDatabase.LoadAssetAtPath<WeaponDefinition>($"{Root}/Weapons/hmg127.asset");
+        if (def == null)
+        {
+            def = Object.Instantiate(hmg);
+            def.range = 30f;
+            def.minElevation = -75f;
+            def.maxElevation = 60f;
+            AssetDatabase.CreateAsset(def, path);
+        }
+        def.id = "tower_hmg127";
+        def.displayName = "Башенный пулемёт 12,7 мм";
+        def.model = hmg.model;
+        EditorUtility.SetDirty(def);
+        settings.towerWeapon = def;
+
+        if (settings.towerLevels == null || settings.towerLevels.Length == 0)
+        {
+            // (damage ×, fire rate ×, radius +m, turn +%, spread ×, price)
+            var table = new[]
+            {
+                (0.5f, 0.5f, 0f, 0f, 1f, 0),
+                (0.75f, 0.65f, 5f, 0.15f, 0.9f, 150),
+                (1f, 0.8f, 10f, 0.3f, 0.8f, 300),
+                (1.4f, 1f, 15f, 0.45f, 0.7f, 500),
+                (2f, 1.25f, 20f, 0.6f, 0.6f, 800),
+            };
+            settings.towerLevels = new BaseDefenseSettings.TowerLevel[table.Length];
+            for (int i = 0; i < table.Length; i++)
+            {
+                var (dmg, rate, range, turn, spread, price) = table[i];
+                settings.towerLevels[i] = new BaseDefenseSettings.TowerLevel
+                {
+                    price = price,
+                    modifiers = new[]
+                    {
+                        new StatModifier(StatType.Damage, ModifierKind.Multiply, dmg),
+                        new StatModifier(StatType.FireRate, ModifierKind.Multiply, rate),
+                        new StatModifier(StatType.Range, ModifierKind.Flat, range),
+                        new StatModifier(StatType.TurnSpeed, ModifierKind.Percent, turn),
+                        new StatModifier(StatType.Spread, ModifierKind.Multiply, spread),
+                    },
+                };
+            }
+        }
+        EditorUtility.SetDirty(settings);
+    }
+
     static SpacerCatalog BuildSpacerCatalog()
     {
         var catalog = LoadOrCreate<SpacerCatalog>("SpacerCatalog");
@@ -516,6 +571,9 @@ public static class PrototypeSceneBuilder
         controller.garageCenter = garageCenter;
         controller.garageSize = garageSize;
 
+        var towers = root.gameObject.AddComponent<BaseTowers>();
+        towers.settings = defenseSettings;
+        towers.columnMaterial = wallMat;
         var defense = root.gameObject.AddComponent<BaseDefense>();
         defense.settings = defenseSettings;
         defense.baseController = controller;
