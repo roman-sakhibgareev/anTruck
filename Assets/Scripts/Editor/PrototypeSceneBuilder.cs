@@ -63,10 +63,6 @@ public static class PrototypeSceneBuilder
         var spacerCatalog = BuildSpacerCatalog();
         var catalog = BuildPartCatalog(BuildWeapons());
 
-        var anthillMats = new Material[anthillSettings.levels.Length];
-        for (int i = 0; i < anthillMats.Length; i++) anthillMats[i] = Mat($"AnthillLevel{i + 1}", anthillSettings.levels[i].color);
-        var siteMat = Mat("ConstructionSite", new Color(0.9f, 0.75f, 0.2f, 0.35f), null, "Universal Render Pipeline/Lit", true);
-        var siteProgressMat = Mat("ConstructionProgress", new Color(0.55f, 0.3f, 0.6f, 0.8f), null, "Universal Render Pipeline/Lit", true);
         var barBgMat = Mat("HealthBarBg", new Color(0.05f, 0.05f, 0.05f), null, "Universal Render Pipeline/Unlit");
         var barFillMat = Mat("HealthBarFill", new Color(0.9f, 0.15f, 0.15f), null, "Universal Render Pipeline/Unlit");
 
@@ -132,6 +128,7 @@ public static class PrototypeSceneBuilder
         ants.settings = anthillSettings;
         ants.terrain = terrain;
         AntAssetBuilder.Build();
+        AntAssetBuilder.SetupAnthillLevels(anthillSettings);
         ants.roles = AntAssetBuilder.BuildRoles();
         ants.cubeMaterial = antMat;
         ants.cubeHitMaterial = antHitMat;
@@ -139,11 +136,6 @@ public static class PrototypeSceneBuilder
         anthills.settings = anthillSettings;
         anthills.ants = ants;
         anthills.terrain = terrain;
-        anthills.anthillMaterials = anthillMats;
-        anthills.siteMaterial = siteMat;
-        anthills.siteProgressMaterial = siteProgressMat;
-        anthills.healthBarBackground = barBgMat;
-        anthills.healthBarFill = barFillMat;
 
         baseController.economy = economy;
 

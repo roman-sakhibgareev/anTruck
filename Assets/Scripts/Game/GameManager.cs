@@ -81,14 +81,14 @@ public class GameManager : MonoBehaviour
     {
         ants.AntKilled += OnAntKilled;
         baseController.Unloaded += OnUnloaded;
-        if (anthills != null) anthills.StructureDestroyed += OnStructureDestroyed;
+        if (anthills != null) anthills.QueenKilled += OnQueenKilled;
     }
 
     void OnDisable()
     {
         ants.AntKilled -= OnAntKilled;
         baseController.Unloaded -= OnUnloaded;
-        if (anthills != null) anthills.StructureDestroyed -= OnStructureDestroyed;
+        if (anthills != null) anthills.QueenKilled -= OnQueenKilled;
     }
 
     void Start()
@@ -431,11 +431,10 @@ public class GameManager : MonoBehaviour
         biomass.Drop(ant.position, ant.role.biomass);
     }
 
-    void OnStructureDestroyed(AntGroup structure, int xp, int killerId)
+    // XP and biomass for the queen come with her death (AntKilled); here only the message.
+    void OnQueenKilled(AntGroup group, int killerId)
     {
-        var killer = TruckEntity.Find(killerId);
-        if (killer != null && killer.Experience != null && killer.PlayerId != 0) killer.Experience.Add(xp);
-        biomass.Drop(structure.position, structure is Anthill ? economy.biomassPerAnthill : economy.biomassPerSite);
+        if (group is Anthill) ui.ShowToast("Королева убита — муравейник разрушен!");
     }
 
     void OnTruckDamaged(TruckEntity truck, float amount)

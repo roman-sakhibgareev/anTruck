@@ -7,12 +7,24 @@ public class AnthillSettings : ScriptableObject
     [Serializable]
     public struct AnthillLevel
     {
-        public int populationCap;
+        [Tooltip("Model (Anthill_L<n> prefab: Intact / Damaged / Ruins, colliders, spawn points).")]
+        public GameObject prefab;
+        [Tooltip("Dome diameter, m (from the model).")]
+        public float diameter;
+        [Tooltip("Dome height, m (from the model).")]
+        public float height;
         [Tooltip("Seconds to produce one ant.")]
         public float productionInterval;
-        public float health;
-        [Tooltip("Dome diameter, m.")]
-        public float diameter;
+        [Tooltip("Guard soldiers: filled first, they stay at home.")]
+        public int guardLimit;
+        [Tooltip("Share of workers among the raiders produced after the guard is full.")]
+        [Range(0f, 1f)] public float workerShare;
+        [Tooltip("Raiders stored at most (production pauses when full).")]
+        public int raiderCap;
+        public float queenHealth;
+        [Tooltip("The queen sits on top of the dome (else next to it — she is bigger than the small hill).")]
+        public bool queenOnTop;
+        [Tooltip("Colour on the maps.")]
         public Color color;
     }
 
@@ -23,7 +35,7 @@ public class AnthillSettings : ScriptableObject
     public int seed = 12345;
 
     [Header("Simulation")]
-    [Tooltip("How often (game seconds) anthill timers, expansion and packs are simulated.")]
+    [Tooltip("How often (game seconds) anthill timers, raids and expeditions are simulated.")]
     public float simTickInterval = 0.5f;
 
     [Header("Materialization")]
@@ -34,69 +46,49 @@ public class AnthillSettings : ScriptableObject
     public int maxMaterializedAnts = 300;
     public int maxSpawnsPerFrame = 20;
     public int maxDespawnsPerFrame = 40;
+    [Tooltip("New ants of a materialized anthill come out of each entrance at most this often, s.")]
+    public float entranceSpawnInterval = 0.35f;
 
     [Header("Ant behaviour")]
-    [Tooltip("Guards wander this far from their anthill.")]
+    [Tooltip("Guards wander this far from the edge of their anthill.")]
     public float guardRadius = 25f;
     [Tooltip("Truck this close to an ant or its anthill makes the whole group attack.")]
     public float aggroRadius = 40f;
-    [Tooltip("Group stops chasing and goes home when the truck is this far from the anthill/squad.")]
+    [Tooltip("Group stops chasing and goes home when the truck is this far from the anthill / group.")]
     public float leashRadius = 80f;
-    [Tooltip("Spread of ants walking together in a squad or pack.")]
-    public float formationRadius = 5f;
+    [Tooltip("Spread of ants walking together in a group.")]
+    public float formationRadius = 8f;
 
     [Header("Anthills")]
     public AnthillLevel[] levels =
     {
-        new AnthillLevel { populationCap = 20, productionInterval = 6f, health = 500f, diameter = 12f, color = new Color(0.55f, 0.3f, 0.65f) },
-        new AnthillLevel { populationCap = 35, productionInterval = 4f, health = 1000f, diameter = 15f, color = new Color(0.6f, 0.15f, 0.35f) },
-        new AnthillLevel { populationCap = 50, productionInterval = 3f, health = 2000f, diameter = 18f, color = new Color(0.3f, 0.05f, 0.12f) },
+        new AnthillLevel { diameter = 7.5f, height = 3f, productionInterval = 6f, guardLimit = 6, workerShare = 0.3f, raiderCap = 30, queenHealth = 1500f, queenOnTop = false, color = new Color(0.8f, 0.55f, 0.3f) },
+        new AnthillLevel { diameter = 15f, height = 5.6f, productionInterval = 4.5f, guardLimit = 10, workerShare = 0.3f, raiderCap = 45, queenHealth = 2500f, queenOnTop = true, color = new Color(0.85f, 0.35f, 0.2f) },
+        new AnthillLevel { diameter = 22.5f, height = 8.2f, productionInterval = 3.5f, guardLimit = 14, workerShare = 0.3f, raiderCap = 60, queenHealth = 4000f, queenOnTop = true, color = new Color(0.75f, 0.12f, 0.1f) },
     };
     [Tooltip("Game seconds between anthill level-ups.")]
     public float levelUpInterval = 180f;
-    public int anthillKillXp = 20;
+    [Tooltip("Queen below this share of health: the hill shows its Damaged model.")]
+    public float damagedThreshold = 0.5f;
+    [Tooltip("Seconds the ruins of a destroyed anthill stay on the map.")]
+    public float ruinsLifetime = 90f;
     public int maxAnthills = 40;
 
     [Header("Player base")]
     public Vector3 baseCenter = Vector3.zero;
-    [Tooltip("No anthill or expansion target ever gets closer than this to the base.")]
+    [Tooltip("Initial anthills are at least this far from the base.")]
     public float baseExclusionRadius = 300f;
 
     [Header("Start of map")]
     public int initialAnthills = 6;
-    public int initialAnthillPopulation = 10;
     [Tooltip("Initial anthills try to be at least this far apart.")]
     public float initialAnthillSpacing = 250f;
-
-    [Header("Expansion")]
-    public int expansionMinPopulation = 15;
-    public float expansionCooldown = 90f;
-    public int squadSize = 8;
-    public float squadSpeed = 3f;
-    public float expansionMinDistance = 80f;
-    public float expansionMaxDistance = 200f;
-    [Tooltip("Min distance from a new anthill to other anthills and other expansion targets.")]
-    public float anthillMinSpacing = 60f;
+    [Tooltip("Min distance between anthills (and expedition targets), on top of their radii.")]
+    public float anthillMinSpacing = 40f;
     [Tooltip("Max terrain slope (degrees) for an anthill spot.")]
     public float maxAnthillSlope = 20f;
-    public int siteSearchAttempts = 15;
-    public float buildTime = 20f;
-    public float siteHealth = 150f;
-    public float siteDiameter = 12f;
-    public int siteKillXp = 5;
-
-    [Header("Roaming packs")]
-    [Tooltip("Anthills of this level or higher occasionally send out packs.")]
-    public int packMinAnthillLevel = 2;
-    public Vector2 packCooldown = new Vector2(60f, 150f);
-    public int packSizeMin = 5;
-    public int packSizeMax = 10;
-    [Tooltip("An anthill keeps at least this many ants when sending a pack.")]
-    public int packAnthillReserve = 10;
-    public float packSpeed = 3.5f;
-    [Tooltip("Packs only travel to anthills closer than this (keeps them away from the base).")]
-    public float packMaxTravel = 400f;
 
     public AnthillLevel GetLevel(int level) => levels[Mathf.Clamp(level, 1, levels.Length) - 1];
     public int MaxLevel => levels.Length;
+    public float MaxDiameter => levels[levels.Length - 1].diameter;
 }

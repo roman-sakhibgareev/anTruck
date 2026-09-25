@@ -1,34 +1,46 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum GroupKind { Anthill, Squad, Pack }
+public enum GroupKind { Anthill }
 
-// Abstract "owner" of ants. population is the true number of ants in the group; the ones
-// currently standing near a truck as GameObjects are listed in 'ants' and are part of
-// that number, not extra. Killing a materialized ant lowers population; despawning one
-// (trucks drove away) does not. Structures (anthills, construction sites) are damageable by id.
-public abstract class AntGroup : IDamageable
+public enum AnthillState { Intact, Damaged, Ruins }
+
+// Abstract "owner" of ants. counts[role] (workers, soldiers) are the true numbers of ants in
+// the group; the ones currently standing near a truck as GameObjects are listed in 'ants'
+// and are part of those numbers, not extra. Killing a materialized ant lowers its count;
+// despawning one (trucks drove away) does not. A group may have a queen: her health lives
+// here and in the materialized queen ant (kept in sync), killing her is the group's end.
+public abstract class AntGroup
 {
     public int id;                     // stable entity id (EntityIds), kept in saves
-    public Vector3 position;           // anchor on the ground: anthill centre / squad or pack position
-    public int population;
+    public Vector3 position;           // anchor on the ground: anthill centre / group position
+    public readonly int[] counts = new int[AntRole.RegularCount];
     public bool aggro;                 // whole group is attacking a truck…
     public int targetTruckId;          // …this one
     public bool removed;
     public AnthillSystem system;
     public readonly List<AntManager.Ant> ants = new List<AntManager.Ant>();
+    public float radius;               // area the group's ants keep out of (anthill dome)
 
-    // Structure part (anthill or construction site) that the turret can shoot.
-    public float health;
-    public float maxHealth;
-    public float radius;               // horizontal radius of the structure / area ants keep out of
+    // Queen
+    public bool hasQueen;
+    public float queenHealth;
+    public float queenMaxHealth;
+    public AntManager.Ant queenAnt;    // materialized queen, or null
 
     // Scratch values of the materializer, refreshed every frame.
     public float playerDistance;
     public int desired;
 
     public abstract GroupKind Kind { get; }
+    public int Workers => counts[(int)AntRoleType.Worker];
+    public int Soldiers => counts[(int)AntRoleType.Soldier];
+    public int Population => counts[0] + counts[1];
     public int Materialized => ants.Count;
+    public virtual bool IsTraveling => false;    // ants walk in formation around the moving anchor
+    public virtual float TravelSpeed => 3f;
+    // Every ant of the group attacks trucks on sight (no queen to guard any more).
+    public virtual bool Enraged => false;
 
     public int MaterializedOf(AntRoleType role)
     {
@@ -38,54 +50,67 @@ public abstract class AntGroup : IDamageable
     }
 
     // A materialized ant of this group was killed.
-    public virtual void OnKilled(AntRoleType role) => population--;
-    public virtual bool IsTraveling => false;    // ants walk in formation around the moving anchor
-    public virtual bool IsStructure => false;    // can be shot by the turret
-    public virtual Vector3 AimPoint => position + Vector3.up * 1.5f;
-    // Structure hit volume is an ellipsoid: 'radius' wide, radius * HeightRatio tall.
-    public virtual float HeightRatio => 0.6f;
+    public virtual void OnKilled(AntRoleType role)
+    {
+        int r = (int)role;
+        if (r < counts.Length && counts[r] > 0) counts[r]--;
+    }
 
-    public int Id => id;
-    public bool IsAlive => !removed && IsStructure;
-    public void TakeDamage(float amount, int sourceId) => system.DamageStructure(this, amount, sourceId);
-    public void Kill(int sourceId) => system.DamageStructure(this, health + 1f, sourceId);
+    // Where a sitting queen stays (anthill); false = she moves with the group.
+    public virtual bool QueenPose(out Vector3 position, out Vector3 heading)
+    {
+        position = default;
+        heading = Vector3.forward;
+        return false;
+    }
+
+    // Spawn spot for a newly materialized ant (anthill entrances); false = around the anchor.
+    public virtual bool SpawnSpot(AntRoleType role, out Vector3 position, out Vector3 heading)
+    {
+        position = default;
+        heading = Vector3.forward;
+        return false;
+    }
 }
 
 public class Anthill : AntGroup
 {
     public int level = 1;
+    public AnthillState state;
+    public int guardSoldiers;          // part of counts[Soldier] that stays home
     public float productionTimer;
     public float levelTimer;
-    public float expansionTimer;
-    public float packTimer;
+    public float workerAccumulator;    // spreads workers among the raiders by workerShare
+    public float ruinsTimer;
+    public float queenYaw;             // where she looks
     public AnthillView view;
 
     public override GroupKind Kind => GroupKind.Anthill;
-    public override bool IsStructure => true;
-    public override Vector3 AimPoint => position + Vector3.up * (radius * 0.3f);
-}
+    public bool IsRuins => state == AnthillState.Ruins;
+    public int Raiders => Population - guardSoldiers;
+    public override bool Enraged => IsRuins;
 
-// Expansion squad: walks to 'target', then builds an anthill there (construction site).
-public class Squad : AntGroup
-{
-    public Anthill parent;
-    public Vector3 target;
-    public bool building;
-    public float buildTimer;
-    public SiteView view;
+    public override void OnKilled(AntRoleType role)
+    {
+        base.OnKilled(role);
+        // Guards defend the hill: a killed soldier is taken off the guard first.
+        if (role == AntRoleType.Soldier && guardSoldiers > 0) guardSoldiers--;
+        guardSoldiers = Mathf.Min(guardSoldiers, Soldiers);
+    }
 
-    public override GroupKind Kind => GroupKind.Squad;
-    public override bool IsTraveling => !building;
-    public override bool IsStructure => building;
-    public override Vector3 AimPoint => position + Vector3.up * 0.3f;
-    public override float HeightRatio => 0.15f;
-}
+    public override bool QueenPose(out Vector3 pos, out Vector3 heading)
+    {
+        heading = Quaternion.Euler(0f, queenYaw, 0f) * Vector3.forward;
+        if (view != null) return view.QueenPose(queenYaw, system.QueenWidth, out pos, out heading);
+        pos = position;
+        return true;
+    }
 
-// Roaming pack: wanders from its anthill to another anthill and joins it.
-public class Pack : AntGroup
-{
-    public Anthill destination;
-
-    public override GroupKind Kind => GroupKind.Pack;
-    public override bool IsTraveling => true;
+    public override bool SpawnSpot(AntRoleType role, out Vector3 pos, out Vector3 heading)
+    {
+        if (view != null && role != AntRoleType.Queen && view.TakeEntrance(system.settings.entranceSpawnInterval, out pos, out heading)) return true;
+        pos = default;
+        heading = Vector3.forward;
+        return false;
+    }
 }

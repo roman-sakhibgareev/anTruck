@@ -2,13 +2,19 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-// Simulation side of the ant world. Anthills, expansion squads and roaming packs are plain data
-// (AntGroup) simulated across the whole map every simTickInterval, without ant GameObjects.
-// Every frame the materializer compares each group with the positions of all players' trucks
-// and asks AntManager to spawn/despawn real ants so that groups near any player are
-// represented by pooled ant objects (closest groups first, up to maxMaterializedAnts).
-// Groups and structures have stable entity ids; randomness comes from a System.Random seeded
-// with the world seed.
+// Simulation side of the ant world. Anthills (and later the groups they send out) are plain
+// data (AntGroup) simulated across the whole map every simTickInterval, without ant
+// GameObjects. Every frame the materializer compares each group with the positions of all
+// players' trucks and asks AntManager to spawn/despawn real ants so that groups near any
+// player are represented by pooled ants (closest groups first, up to maxMaterializedAnts).
+//
+// An anthill has no health of its own: its queen has. She sits on (or next to) the hill and
+// produces ants: first the guard (soldiers, up to the level's limit), then raiders (workers
+// and soldiers by the level's workerShare). Hills grow a level every levelUpInterval — a
+// bigger model, faster production, more guards, a tougher queen. Queen below
+// damagedThreshold → Damaged model; queen killed → Ruins: production stops, the remaining ants
+// attack everything, the ruins disappear after ruinsLifetime.
+// Groups have stable entity ids; randomness comes from a System.Random seeded with the world seed.
 public class AnthillSystem : MonoBehaviour
 {
     public static AnthillSystem Instance { get; private set; }
@@ -17,18 +23,8 @@ public class AnthillSystem : MonoBehaviour
     public AntManager ants;
     public Terrain terrain;
 
-    [Header("Materials")]
-    [Tooltip("One per anthill level.")]
-    public Material[] anthillMaterials;
-    public Material siteMaterial;
-    public Material siteProgressMaterial;
-    public Material healthBarBackground;
-    public Material healthBarFill;
-
     readonly List<AntGroup> groups = new List<AntGroup>();
     readonly List<Anthill> anthills = new List<Anthill>();
-    readonly List<Squad> squads = new List<Squad>();
-    readonly List<Pack> packs = new List<Pack>();
     readonly List<AntGroup> candidates = new List<AntGroup>();
 
     Vector2 mapMin, mapMax;
@@ -36,24 +32,24 @@ public class AnthillSystem : MonoBehaviour
     Transform viewRoot;
     System.Random rng = new System.Random(1);
 
-    // (destroyed structure, xp reward, id of the entity that destroyed it)
-    public event Action<AntGroup, int, int> StructureDestroyed;
+    // (group whose queen died, id of the entity that killed her)
+    public event Action<AntGroup, int> QueenKilled;
 
+    public IReadOnlyList<AntGroup> Groups => groups;
     public IReadOnlyList<Anthill> Anthills => anthills;
-    public IReadOnlyList<Squad> Squads => squads;
-    public IReadOnlyList<Pack> Packs => packs;
     public bool Active => settings != null;
     public int AnthillsDestroyed { get; private set; }
     public int AnthillsBuilt { get; private set; }
     public int ExpansionsCancelled { get; private set; }
     public int Seed { get; private set; }
+    public float QueenWidth => ants.Role(AntRoleType.Queen).modelSize.x * ants.Role(AntRoleType.Queen).scale;
 
     public int TotalPopulation
     {
         get
         {
             int sum = 0;
-            for (int i = 0; i < groups.Count; i++) sum += groups[i].population;
+            for (int i = 0; i < groups.Count; i++) sum += groups[i].Population + (groups[i].hasQueen ? 1 : 0);
             return sum;
         }
     }
@@ -69,17 +65,11 @@ public class AnthillSystem : MonoBehaviour
         mapMax = new Vector2(p.x + s.x - margin, p.z + s.z - margin);
     }
 
-    void Start()
-    {
-        if (!Active) enabled = false;
-    }
-
     void Update()
     {
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
 
-        MoveGroups(dt);
         UpdateAggro();
 
         simTimer += dt;
@@ -100,7 +90,7 @@ public class AnthillSystem : MonoBehaviour
         Seed = seed;
         rng = new System.Random(seed ^ 0x51ED27);
         Clear();
-        if (Active) GenerateInitialAnthills(seed);
+        GenerateInitialAnthills(seed);
     }
 
     // Removes every group (starting a new world in the same scene).
@@ -134,7 +124,8 @@ public class AnthillSystem : MonoBehaviour
                 var pos = new Vector3(
                     Mathf.Lerp(mapMin.x, mapMax.x, (float)rng.NextDouble()), 0f,
                     Mathf.Lerp(mapMin.y, mapMax.y, (float)rng.NextDouble()));
-                if (!IsValidAnthillSpot(pos, settings.anthillMinSpacing)) continue;
+                if (FlatDistance(pos, settings.baseCenter) < settings.baseExclusionRadius) continue;
+                if (!IsValidAnthillSpot(pos, 0f)) continue;
                 float score = NearestAnthillDistance(pos);
                 if (score > bestScore)
                 {
@@ -145,7 +136,8 @@ public class AnthillSystem : MonoBehaviour
             if (bestScore < 0f) break;
             if (bestScore < settings.initialAnthillSpacing && anthills.Count > 0)
                 Debug.LogWarning($"Initial anthill {i + 1} is only {bestScore:0} m from another anthill.");
-            CreateAnthill(best, 1, settings.initialAnthillPopulation);
+            var h = CreateAnthill(best, 1);
+            h.counts[(int)AntRoleType.Soldier] = h.guardSoldiers = settings.GetLevel(1).guardLimit;
         }
     }
 
@@ -156,63 +148,28 @@ public class AnthillSystem : MonoBehaviour
         return best;
     }
 
-    // ---------- Per-frame ----------
-
-    void MoveGroups(float dt)
-    {
-        for (int i = squads.Count - 1; i >= 0; i--)
-        {
-            Squad s = squads[i];
-            if (s.building || s.aggro) continue;
-            if (MoveTowards(s, s.target, settings.squadSpeed * dt)) StartBuilding(s);
-        }
-
-        for (int i = packs.Count - 1; i >= 0; i--)
-        {
-            Pack p = packs[i];
-            if (p.aggro) continue;
-            if (p.destination == null || p.destination.removed)
-            {
-                p.destination = PickPackDestination(p.position, null);
-                if (p.destination == null) continue;
-            }
-            if (FlatDistance(p.position, p.destination.position) < p.destination.radius + settings.guardRadius * 0.5f)
-                MergePack(p);
-            else
-                MoveTowards(p, p.destination.position, settings.packSpeed * dt);
-        }
-    }
-
-    // Returns true when the target is reached.
-    bool MoveTowards(AntGroup g, Vector3 target, float step)
-    {
-        Vector3 to = target - g.position;
-        to.y = 0f;
-        float dist = to.magnitude;
-        bool arrived = dist <= step;
-        g.position = arrived ? target : g.position + to / dist * step;
-        g.position.y = ants.GroundHeight(g.position);
-        return arrived;
-    }
+    // ---------- Aggro ----------
 
     // A group attacks the nearest truck that comes within aggroRadius of its anchor and gives
     // up once its target is dead, safe in the base or beyond leashRadius (then it may pick
-    // another truck in range).
+    // another truck in range). Ruins attack anything within the materialization range.
     void UpdateAggro()
     {
         for (int i = 0; i < groups.Count; i++)
         {
             AntGroup g = groups[i];
+            float aggro = g.Enraged ? settings.materializeRadius : settings.aggroRadius;
+            float leash = g.Enraged ? settings.materializeRadius + settings.dematerializeHysteresis : settings.leashRadius;
             if (g.aggro)
             {
                 var target = TruckEntity.Find(g.targetTruckId);
-                if (target != null && !target.IgnoredByAnts && FlatDistance(target.transform.position, g.position) <= settings.leashRadius)
+                if (target != null && !target.IgnoredByAnts && FlatDistance(target.transform.position, g.position) <= leash)
                     continue;
                 g.aggro = false;
                 g.targetTruckId = 0;
             }
             var nearest = TruckEntity.Nearest(g.position, t => !t.IgnoredByAnts, out float d);
-            if (nearest != null && d < settings.aggroRadius)
+            if (nearest != null && d < aggro)
             {
                 g.aggro = true;
                 g.targetTruckId = nearest.Id;
@@ -227,22 +184,18 @@ public class AnthillSystem : MonoBehaviour
         for (int i = anthills.Count - 1; i >= 0; i--)
         {
             Anthill h = anthills[i];
-            var level = settings.GetLevel(h.level);
-
-            if (h.population < level.populationCap)
+            if (h.IsRuins)
             {
-                h.productionTimer += t;
-                while (h.productionTimer >= level.productionInterval && h.population < level.populationCap)
+                h.ruinsTimer -= t;
+                if (h.ruinsTimer <= 0f)
                 {
-                    h.productionTimer -= level.productionInterval;
-                    h.population++;
+                    // Whoever is still around keeps fighting on its own; the rest is gone.
+                    for (int k = h.ants.Count - 1; k >= 0; k--) ants.MakeFeral(h.ants[k]);
+                    RemoveGroup(h);
                 }
+                continue;
             }
-            else
-            {
-                h.productionTimer = 0f;
-            }
-
+            Produce(h, t);
             if (h.level < settings.MaxLevel)
             {
                 h.levelTimer += t;
@@ -252,79 +205,134 @@ public class AnthillSystem : MonoBehaviour
                     SetAnthillLevel(h, h.level + 1);
                 }
             }
-
-            h.expansionTimer -= t;
-            if (h.expansionTimer <= 0f && h.population >= settings.expansionMinPopulation) TryExpand(h);
-
-            h.packTimer -= t;
-            if (h.packTimer <= 0f && h.level >= settings.packMinAnthillLevel) TrySendPack(h);
         }
+    }
 
-        for (int i = squads.Count - 1; i >= 0; i--)
+    // The queen lays one ant every productionInterval: the guard first, then raiders.
+    void Produce(Anthill h, float t)
+    {
+        var level = settings.GetLevel(h.level);
+        h.productionTimer += t;
+        while (h.productionTimer >= level.productionInterval)
         {
-            Squad s = squads[i];
-            if (s.population <= 0)
+            if (h.guardSoldiers < level.guardLimit)
             {
-                ExpansionsCancelled++;
-                RemoveGroup(s);
-                continue;
+                h.counts[(int)AntRoleType.Soldier]++;
+                h.guardSoldiers++;
             }
-            if (!s.building) continue;
-            s.buildTimer -= t;
-            s.view.SetProgress(1f - s.buildTimer / settings.buildTime);
-            if (s.buildTimer <= 0f) CompleteSite(s);
+            else if (h.Raiders < level.raiderCap)
+            {
+                h.workerAccumulator += level.workerShare;
+                if (h.workerAccumulator >= 1f)
+                {
+                    h.workerAccumulator -= 1f;
+                    h.counts[(int)AntRoleType.Worker]++;
+                }
+                else
+                {
+                    h.counts[(int)AntRoleType.Soldier]++;
+                }
+            }
+            else
+            {
+                h.productionTimer = 0f;
+                break;
+            }
+            h.productionTimer -= level.productionInterval;
         }
-
-        for (int i = packs.Count - 1; i >= 0; i--)
-            if (packs[i].population <= 0) RemoveGroup(packs[i]);
     }
 
     // ---------- Anthills ----------
 
-    Anthill CreateAnthill(Vector3 pos, int level, int population, int id = 0)
+    Anthill CreateAnthill(Vector3 pos, int level, int id = 0, float queenHealth = -1f)
     {
         pos.y = ants.GroundHeight(pos);
         var h = new Anthill
         {
             position = pos,
-            population = population,
-            expansionTimer = settings.expansionCooldown * Range(0.7f, 1.3f),
-            packTimer = Range(settings.packCooldown.x, settings.packCooldown.y),
+            hasQueen = true,
+            queenYaw = Range(0f, 360f),
         };
-        h.view = AnthillView.Create(viewRoot, pos, healthBarBackground, healthBarFill);
-        SetAnthillLevel(h, level);
+        h.view = AnthillView.Create(viewRoot, pos, Range(0f, 360f));
         anthills.Add(h);
         AddGroup(h, id);
+        SetAnthillLevel(h, level);
+        if (queenHealth > 0f) h.queenHealth = Mathf.Min(queenHealth, h.queenMaxHealth);
+        UpdateAnthillState(h);
         return h;
     }
 
-    // Registers a new group: stable id (new or restored) and, for structures, damageable by id.
+    // Registers a new group with a stable id (new or restored).
     void AddGroup(AntGroup g, int id = 0)
     {
         g.system = this;
         g.id = id != 0 ? id : EntityIds.Next();
         EntityIds.Reserve(g.id);
         groups.Add(g);
-        if (g.IsStructure) WorldActions.Register(g);
     }
 
     void SetAnthillLevel(Anthill h, int level)
     {
         var stats = settings.GetLevel(level);
-        float oldMax = h.maxHealth;
+        float oldMax = h.queenMaxHealth;
         h.level = level;
-        h.maxHealth = stats.health;
-        h.health = oldMax > 0f ? h.health + (h.maxHealth - oldMax) : h.maxHealth;
+        h.queenMaxHealth = stats.queenHealth;
+        // A level-up adds the extra queen health on top of what she has.
+        h.queenHealth = oldMax > 0f ? h.queenHealth + (h.queenMaxHealth - oldMax) : h.queenMaxHealth;
+        if (h.queenAnt != null) SyncQueenAnt(h);
         h.radius = stats.diameter * 0.5f;
-        h.view.SetLevel(stats.diameter, anthillMaterials[Mathf.Clamp(level - 1, 0, anthillMaterials.Length - 1)]);
-        h.view.SetHealth(h.health / h.maxHealth);
+        h.view.SetLevel(stats);
+        UpdateAnthillState(h);
+    }
+
+    void UpdateAnthillState(Anthill h)
+    {
+        if (!h.hasQueen) h.state = AnthillState.Ruins;
+        else h.state = h.queenHealth < h.queenMaxHealth * settings.damagedThreshold ? AnthillState.Damaged : AnthillState.Intact;
+        h.view.SetState(h.state);
+    }
+
+    // ---------- Queens (called by AntManager) ----------
+
+    public void OnQueenDamaged(AntGroup g, float health)
+    {
+        g.queenHealth = health;
+        if (g is Anthill h) UpdateAnthillState(h);
+    }
+
+    public void OnQueenKilled(AntGroup g, int sourceId)
+    {
+        g.hasQueen = false;
+        g.queenHealth = 0f;
+        g.queenAnt = null;
+        if (g is Anthill h)
+        {
+            h.ruinsTimer = settings.ruinsLifetime;
+            UpdateAnthillState(h);
+            AnthillsDestroyed++;
+            StructureViews.Burst(h.position, h.radius, h.view.RuinsMaterial(), 25);
+            // The rest attack: aggro on whoever did it.
+            var killer = TruckEntity.Find(sourceId);
+            if (killer != null)
+            {
+                h.aggro = true;
+                h.targetTruckId = killer.Id;
+            }
+        }
+        QueenKilled?.Invoke(g, sourceId);
+    }
+
+    void SyncQueenAnt(AntGroup g)
+    {
+        g.queenAnt.maxHealth = g.queenMaxHealth;
+        g.queenAnt.health = g.queenHealth;
     }
 
     // ---------- Save / load ----------
 
-    public AnthillWorldSave CaptureState()
+    public AntWorldSave CaptureState()
     {
-        var save = new AnthillWorldSave
+        var save = new AntWorldSave
         {
             anthillsBuilt = AnthillsBuilt,
             anthillsDestroyed = AnthillsDestroyed,
@@ -335,82 +343,43 @@ public class AnthillSystem : MonoBehaviour
         {
             save.anthills.Add(new AnthillSave
             {
-                id = h.id, position = h.position, level = h.level, population = h.population, health = h.health,
-                productionTimer = h.productionTimer, levelTimer = h.levelTimer,
-                expansionTimer = h.expansionTimer, packTimer = h.packTimer,
-            });
-        }
-        foreach (var s in squads)
-        {
-            save.squads.Add(new SquadSave
-            {
-                id = s.id,
-                position = s.position, target = s.target, population = s.population,
-                parentId = s.parent != null && !s.parent.removed ? s.parent.id : -1,
-                building = s.building, buildTimer = s.buildTimer, health = s.health,
-            });
-        }
-        foreach (var p in packs)
-        {
-            save.packs.Add(new PackSave
-            {
-                id = p.id,
-                position = p.position, population = p.population,
-                destinationId = p.destination != null && !p.destination.removed ? p.destination.id : -1,
+                id = h.id, position = h.position, level = h.level,
+                workers = h.Workers, soldiers = h.Soldiers, guardSoldiers = h.guardSoldiers,
+                hasQueen = h.hasQueen, queenHealth = h.queenHealth, queenYaw = h.queenYaw,
+                ruinsTimer = h.ruinsTimer, productionTimer = h.productionTimer, levelTimer = h.levelTimer,
+                workerAccumulator = h.workerAccumulator,
             });
         }
         return save;
     }
 
-    // Rebuilds the world from a save. Only abstract state is stored: ants near the truck
-    // are materialized again from the restored populations.
-    public void RestoreState(AnthillWorldSave save, int seed)
+    // Rebuilds the world from a save. Only abstract state is stored: ants near the truck are
+    // materialized again from the restored numbers.
+    public void RestoreState(AntWorldSave save, int seed)
     {
         Seed = seed;
-        if (!Active || save == null) return;
+        if (save == null) return;
         // The generator's position isn't saved: continue with a fresh stream derived from the seed.
         rng = new System.Random(seed ^ 0x51ED27 ^ save.anthills.Count * 7919);
         Clear();
 
-        var byId = new Dictionary<int, Anthill>();
         foreach (var hs in save.anthills)
         {
-            Anthill h = CreateAnthill(hs.position, hs.level, hs.population, hs.id);
-            h.health = Mathf.Clamp(hs.health, 1f, h.maxHealth);
-            h.view.SetHealth(h.health / h.maxHealth);
+            Anthill h = CreateAnthill(hs.position, hs.level, hs.id, hs.queenHealth);
+            h.counts[(int)AntRoleType.Worker] = hs.workers;
+            h.counts[(int)AntRoleType.Soldier] = hs.soldiers;
+            h.guardSoldiers = Mathf.Min(hs.guardSoldiers, hs.soldiers);
+            h.queenYaw = hs.queenYaw;
             h.productionTimer = hs.productionTimer;
             h.levelTimer = hs.levelTimer;
-            h.expansionTimer = hs.expansionTimer;
-            h.packTimer = hs.packTimer;
-            byId[h.id] = h;
-        }
-        foreach (var ss in save.squads)
-        {
-            var s = new Squad
+            h.workerAccumulator = hs.workerAccumulator;
+            if (!hs.hasQueen)
             {
-                position = ss.position,
-                target = ss.target,
-                population = ss.population,
-                radius = settings.siteDiameter * 0.5f,
-            };
-            byId.TryGetValue(ss.parentId, out s.parent);
-            squads.Add(s);
-            AddGroup(s, ss.id);
-            if (ss.building)
-            {
-                StartBuilding(s);
-                s.buildTimer = ss.buildTimer;
-                s.health = Mathf.Clamp(ss.health, 1f, s.maxHealth);
-                s.view.SetProgress(1f - s.buildTimer / settings.buildTime);
-                s.view.SetHealth(s.health / s.maxHealth);
+                h.hasQueen = false;
+                h.queenHealth = 0f;
+                h.ruinsTimer = hs.ruinsTimer;
             }
-        }
-        foreach (var ps in save.packs)
-        {
-            var p = new Pack { position = ps.position, population = ps.population };
-            byId.TryGetValue(ps.destinationId, out p.destination);
-            packs.Add(p);
-            AddGroup(p, ps.id);
+            UpdateAnthillState(h);
         }
 
         AnthillsBuilt = save.anthillsBuilt;
@@ -421,231 +390,40 @@ public class AnthillSystem : MonoBehaviour
 
     // ---------- Debug helpers ----------
 
-    // Places an anthill ignoring all placement rules (base exclusion, spacing, anthill limit).
-    public Anthill DebugSpawnAnthill(Vector3 pos, int level, int population)
+    // Places an anthill ignoring all placement rules (base exclusion, spacing, limit).
+    public Anthill DebugSpawnAnthill(Vector3 pos, int level, bool full)
     {
-        return CreateAnthill(pos, Mathf.Clamp(level, 1, settings.MaxLevel), population);
+        var h = CreateAnthill(pos, Mathf.Clamp(level, 1, settings.MaxLevel));
+        if (full) FillAnthill(h);
+        return h;
     }
 
     public void DebugFillAnthills()
     {
-        foreach (var h in anthills) h.population = settings.GetLevel(h.level).populationCap;
+        foreach (var h in anthills) if (!h.IsRuins) FillAnthill(h);
     }
 
-    public void DebugSetExpansionReady()
+    void FillAnthill(Anthill h)
     {
-        foreach (var h in anthills) h.expansionTimer = 0f;
+        var level = settings.GetLevel(h.level);
+        int raiders = level.raiderCap;
+        int workers = Mathf.RoundToInt(raiders * level.workerShare);
+        h.guardSoldiers = level.guardLimit;
+        h.counts[(int)AntRoleType.Soldier] = level.guardLimit + raiders - workers;
+        h.counts[(int)AntRoleType.Worker] = workers;
     }
 
-    // ---------- Expansion ----------
-
-    void TryExpand(Anthill h)
-    {
-        h.expansionTimer = settings.expansionCooldown;
-        if (anthills.Count + squads.Count >= settings.maxAnthills) return;
-        if (!FindExpansionSpot(h.position, out Vector3 spot)) return;
-
-        var s = new Squad
-        {
-            parent = h,
-            position = h.position,
-            target = spot,
-            population = settings.squadSize,
-            radius = settings.siteDiameter * 0.5f,
-        };
-        h.population -= settings.squadSize;
-        squads.Add(s);
-        AddGroup(s);
-        TransferAnts(h, s, settings.squadSize);
-    }
-
-    bool FindExpansionSpot(Vector3 origin, out Vector3 spot)
-    {
-        for (int i = 0; i < settings.siteSearchAttempts; i++)
-        {
-            float angle = Range(0f, Mathf.PI * 2f);
-            float dist = Range(settings.expansionMinDistance, settings.expansionMaxDistance);
-            spot = origin + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * dist;
-            if (IsValidAnthillSpot(spot, settings.anthillMinSpacing)) return true;
-        }
-        spot = default;
-        return false;
-    }
-
-    public bool IsValidAnthillSpot(Vector3 pos, float spacing)
+    public bool IsValidAnthillSpot(Vector3 pos, float extraSpacing)
     {
         if (pos.x < mapMin.x || pos.x > mapMax.x || pos.z < mapMin.y || pos.z > mapMax.y) return false;
-        if (FlatDistance(pos, settings.baseCenter) < settings.baseExclusionRadius) return false;
+        // Room for both hills at their biggest, plus the spacing.
+        float spacing = settings.MaxDiameter + settings.anthillMinSpacing + extraSpacing;
         for (int i = 0; i < anthills.Count; i++)
             if (FlatDistance(pos, anthills[i].position) < spacing) return false;
-        for (int i = 0; i < squads.Count; i++)
-            if (FlatDistance(pos, squads[i].target) < spacing) return false;
 
         Vector3 local = pos - terrain.transform.position;
         Vector3 size = terrain.terrainData.size;
         return terrain.terrainData.GetSteepness(local.x / size.x, local.z / size.z) <= settings.maxAnthillSlope;
-    }
-
-    void StartBuilding(Squad s)
-    {
-        s.building = true;
-        s.buildTimer = settings.buildTime;
-        s.maxHealth = settings.siteHealth;
-        s.health = s.maxHealth;
-        s.view = SiteView.Create(viewRoot, s.position, settings.siteDiameter, siteMaterial, siteProgressMaterial, healthBarBackground, healthBarFill);
-        WorldActions.Register(s);   // a construction site can now be shot
-        // Ants now guard the site instead of walking in formation.
-        for (int i = 0; i < s.ants.Count; i++) s.ants[i].offset = RandomOffset(s.radius + 6f);
-    }
-
-    void CompleteSite(Squad s)
-    {
-        Anthill h = CreateAnthill(s.position, 1, s.population);
-        TransferAnts(s, h, s.ants.Count);
-        RemoveGroup(s);
-        AnthillsBuilt++;
-    }
-
-    // ---------- Roaming packs ----------
-
-    void TrySendPack(Anthill h)
-    {
-        h.packTimer = Range(settings.packCooldown.x, settings.packCooldown.y);
-        int size = rng.Next(settings.packSizeMin, settings.packSizeMax + 1);
-        if (h.population - size < settings.packAnthillReserve) return;
-        Anthill destination = PickPackDestination(h.position, h);
-        if (destination == null) return;
-
-        var p = new Pack { position = h.position, destination = destination, population = size };
-        h.population -= size;
-        packs.Add(p);
-        AddGroup(p);
-        TransferAnts(h, p, size);
-    }
-
-    Anthill PickPackDestination(Vector3 from, Anthill exclude)
-    {
-        Anthill pick = null;
-        int seen = 0;
-        for (int i = 0; i < anthills.Count; i++)
-        {
-            Anthill h = anthills[i];
-            if (h == exclude || FlatDistance(from, h.position) > settings.packMaxTravel) continue;
-            // Reservoir sampling: uniform random pick without building a list.
-            if (rng.Next(0, ++seen) == 0) pick = h;
-        }
-        return pick;
-    }
-
-    void MergePack(Pack p)
-    {
-        p.destination.population += p.population;
-        TransferAnts(p, p.destination, p.ants.Count);
-        RemoveGroup(p);
-    }
-
-    // ---------- Structures (turret targets) ----------
-
-    public AntGroup FindNearestStructure(Vector3 from, float range)
-    {
-        AntGroup best = null;
-        float bestDist = range;
-        for (int i = 0; i < groups.Count; i++)
-        {
-            AntGroup g = groups[i];
-            if (!g.IsStructure) continue;
-            float d = FlatDistance(from, g.position) - g.radius;
-            if (d < bestDist)
-            {
-                bestDist = d;
-                best = g;
-            }
-        }
-        return best;
-    }
-
-    public bool InRange(AntGroup g, Vector3 from, float range)
-    {
-        return !g.removed && g.IsStructure && FlatDistance(from, g.position) - g.radius <= range;
-    }
-
-    // First structure touched by a sphere moving from 'from' to 'to'.
-    public AntGroup SweepStructures(Vector3 from, Vector3 to, float radius)
-    {
-        for (int i = 0; i < groups.Count; i++)
-        {
-            AntGroup g = groups[i];
-            if (!g.IsStructure) continue;
-            // Squash the ellipsoid hit volume into a sphere by scaling the vertical axis.
-            float yScale = 1f / g.HeightRatio;
-            Vector3 a = from - g.position;
-            Vector3 b = to - g.position;
-            a.y *= yScale;
-            b.y *= yScale;
-            Vector3 seg = b - a;
-            float lenSq = seg.sqrMagnitude;
-            float t = lenSq > 0f ? Mathf.Clamp01(-Vector3.Dot(a, seg) / lenSq) : 0f;
-            float reach = g.radius + radius;
-            if ((a + seg * t).sqrMagnitude <= reach * reach) return g;
-        }
-        return null;
-    }
-
-    // Every structure whose footprint is within 'radius' of 'point' (shell bursts).
-    public void DamageStructuresInRadius(Vector3 point, float radius, float amount, int sourceId = 0)
-    {
-        for (int i = groups.Count - 1; i >= 0; i--)
-        {
-            if (i >= groups.Count) continue;
-            AntGroup g = groups[i];
-            if (g.IsStructure && FlatDistance(point, g.position) - g.radius <= radius) WorldActions.ApplyDamage(g.id, amount, sourceId);
-        }
-    }
-
-    // Use WorldActions.ApplyDamage(structure.id, ...) from gameplay code.
-    public void DamageStructure(AntGroup g, float amount, int sourceId)
-    {
-        if (g.removed || !g.IsStructure) return;
-        g.health -= amount;
-        var source = TruckEntity.Find(sourceId);
-        if (source != null && !source.IgnoredByAnts)
-        {
-            g.aggro = true;
-            g.targetTruckId = source.Id;
-        }
-        if (g is Anthill h)
-        {
-            h.view.Hit();
-            h.view.SetHealth(h.health / h.maxHealth);
-        }
-        else if (g is Squad s)
-        {
-            s.view.SetHealth(s.health / s.maxHealth);
-        }
-        if (g.health <= 0f) DestroyStructure(g, sourceId);
-    }
-
-    void DestroyStructure(AntGroup g, int sourceId)
-    {
-        // Remaining materialized ants turn feral and attack; the abstract rest is gone.
-        for (int i = g.ants.Count - 1; i >= 0; i--) ants.MakeFeral(g.ants[i]);
-        g.population = 0;
-
-        int xp;
-        if (g is Anthill h)
-        {
-            xp = settings.anthillKillXp;
-            AnthillsDestroyed++;
-            StructureViews.Burst(h.position, h.radius, anthillMaterials[Mathf.Clamp(h.level - 1, 0, anthillMaterials.Length - 1)], 30);
-        }
-        else
-        {
-            xp = settings.siteKillXp;
-            ExpansionsCancelled++;
-            StructureViews.Burst(g.position, g.radius * 0.6f, siteProgressMaterial, 12);
-        }
-        RemoveGroup(g);
-        StructureDestroyed?.Invoke(g, xp, sourceId);
     }
 
     // ---------- Materialization ----------
@@ -661,17 +439,25 @@ public class AnthillSystem : MonoBehaviour
             AntGroup g = groups[i];
             g.playerDistance = AntManager.DistanceToPlayers(g.position);
             g.desired = 0;
-            float radius = g.Materialized > 0 ? exit : enter;
-            if (g.population > 0 && g.playerDistance < radius) candidates.Add(g);
+            bool shown = g.Materialized > 0 || g.queenAnt != null;
+            float radius = shown ? exit : enter;
+            if ((g.Population > 0 || g.hasQueen) && g.playerDistance < radius) candidates.Add(g);
         }
 
-        // Closest groups get their ants first; the global cap cuts off the far ones.
+        // Closest groups get their ants first (a queen before her ants); the global cap cuts
+        // off the far ones.
         candidates.Sort((a, b) => a.playerDistance.CompareTo(b.playerDistance));
         int budget = settings.maxMaterializedAnts - ants.FeralCount;
+        var wantQueen = new HashSet<AntGroup>();
         for (int i = 0; i < candidates.Count; i++)
         {
             AntGroup g = candidates[i];
-            g.desired = Mathf.Clamp(g.population, 0, Mathf.Max(0, budget));
+            if (g.hasQueen && budget > 0)
+            {
+                wantQueen.Add(g);
+                budget--;
+            }
+            g.desired = Mathf.Clamp(g.Population, 0, Mathf.Max(0, budget));
             budget -= g.desired;
         }
 
@@ -679,10 +465,20 @@ public class AnthillSystem : MonoBehaviour
         for (int i = 0; i < groups.Count && despawns > 0; i++)
         {
             AntGroup g = groups[i];
-            while (g.Materialized > g.desired && despawns > 0)
+            if (g.queenAnt != null && !wantQueen.Contains(g))
             {
-                ants.Despawn(FarthestAnt(g));
+                ants.Despawn(g.queenAnt);
                 despawns--;
+            }
+            for (int r = 0; r < AntRole.RegularCount && despawns > 0; r++)
+            {
+                var role = (AntRoleType)r;
+                int want = DesiredOf(g, role);
+                while (g.MaterializedOf(role) > want && despawns > 0)
+                {
+                    ants.Despawn(FarthestAnt(g, role));
+                    despawns--;
+                }
             }
         }
 
@@ -690,34 +486,77 @@ public class AnthillSystem : MonoBehaviour
         for (int i = 0; i < candidates.Count && spawns > 0; i++)
         {
             AntGroup g = candidates[i];
-            while (g.Materialized < g.desired && spawns > 0 && ants.AliveCount < settings.maxMaterializedAnts)
+            if (wantQueen.Contains(g) && g.queenAnt == null && ants.AliveCount < settings.maxMaterializedAnts)
             {
-                Vector3 offset = SpawnOffset(g);
-                // Mixed groups until the roles get their own numbers: about a third soldiers.
-                var role = g.MaterializedOf(AntRoleType.Soldier) < Mathf.RoundToInt(g.desired * 0.3f) ? AntRoleType.Soldier : AntRoleType.Worker;
-                ants.SpawnForGroup(g.position + offset, g, offset, role);
+                SpawnQueen(g);
                 spawns--;
             }
+            for (int r = 0; r < AntRole.RegularCount && spawns > 0; r++)
+            {
+                var role = (AntRoleType)r;
+                int want = DesiredOf(g, role);
+                while (g.MaterializedOf(role) < want && spawns > 0 && ants.AliveCount < settings.maxMaterializedAnts)
+                {
+                    if (!SpawnAnt(g, role)) break;
+                    spawns--;
+                }
+            }
         }
+    }
+
+    // Materialized share of one role: the group's desired number split by its composition.
+    static int DesiredOf(AntGroup g, AntRoleType role)
+    {
+        int pop = g.Population;
+        if (pop <= 0 || g.desired <= 0) return 0;
+        int soldiers = Mathf.RoundToInt(g.desired * (float)g.Soldiers / pop);
+        soldiers = Mathf.Clamp(soldiers, g.desired - g.Workers, Mathf.Min(g.desired, g.Soldiers));
+        return role == AntRoleType.Soldier ? soldiers : g.desired - soldiers;
+    }
+
+    // Anthill ants come out of the entrances (one per entrance at a time); others appear in
+    // the group's formation. False = no free entrance right now.
+    bool SpawnAnt(AntGroup g, AntRoleType role)
+    {
+        Vector3 offset = SpawnOffset(g);
+        if (g.SpawnSpot(role, out Vector3 pos, out Vector3 heading))
+        {
+            var ant = ants.SpawnForGroup(pos, g, offset, role);
+            ants.Emerge(ant, pos, heading);
+            return true;
+        }
+        if (g is Anthill) return false;
+        ants.SpawnForGroup(g.position + offset, g, offset, role);
+        return true;
+    }
+
+    void SpawnQueen(AntGroup g)
+    {
+        if (!g.QueenPose(out Vector3 pos, out Vector3 heading)) pos = g.position;
+        var queen = ants.SpawnForGroup(pos, g, Vector3.zero, AntRoleType.Queen);
+        queen.heading = heading;
+        g.queenAnt = queen;
+        SyncQueenAnt(g);
     }
 
     Vector3 SpawnOffset(AntGroup g)
     {
         if (g.IsTraveling) return RandomOffset(settings.formationRadius);
-        float inner = g.Kind == GroupKind.Anthill ? g.radius + 2f : 0f;
-        float outer = g.Kind == GroupKind.Anthill ? settings.guardRadius : g.radius + 6f;
+        float inner = g.radius + 3f;
+        float outer = g.radius + settings.guardRadius;
         float angle = Range(0f, Mathf.PI * 2f);
-        float r = Range(inner, Mathf.Max(inner + 1f, outer));
+        float r = Range(inner, outer);
         return new Vector3(Mathf.Cos(angle) * r, 0f, Mathf.Sin(angle) * r);
     }
 
-    // The group's ant farthest from every player truck (despawned first).
-    static AntManager.Ant FarthestAnt(AntGroup g)
+    // The group's ant of this role farthest from every player truck (despawned first).
+    static AntManager.Ant FarthestAnt(AntGroup g, AntRoleType role)
     {
-        AntManager.Ant best = g.ants[0];
+        AntManager.Ant best = null;
         float bestDist = -1f;
         for (int i = 0; i < g.ants.Count; i++)
         {
+            if (g.ants[i].Role != role) continue;
             float d = AntManager.DistanceToPlayers(g.ants[i].position);
             if (d > bestDist)
             {
@@ -730,38 +569,16 @@ public class AnthillSystem : MonoBehaviour
 
     // ---------- Helpers ----------
 
-    // Moves up to 'count' materialized ants from one group to another (population is adjusted
-    // by the caller, so materialized never exceeds population).
-    void TransferAnts(AntGroup from, AntGroup to, int count)
-    {
-        count = Mathf.Min(count, from.ants.Count);
-        for (int i = 0; i < count; i++)
-        {
-            var b = from.ants[from.ants.Count - 1];
-            Vector3 offset = to.IsTraveling ? RandomOffset(settings.formationRadius) : b.position - to.position;
-            ants.AssignGroup(b, to, offset);
-        }
-    }
-
     void RemoveGroup(AntGroup g)
     {
         for (int i = g.ants.Count - 1; i >= 0; i--) ants.Despawn(g.ants[i]);
+        if (g.queenAnt != null) ants.Despawn(g.queenAnt);
         g.removed = true;
         groups.Remove(g);
-        WorldActions.Unregister(g.id);
-        switch (g)
+        if (g is Anthill h)
         {
-            case Anthill h:
-                anthills.Remove(h);
-                if (h.view != null) Destroy(h.view.gameObject);
-                break;
-            case Squad s:
-                squads.Remove(s);
-                if (s.view != null) Destroy(s.view.gameObject);
-                break;
-            case Pack p:
-                packs.Remove(p);
-                break;
+            anthills.Remove(h);
+            if (h.view != null) Destroy(h.view.gameObject);
         }
     }
 
@@ -790,17 +607,9 @@ public class AnthillSystem : MonoBehaviour
         foreach (var h in anthills)
         {
             UnityEditor.Handles.color = Color.green;
-            UnityEditor.Handles.DrawWireDisc(h.position, up, settings.guardRadius);
+            UnityEditor.Handles.DrawWireDisc(h.position, up, h.radius + settings.guardRadius);
             UnityEditor.Handles.color = Color.yellow;
             UnityEditor.Handles.DrawWireDisc(h.position, up, settings.aggroRadius);
-            UnityEditor.Handles.color = new Color(1f, 0.5f, 0f);
-            UnityEditor.Handles.DrawWireDisc(h.position, up, settings.leashRadius);
-        }
-        UnityEditor.Handles.color = Color.white;
-        foreach (var s in squads)
-        {
-            UnityEditor.Handles.DrawLine(s.position, s.target);
-            UnityEditor.Handles.DrawWireDisc(s.target, up, settings.anthillMinSpacing);
         }
 #endif
     }

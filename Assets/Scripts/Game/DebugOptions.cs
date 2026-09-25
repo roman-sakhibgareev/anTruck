@@ -11,7 +11,6 @@ public class DebugOptions : MonoBehaviour
     [Tooltip("Ants never aggro on the truck and don't bite.")]
     public bool antsIgnorePlayer;
     public bool turretIgnoresAnts;
-    public bool turretIgnoresAnthills;
     [Tooltip("Truck rigidbody becomes kinematic: it can't roll away (and can't drive).")]
     public bool freezeTruck;
     public bool invulnerable;
@@ -36,7 +35,6 @@ public class DebugOptions : MonoBehaviour
     public static bool NoLevelUps => instance != null && instance.noLevelUps;
     public static bool AntsIgnorePlayer => instance != null && instance.antsIgnorePlayer;
     public static bool TurretIgnoresAnts => instance != null && instance.turretIgnoresAnts;
-    public static bool TurretIgnoresAnthills => instance != null && instance.turretIgnoresAnthills;
     public static bool Invulnerable => instance != null && instance.invulnerable;
     public static bool ShowWeaponDebug => instance != null && instance.showWeaponDebug;
     public static bool AntsAsCubes => instance != null && instance.antsAsCubes;
@@ -128,12 +126,11 @@ public class DebugOptions : MonoBehaviour
     {
         var anthills = AnthillSystem.Instance;
         if (anthills == null || !anthills.Active || truckBody == null) return;
-        int cap = anthills.settings.GetLevel(anthills.settings.MaxLevel).populationCap;
         for (int i = 0; i < count; i++)
         {
             float a = i * Mathf.PI * 2f / count;
             Vector3 pos = truckBody.position + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * distance;
-            anthills.DebugSpawnAnthill(pos, anthills.settings.MaxLevel, cap);
+            anthills.DebugSpawnAnthill(pos, anthills.settings.MaxLevel, true);
         }
     }
 
@@ -232,11 +229,6 @@ public class DebugOptions : MonoBehaviour
         if (AnthillSystem.Instance != null) AnthillSystem.Instance.DebugFillAnthills();
     }
 
-    public void ExpandNow()
-    {
-        if (AnthillSystem.Instance != null) AnthillSystem.Instance.DebugSetExpansionReady();
-    }
-
     // One-line state dump, handy from the Editor console / CLI eval.
     public static string Report()
     {
@@ -253,9 +245,7 @@ public class DebugOptions : MonoBehaviour
         if (ants != null) s += $" onScene={ants.AliveCount} feral={ants.FeralCount}";
         if (anthills != null && anthills.Active)
         {
-            int traveling = 0, building = 0;
-            foreach (var sq in anthills.Squads) { if (sq.building) building++; else traveling++; }
-            s += $" anthills={anthills.Anthills.Count} pop={anthills.TotalPopulation} squads={traveling} sites={building} packs={anthills.Packs.Count} built={anthills.AnthillsBuilt} destroyed={anthills.AnthillsDestroyed} cancelled={anthills.ExpansionsCancelled}";
+            s += $" anthills={anthills.Anthills.Count} pop={anthills.TotalPopulation} built={anthills.AnthillsBuilt} destroyed={anthills.AnthillsDestroyed} cancelled={anthills.ExpansionsCancelled}";
         }
         return s;
     }

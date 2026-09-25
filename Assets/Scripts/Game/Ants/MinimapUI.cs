@@ -58,14 +58,7 @@ public class MinimapUI : MonoBehaviour
         if (anthills != null && anthills.Active)
         {
             foreach (var h in anthills.Anthills)
-                Marker(h.position, 6f + 2.5f * h.level, settings.GetLevel(h.level).color * 1.6f, dot);
-            foreach (var sq in anthills.Squads)
-            {
-                if (sq.building) Marker(sq.position, 10f, SiteColor, ring);
-                else Marker(sq.position, 5f, SquadColor, dot);
-            }
-            foreach (var pk in anthills.Packs)
-                Marker(pk.position, 4f, PackColor, dot);
+                Marker(h.position, 6f + 2.5f * h.level, h.IsRuins ? new Color(0.45f, 0.45f, 0.45f) : settings.GetLevel(h.level).color * 1.3f, dot);
         }
 
         foreach (var truck in TruckEntity.All)

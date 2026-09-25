@@ -5,8 +5,6 @@ using UnityEngine;
 public class EconomySettings : ScriptableObject
 {
     [Header("Biomass drops")]
-    public int biomassPerAnthill = 30;
-    public int biomassPerSite = 5;
     [Tooltip("A big drop is split into at most this many pickups.")]
     public int maxPickupsPerDrop = 10;
 

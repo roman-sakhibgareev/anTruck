@@ -46,6 +46,8 @@ public class AntManager : MonoBehaviour
         public float actionTimer;       // attack animation playing: the ant stands still
         public float flashTimer;
         public float rammedTimer;
+        public float emergeTimer;       // coming out of an anthill entrance
+        public float emergeFromY;
         public bool feral;              // lost its group (anthill destroyed): attacks until despawned
         public bool alive;
         public int index;
@@ -287,8 +289,32 @@ public class AntManager : MonoBehaviour
         public TruckEntity attack;      // bite this truck when in reach
     }
 
+    // A new anthill ant walks out of the entrance and down onto the ground.
+    public void Emerge(Ant a, Vector3 entrance, Vector3 heading)
+    {
+        a.emergeTimer = EmergeTime;
+        a.emergeFromY = entrance.y;
+        a.heading = heading.sqrMagnitude > 0.01f ? heading.normalized : a.heading;
+        a.position = new Vector3(entrance.x, GroundHeight(entrance), entrance.z);
+        a.yOffset = entrance.y - a.position.y;
+        PlaceVisual(a, 1f);
+    }
+
+    const float EmergeTime = 1.5f;
+
     void UpdateAnt(Ant a, float dt)
     {
+        if (a.Role == AntRoleType.Queen && a.group != null && a.group.QueenPose(out Vector3 seat, out Vector3 seatHeading))
+        {
+            UpdateSittingQueen(a, seat, seatHeading, dt);
+            return;
+        }
+        if (a.emergeTimer > 0f)
+        {
+            UpdateEmerging(a, dt);
+            return;
+        }
+
         TruckEntity target = Nearest(targets, a.position, out float targetDistSq);
 
         Intent intent;
@@ -330,7 +356,7 @@ public class AntManager : MonoBehaviour
         }
 
         KeepOutOfCircle(a, safeZoneCenter, baseBlockRadius + a.Radius);
-        if (a.group is Anthill anthill) KeepOutOfCircle(a, anthill.position, anthill.radius + a.Radius * 0.5f);
+        if (a.group is Anthill anthill && a.Role != AntRoleType.Queen) KeepOutOfCircle(a, anthill.position, anthill.radius + a.Radius * 0.5f);
         a.position.x = Mathf.Clamp(a.position.x, mapMin.x, mapMax.x);
         a.position.z = Mathf.Clamp(a.position.z, mapMin.y, mapMax.y);
         a.position.y = GroundHeight(a.position);
@@ -342,8 +368,45 @@ public class AntManager : MonoBehaviour
         a.speed = Mathf.Lerp(a.speed, forward, Mathf.Min(1f, 15f * dt));
         PlaceVisual(a, dt);
         Animate(a, dt);
-
         a.rammedTimer -= dt;
+        UpdateFlash(a, dt);
+    }
+
+    // The anthill queen stays on her spot (on top of or next to the hill), idle.
+    void UpdateSittingQueen(Ant a, Vector3 seat, Vector3 heading, float dt)
+    {
+        a.velocity = Vector3.zero;
+        a.speed = a.moveSpeed = a.angularSpeed = 0f;
+        a.heading = Flat(heading).normalized;
+        float ground = GroundHeight(seat);
+        a.position = new Vector3(seat.x, ground, seat.z);
+        a.yOffset = Mathf.Max(0f, seat.y - ground);
+        a.up = Vector3.up;
+        a.transform.SetPositionAndRotation(a.position + Vector3.up * a.yOffset, Quaternion.LookRotation(a.heading));
+        Animate(a, dt);
+        UpdateFlash(a, dt);
+    }
+
+    // Out of the entrance: walk straight on, sliding down from the entrance height.
+    void UpdateEmerging(Ant a, float dt)
+    {
+        a.emergeTimer -= dt;
+        Vector3 previous = a.position;
+        a.moveSpeed = a.role.WalkSpeed;
+        a.position += a.heading * (a.moveSpeed * dt);
+        a.position.y = GroundHeight(a.position);
+        float t = Mathf.Clamp01(a.emergeTimer / EmergeTime);
+        a.yOffset = Mathf.Max(0f, (a.emergeFromY - a.position.y) * t);
+        a.velocity = (a.position - previous) / dt;
+        a.speed = a.moveSpeed;
+        a.angularSpeed = 0f;
+        PlaceVisual(a, dt);
+        Animate(a, dt);
+        if (a.emergeTimer <= 0f) a.yOffset = 0f;
+    }
+
+    void UpdateFlash(Ant a, float dt)
+    {
         if (a.flashTimer > 0f)
         {
             a.flashTimer -= dt;
@@ -419,8 +482,10 @@ public class AntManager : MonoBehaviour
         {
             TruckEntity target = TruckEntity.Find(g.targetTruckId);
             if (target == null || target.IgnoredByAnts) target = nearest;
-            // Soldiers fight; workers only defend themselves against a truck right next to them.
-            if (target != null && (a.Role == AntRoleType.Soldier || FlatDistanceSq(a.position, target.transform.position) < workerDefendRadius * workerDefendRadius))
+            // Soldiers fight; workers only defend themselves against a truck right next to
+            // them — unless the group has lost its queen, then everybody attacks.
+            if (target != null && (a.Role == AntRoleType.Soldier || g.Enraged
+                || FlatDistanceSq(a.position, target.transform.position) < workerDefendRadius * workerDefendRadius))
                 return Chase(a, target);
         }
 
@@ -432,7 +497,7 @@ public class AntManager : MonoBehaviour
             Vector3 toSlot = toAnchor + a.offset;
             float dist = toSlot.magnitude;
             if (dist < 1f) return default;
-            float travelSpeed = g is Squad ? settings.squadSpeed : settings.packSpeed;
+            float travelSpeed = g.TravelSpeed;
             // Walk with the group, run to catch up when left behind.
             float speed = Mathf.Min(role.RunSpeed, Mathf.Max(travelSpeed, role.WalkSpeed * Mathf.Clamp01(dist / 4f)) + Mathf.Max(0f, dist - 6f) * 0.5f);
             return new Intent { move = toSlot / dist * speed };
@@ -841,6 +906,7 @@ public class AntManager : MonoBehaviour
             Kill(a, true, sourceId);
             return;
         }
+        if (a.Role == AntRoleType.Queen && a.group != null) a.group.system.OnQueenDamaged(a.group, a.health);
         // The group turns on whoever shot it.
         var source = TruckEntity.Find(sourceId);
         if (a.group != null && source != null && !source.IgnoredByAnts)
@@ -874,13 +940,14 @@ public class AntManager : MonoBehaviour
         return a;
     }
 
+    // Queens are not listed in group.ants (the group tracks its queenAnt).
     public void AssignGroup(Ant a, AntGroup group, Vector3 offset)
     {
         if (a.group != null) a.group.ants.Remove(a);
         a.group = group;
         a.offset = offset;
         a.wanderTimer = 0f;
-        group.ants.Add(a);
+        if (a.Role != AntRoleType.Queen) group.ants.Add(a);
     }
 
     // Returns the ant to the pool without touching its group's population (it goes back to
@@ -924,6 +991,7 @@ public class AntManager : MonoBehaviour
         a.actionTimer = 0f;
         a.flashTimer = 0f;
         a.rammedTimer = 0f;
+        a.emergeTimer = 0f;
         a.yOffset = 0f;
         a.feral = false;
         a.group = null;
@@ -961,9 +1029,19 @@ public class AntManager : MonoBehaviour
 
         if (a.group != null)
         {
-            a.group.ants.Remove(a);
-            if (killed) a.group.OnKilled(a.Role);
+            var g = a.group;
+            g.ants.Remove(a);
             a.group = null;
+            if (a.Role == AntRoleType.Queen)
+            {
+                if (g.queenAnt == a) g.queenAnt = null;
+                if (killed) g.system.OnQueenKilled(g, sourceId);
+                else g.queenHealth = a.health;
+            }
+            else if (killed)
+            {
+                g.OnKilled(a.Role);
+            }
         }
         if (a.feral)
         {

@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fb8184095743d1b4dae00b74ac780d76, type: 3}
   m_Name: AnthillSettings
   m_EditorClassIdentifier: Assembly-CSharp::AnthillSettings
-  spawnMode: 1
+  useFixedSeed: 0
   seed: 12345
   simTickInterval: 0.5
   materializeRadius: 150
@@ -20,51 +20,49 @@ MonoBehaviour:
   maxMaterializedAnts: 300
   maxSpawnsPerFrame: 20
   maxDespawnsPerFrame: 40
+  entranceSpawnInterval: 0.35
   guardRadius: 25
   aggroRadius: 40
   leashRadius: 80
   formationRadius: 5
   levels:
-  - populationCap: 20
+  - prefab: {fileID: 3688458334777989502, guid: b88a6e0585430e648ba681d7f1b95cfb, type: 3}
+    diameter: 7.5
+    height: 3
     productionInterval: 6
-    health: 500
-    diameter: 12
+    guardLimit: 6
+    workerShare: 0.3
+    raiderCap: 30
+    queenHealth: 1500
+    queenOnTop: 0
     color: {r: 0.55, g: 0.3, b: 0.65, a: 1}
-  - populationCap: 35
-    productionInterval: 4
-    health: 1000
+  - prefab: {fileID: 2940922678144947473, guid: 211e4260cb8171840973f47c12e3357b, type: 3}
     diameter: 15
+    height: 5.6
+    productionInterval: 4
+    guardLimit: 10
+    workerShare: 0.3
+    raiderCap: 45
+    queenHealth: 2500
+    queenOnTop: 1
     color: {r: 0.6, g: 0.15, b: 0.35, a: 1}
-  - populationCap: 50
+  - prefab: {fileID: 4679490172575280019, guid: f4436d25335d0394194f5aededb1cfbc, type: 3}
+    diameter: 22.5
+    height: 8.2
     productionInterval: 3
-    health: 2000
-    diameter: 18
+    guardLimit: 14
+    workerShare: 0.3
+    raiderCap: 60
+    queenHealth: 4000
+    queenOnTop: 1
     color: {r: 0.3, g: 0.05, b: 0.12, a: 1}
   levelUpInterval: 180
-  anthillKillXp: 20
+  damagedThreshold: 0.5
+  ruinsLifetime: 90
   maxAnthills: 40
   baseCenter: {x: 0, y: 0, z: 0}
   baseExclusionRadius: 300
   initialAnthills: 6
-  initialAnthillPopulation: 10
   initialAnthillSpacing: 250
-  expansionMinPopulation: 15
-  expansionCooldown: 90
-  squadSize: 8
-  squadSpeed: 3
-  expansionMinDistance: 80
-  expansionMaxDistance: 200
   anthillMinSpacing: 60
   maxAnthillSlope: 20
-  siteSearchAttempts: 15
-  buildTime: 20
-  siteHealth: 150
-  siteDiameter: 12
-  siteKillXp: 5
-  packMinAnthillLevel: 2
-  packCooldown: {x: 60, y: 150}
-  packSizeMin: 5
-  packSizeMax: 10
-  packAnthillReserve: 10
-  packSpeed: 3.5
-  packMaxTravel: 400

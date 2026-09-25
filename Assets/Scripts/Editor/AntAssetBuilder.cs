@@ -36,6 +36,26 @@ public static class AntAssetBuilder
         AssetDatabase.SaveAssets();
     }
 
+    // Anthill levels: model and size always from the models, balance only if still empty
+    // (an old settings asset), so tuning in the inspector survives rebuilds.
+    public static void SetupAnthillLevels(AnthillSettings settings)
+    {
+        var defaults = ScriptableObject.CreateInstance<AnthillSettings>().levels;
+        if (settings.levels == null || settings.levels.Length != defaults.Length) settings.levels = defaults;
+        float[] heights = { 3f, 5.6f, 8.2f };
+        float[] diameters = { 7.5f, 15f, 22.5f };
+        for (int i = 0; i < settings.levels.Length; i++)
+        {
+            var l = settings.levels[i];
+            if (l.productionInterval <= 0f) l = defaults[i];
+            l.prefab = AnthillPrefab(i + 1);
+            l.diameter = diameters[i];
+            l.height = heights[i];
+            settings.levels[i] = l;
+        }
+        EditorUtility.SetDirty(settings);
+    }
+
     // ---------- Roles ----------
 
     struct RoleSpec

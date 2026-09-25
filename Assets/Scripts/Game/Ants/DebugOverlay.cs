@@ -63,7 +63,6 @@ public class DebugOverlay : MonoBehaviour
         AddToggle(() => options.noLevelUps, v => options.noLevelUps = v, "Без повышения уровня");
         AddToggle(() => options.antsIgnorePlayer, v => options.antsIgnorePlayer = v, "Муравьи игнорируют грузовик");
         AddToggle(() => options.turretIgnoresAnts, v => options.turretIgnoresAnts = v, "Пушка не бьёт муравьёв");
-        AddToggle(() => options.turretIgnoresAnthills, v => options.turretIgnoresAnthills = v, "Пушка не бьёт муравейники");
         AddToggle(() => options.freezeTruck, v => options.freezeTruck = v, "Заморозить грузовик");
         AddToggle(() => options.invulnerable, v => options.invulnerable = v, "Бессмертие");
         AddToggle(() => options.showWeaponDebug, v => options.showWeaponDebug = v, "Показать наводку");
@@ -78,7 +77,6 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "→ на базу", options.TeleportToBase);
         AddButton(() => "+ 6 муравейников ур.3", () => options.SpawnAnthillsAroundTruck());
         AddButton(() => "Заполнить муравейники", options.FillAnthills);
-        AddButton(() => "Экспансия сейчас", options.ExpandNow);
         AddButton(() => "Склад +100 / кузов +10", () => { options.AddStorage(100); options.AddCargo(10); });
         AddButton(() => "Склад −100 / кузов −10", () => { options.AddStorage(-100); options.AddCargo(-10); });
         AddButton(() => "Убить грузовик", options.KillTruck);
@@ -150,15 +148,8 @@ public class DebugOverlay : MonoBehaviour
                 else if (h.level == 2) l2++;
                 else l3++;
             }
-            int traveling = 0, building = 0;
-            foreach (var s in anthills.Squads)
-            {
-                if (s.building) building++;
-                else traveling++;
-            }
             sb.Append($"Муравейников: {anthills.Anthills.Count} / {settings.maxAnthills}   (ур.1: {l1}, ур.2: {l2}, ур.3: {l3})\n");
             sb.Append($"Всего муравьёв (численность): {anthills.TotalPopulation}\n");
-            sb.Append($"Отрядов в пути: {traveling}   строек: {building}   стай: {anthills.Packs.Count}\n");
             sb.Append($"Построено муравейников: {anthills.AnthillsBuilt}   уничтожено: {anthills.AnthillsDestroyed}   экспансий сорвано: {anthills.ExpansionsCancelled}\n");
 
             Anthill nearest = null;
@@ -175,9 +166,9 @@ public class DebugOverlay : MonoBehaviour
             }
             if (nearest != null)
             {
-                sb.Append($"\nБлижайший муравейник: {best:0} м, ур.{nearest.level}, HP {nearest.health:0}/{nearest.maxHealth:0}\n");
-                sb.Append($"  численность {nearest.population}, на сцене {nearest.Materialized}, агр: {(nearest.aggro ? "да" : "нет")}\n");
-                sb.Append($"  до экспансии {Mathf.Max(0f, nearest.expansionTimer):0} с, до уровня {Mathf.Max(0f, settings.levelUpInterval - nearest.levelTimer):0} с");
+                sb.Append($"\nБлижайший муравейник: {best:0} м, ур.{nearest.level} ({nearest.state}), королева {nearest.queenHealth:0}/{nearest.queenMaxHealth:0}\n");
+                sb.Append($"  солдат {nearest.Soldiers} (охрана {nearest.guardSoldiers}), строителей {nearest.Workers}, на сцене {nearest.Materialized}, агр: {(nearest.aggro ? "да" : "нет")}\n");
+                sb.Append($"  до уровня {Mathf.Max(0f, settings.levelUpInterval - nearest.levelTimer):0} с");
             }
         }
         AppendWeapons();

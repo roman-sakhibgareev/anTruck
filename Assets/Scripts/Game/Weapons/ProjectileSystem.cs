@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // All weapon projectiles in flight (pooled). Projectiles are real: they fly straight from the
-// muzzle and can miss. Each step sweeps against ants, ant structures and the ground — never
+// muzzle and can miss. Each step sweeps against ants and the ground — never
 // against trucks, so a truck can't shoot itself (or another truck). Also owns the simple
 // effects: muzzle flashes, tracers (the projectile visual) and shell bursts.
 public class ProjectileSystem : MonoBehaviour
@@ -92,7 +92,6 @@ public class ProjectileSystem : MonoBehaviour
 
     void UpdateProjectiles(float dt)
     {
-        var structures = anthills != null && anthills.Active ? anthills : null;
         for (int i = flying.Count - 1; i >= 0; i--)
         {
             Projectile p = flying[i];
@@ -104,11 +103,10 @@ public class ProjectileSystem : MonoBehaviour
             Vector3 to = from + step;
 
             AntManager.Ant hitAnt = ants.SweepTest(from, to, projectileRadius);
-            AntGroup hitStructure = hitAnt == null && structures != null ? structures.SweepStructures(from, to, projectileRadius) : null;
             float ground = ants.GroundHeight(to);
-            bool hitGround = hitAnt == null && hitStructure == null && to.y < ground;
+            bool hitGround = hitAnt == null && to.y < ground;
 
-            if (hitAnt != null || hitStructure != null || hitGround || expired)
+            if (hitAnt != null || hitGround || expired)
             {
                 Vector3 impact = hitAnt != null ? ClosestOnSegment(from, to, hitAnt.AimPoint)
                     : hitGround ? new Vector3(to.x, ground, to.z) : to;
@@ -117,15 +115,11 @@ public class ProjectileSystem : MonoBehaviour
 
                 if (p.weapon.splashRadius > 0f)
                 {
-                    Explode(p, impact, damage, structures);
+                    Explode(p, impact, damage);
                 }
                 else if (hitAnt != null)
                 {
                     WorldActions.ApplyDamage(hitAnt.id, damage, p.ownerId);
-                }
-                else if (hitStructure != null)
-                {
-                    WorldActions.ApplyDamage(hitStructure.id, damage, p.ownerId);
                 }
                 Release(i);
                 continue;
@@ -137,14 +131,13 @@ public class ProjectileSystem : MonoBehaviour
         }
     }
 
-    // Shell burst: full damage to every ant and structure within the splash radius.
-    void Explode(Projectile p, Vector3 point, float damage, AnthillSystem structures)
+    // Shell burst: full damage to every ant within the splash radius.
+    void Explode(Projectile p, Vector3 point, float damage)
     {
         float radius = p.weapon.splashRadius;
         splashHits.Clear();
         ants.QueryRadius(point, radius, splashHits);
         foreach (var b in splashHits) WorldActions.ApplyDamage(b.id, damage, p.ownerId);
-        if (structures != null) structures.DamageStructuresInRadius(point, radius, damage, p.ownerId);
 
         Transform t = explosionPool.Count > 0 ? explosionPool.Pop() : CreateSphere("Burst", explosionMaterial);
         t.position = point;
