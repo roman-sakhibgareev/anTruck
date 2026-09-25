@@ -52,6 +52,9 @@ public class AntManager : MonoBehaviour
         // Animation
         public int animState = -1;
         public float corpseAge;
+        public LODGroup lodGroup;
+        public bool animFar;            // far (LOD2 range): animator updated by hand every few frames
+        public float animPending;       // time not yet fed to a far animator
         public float yOffset;           // corpse lowering / sinking
 
         public int Id => id;
@@ -101,6 +104,13 @@ public class AntManager : MonoBehaviour
     [Header("Animation")]
     public float crossFade = 0.15f;
 
+    [Header("LOD / animation cost")]
+    [Tooltip("Screen height fraction where LOD0→LOD1, LOD1→LOD2 and LOD2→culled switch (LODGroup transitions, before QualitySettings.lodBias).")]
+    public float[] lodTransitions = { 0.18f, 0.07f, 0.004f };
+    [Tooltip("Ants smaller on screen than this (the LOD2 range) animate only every farAnimationInterval frames.")]
+    public float farAnimationScreenHeight = 0.07f;
+    public int farAnimationInterval = 3;
+
     [Header("Corpses")]
     [Tooltip("Seconds a corpse lies before sinking into the ground.")]
     public float corpseLifetime = 5f;
@@ -143,6 +153,9 @@ public class AntManager : MonoBehaviour
     MaterialPropertyBlock flashBlock;
     float maxHitReach;
     bool cubesMode;
+    int frame;
+    Camera viewCamera;
+    float screenHeightFactor;           // 1 / (2 tan(fov/2)) / lodBias-free
 
     // (ant, id of the entity that killed it — a truck, 0 = world)
     public event Action<Ant, int> AntKilled;
@@ -202,6 +215,9 @@ public class AntManager : MonoBehaviour
         if (dt <= 0f) return;
 
         if (cubesMode != DebugOptions.AntsAsCubes) SwapVisuals(DebugOptions.AntsAsCubes);
+        frame++;
+        viewCamera = Camera.main;
+        if (viewCamera != null) screenHeightFactor = QualitySettings.lodBias / (2f * Mathf.Tan(viewCamera.fieldOfView * 0.5f * Mathf.Deg2Rad));
         RebuildGrid();
 
         targets.Clear();
@@ -552,7 +568,9 @@ public class AntManager : MonoBehaviour
     // on the spot plays Turn_L / Turn_R at the real angular speed.
     void Animate(Ant a, float dt)
     {
-        if (a.animator == null || a.actionTimer > 0f) return;
+        if (a.animator == null) return;
+        UpdateAnimatorRate(a, dt);
+        if (a.actionTimer > 0f) return;
         var role = a.role;
         float v = a.speed;
         float w = a.angularSpeed;
@@ -572,6 +590,32 @@ public class AntManager : MonoBehaviour
         else { gait = 2f; mul = v / run; }
         a.animator.SetFloat(GaitParam, gait);
         a.animator.SetFloat(MoveSpeedParam, mul);
+    }
+
+    // Near ants: the Animator updates itself (and skips itself off screen, CullCompletely).
+    // Far ants (LOD2 range): the Animator is disabled and advanced by hand every few frames
+    // with the accumulated time, staggered by id; not at all while off screen.
+    void UpdateAnimatorRate(Ant a, float dt)
+    {
+        bool far = false;
+        if (viewCamera != null && farAnimationInterval > 1)
+        {
+            float dist = Vector3.Distance(viewCamera.transform.position, a.position);
+            far = a.role.Length * screenHeightFactor / Mathf.Max(dist, 0.1f) < farAnimationScreenHeight;
+        }
+        if (far != a.animFar)
+        {
+            a.animFar = far;
+            a.animator.enabled = !far;
+            a.animPending = 0f;
+        }
+        if (!far) return;
+        a.animPending += dt;
+        if ((frame + a.id) % farAnimationInterval != 0) return;
+        bool visible = false;
+        for (int i = 0; i < a.renderers.Length && !visible; i++) visible = a.renderers[i].isVisible;
+        if (visible) a.animator.Update(a.animPending);
+        a.animPending = 0f;
     }
 
     void SetState(Ant a, int state)
@@ -639,6 +683,11 @@ public class AntManager : MonoBehaviour
         a.corpseAge = 0f;
         a.yOffset = 0f;
         a.animState = -1;
+        if (a.animator != null && a.animFar)
+        {
+            a.animFar = false;
+            a.animator.enabled = true;
+        }
         SetState(a, StateDeath);
         corpses.Add(a);
         // Over the limit: the oldest corpses start sinking now.
@@ -928,6 +977,9 @@ public class AntManager : MonoBehaviour
         a.transform = go.transform;
         a.cube = cube;
         a.animator = cube ? null : go.GetComponent<Animator>();
+        if (a.animator != null) a.animator.enabled = true;
+        a.animFar = false;
+        a.animPending = 0f;
         a.renderers = cube ? new[] { go.GetComponentInChildren<Renderer>() } : go.GetComponentsInChildren<Renderer>(true);
         if (cube) a.renderers[0].sharedMaterial = cubeMaterials[(int)a.Role];
     }
@@ -971,7 +1023,23 @@ public class AntManager : MonoBehaviour
         var go = Instantiate(role.prefab, antRoot);
         go.name = "Ant_" + role.type;
         go.transform.localScale = Vector3.one * role.scale;
+        var animator = go.GetComponent<Animator>();
+        if (animator != null) animator.keepAnimatorStateOnDisable = true;
+        ApplyLodTransitions(go.GetComponent<LODGroup>());
         return go;
+    }
+
+    // LOD0/1/2 of the model (LODGroup made by the importer from the *_LOD<n> meshes) with the
+    // transitions from lodTransitions.
+    void ApplyLodTransitions(LODGroup group)
+    {
+        if (group == null) return;
+        var lods = group.GetLODs();
+        for (int i = 0; i < lods.Length && i < lodTransitions.Length; i++) lods[i].screenRelativeTransitionHeight = lodTransitions[i];
+        // Transitions must decrease.
+        for (int i = 1; i < lods.Length; i++)
+            lods[i].screenRelativeTransitionHeight = Mathf.Min(lods[i].screenRelativeTransitionHeight, lods[i - 1].screenRelativeTransitionHeight * 0.99f);
+        group.SetLODs(lods);
     }
 
     GameObject CreateCube(AntRole role)

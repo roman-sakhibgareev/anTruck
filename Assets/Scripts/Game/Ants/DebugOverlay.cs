@@ -14,6 +14,7 @@ public class DebugOverlay : MonoBehaviour
     public AnthillSystem anthills;
     public AnthillSettings settings;
     public DebugOptions options;
+    public PerfTest perf;
 
     GameObject panel;
     Text text;
@@ -81,6 +82,7 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Склад +100 / кузов +10", () => { options.AddStorage(100); options.AddCargo(10); });
         AddButton(() => "Склад −100 / кузов −10", () => { options.AddStorage(-100); options.AddCargo(-10); });
         AddButton(() => "Убить грузовик", options.KillTruck);
+        AddButton(() => perf != null && perf.Running ? "Замер идёт…" : "Замер производительности", () => { if (perf != null) perf.Begin(); });
         AddButton(() => "Сохранить сейчас", options.SaveNow);
         AddButton(() => "Загрузить сохранение", options.LoadNow);
     }

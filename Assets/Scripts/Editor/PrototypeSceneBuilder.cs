@@ -123,6 +123,11 @@ public static class PrototypeSceneBuilder
         var weaponDebug = systems.AddComponent<WeaponDebugView>();
         weaponDebug.lineMaterial = Mat("DebugLines", Color.white, null, "Sprites/Default");
         debugOptions.game = game;
+        var perf = systems.AddComponent<PerfTest>();
+        perf.options = debugOptions;
+        overlay.perf = perf;
+        // Frame timings (CPU main / render thread, GPU) for PerfTest.
+        PlayerSettings.enableFrameTimingStats = true;
 
         ants.settings = anthillSettings;
         ants.terrain = terrain;

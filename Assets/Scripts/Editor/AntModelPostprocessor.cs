@@ -23,6 +23,9 @@ public class AntModelPostprocessor : AssetPostprocessor
             importer.animationType = ModelImporterAnimationType.Generic;
             importer.avatarSetup = ModelImporterAvatarSetup.CreateFromThisModel;
             importer.motionNodeName = "";
+            // Bones are not needed as GameObjects (nothing attaches to them): the Animator
+            // writes the skeleton straight to the skinned meshes, much cheaper per ant.
+            importer.optimizeGameObjects = true;
             importer.importAnimation = true;
             importer.importConstraints = false;
             importer.importCameras = false;

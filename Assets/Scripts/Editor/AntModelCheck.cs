@@ -39,6 +39,8 @@ public static class AntModelCheck
         }
         var go = Object.Instantiate(prefab);
         go.hideFlags = HideFlags.HideAndDontSave;
+        // Imported with Optimize Game Objects: bring the bones back to inspect them.
+        AnimatorUtility.DeoptimizeTransformHierarchy(go);
         try
         {
             var t = go.transform;
