@@ -53,6 +53,12 @@ public class BaseDefenseSettings : ScriptableObject
     [Tooltip("Levels 1..5, shared by all towers.")]
     public TowerLevel[] towerLevels = new TowerLevel[0];
 
+    [Header("Repair (garage, tab \"База\")")]
+    [Tooltip("Biomass per point of health restored.")]
+    public float repairCostPerHp = 0.02f;
+    [Tooltip("Restoring a destroyed segment / tower costs its full health × this × repairCostPerHp.")]
+    public float rebuildCostFactor = 2.5f;
+
     [Header("Ants")]
     [Tooltip("An ant fits through a breach if it is wider than the ant's body (hit radius) plus this on each side.")]
     public float breachMargin = 0.5f;

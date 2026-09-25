@@ -4,9 +4,11 @@ using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
 
-// Garage window: one row per slot with every part for it — price, stat changes
-// (current → after install) and a buy button. Opens with E on the garage pad; the game keeps
-// running while it is open (the truck just stands still).
+// Garage window, two tabs. "Грузовик": one row per slot with every part for it — price, stat
+// changes (current → after install) and a buy button. "База": repair and restore walls,
+// gate, towers and HQ (price per health point, total shown; not while ants are inside) and
+// the tower upgrade (level, price, stats now → next). Opens with E on the garage pad; the
+// game keeps running while it is open (the truck just stands still).
 public class GarageUI : MonoBehaviour
 {
     public GameManager game;
@@ -31,6 +33,19 @@ public class GarageUI : MonoBehaviour
 
     GameObject window;
     Text header;
+    GameObject truckTab, baseTab;
+    Image truckTabButton, baseTabButton;
+
+    class BaseRow
+    {
+        public StructureKind kind;
+        public Text status;
+        public Button repair, rebuild;
+        public Text repairLabel, rebuildLabel;
+    }
+    readonly List<BaseRow> baseRows = new List<BaseRow>();
+    Text baseWarning, towerText, upgradeLabel;
+    Button upgradeButton;
     readonly List<Card> cards = new List<Card>();
     readonly Dictionary<PartSlot, Text> slotTitles = new Dictionary<PartSlot, Text>();
     readonly StringBuilder sb = new StringBuilder();
@@ -72,9 +87,89 @@ public class GarageUI : MonoBehaviour
         if (game.LocalPlayer != null && WorldActions.TryPurchasePart(game.LocalPlayer.id, part.id, 0)) Refresh();
     }
 
+    void ShowTab(bool truck)
+    {
+        truckTab.SetActive(truck);
+        baseTab.SetActive(!truck);
+        truckTabButton.color = truck ? InstalledColor : UIFactory.PanelColor;
+        baseTabButton.color = truck ? UIFactory.PanelColor : InstalledColor;
+        if (IsOpen) Refresh();
+    }
+
+    static string KindName(StructureKind kind)
+    {
+        switch (kind)
+        {
+            case StructureKind.Wall: return "Стены";
+            case StructureKind.Gate: return "Ворота";
+            case StructureKind.Tower: return "Башни";
+            default: return "Штаб";
+        }
+    }
+
+    void RefreshBase()
+    {
+        var defense = baseController.defense;
+        if (defense == null) return;
+        bool invaded = defense.Invaded;
+        int storage = baseController.Storage;
+        baseWarning.text = invaded ? "<color=#ff6050><b>Муравьи на базе — ремонт недоступен</b></color>" : "Ремонт — за биомассу со склада";
+        foreach (var row in baseRows)
+        {
+            int hp = defense.TotalHealth(row.kind, out float max);
+            int repairCost = defense.RepairCost(row.kind, out float missing, out int damaged);
+            int rebuildCost = defense.RebuildCost(row.kind, out int destroyed);
+            row.status.text = $"<b>{KindName(row.kind)}</b>\n<size=18>прочность {hp} / {Mathf.RoundToInt(max)}" +
+                              (destroyed > 0 ? $", <color=#ff8070>разрушено: {destroyed}</color>" : "") + "</size>";
+            row.repair.interactable = !invaded && damaged > 0 && storage >= repairCost;
+            row.repairLabel.text = damaged > 0 ? $"Починить {Mathf.RoundToInt(missing)} HP — {repairCost} био" : "Целы";
+            row.rebuild.interactable = !invaded && destroyed > 0 && storage >= rebuildCost;
+            row.rebuildLabel.text = destroyed > 0 ? $"Восстановить ({destroyed}) — {rebuildCost} био" : "Нечего восстанавливать";
+        }
+
+        var towers = defense.Towers;
+        if (towers == null) return;
+        int lvl = towers.Level;
+        sb.Clear();
+        sb.Append($"<b>Башни: уровень {lvl} / {towers.MaxLevel}</b>  (общий для всех четырёх)\n");
+        StatType[] stats = { StatType.Damage, StatType.FireRate, StatType.Range, StatType.TurnSpeed, StatType.Spread };
+        bool maxed = lvl >= towers.MaxLevel;
+        foreach (var stat in stats)
+        {
+            float now = towers.StatAt(lvl, stat);
+            sb.Append("<size=19>").Append(StatInfo.Name(stat)).Append(": ").Append(StatInfo.Format(stat, now));
+            if (!maxed)
+            {
+                float next = towers.StatAt(lvl + 1, stat);
+                string color = (next > now) != StatInfo.LowerIsBetter(stat) ? "#90ff90" : "#ff9090";
+                sb.Append(" → <color=").Append(color).Append('>').Append(StatInfo.Format(stat, next)).Append("</color>");
+            }
+            sb.Append("</size>\n");
+        }
+        towerText.text = sb.ToString();
+        int price = maxed ? 0 : towers.settings.towerLevels[lvl].price;
+        upgradeButton.interactable = !maxed && storage >= price;
+        upgradeLabel.text = maxed ? "Максимальный уровень" : $"Улучшить до {lvl + 1} — {price} био";
+    }
+
+    void RepairBase(StructureKind kind, bool rebuild)
+    {
+        if (game.LocalPlayer != null && WorldActions.TryRepairBase(game.LocalPlayer.id, kind, rebuild)) Refresh();
+    }
+
+    void UpgradeTowers()
+    {
+        if (game.LocalPlayer != null && WorldActions.TryUpgradeTowers(game.LocalPlayer.id)) Refresh();
+    }
+
     void Refresh()
     {
         header.text = $"<b>ГАРАЖ</b>     Склад: <b>{baseController.Storage}</b> био";
+        if (baseTab.activeSelf)
+        {
+            RefreshBase();
+            return;
+        }
         foreach (var pair in slotTitles)
         {
             var current = loadout.Get(pair.Key);
@@ -146,7 +241,24 @@ public class GarageUI : MonoBehaviour
         window = panel.gameObject;
 
         header = UIFactory.Text("Header", panel.transform, 36, TextAnchor.MiddleLeft);
-        UIFactory.Place(header.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(30f, -70f), new Vector2(-260f, -10f));
+        UIFactory.Place(header.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(30f, -70f), new Vector2(-760f, -10f));
+
+        var truckButton = UIFactory.Button("TabTruck", panel.transform, () => ShowTab(true), out var tl, 24);
+        tl.text = "Грузовик";
+        UIFactory.Place((RectTransform)truckButton.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-740f, -64f), new Vector2(-510f, -16f));
+        truckTabButton = truckButton.GetComponent<Image>();
+        var baseButton = UIFactory.Button("TabBase", panel.transform, () => ShowTab(false), out var bl, 24);
+        bl.text = "База";
+        UIFactory.Place((RectTransform)baseButton.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-500f, -64f), new Vector2(-270f, -16f));
+        baseTabButton = baseButton.GetComponent<Image>();
+
+        truckTab = new GameObject("TruckTab", typeof(RectTransform));
+        truckTab.transform.SetParent(panel.transform, false);
+        UIFactory.Stretch((RectTransform)truckTab.transform);
+        baseTab = new GameObject("BaseTab", typeof(RectTransform));
+        baseTab.transform.SetParent(panel.transform, false);
+        UIFactory.Stretch((RectTransform)baseTab.transform);
+        BuildBaseTab(baseTab.transform);
 
         var close = UIFactory.Button("Close", panel.transform, Close, out var closeLabel, 24);
         closeLabel.text = "Закрыть (E / Esc)";
@@ -162,7 +274,7 @@ public class GarageUI : MonoBehaviour
         {
             // Weapon cards list five stats: that row is taller.
             float rowHeight = slot == PartSlot.Weapon ? 230f : 170f;
-            var title = UIFactory.Text("Slot" + slot, panel.transform, 26, TextAnchor.MiddleLeft);
+            var title = UIFactory.Text("Slot" + slot, truckTab.transform, 26, TextAnchor.MiddleLeft);
             UIFactory.Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, y - rowHeight + 10f), new Vector2(250f, y));
             slotTitles[slot] = title;
 
@@ -170,10 +282,41 @@ public class GarageUI : MonoBehaviour
             for (int i = 0; i < parts.Count; i++)
             {
                 float x = left + i * cardStep;
-                cards.Add(BuildCard(panel.transform, parts[i], new Vector2(x, y - rowHeight + 10f), new Vector2(x + cardStep - 10f, y)));
+                cards.Add(BuildCard(truckTab.transform, parts[i], new Vector2(x, y - rowHeight + 10f), new Vector2(x + cardStep - 10f, y)));
             }
             y -= rowHeight;
         }
+        ShowTab(true);
+    }
+
+    void BuildBaseTab(Transform tab)
+    {
+        baseWarning = UIFactory.Text("Warning", tab, 24, TextAnchor.MiddleLeft);
+        UIFactory.Place(baseWarning.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(30f, -130f), new Vector2(-30f, -84f));
+        StructureKind[] kinds = { StructureKind.Wall, StructureKind.Gate, StructureKind.Tower, StructureKind.Headquarters };
+        float y = -140f;
+        foreach (var kind in kinds)
+        {
+            var bg = UIFactory.Image("Row_" + kind, tab, UIFactory.PanelColor);
+            UIFactory.Place(bg.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, y - 80f), new Vector2(1470f, y));
+            var row = new BaseRow { kind = kind };
+            row.status = UIFactory.Text("Status", bg.transform, 24, TextAnchor.MiddleLeft);
+            UIFactory.Place(row.status.rectTransform, Vector2.zero, new Vector2(0f, 1f), new Vector2(16f, 0f), new Vector2(560f, 0f));
+            var k = kind;
+            row.repair = UIFactory.Button("Repair", bg.transform, () => RepairBase(k, false), out row.repairLabel, 20);
+            UIFactory.Place((RectTransform)row.repair.transform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-880f, 12f), new Vector2(-460f, -12f));
+            row.rebuild = UIFactory.Button("Rebuild", bg.transform, () => RepairBase(k, true), out row.rebuildLabel, 20);
+            UIFactory.Place((RectTransform)row.rebuild.transform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-440f, 12f), new Vector2(-20f, -12f));
+            baseRows.Add(row);
+            y -= 92f;
+        }
+
+        var towerBg = UIFactory.Image("TowerUpgrade", tab, UIFactory.PanelColor);
+        UIFactory.Place(towerBg.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, y - 230f), new Vector2(1470f, y - 10f));
+        towerText = UIFactory.Text("Stats", towerBg.transform, 24, TextAnchor.UpperLeft);
+        UIFactory.Place(towerText.rectTransform, Vector2.zero, Vector2.one, new Vector2(16f, 10f), new Vector2(-460f, -10f));
+        upgradeButton = UIFactory.Button("Upgrade", towerBg.transform, UpgradeTowers, out upgradeLabel, 22);
+        UIFactory.Place((RectTransform)upgradeButton.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-440f, 20f), new Vector2(-20f, 90f));
     }
 
     Card BuildCard(Transform parent, TruckPart part, Vector2 min, Vector2 max)

@@ -515,6 +515,63 @@ public class BaseDefense : MonoBehaviour
         return best;
     }
 
+    // ---------- Repair (garage) ----------
+
+    // Damaged but standing structures of a kind: missing health and the price to fix it.
+    public int RepairCost(StructureKind kind, out float missing, out int count)
+    {
+        missing = 0f;
+        count = 0;
+        foreach (var s in structures)
+        {
+            if (s.kind != kind || s.destroyed || s.health >= s.maxHealth) continue;
+            missing += s.maxHealth - s.health;
+            count++;
+        }
+        return Mathf.CeilToInt(missing * settings.repairCostPerHp);
+    }
+
+    // Destroyed structures of a kind and the price to put them back.
+    public int RebuildCost(StructureKind kind, out int count)
+    {
+        count = 0;
+        float hp = 0f;
+        foreach (var s in structures)
+        {
+            if (s.kind != kind || !s.destroyed) continue;
+            hp += s.maxHealth;
+            count++;
+        }
+        return Mathf.CeilToInt(hp * settings.repairCostPerHp * settings.rebuildCostFactor);
+    }
+
+    public void Repair(StructureKind kind)
+    {
+        foreach (var s in structures)
+            if (s.kind == kind && !s.destroyed) SetHealth(s, s.maxHealth);
+    }
+
+    public void Rebuild(StructureKind kind)
+    {
+        foreach (var s in structures)
+            if (s.kind == kind && s.destroyed) SetHealth(s, s.maxHealth);
+    }
+
+    public int TotalHealth(StructureKind kind, out float max)
+    {
+        float hp = 0f;
+        max = 0f;
+        int n = 0;
+        foreach (var s in structures)
+        {
+            if (s.kind != kind) continue;
+            hp += s.health;
+            max += s.maxHealth;
+            n++;
+        }
+        return Mathf.RoundToInt(hp);
+    }
+
     // ---------- Debug ----------
 
     public void DebugDamageWalls(float fraction)

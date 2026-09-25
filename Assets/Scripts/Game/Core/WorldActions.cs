@@ -51,6 +51,34 @@ public static class WorldActions
         if (truck != null && amount > 0f) truck.Health.Heal(amount);
     }
 
+    // Base repairs from the garage ("База" tab), paid from the shared storage. Not while ants
+    // are inside the walls. rebuild: put destroyed ones back instead of fixing damaged ones.
+    public static bool TryRepairBase(int playerId, StructureKind kind, bool rebuild)
+    {
+        var game = GameManager.Instance;
+        var defense = game != null ? game.baseController.defense : null;
+        if (defense == null || defense.Invaded || game.IsDefeated || game.TruckOfPlayer(playerId) == null) return false;
+        int cost = rebuild ? defense.RebuildCost(kind, out int count) : defense.RepairCost(kind, out _, out count);
+        if (count == 0 || !game.baseController.TrySpend(cost)) return false;
+        if (rebuild) defense.Rebuild(kind);
+        else defense.Repair(kind);
+        game.Save();
+        return true;
+    }
+
+    // Next level for all four base towers.
+    public static bool TryUpgradeTowers(int playerId)
+    {
+        var game = GameManager.Instance;
+        var towers = game != null && game.baseController.defense != null ? game.baseController.defense.Towers : null;
+        if (towers == null || towers.Level >= towers.MaxLevel || game.TruckOfPlayer(playerId) == null) return false;
+        int price = towers.settings.towerLevels[towers.Level].price;
+        if (!game.baseController.TrySpend(price)) return false;
+        towers.SetLevel(towers.Level + 1);
+        game.Save();
+        return true;
+    }
+
     // Buys a garage part for the player's truck with biomass from the shared base storage.
     // Weapons go on 'mountIndex' (only mount 0 is open in the garage for now).
     public static bool TryPurchasePart(int playerId, string partId, int mountIndex = 0)
