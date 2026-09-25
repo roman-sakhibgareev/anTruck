@@ -2812,6 +2812,9 @@ MonoBehaviour:
   truckPushStrength: 10
   wanderSpeedFactor: 0.8
   roadkillSpeed: 10
+  roadkillDamage: 40
+  roadkillCooldown: 0.5
+  workerDefendRadius: 15
   crossFade: 0.15
   lodTransitions:
   - 0.18

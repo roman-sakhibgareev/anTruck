@@ -45,6 +45,7 @@ public class AntManager : MonoBehaviour
         public float biteTimer;
         public float actionTimer;       // attack animation playing: the ant stands still
         public float flashTimer;
+        public float rammedTimer;
         public bool feral;              // lost its group (anthill destroyed): attacks until despawned
         public bool alive;
         public int index;
@@ -98,8 +99,15 @@ public class AntManager : MonoBehaviour
     [Tooltip("How fast an ant is pushed out of a truck hull (1/s).")]
     public float truckPushStrength = 10f;
     public float wanderSpeedFactor = 0.8f;
-    [Tooltip("Truck faster than this (m/s) crushes ants it touches.")]
+    [Tooltip("Truck faster than this (m/s) rams the ants it touches…")]
     public float roadkillSpeed = 10f;
+    [Tooltip("…for this much damage at roadkillSpeed (grows with speed); queens are too big to ram.")]
+    public float roadkillDamage = 40f;
+    public float roadkillCooldown = 0.5f;
+
+    [Header("Roles")]
+    [Tooltip("Workers of an attacking group only bite a truck this close to them; the rest keep working.")]
+    public float workerDefendRadius = 15f;
 
     [Header("Animation")]
     public float crossFade = 0.15f;
@@ -260,6 +268,12 @@ public class AntManager : MonoBehaviour
         return d;
     }
 
+    static float FlatDistanceSq(Vector3 a, Vector3 b)
+    {
+        float dx = a.x - b.x, dz = a.z - b.z;
+        return dx * dx + dz * dz;
+    }
+
     static Vector3 Flat(Vector3 v)
     {
         v.y = 0f;
@@ -329,6 +343,7 @@ public class AntManager : MonoBehaviour
         PlaceVisual(a, dt);
         Animate(a, dt);
 
+        a.rammedTimer -= dt;
         if (a.flashTimer > 0f)
         {
             a.flashTimer -= dt;
@@ -400,11 +415,13 @@ public class AntManager : MonoBehaviour
             g.aggro = true;
             g.targetTruckId = nearest.Id;
         }
-        if (g.aggro)
+        if (g.aggro && a.Role != AntRoleType.Queen)
         {
             TruckEntity target = TruckEntity.Find(g.targetTruckId);
             if (target == null || target.IgnoredByAnts) target = nearest;
-            if (target != null) return Chase(a, target);
+            // Soldiers fight; workers only defend themselves against a truck right next to them.
+            if (target != null && (a.Role == AntRoleType.Soldier || FlatDistanceSq(a.position, target.transform.position) < workerDefendRadius * workerDefendRadius))
+                return Chase(a, target);
         }
 
         var role = a.role;
@@ -470,10 +487,11 @@ public class AntManager : MonoBehaviour
 
         if (dist < r)
         {
-            if (truck.Speed >= roadkillSpeed && a.Role != AntRoleType.Queen)
+            if (truck.Speed >= roadkillSpeed && a.Role != AntRoleType.Queen && a.rammedTimer <= 0f)
             {
-                WorldActions.Kill(a.id, truck.Id);
-                return true;
+                a.rammedTimer = roadkillCooldown;
+                WorldActions.ApplyDamage(a.id, roadkillDamage * truck.Speed / roadkillSpeed, truck.Id);
+                if (!a.alive) return true;
             }
             Vector3 normal = dist > 0.001f ? delta / dist : t.right * (Vector3.Dot(a.position - t.position, t.right) >= 0f ? 1f : -1f);
             normal = Flat(normal).normalized;
@@ -905,6 +923,7 @@ public class AntManager : MonoBehaviour
         a.biteTimer = 0f;
         a.actionTimer = 0f;
         a.flashTimer = 0f;
+        a.rammedTimer = 0f;
         a.yOffset = 0f;
         a.feral = false;
         a.group = null;
