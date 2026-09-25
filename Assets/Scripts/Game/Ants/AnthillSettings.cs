@@ -96,6 +96,24 @@ public class AnthillSettings : ScriptableObject
     [Tooltip("During the grace period raids keep at least this far from the base.")]
     public float graceKeepOut = 320f;
 
+    [Header("Expeditions (young queens)")]
+    [Tooltip("Anthills of this level or higher raise young queens.")]
+    public int expeditionMinLevel = 2;
+    [Tooltip("Game seconds between young queens of one anthill.")]
+    public float expeditionCooldown = 150f;
+    public int escortSoldiers = 6;
+    public int escortWorkers = 6;
+    [Tooltip("The new anthill is this much closer to the base than its parent, m.")]
+    public Vector2 expeditionAdvance = new Vector2(90f, 170f);
+    [Tooltip("Random deviation of the direction, degrees.")]
+    public float expeditionDeviation = 35f;
+    [Tooltip("No new anthill closer than this to the base.")]
+    public float expeditionMinBaseDistance = 200f;
+    [Tooltip("Build progress per second per living worker (6 workers × 1/360 = a minute).")]
+    public float buildRatePerWorker = 1f / 360f;
+    [Tooltip("Without workers the expedition waits for the parent's workers this long, then falls apart.")]
+    public float stallTimeout = 150f;
+
     [Header("Grace period")]
     [Tooltip("Game seconds at the start of a new game without base assaults (expeditions are allowed).")]
     public float gracePeriod = 600f;

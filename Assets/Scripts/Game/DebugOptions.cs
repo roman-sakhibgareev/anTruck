@@ -233,6 +233,15 @@ public class DebugOptions : MonoBehaviour
         anthills.DebugSpawnRaid(truckBody.position + fwd * distance, soldiers, workers);
     }
 
+    // Young queen with escort 'distance' m in front of the truck, heading for the base.
+    public void SpawnExpeditionAhead(float distance = 60f)
+    {
+        var anthills = AnthillSystem.Instance;
+        if (anthills == null || truckBody == null) return;
+        Vector3 fwd = Vector3.ProjectOnPlane(truckBody.transform.forward, Vector3.up).normalized;
+        anthills.DebugSpawnExpedition(truckBody.position + fwd * distance);
+    }
+
     public void SiegeNow()
     {
         if (AnthillSystem.Instance != null) AnthillSystem.Instance.DebugSiegeNow(14, 6);
@@ -266,7 +275,7 @@ public class DebugOptions : MonoBehaviour
         {
             int storming = 0;
             foreach (var r in anthills.Raids) if (r.Storming) storming++;
-            s += $" raids={anthills.Raids.Count} storming={storming} grace={anthills.GraceLeft:0}";
+            s += $" raids={anthills.Raids.Count} storming={storming} grace={anthills.GraceLeft:0} expeditions={anthills.Expeditions.Count}";
             s += $" anthills={anthills.Anthills.Count} pop={anthills.TotalPopulation} built={anthills.AnthillsBuilt} destroyed={anthills.AnthillsDestroyed} cancelled={anthills.ExpansionsCancelled}";
         }
         return s;

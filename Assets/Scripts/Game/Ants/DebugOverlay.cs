@@ -78,6 +78,7 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "+ 6 муравейников ур.3", () => options.SpawnAnthillsAroundTruck());
         AddButton(() => "Заполнить муравейники", options.FillAnthills);
         AddButton(() => "+ Рейд впереди (10+4)", () => options.SpawnRaidAhead());
+        AddButton(() => "+ Экспедиция впереди", () => options.SpawnExpeditionAhead());
         AddButton(() => "Штурм сейчас", options.SiegeNow);
         AddButton(() => "Пропустить льготный период", options.SkipGrace);
         AddButton(() => "Склад +100 / кузов +10", () => { options.AddStorage(100); options.AddCargo(10); });
@@ -160,6 +161,9 @@ public class DebugOverlay : MonoBehaviour
                 raidAnts += r.Population;
             }
             sb.Append($"Рейдов: {anthills.Raids.Count} (штурмуют {storming}, муравьёв {raidAnts}, всего вышло {anthills.RaidsLaunched})   льготный период: {(anthills.GraceActive ? $"{anthills.GraceLeft:0} с" : "закончился")}\n");
+            int building = 0;
+            foreach (var e in anthills.Expeditions) if (e.Building) building++;
+            sb.Append($"Экспедиций королев: {anthills.Expeditions.Count - building} в пути, {building} строят\n");
             sb.Append($"Построено муравейников: {anthills.AnthillsBuilt}   уничтожено: {anthills.AnthillsDestroyed}   экспансий сорвано: {anthills.ExpansionsCancelled}\n");
 
             Anthill nearest = null;

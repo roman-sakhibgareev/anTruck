@@ -27,6 +27,24 @@ public class AntWorldSave
     public int raidsLaunched;
     public List<AnthillSave> anthills = new List<AnthillSave>();
     public List<RaidSave> raids = new List<RaidSave>();
+    public List<ExpeditionSave> expeditions = new List<ExpeditionSave>();
+}
+
+[Serializable]
+public class ExpeditionSave
+{
+    public int id;
+    public Vector3 position;
+    public Vector3 target;
+    public int parentId;
+    public int state;
+    public float progress;
+    public float stallTimer;
+    public bool reinforcementSent;
+    public int workers;
+    public int soldiers;
+    public float queenHealth;
+    public float queenYaw;
 }
 
 [Serializable]
@@ -42,6 +60,7 @@ public class RaidSave
     public bool enraged;
     public bool insideBase;
     public int siegeTarget = -1;
+    public int destinationId;
 }
 
 [Serializable]
@@ -60,4 +79,5 @@ public class AnthillSave
     public float productionTimer;
     public float levelTimer;
     public float workerAccumulator;
+    public float expeditionTimer;
 }

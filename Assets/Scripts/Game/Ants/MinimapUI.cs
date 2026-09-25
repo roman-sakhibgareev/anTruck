@@ -18,6 +18,7 @@ public class MinimapUI : MonoBehaviour
     static readonly Color SquadColor = Color.white;
     static readonly Color SiteColor = new Color(1f, 0.85f, 0.2f);
     static readonly Color PackColor = new Color(1f, 0.5f, 0.15f);
+    static readonly Color QueenColor = new Color(0.85f, 0.35f, 1f);
     static readonly Color RaidColor = new Color(1f, 0.55f, 0.1f);
     static readonly Color SiegeColor = new Color(1f, 0.1f, 0.1f);
     static readonly Color PlayerColor = new Color(0.3f, 0.9f, 1f);
@@ -61,6 +62,12 @@ public class MinimapUI : MonoBehaviour
         {
             foreach (var h in anthills.Anthills)
                 Marker(h.position, 6f + 2.5f * h.level, h.IsRuins ? new Color(0.45f, 0.45f, 0.45f) : settings.GetLevel(h.level).color * 1.3f, dot);
+            foreach (var e in anthills.Expeditions)
+            {
+                // Young queen: purple ring with a dot; a construction site: yellow ring.
+                Marker(e.Building ? e.target : e.position, 13f, e.Building ? new Color(1f, 0.85f, 0.2f) : QueenColor, ring);
+                Marker(e.position, 6f, QueenColor, dot);
+            }
             foreach (var r in anthills.Raids)
                 Marker(r.position, 5f + Mathf.Sqrt(r.Population) * 1.2f, r.Storming ? SiegeColor : RaidColor, dot);
         }

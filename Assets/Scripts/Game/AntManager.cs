@@ -339,7 +339,7 @@ public class AntManager : MonoBehaviour
 
         // Walk around the round obstacles instead of pushing into them.
         AvoidCircle(a, ref intent.move, safeZoneCenter, baseBlockRadius + a.Radius);
-        if (a.group is Anthill home) AvoidCircle(a, ref intent.move, home.position, home.radius + a.Radius * 0.5f);
+        if (a.group != null && a.group.HillRadius > 0f) AvoidCircle(a, ref intent.move, a.group.position, a.group.HillRadius + a.Radius * 0.5f);
 
         Vector3 previous = a.position;
         Steer(a, intent, dt);
@@ -356,7 +356,7 @@ public class AntManager : MonoBehaviour
         }
 
         KeepOutOfCircle(a, safeZoneCenter, baseBlockRadius + a.Radius);
-        if (a.group is Anthill anthill && a.Role != AntRoleType.Queen) KeepOutOfCircle(a, anthill.position, anthill.radius + a.Radius * 0.5f);
+        if (a.group != null && a.group.HillRadius > 0f && a.Role != AntRoleType.Queen) KeepOutOfCircle(a, a.group.position, a.group.HillRadius + a.Radius * 0.5f);
         a.position.x = Mathf.Clamp(a.position.x, mapMin.x, mapMax.x);
         a.position.z = Mathf.Clamp(a.position.z, mapMin.y, mapMax.y);
         a.position.y = GroundHeight(a.position);
@@ -490,6 +490,7 @@ public class AntManager : MonoBehaviour
         }
 
         var role = a.role;
+        if (g is Expedition site && site.Building && a.Role == AntRoleType.Worker) return BuildIntent(a, site);
         Vector3 toAnchor = Flat(g.position - a.position);
 
         if (g.IsTraveling)
@@ -510,6 +511,24 @@ public class AntManager : MonoBehaviour
             return new Intent { move = toAnchor.normalized * role.RunSpeed };
         }
         return new Intent { move = Wander(a, dt, g.position, guard) };
+    }
+
+    // Builders at a construction site: each at its own spot on the edge, digging (Attack clip).
+    Intent BuildIntent(Ant a, Expedition site)
+    {
+        Vector3 dir = Flat(a.offset);
+        dir = dir.sqrMagnitude > 0.01f ? dir.normalized : Vector3.forward;
+        Vector3 spot = site.position + dir * (site.radius + a.Radius * 0.6f);
+        Vector3 to = Flat(spot - a.position);
+        if (to.magnitude > 1.5f) return new Intent { move = to.normalized * a.role.WalkSpeed };
+        TurnTowards(a, Flat(site.position - a.position), a.role.TurnSpeed * Time.deltaTime);
+        a.biteTimer -= Time.deltaTime;
+        if (a.biteTimer <= 0f && a.actionTimer <= 0f)
+        {
+            a.biteTimer = Range(1.5f, 3f);
+            PlayAttack(a);
+        }
+        return default;
     }
 
     // Run at the truck; stop and bite when it is within reach.

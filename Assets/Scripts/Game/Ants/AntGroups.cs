@@ -1,7 +1,9 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum GroupKind { Anthill, Raid }
+public enum GroupKind { Anthill, Raid, Expedition }
+
+public enum ExpeditionState { Travel, Build, Stalled }
 
 public enum RaidState { Roam, Chase, Siege }
 
@@ -43,6 +45,8 @@ public abstract class AntGroup
     public virtual float TravelSpeed => 3f;
     // Every ant of the group attacks trucks on sight (no queen to guard any more).
     public virtual bool Enraged => false;
+    // Radius of the hill (anthill or construction site) the group's ants stay off; 0 = none.
+    public virtual float HillRadius => 0f;
 
     public int MaterializedOf(AntRoleType role)
     {
@@ -85,12 +89,14 @@ public class Anthill : AntGroup
     public float workerAccumulator;    // spreads workers among the raiders by workerShare
     public float ruinsTimer;
     public float queenYaw;             // where she looks
+    public float expeditionTimer;      // level 2+: time until the next young queen is ready
     public AnthillView view;
 
     public override GroupKind Kind => GroupKind.Anthill;
     public bool IsRuins => state == AnthillState.Ruins;
     public int Raiders => Population - guardSoldiers;
     public override bool Enraged => IsRuins;
+    public override float HillRadius => radius;
 
     public override void OnKilled(AntRoleType role)
     {
@@ -125,6 +131,7 @@ public class Raid : AntGroup
     public RaidState state;
     public Vector3 waypoint;
     public int sourceId;               // anthill it came from (0 = none)
+    public AntGroup destination;       // reinforcement: walks to this group and joins it
     public bool enraged;               // leftovers of a destroyed anthill: attack everything
     public bool insideBase;            // storming: got through the walls
     public int siegeTarget = -1;       // storming: wall segment / tower being attacked (-1 = none)
@@ -134,4 +141,36 @@ public class Raid : AntGroup
     public override float TravelSpeed => system != null ? system.settings.raidSpeed : 3f;
     public override bool Enraged => enraged;
     public bool Storming => state == RaidState.Siege;
+}
+
+// Expedition: a young queen with an escort walking to a spot closer to the player's base,
+// where the workers build a new anthill (the L1 model rising out of the ground; the more
+// workers, the faster). Queen killed → cancelled, the escort becomes a raid. No workers left
+// → the building stops, the parent is asked for workers; after a timeout the expedition falls
+// apart. Built → an L1 anthill with this queen, the surviving soldiers are its guard.
+public class Expedition : AntGroup
+{
+    public ExpeditionState state;
+    public Vector3 target;
+    public int parentId;
+    public float progress;             // 0..1 building
+    public float stallTimer;           // time left waiting for workers
+    public bool reinforcementSent;
+    public float queenYaw;
+    public AnthillView view;           // construction site (from Build on)
+
+    public override GroupKind Kind => GroupKind.Expedition;
+    public bool Building => state != ExpeditionState.Travel;
+    public override bool IsTraveling => state == ExpeditionState.Travel;
+    public override float TravelSpeed => system != null ? system.YoungQueenSpeed : 1.5f;
+    public override float HillRadius => Building ? radius : 0f;
+
+    public override bool QueenPose(out Vector3 pos, out Vector3 heading)
+    {
+        heading = Quaternion.Euler(0f, queenYaw, 0f) * Vector3.forward;
+        pos = position;
+        // On the way she walks with the escort; at the site she waits next to it.
+        if (!Building || view == null) return false;
+        return view.QueenPose(queenYaw, system.QueenWidth, out pos, out heading);
+    }
 }
