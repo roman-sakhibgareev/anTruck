@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 [Flags]
-public enum PauseReason { None = 0, LevelUp = 1, Menu = 2, Escape = 4 }
+public enum PauseReason { None = 0, LevelUp = 1, Menu = 2, Escape = 4, Defeat = 8 }
 
 // Game flow: main menu → start (new or loaded) → play → truck death → new truck at the base.
 // The world (anthills, base storage, game time) is shared and keeps going across truck deaths;
@@ -60,6 +60,10 @@ public class GameManager : MonoBehaviour
     public bool IsStarted { get; private set; }
     public bool IsTruckDead => localTruck.Health.IsDead;
     public int Kills => localTruck.State.kills;
+    // The HQ was destroyed: the game is over.
+    public bool IsDefeated { get; private set; }
+    public WorldStats Stats { get; private set; } = new WorldStats();
+    BaseDefense Defense => baseController.defense;
     public float TruckLifetime => localTruck.State.lifetime;
     public bool IsPaused => pause != PauseReason.None;
     public float TimeSpeed => timeSpeeds[speedIndex];
@@ -79,6 +83,7 @@ public class GameManager : MonoBehaviour
 
     void OnEnable()
     {
+        if (baseController.defense != null) baseController.defense.HeadquartersDestroyed += OnBaseLost;
         ants.AntKilled += OnAntKilled;
         baseController.Unloaded += OnUnloaded;
         if (anthills != null) anthills.QueenKilled += OnQueenKilled;
@@ -86,6 +91,7 @@ public class GameManager : MonoBehaviour
 
     void OnDisable()
     {
+        if (baseController.defense != null) baseController.defense.HeadquartersDestroyed -= OnBaseLost;
         ants.AntKilled -= OnAntKilled;
         baseController.Unloaded -= OnUnloaded;
         if (anthills != null) anthills.QueenKilled -= OnQueenKilled;
@@ -120,6 +126,7 @@ public class GameManager : MonoBehaviour
 
         // Menu keys are the local client's UI, not truck input.
         var kb = Keyboard.current;
+        if (IsDefeated) return;
         if (kb != null && kb.escapeKey.wasPressedThisFrame)
         {
             if (garage.IsOpen) garage.Close();
@@ -202,6 +209,8 @@ public class GameManager : MonoBehaviour
             Seed = anthillSettings.useFixedSeed ? anthillSettings.seed : new System.Random().Next(1, int.MaxValue);
             GameTime = 0f;
             baseController.SetState(new BaseState());
+            Defense.ResetAll();
+            Stats = new WorldStats();
             localTruck.SetState(new TruckState());
             localTruck.SetId(EntityIds.Next());
             LocalPlayer = new PlayerState { id = EntityIds.Next(), name = localPlayerName, isLocal = true, truck = localTruck.State };
@@ -222,9 +231,16 @@ public class GameManager : MonoBehaviour
         SetPause(PauseReason.Menu, false);
     }
 
+    BaseState CaptureBase()
+    {
+        Defense.Capture(baseController.State);
+        return baseController.State;
+    }
+
     public void Save()
     {
-        if (!IsStarted) return;
+        // A lost game is not saved (its file was deleted at the defeat).
+        if (!IsStarted || IsDefeated) return;
         SaveSystem.Save(CreateSaveData());
     }
 
@@ -236,7 +252,8 @@ public class GameManager : MonoBehaviour
             seed = Seed,
             gameTime = GameTime,
             nextEntityId = EntityIds.Peek,
-            playerBase = baseController.State,
+            playerBase = CaptureBase(),
+            stats = Stats,
             world = anthills.CaptureState(),
         };
         foreach (var p in players)
@@ -260,6 +277,8 @@ public class GameManager : MonoBehaviour
         GameTime = data.gameTime;
         EntityIds.Restore(data.nextEntityId);
         baseController.SetState(data.playerBase);
+        Defense.Restore(baseController.State);
+        Stats = data.stats ?? new WorldStats();
         anthills.RestoreState(data.world, data.seed);
 
         players.Clear();
@@ -422,6 +441,8 @@ public class GameManager : MonoBehaviour
     // XP and the kill count go to the truck that made the kill.
     void OnAntKilled(AntManager.Ant ant, int killerId)
     {
+        Stats.antsKilled++;
+        if (ant.Role == AntRoleType.Queen) Stats.queensKilled++;
         var killer = TruckEntity.Find(killerId);
         if (killer != null && killer.Experience != null && killer.PlayerId != 0)
         {
@@ -432,6 +453,30 @@ public class GameManager : MonoBehaviour
     }
 
     // XP and biomass for the queen come with her death (AntKilled); here only the message.
+    // The HQ is gone: game over. The save is deleted — "Новая игра" starts fresh.
+    void OnBaseLost()
+    {
+        if (IsDefeated) return;
+        IsDefeated = true;
+        garage.Close();
+        SaveSystem.Delete();
+        SetPause(PauseReason.Defeat, true);
+        var t = TimeSpan.FromSeconds(GameTime);
+        ui.ShowDefeat($"Продержались: {(int)t.TotalHours:0}:{t.Minutes:00}:{t.Seconds:00}\n" +
+                      $"Убито муравьёв: {Stats.antsKilled}   королев: {Stats.queensKilled}\n" +
+                      $"Разрушено муравейников: {anthills.AnthillsDestroyed}   сорвано экспедиций: {anthills.ExpansionsCancelled}\n" +
+                      $"Муравейников на карте: {anthills.Anthills.Count}   рейдов вышло: {anthills.RaidsLaunched}");
+    }
+
+    // After a defeat: fresh world in a fresh scene.
+    public void RestartAfterDefeat()
+    {
+        SaveSystem.Delete();
+        GameSession.NextStart = GameSession.StartMode.NewGame;
+        Time.timeScale = 1f;
+        SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+    }
+
     void OnQueenKilled(AntGroup group, int killerId)
     {
         if (group is Anthill) ui.ShowToast("Королева убита — муравейник разрушен!");

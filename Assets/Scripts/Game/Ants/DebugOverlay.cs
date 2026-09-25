@@ -81,6 +81,8 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "+ Экспедиция впереди", () => options.SpawnExpeditionAhead());
         AddButton(() => "Штурм сейчас", options.SiegeNow);
         AddButton(() => "Пропустить льготный период", options.SkipGrace);
+        AddButton(() => "Повредить стены (−40%)", options.DamageWalls);
+        AddButton(() => "Починить базу", options.RepairBase);
         AddButton(() => "Склад +100 / кузов +10", () => { options.AddStorage(100); options.AddCargo(10); });
         AddButton(() => "Склад −100 / кузов −10", () => { options.AddStorage(-100); options.AddCargo(-10); });
         AddButton(() => "Убить грузовик", options.KillTruck);

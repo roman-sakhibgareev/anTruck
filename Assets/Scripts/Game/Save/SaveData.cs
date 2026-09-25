@@ -14,6 +14,7 @@ public class SaveData
     public BaseState playerBase = new BaseState();
     public List<PlayerState> players = new List<PlayerState>();
     public AntWorldSave world = new AntWorldSave();
+    public WorldStats stats = new WorldStats();
 }
 
 [Serializable]

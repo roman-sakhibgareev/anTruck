@@ -119,7 +119,20 @@ public class DebugOptions : MonoBehaviour
         TeleportTruck(nearest.position + dir.normalized * (nearest.radius + 30f));
     }
 
-    public void TeleportToBase() => TeleportTruck(Vector3.zero);
+    public void TeleportToBase()
+    {
+        if (game != null) TeleportTruck(game.baseController.SpawnPosition);
+    }
+
+    public void DamageWalls()
+    {
+        if (BaseDefense.Instance != null) BaseDefense.Instance.DebugDamageWalls(0.4f);
+    }
+
+    public void RepairBase()
+    {
+        if (BaseDefense.Instance != null) BaseDefense.Instance.DebugRepairAll();
+    }
 
     // Ring of full level-3 anthills around the truck — for stress testing materialization.
     public void SpawnAnthillsAroundTruck(int count = 6, float distance = 60f)

@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9a9cfd0ff9dbf9349bd1fa33737736f4, type: 3}
+  m_Name: BaseDefenseSettings
+  m_EditorClassIdentifier: Assembly-CSharp::BaseDefenseSettings
+  wallHeight: 6
+  wallThickness: 1.2
+  segmentLength: 5
+  segmentHealth: 3000
+  rubbleHeight: 0.8
+  damagedMinHeight: 0.75
+  gateWidth: 8
+  gateSegments: 2
+  gateSegmentHealth: 4000
+  gatePassableOpen: 0.7
+  hqSize: {x: 10, y: 7, z: 10}
+  hqHealth: 8000
+  breachMargin: 0.5

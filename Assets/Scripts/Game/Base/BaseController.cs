@@ -2,29 +2,30 @@ using System;
 using UnityEngine;
 
 // Player base, shared by all players: biomass storage (BaseState), auto-unload and repair of
-// every truck inside, the garage pad and the gate. Ants are kept out by AntManager (they
-// never enter baseBlockRadius), so the gate only has to deal with trucks: it sinks into the
-// ground while any truck is near it and rises once the opening is clear.
+// every truck inside, the garage pad and the gate. Walls, gate segments, towers and the HQ
+// (their health, breaches, what stops the ants) are BaseDefense. The gate sinks into the
+// ground while any truck is near it and rises once the opening is clear. While ants are
+// inside the walls nothing is unloaded or repaired.
 public class BaseController : MonoBehaviour
 {
     public EconomySettings economy;
+    public BaseDefense defense;
 
     [Header("Layout (base-local, metres)")]
     [Tooltip("Half size of the area inside the walls.")]
-    public Vector2 innerHalfSize = new Vector2(17f, 17f);
+    public Vector2 innerHalfSize = new Vector2(28f, 28f);
     public Transform spawnPoint;
     [Tooltip("Garage pad: centre and size on the XZ plane.")]
-    public Vector2 garageCenter = new Vector2(-9f, -8f);
+    public Vector2 garageCenter = new Vector2(-16f, -14f);
     public Vector2 garageSize = new Vector2(10f, 12f);
 
     [Header("Gate")]
-    public Transform gate;
     public float gateSpeed = 4f;
     [Tooltip("A truck within this zone (half width, depth each side of the gate) opens it.")]
     public Vector2 gateZone = new Vector2(8f, 13f);
 
+    Transform gate;
     Rigidbody gateBody;
-    BoxCollider gateCollider;
     Vector3 gateClosedLocal;
     float gateHeight;
     float gateOpen;           // 0 closed .. 1 fully sunk
@@ -36,16 +37,18 @@ public class BaseController : MonoBehaviour
         set => State.storage = Mathf.Max(0, value);
     }
     public float GateOpen => gateOpen;
+    // Ants inside the walls: no unloading, no repairs.
+    public bool Invaded => defense != null && defense.Invaded;
 
     // (truck, biomass unloaded when it drove in)
     public event Action<TruckEntity, int> Unloaded;
 
-    void Awake()
+    void Start()
     {
+        gate = defense.GateRoot;
         gateBody = gate.GetComponent<Rigidbody>();
-        gateCollider = gate.GetComponent<BoxCollider>();
         gateClosedLocal = gate.localPosition;
-        gateHeight = gate.localScale.y;
+        gateHeight = defense.settings.wallHeight;
     }
 
     public void SetState(BaseState state) => State = state ?? new BaseState();
@@ -53,26 +56,36 @@ public class BaseController : MonoBehaviour
     void Update()
     {
         float dt = Time.deltaTime;
-        if (dt <= 0f) return;
+        if (dt <= 0f || gate == null) return;
 
+        bool invaded = Invaded;
         bool wantOpen = false;
         foreach (var truck in TruckEntity.All)
         {
             Vector3 local = transform.InverseTransformPoint(truck.transform.position);
             bool alive = truck.IsAlive;
             bool inside = alive && Mathf.Abs(local.x) < innerHalfSize.x && Mathf.Abs(local.z) < innerHalfSize.y;
-            if (inside && !truck.AtBase) OnTruckEntered(truck);
-            truck.AtBase = inside;
+            // With ants inside a truck only counts as arrived once they are gone (then it unloads).
+            bool arrived = inside && !invaded;
+            if (arrived && !truck.AtBase) OnTruckEntered(truck);
+            truck.AtBase = arrived;
             truck.InGarage = inside
                 && Mathf.Abs(local.x - garageCenter.x) < garageSize.x * 0.5f
                 && Mathf.Abs(local.z - garageCenter.y) < garageSize.y * 0.5f;
 
-            if (inside) WorldActions.Repair(truck.Id, truck.Health.Max / economy.repairTime * dt);
+            if (inside && !invaded) WorldActions.Repair(truck.Id, truck.Health.Max / economy.repairTime * dt);
 
             // Never close onto a truck, even if it stopped inside the opening.
             if (alive && (NearGate(local) || OverlapsGate(truck))) wantOpen = true;
         }
         UpdateGate(dt, wantOpen);
+    }
+
+    // Inside the walls, whether or not ants are there too.
+    public bool IsInside(Vector3 position)
+    {
+        Vector3 local = transform.InverseTransformPoint(position);
+        return Mathf.Abs(local.x) < innerHalfSize.x && Mathf.Abs(local.z) < innerHalfSize.y;
     }
 
     void OnTruckEntered(TruckEntity truck)
@@ -84,11 +97,11 @@ public class BaseController : MonoBehaviour
     }
 
     bool NearGate(Vector3 truckLocal) =>
-        Mathf.Abs(truckLocal.x - gateClosedLocal.x) < gateZone.x && Mathf.Abs(truckLocal.z - gateClosedLocal.z) < gateZone.y;
+        Mathf.Abs(truckLocal.x - gateClosedLocal.x) < gateZone.x && Mathf.Abs(truckLocal.z - (innerHalfSize.y + defense.settings.wallThickness * 0.5f)) < gateZone.y;
 
     bool OverlapsGate(TruckEntity truck)
     {
-        Bounds closed = new Bounds(transform.TransformPoint(gateClosedLocal), Vector3.Scale(gateCollider.size, gate.lossyScale));
+        Bounds closed = defense.GateClosedBounds;
         closed.Expand(new Vector3(0.5f, 0f, 0.5f));
         return truck.HullBounds.Intersects(closed);
     }
@@ -96,12 +109,12 @@ public class BaseController : MonoBehaviour
     void UpdateGate(float dt, bool wantOpen)
     {
         gateOpen = Mathf.MoveTowards(gateOpen, wantOpen ? 1f : 0f, gateSpeed / gateHeight * dt);
-        Vector3 target = transform.TransformPoint(gateClosedLocal + Vector3.down * (gateHeight + 0.1f) * gateOpen);
+        Vector3 target = gate.parent.TransformPoint(gateClosedLocal + Vector3.down * (gateHeight + 0.1f) * gateOpen);
         if (gateBody != null) gateBody.MovePosition(target);
         else gate.position = target;
     }
 
-    // Spending goes through WorldActions.TryPurchasePart.
+    // Spending goes through WorldActions.
     public bool TrySpend(int amount)
     {
         if (Storage < amount) return false;

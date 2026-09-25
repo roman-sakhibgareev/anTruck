@@ -11,11 +11,8 @@ public static class PrototypeSceneBuilder
     const float MapSize = 1600f;
     const float MapHeight = 30f;
     const float BaseLevel = 13f;      // terrain height (m) that ends up at world y = 0
-    const float BaseInner = 34f;      // inner size of the square base
-    const float WallHeight = 3f;
-    const float WallThickness = 1f;
-    const float GateWidth = 10f;
-    const float FlatRadius = 28f;     // terrain is flat inside this (square) distance from the base
+    const float BaseInner = 56f;      // inner size of the square base
+    const float FlatRadius = 42f;     // terrain is flat inside this (square) distance from the base
 
     [MenuItem("Tools/Truck Prototype/Build Scene")]
     public static void Build()
@@ -67,11 +64,14 @@ public static class PrototypeSceneBuilder
         var barFillMat = Mat("HealthBarFill", new Color(0.9f, 0.15f, 0.15f), null, "Universal Render Pipeline/Unlit");
 
         var terrain = BuildTerrain();
-        var baseController = BuildBase(wallMat, padMat, gateMat, garageMat);
+        var defenseSettings = LoadOrCreate<BaseDefenseSettings>("BaseDefenseSettings");
+        var hqMat = Mat("Headquarters", new Color(0.3f, 0.42f, 0.55f));
+        var rubbleMat = Mat("Rubble", new Color(0.38f, 0.36f, 0.33f));
+        var baseController = BuildBase(padMat, garageMat, defenseSettings, wallMat, gateMat, hqMat, rubbleMat);
         BuildMapBounds(boundsMat);
 
         // Truck: start in the middle of the base facing the gate.
-        car.transform.SetPositionAndRotation(new Vector3(0f, 0.3f, 0f), Quaternion.identity);
+        car.transform.SetPositionAndRotation(new Vector3(0f, 0.3f, 14f), Quaternion.identity);
         var carBody = car.GetComponent<Rigidbody>();
         var entity = BuildTruckModel(car);
         var stats = GetOrAdd<TruckStats>(car);
@@ -127,6 +127,7 @@ public static class PrototypeSceneBuilder
 
         ants.settings = anthillSettings;
         ants.terrain = terrain;
+        ants.defense = baseController.defense;
         AntAssetBuilder.Build();
         AntAssetBuilder.SetupAnthillLevels(anthillSettings);
         ants.roles = AntAssetBuilder.BuildRoles();
@@ -487,49 +488,42 @@ public static class PrototypeSceneBuilder
 
     // ---------- Level geometry ----------
 
-    static BaseController BuildBase(Material wallMat, Material padMat, Material gateMat, Material garageMat)
+    // Pad, garage, spawn point and the controllers. Walls, gate and HQ are built at runtime by
+    // BaseDefense from BaseDefenseSettings (their health and breaches live there).
+    static BaseController BuildBase(Material padMat, Material garageMat, BaseDefenseSettings defenseSettings,
+        Material wallMat, Material gateMat, Material hqMat, Material rubbleMat)
     {
         var root = new GameObject("Base").transform;
         float half = BaseInner * 0.5f;
-        float wallCenter = half + WallThickness * 0.5f;
-        float outer = BaseInner + WallThickness * 2f;
-        float y = WallHeight * 0.5f;
 
         var pad = Box("Pad", root, new Vector3(0f, 0.03f, 0f), new Vector3(BaseInner, 0.06f, BaseInner), padMat);
         Object.DestroyImmediate(pad.GetComponent<Collider>());
 
-        Box("Wall_South", root, new Vector3(0f, y, -wallCenter), new Vector3(outer, WallHeight, WallThickness), wallMat);
-        Box("Wall_West", root, new Vector3(-wallCenter, y, 0f), new Vector3(WallThickness, WallHeight, BaseInner), wallMat);
-        Box("Wall_East", root, new Vector3(wallCenter, y, 0f), new Vector3(WallThickness, WallHeight, BaseInner), wallMat);
-
-        // North wall has the gate the truck drives out through.
-        float segment = (outer - GateWidth) * 0.5f;
-        float segmentX = GateWidth * 0.5f + segment * 0.5f;
-        Box("Wall_North_L", root, new Vector3(-segmentX, y, wallCenter), new Vector3(segment, WallHeight, WallThickness), wallMat);
-        Box("Wall_North_R", root, new Vector3(segmentX, y, wallCenter), new Vector3(segment, WallHeight, WallThickness), wallMat);
-
-        // Gate fills the opening and sinks into the ground to open (moved by BaseController).
-        var gate = Box("Gate", root, new Vector3(0f, y, wallCenter), new Vector3(GateWidth, WallHeight, WallThickness * 0.8f), gateMat);
-        var gateBody = gate.AddComponent<Rigidbody>();
-        gateBody.isKinematic = true;
-        gateBody.interpolation = RigidbodyInterpolation.Interpolate;
-
         // Garage pad marking (no collider).
-        var garageCenter = new Vector2(-9f, -8f);
+        var garageCenter = new Vector2(-16f, -14f);
         var garageSize = new Vector2(10f, 12f);
         var garage = Box("GaragePad", root, new Vector3(garageCenter.x, 0.07f, garageCenter.y), new Vector3(garageSize.x, 0.04f, garageSize.y), garageMat);
         Object.DestroyImmediate(garage.GetComponent<Collider>());
 
+        // Between the HQ and the gate, facing the gate.
         var spawn = new GameObject("SpawnPoint").transform;
         spawn.SetParent(root, false);
-        spawn.localPosition = new Vector3(0f, 0.3f, 0f);
+        spawn.localPosition = new Vector3(0f, 0.3f, 14f);
 
         var controller = root.gameObject.AddComponent<BaseController>();
-        controller.gate = gate.transform;
         controller.spawnPoint = spawn;
         controller.innerHalfSize = new Vector2(half, half);
         controller.garageCenter = garageCenter;
         controller.garageSize = garageSize;
+
+        var defense = root.gameObject.AddComponent<BaseDefense>();
+        defense.settings = defenseSettings;
+        defense.baseController = controller;
+        defense.wallMaterial = wallMat;
+        defense.gateMaterial = gateMat;
+        defense.hqMaterial = hqMat;
+        defense.rubbleMaterial = rubbleMat;
+        controller.defense = defense;
         return controller;
     }
 

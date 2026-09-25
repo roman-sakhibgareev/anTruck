@@ -48,8 +48,9 @@ public class TruckEntity : MonoBehaviour
     public TruckWeapons Weapons { get; private set; }
 
     public bool IsAlive => Health != null && !Health.IsDead && isActiveAndEnabled;
-    // Ants neither chase nor bite a truck that is dead or safe inside the base.
-    public bool IgnoredByAnts => !IsAlive || AtBase || DebugOptions.AntsIgnorePlayer;
+    // Ants neither chase nor bite a dead truck. Inside the base a truck is only safe while the
+    // walls hold (ants can't get to it).
+    public bool IgnoredByAnts => !IsAlive || DebugOptions.AntsIgnorePlayer;
     public float Speed => Body != null && !Body.isKinematic ? Body.linearVelocity.magnitude : 0f;
 
     public event Action<TruckEntity> Removed;

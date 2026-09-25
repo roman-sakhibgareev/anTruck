@@ -27,7 +27,11 @@ public class GameUI : MonoBehaviour
     Image cargoFillImage;
     Text hpText, xpText, cargoText, storageText, timeText, infoText, hintText, toastText, deathText;
     Image damageFlash;
-    GameObject levelUpPanel, deathPanel;
+    GameObject levelUpPanel, deathPanel, defeatPanel;
+    RectTransform hqFill;
+    Text hqText, defeatText, alertText;
+    float lastAttackSeen = -999f;
+    float alertTimer;
     readonly List<Text> choiceTexts = new List<Text>();
     readonly List<GameObject> choiceButtons = new List<GameObject>();
 
@@ -78,9 +82,15 @@ public class GameUI : MonoBehaviour
             $"Скорость: {stats.Speed * 3.6f:0} км/ч\n" +
             $"Сцепление: x{stats.Grip:0.##}";
 
-        if (Truck.InGarage) hintText.text = "<b>E</b> — открыть гараж";
+        var defense = baseController.defense;
+        bool inBaseArea = baseController.IsInside(Truck.transform.position);
+        if (baseController.Invaded && inBaseArea)
+            hintText.text = "<color=#ff6050><b>Муравьи на базе!</b> Разгрузка и ремонт недоступны</color>";
+        else if (Truck.InGarage) hintText.text = "<b>E</b> — открыть гараж";
         else if (Truck.AtBase) hintText.text = health.Current < health.Max ? "На базе — ремонт" : "На базе";
         else hintText.text = "";
+
+        UpdateBase(defense);
 
         toastTimer -= Time.unscaledDeltaTime;
         toastText.color = new Color(1f, 1f, 1f, Mathf.Clamp01(toastTimer));
@@ -144,6 +154,59 @@ public class GameUI : MonoBehaviour
 
     public void HideDeath() => deathPanel.SetActive(false);
 
+    // HQ health bar and the "base under attack" alert with direction and distance.
+    void UpdateBase(BaseDefense defense)
+    {
+        if (defense == null || defense.Headquarters == null) return;
+        var hq = defense.Headquarters;
+        hqFill.anchorMax = new Vector2(hq.Fraction, 1f);
+        hqText.text = hq.destroyed ? "Штаб разрушен" : $"Штаб  {Mathf.CeilToInt(hq.health)} / {Mathf.CeilToInt(hq.maxHealth)}";
+
+        if (defense.LastAttackTime > lastAttackSeen + 30f)
+        {
+            // New attack (or the first hit after a quiet half minute).
+            lastAttackSeen = defense.LastAttackTime;
+            alertTimer = 6f;
+        }
+        else if (defense.LastAttackTime > lastAttackSeen)
+        {
+            lastAttackSeen = defense.LastAttackTime;
+        }
+        bool underAttack = game.GameTime - defense.LastAttackTime < 10f || defense.Invaded;
+        alertTimer -= Time.unscaledDeltaTime;
+        if (underAttack && (alertTimer > 0f || !baseController.IsInside(Truck.transform.position)))
+        {
+            Vector3 to = defense.Center - Truck.transform.position;
+            to.y = 0f;
+            alertText.text = $"<b>БАЗА АТАКОВАНА!</b>  {Arrow(to)} {to.magnitude:0} м";
+            float pulse = 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 6f);
+            alertText.color = new Color(1f, 0.3f, 0.25f, underAttack ? pulse : 0f);
+        }
+        else
+        {
+            alertText.text = "";
+        }
+    }
+
+    // Direction to the base relative to where the camera looks, as an arrow.
+    string Arrow(Vector3 worldDir)
+    {
+        var cam = Camera.main;
+        Vector3 fwd = cam != null ? Vector3.ProjectOnPlane(cam.transform.forward, Vector3.up) : Vector3.forward;
+        float angle = Vector3.SignedAngle(fwd, worldDir, Vector3.up);
+        string[] arrows = { "↑", "↗", "→", "↘", "↓", "↙", "←", "↖" };
+        int i = Mathf.RoundToInt(Mathf.Repeat(angle, 360f) / 45f) % 8;
+        return arrows[i];
+    }
+
+    public void ShowDefeat(string stats)
+    {
+        defeatText.text = "<size=72><b>БАЗА ПОТЕРЯНА</b></size>\n<size=26>Муравьи разрушили штаб</size>\n\n" + stats;
+        levelUpPanel.SetActive(false);
+        deathPanel.SetActive(false);
+        defeatPanel.SetActive(true);
+    }
+
     void Choose(int index)
     {
         if (options == null || index >= options.Count) return;
@@ -194,6 +257,8 @@ public class GameUI : MonoBehaviour
 
         BuildLevelUpPanel(h);
         BuildDeathPanel(h);
+        BuildBaseHud(h);
+        BuildDefeatPanel(h);
     }
 
     void BuildLevelUpPanel(Transform root)
@@ -216,6 +281,30 @@ public class GameUI : MonoBehaviour
             choiceTexts.Add(label);
         }
         levelUpPanel.SetActive(false);
+    }
+
+    void BuildBaseHud(Transform root)
+    {
+        hqFill = UIFactory.Bar("HqBar", root, new Color(0.35f, 0.6f, 0.95f), out hqText, out _);
+        UIFactory.Place(hqFill.parent.parent as RectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-220f, -158f), new Vector2(220f, -128f));
+        alertText = UIFactory.Text("BaseAlert", root, 34, TextAnchor.MiddleCenter);
+        UIFactory.Place(alertText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-500f, -215f), new Vector2(500f, -165f));
+    }
+
+    void BuildDefeatPanel(Transform root)
+    {
+        var dim = UIFactory.Image("DefeatPanel", root, new Color(0.08f, 0.02f, 0f, 0.92f));
+        UIFactory.Stretch(dim.rectTransform);
+        defeatPanel = dim.gameObject;
+        defeatText = UIFactory.Text("Text", dim.transform, 30, TextAnchor.MiddleCenter);
+        UIFactory.Place(defeatText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-700f, -80f), new Vector2(700f, 380f));
+        var button = UIFactory.Button("NewGame", dim.transform, () => game.RestartAfterDefeat(), out var label, 34);
+        label.text = "<b>Новая игра</b>";
+        UIFactory.Place((RectTransform)button.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-230f, -240f), new Vector2(230f, -150f));
+        var note = UIFactory.Text("Note", dim.transform, 20, TextAnchor.MiddleCenter);
+        note.text = "Сохранение этой игры удалено";
+        UIFactory.Place(note.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-400f, -300f), new Vector2(400f, -250f));
+        defeatPanel.SetActive(false);
     }
 
     void BuildDeathPanel(Transform root)

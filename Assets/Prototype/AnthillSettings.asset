@@ -75,6 +75,15 @@ MonoBehaviour:
   siegeRadius: 250
   siegeMinSize: 10
   graceKeepOut: 320
+  expeditionMinLevel: 2
+  expeditionCooldown: 150
+  escortSoldiers: 6
+  escortWorkers: 6
+  expeditionAdvance: {x: 90, y: 170}
+  expeditionDeviation: 35
+  expeditionMinBaseDistance: 200
+  buildRatePerWorker: 0.0027777778
+  stallTimeout: 150
   gracePeriod: 600
   baseCenter: {x: 0, y: 0, z: 0}
   baseExclusionRadius: 300

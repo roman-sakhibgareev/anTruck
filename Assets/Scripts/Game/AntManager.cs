@@ -110,6 +110,8 @@ public class AntManager : MonoBehaviour
     [Header("Roles")]
     [Tooltip("Workers of an attacking group only bite a truck this close to them; the rest keep working.")]
     public float workerDefendRadius = 15f;
+    [Tooltip("Storming soldiers leave the assault only for a truck this close to them.")]
+    public float siegeTruckRadius = 20f;
 
     [Header("Animation")]
     public float crossFade = 0.15f;
@@ -129,9 +131,10 @@ public class AntManager : MonoBehaviour
     public int maxCorpses = 40;
 
     [Header("Base")]
-    public Vector3 safeZoneCenter = Vector3.zero;
-    [Tooltip("Ants never enter this radius around the base centre (covers walls and gate).")]
-    public float baseBlockRadius = 26f;
+    [Tooltip("Walls, gate, towers, HQ: intact ones stop the ants, storming ants bite them.")]
+    public BaseDefense defense;
+    [Tooltip("Against walls an ant counts with its body (hit radius) plus this, not with its legs.")]
+    public float wallBodyMargin = 0.5f;
     public float mapMargin = 15f;
 
     const float CellSize = 8f;
@@ -287,6 +290,7 @@ public class AntManager : MonoBehaviour
     {
         public Vector3 move;            // desired velocity (flat)
         public TruckEntity attack;      // bite this truck when in reach
+        public BaseStructure structure; // bite this part of the base (in reach)
     }
 
     // A new anthill ant walks out of the entrance and down onto the ground.
@@ -337,8 +341,11 @@ public class AntManager : MonoBehaviour
             intent = new Intent { move = Wander(a, dt, a.position, 15f) };
         }
 
-        // Walk around the round obstacles instead of pushing into them.
-        AvoidCircle(a, ref intent.move, safeZoneCenter, baseBlockRadius + a.Radius);
+        // Walk around the round obstacles instead of pushing into them (not an ant storming the
+        // base or already inside it).
+        bool storming = a.group is Raid sr && sr.Storming;
+        if (defense != null && !storming && !defense.IsInside(a.position))
+            AvoidCircle(a, ref intent.move, defense.Center, defense.OuterHalf * 1.42f + a.Radius);
         if (a.group != null && a.group.HillRadius > 0f) AvoidCircle(a, ref intent.move, a.group.position, a.group.HillRadius + a.Radius * 0.5f);
 
         Vector3 previous = a.position;
@@ -355,7 +362,8 @@ public class AntManager : MonoBehaviour
             }
         }
 
-        KeepOutOfCircle(a, safeZoneCenter, baseBlockRadius + a.Radius);
+        if (defense != null) defense.Block(ref a.position, WallRadius(a));
+        if (intent.structure != null) BiteStructure(a, intent.structure, dt);
         if (a.group != null && a.group.HillRadius > 0f && a.Role != AntRoleType.Queen) KeepOutOfCircle(a, a.group.position, a.group.HillRadius + a.Radius * 0.5f);
         a.position.x = Mathf.Clamp(a.position.x, mapMin.x, mapMax.x);
         a.position.z = Mathf.Clamp(a.position.z, mapMin.y, mapMax.y);
@@ -447,6 +455,10 @@ public class AntManager : MonoBehaviour
         {
             TurnTowards(a, Flat(intent.attack.transform.position - a.position), role.TurnSpeed * dt);
         }
+        else if (intent.structure != null)
+        {
+            TurnTowards(a, Flat(intent.structure.ClosestPoint(a.position) - a.position), role.TurnSpeed * dt);
+        }
 
         // Ants stop almost at once (turning in place needs zero speed), accelerate gently.
         float accel = targetSpeed < a.moveSpeed ? acceleration * 3f : acceleration;
@@ -478,15 +490,26 @@ public class AntManager : MonoBehaviour
             g.aggro = true;
             g.targetTruckId = nearest.Id;
         }
+        // Storming: the assault comes first. Workers keep gnawing walls / the HQ; a soldier only
+        // turns on a truck that comes close to it (then back to towers / HQ).
+        if (g is Raid raid && raid.Storming && defense != null && !defense.HeadquartersLost)
+        {
+            if (a.Role == AntRoleType.Soldier && nearest != null && nearestDistSq < siegeTruckRadius * siegeTruckRadius
+                && TryChase(a, nearest, out Intent defend))
+                return defend;
+            return SiegeIntent(a, raid);
+        }
         if (g.aggro && a.Role != AntRoleType.Queen)
         {
             TruckEntity target = TruckEntity.Find(g.targetTruckId);
             if (target == null || target.IgnoredByAnts) target = nearest;
             // Soldiers fight; workers only defend themselves against a truck right next to
-            // them — unless the group has lost its queen, then everybody attacks.
+            // them — unless the group has lost its queen, then everybody attacks. A truck
+            // behind intact walls can't be reached.
             if (target != null && (a.Role == AntRoleType.Soldier || g.Enraged
-                || FlatDistanceSq(a.position, target.transform.position) < workerDefendRadius * workerDefendRadius))
-                return Chase(a, target);
+                || FlatDistanceSq(a.position, target.transform.position) < workerDefendRadius * workerDefendRadius)
+                && TryChase(a, target, out Intent chase))
+                return chase;
         }
 
         var role = a.role;
@@ -529,6 +552,76 @@ public class AntManager : MonoBehaviour
             PlayAttack(a);
         }
         return default;
+    }
+
+    float WallRadius(Ant a) => a.role.HitRadius + wallBodyMargin;
+
+    // Chase through a breach if the truck is on the other side of the walls; false = no way.
+    bool TryChase(Ant a, TruckEntity truck, out Intent intent)
+    {
+        intent = default;
+        if (defense != null)
+        {
+            Vector3 hull = truck.ClosestHullPoint(a.position);
+            if (!defense.Route(a.position, hull, WallRadius(a), out Vector3 next)) return false;
+            if (defense.IsInside(a.position) != defense.IsInside(hull))
+            {
+                intent.move = Flat(next - a.position).normalized * a.role.RunSpeed;
+                return true;
+            }
+        }
+        intent = Chase(a, truck);
+        return true;
+    }
+
+    // Storming ants. Workers gnaw the nearest wall / gate segment, half of them go in through
+    // a breach wide enough and bite the HQ (×3 damage by their role values). Soldiers go for
+    // the towers (reachable from outside at the corners), through a breach for the HQ, or bite
+    // walls when there is nothing else. Inside: soldiers → towers → HQ, workers → HQ.
+    Intent SiegeIntent(Ant a, Raid raid)
+    {
+        var bd = defense;
+        float body = WallRadius(a);
+        bool inside = bd.IsInside(a.position);
+        bool soldier = a.Role == AntRoleType.Soldier;
+        BaseStructure target;
+        if (inside)
+        {
+            target = soldier ? bd.Nearest(a.position, false, true, false) : null;
+            if (target == null) target = bd.Headquarters;
+        }
+        else
+        {
+            BaseStructure tower = soldier ? bd.Nearest(a.position, false, true, false) : null;
+            if (tower != null && tower.FlatDistance(a.position) > 45f) tower = null;
+            bool canEnter = bd.BestBreach(a.position, body) != null;
+            bool goIn = canEnter && (soldier ? tower == null : (a.id & 1) == 0);
+            target = goIn ? bd.Headquarters : tower ?? bd.Nearest(a.position, true, false, false);
+        }
+        if (target == null || target.destroyed) target = bd.Headquarters;
+        if (target == null || target.destroyed) return new Intent { move = Wander(a, Time.deltaTime, raid.position, 15f) };
+
+        Vector3 cp = target.ClosestPoint(a.position);
+        float dist = Flat(cp - a.position).magnitude;
+        float reach = body + a.role.attackReach * a.role.scale;
+        if (dist <= reach) return new Intent { structure = target };
+        if (!bd.Route(a.position, cp, body, out Vector3 next)) next = cp;
+        float speed = dist > 20f ? a.role.RunSpeed : a.role.WalkSpeed;
+        return new Intent { move = Flat(next - a.position).normalized * speed };
+    }
+
+    void BiteStructure(Ant a, BaseStructure s, float dt)
+    {
+        if (s.destroyed) return;
+        float reach = WallRadius(a) + a.role.attackReach * a.role.scale + 0.3f;
+        if (s.FlatDistance(a.position) > reach) return;
+        a.biteTimer -= dt;
+        if (a.biteTimer <= 0f && a.actionTimer <= 0f)
+        {
+            a.biteTimer = a.role.biteInterval;
+            PlayAttack(a);
+            WorldActions.ApplyDamage(s.id, a.role.damageToStructures, a.id);
+        }
     }
 
     // Run at the truck; stop and bite when it is within reach.
