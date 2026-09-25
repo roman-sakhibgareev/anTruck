@@ -134,7 +134,8 @@ public class Raid : AntGroup
     public AntGroup destination;       // reinforcement: walks to this group and joins it
     public bool enraged;               // leftovers of a destroyed anthill: attack everything
     public bool insideBase;            // storming: got through the walls
-    public int siegeTarget = -1;       // storming: wall segment / tower being attacked (-1 = none)
+    public int siegeTarget = -1;       // abstract storming: structure being attacked (-1 = none)
+    public float siegeDamage;          // abstract storming: tower damage not yet turned into dead ants
 
     public override GroupKind Kind => GroupKind.Raid;
     public override bool IsTraveling => true;

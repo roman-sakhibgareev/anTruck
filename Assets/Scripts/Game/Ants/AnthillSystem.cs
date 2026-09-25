@@ -22,6 +22,14 @@ using UnityEngine;
 // (siegeMinSize) it storms the base — never during the grace period at the start of a game,
 // when raids keep graceKeepOut away. Roaming raids that meet merge.
 //
+// Storming with no player near (the raid is not materialized) is computed here, by numbers:
+// the towers in range of the raid deal their damage per second to it (workers die first,
+// they are the ones at the walls), the raid's bites per second go to the nearest wall / gate
+// segment (workers ×3 by their role values, soldiers bite a tower in reach first); once
+// through, soldiers bite the towers and workers the HQ. The walls, towers and HQ take the
+// damage for real (BaseDefense), so a player arriving later finds the base as it is and the
+// raid materializes with its current numbers where it stands (inside, if it got through).
+//
 // Expeditions: an anthill of expeditionMinLevel+ raises a young queen every expeditionCooldown
 // and sends her with an escort (escortSoldiers + escortWorkers) to a spot closer to the base
 // (expeditionAdvance, ± expeditionDeviation, never nearer than expeditionMinBaseDistance, and
@@ -209,6 +217,7 @@ public class AnthillSystem : MonoBehaviour
     void SimTick(float t)
     {
         UpdateRaids();
+        SimulateSieges(t);
         UpdateExpeditions(t);
         for (int i = anthills.Count - 1; i >= 0; i--)
         {
@@ -537,8 +546,13 @@ public class AnthillSystem : MonoBehaviour
                 if (MoveTowards(r, r.waypoint, r.TravelSpeed * dt)) r.waypoint = NextWaypoint(r.position);
                 break;
             case RaidState.Siege:
-                if (r.aggro && r.Materialized > 0) FollowAnts(r, dt);
-                else MoveTowards(r, SiegePoint(r), r.TravelSpeed * dt);
+                // Materialized: the anchor is where the ants are (inside or outside the walls).
+                if (r.Materialized > 0)
+                {
+                    FollowAnts(r, dt);
+                    if (Defense != null) r.insideBase = Defense.IsInside(r.position);
+                }
+                else if (!r.insideBase) MoveTowards(r, SiegePoint(r), r.TravelSpeed * dt);
                 break;
         }
     }
@@ -562,6 +576,94 @@ public class AnthillSystem : MonoBehaviour
         g.position = arrived ? new Vector3(target.x, g.position.y, target.z) : g.position + to / Mathf.Max(dist, 1e-4f) * step;
         g.position.y = ants.GroundHeight(g.position);
         return arrived;
+    }
+
+    BaseDefense Defense => BaseDefense.Instance;
+
+    // Abstract storming of every raid at the base that no player sees.
+    void SimulateSieges(float t)
+    {
+        var bd = Defense;
+        if (bd == null || bd.HeadquartersLost) return;
+        int inside = 0;
+        foreach (var r in raids)
+        {
+            if (!r.Storming || r.Materialized > 0 || r.playerDistance < settings.materializeRadius) continue;
+            if (r.insideBase) inside += r.Population;
+            // Still walking up to the walls.
+            if (!r.insideBase && FlatDistance(r.position, SiegePoint(r)) > 3f) continue;
+            AbstractTowerFire(bd, r, t);
+            if (r.Population > 0) AbstractBites(bd, r, t);
+        }
+        bd.AbstractAntsInside = inside;
+    }
+
+    // Towers in range pour damage into the raid; it kills workers first, then soldiers.
+    void AbstractTowerFire(BaseDefense bd, Raid r, float t)
+    {
+        var towers = bd.Towers;
+        if (towers == null || BaseTowers.HoldFire) return;
+        float dps = 0f;
+        float range = towers.Stats.Range + settings.formationRadius;
+        foreach (var tw in towers.Towers)
+            if (!tw.structure.destroyed && (r.insideBase || FlatDistance(tw.structure.center, r.position) <= range))
+                dps += towers.DamagePerSecond;
+        r.siegeDamage += dps * t;
+        while (r.Population > 0)
+        {
+            var role = r.Workers > 0 ? AntRoleType.Worker : AntRoleType.Soldier;
+            float hp = ants.Role(role).health;
+            if (r.siegeDamage < hp) break;
+            r.siegeDamage -= hp;
+            r.counts[(int)role]--;
+            if (GameManager.Instance != null) GameManager.Instance.Stats.antsKilled++;
+        }
+    }
+
+    // The raid's bites per second on its targets.
+    void AbstractBites(BaseDefense bd, Raid r, float t)
+    {
+        var worker = ants.Role(AntRoleType.Worker);
+        var soldier = ants.Role(AntRoleType.Soldier);
+        float workerDps = r.Workers * worker.damageToStructures / worker.biteInterval;
+        float soldierDps = r.Soldiers * soldier.damageToStructures / soldier.biteInterval;
+        if (!r.insideBase)
+        {
+            var wall = bd.Structures.Count > r.siegeTarget && r.siegeTarget >= 0 ? bd.Structures[r.siegeTarget] : null;
+            if (wall == null || wall.destroyed || !wall.IsWall)
+            {
+                // Through: a breach wide enough for the workers is enough to get in.
+                if (wall != null && wall.destroyed && wall.IsWall && bd.BestBreach(r.position, worker.HitRadius + ants.wallBodyMargin) != null)
+                {
+                    GetInside(bd, r, wall);
+                    return;
+                }
+                wall = bd.Nearest(r.position, true, false, false);
+                r.siegeTarget = wall != null ? wall.index : -1;
+                if (wall == null) return;
+            }
+            var tower = bd.Nearest(r.position, false, true, false);
+            if (tower != null && tower.FlatDistance(r.position) < 45f)
+                bd.Damage(tower, soldierDps * t, 0);
+            else
+                workerDps += soldierDps;
+            bd.Damage(wall, workerDps * t, 0);
+            return;
+        }
+        // Inside: soldiers on the towers (then the HQ), workers on the HQ.
+        var target = bd.Nearest(r.position, false, true, false);
+        if (target != null) bd.Damage(target, soldierDps * t, 0);
+        else workerDps += soldierDps;
+        bd.Damage(bd.Headquarters, workerDps * t, 0);
+    }
+
+    void GetInside(BaseDefense bd, Raid r, BaseStructure breach)
+    {
+        r.insideBase = true;
+        r.siegeTarget = -1;
+        Vector3 p = breach.center - breach.outward * 10f;
+        p.y = ants.GroundHeight(p);
+        r.position = p;
     }
 
     void UpdateRaids()

@@ -135,6 +135,7 @@ public class AntManager : MonoBehaviour
     public BaseDefense defense;
     [Tooltip("Against walls an ant counts with its body (hit radius) plus this, not with its legs.")]
     public float wallBodyMargin = 0.5f;
+    public BaseDefense Defense => defense;
     public float mapMargin = 15f;
 
     const float CellSize = 8f;
