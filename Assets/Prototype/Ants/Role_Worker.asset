@@ -15,7 +15,7 @@ MonoBehaviour:
   type: 0
   displayName: "\u0421\u0442\u0440\u043E\u0438\u0442\u0435\u043B\u044C"
   prefab: {fileID: 3861172235946401501, guid: 7aedb1b9eeea46340ad3ec9e948ad626, type: 3}
-  scale: 1
+  scale: 0.45
   modelSize: {x: 6.04, y: 2.73, z: 6.64}
   bodyCenterHeight: 1.35
   hitRadius: 0.8
@@ -26,8 +26,8 @@ MonoBehaviour:
   nativeRunSpeed: 6.1
   nativeTurnSpeed: 60
   deathRestHeight: 0.25
-  walkSpeed: 0
-  runSpeed: 0
+  walkSpeed: 2.2
+  runSpeed: 4.6
   turnSpeed: 0
   health: 25
   damageToUnits: 3

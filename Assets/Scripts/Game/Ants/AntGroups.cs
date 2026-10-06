@@ -1,11 +1,13 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum GroupKind { Anthill, Raid, Expedition }
+public enum GroupKind { Anthill, Raid, Expedition, Forager }
 
 public enum ExpeditionState { Travel, Build, Stalled }
 
 public enum RaidState { Roam, Chase, Siege }
+
+public enum ForagerState { Out, Gather, Return }
 
 public enum AnthillState { Intact, Damaged, Ruins }
 
@@ -79,24 +81,38 @@ public abstract class AntGroup
     }
 }
 
-public class Anthill : AntGroup
+public class Anthill : AntGroup, IDamageable
 {
     public int level = 1;
     public AnthillState state;
     public int guardSoldiers;          // part of counts[Soldier] that stays home
     public float productionTimer;
-    public float levelTimer;
-    public float workerAccumulator;    // spreads workers among the raiders by workerShare
+    public float health;               // the anthill's own hit points (the queen has hers)
+    public float maxHealth;
+    public float levelProgress;        // supplies towards the next level
+    public float queenProgress;        // supplies towards the next young queen
+    public bool queenReady;            // young queen born, waiting for her escort
+    public float forageTimer;          // until the next forager column may leave
+    public int outWorkers;             // workers / soldiers currently out in forager columns
+    public int outSoldiers;
+    public float totalSupplies;        // statistics
     public float ruinsTimer;
     public float queenYaw;             // where she looks
-    public float expeditionTimer;      // level 2+: time until the next young queen is ready
+    public float expeditionTimer;      // retry timer while a young queen waits for a site
     public AnthillView view;
 
     public override GroupKind Kind => GroupKind.Anthill;
     public bool IsRuins => state == AnthillState.Ruins;
     public int Raiders => Population - guardSoldiers;
+    public int TotalWorkers => Workers + outWorkers;
+    public int TotalSoldiers => Soldiers + outSoldiers;
     public override bool Enraged => IsRuins;
     public override float HillRadius => radius;
+
+    public bool IsAlive => !removed && !IsRuins;
+    public int Id => id;
+    public void TakeDamage(float amount, int sourceId) => system.DamageAnthill(this, amount, sourceId);
+    public void Kill(int sourceId) => system.DamageAnthill(this, health + 1f, sourceId);
 
     public override void OnKilled(AntRoleType role)
     {
@@ -121,6 +137,23 @@ public class Anthill : AntGroup
         heading = Vector3.forward;
         return false;
     }
+}
+
+// Forager column: workers carrying supplies home from a random spot of the anthill's foraging
+// area, with escort soldiers. Walks Out to the spot, Gathers there for a while, then Returns and
+// delivers (supplies fill the anthill's level and young-queen bars, the ants rejoin the anthill).
+public class Forager : AntGroup
+{
+    public ForagerState state;
+    public Vector3 target;
+    public int sourceId;               // the anthill it belongs to
+    public bool carrying;              // picked up supplies
+    public float gatherTimer;
+    public Vector3 heading = Vector3.forward;
+
+    public override GroupKind Kind => GroupKind.Forager;
+    public override bool IsTraveling => state != ForagerState.Gather;
+    public override float TravelSpeed => system != null ? system.settings.forageSpeed : 2.4f;
 }
 
 // Raid: raiders sent out by an anthill (or what is left of one whose queen died). Roams the

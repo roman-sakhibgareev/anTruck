@@ -79,6 +79,9 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "→ на базу", options.TeleportToBase);
         AddButton(() => "+ 6 муравейников ур.3", () => options.SpawnAnthillsAroundTruck());
         AddButton(() => "Заполнить муравейники", options.FillAnthills);
+        AddButton(() => "Припасы +100 всем муравейникам", () => options.AddSupplies(100f));
+        AddButton(() => "Королева родилась (ближайший)", options.ForceQueenBirth);
+        AddButton(() => "Уровень +1 (ближайший)", options.LevelUpNearestAnthill);
         AddButton(() => "+ Рейд впереди (10+4)", () => options.SpawnRaidAhead());
         AddButton(() => "+ Экспедиция впереди", () => options.SpawnExpeditionAhead());
         AddButton(() => "Штурм сейчас", options.SiegeNow);
@@ -168,6 +171,15 @@ public class DebugOverlay : MonoBehaviour
             sb.Append($"Рейдов: {anthills.Raids.Count} (штурмуют {storming}, муравьёв {raidAnts}, всего вышло {anthills.RaidsLaunched})   льготный период: {(anthills.GraceActive ? $"{anthills.GraceLeft:0} с" : "закончился")}\n");
             int building = 0;
             foreach (var e in anthills.Expeditions) if (e.Building) building++;
+            int ready = 0;
+            foreach (var h in anthills.Anthills) if (h.queenReady) ready++;
+            int foragerAnts = 0, carriers = 0;
+            foreach (var f in anthills.Foragers)
+            {
+                foragerAnts += f.Population;
+                if (f.carrying) carriers++;
+            }
+            sb.Append($"Колонны за припасами: {anthills.Foragers.Count} ({foragerAnts} муравьёв, с грузом {carriers}), привезено {anthills.SuppliesDelivered}, королев готово {ready}\n");
             sb.Append($"Экспедиций королев: {anthills.Expeditions.Count - building} в пути, {building} строят\n");
             sb.Append($"Построено муравейников: {anthills.AnthillsBuilt}   уничтожено: {anthills.AnthillsDestroyed}   экспансий сорвано: {anthills.ExpansionsCancelled}\n");
 
@@ -185,9 +197,13 @@ public class DebugOverlay : MonoBehaviour
             }
             if (nearest != null)
             {
-                sb.Append($"\nБлижайший муравейник: {best:0} м, ур.{nearest.level} ({nearest.state}), королева {nearest.queenHealth:0}/{nearest.queenMaxHealth:0}\n");
-                sb.Append($"  солдат {nearest.Soldiers} (охрана {nearest.guardSoldiers}), строителей {nearest.Workers}, на сцене {nearest.Materialized}, агр: {(nearest.aggro ? "да" : "нет")}\n");
-                sb.Append($"  до уровня {Mathf.Max(0f, settings.levelUpInterval - nearest.levelTimer):0} с");
+                var lv = settings.GetLevel(nearest.level);
+                sb.Append($"\nБлижайший муравейник: {best:0} м, ур.{nearest.level} ({nearest.state}), HP {nearest.health:0}/{nearest.maxHealth:0}, королева {(nearest.hasQueen ? $"{nearest.queenHealth:0}/{nearest.queenMaxHealth:0}" : "мертва")}\n");
+                sb.Append($"  рабочих {nearest.TotalWorkers}/{lv.workerCap} (дома {nearest.Workers}), солдат {nearest.TotalSoldiers}/{lv.soldierCap} (дома {nearest.Soldiers}, охрана {nearest.guardSoldiers}), на сцене {nearest.Materialized}, агр: {(nearest.aggro ? "да" : "нет")}\n");
+                sb.Append(nearest.level < settings.MaxLevel
+                    ? $"  уровень: {nearest.levelProgress:0}/{lv.levelUpSupplies:0} припасов\n"
+                    : "  уровень: максимальный\n");
+                sb.Append($"  королева: {(nearest.queenReady ? "ГОТОВА, ждёт свиту" : $"{nearest.queenProgress:0}/{anthills.QueenNeed(nearest):0}")}   привезено всего {nearest.totalSupplies:0}");
             }
         }
         AppendWeapons();

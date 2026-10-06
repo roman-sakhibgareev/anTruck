@@ -22,6 +22,8 @@ public class MinimapUI : MonoBehaviour
     public float viewSize = 700f;
 
     static readonly Color SiteColor = new Color(1f, 0.85f, 0.2f);
+    static readonly Color ForagerColor = new Color(0.4f, 0.9f, 0.9f, 0.9f);
+    static readonly Color ForagerLoadedColor = new Color(0.5f, 1f, 0.35f, 0.95f);
     static readonly Color QueenColor = new Color(0.85f, 0.35f, 1f);
     static readonly Color RaidColor = new Color(1f, 0.55f, 0.1f);
     static readonly Color SiegeColor = new Color(1f, 0.1f, 0.1f);
@@ -98,6 +100,8 @@ public class MinimapUI : MonoBehaviour
                 Marker(e.position, 14f * k, QueenColor, ring);
                 Marker(e.position, 6f * k, QueenColor, dot);
             }
+            foreach (var f in anthills.Foragers)
+                Marker(f.position, 4.5f * k, f.carrying ? ForagerLoadedColor : ForagerColor, dot);
             foreach (var r in anthills.Raids)
             {
                 float px = (5f + Mathf.Sqrt(r.Population) * 1.2f) * k;

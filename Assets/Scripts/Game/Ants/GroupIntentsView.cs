@@ -53,7 +53,9 @@ public class GroupIntentsView : MonoBehaviour
         {
             case Anthill h:
                 color = h.IsRuins ? Color.gray : new Color(1f, 0.7f, 0.3f);
-                text = $"Муравейник L{h.level} {(h.IsRuins ? "руины" : h.state == AnthillState.Damaged ? "повреждён" : "")}\nкоролева {h.queenHealth:0}  С{h.Soldiers}(охр {h.guardSoldiers}) Р{h.Workers}";
+                text = h.IsRuins ? $"Муравейник L{h.level}: руины" : $"Муравейник L{h.level} HP {h.health:0}/{h.maxHealth:0}{(h.state == AnthillState.Damaged ? " (повреждён)" : "")}\n" +
+                    $"ур. {h.levelProgress:0}/{anthills.settings.GetLevel(h.level).levelUpSupplies:0}  королева {(h.queenReady ? "ГОТОВА" : $"{h.queenProgress:0}/{anthills.QueenNeed(h):0}")}\n" +
+                    $"С{h.TotalSoldiers}(охр {h.guardSoldiers}) Р{h.TotalWorkers}";
                 if (truck != null) target = truck.transform.position;
                 break;
             case Raid r:
@@ -70,6 +72,13 @@ public class GroupIntentsView : MonoBehaviour
                 string es = e.state == ExpeditionState.Travel ? "идёт" : e.state == ExpeditionState.Build ? $"строит {e.progress * 100f:0}%" : $"ждёт строителей {e.stallTimer:0} с";
                 text = $"Экспедиция: {es}\nкоролева {e.queenHealth:0}  С{e.Soldiers} Р{e.Workers}";
                 target = e.target;
+                break;
+            case Forager f:
+                color = f.state == ForagerState.Return ? (f.carrying ? new Color(0.5f, 1f, 0.4f) : new Color(0.7f, 0.9f, 0.5f)) : new Color(0.4f, 0.9f, 0.9f);
+                string fs = f.state == ForagerState.Out ? "идёт за припасами" : f.state == ForagerState.Gather ? $"собирает {f.gatherTimer:0} с" : f.carrying ? "несёт припасы" : "возвращается";
+                text = $"Колонна: {fs}\nС{f.Soldiers} Р{f.Workers}";
+                var home = anthills.FindAnthill(f.sourceId);
+                target = f.state == ForagerState.Return && home != null ? home.position : f.target;
                 break;
             default:
                 return;

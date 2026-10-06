@@ -103,12 +103,22 @@ public class ProjectileSystem : MonoBehaviour
             Vector3 to = from + step;
 
             AntManager.Ant hitAnt = ants.SweepTest(from, to, projectileRadius);
+            // The anthill dome stops a shot that reaches it before any ant does.
+            float hillT = 1f;
+            Anthill hitHill = anthills != null ? anthills.SweepHills(from, to, out hillT) : null;
+            if (hitHill != null && hitAnt != null)
+            {
+                float antDistance = Vector3.Distance(from, ClosestOnSegment(from, to, hitAnt.AimPoint));
+                if (antDistance <= hillT * stepLength) hitHill = null;
+                else hitAnt = null;
+            }
             float ground = ants.GroundHeight(to);
-            bool hitGround = hitAnt == null && to.y < ground;
+            bool hitGround = hitAnt == null && hitHill == null && to.y < ground;
 
-            if (hitAnt != null || hitGround || expired)
+            if (hitAnt != null || hitHill != null || hitGround || expired)
             {
                 Vector3 impact = hitAnt != null ? ClosestOnSegment(from, to, hitAnt.AimPoint)
+                    : hitHill != null ? Vector3.Lerp(from, to, hillT)
                     : hitGround ? new Vector3(to.x, ground, to.z) : to;
                 float distance = p.traveled + Vector3.Distance(from, impact);
                 float damage = p.damage * p.weapon.Falloff(distance);
@@ -120,6 +130,10 @@ public class ProjectileSystem : MonoBehaviour
                 else if (hitAnt != null)
                 {
                     WorldActions.ApplyDamage(hitAnt.id, damage, p.ownerId);
+                }
+                else if (hitHill != null)
+                {
+                    WorldActions.ApplyDamage(hitHill.id, damage, p.ownerId);
                 }
                 Release(i);
                 continue;
@@ -138,6 +152,7 @@ public class ProjectileSystem : MonoBehaviour
         splashHits.Clear();
         ants.QueryRadius(point, radius, splashHits);
         foreach (var b in splashHits) WorldActions.ApplyDamage(b.id, damage, p.ownerId);
+        if (anthills != null) anthills.SplashHills(point, radius, damage, p.ownerId);
 
         Transform t = explosionPool.Count > 0 ? explosionPool.Pop() : CreateSphere("Burst", explosionMaterial);
         t.position = point;

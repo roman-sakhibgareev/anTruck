@@ -86,7 +86,11 @@ public class GameManager : MonoBehaviour
         if (baseController.defense != null) baseController.defense.HeadquartersDestroyed += OnBaseLost;
         ants.AntKilled += OnAntKilled;
         baseController.Unloaded += OnUnloaded;
-        if (anthills != null) anthills.QueenKilled += OnQueenKilled;
+        if (anthills != null)
+        {
+            anthills.QueenKilled += OnQueenKilled;
+            anthills.AnthillDestroyed += OnAnthillDestroyed;
+        }
     }
 
     void OnDisable()
@@ -94,7 +98,11 @@ public class GameManager : MonoBehaviour
         if (baseController.defense != null) baseController.defense.HeadquartersDestroyed -= OnBaseLost;
         ants.AntKilled -= OnAntKilled;
         baseController.Unloaded -= OnUnloaded;
-        if (anthills != null) anthills.QueenKilled -= OnQueenKilled;
+        if (anthills != null)
+        {
+            anthills.QueenKilled -= OnQueenKilled;
+            anthills.AnthillDestroyed -= OnAnthillDestroyed;
+        }
     }
 
     void Start()
@@ -479,7 +487,12 @@ public class GameManager : MonoBehaviour
 
     void OnQueenKilled(AntGroup group, int killerId)
     {
-        if (group is Anthill) ui.ShowToast("Королева убита — муравейник разрушен!");
+        if (group is Anthill) ui.ShowToast("Королева убита — муравейник больше не растёт");
+    }
+
+    void OnAnthillDestroyed(Anthill hill, int killerId)
+    {
+        ui.ShowToast("Муравейник разрушен!");
     }
 
     void OnTruckDamaged(TruckEntity truck, float amount)

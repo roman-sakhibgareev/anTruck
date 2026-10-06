@@ -12,16 +12,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: fb8184095743d1b4dae00b74ac780d76, type: 3}
   m_Name: AnthillSettings
   m_EditorClassIdentifier: Assembly-CSharp::AnthillSettings
+  suppliesMigrated: 1
   useFixedSeed: 0
   seed: 12345
   simTickInterval: 0.5
   materializeRadius: 150
   dematerializeHysteresis: 25
-  maxMaterializedAnts: 300
+  maxMaterializedAnts: 450
   maxSpawnsPerFrame: 20
   maxDespawnsPerFrame: 40
   entranceSpawnInterval: 0.35
-  guardRadius: 25
+  guardRadius: 18
   aggroRadius: 40
   leashRadius: 80
   formationRadius: 5
@@ -29,40 +30,57 @@ MonoBehaviour:
   - prefab: {fileID: 3688458334777989502, guid: b88a6e0585430e648ba681d7f1b95cfb, type: 3}
     diameter: 7.5
     height: 3
-    productionInterval: 20
+    modelScale: 1.5
+    health: 1500
+    workerCap: 35
+    soldierCap: 25
+    levelUpSupplies: 250
+    queenSupplies: 500
+    productionInterval: 12
     guardLimit: 6
-    workerShare: 0.3
-    raiderCap: 30
-    queenHealth: 1500
+    workerShare: 0.58
+    raiderCap: 0
+    queenHealth: 150
     queenOnTop: 0
-    raidSoldiers: 10
-    raidWorkers: 4
+    raidSoldiers: 14
+    raidWorkers: 0
     color: {r: 0.8, g: 0.55, b: 0.3, a: 1}
   - prefab: {fileID: 2940922678144947473, guid: 211e4260cb8171840973f47c12e3357b, type: 3}
     diameter: 15
     height: 5.6
-    productionInterval: 14
-    guardLimit: 10
-    workerShare: 0.3
-    raiderCap: 45
-    queenHealth: 2500
+    modelScale: 1.9
+    health: 3000
+    workerCap: 55
+    soldierCap: 40
+    levelUpSupplies: 700
+    queenSupplies: 600
+    productionInterval: 9
+    guardLimit: 9
+    workerShare: 0.58
+    raiderCap: 0
+    queenHealth: 200
     queenOnTop: 1
-    raidSoldiers: 14
-    raidWorkers: 6
+    raidSoldiers: 20
+    raidWorkers: 0
     color: {r: 0.85, g: 0.35, b: 0.2, a: 1}
   - prefab: {fileID: 4679490172575280019, guid: f4436d25335d0394194f5aededb1cfbc, type: 3}
     diameter: 22.5
     height: 8.2
-    productionInterval: 10
-    guardLimit: 14
-    workerShare: 0.3
-    raiderCap: 60
-    queenHealth: 4000
+    modelScale: 2.2
+    health: 5200
+    workerCap: 80
+    soldierCap: 60
+    levelUpSupplies: 0
+    queenSupplies: 700
+    productionInterval: 6
+    guardLimit: 12
+    workerShare: 0.58
+    raiderCap: 0
+    queenHealth: 250
     queenOnTop: 1
-    raidSoldiers: 18
-    raidWorkers: 8
+    raidSoldiers: 28
+    raidWorkers: 0
     color: {r: 0.75, g: 0.12, b: 0.1, a: 1}
-  levelUpInterval: 180
   damagedThreshold: 0.5
   ruinsLifetime: 90
   maxAnthills: 24
@@ -75,19 +93,31 @@ MonoBehaviour:
   siegeRadius: 250
   siegeMinSize: 10
   graceKeepOut: 320
-  expeditionMinLevel: 2
-  expeditionCooldown: 300
-  escortSoldiers: 6
-  escortWorkers: 6
-  expeditionAdvance: {x: 90, y: 170}
-  expeditionDeviation: 35
-  expeditionMinBaseDistance: 200
-  buildRatePerWorker: 0.0027777778
+  forageMaxRadius: 800
+  forageMinRadius: 40
+  forageDistanceBias: 1.6
+  forageBaseKeepOut: 130
+  forageSpeed: 2.4
+  forageGatherTime: 8
+  carryPerWorker: 3
+  squadWorkers: 8
+  squadMinWorkers: 4
+  workersPerEscort: 4
+  forageRest: 6
+  startWorkers: {x: 15, y: 25}
+  startSoldiers: {x: 10, y: 20}
+  expeditionMinLevel: 1
+  escortSoldiers: 5
+  escortWorkers: 10
+  expeditionDistance: {x: 110, y: 260}
+  expeditionMinBaseDistance: 220
+  expeditionRetry: 15
+  buildRatePerWorker: 0.0016666667
   stallTimeout: 150
   gracePeriod: 600
   baseCenter: {x: 0, y: 0, z: 0}
   baseExclusionRadius: 300
-  initialAnthills: 6
-  initialAnthillSpacing: 250
+  initialAnthills: 5
+  initialAnthillSpacing: 300
   anthillMinSpacing: 60
   maxAnthillSlope: 20

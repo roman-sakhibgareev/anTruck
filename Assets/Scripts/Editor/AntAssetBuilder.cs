@@ -44,20 +44,34 @@ public static class AntAssetBuilder
         if (settings.levels == null || settings.levels.Length != defaults.Length) settings.levels = defaults;
         float[] heights = { 3f, 5.6f, 8.2f };
         float[] diameters = { 7.5f, 15f, 22.5f };
+        // One-time move to the supply economy (anthill health, caps, supplies, bigger hills).
+        bool migrate = !settings.suppliesMigrated;
+        if (settings.levels[0].workerCap <= 0) migrate = true;
         for (int i = 0; i < settings.levels.Length; i++)
         {
             var l = settings.levels[i];
-            if (l.productionInterval <= 0f) l = defaults[i];
-            if (l.raidSoldiers <= 0)
-            {
-                l.raidSoldiers = defaults[i].raidSoldiers;
-                l.raidWorkers = defaults[i].raidWorkers;
-            }
+            if (migrate) l = defaults[i];
+            if (l.modelScale <= 0f) l.modelScale = defaults[i].modelScale;
             l.prefab = AnthillPrefab(i + 1);
             l.color = defaults[i].color;
             l.diameter = diameters[i];
             l.height = heights[i];
             settings.levels[i] = l;
+        }
+        if (migrate)
+        {
+            var d = ScriptableObject.CreateInstance<AnthillSettings>();
+            settings.initialAnthills = d.initialAnthills;
+            settings.expeditionMinLevel = d.expeditionMinLevel;
+            settings.escortWorkers = d.escortWorkers;
+            settings.escortSoldiers = d.escortSoldiers;
+            settings.expeditionMinBaseDistance = d.expeditionMinBaseDistance;
+            settings.buildRatePerWorker = d.buildRatePerWorker;
+            settings.guardRadius = d.guardRadius;
+            settings.formationRadius = d.formationRadius;
+            settings.maxMaterializedAnts = d.maxMaterializedAnts;
+            settings.initialAnthillSpacing = 300f;
+            settings.suppliesMigrated = true;
         }
         EditorUtility.SetDirty(settings);
     }
@@ -72,6 +86,7 @@ public static class AntAssetBuilder
         public Vector3 size;
         public Color cube;
         public float health, dmgUnits, dmgStructures, bite, reach;
+        public float targetScale, targetWalk, targetRun;
         public int xp, biomass;
     }
 
@@ -83,13 +98,16 @@ public static class AntAssetBuilder
         {
             new RoleSpec { type = AntRoleType.Worker, name = "Строитель", scale = 1f, size = new Vector3(6.04f, 2.73f, 6.64f), center = 1.35f,
                 hitRadius = 0.8f, hitHalf = 2.3f, collision = 2.3f, walk = 3f, run = 6.1f, turn = 60f, deathRest = 0.25f,
-                cube = new Color(0.75f, 0.45f, 0.2f), health = 25f, dmgUnits = 3f, dmgStructures = 12f, bite = 1f, reach = 1f, xp = 1, biomass = 1 },
+                cube = new Color(0.75f, 0.45f, 0.2f), health = 25f, dmgUnits = 3f, dmgStructures = 12f, bite = 1f, reach = 1f, xp = 1, biomass = 1,
+                targetScale = 0.45f, targetWalk = 2.2f, targetRun = 4.6f },
             new RoleSpec { type = AntRoleType.Soldier, name = "Солдат", scale = 1f, size = new Vector3(8.71f, 4.2f, 10.63f), center = 2.1f,
                 hitRadius = 1.3f, hitHalf = 3.6f, collision = 3.7f, walk = 3f, run = 7.1f, turn = 48f, deathRest = 0.07f,
-                cube = new Color(0.55f, 0.1f, 0.1f), health = 90f, dmgUnits = 10f, dmgStructures = 5f, bite = 1.2f, reach = 1.5f, xp = 3, biomass = 2 },
+                cube = new Color(0.55f, 0.1f, 0.1f), health = 90f, dmgUnits = 10f, dmgStructures = 5f, bite = 1.2f, reach = 1.5f, xp = 3, biomass = 2,
+                targetScale = 0.45f, targetWalk = 2.4f, targetRun = 5.2f },
             new RoleSpec { type = AntRoleType.Queen, name = "Королева", scale = 0.48f, size = new Vector3(16.03f, 6.79f, 22.76f), center = 3.4f,
                 hitRadius = 2.6f, hitHalf = 8.5f, collision = 8f, walk = 3.2f, run = 6.7f, turn = 36f, deathRest = 0.73f,
-                cube = new Color(0.6f, 0.2f, 0.7f), health = 1500f, dmgUnits = 2f, dmgStructures = 0f, bite = 2f, reach = 1f, xp = 60, biomass = 40 },
+                cube = new Color(0.6f, 0.2f, 0.7f), health = 200f, dmgUnits = 2f, dmgStructures = 0f, bite = 2f, reach = 1f, xp = 60, biomass = 40,
+                targetScale = 0.32f, targetWalk = 1.6f, targetRun = 3.2f },
         };
         var roles = new AntRole[specs.Length];
         for (int i = 0; i < specs.Length; i++)
@@ -110,6 +128,14 @@ public static class AntAssetBuilder
                 role.biomass = sp.biomass;
                 role.cubeColor = sp.cube;
                 AssetDatabase.CreateAsset(role, path);
+            }
+            // One-time move to small ants (many of them): the first version had truck-sized ants.
+            if (role.type == AntRoleType.Queen ? role.scale > 0.4f : role.scale > 0.6f)
+            {
+                role.scale = sp.targetScale;
+                role.walkSpeed = sp.targetWalk;
+                role.runSpeed = sp.targetRun;
+                if (sp.type == AntRoleType.Queen) role.health = 200f;
             }
             // Model data always follows the models.
             role.type = sp.type;

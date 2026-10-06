@@ -31,11 +31,12 @@ public class AnthillView : MonoBehaviour
     public void SetLevel(AnthillSettings.AnthillLevel level)
     {
         if (model != null) Destroy(model);
-        diameter = level.diameter;
-        height = level.height;
+        diameter = level.Diameter;
+        height = level.Height;
         queenOnTop = level.queenOnTop;
         model = Instantiate(level.prefab, transform, false);
         model.name = level.prefab.name;
+        model.transform.localScale = Vector3.one * level.Scale;
         intact = damaged = ruins = collider = colliderRuins = null;
         entrances.Clear();
         foreach (Transform c in model.transform)

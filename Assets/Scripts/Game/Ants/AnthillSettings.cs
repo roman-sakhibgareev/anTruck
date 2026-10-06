@@ -9,18 +9,30 @@ public class AnthillSettings : ScriptableObject
     {
         [Tooltip("Model (Anthill_L<n> prefab: Intact / Damaged / Ruins, colliders, spawn points).")]
         public GameObject prefab;
-        [Tooltip("Dome diameter, m (from the model).")]
+        [Tooltip("Dome diameter of the model at scale 1, m.")]
         public float diameter;
-        [Tooltip("Dome height, m (from the model).")]
+        [Tooltip("Dome height of the model at scale 1, m.")]
         public float height;
+        [Tooltip("The model is built this much bigger in the world (0 = 1).")]
+        public float modelScale;
+        [Tooltip("Hit points of the anthill itself (the queen has her own, small, amount).")]
+        public float health;
+        [Tooltip("Most workers / soldiers the anthill owns (at home and out foraging).")]
+        public int workerCap;
+        public int soldierCap;
+        [Tooltip("Supplies needed to reach the next level.")]
+        public float levelUpSupplies;
+        [Tooltip("Supplies needed to raise a young queen.")]
+        public float queenSupplies;
         [Tooltip("Seconds to produce one ant.")]
         public float productionInterval;
         [Tooltip("Guard soldiers: filled first, they stay at home.")]
         public int guardLimit;
-        [Tooltip("Share of workers among the raiders produced after the guard is full.")]
+        [Tooltip("Share of workers among the ants the queen lays (the caps limit each kind).")]
         [Range(0f, 1f)] public float workerShare;
-        [Tooltip("Raiders stored at most (production pauses when full).")]
+        [Tooltip("Unused since the caps (workerCap / soldierCap).")]
         public int raiderCap;
+        [Tooltip("The queen's own health (not the anthill's).")]
         public float queenHealth;
         [Tooltip("The queen sits on top of the dome (else next to it — she is bigger than the small hill).")]
         public bool queenOnTop;
@@ -29,7 +41,14 @@ public class AnthillSettings : ScriptableObject
         public int raidWorkers;
         [Tooltip("Colour on the maps.")]
         public Color color;
+
+        public float Scale => modelScale > 0f ? modelScale : 1f;
+        // Size in the world.
+        public float Diameter => diameter * Scale;
+        public float Height => height * Scale;
     }
+
+    [HideInInspector] public bool suppliesMigrated;
 
     [Header("World")]
     [Tooltip("Use 'seed' for every new game instead of a random one (to reproduce a layout).")]
@@ -46,7 +65,7 @@ public class AnthillSettings : ScriptableObject
     public float materializeRadius = 150f;
     [Tooltip("Extra distance before a materialized group is turned back into numbers.")]
     public float dematerializeHysteresis = 25f;
-    public int maxMaterializedAnts = 300;
+    public int maxMaterializedAnts = 450;
     public int maxSpawnsPerFrame = 20;
     public int maxDespawnsPerFrame = 40;
     [Tooltip("New ants of a materialized anthill come out of each entrance at most this often, s.")]
@@ -54,24 +73,25 @@ public class AnthillSettings : ScriptableObject
 
     [Header("Ant behaviour")]
     [Tooltip("Guards wander this far from the edge of their anthill.")]
-    public float guardRadius = 25f;
+    public float guardRadius = 18f;
     [Tooltip("Truck this close to an ant or its anthill makes the whole group attack.")]
     public float aggroRadius = 40f;
     [Tooltip("Group stops chasing and goes home when the truck is this far from the anthill / group.")]
     public float leashRadius = 80f;
     [Tooltip("Spread of ants walking together in a group.")]
-    public float formationRadius = 8f;
+    public float formationRadius = 5f;
 
     [Header("Anthills")]
     public AnthillLevel[] levels =
     {
-        new AnthillLevel { diameter = 7.5f, height = 3f, productionInterval = 20f, guardLimit = 6, workerShare = 0.3f, raiderCap = 30, queenHealth = 1500f, queenOnTop = false, raidSoldiers = 10, raidWorkers = 4, color = new Color(0.8f, 0.55f, 0.3f) },
-        new AnthillLevel { diameter = 15f, height = 5.6f, productionInterval = 14f, guardLimit = 10, workerShare = 0.3f, raiderCap = 45, queenHealth = 2500f, queenOnTop = true, raidSoldiers = 14, raidWorkers = 6, color = new Color(0.85f, 0.35f, 0.2f) },
-        new AnthillLevel { diameter = 22.5f, height = 8.2f, productionInterval = 10f, guardLimit = 14, workerShare = 0.3f, raiderCap = 60, queenHealth = 4000f, queenOnTop = true, raidSoldiers = 18, raidWorkers = 8, color = new Color(0.75f, 0.12f, 0.1f) },
+        new AnthillLevel { diameter = 7.5f, height = 3f, modelScale = 1.5f, productionInterval = 12f, guardLimit = 6, workerShare = 0.58f, queenHealth = 150f, queenOnTop = false, raidSoldiers = 14, raidWorkers = 0,
+            health = 1500f, workerCap = 35, soldierCap = 25, levelUpSupplies = 250f, queenSupplies = 500f, color = new Color(0.8f, 0.55f, 0.3f) },
+        new AnthillLevel { diameter = 15f, height = 5.6f, modelScale = 1.9f, productionInterval = 9f, guardLimit = 9, workerShare = 0.58f, queenHealth = 200f, queenOnTop = true, raidSoldiers = 20, raidWorkers = 0,
+            health = 3000f, workerCap = 55, soldierCap = 40, levelUpSupplies = 700f, queenSupplies = 600f, color = new Color(0.85f, 0.35f, 0.2f) },
+        new AnthillLevel { diameter = 22.5f, height = 8.2f, modelScale = 2.2f, productionInterval = 6f, guardLimit = 12, workerShare = 0.58f, queenHealth = 250f, queenOnTop = true, raidSoldiers = 28, raidWorkers = 0,
+            health = 5200f, workerCap = 80, soldierCap = 60, levelUpSupplies = 0f, queenSupplies = 700f, color = new Color(0.75f, 0.12f, 0.1f) },
     };
-    [Tooltip("Game seconds between anthill level-ups.")]
-    public float levelUpInterval = 180f;
-    [Tooltip("Queen below this share of health: the hill shows its Damaged model.")]
+    [Tooltip("Anthill below this share of its health: the hill shows its Damaged model.")]
     public float damagedThreshold = 0.5f;
     [Tooltip("Seconds the ruins of a destroyed anthill stay on the map.")]
     public float ruinsLifetime = 90f;
@@ -96,21 +116,46 @@ public class AnthillSettings : ScriptableObject
     [Tooltip("During the grace period raids keep at least this far from the base.")]
     public float graceKeepOut = 320f;
 
-    [Header("Expeditions (young queens)")]
+    [Header("Foraging (supplies)")]
+    [Tooltip("Foraging spots lie at most this far from the anthill (and only where it is the nearest anthill).")]
+    public float forageMaxRadius = 800f;
+    [Tooltip("...and at least this far from its centre.")]
+    public float forageMinRadius = 40f;
+    [Tooltip("Higher = more trips close to home (distance = min + (max - min) x u^bias).")]
+    public float forageDistanceBias = 1.6f;
+    [Tooltip("No foraging this close to the player's base.")]
+    public float forageBaseKeepOut = 130f;
+    [Tooltip("Walking speed of a forager column, m/s.")]
+    public float forageSpeed = 2.4f;
+    [Tooltip("Seconds the column picks up supplies at the spot.")]
+    public float forageGatherTime = 8f;
+    [Tooltip("Supplies one worker brings home.")]
+    public float carryPerWorker = 3f;
+    public int squadWorkers = 8;
+    public int squadMinWorkers = 4;
+    [Tooltip("One escort soldier per this many workers.")]
+    public int workersPerEscort = 4;
+    [Tooltip("Seconds between two columns leaving the same anthill.")]
+    public float forageRest = 6f;
+
+    [Header("Start population (level 1 anthills at the start of a game)")]
+    public Vector2Int startWorkers = new Vector2Int(15, 25);
+    public Vector2Int startSoldiers = new Vector2Int(10, 20);
+
+    [Header("Expeditions (young queens, born from supplies)")]
     [Tooltip("Anthills of this level or higher raise young queens.")]
-    public int expeditionMinLevel = 2;
-    [Tooltip("Game seconds between young queens of one anthill.")]
-    public float expeditionCooldown = 300f;
-    public int escortSoldiers = 6;
-    public int escortWorkers = 6;
-    [Tooltip("The new anthill is this much closer to the base than its parent, m.")]
-    public Vector2 expeditionAdvance = new Vector2(90f, 170f);
-    [Tooltip("Random deviation of the direction, degrees.")]
-    public float expeditionDeviation = 35f;
+    public int expeditionMinLevel = 1;
+    [Tooltip("Workers and soldiers (beyond the guard) that walk with the young queen.")]
+    public int escortSoldiers = 5;
+    public int escortWorkers = 10;
+    [Tooltip("The new anthill is this far from its parent, m.")]
+    public Vector2 expeditionDistance = new Vector2(110f, 260f);
     [Tooltip("No new anthill closer than this to the base.")]
-    public float expeditionMinBaseDistance = 200f;
+    public float expeditionMinBaseDistance = 220f;
+    [Tooltip("Retry period when no free site is found, s.")]
+    public float expeditionRetry = 15f;
     [Tooltip("Build progress per second per living worker (6 workers × 1/360 = a minute).")]
-    public float buildRatePerWorker = 1f / 360f;
+    public float buildRatePerWorker = 1f / 600f;
     [Tooltip("Without workers the expedition waits for the parent's workers this long, then falls apart.")]
     public float stallTimeout = 150f;
 
@@ -124,7 +169,7 @@ public class AnthillSettings : ScriptableObject
     public float baseExclusionRadius = 300f;
 
     [Header("Start of map")]
-    public int initialAnthills = 6;
+    public int initialAnthills = 5;
     [Tooltip("Initial anthills try to be at least this far apart.")]
     public float initialAnthillSpacing = 250f;
     [Tooltip("Min distance between anthills (and expedition targets), on top of their radii.")]
@@ -134,5 +179,5 @@ public class AnthillSettings : ScriptableObject
 
     public AnthillLevel GetLevel(int level) => levels[Mathf.Clamp(level, 1, levels.Length) - 1];
     public int MaxLevel => levels.Length;
-    public float MaxDiameter => levels[levels.Length - 1].diameter;
+    public float MaxDiameter => levels[levels.Length - 1].Diameter;
 }

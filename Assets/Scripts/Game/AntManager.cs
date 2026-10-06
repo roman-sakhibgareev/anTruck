@@ -519,7 +519,9 @@ public class AntManager : MonoBehaviour
 
         if (g.IsTraveling)
         {
-            Vector3 toSlot = toAnchor + a.offset;
+            // Forager columns walk in a line behind the anchor (workers in the middle, soldiers
+            // on the flanks); other groups in a loose crowd.
+            Vector3 toSlot = g is Forager column ? Flat(ColumnSlot(a, column) - a.position) : toAnchor + a.offset;
             float dist = toSlot.magnitude;
             if (dist < 1f) return default;
             float travelSpeed = g.TravelSpeed;
@@ -535,6 +537,17 @@ public class AntManager : MonoBehaviour
             return new Intent { move = toAnchor.normalized * role.RunSpeed };
         }
         return new Intent { move = Wander(a, dt, g.position, guard) };
+    }
+
+    static Vector3 ColumnSlot(Ant a, Forager f)
+    {
+        Vector3 forward = Flat(f.heading);
+        if (forward.sqrMagnitude < 0.01f) forward = Vector3.forward;
+        forward.Normalize();
+        Vector3 right = new Vector3(forward.z, 0f, -forward.x);
+        float back = Mathf.Abs(a.offset.z) * 1.6f;
+        float side = a.Role == AntRoleType.Soldier ? Mathf.Sign(a.offset.x == 0f ? 1f : a.offset.x) * (2.5f + Mathf.Abs(a.offset.x) * 0.25f) : a.offset.x * 0.45f;
+        return f.position - forward * back + right * side;
     }
 
     // Builders at a construction site: each at its own spot on the edge, digging (Attack clip).

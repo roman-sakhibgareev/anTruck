@@ -272,6 +272,43 @@ public class DebugOptions : MonoBehaviour
         if (AnthillSystem.Instance != null) AnthillSystem.Instance.DebugSiegeNow(14, 6);
     }
 
+    // Nearest living anthill to the local truck.
+    Anthill NearestAnthill()
+    {
+        var anthills = AnthillSystem.Instance;
+        if (anthills == null || truckBody == null) return null;
+        Anthill best = null;
+        float bestDist = float.MaxValue;
+        foreach (var h in anthills.Anthills)
+        {
+            if (h.IsRuins) continue;
+            float d = (h.position - truckBody.position).sqrMagnitude;
+            if (d < bestDist)
+            {
+                bestDist = d;
+                best = h;
+            }
+        }
+        return best;
+    }
+
+    // Supplies delivered to every anthill right now (fills the level and young-queen bars).
+    public void AddSupplies(float amount)
+    {
+        if (AnthillSystem.Instance != null) AnthillSystem.Instance.DebugAddSupplies(amount);
+    }
+
+    // The nearest anthill's young-queen bar is full (she leaves as soon as the escort is ready).
+    public void ForceQueenBirth()
+    {
+        if (AnthillSystem.Instance != null) AnthillSystem.Instance.DebugForceQueenBirth(NearestAnthill());
+    }
+
+    public void LevelUpNearestAnthill()
+    {
+        if (AnthillSystem.Instance != null) AnthillSystem.Instance.DebugLevelUp(NearestAnthill());
+    }
+
     public void SkipGrace()
     {
         if (AnthillSystem.Instance != null) AnthillSystem.Instance.GraceSkipped = true;
@@ -301,7 +338,7 @@ public class DebugOptions : MonoBehaviour
             int storming = 0;
             foreach (var r in anthills.Raids) if (r.Storming) storming++;
             s += $" raids={anthills.Raids.Count} storming={storming} grace={anthills.GraceLeft:0} expeditions={anthills.Expeditions.Count}";
-            s += $" anthills={anthills.Anthills.Count} pop={anthills.TotalPopulation} built={anthills.AnthillsBuilt} destroyed={anthills.AnthillsDestroyed} cancelled={anthills.ExpansionsCancelled}";
+            s += $" anthills={anthills.Anthills.Count} pop={anthills.TotalPopulation} foragers={anthills.Foragers.Count} supplies={anthills.SuppliesDelivered} built={anthills.AnthillsBuilt} destroyed={anthills.AnthillsDestroyed} cancelled={anthills.ExpansionsCancelled}";
         }
         return s;
     }

@@ -29,6 +29,8 @@ public class AntWorldSave
     public List<AnthillSave> anthills = new List<AnthillSave>();
     public List<RaidSave> raids = new List<RaidSave>();
     public List<ExpeditionSave> expeditions = new List<ExpeditionSave>();
+    public List<ForagerSave> foragers = new List<ForagerSave>();
+    public int suppliesDelivered;
 }
 
 [Serializable]
@@ -46,6 +48,20 @@ public class ExpeditionSave
     public int soldiers;
     public float queenHealth;
     public float queenYaw;
+}
+
+[Serializable]
+public class ForagerSave
+{
+    public int id;
+    public Vector3 position;
+    public Vector3 target;
+    public int sourceId;
+    public int state;
+    public int workers;
+    public int soldiers;
+    public bool carrying;
+    public float gatherTimer;
 }
 
 [Serializable]
@@ -78,7 +94,13 @@ public class AnthillSave
     public float queenYaw;
     public float ruinsTimer;
     public float productionTimer;
-    public float levelTimer;
+    public float health;
+    public bool destroyed;
+    public float levelProgress;
+    public float queenProgress;
+    public bool queenReady;
+    public float forageTimer;
+    public float totalSupplies;
     public float workerAccumulator;
     public float expeditionTimer;
 }
