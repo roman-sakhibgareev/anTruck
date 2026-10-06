@@ -11,12 +11,23 @@ public class TruckWeapons : MonoBehaviour
     public TruckStats stats;
     public TruckDefinition definition;
     public SpacerCatalog spacerCatalog;
-    [Tooltip("Mount points in slot order (from the truck model, e.g. GAZ_AA_WeaponMount).")]
+    [Tooltip("Mount points of the ACTIVE mount set in slot order (set by SetMountSet).")]
     public Transform[] mounts = new Transform[0];
-    [Tooltip("How many mounts the garage lets the player use.")]
-    public int unlockedMounts = 1;
+    [Tooltip("Alternative platforms of the truck model (single platform, racks with 2..4 mounts); one is active at a time.")]
+    public MountSet[] mountSets = new MountSet[0];
     [Tooltip("Box colliders of the truck body (the weapon must clear them).")]
     public Transform collidersRoot;
+
+    [Serializable]
+    public class MountSet
+    {
+        public string name;
+        [Tooltip("Garage price of the platform (free when owned already).")]
+        public int price;
+        [Tooltip("Model object holding the platform visuals and its mount points; enabled only while the set is active.")]
+        public Transform root;
+        public Transform[] mounts = new Transform[0];
+    }
 
     public class Slot
     {
@@ -48,6 +59,24 @@ public class TruckWeapons : MonoBehaviour
     public event Action Changed;
 
     public int MountCount => mounts.Length;
+    public int ActiveSet { get; private set; } = -1;
+
+    // Switches to another platform: its visuals are enabled, the others hidden, and every slot is
+    // emptied (TruckLoadout puts the weapons back). Does nothing when the set is already active.
+    public void SetMountSet(int index)
+    {
+        if (mountSets == null || index < 0 || index >= mountSets.Length || index == ActiveSet) return;
+        if (slots != null)
+            foreach (var s in slots)
+                if (s.root != null) Destroy(s.root);
+        ActiveSet = index;
+        for (int i = 0; i < mountSets.Length; i++)
+            if (mountSets[i].root != null) mountSets[i].root.gameObject.SetActive(i == index);
+        mounts = mountSets[index].mounts;
+        slots = null;
+        stats.PrimaryWeapon = null;
+        Changed?.Invoke();
+    }
     public Slot GetSlot(int mount) => Slots[mount];
     public WeaponController Primary => Slots.Length > 0 && Slots[0].controller != null ? Slots[0].controller : null;
     public WeaponDefinition PrimaryWeapon => Slots.Length > 0 ? Slots[0].weapon : null;

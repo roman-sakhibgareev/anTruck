@@ -54,7 +54,29 @@ public class GarageUI : MonoBehaviour
     readonly Dictionary<PartSlot, Text> slotTitles = new Dictionary<PartSlot, Text>();
     readonly StringBuilder sb = new StringBuilder();
 
-    public bool IsOpen => window != null && window.activeSelf;
+    GarageMountView mountView;
+    public bool IsOpen => (window != null && window.activeSelf) || (mountView != null && mountView.IsOpen);
+
+    void OpenMountView()
+    {
+        if (mountView == null)
+        {
+            mountView = gameObject.AddComponent<GarageMountView>();
+            mountView.game = game;
+            mountView.catalog = catalog;
+            mountView.BackRequested = CloseMountView;
+        }
+        mountView.cameraFollow = Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : null;
+        window.SetActive(false);
+        mountView.Open();
+    }
+
+    void CloseMountView()
+    {
+        if (mountView != null) mountView.Close();
+        window.SetActive(true);
+        Refresh();
+    }
 
     void Awake()
     {
@@ -69,7 +91,7 @@ public class GarageUI : MonoBehaviour
         if (IsOpen)
         {
             if (!Truck.InGarage) Close();
-            else Refresh();
+            else if (window.activeSelf) Refresh();
         }
     }
 
@@ -83,6 +105,7 @@ public class GarageUI : MonoBehaviour
     public void Close()
     {
         if (!IsOpen) return;
+        if (mountView != null) mountView.Close();
         window.SetActive(false);
         game.SetDrivingEnabled(true);
     }
@@ -269,6 +292,10 @@ public class GarageUI : MonoBehaviour
         bl.text = "База";
         UIFactory.Place((RectTransform)baseButton.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-500f, -64f), new Vector2(-270f, -16f));
         baseTabButton = baseButton.GetComponent<Image>();
+
+        var mountButton = UIFactory.Button("Mounts3D", panel.transform, OpenMountView, out var ml, 22);
+        ml.text = "Монтаж 3D";
+        UIFactory.Place((RectTransform)mountButton.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-1000f, -64f), new Vector2(-750f, -16f));
 
         truckTab = new GameObject("TruckTab", typeof(RectTransform));
         truckTab.transform.SetParent(panel.transform, false);

@@ -44,6 +44,29 @@ public class CameraFollow : MonoBehaviour
     float shake;
     DebugOverlay debugOverlay;
 
+    // ---------- Garage orbit (3D mount view) ----------
+    // While on, the camera circles the truck (driven by GarageMountView) instead of following it.
+    public bool GarageOrbit { get; private set; }
+    float garageYaw = 35f, garagePitch = 22f, garageDistance = 10f;
+    Vector3 garageLook;
+
+    public void BeginGarageOrbit()
+    {
+        GarageOrbit = true;
+        garageYaw = target != null ? target.eulerAngles.y + 150f : 35f;
+        garagePitch = 22f;
+        garageDistance = 10f;
+    }
+
+    public void EndGarageOrbit() => GarageOrbit = false;
+
+    public void OrbitGarage(Vector2 pixelDelta, float scroll)
+    {
+        garageYaw += pixelDelta.x * 0.35f;
+        garagePitch = Mathf.Clamp(garagePitch - pixelDelta.y * 0.35f, -5f, 85f);
+        garageDistance = Mathf.Clamp(garageDistance - scroll * 0.01f * 8f, 3.5f, 16f);
+    }
+
     // strength 0..1, stacks up to 1.
     public void Shake(float strength)
     {
@@ -109,6 +132,19 @@ public class CameraFollow : MonoBehaviour
     void LateUpdate()
     {
         if (target == null) return;
+
+        if (GarageOrbit)
+        {
+            Vector3 pivot = target.position + Vector3.up * 2.1f;
+            garageLook = Vector3.Lerp(garageLook == Vector3.zero ? pivot : garageLook, pivot, 10f * Time.unscaledDeltaTime);
+            Vector3 want = garageLook + Quaternion.Euler(garagePitch, garageYaw, 0f) * new Vector3(0f, 0f, -garageDistance);
+            transform.position = Vector3.Lerp(transform.position, want, 12f * Time.unscaledDeltaTime);
+            transform.rotation = Quaternion.LookRotation(garageLook - transform.position, Vector3.up);
+            smoothedPosition = transform.position;
+            velocity = Vector3.zero;
+            currentLookDir = transform.forward;
+            return;
+        }
 
         if (!initialized)
         {

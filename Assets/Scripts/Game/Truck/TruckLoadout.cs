@@ -54,8 +54,34 @@ public class TruckLoadout : MonoBehaviour
         Changed?.Invoke();
     }
 
+    public int OwnedMountSets { get; private set; } = 1;
+    public bool OwnsMountSet(int set) => (OwnedMountSets & (1 << set)) != 0;
+
+    // Moves to another platform of the truck, keeping the weapons of the mounts that still exist
+    // (by index). 'owned' marks it as bought.
+    public void SetMountSet(int set, bool markOwned = true)
+    {
+        if (weapons == null || set < 0 || set >= weapons.mountSets.Length) return;
+        if (markOwned) OwnedMountSets |= 1 << set;
+        var keep = weaponParts;
+        weaponParts = new TruckPart[0];
+        weapons.SetMountSet(set);
+        weaponParts = new TruckPart[weapons.MountCount];
+        for (int m = 0; m < weaponParts.Length; m++)
+            if (m < keep.Length && keep[m] != null) InstallWeapon(m, keep[m]);
+        if (weaponParts.Length > 0 && weaponParts[0] == null) installed[(int)PartSlot.Weapon] = null;
+        SyncState();
+        Changed?.Invoke();
+    }
+
     public void ResetToDefaults()
     {
+        OwnedMountSets = 1;
+        if (weapons != null && weapons.mountSets.Length > 0 && weapons.ActiveSet != 0)
+        {
+            weaponParts = new TruckPart[0];
+            weapons.SetMountSet(0);
+        }
         foreach (PartSlot slot in Enum.GetValues(typeof(PartSlot)))
         {
             var part = catalog.GetDefault(slot);
@@ -72,6 +98,8 @@ public class TruckLoadout : MonoBehaviour
         if (entity == null) return;
         entity.State.parts = PartIds();
         entity.State.weapons = WeaponIds();
+        entity.State.mountSet = weapons != null ? Mathf.Max(0, weapons.ActiveSet) : 0;
+        entity.State.ownedMountSets = OwnedMountSets;
     }
 
     public string[] PartIds()
@@ -88,9 +116,11 @@ public class TruckLoadout : MonoBehaviour
         return ids;
     }
 
-    public void Restore(string[] ids, string[] weaponIds = null)
+    public void Restore(string[] ids, string[] weaponIds = null, int mountSet = 0, int ownedSets = 1)
     {
         ResetToDefaults();
+        OwnedMountSets = Mathf.Max(1, ownedSets) | (1 << mountSet);
+        if (mountSet > 0) SetMountSet(mountSet, false);
         if (ids != null)
         {
             foreach (var id in ids)
@@ -105,6 +135,7 @@ public class TruckLoadout : MonoBehaviour
             {
                 var part = catalog.Find(weaponIds[m]);
                 if (part != null && part.slot == PartSlot.Weapon) InstallWeapon(m, part);
+                else if (weaponIds[m] == null) InstallWeapon(m, null);
             }
         }
     }

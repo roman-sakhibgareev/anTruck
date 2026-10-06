@@ -295,7 +295,7 @@ public class GameManager : MonoBehaviour
     {
         truck.SetId(state.truckId != 0 ? state.truckId : EntityIds.Next());
         truck.SetState(state);
-        truck.Loadout.Restore(state.parts, state.weapons);
+        truck.Loadout.Restore(state.parts, state.weapons, state.mountSet, state.ownedMountSets);
         truck.Stats.RefreshCards();
         truck.Health.Restore(state.health);
     }

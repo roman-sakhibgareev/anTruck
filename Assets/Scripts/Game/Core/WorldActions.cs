@@ -79,6 +79,31 @@ public static class WorldActions
         return true;
     }
 
+    // Takes the weapon off a mount (nothing is refunded).
+    public static bool TryRemoveWeapon(int playerId, int mountIndex)
+    {
+        var game = GameManager.Instance;
+        var truck = game != null ? game.TruckOfPlayer(playerId) : null;
+        if (truck == null || truck.Health.IsDead || truck.Loadout.GetWeapon(mountIndex) == null) return false;
+        truck.Loadout.InstallWeapon(mountIndex, null);
+        game.Save();
+        return true;
+    }
+
+    // Buys (first time) or just switches to a platform of the truck: single platform / racks with more mounts.
+    public static bool TryBuyMountSet(int playerId, int set)
+    {
+        var game = GameManager.Instance;
+        var truck = game != null ? game.TruckOfPlayer(playerId) : null;
+        if (truck == null || truck.Health.IsDead || set < 0 || set >= truck.Weapons.mountSets.Length) return false;
+        var loadout = truck.Loadout;
+        if (truck.Weapons.ActiveSet == set) return false;
+        if (!loadout.OwnsMountSet(set) && !game.baseController.TrySpend(truck.Weapons.mountSets[set].price)) return false;
+        loadout.SetMountSet(set);
+        game.Save();
+        return true;
+    }
+
     // Buys a garage part for the player's truck with biomass from the shared base storage.
     // Weapons go on 'mountIndex' (only mount 0 is open in the garage for now).
     public static bool TryPurchasePart(int playerId, string partId, int mountIndex = 0)

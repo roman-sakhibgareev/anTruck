@@ -25,6 +25,8 @@ public class TruckState
     public int[] cardLevels = new int[0];   // index = UpgradeType
     public string[] parts = new string[0];  // TruckPart.id per PartSlot
     public string[] weapons = new string[0];// weapon TruckPart.id per mount point
+    public int mountSet;                    // active TruckWeapons.mountSets index
+    public int ownedMountSets = 1;          // bit mask of bought platforms (bit 0 = the starting one)
     public int kills;
     public float lifetime;
 }

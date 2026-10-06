@@ -86,8 +86,8 @@ public static class PrototypeSceneBuilder
         weapons.stats = stats;
         weapons.definition = truckDefinition;
         weapons.spacerCatalog = spacerCatalog;
-        weapons.mounts = new[] { car.transform.Find("Model/GAZ_AA_Platform_Single/GAZ_AA_WeaponMount") };
-        weapons.unlockedMounts = 1;
+        weapons.mountSets = BuildMountSets(car.transform);
+        weapons.mounts = weapons.mountSets[0].mounts;
         weapons.collidersRoot = car.transform.Find("Colliders");
         var loadout = GetOrAdd<TruckLoadout>(car);
         loadout.catalog = catalog;
@@ -155,7 +155,7 @@ public static class PrototypeSceneBuilder
         line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         line.receiveShadows = false;
         var ring = ringGo.AddComponent<RangeIndicator>();
-        ring.center = weapons.mounts[0];
+        ring.weapons = weapons;
         ring.stats = stats;
 
         // Camera: higher and further back so the swarm around the truck is visible.
@@ -243,6 +243,31 @@ public static class PrototypeSceneBuilder
     }
 
     // ---------- Garage parts ----------
+
+    // GAZ-AA platforms (fromBlender/weapons_mounts_spec.json, mount_sets): the single platform
+    // and racks with 2..4 mounts. Only the active one is visible; the garage switches them.
+    static TruckWeapons.MountSet[] BuildMountSets(Transform car)
+    {
+        var defs = new[]
+        {
+            ("Platform_Single", "Одиночная платформа", 0, new[] { "WeaponMount" }),
+            ("Rack_2", "Рама на 2 орудия", 200, new[] { "Rack_2_Mount_1", "Rack_2_Mount_2" }),
+            ("Rack_3", "Рама на 3 орудия", 450, new[] { "Rack_3_Mount_1", "Rack_3_Mount_2", "Rack_3_Mount_3" }),
+            ("Rack_4", "Рама на 4 орудия", 800, new[] { "Rack_4_Mount_1", "Rack_4_Mount_2", "Rack_4_Mount_3", "Rack_4_Mount_4" }),
+        };
+        var sets = new TruckWeapons.MountSet[defs.Length];
+        for (int i = 0; i < defs.Length; i++)
+        {
+            var (node, name, price, mounts) = defs[i];
+            var root = car.Find("Model/GAZ_AA_" + node);
+            var set = new TruckWeapons.MountSet { name = name, price = price, root = root, mounts = new Transform[mounts.Length] };
+            for (int m = 0; m < mounts.Length; m++)
+                set.mounts[m] = root.Find("GAZ_AA_" + mounts[m]);
+            root.gameObject.SetActive(i == 0);
+            sets[i] = set;
+        }
+        return sets;
+    }
 
     // ---------- Weapons (fromBlender/weapons_mounts_spec.json + balance from the design doc) ----------
 
