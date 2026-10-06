@@ -270,6 +270,22 @@ public static class PrototypeSceneBuilder
                 damage = 60f, pellets = 1, rate = 1f, range = 40f, spread = 1.5f, turn = 0.7f, speed = 90f, tracer = 2f, width = 0.22f, flash = 1.1f, recoil = 0.3f,
                 splash = 2.5f },
         };
+        // Twin versions: same mount, two barrels firing alternately, so the fire rate is doubled.
+        var all = new System.Collections.Generic.List<WeaponSpec>(specs);
+        foreach (var single in specs)
+        {
+            var twin = single;
+            twin.id = single.id + "_twin";
+            twin.name = single.name + " сдвоенный";
+            twin.model = single.model.Replace("W01_SPAS12", "W02_SPAS12_Twin").Replace("W03_HMG_12_7", "W04_HMG_12_7_Twin")
+                .Replace("W07_Cannon_20mm", "W08_Cannon_20mm_Twin").Replace("W09_Cannon_30mm", "W10_Cannon_30mm_Twin");
+            twin.rate = single.rate * 2f;
+            twin.spread = single.spread * 1.15f;
+            twin.turn = single.turn * 0.9f;
+            twin.recoil = single.recoil * 1.2f;
+            all.Add(twin);
+        }
+        specs = all.ToArray();
         var result = new WeaponDefinition[specs.Length];
         for (int i = 0; i < specs.Length; i++)
         {
@@ -399,7 +415,17 @@ public static class PrototypeSceneBuilder
             WeaponPart("weapon_spas12", weapons[1], 60, false),
             WeaponPart("weapon_cannon20", weapons[2], 120, false),
             WeaponPart("weapon_cannon30", weapons[3], 250, false),
+            // Twin upgrades (index i+4 is the twin of i); the price is the upgrade price.
+            WeaponPart("weapon_hmg127_twin", weapons[4], 150, false),
+            WeaponPart("weapon_spas12_twin", weapons[5], 130, false),
+            WeaponPart("weapon_cannon20_twin", weapons[6], 260, false),
+            WeaponPart("weapon_cannon30_twin", weapons[7], 480, false),
         };
+        for (int i = 0; i < 4; i++)
+        {
+            weaponParts[i + 4].upgradeOf = weaponParts[i];
+            EditorUtility.SetDirty(weaponParts[i + 4]);
+        }
         var parts = new[]
         {
             Part("wheels_basic", PartSlot.Wheels, "Базовые колёса", 0, true, PartVisual.None),
@@ -410,6 +436,7 @@ public static class PrototypeSceneBuilder
                 new StatModifier(StatType.Grip, ModifierKind.Percent, 0.5f)),
 
             weaponParts[0], weaponParts[1], weaponParts[2], weaponParts[3],
+            weaponParts[4], weaponParts[5], weaponParts[6], weaponParts[7],
 
             Part("armor_none", PartSlot.Armor, "Без брони", 0, true, PartVisual.None),
             Part("armor_light", PartSlot.Armor, "Лёгкая броня", 50, false, PartVisual.LightArmor,

@@ -18,6 +18,8 @@ public class TruckPart : ScriptableObject
     public PartVisual visual;
     [Tooltip("Weapon parts: the weapon put on the mount.")]
     public WeaponDefinition weapon;
+    [Tooltip("Weapon upgrades: the single version this part replaces. Only buyable while that one is installed on the mount.")]
+    public TruckPart upgradeOf;
     public StatModifier[] modifiers = new StatModifier[0];
 
     public static string SlotName(PartSlot slot)

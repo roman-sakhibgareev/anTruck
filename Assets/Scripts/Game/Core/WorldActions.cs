@@ -90,7 +90,9 @@ public static class WorldActions
 
         var loadout = truck.Loadout;
         bool installed = part.slot == PartSlot.Weapon ? loadout.GetWeapon(mountIndex) == part : loadout.Get(part.slot) == part;
-        if (installed || !game.baseController.TrySpend(part.price)) return false;
+        if (installed) return false;
+        if (part.upgradeOf != null && loadout.GetWeapon(mountIndex) != part.upgradeOf) return false;
+        if (!game.baseController.TrySpend(part.price)) return false;
 
         if (part.slot == PartSlot.Weapon) loadout.InstallWeapon(mountIndex, part);
         else loadout.Install(part);

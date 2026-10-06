@@ -19,4 +19,5 @@ MonoBehaviour:
   isDefault: 0
   visual: 0
   weapon: {fileID: 11400000, guid: be5df15fdfd020f458aabbe62d603ce0, type: 2}
+  upgradeOf: {fileID: 0}
   modifiers: []

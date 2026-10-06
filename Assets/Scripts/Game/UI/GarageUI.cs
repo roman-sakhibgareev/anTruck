@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
@@ -23,6 +24,9 @@ public class GarageUI : MonoBehaviour
     class Card
     {
         public TruckPart part;
+        public TruckPart twin;              // weapon cards: the twin upgrade of 'part'
+        public Button twinButton;
+        public Text twinLabel;
         public Button button;
         public Text buttonLabel;
         public Text body;
@@ -86,6 +90,12 @@ public class GarageUI : MonoBehaviour
     void Buy(TruckPart part)
     {
         if (game.LocalPlayer != null && WorldActions.TryPurchasePart(game.LocalPlayer.id, part.id, 0)) Refresh();
+    }
+
+    void BuyTwin(TruckPart single)
+    {
+        var twin = catalog.parts.FirstOrDefault(p => p != null && p.upgradeOf == single);
+        if (twin != null) Buy(twin);
     }
 
     void ShowTab(bool truck)
@@ -178,11 +188,18 @@ public class GarageUI : MonoBehaviour
         }
         foreach (var card in cards)
         {
-            bool installed = loadout.Get(card.part.slot) == card.part;
-            card.body.text = Describe(card.part, installed);
-            card.background.color = installed ? InstalledColor : UIFactory.PanelColor;
-            card.button.interactable = !installed && baseController.Storage >= card.part.price;
-            card.buttonLabel.text = installed ? "Установлено" : card.part.price > 0 ? $"Купить — {card.part.price} био" : "Установить";
+            var current = loadout.Get(card.part.slot);
+            bool single = current == card.part;
+            bool twinInstalled = card.twin != null && current == card.twin;
+            if (card.twin != null)
+            {
+                card.twinButton.interactable = single && baseController.Storage >= card.twin.price;
+                card.twinLabel.text = twinInstalled ? "Сдвоенное установлено" : single ? $"Сдвоенное — {card.twin.price} био" : "Сдвоенное (нужно одиночное)";
+            }
+            card.body.text = Describe(twinInstalled ? card.twin : card.part, single || twinInstalled);
+            card.background.color = single || twinInstalled ? InstalledColor : UIFactory.PanelColor;
+            card.button.interactable = !single && baseController.Storage >= card.part.price;
+            card.buttonLabel.text = single ? "Установлено" : card.part.price > 0 ? $"Купить — {card.part.price} био" : "Установить";
         }
     }
 
@@ -268,26 +285,36 @@ public class GarageUI : MonoBehaviour
         const float top = -84f;
         const float left = 260f, right = 1480f;
         int maxCards = 1;
-        foreach (PartSlot slot in Enum.GetValues(typeof(PartSlot))) maxCards = Mathf.Max(maxCards, catalog.ForSlot(slot).Count);
+        foreach (PartSlot slot in Enum.GetValues(typeof(PartSlot))) maxCards = Mathf.Max(maxCards, BaseParts(slot).Count);
         float cardStep = (right - left) / maxCards;
         float y = top;
         foreach (PartSlot slot in Enum.GetValues(typeof(PartSlot)))
         {
             // Weapon cards list five stats: that row is taller.
-            float rowHeight = slot == PartSlot.Weapon ? 230f : 170f;
+            float rowHeight = slot == PartSlot.Weapon ? 290f : 150f;
             var title = UIFactory.Text("Slot" + slot, truckTab.transform, 26, TextAnchor.MiddleLeft);
             UIFactory.Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, y - rowHeight + 10f), new Vector2(250f, y));
             slotTitles[slot] = title;
 
-            var parts = catalog.ForSlot(slot);
+            var parts = BaseParts(slot);
             for (int i = 0; i < parts.Count; i++)
             {
                 float x = left + i * cardStep;
-                cards.Add(BuildCard(truckTab.transform, parts[i], new Vector2(x, y - rowHeight + 10f), new Vector2(x + cardStep - 10f, y)));
+                var card = BuildCard(truckTab.transform, parts[i], new Vector2(x, y - rowHeight + 10f), new Vector2(x + cardStep - 10f, y));
+                card.twin = catalog.parts.FirstOrDefault(p => p != null && p.upgradeOf == parts[i]);
+                if (card.twin == null)
+                {
+                    card.twinButton.gameObject.SetActive(false);
+                    ((RectTransform)card.body.transform).offsetMin = new Vector2(12f, 52f);
+                }
+                cards.Add(card);
             }
             y -= rowHeight;
         }
     }
+
+    // Parts that get their own card: upgrades live on the card of the part they replace.
+    List<TruckPart> BaseParts(PartSlot slot) => catalog.ForSlot(slot).Where(p => p.upgradeOf == null).ToList();
 
     void BuildBaseTab(Transform tab)
     {
@@ -325,12 +352,16 @@ public class GarageUI : MonoBehaviour
         UIFactory.Place(bg.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), min, max);
 
         var body = UIFactory.Text("Body", bg.transform, 20, TextAnchor.UpperLeft);
-        UIFactory.Place(body.rectTransform, Vector2.zero, Vector2.one, new Vector2(12f, 52f), new Vector2(-12f, -8f));
+        UIFactory.Place(body.rectTransform, Vector2.zero, Vector2.one, new Vector2(12f, 98f), new Vector2(-12f, -8f));
+
+        var twinButton = UIFactory.Button("Twin", bg.transform, () => BuyTwin(part), out var twinLabel, 18);
+        twinButton.GetComponent<Image>().color = new Color(0.4f, 0.32f, 0.2f, 1f);
+        UIFactory.Place((RectTransform)twinButton.transform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(10f, 52f), new Vector2(-10f, 90f));
 
         var button = UIFactory.Button("Buy", bg.transform, () => Buy(part), out var label, 20);
         button.GetComponent<Image>().color = new Color(0.28f, 0.32f, 0.4f, 1f);
         UIFactory.Place((RectTransform)button.transform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(10f, 8f), new Vector2(-10f, 46f));
 
-        return new Card { part = part, button = button, buttonLabel = label, body = body, background = bg };
+        return new Card { part = part, twinButton = twinButton, twinLabel = twinLabel, button = button, buttonLabel = label, body = body, background = bg };
     }
 }
