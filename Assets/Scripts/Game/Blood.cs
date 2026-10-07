@@ -1,0 +1,281 @@
+using UnityEngine;
+
+// Blood: on a hit red sprites fly out of the wound, mostly on along the bullet's path (the
+// Counter-Strike 1.6 headshot spray) and some back, then fall and stay on the ground as flat
+// splats for good (until the cap of decals is reached — the oldest ones are reused). All drawn
+// with GPU instancing, no GameObjects. Self-installing; call Blood.Hit / Blood.Pool from anywhere.
+public class Blood : MonoBehaviour
+{
+    struct Particle
+    {
+        public Vector3 position, velocity;
+        public float size, age, life;
+    }
+
+    public static bool Enabled = true;
+    // Multiplier on the number of sprites per hit and on sprite sizes (debug menu).
+    public static float Amount = 1f;
+    public static float SizeScale = 1f;
+    public static int MaxDecals
+    {
+        get => maxDecals;
+        set
+        {
+            maxDecals = Mathf.Clamp(value, 0, 40000);
+            if (instance != null) instance.ResizeDecals();
+        }
+    }
+    public static int DecalCount => instance != null ? instance.decalCount : 0;
+    public static int ParticleCount => instance != null ? instance.particleCount : 0;
+
+    static Blood instance;
+    static int maxDecals = 12000;
+
+    const int MaxParticles = 2500;
+    const int BatchSize = 1000;
+
+    Mesh quad;
+    Material material, decalMaterial;
+    Particle[] particles = new Particle[MaxParticles];
+    int particleCount;
+    Matrix4x4[] decals;
+    int decalCount, decalNext;
+    readonly Matrix4x4[] batch = new Matrix4x4[BatchSize];
+    System.Random rng = new System.Random(11);
+    float decalLift;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Install()
+    {
+        if (instance != null) return;
+        var go = new GameObject("Blood");
+        DontDestroyOnLoad(go);
+        instance = go.AddComponent<Blood>();
+    }
+
+    // A bullet (or ram) hits at 'point' flying along 'direction'.
+    public static void Hit(Vector3 point, Vector3 direction, float damage, bool kill)
+    {
+        if (instance != null && Enabled) instance.Spray(point, direction, damage, kill);
+    }
+
+    // Puddle where something died.
+    public static void Pool(Vector3 position, float size)
+    {
+        if (instance != null && Enabled) instance.Puddle(position, size);
+    }
+
+    public static void Clear()
+    {
+        if (instance == null) return;
+        instance.particleCount = 0;
+        instance.decalCount = 0;
+        instance.decalNext = 0;
+    }
+
+    void Awake()
+    {
+        quad = new Mesh { name = "BloodQuad" };
+        quad.vertices = new[] { new Vector3(-0.5f, -0.5f, 0f), new Vector3(0.5f, -0.5f, 0f), new Vector3(0.5f, 0.5f, 0f), new Vector3(-0.5f, 0.5f, 0f) };
+        quad.uv = new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) };
+        quad.normals = new[] { Vector3.back, Vector3.back, Vector3.back, Vector3.back };
+        quad.triangles = new[] { 0, 2, 1, 0, 3, 2 };
+
+        var shader = Shader.Find("Universal Render Pipeline/Unlit");
+        if (shader == null) shader = Shader.Find("Unlit/Transparent Cutout");
+        material = MakeMaterial(shader, new Color(0.85f, 0.05f, 0.05f), MakeSplat(1));
+        decalMaterial = MakeMaterial(shader, new Color(0.5f, 0.02f, 0.03f), MakeSplat(2));
+        ResizeDecals();
+    }
+
+    Material MakeMaterial(Shader shader, Color color, Texture2D tex)
+    {
+        var m = new Material(shader) { enableInstancing = true };
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", color);
+        if (m.HasProperty("_Color")) m.SetColor("_Color", color);
+        if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
+        if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex);
+        if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f);
+        if (m.HasProperty("_AlphaClip"))
+        {
+            m.SetFloat("_AlphaClip", 1f);
+            m.SetFloat("_Cutoff", 0.5f);
+            m.EnableKeyword("_ALPHATEST_ON");
+            m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.AlphaTest;
+        }
+        return m;
+    }
+
+    // An irregular blob with a few droplets around it.
+    static Texture2D MakeSplat(int seed)
+    {
+        const int n = 64;
+        var rnd = new System.Random(seed * 977);
+        var pixels = new Color[n * n];
+        float[] lobes = new float[8];
+        float[] phase = new float[8];
+        for (int i = 0; i < lobes.Length; i++)
+        {
+            lobes[i] = 0.1f + (float)rnd.NextDouble() * 0.18f;
+            phase[i] = (float)rnd.NextDouble() * 6.28f;
+        }
+        var drops = new Vector3[7];
+        for (int i = 0; i < drops.Length; i++)
+        {
+            float a = (float)rnd.NextDouble() * 6.28f;
+            float r = 0.62f + (float)rnd.NextDouble() * 0.3f;
+            drops[i] = new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, 0.04f + (float)rnd.NextDouble() * 0.06f);
+        }
+        for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++)
+        {
+            float u = (x + 0.5f) / n * 2f - 1f, v = (y + 0.5f) / n * 2f - 1f;
+            float r = Mathf.Sqrt(u * u + v * v), a = Mathf.Atan2(v, u);
+            float edge = 0.42f;
+            for (int i = 0; i < lobes.Length; i++) edge += lobes[i] * 0.35f * Mathf.Sin(a * (i + 2) + phase[i]) / (1f + i * 0.4f);
+            bool inside = r < edge;
+            for (int i = 0; i < drops.Length && !inside; i++)
+                inside = Mathf.Sqrt((u - drops[i].x) * (u - drops[i].x) + (v - drops[i].y) * (v - drops[i].y)) < drops[i].z;
+            float shade = 0.85f + 0.15f * Mathf.Sin(u * 7f + v * 5f);
+            pixels[y * n + x] = new Color(shade, shade, shade, inside ? 1f : 0f);
+        }
+        var tex = new Texture2D(n, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+        tex.SetPixels(pixels);
+        tex.Apply();
+        return tex;
+    }
+
+    void ResizeDecals()
+    {
+        var old = decals;
+        int oldCount = decalCount;
+        decals = new Matrix4x4[Mathf.Max(1, maxDecals)];
+        decalCount = decalNext = 0;
+        if (old != null) for (int i = 0; i < oldCount && i < decals.Length; i++) AddDecal(old[i]);
+    }
+
+    float Rand() => (float)rng.NextDouble();
+    float Range(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+
+    void Spray(Vector3 point, Vector3 direction, float damage, bool kill)
+    {
+        if (direction.sqrMagnitude < 1e-4f) direction = Vector3.up;
+        direction.Normalize();
+        int count = Mathf.RoundToInt(Mathf.Clamp(5f + damage * 0.35f, 5f, 16f) * (kill ? 2f : 1f) * Amount);
+        for (int i = 0; i < count && particleCount < MaxParticles; i++)
+        {
+            bool forward = Rand() < 0.7f;
+            Vector3 dir;
+            float speed;
+            if (forward)
+            {
+                dir = (direction + Jitter(0.28f)).normalized;
+                speed = Range(7f, 18f) * (kill ? 1.25f : 1f);
+            }
+            else
+            {
+                dir = (-direction * 0.5f + Vector3.up * Range(0.2f, 1f) + Jitter(0.7f)).normalized;
+                speed = Range(2f, 7f);
+            }
+            particles[particleCount++] = new Particle
+            {
+                position = point + Jitter(0.2f),
+                velocity = dir * speed,
+                size = Range(0.18f, 0.55f) * SizeScale * (kill ? 1.25f : 1f),
+                life = 3f,
+            };
+        }
+        // A drop right under the wound.
+        if (Rand() < (kill ? 1f : 0.4f)) AddSplat(point + direction * Range(0f, 2f), Range(0.8f, 1.6f) * SizeScale);
+    }
+
+    Vector3 Jitter(float amount) => new Vector3(Range(-amount, amount), Range(-amount, amount), Range(-amount, amount));
+
+    void Puddle(Vector3 position, float size)
+    {
+        int n = Mathf.Max(1, Mathf.RoundToInt(size * 2f * Amount));
+        for (int i = 0; i < n; i++)
+        {
+            Vector2 o = new Vector2(Range(-1f, 1f), Range(-1f, 1f)) * size * 0.8f;
+            AddSplat(position + new Vector3(o.x, 0f, o.y), Range(1.6f, 3.2f) * size * SizeScale);
+        }
+    }
+
+    void AddSplat(Vector3 position, float size)
+    {
+        var ants = AntManager.Instance;
+        if (ants == null || maxDecals <= 0) return;
+        position.y = ants.GroundHeight(position);
+        AddDecalAt(position, ants.GroundNormal(position), size);
+    }
+
+    void AddDecalAt(Vector3 ground, Vector3 normal, float size)
+    {
+        // Tiny height steps so overlapping splats never fight for the same depth.
+        decalLift = decalLift > 0.045f ? 0.012f : decalLift + 0.0025f;
+        Vector3 pos = ground + normal * (0.03f + decalLift);
+        Quaternion rot = Quaternion.FromToRotation(Vector3.back, normal) * Quaternion.Euler(0f, 0f, Range(0f, 360f));
+        AddDecal(Matrix4x4.TRS(pos, rot, new Vector3(size, size, 1f)));
+    }
+
+    void AddDecal(Matrix4x4 m)
+    {
+        if (decals.Length == 0) return;
+        decals[decalNext] = m;
+        decalNext = (decalNext + 1) % decals.Length;
+        if (decalCount < decals.Length) decalCount++;
+    }
+
+    void Update()
+    {
+        float dt = Time.deltaTime;
+        var ants = AntManager.Instance;
+        var cam = Camera.main;
+
+        if (dt > 0f && ants != null)
+        {
+            for (int i = particleCount - 1; i >= 0; i--)
+            {
+                ref Particle p = ref particles[i];
+                p.age += dt;
+                p.velocity.y -= 22f * dt;
+                float drag = Mathf.Max(0f, 1f - 1.2f * dt);
+                p.velocity.x *= drag;
+                p.velocity.z *= drag;
+                p.position += p.velocity * dt;
+                float ground = ants.GroundHeight(p.position);
+                bool landed = p.position.y <= ground + 0.05f;
+                if (landed || p.age >= p.life)
+                {
+                    if (landed && Rand() < 0.75f)
+                        AddDecalAt(new Vector3(p.position.x, ground, p.position.z), ants.GroundNormal(p.position), p.size * Range(2f, 3.6f));
+                    particles[i] = particles[--particleCount];
+                }
+            }
+        }
+
+        if (quad == null || cam == null) return;
+        // Flying sprites face the camera.
+        Quaternion face = cam.transform.rotation;
+        int n = 0;
+        for (int i = 0; i < particleCount; i++)
+        {
+            batch[n++] = Matrix4x4.TRS(particles[i].position, face, Vector3.one * particles[i].size);
+            if (n == BatchSize)
+            {
+                Graphics.DrawMeshInstanced(quad, 0, material, batch, n, null, UnityEngine.Rendering.ShadowCastingMode.Off, false);
+                n = 0;
+            }
+        }
+        if (n > 0) Graphics.DrawMeshInstanced(quad, 0, material, batch, n, null, UnityEngine.Rendering.ShadowCastingMode.Off, false);
+
+        // Splats on the ground (only those near the camera's neighbourhood are worth drawing, but
+        // the whole ring is cheap: a few thousand quads).
+        for (int start = 0; start < decalCount; start += BatchSize)
+        {
+            int count = Mathf.Min(BatchSize, decalCount - start);
+            System.Array.Copy(decals, start, batch, 0, count);
+            Graphics.DrawMeshInstanced(quad, 0, decalMaterial, batch, count, null, UnityEngine.Rendering.ShadowCastingMode.Off, false);
+        }
+    }
+}

@@ -59,6 +59,7 @@ public class AntManager : MonoBehaviour
         public bool animFar;            // far (LOD2 range): animator updated by hand every few frames
         public float animPending;       // time not yet fed to a far animator
         public float yOffset;           // corpse lowering / sinking
+        public int tier;                // evolution tier (health, damage, colour)
 
         public int Id => id;
         public bool IsAlive => alive;
@@ -165,6 +166,7 @@ public class AntManager : MonoBehaviour
     Transform antRoot;
     Material[] cubeMaterials;
     MaterialPropertyBlock flashBlock;
+    MaterialPropertyBlock[] tierBlocks;
     float maxHitReach;
     bool cubesMode;
     int frame;
@@ -186,6 +188,12 @@ public class AntManager : MonoBehaviour
         antRoot = new GameObject("Ants").transform;
         flashBlock = new MaterialPropertyBlock();
         flashBlock.SetColor(BaseColorId, new Color(1f, 0.55f, 0.5f));
+        tierBlocks = new MaterialPropertyBlock[Evolution.MaxTier + 1];
+        for (int i = 1; i <= Evolution.MaxTier; i++)
+        {
+            tierBlocks[i] = new MaterialPropertyBlock();
+            tierBlocks[i].SetColor(BaseColorId, Evolution.Tint(i));
+        }
 
         if (terrain != null)
         {
@@ -634,7 +642,8 @@ public class AntManager : MonoBehaviour
         {
             a.biteTimer = a.role.biteInterval;
             PlayAttack(a);
-            WorldActions.ApplyDamage(s.id, a.role.damageToStructures, a.id);
+            WorldActions.ApplyDamage(s.id, a.role.damageToStructures * Evolution.DamageMult(a.tier), a.id);
+            Sfx.Play(Sfx.Id.Bite, a.position, 0.6f);
         }
     }
 
@@ -681,6 +690,8 @@ public class AntManager : MonoBehaviour
             if (truck.Speed >= roadkillSpeed && a.Role != AntRoleType.Queen && a.rammedTimer <= 0f)
             {
                 a.rammedTimer = roadkillCooldown;
+                Blood.Hit(a.AimPoint, truck.transform.forward + Vector3.up * 0.3f, roadkillDamage, false);
+                Sfx.Play(Sfx.Id.Squash, a.position);
                 WorldActions.ApplyDamage(a.id, roadkillDamage * truck.Speed / roadkillSpeed, truck.Id);
                 if (!a.alive) return true;
             }
@@ -698,7 +709,8 @@ public class AntManager : MonoBehaviour
         {
             a.biteTimer = a.role.biteInterval;
             PlayAttack(a);
-            WorldActions.ApplyDamage(truck.Id, a.role.damageToUnits, a.id);
+            WorldActions.ApplyDamage(truck.Id, a.role.damageToUnits * Evolution.DamageMult(a.tier), a.id);
+            Sfx.Play(Sfx.Id.Bite, a.position);
         }
         return false;
     }
@@ -853,9 +865,24 @@ public class AntManager : MonoBehaviour
         if (a.cube)
         {
             a.renderers[0].sharedMaterial = on ? cubeHitMaterial : cubeMaterials[(int)a.Role];
+            if (!on) ApplyTint(a);
             return;
         }
-        foreach (var r in a.renderers) r.SetPropertyBlock(on ? flashBlock : null);
+        ApplyTint(a, on);
+    }
+
+    // Evolution colour (or the white hit flash) on the model.
+    void ApplyTint(Ant a, bool flash = false)
+    {
+        if (a.renderers == null) return;
+        if (a.cube)
+        {
+            if (a.tier > 0 && !flash) a.renderers[0].SetPropertyBlock(tierBlocks[a.tier]);
+            else a.renderers[0].SetPropertyBlock(null);
+            return;
+        }
+        var block = flash ? flashBlock : a.tier > 0 ? tierBlocks[a.tier] : null;
+        foreach (var r in a.renderers) r.SetPropertyBlock(block);
     }
 
     // ---------- Corpses ----------
@@ -1062,8 +1089,21 @@ public class AntManager : MonoBehaviour
     public Ant SpawnForGroup(Vector3 pos, AntGroup group, Vector3 offset, AntRoleType role)
     {
         Ant a = Spawn(pos, roles[(int)role]);
+        if (role != AntRoleType.Queen) SetTier(a, group.tier);
         AssignGroup(a, group, offset);
         return a;
+    }
+
+    // Evolution: health and damage multiplier and the model's colour (queens only get the colour).
+    void SetTier(Ant a, int tier)
+    {
+        a.tier = tier;
+        if (a.Role != AntRoleType.Queen)
+        {
+            a.maxHealth = a.role.health * Evolution.HpMult(tier);
+            a.health = a.maxHealth;
+        }
+        ApplyTint(a);
     }
 
     // Queens are not listed in group.ants (the group tracks its queenAnt).
@@ -1113,6 +1153,7 @@ public class AntManager : MonoBehaviour
         a.wanderTimer = Range(0f, 3f);
         a.maxHealth = role.health;
         a.health = a.maxHealth;
+        a.tier = 0;
         a.biteTimer = 0f;
         a.actionTimer = 0f;
         a.flashTimer = 0f;
@@ -1125,6 +1166,7 @@ public class AntManager : MonoBehaviour
         a.animState = -1;
         PlaceVisual(a, 1f);
         a.visual.SetActive(true);
+        ApplyTint(a);
         if (a.animator != null)
         {
             a.animator.Rebind();
@@ -1175,6 +1217,8 @@ public class AntManager : MonoBehaviour
             FeralCount--;
         }
 
+        if (killed) Blood.Pool(a.position, a.role.type == AntRoleType.Queen ? 3f : a.role.type == AntRoleType.Soldier ? 1.3f : 1f);
+        if (killed) Sfx.Play(a.Role == AntRoleType.Queen ? Sfx.Id.QueenDeath : Sfx.Id.AntDeath, a.position);
         if (killed && maxCorpses > 0)
         {
             AddCorpse(a);
@@ -1232,6 +1276,7 @@ public class AntManager : MonoBehaviour
             a.animState = -1;
             PlaceVisual(a, 1f);
             a.visual.SetActive(true);
+            ApplyTint(a);
             if (a.animator != null)
             {
                 a.animator.Rebind();

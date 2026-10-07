@@ -99,6 +99,7 @@ public class BiomassSystem : MonoBehaviour
                 float step = economy.attractSpeed * (1f + p.attractTime * 3f) * dt;
                 if (toTruck.magnitude <= step + 1f)
                 {
+                    Sfx.Play(Sfx.Id.Pickup, pos);
                     p.amount -= p.collector.Cargo.Add(p.amount);
                     if (p.amount <= 0)
                     {

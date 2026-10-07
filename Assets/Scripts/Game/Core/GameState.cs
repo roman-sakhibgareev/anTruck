@@ -47,4 +47,5 @@ public class WorldStats
 {
     public int antsKilled;
     public int queensKilled;
+    public int evolutionKills;
 }

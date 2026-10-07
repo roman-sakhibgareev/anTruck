@@ -13,12 +13,14 @@ MonoBehaviour:
   m_Name: AnthillSettings
   m_EditorClassIdentifier: Assembly-CSharp::AnthillSettings
   suppliesMigrated: 1
+  mapV2Migrated: 1
   useFixedSeed: 0
   seed: 12345
   simTickInterval: 0.5
-  materializeRadius: 150
+  materializeRadius: 280
+  enragedRadius: 150
   dematerializeHysteresis: 25
-  maxMaterializedAnts: 450
+  maxMaterializedAnts: 800
   maxSpawnsPerFrame: 20
   maxDespawnsPerFrame: 40
   entranceSpawnInterval: 0.35
@@ -83,7 +85,7 @@ MonoBehaviour:
     color: {r: 0.75, g: 0.12, b: 0.1, a: 1}
   damagedThreshold: 0.5
   ruinsLifetime: 90
-  maxAnthills: 24
+  maxAnthills: 60
   raidSpeed: 3
   raidChaseSpeed: 6
   raidStep: {x: 40, y: 90}
@@ -116,8 +118,8 @@ MonoBehaviour:
   stallTimeout: 150
   gracePeriod: 600
   baseCenter: {x: 0, y: 0, z: 0}
-  baseExclusionRadius: 300
-  initialAnthills: 5
+  baseExclusionRadius: 330
+  initialAnthills: 14
   initialAnthillSpacing: 300
   anthillMinSpacing: 60
   maxAnthillSlope: 20

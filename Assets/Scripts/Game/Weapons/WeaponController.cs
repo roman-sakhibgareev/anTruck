@@ -217,6 +217,8 @@ public class WeaponController : MonoBehaviour
         projectiles.MuzzleFlash(muzzle.position, forward, weapon.muzzleFlashSize);
         recoil = 1f;
         ShotsFired++;
+        bool heavy = weapon.splashRadius > 0f || weapon.damage >= 40f;
+        Sfx.Play(heavy ? Sfx.Id.ShotHeavy : Sfx.Id.Shot, muzzle.position, truckWeapon ? 1f : 0.8f, heavy ? 1f : Mathf.Clamp(1.4f - weapon.damage * 0.03f, 0.8f, 1.4f));
     }
 
     // Uniform random direction inside a cone of full angle 'spread' around 'forward'.

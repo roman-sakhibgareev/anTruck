@@ -63,7 +63,11 @@ public static class UIFactory
         colors.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f);
         colors.disabledColor = new Color(0.5f, 0.5f, 0.5f, 0.6f);
         button.colors = colors;
-        button.onClick.AddListener(() => onClick());
+        button.onClick.AddListener(() =>
+        {
+            Sfx.Play2D(Sfx.Id.Click);
+            onClick();
+        });
 
         label = Text("Label", image.transform, fontSize, TextAnchor.MiddleCenter);
         Place(label.rectTransform, Vector2.zero, Vector2.one, new Vector2(10f, 6f), new Vector2(-10f, -6f));

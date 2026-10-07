@@ -49,6 +49,7 @@ public class AnthillSettings : ScriptableObject
     }
 
     [HideInInspector] public bool suppliesMigrated;
+    [HideInInspector] public bool mapV2Migrated;
 
     [Header("World")]
     [Tooltip("Use 'seed' for every new game instead of a random one (to reproduce a layout).")]
@@ -62,10 +63,12 @@ public class AnthillSettings : ScriptableObject
 
     [Header("Materialization")]
     [Tooltip("Groups closer than this to the truck appear as real ants.")]
-    public float materializeRadius = 150f;
+    public float materializeRadius = 280f;
+    [Tooltip("Ruins and leftovers of a destroyed anthill attack trucks this close.")]
+    public float enragedRadius = 150f;
     [Tooltip("Extra distance before a materialized group is turned back into numbers.")]
     public float dematerializeHysteresis = 25f;
-    public int maxMaterializedAnts = 450;
+    public int maxMaterializedAnts = 800;
     public int maxSpawnsPerFrame = 20;
     public int maxDespawnsPerFrame = 40;
     [Tooltip("New ants of a materialized anthill come out of each entrance at most this often, s.")]
@@ -95,7 +98,7 @@ public class AnthillSettings : ScriptableObject
     public float damagedThreshold = 0.5f;
     [Tooltip("Seconds the ruins of a destroyed anthill stay on the map.")]
     public float ruinsLifetime = 90f;
-    public int maxAnthills = 24;
+    public int maxAnthills = 60;
 
     [Header("Raids")]
     [Tooltip("Walking speed of raids, m/s.")]
@@ -169,7 +172,7 @@ public class AnthillSettings : ScriptableObject
     public float baseExclusionRadius = 300f;
 
     [Header("Start of map")]
-    public int initialAnthills = 5;
+    public int initialAnthills = 14;
     [Tooltip("Initial anthills try to be at least this far apart.")]
     public float initialAnthillSpacing = 250f;
     [Tooltip("Min distance between anthills (and expedition targets), on top of their radii.")]

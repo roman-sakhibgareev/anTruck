@@ -85,6 +85,7 @@ public class GameManager : MonoBehaviour
     {
         if (baseController.defense != null) baseController.defense.HeadquartersDestroyed += OnBaseLost;
         ants.AntKilled += OnAntKilled;
+        Evolution.TierChanged += OnEvolved;
         baseController.Unloaded += OnUnloaded;
         if (anthills != null)
         {
@@ -97,6 +98,7 @@ public class GameManager : MonoBehaviour
     {
         if (baseController.defense != null) baseController.defense.HeadquartersDestroyed -= OnBaseLost;
         ants.AntKilled -= OnAntKilled;
+        Evolution.TierChanged -= OnEvolved;
         baseController.Unloaded -= OnUnloaded;
         if (anthills != null)
         {
@@ -122,6 +124,7 @@ public class GameManager : MonoBehaviour
         truck.Health.Died += () => OnTruckDied(truck);
         truck.Health.Damaged += (amount, source) => OnTruckDamaged(truck, amount);
         truck.Removed += t => subscribed.Remove(t);
+        if (truck.Experience != null && truck.PlayerId != 0) truck.Experience.LeveledUp += () => Sfx.Play2D(Sfx.Id.LevelUp);
     }
 
     void Update()
@@ -236,6 +239,8 @@ public class GameManager : MonoBehaviour
         PlaceTruckAtBase(localTruck);
         SetTruckActive(localTruck, true);
         if (cameraFollow != null) cameraFollow.target = localTruck.transform;
+        Evolution.Sync();
+        Blood.Clear();
         SetPause(PauseReason.Menu, false);
     }
 
@@ -328,6 +333,7 @@ public class GameManager : MonoBehaviour
 
     void OnTruckDied(TruckEntity truck)
     {
+        Sfx.Play(Sfx.Id.TruckDeath, truck.transform.position);
         StructureViews.Burst(truck.transform.position + Vector3.up, 2.5f, FirstMaterial(truck), 25);
 
         // A truck nobody drives (debug dummy) just disappears.
@@ -450,6 +456,7 @@ public class GameManager : MonoBehaviour
     void OnAntKilled(AntManager.Ant ant, int killerId)
     {
         Stats.antsKilled++;
+        Evolution.RegisterKill(ant.Role);
         if (ant.Role == AntRoleType.Queen) Stats.queensKilled++;
         var killer = TruckEntity.Find(killerId);
         if (killer != null && killer.Experience != null && killer.PlayerId != 0)
@@ -490,19 +497,32 @@ public class GameManager : MonoBehaviour
         if (group is Anthill) ui.ShowToast("Королева убита — муравейник больше не растёт");
     }
 
+    void OnEvolved(int tier)
+    {
+        if (!IsStarted) return;
+        ui.ShowToast($"Муравьи эволюционировали: {Evolution.Name(tier)}!");
+        Sfx.Play2D(Sfx.Id.Evolve);
+    }
+
     void OnAnthillDestroyed(Anthill hill, int killerId)
     {
         ui.ShowToast("Муравейник разрушен!");
+        Sfx.Play(Sfx.Id.AnthillDestroyed, hill.position);
     }
 
     void OnTruckDamaged(TruckEntity truck, float amount)
     {
+        Sfx.Play(Sfx.Id.TruckHit, truck.transform.position, Mathf.Clamp(amount / 12f, 0.35f, 1f));
         if (truck == localTruck && cameraFollow != null) cameraFollow.Shake(Mathf.Clamp(amount / 10f, 0.2f, 1f));
     }
 
     void OnUnloaded(TruckEntity truck, int amount)
     {
-        if (truck == localTruck && amount > 0) ui.ShowToast($"+{amount} биомассы на склад");
+        if (truck == localTruck && amount > 0)
+        {
+            ui.ShowToast($"+{amount} биомассы на склад");
+            Sfx.Play2D(Sfx.Id.Unload);
+        }
         Save();
     }
 }

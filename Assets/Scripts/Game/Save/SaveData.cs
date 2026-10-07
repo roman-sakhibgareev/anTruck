@@ -103,4 +103,5 @@ public class AnthillSave
     public float totalSupplies;
     public float workerAccumulator;
     public float expeditionTimer;
+    public int tier;
 }

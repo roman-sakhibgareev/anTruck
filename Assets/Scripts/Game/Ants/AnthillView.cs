@@ -27,6 +27,30 @@ public class AnthillView : MonoBehaviour
         return go.AddComponent<AnthillView>();
     }
 
+    int tier;
+
+    // Evolution tier: the dome is tinted like the ants.
+    public void SetTier(int newTier)
+    {
+        tier = newTier;
+        ApplyTint();
+    }
+
+    void ApplyTint()
+    {
+        if (model == null) return;
+        var block = new MaterialPropertyBlock();
+        foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+        {
+            if (tier <= 0) { r.SetPropertyBlock(null); continue; }
+            r.GetPropertyBlock(block);
+            Color baseColor = r.sharedMaterial != null && r.sharedMaterial.HasProperty("_BaseColor") ? r.sharedMaterial.GetColor("_BaseColor") : Color.white;
+            Color tint = Color.Lerp(Color.white, Evolution.Tint(tier), 0.6f);
+            block.SetColor("_BaseColor", baseColor * tint);
+            r.SetPropertyBlock(block);
+        }
+    }
+
     // New level: replace the model.
     public void SetLevel(AnthillSettings.AnthillLevel level)
     {
@@ -52,6 +76,7 @@ public class AnthillView : MonoBehaviour
         entranceReady = new float[entrances.Count];
         ApplyState();
         ApplyRise();
+        ApplyTint();
     }
 
     public void SetState(AnthillState newState)

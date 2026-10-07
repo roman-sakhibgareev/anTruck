@@ -27,6 +27,7 @@ public abstract class AntGroup
     public AnthillSystem system;
     public readonly List<AntManager.Ant> ants = new List<AntManager.Ant>();
     public float radius;               // area the group's ants keep out of (anthill dome)
+    public int tier;                   // evolution tier its ants were born with (Evolution)
 
     // Queen
     public bool hasQueen;

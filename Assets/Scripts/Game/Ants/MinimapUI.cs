@@ -195,6 +195,15 @@ public class MinimapUI : MonoBehaviour
         frameRt.sizeDelta = new Vector2(size + 8f, size + 8f);
 
         var mapImage = NewImage("Map", frameImage.transform, new Color(0.35f, 0.38f, 0.25f, 0.9f));
+        if (fullMap && terrain != null)
+        {
+            var terrainSprite = TerrainSprite(terrain.terrainData);
+            if (terrainSprite != null)
+            {
+                mapImage.sprite = terrainSprite;
+                mapImage.color = Color.white;
+            }
+        }
         map = mapImage.rectTransform;
         map.anchorMin = map.anchorMax = map.pivot = new Vector2(0.5f, 0.5f);
         map.sizeDelta = new Vector2(size, size);
@@ -226,6 +235,44 @@ public class MinimapUI : MonoBehaviour
                           "<color=#ff8c1a>●</color> рейд  <color=#ff1a1a>●</color> штурм базы\n<color=#d9d9d9>■</color> база";
             UIFactory.Place(legend.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(12f, -170f), new Vector2(330f, 0f));
         }
+    }
+
+    // The big map's background: roads, fields and ground of the terrain layers.
+    static Sprite TerrainSprite(TerrainData data)
+    {
+        var textures = data.alphamapTextures;
+        if (textures == null || textures.Length == 0 || !textures[0].isReadable || data.alphamapLayers < 5) return null;
+        const int res = 256;
+        int w = textures[0].width;
+        var first = textures[0].GetPixels32();
+        var second = textures.Length > 1 ? textures[1].GetPixels32() : null;
+        var pixels = new Color[res * res];
+        Color grass = new Color(0.36f, 0.48f, 0.26f), dirt = new Color(0.45f, 0.36f, 0.26f), road = new Color(0.9f, 0.85f, 0.7f),
+              wheat = new Color(0.85f, 0.7f, 0.25f), sun = new Color(0.95f, 0.8f, 0.1f);
+        int step = w / res;
+        for (int y = 0; y < res; y++)
+        for (int x = 0; x < res; x++)
+        {
+            // Roads are thin: take the strongest road pixel of the block.
+            float g = 0f, d = 0f, r = 0f, wh = 0f, sf = 0f;
+            for (int dy = 0; dy < step; dy += 2)
+            for (int dx = 0; dx < step; dx += 2)
+            {
+                int i = (y * step + dy) * w + x * step + dx;
+                g += first[i].r; d += first[i].g; wh += first[i].a;
+                r = Mathf.Max(r, first[i].b);
+                if (second != null) sf += second[i].r;
+            }
+            float norm = 1f / (255f * (step / 2) * (step / 2));
+            Color c = grass * (g * norm) + dirt * (d * norm) + wheat * (wh * norm) + sun * (sf * norm);
+            c = Color.Lerp(c, road, Mathf.Clamp01(r / 255f * 1.6f));
+            c.a = 1f;
+            pixels[y * res + x] = c;
+        }
+        var tex = new Texture2D(res, res, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+        tex.SetPixels(pixels);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, res, res), new Vector2(0.5f, 0.5f));
     }
 
     static Sprite SquareSprite()

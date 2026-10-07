@@ -8,7 +8,7 @@ using UnityEngine;
 public static class PrototypeSceneBuilder
 {
     const string Root = "Assets/Prototype";
-    const float MapSize = 1600f;
+    const float MapSize = 3200f;
     const float MapHeight = 30f;
     const float BaseLevel = 13f;      // terrain height (m) that ends up at world y = 0
     const float BaseInner = 56f;      // inner size of the square base
@@ -29,7 +29,7 @@ public static class PrototypeSceneBuilder
             return;
         }
 
-        foreach (var name in new[] { "Ground", "Obstacles", "Terrain", "Base", "MapBounds", "GameSystems", "EventSystem" })
+        foreach (var name in new[] { "Ground", "Obstacles", "Terrain", "Scenery", "Base", "MapBounds", "GameSystems", "EventSystem" })
         {
             var old = GameObject.Find(name);
             if (old != null) Object.DestroyImmediate(old);
@@ -55,6 +55,19 @@ public static class PrototypeSceneBuilder
         var rangeMat = Mat("RangeRing", new Color(1f, 0.9f, 0.4f), null, "Universal Render Pipeline/Unlit");
 
         var anthillSettings = LoadOrCreate<AnthillSettings>("AnthillSettings");
+        if (!anthillSettings.mapV2Migrated)
+        {
+            // The map doubled (3200 m): more anthills, ants visible from further away.
+            anthillSettings.mapV2Migrated = true;
+            anthillSettings.materializeRadius = 280f;
+            anthillSettings.enragedRadius = 150f;
+            anthillSettings.maxMaterializedAnts = 800;
+            anthillSettings.initialAnthills = 14;
+            anthillSettings.maxAnthills = 60;
+            anthillSettings.initialAnthillSpacing = 300f;
+            anthillSettings.baseExclusionRadius = 330f;
+            EditorUtility.SetDirty(anthillSettings);
+        }
         var truckDefinition = LoadOrCreate<TruckDefinition>("TruckDefinition");
         var economy = LoadOrCreate<EconomySettings>("EconomySettings");
         var spacerCatalog = BuildSpacerCatalog();
@@ -163,7 +176,7 @@ public static class PrototypeSceneBuilder
         var cam = Camera.main;
         if (cam != null)
         {
-            cam.farClipPlane = 1500f;
+            cam.farClipPlane = 2200f;
             follow = cam.GetComponent<CameraFollow>();
             if (follow != null)
             {
@@ -223,6 +236,10 @@ public static class PrototypeSceneBuilder
         overlay.settings = anthillSettings;
         overlay.options = debugOptions;
 
+        // The splat maps (roads, fields) are written once more at the very end: this is what survives the save.
+        terrain.terrainData.SetAlphamaps(0, 0, lastAlphamaps);
+        terrain.terrainData.SyncTexture(TerrainData.AlphamapTextureName);
+        EditorUtility.SetDirty(terrain.terrainData);
         var scene = EditorSceneManager.GetActiveScene();
         EditorSceneManager.MarkSceneDirty(scene);
         EditorSceneManager.SaveScene(scene);
@@ -513,11 +530,16 @@ public static class PrototypeSceneBuilder
 
     // ---------- Terrain ----------
 
+    static float[,,] lastAlphamaps;
+
     static Terrain BuildTerrain()
     {
-        const int res = 1025;
+        const int res = 2049;
         string dataPath = Root + "/Terrain/MapTerrain.asset";
         AssetDatabase.DeleteAsset(dataPath);
+        CountrysideBuilder.PrepareFolder();
+        const int ScenerySeed = 20260607;
+        var layout = CountrysideBuilder.Generate(MapSize, ScenerySeed);
 
         var data = new TerrainData { heightmapResolution = res };
         data.size = new Vector3(MapSize, MapHeight, MapSize);
@@ -535,6 +557,8 @@ public static class PrototypeSceneBuilder
 
             float fromBase = Mathf.Max(Mathf.Abs(wx), Mathf.Abs(wz));
             h *= Mathf.SmoothStep(0f, 1f, (fromBase - FlatRadius) / 40f);
+            // Villages, roads and fields lie on much gentler ground.
+            h *= 1f - 0.93f * Mathf.SmoothStep(0f, 1f, layout.FlatAt(wx, wz));
 
             heights[z, x] = Mathf.Clamp01((BaseLevel + h) / MapHeight);
         }
@@ -542,26 +566,26 @@ public static class PrototypeSceneBuilder
 
         var grass = Layer("Ground", new Color(0.52f, 0.56f, 0.34f), 0.05f);
         var dirt = Layer("Dirt", new Color(0.45f, 0.36f, 0.26f), 0.06f);
-        data.terrainLayers = new[] { grass, dirt };
+        var roadLayer = Layer("Road", new Color(0.68f, 0.62f, 0.5f), 0.08f);
+        var wheat = Layer("Wheat", new Color(0.78f, 0.64f, 0.24f), 0.06f, true);
+        var sunflower = Layer("Sunflower", new Color(0.8f, 0.66f, 0.1f), 0.18f, true);
+        data.terrainLayers = new[] { grass, dirt, roadLayer, wheat, sunflower };   // order matters: MapLayers.RoadLayer
 
-        // Dirt on slopes and in lowlands, grass elsewhere.
-        const int alphaRes = 512;
-        data.alphamapResolution = alphaRes;
-        var alphas = new float[alphaRes, alphaRes, 2];
-        for (int z = 0; z < alphaRes; z++)
-        for (int x = 0; x < alphaRes; x++)
-        {
-            float nx = x / (float)(alphaRes - 1);
-            float nz = z / (float)(alphaRes - 1);
-            float height = data.GetInterpolatedHeight(nx, nz);
-            float slope = data.GetSteepness(nx, nz);
-            float w = Mathf.Max(Mathf.Clamp01((slope - 4f) / 8f), Mathf.Clamp01((BaseLevel - 2.5f - height) / 3f));
-            alphas[z, x, 0] = 1f - w;
-            alphas[z, x, 1] = w;
-        }
-        data.SetAlphamaps(0, 0, alphas);
+        // Dirt on slopes and in lowlands, grass elsewhere; roads and fields from the layout.
+        data.alphamapResolution = CountrysideBuilder.Grid;
+        var alphamaps = CountrysideBuilder.PaintAlphamaps(data, layout, BaseLevel);
+        lastAlphamaps = alphamaps;
+        data.SetAlphamaps(0, 0, alphamaps);
+        { var chk = data.GetAlphamaps(0, 0, 64, 64); Debug.Log($"Alphamap readback: layers {data.alphamapLayers} res {data.alphamapResolution} [{chk[10, 10, 0]:0.00},{chk[10, 10, 1]:0.00}]"); }
+
+
 
         AssetDatabase.CreateAsset(data, dataPath);
+        // The splat maps only survive the asset save when written once more after it exists.
+        data.SetAlphamaps(0, 0, alphamaps);
+        data.SyncTexture(TerrainData.AlphamapTextureName);
+        EditorUtility.SetDirty(data);
+        AssetDatabase.SaveAssets();
 
         var go = Terrain.CreateTerrainGameObject(data);
         go.name = "Terrain";
@@ -569,6 +593,7 @@ public static class PrototypeSceneBuilder
         var terrain = go.GetComponent<Terrain>();
         terrain.drawInstanced = true;
         terrain.heightmapPixelError = 3f;
+        CountrysideBuilder.Build(terrain, layout, ScenerySeed);
         return terrain;
     }
 
@@ -578,7 +603,7 @@ public static class PrototypeSceneBuilder
     }
 
     // Flat color with a faint grain so movement over the ground is readable.
-    static TerrainLayer Layer(string name, Color color, float grain)
+    static TerrainLayer Layer(string name, Color color, float grain, bool rows = false)
     {
         string texPath = $"{Root}/Terrain/{name}Tex.asset";
         string layerPath = $"{Root}/Terrain/{name}.terrainlayer";
@@ -592,6 +617,7 @@ public static class PrototypeSceneBuilder
         for (int i = 0; i < pixels.Length; i++)
         {
             float k = 1f + ((float)rnd.NextDouble() - 0.5f) * 2f * grain;
+            if (rows) k *= (i % size) / 6 % 2 == 0 ? 0.88f : 1.08f;   // crop rows
             // Alpha is read as smoothness by the URP terrain shader: keep the ground matte.
             pixels[i] = new Color(color.r * k, color.g * k, color.b * k, 0f);
         }

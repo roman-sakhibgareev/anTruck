@@ -130,10 +130,13 @@ public class ProjectileSystem : MonoBehaviour
                 else if (hitAnt != null)
                 {
                     WorldActions.ApplyDamage(hitAnt.id, damage, p.ownerId);
+                    Blood.Hit(impact, p.velocity, damage, !hitAnt.alive);
+                    Sfx.Play(Sfx.Id.Hit, impact);
                 }
                 else if (hitHill != null)
                 {
                     WorldActions.ApplyDamage(hitHill.id, damage, p.ownerId);
+                    Sfx.Play(Sfx.Id.Hit, impact, 0.7f, 0.7f);
                 }
                 Release(i);
                 continue;
@@ -151,7 +154,14 @@ public class ProjectileSystem : MonoBehaviour
         float radius = p.weapon.splashRadius;
         splashHits.Clear();
         ants.QueryRadius(point, radius, splashHits);
-        foreach (var b in splashHits) WorldActions.ApplyDamage(b.id, damage, p.ownerId);
+        foreach (var b in splashHits)
+        {
+            WorldActions.ApplyDamage(b.id, damage, p.ownerId);
+            Vector3 away = b.AimPoint - point;
+            away.y = Mathf.Max(away.y, 0.3f);
+            Blood.Hit(b.AimPoint, away, damage, !b.alive);
+        }
+        Sfx.Play(Sfx.Id.Explosion, point, Mathf.Clamp(0.5f + radius * 0.15f, 0.5f, 1.2f));
         if (anthills != null) anthills.SplashHills(point, radius, damage, p.ownerId);
 
         Transform t = explosionPool.Count > 0 ? explosionPool.Pop() : CreateSphere("Burst", explosionMaterial);

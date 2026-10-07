@@ -93,6 +93,18 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Склад −100 / кузов −10", () => { options.AddStorage(-100); options.AddCargo(-10); });
         AddButton(() => "Убить грузовик", options.KillTruck);
         AddButton(() => perf != null && perf.Running ? "Замер идёт…" : "Замер производительности", () => { if (perf != null) perf.Begin(); });
+        // Tuning (steppers: − / +)
+        AddStepper(() => $"Колонн x{AnthillSystem.ForageSplit:0.#}", () => AnthillSystem.ForageSplit = Mathf.Max(1f, AnthillSystem.ForageSplit - 0.5f), () => AnthillSystem.ForageSplit = Mathf.Min(12f, AnthillSystem.ForageSplit + 0.5f));
+        AddStepper(() => $"Видимость {settings.materializeRadius:0} м", () => settings.materializeRadius = Mathf.Max(80f, settings.materializeRadius - 40f), () => settings.materializeRadius = Mathf.Min(600f, settings.materializeRadius + 40f));
+        AddStepper(() => $"Макс. ант: {settings.maxMaterializedAnts}", () => settings.maxMaterializedAnts = Mathf.Max(100, settings.maxMaterializedAnts - 100), () => settings.maxMaterializedAnts += 100);
+        AddStepper(() => $"Эвол: {(Evolution.forcedTier >= 0 ? "фикс " : "")}{Evolution.Name(Evolution.Tier)}", () => Evolution.forcedTier = Mathf.Max(-1, Evolution.forcedTier - 1), () => Evolution.forcedTier = Mathf.Min(Evolution.MaxTier, Evolution.forcedTier + 1));
+        AddStepper(() => $"Убийств: {Evolution.Kills}", () => Evolution.Kills -= 50, () => Evolution.Kills += 50);
+        AddToggle(() => Blood.Enabled, v => Blood.Enabled = v, "Кровь");
+        AddStepper(() => $"Крови: x{Blood.Amount:0.#}", () => Blood.Amount = Mathf.Max(0.25f, Blood.Amount - 0.25f), () => Blood.Amount = Mathf.Min(4f, Blood.Amount + 0.25f));
+        AddStepper(() => $"Брызги: x{Blood.SizeScale:0.##}", () => Blood.SizeScale = Mathf.Max(0.25f, Blood.SizeScale - 0.25f), () => Blood.SizeScale = Mathf.Min(4f, Blood.SizeScale + 0.25f));
+        AddStepper(() => $"Пятен: {Blood.DecalCount} / {Blood.MaxDecals}", () => Blood.MaxDecals = Blood.MaxDecals / 2, () => Blood.MaxDecals = Mathf.Max(1000, Blood.MaxDecals * 2));
+        AddButton(() => "Смыть кровь", Blood.Clear);
+        AddStepper(() => $"Громкость: {Sfx.MasterVolume * 100f:0}%", () => Sfx.MasterVolume = Mathf.Max(0f, Sfx.MasterVolume - 0.1f), () => Sfx.MasterVolume = Mathf.Min(1.5f, Sfx.MasterVolume + 0.1f));
         AddButton(() => "Сохранить сейчас", options.SaveNow);
         AddButton(() => "Загрузить сохранение", options.LoadNow);
     }
@@ -102,11 +114,39 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => (get() ? "[x] " : "[  ] ") + title, () => set(!get()));
     }
 
-    void AddButton(Func<string> caption, Action onClick)
+    // A cell with a label and − / + buttons.
+    void AddStepper(Func<string> caption, Action dec, Action inc)
     {
-        // Three columns under the statistics text.
-        float top = -620f - (buttons.Count / 3) * 38f;
-        float left = 20f + (buttons.Count % 3) * 290f;
+        float top = -620f - (buttons.Count / 4) * 38f;
+        float left = 20f + (buttons.Count % 4) * 290f;
+        var label = AddButton(caption, () => { });
+        // Narrow the label cell and put the two buttons on its right.
+        var rt = (RectTransform)label.transform.parent;
+        rt.offsetMax = new Vector2(left + 190f, top);
+        foreach (var (text, action, x) in new[] { ("−", dec, 192f), ("+", inc, 237f) })
+        {
+            var go = new GameObject("DebugStep", typeof(RectTransform), typeof(Image), typeof(Button));
+            go.transform.SetParent(panel.transform, false);
+            var r = (RectTransform)go.transform;
+            r.anchorMin = r.anchorMax = new Vector2(0f, 1f);
+            r.offsetMin = new Vector2(left + x, top - 34f);
+            r.offsetMax = new Vector2(left + x + 43f, top);
+            go.GetComponent<Image>().color = new Color(0.2f, 0.25f, 0.3f, 0.9f);
+            var act = action;
+            go.GetComponent<Button>().onClick.AddListener(() => act());
+            var t = NewText(go.transform, font, 24, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero);
+            t.rectTransform.anchorMin = Vector2.zero;
+            t.rectTransform.anchorMax = Vector2.one;
+            t.rectTransform.offsetMin = t.rectTransform.offsetMax = Vector2.zero;
+            t.text = text;
+        }
+    }
+
+    Text AddButton(Func<string> caption, Action onClick)
+    {
+        // Four columns under the statistics text.
+        float top = -620f - (buttons.Count / 4) * 38f;
+        float left = 20f + (buttons.Count % 4) * 290f;
         var go = new GameObject("DebugButton", typeof(RectTransform), typeof(Image), typeof(Button));
         go.transform.SetParent(panel.transform, false);
         var rt = (RectTransform)go.transform;
@@ -122,6 +162,7 @@ public class DebugOverlay : MonoBehaviour
         lrt.offsetMin = new Vector2(10f, 0f);
         lrt.offsetMax = Vector2.zero;
         buttons.Add((label, caption));
+        return label;
     }
 
     void Update()
@@ -179,6 +220,7 @@ public class DebugOverlay : MonoBehaviour
                 foragerAnts += f.Population;
                 if (f.carrying) carriers++;
             }
+            sb.Append($"Эволюция: {Evolution.Name(Evolution.Tier)} (убийств {Evolution.Kills}, до следующей {Evolution.KillsToNext})   крови: {Blood.ParticleCount} брызг, {Blood.DecalCount} пятен\n");
             sb.Append($"Колонны за припасами: {anthills.Foragers.Count} ({foragerAnts} муравьёв, с грузом {carriers}), привезено {anthills.SuppliesDelivered}, королев готово {ready}\n");
             sb.Append($"Экспедиций королев: {anthills.Expeditions.Count - building} в пути, {building} строят\n");
             sb.Append($"Построено муравейников: {anthills.AnthillsBuilt}   уничтожено: {anthills.AnthillsDestroyed}   экспансий сорвано: {anthills.ExpansionsCancelled}\n");

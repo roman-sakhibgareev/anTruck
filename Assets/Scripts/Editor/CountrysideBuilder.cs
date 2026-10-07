@@ -1,0 +1,1036 @@
+using System.Collections.Generic;
+using UnityEditor;
+using UnityEngine;
+
+// Generates the Ukrainian countryside of the prototype map: a network of small villages
+// (whitewashed houses with gable roofs, fences, wells, a church in the bigger ones), dirt roads
+// between them, fields, shelterbelts, forests, bushes, haystacks, windmills and power poles.
+// The layout (PrototypeSceneBuilder passes it to the terrain) flattens the ground around
+// villages and roads and paints roads and fields into the terrain layers; the scenery itself is
+// combined into a few meshes per 320 m chunk (one visual mesh with a submesh per material, one
+// collision mesh with houses and trunks on the Scenery layer).
+public static class CountrysideBuilder
+{
+    const string Dir = "Assets/Prototype/Scenery";
+    public const int Grid = 2048;
+
+    public class Village
+    {
+        public Vector2 center;
+        public Vector2 dir;         // street direction
+        public float length;
+        public int houses;
+        public bool church;
+    }
+
+    public class Road
+    {
+        public List<Vector2> points = new List<Vector2>();
+        public float halfWidth;
+        public bool main;
+    }
+
+    public class Field
+    {
+        public Vector2 center, half;
+        public float yaw;
+        public int kind;            // 1 wheat, 2 sunflower, 3 plowed
+    }
+
+    public class Layout
+    {
+        public float mapSize;
+        public readonly List<Village> villages = new List<Village>();
+        public readonly List<Road> roads = new List<Road>();
+        public readonly List<Field> fields = new List<Field>();
+        public float[,] road = new float[Grid, Grid];       // [z, x] road coverage 0..1
+        public float[,] flat = new float[Grid, Grid];       // how much the hills are flattened here
+        public byte[,] field = new byte[Grid, Grid];        // field kind
+        public float cell => mapSize / Grid;
+
+        public int Px(float world) => Mathf.Clamp(Mathf.RoundToInt((world + mapSize * 0.5f) / mapSize * (Grid - 1)), 0, Grid - 1);
+        public float World(int pixel) => pixel / (float)(Grid - 1) * mapSize - mapSize * 0.5f;
+        public float RoadAt(float x, float z) => road[Px(z), Px(x)];
+        public float FlatAt(float x, float z) => flat[Px(z), Px(x)];
+        public bool Occupied(float x, float z)
+        {
+            int px = Px(x), pz = Px(z);
+            return field[pz, px] != 0 || flat[pz, px] > 0.02f || road[pz, px] > 0.02f;
+        }
+    }
+
+    // ---------- Layout ----------
+
+    public static Layout Generate(float mapSize, int seed)
+    {
+        var rng = new System.Random(seed);
+        float R() => (float)rng.NextDouble();
+        var L = new Layout { mapSize = mapSize };
+        float half = mapSize * 0.5f;
+
+        // Villages on a jittered grid, none near the base (the base sits at the origin).
+        const int cells = 6;
+        float cell = (mapSize - 500f) / cells;
+        for (int cz = 0; cz < cells; cz++)
+        for (int cx = 0; cx < cells; cx++)
+        {
+            var c = new Vector2(-half + 250f + (cx + 0.5f) * cell + (R() - 0.5f) * cell * 0.55f,
+                                -half + 250f + (cz + 0.5f) * cell + (R() - 0.5f) * cell * 0.55f);
+            if (c.magnitude < 340f || R() < 0.1f) continue;
+            int houses = 8 + rng.Next(0, 17);
+            L.villages.Add(new Village { center = c, houses = houses, church = houses >= 17 && R() < 0.8f, length = 50f + houses * 6f });
+        }
+
+        // Road network: the base gate (node 0) and every village, joined by a minimum spanning
+        // tree, plus extra links to near neighbours.
+        var nodes = new List<Vector2> { new Vector2(0f, 50f) };
+        foreach (var v in L.villages) nodes.Add(v.center);
+        int n = nodes.Count;
+        var parent = new int[n];
+        var inTree = new bool[n];
+        var best = new float[n];
+        for (int i = 0; i < n; i++) { best[i] = float.MaxValue; parent[i] = -1; }
+        best[0] = 0f;
+        var edges = new List<(int a, int b, bool main)>();
+        var linked = new HashSet<long>();
+        for (int step = 0; step < n; step++)
+        {
+            int u = -1;
+            for (int i = 0; i < n; i++) if (!inTree[i] && (u < 0 || best[i] < best[u])) u = i;
+            inTree[u] = true;
+            if (parent[u] >= 0)
+            {
+                edges.Add((parent[u], u, true));
+                linked.Add(Pair(parent[u], u));
+            }
+            for (int i = 0; i < n; i++)
+            {
+                float d = Vector2.Distance(nodes[u], nodes[i]);
+                if (!inTree[i] && d < best[i]) { best[i] = d; parent[i] = u; }
+            }
+        }
+        for (int i = 1; i < n; i++)
+        {
+            // Two nearest neighbours that are not linked yet.
+            var order = new List<int>();
+            for (int j = 1; j < n; j++) if (j != i) order.Add(j);
+            order.Sort((a, b) => Vector2.Distance(nodes[i], nodes[a]).CompareTo(Vector2.Distance(nodes[i], nodes[b])));
+            for (int k = 0; k < 2 && k < order.Count; k++)
+            {
+                int j = order[k];
+                if (Vector2.Distance(nodes[i], nodes[j]) > 720f || linked.Contains(Pair(i, j)) || R() < 0.35f) continue;
+                linked.Add(Pair(i, j));
+                edges.Add((i, j, false));
+            }
+        }
+
+        // The street of a village runs towards its tree parent (so the road continues it).
+        for (int i = 1; i < n; i++)
+        {
+            var v = L.villages[i - 1];
+            Vector2 toParent = nodes[parent[i]] - v.center;
+            v.dir = toParent.sqrMagnitude > 1f ? toParent.normalized : Vector2.right;
+            var street = new Road { halfWidth = 4f, main = false };
+            street.points.Add(v.center - v.dir * v.length * 0.5f);
+            street.points.Add(v.center + v.dir * v.length * 0.5f);
+            L.roads.Add(street);
+        }
+        foreach (var e in edges)
+        {
+            var road = new Road { halfWidth = e.main ? 3.6f : 2.6f, main = e.main };
+            Vector2 a = nodes[e.a], b = nodes[e.b];
+            float len = Vector2.Distance(a, b);
+            int segs = Mathf.Max(2, Mathf.CeilToInt(len / 24f));
+            Vector2 side = new Vector2(-(b - a).y, (b - a).x).normalized;
+            float amp = Mathf.Min(35f, len * 0.07f), phase = R() * 6.28f, waves = 1f + R() * 1.5f;
+            for (int s = 0; s <= segs; s++)
+            {
+                float t = s / (float)segs;
+                float bend = Mathf.Sin(t * Mathf.PI * waves + phase) * amp * Mathf.Sin(t * Mathf.PI);
+                road.points.Add(Vector2.Lerp(a, b, t) + side * bend);
+            }
+            L.roads.Add(road);
+        }
+
+        foreach (var road in L.roads) StampRoad(L, road);
+
+        // Fields around the villages.
+        foreach (var v in L.villages)
+        {
+            int want = 2 + rng.Next(0, 3);
+            for (int attempt = 0; attempt < 14 && want > 0; attempt++)
+            {
+                float ang = R() * 6.28f, dist = 120f + R() * 150f;
+                var f = new Field
+                {
+                    center = v.center + new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * dist,
+                    half = new Vector2(35f + R() * 55f, 25f + R() * 35f),
+                    yaw = (R() < 0.6f ? Mathf.Atan2(v.dir.x, v.dir.y) * Mathf.Rad2Deg : R() * 180f) + (R() < 0.5f ? 90f : 0f),
+                    kind = 1 + rng.Next(0, 3),
+                };
+                if (f.center.magnitude < 300f || Mathf.Abs(f.center.x) > half - 120f || Mathf.Abs(f.center.y) > half - 120f) continue;
+                if (!FieldFree(L, f)) continue;
+                StampField(L, f);
+                L.fields.Add(f);
+                want--;
+            }
+        }
+        foreach (var v in L.villages) StampFlat(L, v.center - v.dir * v.length * 0.5f, v.center + v.dir * v.length * 0.5f, 62f, 24f);
+        return L;
+    }
+
+    static long Pair(int a, int b) => a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
+
+    static void StampRoad(Layout L, Road r)
+    {
+        float cell = L.cell;
+        for (int i = 0; i + 1 < r.points.Count; i++)
+        {
+            Vector2 a = r.points[i], b = r.points[i + 1];
+            float len = Vector2.Distance(a, b);
+            int steps = Mathf.Max(1, Mathf.CeilToInt(len / (cell * 0.6f)));
+            for (int s = 0; s <= steps; s++)
+            {
+                Vector2 p = Vector2.Lerp(a, b, s / (float)steps);
+                float reach = r.halfWidth + 16f;
+                int rad = Mathf.CeilToInt(reach / cell) + 1;
+                int cx = L.Px(p.x), cz = L.Px(p.y);
+                for (int z = Mathf.Max(0, cz - rad); z <= Mathf.Min(Grid - 1, cz + rad); z++)
+                for (int x = Mathf.Max(0, cx - rad); x <= Mathf.Min(Grid - 1, cx + rad); x++)
+                {
+                    float d = Vector2.Distance(new Vector2(L.World(x), L.World(z)), p);
+                    float cov = Mathf.Clamp01((r.halfWidth + 0.6f - d) / 1.4f);
+                    if (cov > L.road[z, x]) L.road[z, x] = cov;
+                    float fl = Mathf.Clamp01((r.halfWidth + 16f - d) / 14f);
+                    if (fl > L.flat[z, x]) L.flat[z, x] = fl;
+                }
+            }
+        }
+    }
+
+    // Flattened ground around a segment (the street of a village).
+    static void StampFlat(Layout L, Vector2 a, Vector2 b, float fullRadius, float fade)
+    {
+        float cell = L.cell;
+        int rad = Mathf.CeilToInt((fullRadius + fade) / cell) + 1;
+        Vector2 min = Vector2.Min(a, b), max = Vector2.Max(a, b);
+        for (int z = Mathf.Max(0, L.Px(min.y) - rad); z <= Mathf.Min(Grid - 1, L.Px(max.y) + rad); z++)
+        for (int x = Mathf.Max(0, L.Px(min.x) - rad); x <= Mathf.Min(Grid - 1, L.Px(max.x) + rad); x++)
+        {
+            Vector2 p = new Vector2(L.World(x), L.World(z));
+            Vector2 ab = b - a;
+            float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / Mathf.Max(ab.sqrMagnitude, 1e-4f));
+            float d = Vector2.Distance(p, a + ab * t);
+            float fl = Mathf.Clamp01((fullRadius + fade - d) / fade);
+            if (fl > L.flat[z, x]) L.flat[z, x] = fl;
+        }
+    }
+
+    static bool FieldFree(Layout L, Field f)
+    {
+        Quaternion q = Quaternion.Euler(0f, f.yaw, 0f);
+        for (int ix = -2; ix <= 2; ix++)
+        for (int iz = -2; iz <= 2; iz++)
+        {
+            Vector3 o = q * new Vector3(ix * 0.5f * f.half.x, 0f, iz * 0.5f * f.half.y);
+            float x = f.center.x + o.x, z = f.center.y + o.z;
+            if (Mathf.Abs(x) > L.mapSize * 0.5f - 40f || Mathf.Abs(z) > L.mapSize * 0.5f - 40f) return false;
+            int px = L.Px(x), pz = L.Px(z);
+            if (L.road[pz, px] > 0.01f || L.field[pz, px] != 0 || L.flat[pz, px] > 0.5f) return false;
+        }
+        return true;
+    }
+
+    static void StampField(Layout L, Field f)
+    {
+        Quaternion inv = Quaternion.Euler(0f, -f.yaw, 0f);
+        float reach = Mathf.Max(f.half.x, f.half.y) * 1.5f;
+        for (int z = Mathf.Max(0, L.Px(f.center.y - reach)); z <= Mathf.Min(Grid - 1, L.Px(f.center.y + reach)); z++)
+        for (int x = Mathf.Max(0, L.Px(f.center.x - reach)); x <= Mathf.Min(Grid - 1, L.Px(f.center.x + reach)); x++)
+        {
+            Vector3 l = inv * new Vector3(L.World(x) - f.center.x, 0f, L.World(z) - f.center.y);
+            if (Mathf.Abs(l.x) <= f.half.x && Mathf.Abs(l.z) <= f.half.y && L.road[z, x] < 0.01f)
+            {
+                L.field[z, x] = (byte)f.kind;
+                L.flat[z, x] = Mathf.Max(L.flat[z, x], 0.6f);
+            }
+        }
+    }
+
+    // ---------- Terrain layers ----------
+
+    // Weights for the five terrain layers: grass, dirt, road, wheat, sunflower.
+    public static float[,,] PaintAlphamaps(TerrainData data, Layout L, float baseLevel)
+    {
+        var a = new float[Grid, Grid, 5];
+        for (int z = 0; z < Grid; z++)
+        for (int x = 0; x < Grid; x++)
+        {
+            float nx = x / (float)(Grid - 1), nz = z / (float)(Grid - 1);
+            float height = data.GetInterpolatedHeight(nx, nz);
+            float slope = data.GetSteepness(nx, nz);
+            float dirt = Mathf.Max(Mathf.Clamp01((slope - 8f) / 8f), Mathf.Clamp01((baseLevel - 6f - height) / 3f));
+            float grass = 1f - dirt;
+            float wheat = 0f, sun = 0f;
+            switch (L.field[z, x])
+            {
+                case 1: wheat = 1f; break;
+                case 2: sun = 1f; break;
+                case 3: dirt = 1f; break;
+            }
+            if (wheat + sun > 0f) { grass = 0f; dirt = 0f; }
+            else if (L.field[z, x] == 3) grass = 0f;
+            float road = L.road[z, x];
+            float keep = 1f - road;
+            a[z, x, 0] = grass * keep;
+            a[z, x, 1] = dirt * keep;
+            a[z, x, 2] = road;
+            a[z, x, 3] = wheat * keep;
+            a[z, x, 4] = sun * keep;
+        }
+        double sr = 0, sd = 0, sw = 0;
+        for (int z = 0; z < Grid; z += 4) for (int x = 0; x < Grid; x += 4) { sr += a[z, x, 2]; sd += a[z, x, 1]; sw += a[z, x, 3] + a[z, x, 4]; }
+        Debug.Log($"Alphamap sums (1/16 sample): dirt {sd:0} road {sr:0} fields {sw:0}");
+        return a;
+    }
+
+    // Grass tufts (terrain details), denser away from roads and fields.
+    public static void PaintGrass(TerrainData data, Layout L, Texture2D grassTexture)
+    {
+        const int res = 1024;
+        data.SetDetailResolution(res, 16);
+        data.detailPrototypes = new[]
+        {
+            new DetailPrototype
+            {
+                prototypeTexture = grassTexture,
+                renderMode = DetailRenderMode.GrassBillboard,
+                minWidth = 1.2f, maxWidth = 2.2f, minHeight = 0.8f, maxHeight = 1.6f,
+                noiseSpread = 12f,
+                healthyColor = new Color(0.55f, 0.68f, 0.3f),
+                dryColor = new Color(0.72f, 0.66f, 0.32f),
+                useInstancing = false,
+            },
+        };
+        var rng = new System.Random(5);
+        var layer = new int[res, res];
+        for (int z = 0; z < res; z++)
+        for (int x = 0; x < res; x++)
+        {
+            int gx = x * (Grid - 1) / (res - 1), gz = z * (Grid - 1) / (res - 1);
+            if (L.road[gz, gx] > 0.05f || L.field[gz, gx] != 0) continue;
+            float wx = L.World(gx), wz = L.World(gz);
+            if (Mathf.Abs(wx) < 45f && Mathf.Abs(wz) < 45f) continue;   // the base
+            float patch = Mathf.PerlinNoise(wx * 0.02f + 3f, wz * 0.02f + 9f);
+            int count = patch > 0.35f ? (int)(2 + patch * 5f) : 0;
+            layer[z, x] = count + (rng.NextDouble() < 0.3 ? 1 : 0);
+        }
+        data.SetDetailLayer(0, 0, 0, layer);
+    }
+
+    public static Texture2D MakeGrassTexture()
+    {
+        const int w = 128, h = 128;
+        var rng = new System.Random(3);
+        var px = new Color[w * h];
+        for (int i = 0; i < px.Length; i++) px[i] = new Color(1f, 1f, 1f, 0f);
+        for (int blade = 0; blade < 26; blade++)
+        {
+            float x0 = 10f + (float)rng.NextDouble() * (w - 20f);
+            float lean = ((float)rng.NextDouble() - 0.5f) * 36f;
+            float height = 60f + (float)rng.NextDouble() * 62f;
+            float width = 2.2f + (float)rng.NextDouble() * 2.2f;
+            for (int y = 0; y < height; y++)
+            {
+                float t = y / height;
+                float cx = x0 + lean * t * t;
+                float bw = width * (1f - t) + 0.4f;
+                float shade = 0.55f + 0.45f * t;
+                for (int x = Mathf.FloorToInt(cx - bw); x <= Mathf.CeilToInt(cx + bw); x++)
+                    if (x >= 0 && x < w) px[y * w + x] = new Color(shade, shade, shade, 1f);
+            }
+        }
+        var tex = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = "GrassTex", wrapMode = TextureWrapMode.Clamp, alphaIsTransparency = true };
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
+    }
+
+    // ---------- Scenery ----------
+
+    class Buf
+    {
+        public readonly List<Vector3> v = new List<Vector3>();
+        public readonly List<Vector3> n = new List<Vector3>();
+        public readonly List<int> t = new List<int>();
+    }
+
+    class Chunk
+    {
+        public readonly Dictionary<string, Buf> byMaterial = new Dictionary<string, Buf>();
+        public readonly Buf solid = new Buf();
+    }
+
+    static readonly Dictionary<string, Color> Palette = new Dictionary<string, Color>
+    {
+        { "wallWhite", new Color(0.93f, 0.92f, 0.85f) },
+        { "wallCream", new Color(0.9f, 0.84f, 0.62f) },
+        { "wallBlue", new Color(0.6f, 0.76f, 0.88f) },
+        { "wallGreen", new Color(0.74f, 0.85f, 0.66f) },
+        { "roofRed", new Color(0.55f, 0.22f, 0.15f) },
+        { "roofGray", new Color(0.36f, 0.38f, 0.4f) },
+        { "roofGreen", new Color(0.24f, 0.44f, 0.3f) },
+        { "roofThatch", new Color(0.7f, 0.6f, 0.33f) },
+        { "roofBlue", new Color(0.2f, 0.34f, 0.58f) },
+        { "window", new Color(0.13f, 0.28f, 0.62f) },
+        { "door", new Color(0.35f, 0.22f, 0.12f) },
+        { "brick", new Color(0.5f, 0.25f, 0.2f) },
+        { "wood", new Color(0.5f, 0.38f, 0.25f) },
+        { "trunk", new Color(0.33f, 0.24f, 0.15f) },
+        { "birch", new Color(0.86f, 0.86f, 0.8f) },
+        { "leafOak", new Color(0.22f, 0.42f, 0.17f) },
+        { "leafLight", new Color(0.42f, 0.58f, 0.2f) },
+        { "leafPine", new Color(0.1f, 0.28f, 0.16f) },
+        { "leafAutumn", new Color(0.72f, 0.58f, 0.18f) },
+        { "bush", new Color(0.28f, 0.46f, 0.2f) },
+        { "hay", new Color(0.8f, 0.68f, 0.33f) },
+        { "gold", new Color(0.95f, 0.78f, 0.22f) },
+        { "stone", new Color(0.55f, 0.55f, 0.52f) },
+        { "pole", new Color(0.28f, 0.2f, 0.14f) },
+    };
+    static readonly string[] Walls = { "wallWhite", "wallWhite", "wallWhite", "wallCream", "wallBlue", "wallGreen" };
+    static readonly string[] Roofs = { "roofRed", "roofRed", "roofGray", "roofGray", "roofGreen", "roofThatch", "roofBlue" };
+
+    static Dictionary<long, Chunk> chunks;
+    static float chunkSize = 320f, mapHalf;
+    static Terrain terrain;
+    static System.Random rng;
+    static Layout layout;
+
+    static float R() => (float)rng.NextDouble();
+    static float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
+
+    static float Ground(float x, float z)
+    {
+        var d = terrain.terrainData;
+        return d.GetInterpolatedHeight((x + mapHalf) / layout.mapSize, (z + mapHalf) / layout.mapSize) + terrain.transform.position.y;
+    }
+
+    static Chunk ChunkAt(float x, float z)
+    {
+        int cx = Mathf.FloorToInt((x + mapHalf) / chunkSize), cz = Mathf.FloorToInt((z + mapHalf) / chunkSize);
+        long key = ((long)cx << 32) | (uint)cz;
+        if (!chunks.TryGetValue(key, out var c)) chunks[key] = c = new Chunk();
+        return c;
+    }
+
+    static Buf Mat(Chunk c, string name)
+    {
+        if (!c.byMaterial.TryGetValue(name, out var b)) c.byMaterial[name] = b = new Buf();
+        return b;
+    }
+
+    // --- primitives (flat shaded, faces turned to point away from 'hint') ---
+
+    static void Tri(Buf b, Vector3 p0, Vector3 p1, Vector3 p2, Vector3 outward)
+    {
+        Vector3 nrm = Vector3.Cross(p1 - p0, p2 - p0);
+        if (nrm.sqrMagnitude < 1e-10f) return;
+        nrm.Normalize();
+        if (Vector3.Dot(nrm, outward) < 0f) { (p1, p2) = (p2, p1); nrm = -nrm; }
+        int i = b.v.Count;
+        b.v.Add(p0); b.v.Add(p1); b.v.Add(p2);
+        b.n.Add(nrm); b.n.Add(nrm); b.n.Add(nrm);
+        b.t.Add(i); b.t.Add(i + 1); b.t.Add(i + 2);
+    }
+
+    static void Quad(Buf b, Vector3 p0, Vector3 p1, Vector3 p2, Vector3 p3, Vector3 outward)
+    {
+        Tri(b, p0, p1, p2, outward);
+        Tri(b, p0, p2, p3, outward);
+    }
+
+    // Box at 'center' (world), size (x, y, z), rotated about Y.
+    static void Box(Buf b, Vector3 center, Vector3 size, float yaw)
+    {
+        Quaternion q = Quaternion.Euler(0f, yaw, 0f);
+        var c = new Vector3[8];
+        for (int i = 0; i < 8; i++)
+            c[i] = center + q * new Vector3(((i & 1) == 0 ? -1 : 1) * size.x * 0.5f, ((i & 2) == 0 ? -1 : 1) * size.y * 0.5f, ((i & 4) == 0 ? -1 : 1) * size.z * 0.5f);
+        void F(int a, int bb, int cc, int d) => Quad(b, c[a], c[bb], c[cc], c[d], (c[a] + c[bb] + c[cc] + c[d]) * 0.25f - center);
+        F(0, 1, 3, 2); F(4, 5, 7, 6);     // -z, +z
+        F(0, 2, 6, 4); F(1, 3, 7, 5);     // -x, +x
+        F(2, 3, 7, 6);                    // top
+    }
+
+    // Local-space helper for objects with a position and a yaw.
+    struct Frame
+    {
+        public Vector3 origin;
+        public Quaternion q;
+        public Frame(Vector3 origin, float yaw) { this.origin = origin; q = Quaternion.Euler(0f, yaw, 0f); }
+        public Vector3 P(float x, float y, float z) => origin + q * new Vector3(x, y, z);
+    }
+
+    // Gable roof over a w x d footprint with the ridge along local x.
+    static void GableRoof(Buf b, Frame f, float w, float d, float eaveY, float rise, float overhang)
+    {
+        float hx = w * 0.5f + overhang, hz = d * 0.5f + overhang, ridge = eaveY + rise;
+        Quad(b, f.P(-hx, eaveY, hz), f.P(hx, eaveY, hz), f.P(hx, ridge, 0f), f.P(-hx, ridge, 0f), f.q * new Vector3(0f, 1f, 1f));
+        Quad(b, f.P(-hx, eaveY, -hz), f.P(hx, eaveY, -hz), f.P(hx, ridge, 0f), f.P(-hx, ridge, 0f), f.q * new Vector3(0f, 1f, -1f));
+        Tri(b, f.P(hx, eaveY, -hz), f.P(hx, eaveY, hz), f.P(hx, ridge, 0f), f.q * Vector3.right);
+        Tri(b, f.P(-hx, eaveY, -hz), f.P(-hx, eaveY, hz), f.P(-hx, ridge, 0f), f.q * Vector3.left);
+    }
+
+    static void Prism(Buf b, Vector3 baseCenter, float radius, float height, int sides, float topRadius = -1f)
+    {
+        if (topRadius < 0f) topRadius = radius;
+        for (int i = 0; i < sides; i++)
+        {
+            float a0 = i * Mathf.PI * 2f / sides, a1 = (i + 1) * Mathf.PI * 2f / sides;
+            Vector3 b0 = baseCenter + new Vector3(Mathf.Cos(a0), 0f, Mathf.Sin(a0)) * radius, b1 = baseCenter + new Vector3(Mathf.Cos(a1), 0f, Mathf.Sin(a1)) * radius;
+            Vector3 t0 = baseCenter + Vector3.up * height + new Vector3(Mathf.Cos(a0), 0f, Mathf.Sin(a0)) * topRadius, t1 = baseCenter + Vector3.up * height + new Vector3(Mathf.Cos(a1), 0f, Mathf.Sin(a1)) * topRadius;
+            Vector3 mid = (b0 + b1) * 0.5f - baseCenter;
+            mid.y = 0f;
+            Quad(b, b0, b1, t1, t0, mid);
+        }
+    }
+
+    static void Cone(Buf b, Vector3 baseCenter, float radius, float height, int sides)
+    {
+        Vector3 tip = baseCenter + Vector3.up * height;
+        for (int i = 0; i < sides; i++)
+        {
+            float a0 = i * Mathf.PI * 2f / sides, a1 = (i + 1) * Mathf.PI * 2f / sides;
+            Vector3 b0 = baseCenter + new Vector3(Mathf.Cos(a0), 0f, Mathf.Sin(a0)) * radius, b1 = baseCenter + new Vector3(Mathf.Cos(a1), 0f, Mathf.Sin(a1)) * radius;
+            Vector3 mid = (b0 + b1) * 0.5f - baseCenter;
+            mid.y = radius * 0.5f;
+            Tri(b, b0, b1, tip, mid);
+        }
+        // Underside (seen when the cone is stacked)
+        for (int i = 0; i < sides; i++)
+        {
+            float a0 = i * Mathf.PI * 2f / sides, a1 = (i + 1) * Mathf.PI * 2f / sides;
+            Tri(b, baseCenter, baseCenter + new Vector3(Mathf.Cos(a0), 0f, Mathf.Sin(a0)) * radius, baseCenter + new Vector3(Mathf.Cos(a1), 0f, Mathf.Sin(a1)) * radius, Vector3.down);
+        }
+    }
+
+    static readonly Vector3[] IcoV = MakeIcoVertices();
+    static readonly int[] IcoF =
+    {
+        0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8,
+        3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1,
+    };
+
+    static Vector3[] MakeIcoVertices()
+    {
+        float t = (1f + Mathf.Sqrt(5f)) * 0.5f;
+        var v = new[]
+        {
+            new Vector3(-1, t, 0), new Vector3(1, t, 0), new Vector3(-1, -t, 0), new Vector3(1, -t, 0),
+            new Vector3(0, -1, t), new Vector3(0, 1, t), new Vector3(0, -1, -t), new Vector3(0, 1, -t),
+            new Vector3(t, 0, -1), new Vector3(t, 0, 1), new Vector3(-t, 0, -1), new Vector3(-t, 0, 1),
+        };
+        for (int i = 0; i < v.Length; i++) v[i].Normalize();
+        return v;
+    }
+
+    // Lumpy ellipsoid (crowns, bushes, haystacks, domes).
+    static void Blob(Buf b, Vector3 center, Vector3 radii, float lumpiness = 0.12f)
+    {
+        var p = new Vector3[IcoV.Length];
+        for (int i = 0; i < p.Length; i++)
+        {
+            float k = 1f + (R() - 0.5f) * 2f * lumpiness;
+            p[i] = center + Vector3.Scale(IcoV[i] * k, radii);
+        }
+        for (int i = 0; i < IcoF.Length; i += 3)
+            Tri(b, p[IcoF[i]], p[IcoF[i + 1]], p[IcoF[i + 2]], (p[IcoF[i]] + p[IcoF[i + 1]] + p[IcoF[i + 2]]) / 3f - center);
+    }
+
+    // --- objects ---
+
+    static bool Blocked(float x, float z, float margin = 0f)
+    {
+        if (Mathf.Abs(x) > mapHalf - 30f || Mathf.Abs(z) > mapHalf - 30f) return true;
+        if (new Vector2(x, z).magnitude < 150f) return true;
+        return layout.RoadAt(x, z) > 0.04f;
+    }
+
+    static void House(float x, float z, float yaw, bool big)
+    {
+        float w = R(7f, 10.5f) * (big ? 1.2f : 1f), d = R(5.2f, 6.8f), wallH = 3f;
+        Quaternion q = Quaternion.Euler(0f, yaw, 0f);
+        for (int ix = -1; ix <= 1; ix += 2)
+        for (int iz = -1; iz <= 1; iz += 2)
+        {
+            Vector3 c = q * new Vector3(ix * (w * 0.5f + 1.5f), 0f, iz * (d * 0.5f + 1.5f));
+            if (Blocked(x + c.x, z + c.z)) return;
+        }
+        var chunk = ChunkAt(x, z);
+        float y = Ground(x, z);
+        var f = new Frame(new Vector3(x, y, z), yaw);
+        string wall = Walls[rng.Next(Walls.Length)], roof = Roofs[rng.Next(Roofs.Length)];
+        Box(Mat(chunk, wall), f.P(0f, wallH * 0.5f - 0.2f, 0f), new Vector3(w, wallH + 0.4f, d), yaw);
+        Box(chunk.solid, f.P(0f, 2.2f, 0f), new Vector3(w, 5f, d), yaw);
+        GableRoof(Mat(chunk, roof), f, w, d, wallH, 2.3f, 0.55f);
+        Box(Mat(chunk, "door"), f.P(R(-1f, 1f), 1f, d * 0.5f + 0.04f), new Vector3(1f, 2f, 0.1f), yaw);
+        float wx = w * 0.3f;
+        Box(Mat(chunk, "window"), f.P(-wx - 1.2f, 1.7f, d * 0.5f + 0.04f), new Vector3(1.1f, 1.2f, 0.1f), yaw);
+        Box(Mat(chunk, "window"), f.P(wx + 1.2f, 1.7f, d * 0.5f + 0.04f), new Vector3(1.1f, 1.2f, 0.1f), yaw);
+        Box(Mat(chunk, "window"), f.P(w * 0.5f + 0.04f, 1.7f, 0f), new Vector3(0.1f, 1.2f, 1.1f), yaw);
+        Box(Mat(chunk, "window"), f.P(-w * 0.5f - 0.04f, 1.7f, 0f), new Vector3(0.1f, 1.2f, 1.1f), yaw);
+        Box(Mat(chunk, "brick"), f.P(w * 0.25f, wallH + 1.9f, -d * 0.15f), new Vector3(0.7f, 1.8f, 0.7f), yaw);
+    }
+
+    static void Church(float x, float z, float yaw)
+    {
+        var chunk = ChunkAt(x, z);
+        var f = new Frame(new Vector3(x, Ground(x, z), z), yaw);
+        Box(Mat(chunk, "wallWhite"), f.P(0f, 3f, 0f), new Vector3(7f, 6.4f, 12f), yaw);
+        Box(chunk.solid, f.P(0f, 3f, 0f), new Vector3(7f, 6.4f, 12f), yaw);
+        // Ridge along local z for the nave.
+        var nave = new Frame(f.origin, yaw + 90f);
+        GableRoof(Mat(chunk, "roofGreen"), nave, 12f, 7f, 6.2f, 2.8f, 0.5f);
+        Box(Mat(chunk, "wallWhite"), f.P(0f, 5.5f, 7.5f), new Vector3(4.2f, 11f, 4.2f), yaw);
+        Box(chunk.solid, f.P(0f, 5.5f, 7.5f), new Vector3(4.2f, 11f, 4.2f), yaw);
+        Blob(Mat(chunk, "gold"), f.P(0f, 12.6f, 7.5f), new Vector3(2.4f, 2.8f, 2.4f), 0.03f);
+        Box(Mat(chunk, "gold"), f.P(0f, 16.2f, 7.5f), new Vector3(0.18f, 1.8f, 0.18f), yaw);
+        Box(Mat(chunk, "gold"), f.P(0f, 16.6f, 7.5f), new Vector3(1f, 0.18f, 0.18f), yaw);
+        Blob(Mat(chunk, "gold"), f.P(0f, 7.6f, -1.5f), new Vector3(1.7f, 2f, 1.7f), 0.03f);
+        Box(Mat(chunk, "window"), f.P(3.54f, 3.2f, 0f), new Vector3(0.1f, 2f, 1.1f), yaw);
+        Box(Mat(chunk, "window"), f.P(-3.54f, 3.2f, 0f), new Vector3(0.1f, 2f, 1.1f), yaw);
+        Box(Mat(chunk, "door"), f.P(0f, 1.3f, 9.64f), new Vector3(1.6f, 2.6f, 0.1f), yaw);
+    }
+
+    static void Well(float x, float z)
+    {
+        var chunk = ChunkAt(x, z);
+        float y = Ground(x, z);
+        Prism(Mat(chunk, "stone"), new Vector3(x, y, z), 0.95f, 1f, 8);
+        Prism(chunk.solid, new Vector3(x, y, z), 0.95f, 1.2f, 6);
+        Box(Mat(chunk, "wood"), new Vector3(x - 0.9f, y + 1.5f, z), new Vector3(0.15f, 3f, 0.15f), 0f);
+        Box(Mat(chunk, "wood"), new Vector3(x + 0.9f, y + 1.5f, z), new Vector3(0.15f, 3f, 0.15f), 0f);
+        GableRoof(Mat(chunk, "roofRed"), new Frame(new Vector3(x, y, z), 0f), 2.2f, 1.8f, 3f, 0.9f, 0.3f);
+    }
+
+    static void Haystack(float x, float z)
+    {
+        if (Blocked(x, z)) return;
+        Blob(Mat(ChunkAt(x, z), "hay"), new Vector3(x, Ground(x, z) + 1.1f, z), new Vector3(2.1f, 2.3f, 2.1f), 0.06f);
+    }
+
+    static void Pole(float x, float z, float yaw)
+    {
+        var chunk = ChunkAt(x, z);
+        float y = Ground(x, z);
+        Prism(Mat(chunk, "pole"), new Vector3(x, y, z), 0.13f, 7.8f, 5);
+        Box(Mat(chunk, "pole"), new Vector3(x, y + 7.2f, z), new Vector3(2.4f, 0.14f, 0.14f), yaw);
+    }
+
+    static void Windmill(float x, float z, float yaw)
+    {
+        var chunk = ChunkAt(x, z);
+        float y = Ground(x, z);
+        Prism(Mat(chunk, "wallWhite"), new Vector3(x, y - 0.3f, z), 3.6f, 10f, 8, 2.4f);
+        Prism(chunk.solid, new Vector3(x, y - 0.3f, z), 3.6f, 10f, 6, 2.4f);
+        Cone(Mat(chunk, "roofRed"), new Vector3(x, y + 9.7f, z), 3f, 3f, 8);
+        var f = new Frame(new Vector3(x, y + 9f, z), yaw);
+        for (int i = 0; i < 4; i++)
+        {
+            Vector3 hub = f.P(0f, 0f, 3.2f);
+            Quaternion rot = Quaternion.Euler(0f, yaw, 0f) * Quaternion.Euler(0f, 0f, i * 90f + 20f);
+            Vector3 along = rot * Vector3.up;
+            BladeBox(Mat(chunk, "wood"), hub, along, f.q * Vector3.forward, 8.4f, 0.5f);
+        }
+    }
+
+    // Thin slab from 'hub' along 'along' (length), 'width' wide, facing 'normal'.
+    static void BladeBox(Buf b, Vector3 hub, Vector3 along, Vector3 normal, float length, float width)
+    {
+        Vector3 side = Vector3.Cross(along, normal).normalized * width * 0.5f;
+        Vector3 tip = hub + along * length;
+        Vector3 t = normal * 0.06f;
+        Quad(b, hub - side + t, hub + side + t, tip + side + t, tip - side + t, normal);
+        Quad(b, hub - side - t, hub + side - t, tip + side - t, tip - side - t, -normal);
+    }
+
+    enum TreeKind { Oak, Birch, Pine, Poplar, Fruit, Autumn }
+
+    static void Tree(float x, float z, TreeKind kind, float scale = 1f)
+    {
+        if (Blocked(x, z)) return;
+        var chunk = ChunkAt(x, z);
+        float y = Ground(x, z) - 0.2f;
+        Vector3 p = new Vector3(x, y, z);
+        float s = scale * R(0.85f, 1.25f);
+        switch (kind)
+        {
+            case TreeKind.Pine:
+            {
+                Prism(Mat(chunk, "trunk"), p, 0.35f * s, 3f * s, 5);
+                var leaf = Mat(chunk, "leafPine");
+                Cone(leaf, p + Vector3.up * 1.8f * s, 3.2f * s, 4.2f * s, 7);
+                Cone(leaf, p + Vector3.up * 4.2f * s, 2.4f * s, 3.8f * s, 7);
+                Cone(leaf, p + Vector3.up * 6.4f * s, 1.6f * s, 3.4f * s, 7);
+                Prism(chunk.solid, p, 0.45f * s, 5f, 4);
+                break;
+            }
+            case TreeKind.Poplar:
+            {
+                Prism(Mat(chunk, "trunk"), p, 0.3f * s, 4f * s, 5);
+                Blob(Mat(chunk, "leafOak"), p + Vector3.up * 8.5f * s, new Vector3(1.5f, 6.2f, 1.5f) * s, 0.1f);
+                Prism(chunk.solid, p, 0.4f * s, 5f, 4);
+                break;
+            }
+            case TreeKind.Birch:
+            {
+                Prism(Mat(chunk, "birch"), p, 0.22f * s, 5.2f * s, 5, 0.15f * s);
+                Blob(Mat(chunk, "leafLight"), p + Vector3.up * 6.2f * s, new Vector3(2.4f, 3f, 2.4f) * s);
+                Prism(chunk.solid, p, 0.35f * s, 5f, 4);
+                break;
+            }
+            case TreeKind.Fruit:
+            {
+                Prism(Mat(chunk, "trunk"), p, 0.25f * s, 2f * s, 5);
+                Blob(Mat(chunk, "leafLight"), p + Vector3.up * 3.2f * s, new Vector3(2.3f, 1.8f, 2.3f) * s);
+                Prism(chunk.solid, p, 0.35f * s, 3f, 4);
+                break;
+            }
+            case TreeKind.Autumn:
+            {
+                Prism(Mat(chunk, "trunk"), p, 0.4f * s, 3.5f * s, 5);
+                Blob(Mat(chunk, "leafAutumn"), p + Vector3.up * 5.6f * s, new Vector3(3.5f, 3f, 3.5f) * s);
+                Prism(chunk.solid, p, 0.5f * s, 5f, 4);
+                break;
+            }
+            default:
+            {
+                Prism(Mat(chunk, "trunk"), p, 0.42f * s, 3.2f * s, 5);
+                var leaf = Mat(chunk, "leafOak");
+                Blob(leaf, p + Vector3.up * 5.4f * s, new Vector3(3.6f, 2.8f, 3.6f) * s);
+                Blob(leaf, p + new Vector3(R(-1.5f, 1.5f), 6.8f * s, R(-1.5f, 1.5f)), new Vector3(2.4f, 2f, 2.4f) * s);
+                Prism(chunk.solid, p, 0.55f * s, 5f, 4);
+                break;
+            }
+        }
+    }
+
+    static TreeKind RandomForestKind(int style)
+    {
+        float r = R();
+        switch (style)
+        {
+            case 0: return r < 0.6f ? TreeKind.Oak : r < 0.9f ? TreeKind.Birch : TreeKind.Autumn;
+            case 1: return r < 0.85f ? TreeKind.Pine : TreeKind.Birch;
+            default: return r < 0.35f ? TreeKind.Oak : r < 0.65f ? TreeKind.Birch : r < 0.9f ? TreeKind.Pine : TreeKind.Autumn;
+        }
+    }
+
+    static void Bush(float x, float z)
+    {
+        if (Blocked(x, z)) return;
+        float rx = R(0.9f, 1.9f), ry = R(0.6f, 1.1f);
+        Blob(Mat(ChunkAt(x, z), "bush"), new Vector3(x, Ground(x, z) + ry * 0.5f, z), new Vector3(rx, ry, rx * R(0.8f, 1.2f)), 0.15f);
+    }
+
+    static void Fence(float x0, float z0, float x1, float z1)
+    {
+        Vector2 a = new Vector2(x0, z0), b = new Vector2(x1, z1);
+        float len = Vector2.Distance(a, b);
+        if (len < 1f) return;
+        Vector2 mid = (a + b) * 0.5f;
+        if (Blocked(mid.x, mid.y)) return;
+        float yaw = Mathf.Atan2(b.x - a.x, b.y - a.y) * Mathf.Rad2Deg;
+        var chunk = ChunkAt(mid.x, mid.y);
+        float y = Ground(mid.x, mid.y);
+        Box(Mat(chunk, "wood"), new Vector3(mid.x, y + 0.75f, mid.y), new Vector3(0.1f, 0.12f, len), yaw);
+        Box(Mat(chunk, "wood"), new Vector3(mid.x, y + 0.45f, mid.y), new Vector3(0.1f, 0.12f, len), yaw);
+        int posts = Mathf.Max(2, Mathf.RoundToInt(len / 2.5f));
+        for (int i = 0; i <= posts; i++)
+        {
+            Vector2 p = Vector2.Lerp(a, b, i / (float)posts);
+            Box(Mat(chunk, "wood"), new Vector3(p.x, Ground(p.x, p.y) + 0.5f, p.y), new Vector3(0.14f, 1.1f, 0.14f), yaw);
+        }
+    }
+
+    static void BuildVillage(Village v)
+    {
+        Vector2 dir = v.dir, normal = new Vector2(dir.y, -dir.x);
+        float half = v.length * 0.5f;
+        // Houses on both sides of the street, facing it.
+        int placed = 0;
+        for (int side = -1; side <= 1; side += 2)
+        {
+            float s = -half + 8f + R(0f, 6f);
+            while (s < half - 8f && placed < v.houses)
+            {
+                float offset = side * R(11f, 14f);
+                Vector2 pos = v.center + dir * s + normal * offset;
+                Vector2 toStreet = -normal * side;
+                float yaw = Mathf.Atan2(toStreet.x, toStreet.y) * Mathf.Rad2Deg + R(-6f, 6f);
+                if (v.church && placed == 0 && side == 1)
+                {
+                    Church(pos.x, pos.y, yaw);
+                }
+                else
+                {
+                    House(pos.x, pos.y, yaw, placed % 7 == 3);
+                    // Yard: fence along the street, orchard and haystack behind the house.
+                    Vector2 along = dir * 6f;
+                    Vector2 fenceLine = v.center + dir * s + normal * (side * 7.2f);
+                    Fence(fenceLine.x - along.x, fenceLine.y - along.y, fenceLine.x + along.x, fenceLine.y + along.y);
+                    for (int k = 0; k < 3; k++)
+                    {
+                        Vector2 back = v.center + dir * (s + R(-7f, 7f)) + normal * (side * R(21f, 32f));
+                        Tree(back.x, back.y, TreeKind.Fruit);
+                    }
+                    if (R() < 0.35f)
+                    {
+                        Vector2 hay = v.center + dir * (s + R(-5f, 5f)) + normal * (side * R(19f, 24f));
+                        Haystack(hay.x, hay.y);
+                    }
+                }
+                placed++;
+                s += R(15f, 22f);
+            }
+        }
+        // Second row of farmsteads for the bigger villages.
+        for (int k = 0; k < v.houses / 5; k++)
+        {
+            int side = k % 2 == 0 ? 1 : -1;
+            Vector2 pos = v.center + dir * R(-half + 12f, half - 12f) + normal * (side * R(38f, 50f));
+            Vector2 toStreet = -normal * side;
+            House(pos.x, pos.y, Mathf.Atan2(toStreet.x, toStreet.y) * Mathf.Rad2Deg + R(-20f, 20f), false);
+        }
+        // Well and poplars by the street, bushes around.
+        Vector2 wp = v.center + normal * 6f + dir * R(-6f, 6f);
+        Well(wp.x, wp.y);
+        for (int k = 0; k < 6; k++)
+        {
+            Vector2 tp = v.center + dir * R(-half, half) + normal * (R() < 0.5f ? -1f : 1f) * R(6f, 8f);
+            Tree(tp.x, tp.y, R() < 0.6f ? TreeKind.Poplar : TreeKind.Birch);
+        }
+        for (int k = 0; k < 14; k++)
+        {
+            Vector2 bp = v.center + dir * R(-half - 10f, half + 10f) + normal * R(-45f, 45f);
+            Bush(bp.x, bp.y);
+        }
+    }
+
+    // --- assembling ---
+
+    public static void Build(Terrain terrainObject, Layout lay, int seed)
+    {
+        terrain = terrainObject;
+        layout = lay;
+        rng = new System.Random(seed);
+        mapHalf = lay.mapSize * 0.5f;
+        chunks = new Dictionary<long, Chunk>();
+
+        foreach (var v in lay.villages) BuildVillage(v);
+
+        // Windmills on the edge of a few villages.
+        for (int i = 0; i < lay.villages.Count; i += 6)
+        {
+            var v = lay.villages[i];
+            Vector2 p = v.center + new Vector2(v.dir.y, -v.dir.x) * R(90f, 130f) + v.dir * R(-40f, 40f);
+            if (!Blocked(p.x, p.y) && !lay.Occupied(p.x, p.y)) Windmill(p.x, p.y, R(0f, 360f));
+        }
+
+        // Power poles and poplar alleys along the main roads.
+        foreach (var road in lay.roads)
+        {
+            if (!road.main) continue;
+            bool alley = R() < 0.45f;
+            float carry = 0f, carryTree = 0f;
+            for (int i = 0; i + 1 < road.points.Count; i++)
+            {
+                Vector2 a = road.points[i], b = road.points[i + 1];
+                float len = Vector2.Distance(a, b);
+                Vector2 dir = (b - a) / Mathf.Max(len, 0.01f), nrm = new Vector2(dir.y, -dir.x);
+                for (float t = carry; t < len; t += 48f)
+                {
+                    Vector2 p = a + dir * t + nrm * 6.2f;
+                    if (!Blocked(p.x, p.y) && layout.FlatAt(p.x, p.y) < 0.98f) Pole(p.x, p.y, Mathf.Atan2(nrm.x, nrm.y) * Mathf.Rad2Deg);
+                    carry = t + 48f - len;
+                }
+                if (!alley) continue;
+                for (float t = carryTree; t < len; t += 13f)
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        Vector2 p = a + dir * t - nrm * (side * 8.5f);
+                        if (R() < 0.85f) Tree(p.x, p.y, R() < 0.6f ? TreeKind.Poplar : TreeKind.Birch);
+                        carryTree = t + 13f - len;
+                    }
+            }
+        }
+
+        // Shelterbelts along field edges and haystacks in the fields.
+        foreach (var f in lay.fields)
+        {
+            Quaternion q = Quaternion.Euler(0f, f.yaw, 0f);
+            if (R() < 0.7f)
+            {
+                bool longSide = f.half.x >= f.half.y;
+                float len = longSide ? f.half.x : f.half.y;
+                int sign = R() < 0.5f ? -1 : 1;
+                for (float t = -len; t <= len; t += 9f)
+                {
+                    Vector3 o = longSide ? new Vector3(t, 0f, sign * (f.half.y + 5f)) : new Vector3(sign * (f.half.x + 5f), 0f, t);
+                    Vector3 w = q * o;
+                    float x = f.center.x + w.x, z = f.center.y + w.z;
+                    if (lay.field[lay.Px(z), lay.Px(x)] != 0) continue;
+                    Tree(x, z, R() < 0.5f ? TreeKind.Oak : TreeKind.Birch);
+                    if (R() < 0.6f) Bush(x + R(-3f, 3f), z + R(-3f, 3f));
+                }
+            }
+            if (f.kind == 1)
+                for (int k = 0; k < 3; k++)
+                {
+                    Vector3 w = q * new Vector3(R(-f.half.x, f.half.x) * 0.8f, 0f, R(-f.half.y, f.half.y) * 0.8f);
+                    Haystack(f.center.x + w.x, f.center.y + w.z);
+                }
+        }
+
+        // Forests and copses away from everything else.
+        int forests = 0;
+        for (int attempt = 0; attempt < 400 && forests < 42; attempt++)
+        {
+            float cx = R(-mapHalf + 80f, mapHalf - 80f), cz = R(-mapHalf + 80f, mapHalf - 80f);
+            float radius = R(32f, 105f);
+            if (new Vector2(cx, cz).magnitude < 260f + radius) continue;
+            bool free = true;
+            for (int k = 0; k < 8 && free; k++)
+            {
+                float a = k * Mathf.PI / 4f;
+                if (lay.Occupied(cx + Mathf.Cos(a) * radius, cz + Mathf.Sin(a) * radius)) free = false;
+            }
+            if (!free || lay.Occupied(cx, cz)) continue;
+            forests++;
+            int style = rng.Next(3);
+            float spacing = style == 1 ? 7f : 8.5f;
+            float phase = R() * 100f;
+            for (float dx = -radius; dx <= radius; dx += spacing)
+            for (float dz = -radius; dz <= radius; dz += spacing)
+            {
+                float x = cx + dx + R(-2.5f, 2.5f), z = cz + dz + R(-2.5f, 2.5f);
+                float edge = radius * (0.8f + 0.35f * Mathf.PerlinNoise(x * 0.04f + phase, z * 0.04f));
+                if (Mathf.Sqrt(dx * dx + dz * dz) > edge || lay.Occupied(x, z)) continue;
+                Tree(x, z, RandomForestKind(style));
+                if (R() < 0.18f) Bush(x + R(-3f, 3f), z + R(-3f, 3f));
+            }
+        }
+
+        // Lone trees and bushes everywhere.
+        for (int i = 0; i < 700; i++)
+        {
+            float x = R(-mapHalf + 40f, mapHalf - 40f), z = R(-mapHalf + 40f, mapHalf - 40f);
+            if (lay.Occupied(x, z)) continue;
+            Tree(x, z, R() < 0.55f ? TreeKind.Oak : R() < 0.6f ? TreeKind.Birch : TreeKind.Autumn);
+        }
+        for (int i = 0; i < 2600; i++)
+        {
+            float x = R(-mapHalf + 40f, mapHalf - 40f), z = R(-mapHalf + 40f, mapHalf - 40f);
+            if (lay.Occupied(x, z)) continue;
+            int cluster = 1 + rng.Next(0, 3);
+            for (int k = 0; k < cluster; k++) Bush(x + R(-3f, 3f), z + R(-3f, 3f));
+        }
+
+        Emit();
+    }
+
+    static Material Mat(string name)
+    {
+        string path = $"{Dir}/Mat_{name}.mat";
+        var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+        if (m == null)
+        {
+            m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            AssetDatabase.CreateAsset(m, path);
+        }
+        m.SetColor("_BaseColor", Palette[name]);
+        if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.08f);
+        if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 2f);
+        EditorUtility.SetDirty(m);
+        return m;
+    }
+
+    static Mesh ToMesh(string name, List<(string key, Buf buf)> parts)
+    {
+        var mesh = new Mesh { name = name, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+        var verts = new List<Vector3>();
+        var norms = new List<Vector3>();
+        foreach (var (_, buf) in parts)
+        {
+            verts.AddRange(buf.v);
+            norms.AddRange(buf.n);
+        }
+        mesh.SetVertices(verts);
+        mesh.SetNormals(norms);
+        mesh.subMeshCount = parts.Count;
+        int offset = 0;
+        for (int i = 0; i < parts.Count; i++)
+        {
+            var idx = new List<int>(parts[i].buf.t.Count);
+            foreach (int t in parts[i].buf.t) idx.Add(t + offset);
+            mesh.SetTriangles(idx, i);
+            offset += parts[i].buf.v.Count;
+        }
+        mesh.RecalculateBounds();
+        return mesh;
+    }
+
+    static void Emit()
+    {
+        var root = new GameObject("Scenery").transform;
+        int count = 0;
+        foreach (var kv in chunks)
+        {
+            int cx = (int)(kv.Key >> 32), cz = (int)(kv.Key & 0xffffffffL);
+            var parts = new List<(string, Buf)>();
+            var names = new List<string>(kv.Value.byMaterial.Keys);
+            names.Sort();
+            foreach (var n in names) if (kv.Value.byMaterial[n].v.Count > 0) parts.Add((n, kv.Value.byMaterial[n]));
+            if (parts.Count == 0) continue;
+
+            var go = new GameObject($"Chunk_{cx}_{cz}", typeof(MeshFilter), typeof(MeshRenderer));
+            go.transform.SetParent(root, false);
+            go.isStatic = true;
+            var mesh = ToMesh($"Scenery_{cx}_{cz}", parts);
+            AssetDatabase.CreateAsset(mesh, $"{Dir}/Chunk_{cx}_{cz}.asset");
+            go.GetComponent<MeshFilter>().sharedMesh = mesh;
+            var mats = new Material[parts.Count];
+            for (int i = 0; i < mats.Length; i++) mats[i] = Mat(parts[i].Item1);
+            go.GetComponent<MeshRenderer>().sharedMaterials = mats;
+
+            if (kv.Value.solid.v.Count > 0)
+            {
+                var solid = new GameObject("Solid", typeof(MeshCollider));
+                solid.transform.SetParent(go.transform, false);
+                solid.layer = MapLayersEditor.Scenery;
+                solid.isStatic = true;
+                var cmesh = ToMesh($"Solid_{cx}_{cz}", new List<(string, Buf)> { ("solid", kv.Value.solid) });
+                AssetDatabase.CreateAsset(cmesh, $"{Dir}/Solid_{cx}_{cz}.asset");
+                solid.GetComponent<MeshCollider>().sharedMesh = cmesh;
+            }
+            count++;
+        }
+        AssetDatabase.SaveAssets();
+        Debug.Log($"Countryside: {count} chunks, {layout.villages.Count} villages, {layout.roads.Count} roads, {layout.fields.Count} fields.");
+        chunks = null;
+    }
+
+    public static void PrepareFolder()
+    {
+        AssetDatabase.DeleteAsset(Dir + "/Chunks");
+        if (!AssetDatabase.IsValidFolder(Dir))
+            AssetDatabase.CreateFolder("Assets/Prototype", "Scenery");
+        foreach (var guid in AssetDatabase.FindAssets("t:Mesh", new[] { Dir })) AssetDatabase.DeleteAsset(AssetDatabase.GUIDToAssetPath(guid));
+    }
+}
+
+static class MapLayersEditor
+{
+    public const int Scenery = MapLayers.Scenery;
+}
