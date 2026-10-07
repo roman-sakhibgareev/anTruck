@@ -1594,15 +1594,23 @@ public class AnthillSystem : MonoBehaviour
     bool SpawnAnt(AntGroup g, AntRoleType role)
     {
         Vector3 offset = SpawnOffset(g);
+        // A share of the soldiers are hoppers (mutants), more of them as the ants evolve.
+        bool mutant = role == AntRoleType.Soldier && Range(0f, 1f) < HopperShare(g.tier);
         if (g.SpawnSpot(role, out Vector3 pos, out Vector3 heading))
         {
-            var ant = ants.SpawnForGroup(pos, g, offset, role);
-            ants.Emerge(ant, pos, heading);
+            var ant = ants.SpawnForGroup(pos, g, offset, role, mutant);
+            ants.Emerge(ant, pos, heading, g.spawnPath);
             return true;
         }
         if (g is Anthill) return false;
-        ants.SpawnForGroup(g.position + offset, g, offset, role);
+        ants.SpawnForGroup(g.position + offset, g, offset, role, mutant);
         return true;
+    }
+
+    float HopperShare(int tier)
+    {
+        var share = settings.hopperShare;
+        return share == null || share.Length == 0 ? 0f : share[Mathf.Clamp(tier, 0, share.Length - 1)];
     }
 
     void SpawnQueen(AntGroup g)
@@ -1611,7 +1619,7 @@ public class AnthillSystem : MonoBehaviour
         if (g.SpawnSpot(AntRoleType.Queen, out Vector3 spot, out Vector3 exit))
         {
             var emerged = ants.SpawnForGroup(spot, g, Vector3.zero, AntRoleType.Queen);
-            ants.Emerge(emerged, spot, exit);
+            ants.Emerge(emerged, spot, exit, g.spawnPath);
             g.queenAnt = emerged;
             SyncQueenAnt(g);
             return;

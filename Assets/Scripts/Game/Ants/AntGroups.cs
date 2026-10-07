@@ -28,6 +28,7 @@ public abstract class AntGroup
     public readonly List<AntManager.Ant> ants = new List<AntManager.Ant>();
     public float radius;               // area the group's ants keep out of (anthill dome)
     public int tier;                   // evolution tier its ants were born with (Evolution)
+    public Vector3[] spawnPath;        // way out of the entrance the last SpawnSpot picked
 
     // Queen
     public bool hasQueen;
@@ -83,6 +84,7 @@ public abstract class AntGroup
     // Spawn spot for a newly materialized ant (anthill entrances); false = around the anchor.
     public virtual bool SpawnSpot(AntRoleType role, out Vector3 position, out Vector3 heading)
     {
+        spawnPath = null;
         position = default;
         heading = Vector3.forward;
         return false;
@@ -143,7 +145,8 @@ public class Anthill : AntGroup, IDamageable
     {
         // The queen comes out of an entrance too (right away: she is only shown when she leaves).
         float interval = role == AntRoleType.Queen ? 0f : system.settings.entranceSpawnInterval;
-        if (view != null && view.TakeEntrance(interval, out pos, out heading)) return true;
+        if (view != null && view.TakeEntrance(interval, out pos, out heading, out spawnPath)) return true;
+        spawnPath = null;
         pos = default;
         heading = Vector3.forward;
         return false;

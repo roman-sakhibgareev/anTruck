@@ -50,6 +50,7 @@ public class AnthillSettings : ScriptableObject
 
     [HideInInspector] public bool suppliesMigrated;
     [HideInInspector] public bool mapV2Migrated;
+    [HideInInspector] public bool levelsV2;
 
     [Header("World")]
     [Tooltip("Use 'seed' for every new game instead of a random one (to reproduce a layout).")]
@@ -87,12 +88,14 @@ public class AnthillSettings : ScriptableObject
     [Header("Anthills")]
     public AnthillLevel[] levels =
     {
-        new AnthillLevel { diameter = 7.5f, height = 3f, modelScale = 1.5f, productionInterval = 12f, guardLimit = 6, workerShare = 0.58f, queenHealth = 150f, queenOnTop = false, raidSoldiers = 14, raidWorkers = 0,
+        new AnthillLevel { diameter = 13f, height = 5f, modelScale = 1f, productionInterval = 12f, guardLimit = 6, workerShare = 0.58f, queenHealth = 150f, queenOnTop = false, raidSoldiers = 14, raidWorkers = 0,
             health = 1500f, workerCap = 35, soldierCap = 25, levelUpSupplies = 250f, queenSupplies = 500f, color = new Color(0.8f, 0.55f, 0.3f) },
-        new AnthillLevel { diameter = 15f, height = 5.6f, modelScale = 1.9f, productionInterval = 9f, guardLimit = 9, workerShare = 0.58f, queenHealth = 200f, queenOnTop = true, raidSoldiers = 20, raidWorkers = 0,
+        new AnthillLevel { diameter = 24f, height = 9f, modelScale = 1f, productionInterval = 9f, guardLimit = 9, workerShare = 0.58f, queenHealth = 200f, queenOnTop = true, raidSoldiers = 20, raidWorkers = 0,
             health = 3000f, workerCap = 55, soldierCap = 40, levelUpSupplies = 700f, queenSupplies = 600f, color = new Color(0.85f, 0.35f, 0.2f) },
-        new AnthillLevel { diameter = 22.5f, height = 8.2f, modelScale = 2.2f, productionInterval = 6f, guardLimit = 12, workerShare = 0.58f, queenHealth = 250f, queenOnTop = true, raidSoldiers = 28, raidWorkers = 0,
-            health = 5200f, workerCap = 80, soldierCap = 60, levelUpSupplies = 0f, queenSupplies = 700f, color = new Color(0.75f, 0.12f, 0.1f) },
+        new AnthillLevel { diameter = 40f, height = 14f, modelScale = 1f, productionInterval = 6f, guardLimit = 12, workerShare = 0.58f, queenHealth = 250f, queenOnTop = true, raidSoldiers = 28, raidWorkers = 0,
+            health = 5200f, workerCap = 80, soldierCap = 60, levelUpSupplies = 1400f, queenSupplies = 700f, color = new Color(0.75f, 0.12f, 0.1f) },
+        new AnthillLevel { diameter = 59f, height = 21f, modelScale = 1f, productionInterval = 4f, guardLimit = 16, workerShare = 0.55f, queenHealth = 320f, queenOnTop = true, raidSoldiers = 40, raidWorkers = 0,
+            health = 8500f, workerCap = 110, soldierCap = 85, levelUpSupplies = 0f, queenSupplies = 800f, color = new Color(0.5f, 0.1f, 0.55f) },
     };
     [Tooltip("Anthill below this share of its health: the hill shows its Damaged model.")]
     public float damagedThreshold = 0.5f;
@@ -150,6 +153,10 @@ public class AnthillSettings : ScriptableObject
     public int workersPerEscort = 4;
     [Tooltip("Seconds between two columns leaving the same anthill.")]
     public float forageRest = 6f;
+
+    [Header("Mutants (hopper = ant x grasshopper)")]
+    [Tooltip("Share of an anthill's soldiers that are hoppers, per evolution tier 0..3.")]
+    public float[] hopperShare = { 0.12f, 0.2f, 0.3f, 0.4f };
 
     [Header("Start population (level 1 anthills at the start of a game)")]
     public Vector2Int startWorkers = new Vector2Int(15, 25);

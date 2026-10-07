@@ -10,9 +10,12 @@ using UnityEngine;
 public class AntModelPostprocessor : AssetPostprocessor
 {
     const string Folder = "Assets/Models/Ants/";
-    static readonly string[] LoopingClips = { "Idle", "Walk", "Run", "Turn_L", "Turn_R" };
+    static readonly string[] LoopingClips = { "Idle", "Walk", "Run", "Turn_L", "Turn_R",
+        "Idle_Hurt", "Crawl_Hurt", "Idle_Dying", "Crawl_Dying", "Carry_Idle", "Carry_Walk", "Carry_Run", "Jump_Air" };
 
-    bool IsAnt => assetPath.StartsWith(Folder) && System.IO.Path.GetFileName(assetPath).StartsWith("A0");
+    bool IsAnt => assetPath.StartsWith(Folder) && System.IO.Path.GetFileName(assetPath).StartsWith("A0") && !IsLimbs;
+    // *_Limbs.fbx: one static mesh per limb (flying gibs), no skeleton.
+    bool IsLimbs => assetPath.StartsWith(Folder) && System.IO.Path.GetFileName(assetPath).Contains("_Limbs");
     bool IsAnthill => assetPath.StartsWith(Folder) && System.IO.Path.GetFileName(assetPath).StartsWith("H0");
 
     void OnPreprocessModel()
@@ -26,8 +29,17 @@ public class AntModelPostprocessor : AssetPostprocessor
             // Bones are not needed as GameObjects (nothing attaches to them): the Animator
             // writes the skeleton straight to the skinned meshes, much cheaper per ant.
             importer.optimizeGameObjects = true;
+            // ...except the limb bones (AntLimbRig hides and throws them) and the loot socket.
+            importer.extraExposedTransformPaths = ExposedPaths(System.IO.Path.GetFileNameWithoutExtension(assetPath));
             importer.importAnimation = true;
             importer.importConstraints = false;
+            importer.importCameras = false;
+            importer.importLights = false;
+        }
+        else if (IsLimbs)
+        {
+            importer.animationType = ModelImporterAnimationType.None;
+            importer.importAnimation = false;
             importer.importCameras = false;
             importer.importLights = false;
         }
@@ -39,6 +51,22 @@ public class AntModelPostprocessor : AssetPostprocessor
             importer.importCameras = false;
             importer.importLights = false;
         }
+    }
+
+    static string[] ExposedPaths(string model)
+    {
+        if (model.StartsWith("A04")) return new string[0];       // larva: 5 bones, no limbs
+        string thorax = model + "/Root/Thorax/";
+        var paths = new System.Collections.Generic.List<string>();
+        foreach (var leg in new[] { "L1", "L2", "L3", "R1", "R2", "R3" }) paths.Add(thorax + "Leg_" + leg + "_Femur");
+        foreach (var side in new[] { "L", "R" })
+        {
+            paths.Add(thorax + "Head/Antenna_" + side + "_1");
+            paths.Add(thorax + "Head/Mandible_" + side);
+        }
+        paths.Add(thorax + "Petiole/Gaster");
+        paths.Add(thorax + "Head/Carry_Socket");
+        return paths.ToArray();
     }
 
     void OnPreprocessAnimation()

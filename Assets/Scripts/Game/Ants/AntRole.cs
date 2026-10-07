@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public enum AntRoleType { Worker = 0, Soldier = 1, Queen = 2 }
+public enum AntRoleType { Worker = 0, Soldier = 1, Queen = 2, Hopper = 3 }
 
 // One kind of ant: model, size, movement and combat values. Sizes and native animation
 // speeds are given for the model as built (scale 1, see fromBlender/Ants/ANTS_README.md);
@@ -9,7 +9,7 @@ public enum AntRoleType { Worker = 0, Soldier = 1, Queen = 2 }
 [CreateAssetMenu(menuName = "Truck Prototype/Ant Role", fileName = "AntRole")]
 public class AntRole : ScriptableObject
 {
-    public const int Count = 3;
+    public const int Count = 4;
     // Roles counted in group populations (queens are tracked separately by their groups).
     public const int RegularCount = 2;
 
@@ -18,6 +18,8 @@ public class AntRole : ScriptableObject
 
     [Header("Model")]
     public GameObject prefab;
+    [Tooltip("The model's *_Limbs.fbx: one mesh per limb, thrown when a limb is cut off.")]
+    public GameObject limbsPrefab;
     [Tooltip("Model scale. Queen: ~0.48 makes her ~11 m long.")]
     public float scale = 1f;
     [Tooltip("Model size at scale 1: x = width (with legs), y = height, z = length.")]
@@ -57,11 +59,24 @@ public class AntRole : ScriptableObject
     [Tooltip("How far past its own collision radius it reaches with the mandibles (scale 1).")]
     public float attackReach = 1f;
 
+    [Header("Leap (hopper)")]
+    public float jumpMinRange = 8f;
+    public float jumpMaxRange = 24f;
+    public float jumpCooldown = 4f;
+    [Tooltip("Damage of the landing (to the truck it lands on).")]
+    public float jumpDamage = 18f;
+    [Tooltip("Flight speed along the ground, m/s.")]
+    public float jumpSpeed = 16f;
+    [HideInInspector] public bool modelV2;
+
     [Header("Rewards")]
     public int xp = 1;
     public int biomass = 1;
 
     // ---------- Values at the current scale ----------
+
+    // What the anthill books this ant as (a hopper is a mutant soldier).
+    public AntRoleType GroupRole => type == AntRoleType.Hopper ? AntRoleType.Soldier : type;
 
     public float NativeWalk => nativeWalkSpeed * scale;
     public float NativeRun => nativeRunSpeed * scale;

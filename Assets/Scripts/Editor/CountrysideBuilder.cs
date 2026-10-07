@@ -9,7 +9,7 @@ using UnityEngine;
 // villages and roads and paints roads and fields into the terrain layers; the scenery itself is
 // combined into a few meshes per 320 m chunk (one visual mesh with a submesh per material, one
 // collision mesh with houses and trunks on the Scenery layer).
-public static class CountrysideBuilder
+public static partial class CountrysideBuilder
 {
     const string Dir = "Assets/Prototype/Scenery";
     public const int Grid = 2048;
@@ -559,6 +559,7 @@ public static class CountrysideBuilder
 
     static void House(float x, float z, float yaw, bool big)
     {
+        if (PropHouse(x, z, yaw, big)) return;
         float w = R(7f, 10.5f) * (big ? 1.2f : 1f), d = R(5.2f, 6.8f), wallH = 3f;
         Quaternion q = Quaternion.Euler(0f, yaw, 0f);
         for (int ix = -1; ix <= 1; ix += 2)
@@ -605,6 +606,7 @@ public static class CountrysideBuilder
 
     static void Well(float x, float z)
     {
+        if (PropWell(x, z)) return;
         var chunk = ChunkAt(x, z);
         float y = Ground(x, z);
         Prism(Mat(chunk, "stone"), new Vector3(x, y, z), 0.95f, 1f, 8);
@@ -616,12 +618,14 @@ public static class CountrysideBuilder
 
     static void Haystack(float x, float z)
     {
+        if (PropHaystack(x, z)) return;
         if (Blocked(x, z)) return;
         Blob(Mat(ChunkAt(x, z), "hay"), new Vector3(x, Ground(x, z) + 1.1f, z), new Vector3(2.1f, 2.3f, 2.1f), 0.06f);
     }
 
     static void Pole(float x, float z, float yaw)
     {
+        if (PropPole(x, z, yaw)) return;
         var chunk = ChunkAt(x, z);
         float y = Ground(x, z);
         Prism(Mat(chunk, "pole"), new Vector3(x, y, z), 0.13f, 7.8f, 5);
@@ -659,6 +663,7 @@ public static class CountrysideBuilder
 
     static void Tree(float x, float z, TreeKind kind, float scale = 1f)
     {
+        if (PropTree(x, z, kind, scale)) return;
         if (Blocked(x, z)) return;
         var chunk = ChunkAt(x, z);
         float y = Ground(x, z) - 0.2f;
@@ -729,6 +734,7 @@ public static class CountrysideBuilder
 
     static void Bush(float x, float z)
     {
+        if (PropBush(x, z)) return;
         if (Blocked(x, z)) return;
         float rx = R(0.9f, 1.9f), ry = R(0.6f, 1.1f);
         Blob(Mat(ChunkAt(x, z), "bush"), new Vector3(x, Ground(x, z) + ry * 0.5f, z), new Vector3(rx, ry, rx * R(0.8f, 1.2f)), 0.15f);
@@ -736,6 +742,7 @@ public static class CountrysideBuilder
 
     static void Fence(float x0, float z0, float x1, float z1)
     {
+        if (PropFence(x0, z0, x1, z1, true)) return;
         Vector2 a = new Vector2(x0, z0), b = new Vector2(x1, z1);
         float len = Vector2.Distance(a, b);
         if (len < 1f) return;
@@ -756,6 +763,8 @@ public static class CountrysideBuilder
 
     static void BuildVillage(Village v)
     {
+        // Some villages are overrun by the ants' dirt.
+        villageInfest = R() < 0.26f ? R(0.25f, 0.55f) : 0f;
         Vector2 dir = v.dir, normal = new Vector2(dir.y, -dir.x);
         float half = v.length * 0.5f;
         // Houses on both sides of the street, facing it.
@@ -780,6 +789,7 @@ public static class CountrysideBuilder
                     Vector2 along = dir * 6f;
                     Vector2 fenceLine = v.center + dir * s + normal * (side * 7.2f);
                     Fence(fenceLine.x - along.x, fenceLine.y - along.y, fenceLine.x + along.x, fenceLine.y + along.y);
+                    PropYard(v, pos, yaw, dir, normal, side, s);
                     for (int k = 0; k < 3; k++)
                     {
                         Vector2 back = v.center + dir * (s + R(-7f, 7f)) + normal * (side * R(21f, 32f));
@@ -816,6 +826,8 @@ public static class CountrysideBuilder
             Vector2 bp = v.center + dir * R(-half - 10f, half + 10f) + normal * R(-45f, 45f);
             Bush(bp.x, bp.y);
         }
+        PropVillage(v, villageIndex);
+        villageInfest = 0f;
     }
 
     // --- assembling ---
@@ -827,8 +839,11 @@ public static class CountrysideBuilder
         rng = new System.Random(seed);
         mapHalf = lay.mapSize * 0.5f;
         chunks = new Dictionary<long, Chunk>();
+        propCache.Clear();
+        propsMissing = 0;
+        villageInfest = 0f;
 
-        foreach (var v in lay.villages) BuildVillage(v);
+        for (villageIndex = 0; villageIndex < lay.villages.Count; villageIndex++) BuildVillage(lay.villages[villageIndex]);
 
         // Windmills on the edge of a few villages.
         for (int i = 0; i < lay.villages.Count; i += 6)
@@ -909,7 +924,7 @@ public static class CountrysideBuilder
             if (!free || lay.Occupied(cx, cz)) continue;
             forests++;
             int style = rng.Next(3);
-            float spacing = style == 1 ? 7f : 8.5f;
+            float spacing = style == 1 ? 9.5f : 11f;
             float phase = R() * 100f;
             for (float dx = -radius; dx <= radius; dx += spacing)
             for (float dz = -radius; dz <= radius; dz += spacing)
@@ -937,8 +952,16 @@ public static class CountrysideBuilder
             for (int k = 0; k < cluster; k++) Bush(x + R(-3f, 3f), z + R(-3f, 3f));
         }
 
+        PropScatter(lay);
+        LogPropStats();
+        var vl = new System.Text.StringBuilder("Villages:");
+        foreach (var vv in lay.villages) vl.Append($" ({vv.center.x:0},{vv.center.y:0} h{vv.houses})");
+        Debug.Log(vl.ToString());
+        if (propsMissing > 0) Debug.LogWarning($"Countryside: {propsMissing} props missing, procedural ones used.");
         Emit();
     }
+
+    static int villageIndex;
 
     static Material Mat(string name)
     {
@@ -950,7 +973,7 @@ public static class CountrysideBuilder
             AssetDatabase.CreateAsset(m, path);
         }
         m.SetColor("_BaseColor", Palette[name]);
-        if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.08f);
+        if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", Smoothness.TryGetValue(name, out float sm) ? sm : 0.08f);
         if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 2f);
         EditorUtility.SetDirty(m);
         return m;

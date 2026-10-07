@@ -15,17 +15,18 @@ MonoBehaviour:
   type: 0
   displayName: "\u0421\u0442\u0440\u043E\u0438\u0442\u0435\u043B\u044C"
   prefab: {fileID: 3861172235946401501, guid: 7aedb1b9eeea46340ad3ec9e948ad626, type: 3}
-  scale: 0.45
-  modelSize: {x: 6.04, y: 2.73, z: 6.64}
-  bodyCenterHeight: 1.35
-  hitRadius: 0.8
-  hitHalfLength: 2.3
-  collisionRadius: 2.3
+  limbsPrefab: {fileID: 919132149155446097, guid: 4b03a99e5f7862a4c9222dc0976c4915, type: 3}
+  scale: 1
+  modelSize: {x: 3.1, y: 1.4, z: 3.4}
+  bodyCenterHeight: 0.65
+  hitRadius: 0.38
+  hitHalfLength: 1.05
+  collisionRadius: 1.05
   cubeColor: {r: 0.75, g: 0.45, b: 0.2, a: 1}
-  nativeWalkSpeed: 3
-  nativeRunSpeed: 6.1
-  nativeTurnSpeed: 60
-  deathRestHeight: 0.25
+  nativeWalkSpeed: 1.6
+  nativeRunSpeed: 3.5
+  nativeTurnSpeed: 61
+  deathRestHeight: 0.12
   walkSpeed: 2.2
   runSpeed: 4.6
   turnSpeed: 0
@@ -33,6 +34,12 @@ MonoBehaviour:
   damageToUnits: 3
   damageToStructures: 12
   biteInterval: 1
-  attackReach: 1
+  attackReach: 0.5
+  jumpMinRange: 8
+  jumpMaxRange: 24
+  jumpCooldown: 4
+  jumpDamage: 18
+  jumpSpeed: 16
+  modelV2: 1
   xp: 1
   biomass: 1

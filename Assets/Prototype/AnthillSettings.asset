@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AnthillSettings
   suppliesMigrated: 1
   mapV2Migrated: 1
+  levelsV2: 1
   useFixedSeed: 0
   seed: 12345
   simTickInterval: 0.5
@@ -30,9 +31,9 @@ MonoBehaviour:
   formationRadius: 5
   levels:
   - prefab: {fileID: 3688458334777989502, guid: b88a6e0585430e648ba681d7f1b95cfb, type: 3}
-    diameter: 7.5
-    height: 3
-    modelScale: 1.5
+    diameter: 13
+    height: 5
+    modelScale: 1
     health: 1500
     workerCap: 35
     soldierCap: 25
@@ -48,9 +49,9 @@ MonoBehaviour:
     raidWorkers: 0
     color: {r: 0.8, g: 0.55, b: 0.3, a: 1}
   - prefab: {fileID: 2940922678144947473, guid: 211e4260cb8171840973f47c12e3357b, type: 3}
-    diameter: 15
-    height: 5.6
-    modelScale: 1.9
+    diameter: 24
+    height: 9
+    modelScale: 1
     health: 3000
     workerCap: 55
     soldierCap: 40
@@ -66,13 +67,13 @@ MonoBehaviour:
     raidWorkers: 0
     color: {r: 0.85, g: 0.35, b: 0.2, a: 1}
   - prefab: {fileID: 4679490172575280019, guid: f4436d25335d0394194f5aededb1cfbc, type: 3}
-    diameter: 22.5
-    height: 8.2
-    modelScale: 2.2
+    diameter: 40
+    height: 14
+    modelScale: 1
     health: 5200
     workerCap: 80
     soldierCap: 60
-    levelUpSupplies: 0
+    levelUpSupplies: 1400
     queenSupplies: 700
     productionInterval: 6
     guardLimit: 12
@@ -83,7 +84,29 @@ MonoBehaviour:
     raidSoldiers: 28
     raidWorkers: 0
     color: {r: 0.75, g: 0.12, b: 0.1, a: 1}
+  - prefab: {fileID: 4007359797049330174, guid: 24cb00f1229e105458c912bc7ecb1363, type: 3}
+    diameter: 59
+    height: 21
+    modelScale: 1
+    health: 8500
+    workerCap: 110
+    soldierCap: 85
+    levelUpSupplies: 0
+    queenSupplies: 800
+    productionInterval: 4
+    guardLimit: 16
+    workerShare: 0.55
+    raiderCap: 0
+    queenHealth: 320
+    queenOnTop: 1
+    raidSoldiers: 40
+    raidWorkers: 0
+    color: {r: 0.5, g: 0.1, b: 0.55, a: 1}
   damagedThreshold: 0.5
+  queenEmergeThreshold: 0.25
+  queenSpawnInterval: 1
+  queenSpawnCapMultiplier: 1.5
+  queenReturnDelay: 8
   ruinsLifetime: 90
   maxAnthills: 60
   raidSpeed: 3
@@ -100,12 +123,17 @@ MonoBehaviour:
   forageDistanceBias: 1.6
   forageBaseKeepOut: 130
   forageSpeed: 2.4
-  forageGatherTime: 8
+  forageGatherTime: 4
   carryPerWorker: 3
   squadWorkers: 8
   squadMinWorkers: 4
   workersPerEscort: 4
   forageRest: 6
+  hopperShare:
+  - 0.12
+  - 0.2
+  - 0.3
+  - 0.4
   startWorkers: {x: 15, y: 25}
   startSoldiers: {x: 10, y: 20}
   expeditionMinLevel: 1

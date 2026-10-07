@@ -147,6 +147,7 @@ public static class PrototypeSceneBuilder
         AntAssetBuilder.Build();
         AntAssetBuilder.SetupAnthillLevels(anthillSettings);
         ants.roles = AntAssetBuilder.BuildRoles();
+        ants.lootPrefabs = AntAssetBuilder.LootPrefabs();
         ants.cubeMaterial = antMat;
         ants.cubeHitMaterial = antHitMat;
 

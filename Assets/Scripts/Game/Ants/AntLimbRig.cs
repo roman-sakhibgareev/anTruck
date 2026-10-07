@@ -1,0 +1,270 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// Limb loss of one ant visual (pooled with it). The adult models are imported with Optimize
+// Game Objects, only the limb bones (and Carry_Socket) stay exposed (AntModelPostprocessor).
+// Sever("Leg_L2") hides the bone (scale ~0, re-applied in LateUpdate because the Animator
+// rewrites it) and throws a physical copy of that limb (mesh from the model's *_Limbs.fbx)
+// that tumbles over the ground and shrinks away. Limbs: Leg_L1..3, Leg_R1..3, Antenna_L/R,
+// Mandible_L/R, Gaster. Legs lost drive the hurt / dying animation sets (AntManager).
+[DisallowMultipleComponent]
+public class AntLimbRig : MonoBehaviour
+{
+    public GameObject limbsPrefab;
+    public float impulse = 3f, torque = 5f, upward = 0.6f;
+
+    static readonly string[] LimbNames =
+    {
+        "Leg_L1", "Leg_L2", "Leg_L3", "Leg_R1", "Leg_R2", "Leg_R3",
+        "Antenna_L", "Antenna_R", "Mandible_L", "Mandible_R", "Gaster",
+    };
+    static readonly string[] BoneNames =
+    {
+        "Leg_L1_Femur", "Leg_L2_Femur", "Leg_L3_Femur", "Leg_R1_Femur", "Leg_R2_Femur", "Leg_R3_Femur",
+        "Antenna_L_1", "Antenna_R_1", "Mandible_L", "Mandible_R", "Gaster",
+    };
+
+    class Limb
+    {
+        public string name;
+        public Transform bone, gib;
+        public Matrix4x4 restInv;      // model space rest pose of the bone, inverted
+        public bool severed;
+    }
+
+    readonly Limb[] limbs = new Limb[LimbNames.Length];
+    readonly List<int> remaining = new List<int>(LimbNames.Length);
+    bool built;
+    int severedCount;
+
+    public int LegsLost { get; private set; }
+    public int SeveredCount => severedCount;
+    public Transform CarrySocket { get; private set; }
+
+    void Awake() => Build();
+
+    void Build()
+    {
+        if (built) return;
+        built = true;
+        var byName = new Dictionary<string, Transform>();
+        foreach (var t in GetComponentsInChildren<Transform>(true)) byName[t.name] = t;
+        byName.TryGetValue("Carry_Socket", out var socket);
+        CarrySocket = socket;
+
+        var gibs = new Dictionary<string, Transform>();
+        if (limbsPrefab != null)
+            foreach (var t in limbsPrefab.GetComponentsInChildren<Transform>(true))
+            {
+                int k = t.name.IndexOf("_Limb_");
+                if (k > 0) gibs[t.name.Substring(k + 6)] = t;
+            }
+        Matrix4x4 toRoot = transform.worldToLocalMatrix;
+        for (int i = 0; i < limbs.Length; i++)
+        {
+            var l = new Limb { name = LimbNames[i] };
+            if (byName.TryGetValue(BoneNames[i], out l.bone)) l.restInv = (toRoot * l.bone.localToWorldMatrix).inverse;
+            gibs.TryGetValue(LimbNames[i], out l.gib);
+            limbs[i] = l;
+        }
+        ResetLimbs();
+    }
+
+    // A pooled ant starts whole again.
+    public void ResetLimbs()
+    {
+        if (!built) { Build(); return; }
+        remaining.Clear();
+        for (int i = 0; i < limbs.Length; i++)
+        {
+            var l = limbs[i];
+            if (l.severed && l.bone != null) l.bone.localScale = Vector3.one;
+            l.severed = false;
+            if (l.bone != null) remaining.Add(i);
+        }
+        LegsLost = 0;
+        severedCount = 0;
+    }
+
+    public bool HasLimbs => remaining.Count > 0;
+
+    public bool IsSevered(string limb)
+    {
+        for (int i = 0; i < limbs.Length; i++)
+            if (limbs[i].name == limb) return limbs[i].severed;
+        return false;
+    }
+
+    public bool Sever(string limb, Vector3 hitDir)
+    {
+        for (int i = 0; i < limbs.Length; i++)
+            if (limbs[i].name == limb) return Sever(i, hitDir);
+        return false;
+    }
+
+    bool Sever(int index, Vector3 hitDir)
+    {
+        var l = limbs[index];
+        if (l.severed || l.bone == null) return false;
+        l.severed = true;
+        remaining.Remove(index);
+        severedCount++;
+        if (l.name.StartsWith("Leg")) LegsLost++;
+        if (l.gib != null) GibPool.Throw(this, l.gib, l.bone, l.restInv, hitDir, impulse, torque, upward);
+        return true;
+    }
+
+    // Cuts a random remaining limb: legs most likely, then the mandibles / antennae, the
+    // gaster rarely. Returns the cut limb or null.
+    public string SeverRandom(Vector3 hitDir)
+    {
+        if (remaining.Count == 0) return null;
+        float total = 0f;
+        foreach (int i in remaining) total += Weight(i);
+        float pick = Random.value * total;
+        int chosen = remaining[remaining.Count - 1];
+        foreach (int i in remaining)
+        {
+            pick -= Weight(i);
+            if (pick <= 0f) { chosen = i; break; }
+        }
+        Sever(chosen, hitDir);
+        return limbs[chosen].name;
+    }
+
+    static float Weight(int i) => i < 6 ? 3f : i == 10 ? 0.4f : 1f;
+
+    // Model space → world for a bone of this ant, from the rest pose to the current one.
+    internal Matrix4x4 SkinMatrix(Transform bone, Matrix4x4 restInv)
+        => transform.localToWorldMatrix * ((transform.worldToLocalMatrix * bone.localToWorldMatrix) * restInv);
+
+    void LateUpdate()
+    {
+        // The Animator rewrites the scale of the exposed bones every frame.
+        if (severedCount == 0) return;
+        for (int i = 0; i < limbs.Length; i++)
+            if (limbs[i].severed) limbs[i].bone.localScale = Vector3.one * 0.001f;
+    }
+}
+
+// Flying limbs: pooled rigidbodies on their own layer, collide with ground and scenery only.
+// At most 'Max' at once (the oldest is recycled), each shrinks away after its lifetime.
+public class GibPool : MonoBehaviour
+{
+    public const int Layer = 29;
+    public static int Max = 160;
+    public static float Lifetime = 14f, ShrinkTime = 1.5f;
+
+    static GibPool instance;
+    static PhysicsMaterial material;
+    readonly Queue<Gib> active = new Queue<Gib>();
+    readonly Stack<Gib> free = new Stack<Gib>();
+
+    class Gib
+    {
+        public GameObject go;
+        public Transform tf;
+        public Rigidbody body;
+        public BoxCollider box;
+        public MeshFilter filter;
+        public MeshRenderer renderer;
+        public float age;
+        public Vector3 scale;
+    }
+
+    static GibPool Instance
+    {
+        get
+        {
+            if (instance == null)
+            {
+                instance = new GameObject("Gibs").AddComponent<GibPool>();
+                Physics.IgnoreLayerCollision(Layer, Layer, true);
+                material = new PhysicsMaterial("Gib") { bounciness = 0.25f, dynamicFriction = 0.7f, staticFriction = 0.8f };
+            }
+            return instance;
+        }
+    }
+
+    public static void Clear()
+    {
+        if (instance == null) return;
+        while (instance.active.Count > 0) instance.Recycle(instance.active.Dequeue());
+    }
+
+    internal static void Throw(AntLimbRig rig, Transform gibSource, Transform bone, Matrix4x4 restInv, Vector3 dir, float impulse, float torque, float upward)
+        => Instance.Spawn(rig, gibSource, bone, restInv, dir, impulse, torque, upward);
+
+    void Spawn(AntLimbRig rig, Transform src, Transform bone, Matrix4x4 restInv, Vector3 dir, float impulse, float torque, float upward)
+    {
+        var srcFilter = src.GetComponentInChildren<MeshFilter>();
+        var srcRenderer = src.GetComponentInChildren<MeshRenderer>();
+        if (srcFilter == null || srcRenderer == null) return;
+
+        Gib g;
+        if (active.Count >= Max) g = active.Dequeue();
+        else if (free.Count > 0) g = free.Pop();
+        else g = Create();
+
+        Matrix4x4 w = rig.SkinMatrix(bone, restInv);
+        g.tf.SetPositionAndRotation(w.MultiplyPoint3x4(src.localPosition), w.rotation * src.localRotation);
+        g.scale = rig.transform.lossyScale;
+        g.tf.localScale = g.scale;
+        g.filter.sharedMesh = srcFilter.sharedMesh;
+        g.renderer.sharedMaterials = srcRenderer.sharedMaterials;
+        var b = srcFilter.sharedMesh.bounds;
+        g.box.center = b.center;
+        g.box.size = Vector3.Max(b.size, Vector3.one * 0.04f);
+        g.go.SetActive(true);
+        g.age = 0f;
+        g.body.linearVelocity = Vector3.zero;
+        g.body.angularVelocity = Vector3.zero;
+        if (dir.sqrMagnitude < 1e-4f) dir = Random.onUnitSphere;
+        Vector3 d = (dir.normalized + Vector3.up * upward).normalized;
+        g.body.AddForce(d * impulse * Random.Range(0.7f, 1.4f), ForceMode.Impulse);
+        g.body.AddTorque(Random.onUnitSphere * torque, ForceMode.Impulse);
+        active.Enqueue(g);
+    }
+
+    Gib Create()
+    {
+        var go = new GameObject("Gib") { layer = Layer };
+        go.transform.SetParent(transform, false);
+        var g = new Gib { go = go, tf = go.transform };
+        g.filter = go.AddComponent<MeshFilter>();
+        g.renderer = go.AddComponent<MeshRenderer>();
+        g.renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+        g.body = go.AddComponent<Rigidbody>();
+        g.body.mass = 0.05f;
+        g.body.linearDamping = 0.1f;
+        g.body.angularDamping = 0.2f;
+        g.body.collisionDetectionMode = CollisionDetectionMode.Continuous;
+        g.box = go.AddComponent<BoxCollider>();
+        g.box.sharedMaterial = material;
+        return g;
+    }
+
+    void Recycle(Gib g)
+    {
+        g.go.SetActive(false);
+        free.Push(g);
+    }
+
+    void Update()
+    {
+        int n = active.Count;
+        float dt = Time.deltaTime;
+        for (int i = 0; i < n; i++)
+        {
+            var g = active.Dequeue();
+            g.age += dt;
+            if (g.age > Lifetime)
+            {
+                float k = 1f - (g.age - Lifetime) / ShrinkTime;
+                if (k <= 0f) { Recycle(g); continue; }
+                g.tf.localScale = g.scale * k;
+            }
+            active.Enqueue(g);
+        }
+    }
+}

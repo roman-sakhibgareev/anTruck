@@ -3,22 +3,23 @@ using UnityEditor.Animations;
 using UnityEngine;
 
 // Builds the ant / anthill assets from the fromBlender models (Assets/Models/Ants):
-//  * AntAnimator.controller — one controller for every ant. States: Locomotion (1D blend
-//    tree Idle 0 → Walk 1 → Run 2 on "Gait"), Turn_L, Turn_R, Attack, Death. The code picks
-//    the state (CrossFade) and sets Gait / MoveSpeed / TurnSpeed; no root motion. Attack goes
-//    back to Locomotion on its own, Death holds its last frame.
-//  * AntAnimator_<Role>.overrideController — the same graph with that model's own clips
-//    (all three adult ants share bone names, but each has its own animations).
-//  * Ant_<Role>.prefab — the model with its Animator; Anthill_L<n>.prefab — the hill with
-//    the collider meshes hidden (MeshCollider, convex) and only the Intact state shown.
+//  * AntAnimator.controller: one controller for every ant. Locomotion blend trees on "Gait"
+//    (healthy Idle 0 > Walk 1 > Run 2; Locomotion_Hurt / _Dying Idle 0 > Crawl 1; Carry
+//    Carry_Idle > Carry_Walk > Carry_Run), Turn_L, Turn_R, Attack / Attack_Hurt / Attack_Dying,
+//    Grab, Drop, Death and the hopper's Jump_Windup / Jump_Air / Jump_Land / Leap_Attack. The
+//    code picks the state (CrossFade) and sets Gait / MoveSpeed / TurnSpeed; no root motion.
+//  * AntAnimator_<Role>.overrideController: the same graph with that model's own clips.
+//  * Ant_<Role>.prefab: the model with its Animator and AntLimbRig (limbs flying off);
+//    Anthill_L<n>.prefab: the hill with the collider meshes hidden (MeshCollider, convex)
+//    and only the Intact state shown.
 public static class AntAssetBuilder
 {
     public const string Folder = "Assets/Prototype/Ants";
     const string ModelFolder = "Assets/Models/Ants/";
 
-    public static readonly string[] RoleModels = { "A01_Worker", "A02_Soldier", "A03_Queen" };
-    public static readonly string[] RoleNames = { "Worker", "Soldier", "Queen" };
-    public static readonly string[] AnthillModels = { "H01_Anthill_L1", "H02_Anthill_L2", "H03_Anthill_L3" };
+    public static readonly string[] RoleModels = { "A01_Worker", "A02_Soldier", "A03_Queen", "A05_Hopper" };
+    public static readonly string[] RoleNames = { "Worker", "Soldier", "Queen", "Hopper" };
+    public static readonly string[] AnthillModels = { "H01_Anthill_L1", "H02_Anthill_L2", "H03_Anthill_L3", "H04_Anthill_L4" };
 
     [MenuItem("Tools/Truck Prototype/Build Ant Assets")]
     public static void BuildMenu() => Build();
@@ -41,9 +42,15 @@ public static class AntAssetBuilder
     public static void SetupAnthillLevels(AnthillSettings settings)
     {
         var defaults = ScriptableObject.CreateInstance<AnthillSettings>().levels;
-        if (settings.levels == null || settings.levels.Length != defaults.Length) settings.levels = defaults;
-        float[] heights = { 3f, 5.6f, 8.2f };
-        float[] diameters = { 7.5f, 15f, 22.5f };
+        // Four hills (Blender models H01..H04): one-time reset of the level table.
+        if (!settings.levelsV2 || settings.levels == null || settings.levels.Length != defaults.Length)
+        {
+            settings.levels = defaults;
+            settings.levelsV2 = true;
+        }
+        // Dome sizes (collider) x ~1.1: the skirt of the Intact model is wider than the dome.
+        float[] heights = { 5f, 9f, 14f, 21f };
+        float[] diameters = { 13f, 24f, 40f, 59f };
         // One-time move to the supply economy (anthill health, caps, supplies, bigger hills).
         bool migrate = !settings.suppliesMigrated;
         if (settings.levels[0].workerCap <= 0) migrate = true;
@@ -51,7 +58,7 @@ public static class AntAssetBuilder
         {
             var l = settings.levels[i];
             if (migrate) l = defaults[i];
-            if (l.modelScale <= 0f) l.modelScale = defaults[i].modelScale;
+            l.modelScale = 1f;
             l.prefab = AnthillPrefab(i + 1);
             l.color = defaults[i].color;
             l.diameter = diameters[i];
@@ -86,28 +93,33 @@ public static class AntAssetBuilder
         public Vector3 size;
         public Color cube;
         public float health, dmgUnits, dmgStructures, bite, reach;
-        public float targetScale, targetWalk, targetRun;
+        public float targetWalk, targetRun;
         public int xp, biomass;
     }
 
-    // Sizes / native speeds from the model check and README; balance values only on creation,
-    // so tuning in the inspector survives rebuilds.
+    // Sizes / native speeds from Check Ant Models and the README; balance values only on
+    // creation, so tuning in the inspector survives rebuilds. The Blender models are built at
+    // ant_scale 0.5 (worker 1.3 m tall): the role scale is 1 (the queen 0.7 = 8 m long).
     public static AntRole[] BuildRoles()
     {
         var specs = new[]
         {
-            new RoleSpec { type = AntRoleType.Worker, name = "Строитель", scale = 1f, size = new Vector3(6.04f, 2.73f, 6.64f), center = 1.35f,
-                hitRadius = 0.8f, hitHalf = 2.3f, collision = 2.3f, walk = 3f, run = 6.1f, turn = 60f, deathRest = 0.25f,
-                cube = new Color(0.75f, 0.45f, 0.2f), health = 25f, dmgUnits = 3f, dmgStructures = 12f, bite = 1f, reach = 1f, xp = 1, biomass = 1,
-                targetScale = 0.45f, targetWalk = 2.2f, targetRun = 4.6f },
-            new RoleSpec { type = AntRoleType.Soldier, name = "Солдат", scale = 1f, size = new Vector3(8.71f, 4.2f, 10.63f), center = 2.1f,
-                hitRadius = 1.3f, hitHalf = 3.6f, collision = 3.7f, walk = 3f, run = 7.1f, turn = 48f, deathRest = 0.07f,
-                cube = new Color(0.55f, 0.1f, 0.1f), health = 90f, dmgUnits = 10f, dmgStructures = 5f, bite = 1.2f, reach = 1.5f, xp = 3, biomass = 2,
-                targetScale = 0.45f, targetWalk = 2.4f, targetRun = 5.2f },
-            new RoleSpec { type = AntRoleType.Queen, name = "Королева", scale = 0.48f, size = new Vector3(16.03f, 6.79f, 22.76f), center = 3.4f,
-                hitRadius = 2.6f, hitHalf = 8.5f, collision = 8f, walk = 3.2f, run = 6.7f, turn = 36f, deathRest = 0.73f,
-                cube = new Color(0.6f, 0.2f, 0.7f), health = 200f, dmgUnits = 2f, dmgStructures = 0f, bite = 2f, reach = 1f, xp = 60, biomass = 40,
-                targetScale = 0.32f, targetWalk = 1.6f, targetRun = 3.2f },
+            new RoleSpec { type = AntRoleType.Worker, name = "Строитель", scale = 1f, size = new Vector3(3.1f, 1.4f, 3.4f), center = 0.65f,
+                hitRadius = 0.38f, hitHalf = 1.05f, collision = 1.05f, walk = 1.6f, run = 3.5f, turn = 61f, deathRest = 0.12f,
+                cube = new Color(0.75f, 0.45f, 0.2f), health = 25f, dmgUnits = 3f, dmgStructures = 12f, bite = 1f, reach = 0.5f, xp = 1, biomass = 1,
+                targetWalk = 2.2f, targetRun = 4.6f },
+            new RoleSpec { type = AntRoleType.Soldier, name = "Солдат", scale = 1f, size = new Vector3(4.4f, 2.1f, 5.5f), center = 1f,
+                hitRadius = 0.6f, hitHalf = 1.65f, collision = 1.7f, walk = 1.6f, run = 4f, turn = 49f, deathRest = 0.03f,
+                cube = new Color(0.55f, 0.1f, 0.1f), health = 90f, dmgUnits = 10f, dmgStructures = 5f, bite = 1.2f, reach = 0.7f, xp = 3, biomass = 2,
+                targetWalk = 2.4f, targetRun = 5.2f },
+            new RoleSpec { type = AntRoleType.Queen, name = "Королева", scale = 0.7f, size = new Vector3(8.2f, 3.5f, 11.5f), center = 1.7f,
+                hitRadius = 1.2f, hitHalf = 3.9f, collision = 3.65f, walk = 1.7f, run = 3.85f, turn = 37f, deathRest = 0.37f,
+                cube = new Color(0.6f, 0.2f, 0.7f), health = 200f, dmgUnits = 2f, dmgStructures = 0f, bite = 2f, reach = 0.5f, xp = 60, biomass = 40,
+                targetWalk = 1.6f, targetRun = 3.2f },
+            new RoleSpec { type = AntRoleType.Hopper, name = "Прыгун", scale = 1f, size = new Vector3(3.3f, 1.9f, 4.2f), center = 0.9f,
+                hitRadius = 0.5f, hitHalf = 1.3f, collision = 1.3f, walk = 1.5f, run = 3.75f, turn = 71f, deathRest = 0.02f,
+                cube = new Color(0.3f, 0.7f, 0.2f), health = 70f, dmgUnits = 8f, dmgStructures = 4f, bite = 1.1f, reach = 0.6f, xp = 3, biomass = 2,
+                targetWalk = 2.6f, targetRun = 6f },
         };
         var roles = new AntRole[specs.Length];
         for (int i = 0; i < specs.Length; i++)
@@ -118,7 +130,6 @@ public static class AntAssetBuilder
             if (role == null)
             {
                 role = ScriptableObject.CreateInstance<AntRole>();
-                role.scale = sp.scale;
                 role.health = sp.health;
                 role.damageToUnits = sp.dmgUnits;
                 role.damageToStructures = sp.dmgStructures;
@@ -127,20 +138,25 @@ public static class AntAssetBuilder
                 role.xp = sp.xp;
                 role.biomass = sp.biomass;
                 role.cubeColor = sp.cube;
-                AssetDatabase.CreateAsset(role, path);
-            }
-            // One-time move to small ants (many of them): the first version had truck-sized ants.
-            if (role.type == AntRoleType.Queen ? role.scale > 0.4f : role.scale > 0.6f)
-            {
-                role.scale = sp.targetScale;
                 role.walkSpeed = sp.targetWalk;
                 role.runSpeed = sp.targetRun;
-                if (sp.type == AntRoleType.Queen) role.health = 200f;
+                AssetDatabase.CreateAsset(role, path);
+            }
+            // One-time move to the second set of models (built small in Blender, ant_scale 0.5):
+            // the sizes below are for scale 1; the movement speeds stay as tuned.
+            if (!role.modelV2)
+            {
+                role.modelV2 = true;
+                role.scale = sp.scale;
+                role.attackReach = sp.reach;
+                if (role.walkSpeed <= 0f) role.walkSpeed = sp.targetWalk;
+                if (role.runSpeed <= 0f) role.runSpeed = sp.targetRun;
             }
             // Model data always follows the models.
             role.type = sp.type;
             role.displayName = sp.name;
             role.prefab = AntPrefab(i);
+            role.limbsPrefab = LimbsModel(i);
             role.modelSize = sp.size;
             role.bodyCenterHeight = sp.center;
             role.hitRadius = sp.hitRadius;
@@ -156,16 +172,32 @@ public static class AntAssetBuilder
         return roles;
     }
 
+    static GameObject LimbsModel(int role) => AssetDatabase.LoadAssetAtPath<GameObject>($"{ModelFolder}{RoleModels[role]}_Limbs.fbx");
+
+    // The 18 loot models L01..L18 (the last three are the fun items), in name order.
+    public static GameObject[] LootPrefabs()
+    {
+        var list = new System.Collections.Generic.List<GameObject>();
+        foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { "Assets/Models/Loot" }))
+            list.Add(AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(guid)));
+        list.Sort((a, b) => string.CompareOrdinal(a.name, b.name));
+        return list.ToArray();
+    }
+
     public static GameObject AntPrefab(int role) => AssetDatabase.LoadAssetAtPath<GameObject>($"{Folder}/Ant_{RoleNames[role]}.prefab");
     public static GameObject AnthillPrefab(int level) => AssetDatabase.LoadAssetAtPath<GameObject>($"{Folder}/Anthill_L{level}.prefab");
 
-    static AnimationClip Clip(string model, string name)
+    static AnimationClip Clip(string model, string name, bool required = true)
     {
         foreach (var o in AssetDatabase.LoadAllAssetsAtPath(ModelFolder + model + ".fbx"))
             if (o is AnimationClip c && c.name == name) return c;
-        Debug.LogError($"{model}: clip {name} not found");
+        if (required) Debug.LogError($"{model}: clip {name} not found");
         return null;
     }
+
+    // Every default clip comes from the worker, the hopper leaps from the hopper; the other
+    // roles override what their own model has (the soldier never carries, the worker never leaps).
+    static AnimationClip DefaultClip(string name) => Clip(name.StartsWith("Jump_") || name == "Leap_Attack" ? "A05_Hopper" : "A01_Worker", name);
 
     static AnimatorController BuildController()
     {
@@ -177,44 +209,65 @@ public static class AntAssetBuilder
         ctrl.AddParameter(new AnimatorControllerParameter { name = "TurnSpeed", type = AnimatorControllerParameterType.Float, defaultFloat = 1f });
 
         var sm = ctrl.layers[0].stateMachine;
-        const string model = "A01_Worker";
+        float row = 0f;
 
-        var tree = new BlendTree
+        AnimatorState Locomotion(string stateName, params string[] clips)
         {
-            name = "Locomotion",
-            blendType = BlendTreeType.Simple1D,
-            blendParameter = "Gait",
-            useAutomaticThresholds = false,
-            hideFlags = HideFlags.HideInHierarchy,
-        };
-        AssetDatabase.AddObjectToAsset(tree, ctrl);
-        tree.AddChild(Clip(model, "Idle"), 0f);
-        tree.AddChild(Clip(model, "Walk"), 1f);
-        tree.AddChild(Clip(model, "Run"), 2f);
+            var tree = new BlendTree
+            {
+                name = stateName,
+                blendType = BlendTreeType.Simple1D,
+                blendParameter = "Gait",
+                useAutomaticThresholds = false,
+                hideFlags = HideFlags.HideInHierarchy,
+            };
+            AssetDatabase.AddObjectToAsset(tree, ctrl);
+            for (int i = 0; i < clips.Length; i++) tree.AddChild(DefaultClip(clips[i]), i);
+            var st = sm.AddState(stateName, new Vector3(300f, row));
+            row += 60f;
+            st.motion = tree;
+            st.speedParameterActive = true;
+            st.speedParameter = "MoveSpeed";
+            return st;
+        }
 
-        var loco = sm.AddState("Locomotion", new Vector3(300f, 0f));
-        loco.motion = tree;
-        loco.speedParameterActive = true;
-        loco.speedParameter = "MoveSpeed";
+        AnimatorState Single(string name, AnimatorState exitTo, float exitTime = 0.95f)
+        {
+            var st = sm.AddState(name, new Vector3(550f, row));
+            row += 60f;
+            st.motion = DefaultClip(name);
+            if (exitTo != null)
+            {
+                var back = st.AddTransition(exitTo);
+                back.hasExitTime = true;
+                back.exitTime = exitTime;
+                back.duration = 0.1f;
+            }
+            return st;
+        }
+
+        var loco = Locomotion("Locomotion", "Idle", "Walk", "Run");
         sm.defaultState = loco;
+        var hurt = Locomotion("Locomotion_Hurt", "Idle_Hurt", "Crawl_Hurt");
+        var dying = Locomotion("Locomotion_Dying", "Idle_Dying", "Crawl_Dying");
+        var carry = Locomotion("Carry", "Carry_Idle", "Carry_Walk", "Carry_Run");
 
         foreach (var name in new[] { "Turn_L", "Turn_R" })
         {
-            var s = sm.AddState(name, new Vector3(name == "Turn_L" ? 50f : 550f, 120f));
-            s.motion = Clip(model, name);
-            s.speedParameterActive = true;
-            s.speedParameter = "TurnSpeed";
+            var s2 = Single(name, null);
+            s2.speedParameterActive = true;
+            s2.speedParameter = "TurnSpeed";
         }
-
-        var attack = sm.AddState("Attack", new Vector3(300f, 200f));
-        attack.motion = Clip(model, "Attack");
-        var back = attack.AddTransition(loco);
-        back.hasExitTime = true;
-        back.exitTime = 0.95f;
-        back.duration = 0.1f;
-
-        var death = sm.AddState("Death", new Vector3(300f, 320f));
-        death.motion = Clip(model, "Death");
+        Single("Attack", loco);
+        Single("Attack_Hurt", hurt);
+        Single("Attack_Dying", dying);
+        Single("Grab", carry);
+        Single("Drop", loco);
+        Single("Death", null);
+        Single("Jump_Windup", null);
+        Single("Jump_Air", null);
+        Single("Jump_Land", loco);
+        Single("Leap_Attack", loco);
         EditorUtility.SetDirty(ctrl);
         return ctrl;
     }
@@ -232,7 +285,7 @@ public static class AntAssetBuilder
         var pairs = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<AnimationClip, AnimationClip>>();
         ovr.GetOverrides(pairs);
         for (int i = 0; i < pairs.Count; i++)
-            pairs[i] = new System.Collections.Generic.KeyValuePair<AnimationClip, AnimationClip>(pairs[i].Key, Clip(model, pairs[i].Key.name));
+            pairs[i] = new System.Collections.Generic.KeyValuePair<AnimationClip, AnimationClip>(pairs[i].Key, Clip(model, pairs[i].Key.name, false));
         ovr.ApplyOverrides(pairs);
         EditorUtility.SetDirty(ovr);
         return ovr;
@@ -248,6 +301,9 @@ public static class AntAssetBuilder
         animator.runtimeAnimatorController = controller;
         animator.applyRootMotion = false;
         animator.cullingMode = AnimatorCullingMode.CullCompletely;
+        var rig = go.GetComponent<AntLimbRig>();
+        if (rig == null) rig = go.AddComponent<AntLimbRig>();
+        rig.limbsPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{ModelFolder}{model}_Limbs.fbx");
         foreach (var r in go.GetComponentsInChildren<SkinnedMeshRenderer>())
         {
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;

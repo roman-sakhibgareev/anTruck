@@ -9,6 +9,9 @@ public class AnthillView : MonoBehaviour
     GameObject model;
     Transform intact, damaged, ruins, collider, colliderRuins;
     readonly List<Transform> entrances = new List<Transform>();
+    // Marker chain of every entrance (Hole = rim, HoleIn = hidden point inside, Ground = foot).
+    readonly Dictionary<int, Transform> holes = new Dictionary<int, Transform>(), holesIn = new Dictionary<int, Transform>(), grounds = new Dictionary<int, Transform>();
+    readonly List<int> entranceIds = new List<int>();
     float[] entranceReady = new float[0];
     int nextEntrance;
     float diameter, height;
@@ -63,15 +66,23 @@ public class AnthillView : MonoBehaviour
         model.transform.localScale = Vector3.one * level.Scale;
         intact = damaged = ruins = collider = colliderRuins = null;
         entrances.Clear();
+        entranceIds.Clear();
+        holes.Clear();
+        holesIn.Clear();
+        grounds.Clear();
         foreach (Transform c in model.transform)
         {
             string n = c.name;
+            int id = MarkerIndex(n);
+            if (n.Contains("_HoleIn_")) { holesIn[id] = c; continue; }
+            if (n.Contains("_Hole_")) { holes[id] = c; continue; }
+            if (n.Contains("_Ground_")) { grounds[id] = c; continue; }
             if (n.EndsWith("_Intact")) intact = c;
             else if (n.EndsWith("_Damaged")) damaged = c;
             else if (n.EndsWith("_Collider_Ruins")) colliderRuins = c;
             else if (n.EndsWith("_Collider")) collider = c;
             else if (n.EndsWith("_Ruins")) ruins = c;
-            else if (n.Contains("_Spawn_")) entrances.Add(c);
+            else if (n.Contains("_Spawn_")) { entrances.Add(c); entranceIds.Add(id); }
         }
         entranceReady = new float[entrances.Count];
         ApplyState();
@@ -111,8 +122,30 @@ public class AnthillView : MonoBehaviour
     }
 
     // Round robin over the entrances, each at most once per 'interval' (game time).
-    public bool TakeEntrance(float interval, out Vector3 position, out Vector3 heading)
+    static int MarkerIndex(string name)
     {
+        int k = name.LastIndexOf('_');
+        return k >= 0 && int.TryParse(name.Substring(k + 1), out int v) ? v : 0;
+    }
+
+    // The way out of entrance i: from the hidden point inside the tunnel through the rim and
+    // the spawn point on the slope down to the foot of the hill.
+    Vector3[] EntrancePath(int i)
+    {
+        int id = entranceIds[i];
+        var list = new List<Vector3>(4);
+        if (holesIn.TryGetValue(id, out var a)) list.Add(a.position);
+        if (holes.TryGetValue(id, out var b)) list.Add(b.position);
+        list.Add(entrances[i].position);
+        if (grounds.TryGetValue(id, out var c)) list.Add(c.position);
+        return list.ToArray();
+    }
+
+    public bool TakeEntrance(float interval, out Vector3 position, out Vector3 heading) => TakeEntrance(interval, out position, out heading, out _);
+
+    public bool TakeEntrance(float interval, out Vector3 position, out Vector3 heading, out Vector3[] path)
+    {
+        path = null;
         position = transform.position;
         heading = transform.forward;
         if (entrances.Count == 0 || rise < 1f) return false;
@@ -125,6 +158,7 @@ public class AnthillView : MonoBehaviour
             nextEntrance = i + 1;
             position = entrances[i].position;
             heading = Vector3.ProjectOnPlane(entrances[i].forward, Vector3.up).normalized;
+            path = EntrancePath(i);
             return true;
         }
         return false;

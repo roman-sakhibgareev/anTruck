@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 // Testing switches. Toggle them in the inspector or with the buttons in the F1 overlay.
@@ -247,6 +248,36 @@ public class DebugOptions : MonoBehaviour
             float a = i * Mathf.PI * 2f / Mathf.Max(1, count);
             ants.DebugSpawn(role, truckBody.position + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * distance);
         }
+    }
+
+    // Loose ants that attack trucks on sight (feral): for looking at fighting, limbs, leaps.
+    public void SpawnFeralAnts(AntRoleType role, int count, float distance = 30f)
+    {
+        var ants = AntManager.Instance;
+        if (ants == null || truckBody == null) return;
+        for (int i = 0; i < count; i++)
+        {
+            float a = i * Mathf.PI * 2f / Mathf.Max(1, count);
+            var ant = ants.DebugSpawn(role, truckBody.position + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * distance);
+            ants.MakeFeral(ant);
+        }
+    }
+
+    // Cuts 'legs' legs off every ant within 'radius' of the truck (hurt / dying animation sets).
+    public void MaimNearbyAnts(int legs, float radius = 60f)
+    {
+        var ants = AntManager.Instance;
+        if (ants == null || truckBody == null) return;
+        foreach (var a in new List<AntManager.Ant>(ants.Alive))
+            if (Vector3.Distance(a.position, truckBody.position) < radius) ants.MaimLegs(a, legs);
+    }
+
+    // Every anthill sends a forager column now (to see loot being carried).
+    public void ForceForagers()
+    {
+        var anthills = AnthillSystem.Instance;
+        if (anthills == null) return;
+        foreach (var h in anthills.Anthills) h.forageTimer = 0f;
     }
 
     // Raid of 'soldiers' + 'workers' 'distance' m in front of the truck.

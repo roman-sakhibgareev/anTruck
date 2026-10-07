@@ -83,6 +83,11 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Королева родилась (ближайший)", options.ForceQueenBirth);
         AddButton(() => "Уровень +1 (ближайший)", options.LevelUpNearestAnthill);
         AddButton(() => "Муравейник до 20% HP (ближайший)", options.HurtNearestAnthill);
+        AddButton(() => "+ 5 прыгунов (атакуют)", () => options.SpawnFeralAnts(AntRoleType.Hopper, 5, 40f));
+        AddButton(() => "+ 6 солдат (атакуют)", () => options.SpawnFeralAnts(AntRoleType.Soldier, 6, 30f));
+        AddButton(() => "Муравьям рядом: −2 лапы", () => options.MaimNearbyAnts(2));
+        AddButton(() => "Муравьям рядом: −4 лапы (при смерти)", () => options.MaimNearbyAnts(4));
+        AddButton(() => "Колонны за припасами сейчас", options.ForceForagers);
         AddButton(() => "+ Рейд впереди (10+4)", () => options.SpawnRaidAhead());
         AddButton(() => "+ Экспедиция впереди", () => options.SpawnExpeditionAhead());
         AddButton(() => "Штурм сейчас", options.SiegeNow);

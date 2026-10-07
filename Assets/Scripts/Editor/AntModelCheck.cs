@@ -12,8 +12,8 @@ using UnityEngine;
 public static class AntModelCheck
 {
     const string Folder = "Assets/Models/Ants/";
-    static readonly string[] Ants = { "A01_Worker", "A02_Soldier", "A03_Queen" };
-    static readonly string[] Anthills = { "H01_Anthill_L1", "H02_Anthill_L2", "H03_Anthill_L3" };
+    static readonly string[] Ants = { "A01_Worker", "A02_Soldier", "A03_Queen", "A05_Hopper" };
+    static readonly string[] Anthills = { "H01_Anthill_L1", "H02_Anthill_L2", "H03_Anthill_L3", "H04_Anthill_L4" };
     static readonly string[] Clips = { "Idle", "Walk", "Run", "Turn_L", "Turn_R", "Attack", "Death" };
     static readonly string[] Feet = { "Leg_L1_Tarsus", "Leg_L2_Tarsus", "Leg_L3_Tarsus", "Leg_R1_Tarsus", "Leg_R2_Tarsus", "Leg_R3_Tarsus" };
 
