@@ -96,6 +96,16 @@ public class AnthillSettings : ScriptableObject
     };
     [Tooltip("Anthill below this share of its health: the hill shows its Damaged model.")]
     public float damagedThreshold = 0.5f;
+    [Header("Queen (lives inside the hill)")]
+    [Tooltip("Under attack with less than this share of the hill's health left: the queen comes out and fights.")]
+    [Range(0f, 1f)] public float queenEmergeThreshold = 0.25f;
+    [Tooltip("The queen out of the hill lays one ant this often, s.")]
+    public float queenSpawnInterval = 1f;
+    [Tooltip("She stops laying at this multiple of the level's worker + soldier caps.")]
+    public float queenSpawnCapMultiplier = 1.5f;
+    [Tooltip("The hill left in peace this long: she walks back in, s.")]
+    public float queenReturnDelay = 8f;
+
     [Tooltip("Seconds the ruins of a destroyed anthill stay on the map.")]
     public float ruinsLifetime = 90f;
     public int maxAnthills = 60;

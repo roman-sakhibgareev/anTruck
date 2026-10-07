@@ -82,6 +82,7 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Припасы +100 всем муравейникам", () => options.AddSupplies(100f));
         AddButton(() => "Королева родилась (ближайший)", options.ForceQueenBirth);
         AddButton(() => "Уровень +1 (ближайший)", options.LevelUpNearestAnthill);
+        AddButton(() => "Муравейник до 20% HP (ближайший)", options.HurtNearestAnthill);
         AddButton(() => "+ Рейд впереди (10+4)", () => options.SpawnRaidAhead());
         AddButton(() => "+ Экспедиция впереди", () => options.SpawnExpeditionAhead());
         AddButton(() => "Штурм сейчас", options.SiegeNow);
@@ -240,7 +241,7 @@ public class DebugOverlay : MonoBehaviour
             if (nearest != null)
             {
                 var lv = settings.GetLevel(nearest.level);
-                sb.Append($"\nБлижайший муравейник: {best:0} м, ур.{nearest.level} ({nearest.state}), HP {nearest.health:0}/{nearest.maxHealth:0}, королева {(nearest.hasQueen ? $"{nearest.queenHealth:0}/{nearest.queenMaxHealth:0}" : "мертва")}\n");
+                sb.Append($"\nБлижайший муравейник: {best:0} м, ур.{nearest.level} ({nearest.state}), HP {nearest.health:0}/{nearest.maxHealth:0}, королева {(nearest.hasQueen ? $"{nearest.queenHealth:0}/{nearest.queenMaxHealth:0} {(nearest.queenReturning ? "(идёт домой)" : nearest.queenOut ? "(снаружи)" : "(внутри)")}" : "мертва")}\n");
                 sb.Append($"  рабочих {nearest.TotalWorkers}/{lv.workerCap} (дома {nearest.Workers}), солдат {nearest.TotalSoldiers}/{lv.soldierCap} (дома {nearest.Soldiers}, охрана {nearest.guardSoldiers}), на сцене {nearest.Materialized}, агр: {(nearest.aggro ? "да" : "нет")}\n");
                 sb.Append(nearest.level < settings.MaxLevel
                     ? $"  уровень: {nearest.levelProgress:0}/{lv.levelUpSupplies:0} припасов\n"

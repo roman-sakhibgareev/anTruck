@@ -30,9 +30,9 @@ MonoBehaviour:
   runSpeed: 3.2
   turnSpeed: 0
   health: 200
-  damageToUnits: 2
+  damageToUnits: 14
   damageToStructures: 0
-  biteInterval: 2
+  biteInterval: 1.5
   attackReach: 1
   xp: 60
   biomass: 40

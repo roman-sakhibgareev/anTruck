@@ -254,6 +254,7 @@ public class AnthillSystem : MonoBehaviour
                 }
                 continue;
             }
+            UpdateQueen(h, t);
             Produce(h, t);
             if (!TryExpedition(h, t))
             {
@@ -411,6 +412,8 @@ public class AnthillSystem : MonoBehaviour
             e.queenAnt = null;
             ants.AssignGroup(queen, h, Vector3.zero);
             h.queenAnt = queen;
+            // The new hill is finished: she goes inside.
+            h.queenReturning = true;
         }
         e.hasQueen = false;
         RemoveGroup(e);
@@ -1101,7 +1104,53 @@ public class AnthillSystem : MonoBehaviour
             h.targetTruckId = source.Id;
         }
         if (h.health <= 0f) DestroyAnthill(h, sourceId);
-        else UpdateAnthillState(h);
+        else
+        {
+            UpdateAnthillState(h);
+            if (h.hasQueen && !h.queenOut && h.health < h.maxHealth * settings.queenEmergeThreshold)
+            {
+                h.queenOut = true;
+                h.queenReturning = false;
+                h.queenCalmTimer = 0f;
+                h.queenSpawnTimer = 0f;
+            }
+        }
+    }
+
+    // The queen is inside until the hill is badly hurt. Out, she lays an ant every
+    // queenSpawnInterval while the hill is under fire (up to a cap) and walks back in when it is
+    // left in peace for queenReturnDelay.
+    void UpdateQueen(Anthill h, float t)
+    {
+        if (!h.hasQueen) return;
+        if (!h.queenOut)
+        {
+            if (h.queenReturning && h.queenAnt == null) h.queenReturning = false;
+            return;
+        }
+        if (!h.aggro)
+        {
+            h.queenSpawnTimer = 0f;
+            h.queenCalmTimer += t;
+            if (h.queenCalmTimer >= settings.queenReturnDelay)
+            {
+                h.queenOut = false;
+                h.queenReturning = h.queenAnt != null;
+                h.queenCalmTimer = 0f;
+            }
+            return;
+        }
+        h.queenCalmTimer = 0f;
+        var level = settings.GetLevel(h.level);
+        int cap = Mathf.RoundToInt((level.workerCap + level.soldierCap) * settings.queenSpawnCapMultiplier);
+        h.queenSpawnTimer += t;
+        while (h.queenSpawnTimer >= settings.queenSpawnInterval)
+        {
+            h.queenSpawnTimer -= settings.queenSpawnInterval;
+            if (h.TotalWorkers + h.TotalSoldiers >= cap) continue;
+            // Mostly soldiers (they go first), every third one a worker.
+            h.counts[(int)(h.queenSpawned++ % 3 == 2 ? AntRoleType.Worker : AntRoleType.Soldier)]++;
+        }
     }
 
     // Hill at 0 health: ruins, the queen dies with it, the rest attack as an enraged raid.
@@ -1112,13 +1161,19 @@ public class AnthillSystem : MonoBehaviour
         h.ruinsTimer = settings.ruinsLifetime;
         h.queenReady = false;
         h.queenProgress = h.levelProgress = 0f;
-        if (h.queenAnt != null)
+        h.queenReturning = false;
+        // A queen who is out fighting stays on the field (enraged ruins); one inside dies with the hill.
+        if (!(h.queenOut && h.queenAnt != null))
         {
-            ants.Despawn(h.queenAnt);
-            h.queenAnt = null;
+            if (h.queenAnt != null)
+            {
+                ants.Despawn(h.queenAnt);
+                h.queenAnt = null;
+            }
+            h.queenOut = false;
+            h.hasQueen = false;
+            h.queenHealth = 0f;
         }
-        h.hasQueen = false;
-        h.queenHealth = 0f;
         UpdateAnthillState(h);
         AnthillsDestroyed++;
         StructureViews.Burst(h.position, h.radius, h.view.RuinsMaterial(), 25);
@@ -1158,6 +1213,7 @@ public class AnthillSystem : MonoBehaviour
         {
             h.queenReady = false;
             h.queenProgress = 0f;
+            h.queenOut = h.queenReturning = false;
         }
         else if (g is Expedition e)
         {
@@ -1471,7 +1527,7 @@ public class AnthillSystem : MonoBehaviour
         for (int i = 0; i < candidates.Count; i++)
         {
             AntGroup g = candidates[i];
-            if (g.hasQueen && budget > 0)
+            if (g.hasQueen && g.QueenShown && budget > 0)
             {
                 wantQueen.Add(g);
                 budget--;
@@ -1551,6 +1607,15 @@ public class AnthillSystem : MonoBehaviour
 
     void SpawnQueen(AntGroup g)
     {
+        // An anthill queen walks out of an entrance; the others are seated / walk with their group.
+        if (g.SpawnSpot(AntRoleType.Queen, out Vector3 spot, out Vector3 exit))
+        {
+            var emerged = ants.SpawnForGroup(spot, g, Vector3.zero, AntRoleType.Queen);
+            ants.Emerge(emerged, spot, exit);
+            g.queenAnt = emerged;
+            SyncQueenAnt(g);
+            return;
+        }
         if (!g.QueenPose(out Vector3 pos, out Vector3 heading)) pos = g.position;
         var queen = ants.SpawnForGroup(pos, g, Vector3.zero, AntRoleType.Queen);
         queen.heading = heading;

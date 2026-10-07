@@ -35,6 +35,11 @@ public abstract class AntGroup
     public float queenMaxHealth;
     public AntManager.Ant queenAnt;    // materialized queen, or null
 
+    // Fight bookkeeping of the materialized ants (Time.time): when the group's attack began and
+    // when a soldier (or the queen) last reached the truck. Workers wait for the soldiers.
+    public float aggroSince = -1f;
+    public float soldierContact = -100f;
+
     // Scratch values of the materializer, refreshed every frame.
     public float playerDistance;
     public int desired;
@@ -50,6 +55,8 @@ public abstract class AntGroup
     public virtual bool Enraged => false;
     // Radius of the hill (anthill or construction site) the group's ants stay off; 0 = none.
     public virtual float HillRadius => 0f;
+    // The queen is seen on the map (else she stays hidden: numbers only).
+    public virtual bool QueenShown => true;
 
     public int MaterializedOf(AntRoleType role)
     {
@@ -100,9 +107,18 @@ public class Anthill : AntGroup, IDamageable
     public float ruinsTimer;
     public float queenYaw;             // where she looks
     public float expeditionTimer;      // retry timer while a young queen waits for a site
+    // The queen lives inside the hill. Below queenEmergeThreshold of its health, while it is
+    // under attack, she comes out to fight and lays an ant a second; once things calm down
+    // she walks back in (queenReturning) and is hidden again.
+    public bool queenOut;
+    public bool queenReturning;
+    public float queenSpawnTimer;
+    public float queenCalmTimer;
+    public int queenSpawned;
     public AnthillView view;
 
     public override GroupKind Kind => GroupKind.Anthill;
+    public override bool QueenShown => queenOut || queenReturning;
     public bool IsRuins => state == AnthillState.Ruins;
     public int Raiders => Population - guardSoldiers;
     public int TotalWorkers => Workers + outWorkers;
@@ -123,17 +139,11 @@ public class Anthill : AntGroup, IDamageable
         guardSoldiers = Mathf.Min(guardSoldiers, Soldiers);
     }
 
-    public override bool QueenPose(out Vector3 pos, out Vector3 heading)
-    {
-        heading = Quaternion.Euler(0f, queenYaw, 0f) * Vector3.forward;
-        if (view != null) return view.QueenPose(queenYaw, system.QueenWidth, out pos, out heading);
-        pos = position;
-        return true;
-    }
-
     public override bool SpawnSpot(AntRoleType role, out Vector3 pos, out Vector3 heading)
     {
-        if (view != null && role != AntRoleType.Queen && view.TakeEntrance(system.settings.entranceSpawnInterval, out pos, out heading)) return true;
+        // The queen comes out of an entrance too (right away: she is only shown when she leaves).
+        float interval = role == AntRoleType.Queen ? 0f : system.settings.entranceSpawnInterval;
+        if (view != null && view.TakeEntrance(interval, out pos, out heading)) return true;
         pos = default;
         heading = Vector3.forward;
         return false;

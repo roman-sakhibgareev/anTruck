@@ -111,6 +111,10 @@ public class AntManager : MonoBehaviour
     [Header("Roles")]
     [Tooltip("Workers of an attacking group only bite a truck this close to them; the rest keep working.")]
     public float workerDefendRadius = 15f;
+    [Tooltip("Workers of an attacking group join the fight once a soldier has reached the truck, or after this many seconds anyway.")]
+    public float workerJoinDelay = 8f;
+    [Tooltip("A soldier this close (in attack ranges) to the truck counts as engaged: the workers follow.")]
+    public float soldierEngageRanges = 4f;
     [Tooltip("Storming soldiers leave the assault only for a truck this close to them.")]
     public float siegeTruckRadius = 20f;
 
@@ -282,6 +286,8 @@ public class AntManager : MonoBehaviour
         return d;
     }
 
+    static float Sq(float v) => v * v;
+
     static float FlatDistanceSq(Vector3 a, Vector3 b)
     {
         float dx = a.x - b.x, dz = a.z - b.z;
@@ -325,6 +331,14 @@ public class AntManager : MonoBehaviour
         if (a.emergeTimer > 0f)
         {
             UpdateEmerging(a, dt);
+            return;
+        }
+        // The anthill queen reached her hill: inside again (health is kept in the group).
+        if (a.Role == AntRoleType.Queen && a.group is Anthill home && home.queenReturning
+            && FlatDistanceSq(a.position, home.position) < Sq(home.radius + a.Radius * 1.5f + 2.5f))
+        {
+            home.queenReturning = false;
+            Kill(a, false, 0);
             return;
         }
 
@@ -499,6 +513,9 @@ public class AntManager : MonoBehaviour
             g.aggro = true;
             g.targetTruckId = nearest.Id;
         }
+        if (!g.aggro) g.aggroSince = -1f;
+        else if (g.aggroSince < 0f) g.aggroSince = Time.time;
+        if (a.Role == AntRoleType.Queen && g is Anthill hill) return QueenIntent(a, hill, dt, nearest);
         // Storming: the assault comes first. Workers keep gnawing walls / the HQ; a soldier only
         // turns on a truck that comes close to it (then back to towers / HQ).
         if (g is Raid raid && raid.Storming && defense != null && !defense.HeadquartersLost)
@@ -512,10 +529,11 @@ public class AntManager : MonoBehaviour
         {
             TruckEntity target = TruckEntity.Find(g.targetTruckId);
             if (target == null || target.IgnoredByAnts) target = nearest;
-            // Soldiers fight; workers only defend themselves against a truck right next to
-            // them — unless the group has lost its queen, then everybody attacks. A truck
-            // behind intact walls can't be reached.
-            if (target != null && (a.Role == AntRoleType.Soldier || g.Enraged
+            // Soldiers go first; workers follow once a soldier has reached the truck (or when
+            // there are no soldiers, or the fight has dragged on), and bite a truck right next
+            // to them at once. Ruins / leftovers: everybody attacks. A truck behind intact
+            // walls can't be reached.
+            if (target != null && (a.Role == AntRoleType.Soldier || g.Enraged || WorkersJoin(g)
                 || FlatDistanceSq(a.position, target.transform.position) < workerDefendRadius * workerDefendRadius)
                 && TryChase(a, target, out Intent chase))
                 return chase;
@@ -545,6 +563,30 @@ public class AntManager : MonoBehaviour
             return new Intent { move = toAnchor.normalized * role.RunSpeed };
         }
         return new Intent { move = Wander(a, dt, g.position, guard) };
+    }
+
+    // The workers of an attacking group let the soldiers go first.
+    bool WorkersJoin(AntGroup g)
+    {
+        return g.Soldiers == 0 || Time.time - g.soldierContact < 2f || Time.time - g.aggroSince > workerJoinDelay;
+    }
+
+    // The queen of an anthill: hidden unless she is out; out, she goes for the truck (the hill's
+    // target, else the nearest one) and bites it; after the fight she walks home.
+    Intent QueenIntent(Ant a, Anthill hill, float dt, TruckEntity nearest)
+    {
+        if (hill.queenReturning)
+        {
+            Vector3 home = Flat(hill.position - a.position);
+            return home.sqrMagnitude < 0.01f ? default : new Intent { move = home.normalized * a.role.WalkSpeed };
+        }
+        if (hill.aggro)
+        {
+            TruckEntity target = TruckEntity.Find(hill.targetTruckId);
+            if (target == null || target.IgnoredByAnts) target = nearest;
+            if (target != null && TryChase(a, target, out Intent chase)) return chase;
+        }
+        return new Intent { move = Wander(a, dt, hill.position, hill.radius + settings.guardRadius * 0.5f) };
     }
 
     static Vector3 ColumnSlot(Ant a, Forager f)
@@ -657,6 +699,8 @@ public class AntManager : MonoBehaviour
         float reach = a.role.AttackRange;
         if (dist > reach * 0.9f)
             intent.move = to / Mathf.Max(dist, 0.01f) * (dist > reach * 2f ? a.role.RunSpeed : a.role.WalkSpeed);
+        // The workers of the group follow a soldier (or the queen) that has reached the truck.
+        if (a.group != null && a.Role != AntRoleType.Worker && dist < reach * soldierEngageRanges) a.group.soldierContact = Time.time;
         return intent;
     }
 

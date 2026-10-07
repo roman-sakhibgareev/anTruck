@@ -304,6 +304,15 @@ public class DebugOptions : MonoBehaviour
         if (AnthillSystem.Instance != null) AnthillSystem.Instance.DebugForceQueenBirth(NearestAnthill());
     }
 
+    // The nearest anthill drops to 20% of its health (the truck is the attacker): the queen comes out.
+    public void HurtNearestAnthill()
+    {
+        var h = NearestAnthill();
+        if (h == null || AnthillSystem.Instance == null) return;
+        var truck = TruckEntity.Nearest(h.position, t => !t.IgnoredByAnts, out _);
+        AnthillSystem.Instance.DamageAnthill(h, Mathf.Max(0f, h.health - h.maxHealth * 0.2f), truck != null ? truck.Id : 0);
+    }
+
     public void LevelUpNearestAnthill()
     {
         if (AnthillSystem.Instance != null) AnthillSystem.Instance.DebugLevelUp(NearestAnthill());

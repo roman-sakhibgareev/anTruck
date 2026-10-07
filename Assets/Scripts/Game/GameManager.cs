@@ -494,7 +494,7 @@ public class GameManager : MonoBehaviour
 
     void OnQueenKilled(AntGroup group, int killerId)
     {
-        if (group is Anthill) ui.ShowToast("Королева убита — муравейник больше не растёт");
+        if (group is Anthill h) ui.ShowToast(h.IsRuins ? "Королева убита" : "Королева убита — муравейник больше не растёт");
     }
 
     void OnEvolved(int tier)
