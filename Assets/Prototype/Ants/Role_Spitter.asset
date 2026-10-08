@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 646e785f61b49534695e2bf07177061d, type: 3}
+  m_Name: Role_Spitter
+  m_EditorClassIdentifier: Assembly-CSharp::AntRole
+  type: 10
+  displayName: "\u041F\u043B\u0435\u0432\u0430\u043B\u044C\u0449\u0438\u043A"
+  prefab: {fileID: 3861172235946401501, guid: 7aedb1b9eeea46340ad3ec9e948ad626, type: 3}
+  limbsPrefab: {fileID: 919132149155446097, guid: 4b03a99e5f7862a4c9222dc0976c4915, type: 3}
+  rigPrefab: {fileID: 5755919065992996912, guid: 1471b4452c3f4e54c857841f3cfdb88a, type: 3}
+  scale: 1
+  modelSize: {x: 3.1, y: 1.4, z: 3.4}
+  bodyCenterHeight: 0.65
+  hitRadius: 0.38
+  hitHalfLength: 1.05
+  collisionRadius: 1.05
+  cubeColor: {r: 0.7, g: 1, b: 0.2, a: 1}
+  nativeWalkSpeed: 1.6
+  nativeRunSpeed: 3.5
+  nativeSprintSpeed: 9.45
+  nativeTurnSpeed: 61
+  deathRestHeight: 0.12
+  nativeCrippleSpeed: 0.9
+  alertLength: 1
+  walkSpeed: 3
+  runSpeed: 6
+  turnSpeed: 0
+  health: 40
+  damageToUnits: 4
+  damageToStructures: 2
+  biteInterval: 1.2
+  attackReach: 0.5
+  jumpMinRange: 8
+  jumpMaxRange: 24
+  jumpCooldown: 4
+  jumpDamage: 18
+  jumpSpeed: 16
+  modelV2: 1
+  giantModel: 0
+  xp: 3
+  biomass: 2

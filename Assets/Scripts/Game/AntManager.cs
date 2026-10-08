@@ -95,6 +95,7 @@ public class AntManager : MonoBehaviour
         // Burrower: 0 on the surface, 1 sinking, 2 tunnelling (hidden), 3 the ground heaves (hidden), 4 rising
         public int burrow;
         public float burrowTimer, burrowCooldown, puffTimer;
+        public float spitCooldown, spitWindup;   // Spitter
         public Vector3 burrowOffset;             // where it comes up, relative to the truck
         public int stolen;                       // Thief: biomass taken from a truck, being carried off
         public GameObject thiefLoot;             // …shown in the jaws
@@ -286,6 +287,8 @@ public class AntManager : MonoBehaviour
         leafBlock.SetColor(BaseColorId, new Color(0.6f, 0.95f, 0.45f));
         burrowerBlock = new MaterialPropertyBlock();
         burrowerBlock.SetColor(BaseColorId, new Color(0.8f, 0.6f, 0.4f));
+        spitterBlock = new MaterialPropertyBlock();
+        spitterBlock.SetColor(BaseColorId, new Color(0.75f, 1f, 0.3f));
         tierBlocks = new MaterialPropertyBlock[Evolution.MaxTier + 1];
         for (int i = 1; i <= Evolution.MaxTier; i++)
         {
@@ -487,7 +490,7 @@ public class AntManager : MonoBehaviour
             intent = new Intent { move = Wander(a, dt, a.position, 15f) };
         }
 
-        if ((a.affixes != EliteAffix.None || a.role.type == AntRoleType.Exploder || a.stolen > 0) && EliteBehaviour(a, ref intent, target, targetDistSq, dt)) return;
+        if ((a.affixes != EliteAffix.None || a.role.type == AntRoleType.Exploder || a.role.type == AntRoleType.Spitter || a.stolen > 0) && EliteBehaviour(a, ref intent, target, targetDistSq, dt)) return;
         if (a.role.type == AntRoleType.Hopper && intent.attack != null && TryStartJump(a, intent.attack))
         {
             PlaceVisual(a, dt);
@@ -1358,7 +1361,7 @@ public class AntManager : MonoBehaviour
     }
 
     readonly List<Ant> commanders = new List<Ant>();
-    MaterialPropertyBlock exploderBlock, leafBlock, burrowerBlock;
+    MaterialPropertyBlock exploderBlock, leafBlock, burrowerBlock, spitterBlock;
 
     // Faster and harder-hitting inside a Commander's aura (not for the commander itself).
     float CommanderBuff(Ant a)
@@ -1370,6 +1373,55 @@ public class AntManager : MonoBehaviour
             if (c != a && FlatDistanceSq(c.position, a.position) < r2) return 1f + settings.commanderBuff;
         }
         return 1f;
+    }
+
+    // ---------- Acid spitters ----------
+
+    // Keeps its distance from the truck it is after: closes in beyond spitRange, backs off within
+    // spitFlee, and in between stands and spits (wind-up with the Attack clip, then a glob
+    // lobbed at where the truck will be). Not hostile (no aggro) it behaves like any ant.
+    bool SpitterBehaviour(Ant a, ref Intent intent, TruckEntity target, float targetDistSq, float dt)
+    {
+        if (a.spitWindup > 0f)
+        {
+            a.spitWindup -= dt;
+            intent = new Intent();
+            if (target != null) TurnTowards(a, Flat(target.transform.position - a.position), a.role.TurnSpeed * dt);
+            if (a.spitWindup <= 0f && target != null) Spit(a, target);
+            return false;
+        }
+        a.spitCooldown -= dt;
+        if (target == null || a.condition == 2) return false;
+        bool aggro = a.group != null ? a.group.aggro && a.group.targetTruckId == target.Id : a.feral;
+        if (!aggro) return false;
+        Vector3 toTruck = Flat(target.transform.position - a.position);
+        float dist = Mathf.Sqrt(targetDistSq);
+        if (dist < settings.spitFlee)
+        {
+            intent = new Intent { move = -toTruck.normalized * a.role.RunSpeed };
+            return false;
+        }
+        if (dist > settings.spitRange)
+        {
+            intent = new Intent { move = toTruck.normalized * a.role.RunSpeed };
+            return false;
+        }
+        intent = new Intent();
+        TurnTowards(a, toTruck, a.role.TurnSpeed * dt);
+        if (a.spitCooldown <= 0f && a.actionTimer <= 0f)
+        {
+            a.spitCooldown = settings.spitInterval * Range(0.8f, 1.2f);
+            a.spitWindup = settings.spitWindup;
+            PlayAttack(a);
+        }
+        return false;
+    }
+
+    void Spit(Ant a, TruckEntity target)
+    {
+        Vector3 mouth = a.position + a.heading * (a.Radius * 1.2f) + Vector3.up * (a.role.Height * 0.7f);
+        AcidShots.Launch(mouth, target, settings.spitDamage * Evolution.DamageMult(a.tier) * EliteDamageMult(a), a.id);
+        Sfx.Play(Sfx.Id.Hit, a.position, 0.7f, 1.5f);
     }
 
     // ---------- Burrowers ----------
@@ -1568,6 +1620,7 @@ public class AntManager : MonoBehaviour
     bool EliteBehaviour(Ant a, ref Intent intent, TruckEntity target, float targetDistSq, float dt)
     {
         if (a.stolen > 0) return ThiefFlee(a, ref intent, dt);
+        if (a.role.type == AntRoleType.Spitter) return SpitterBehaviour(a, ref intent, target, targetDistSq, dt);
         if ((a.affixes & EliteAffix.Commander) != 0 && target != null && targetDistSq < Sq(settings.commanderFlee))
         {
             Vector3 away = Flat(a.position - target.transform.position);
@@ -2336,7 +2389,8 @@ public class AntManager : MonoBehaviour
         else if (role == AntRoleType.Soldier && variant != AntVariant.None)
         {
             var special = variant == AntVariant.Hopper ? AntRoleType.Hopper : variant == AntVariant.Exploder ? AntRoleType.Exploder
-                : variant == AntVariant.Leafcutter ? AntRoleType.Leafcutter : AntRoleType.Burrower;
+                : variant == AntVariant.Leafcutter ? AntRoleType.Leafcutter : variant == AntVariant.Burrower ? AntRoleType.Burrower
+                : AntRoleType.Spitter;
             if ((int)special < roles.Length && roles[(int)special] != null) role = special;
         }
         Ant a = Spawn(pos, roles[(int)role]);
@@ -2432,6 +2486,9 @@ public class AntManager : MonoBehaviour
         a.burrowTimer = a.puffTimer = 0f;
         a.burrowCooldown = Range(1f, 4f);
         if (role.type == AntRoleType.Burrower) a.eliteBlock = burrowerBlock;
+        a.spitCooldown = Range(0.5f, 2.5f);
+        a.spitWindup = 0f;
+        if (role.type == AntRoleType.Spitter) a.eliteBlock = spitterBlock;
         if (role.type == AntRoleType.Exploder) a.eliteBlock = exploderBlock;
         if (role.type == AntRoleType.Leafcutter)
         {

@@ -1575,7 +1575,9 @@ public partial class AnthillSystem : MonoBehaviour
         acc += settings.LeafcutterShare(g.tier);
         if (r < acc) return AntVariant.Leafcutter;
         acc += settings.BurrowerShare(g.tier);
-        return r < acc ? AntVariant.Burrower : AntVariant.None;
+        if (r < acc) return AntVariant.Burrower;
+        acc += settings.SpitterShare(g.tier);
+        return r < acc ? AntVariant.Spitter : AntVariant.None;
     }
 
     float HopperShare(int tier)

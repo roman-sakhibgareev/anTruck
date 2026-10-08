@@ -288,6 +288,21 @@ public class AnthillSettings : ScriptableObject
     [Tooltip("The heave itself: damage to a truck within this radius when it comes up.")]
     public float burrowPopDamage = 20f;
     public float burrowPopRadius = 5f;
+    [Tooltip("Acid spitter: share of soldiers by evolution tier 0..3.")]
+    public float[] spitterShare = { 0f, 0.03f, 0.05f, 0.07f };
+    [Tooltip("It spits at a truck up to spitRange m away, backs off when it comes within spitFlee m, and spits every spitInterval s (after a spitWindup s wind-up).")]
+    public float spitRange = 48f;
+    public float spitFlee = 15f;
+    public float spitInterval = 2.8f;
+    public float spitWindup = 0.4f;
+    [Tooltip("The glob: flight speed (m/s), direct damage within spitRadius of where it lands, and the puddle it leaves (radius, seconds; uses acidDps / acidSlow).")]
+    public float spitSpeed = 24f;
+    public float spitDamage = 14f;
+    public float spitRadius = 3f;
+    public float spitPuddle = 3.5f;
+    public float spitPuddleSeconds = 4f;
+    [Tooltip("Share of the acid pool damage (acidDps) the spitters' puddles deal; the slow is the same.")]
+    [Range(0f, 1f)] public float spitPuddleDamage = 0.5f;
     [Header("Elite hunters (lone elites roaming everywhere)")]
     [Tooltip("Hunters alive at once, by evolution tier 0..3.")]
     public int[] hunterMax = { 2, 3, 4, 6 };
@@ -357,6 +372,7 @@ public class AnthillSettings : ScriptableObject
     public int HunterMax(int tier) => At(hunterMax, tier, 2);
     public float LeafcutterShare(int tier) => leafcutterShare == null || leafcutterShare.Length == 0 ? 0f : leafcutterShare[Mathf.Clamp(tier, 0, leafcutterShare.Length - 1)];
     public float BurrowerShare(int tier) => burrowerShare == null || burrowerShare.Length == 0 ? 0f : burrowerShare[Mathf.Clamp(tier, 0, burrowerShare.Length - 1)];
+    public float SpitterShare(int tier) => spitterShare == null || spitterShare.Length == 0 ? 0f : spitterShare[Mathf.Clamp(tier, 0, spitterShare.Length - 1)];
     public float ExploderShare(int tier) => exploderShare == null || exploderShare.Length == 0 ? 0f : exploderShare[Mathf.Clamp(tier, 0, exploderShare.Length - 1)];
 
     public AnthillLevel GetLevel(int level) => levels[Mathf.Clamp(level, 1, levels.Length) - 1];

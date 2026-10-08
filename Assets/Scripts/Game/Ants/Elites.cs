@@ -176,7 +176,7 @@ public class AcidPools : MonoBehaviour
     class Pool
     {
         public Vector3 position;
-        public float radius, life, maxLife, tick;
+        public float radius, life, maxLife, tick, dpsScale;
         public Transform view;
     }
 
@@ -188,15 +188,15 @@ public class AcidPools : MonoBehaviour
     public int Count => pools.Count;
     public static int Active => instance != null ? instance.pools.Count : 0;
 
-    public static void Spawn(Vector3 position, float radius, float seconds)
+    public static void Spawn(Vector3 position, float radius, float seconds, float dpsScale = 1f)
     {
         if (instance == null) instance = new GameObject("AcidPools").AddComponent<AcidPools>();
-        instance.Add(position, radius, seconds);
+        instance.Add(position, radius, seconds, dpsScale);
     }
 
-    void Add(Vector3 position, float radius, float seconds)
+    void Add(Vector3 position, float radius, float seconds, float dpsScale)
     {
-        var p = new Pool { position = position, radius = radius, life = seconds, maxLife = seconds, view = TakeView() };
+        var p = new Pool { position = position, radius = radius, life = seconds, maxLife = seconds, dpsScale = dpsScale, view = TakeView() };
         p.view.position = position + Vector3.up * 0.08f;
         p.view.localScale = new Vector3(radius * 2f, 0.04f, radius * 2f);
         p.view.gameObject.SetActive(true);
@@ -249,7 +249,7 @@ public class AcidPools : MonoBehaviour
                 Vector3 d = truck.transform.position - p.position;
                 d.y = 0f;
                 if (d.magnitude > p.radius + 2f) continue;
-                WorldActions.ApplyDamage(truck.Id, settings.acidDps * 0.5f, 0);
+                WorldActions.ApplyDamage(truck.Id, settings.acidDps * 0.5f * p.dpsScale, 0);
                 truck.ApplySlow(settings.acidSlow, 0.9f);
             }
         }
@@ -459,5 +459,128 @@ public class BlastFx : MonoBehaviour
             float size = t < 0.33f ? t / 0.33f : 1f - (t - 0.33f) / 0.67f;
             fx.view.localScale = Vector3.one * (fx.radius * 2f * Mathf.Clamp01(size));
         }
+    }
+}
+
+// Acid globs of the spitters: lobbed on an arc at where the truck will be. They burst on the
+// ground (or on a truck's hull), hurt every truck within spitRadius and leave an acid puddle
+// (AcidPools: damage over time and slow).
+public class AcidShots : MonoBehaviour
+{
+    class Shot
+    {
+        public Transform view;
+        public Vector3 position, velocity;
+        public float damage, life;
+        public int owner;
+    }
+
+    const float Gravity = 16f;
+    static AcidShots instance;
+    static Material material;
+    static MaterialPropertyBlock block;
+    readonly List<Shot> shots = new List<Shot>();
+    readonly Stack<Transform> viewPool = new Stack<Transform>();
+
+    public static int Active => instance != null ? instance.shots.Count : 0;
+
+    public static void Launch(Vector3 from, TruckEntity target, float damage, int ownerId)
+    {
+        var settings = AnthillSystem.Instance != null ? AnthillSystem.Instance.settings : null;
+        if (settings == null || target == null) return;
+        if (instance == null) instance = new GameObject("AcidShots").AddComponent<AcidShots>();
+        Vector3 aim = target.transform.position + Vector3.up * 1.2f;
+        Vector3 flat = aim - from;
+        flat.y = 0f;
+        float t = Mathf.Max(0.5f, flat.magnitude / Mathf.Max(1f, settings.spitSpeed));
+        // Lead the truck by the flight time (a second pass with the corrected time).
+        Vector3 predicted = aim + target.Velocity * t;
+        flat = predicted - from;
+        flat.y = 0f;
+        t = Mathf.Max(0.5f, flat.magnitude / Mathf.Max(1f, settings.spitSpeed));
+        predicted = aim + target.Velocity * t;
+        Vector3 d = predicted - from;
+        var shot = new Shot
+        {
+            position = from,
+            velocity = new Vector3(d.x / t, d.y / t + 0.5f * Gravity * t, d.z / t),
+            damage = damage,
+            owner = ownerId,
+            life = t + 2f,
+            view = instance.TakeView(),
+        };
+        shot.view.position = from;
+        shot.view.gameObject.SetActive(true);
+        instance.shots.Add(shot);
+    }
+
+    Transform TakeView()
+    {
+        if (viewPool.Count > 0) return viewPool.Pop();
+        var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        go.name = "AcidGlob";
+        Destroy(go.GetComponent<Collider>());
+        go.transform.SetParent(transform, false);
+        go.transform.localScale = Vector3.one * 0.9f;
+        var r = go.GetComponent<Renderer>();
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        if (material == null && AntManager.Instance != null && AntManager.Instance.cubeMaterial != null)
+        {
+            material = new Material(AntManager.Instance.cubeMaterial) { name = "AcidGlob" };
+            material.SetColor("_BaseColor", new Color(0.55f, 1f, 0.1f));
+        }
+        if (material != null) r.sharedMaterial = material;
+        return go.transform;
+    }
+
+    void Update()
+    {
+        var ants = AntManager.Instance;
+        var settings = AnthillSystem.Instance != null ? AnthillSystem.Instance.settings : null;
+        if (ants == null || settings == null) return;
+        float dt = Time.deltaTime;
+        for (int i = shots.Count - 1; i >= 0; i--)
+        {
+            var s = shots[i];
+            s.velocity.y -= Gravity * dt;
+            s.position += s.velocity * dt;
+            s.view.position = s.position;
+            s.life -= dt;
+            float ground = ants.GroundHeight(s.position);
+            bool hit = s.position.y <= ground + 0.1f || s.life <= 0f;
+            if (!hit)
+            {
+                foreach (var truck in TruckEntity.All)
+                {
+                    if (!truck.IsAlive) continue;
+                    Vector3 p = truck.ClosestHullPoint(s.position);
+                    Vector3 off = p - s.position;
+                    off.y = 0f;
+                    if (off.magnitude < 1.2f && s.position.y < truck.transform.position.y + 4f) { hit = true; break; }
+                }
+            }
+            if (!hit) continue;
+            Burst(s, ground, settings);
+            s.view.gameObject.SetActive(false);
+            viewPool.Push(s.view);
+            shots.RemoveAt(i);
+        }
+    }
+
+    void Burst(Shot s, float ground, AnthillSettings settings)
+    {
+        Vector3 at = new Vector3(s.position.x, ground, s.position.z);
+        foreach (var truck in TruckEntity.All)
+        {
+            if (!truck.IsAlive || truck.IgnoredByAnts) continue;
+            Vector3 off = truck.ClosestHullPoint(s.position) - s.position;
+            off.y = 0f;
+            if (off.magnitude > settings.spitRadius) continue;
+            WorldActions.ApplyDamage(truck.Id, s.damage, s.owner);
+            truck.ApplySlow(settings.acidSlow, 2.5f);
+        }
+        AcidPools.Spawn(at, settings.spitPuddle, settings.spitPuddleSeconds, settings.spitPuddleDamage);
+        BlastFx.Spawn(s.position, 2f, new Color(0.55f, 1f, 0.1f));
+        Sfx.Play(Sfx.Id.Squash, s.position, 0.7f, 1.3f);
     }
 }

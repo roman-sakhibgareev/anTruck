@@ -237,6 +237,7 @@ public static class AntAssetBuilder
         all[(int)AntRoleType.Exploder] = BuildExploderRole(roles[(int)AntRoleType.Worker]);
         all[(int)AntRoleType.Leafcutter] = BuildLeafcutterRole(roles[(int)AntRoleType.Soldier]);
         all[(int)AntRoleType.Burrower] = BuildBurrowerRole(roles[(int)AntRoleType.Soldier]);
+        all[(int)AntRoleType.Spitter] = BuildSpitterRole(roles[(int)AntRoleType.Worker]);
         return all;
     }
 
@@ -294,6 +295,11 @@ public static class AntAssetBuilder
     static AntRole BuildLeafcutterRole(AntRole soldier) =>
         BuildVariantRole("Leafcutter", AntRoleType.Leafcutter, "Листорез", soldier, new Color(0.4f, 0.8f, 0.3f),
             160f, 6f, 4f, 1.2f, 0.7f, 3.4f, 7f, 4, 3);
+
+    // Acid spitter: a fragile worker that lobs acid from a distance (lime at runtime).
+    static AntRole BuildSpitterRole(AntRole worker) =>
+        BuildVariantRole("Spitter", AntRoleType.Spitter, "Плевальщик", worker, new Color(0.7f, 1f, 0.2f),
+            40f, 4f, 2f, 1.2f, 0.5f, 3f, 6f, 3, 2);
 
     // Burrower: dives underground and comes up beside the truck (soldier model, brown at runtime).
     static AntRole BuildBurrowerRole(AntRole soldier) =>
