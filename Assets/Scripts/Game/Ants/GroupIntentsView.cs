@@ -56,9 +56,13 @@ public class GroupIntentsView : MonoBehaviour
         {
             case Anthill h:
                 color = h.IsRuins ? Color.gray : new Color(1f, 0.7f, 0.3f);
-                text = h.IsRuins ? $"Муравейник L{h.level}: руины" : $"Муравейник L{h.level} HP {h.health:0}/{h.maxHealth:0}{(h.state == AnthillState.Damaged ? " (повреждён)" : "")}\n" +
+                var town = anthills.FindColony(h.colonyId);
+                string townInfo = town != null ? $"  город #{town.id}: {town.hills} холм., щитов {town.shields}" : "";
+                text = h.IsRuins ? $"Муравейник L{h.level}: руины" : h.abomination
+                    ? $"МЕРЗОСТЬ HP {h.health:0}/{h.maxHealth:0}\nгигантов {h.TotalSoldiers}(охр {h.guardSoldiers}) Р{h.TotalWorkers}{townInfo}"
+                    : $"Муравейник L{h.level} HP {h.health:0}/{h.maxHealth:0}{(h.state == AnthillState.Damaged ? " (повреждён)" : "")}\n" +
                     $"ур. {h.levelProgress:0}/{anthills.settings.GetLevel(h.level).levelUpSupplies:0}  королева {(h.queenReady ? "ГОТОВА" : $"{h.queenProgress:0}/{anthills.QueenNeed(h):0}")}\n" +
-                    $"С{h.TotalSoldiers}(охр {h.guardSoldiers}) Р{h.TotalWorkers}";
+                    $"С{h.TotalSoldiers}(охр {h.guardSoldiers}) Р{h.TotalWorkers}{townInfo}";
                 if (truck != null) target = truck.transform.position;
                 break;
             case Raid r:

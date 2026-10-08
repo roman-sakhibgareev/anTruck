@@ -92,6 +92,7 @@ public class GameManager : MonoBehaviour
         {
             anthills.QueenKilled += OnQueenKilled;
             anthills.AnthillDestroyed += OnAnthillDestroyed;
+            anthills.AbominationBuilt += OnAbominationBuilt;
         }
     }
 
@@ -141,7 +142,7 @@ public class GameManager : MonoBehaviour
         if (IsDefeated) return;
         if (kb != null && kb.escapeKey.wasPressedThisFrame)
         {
-            if (garage.IsOpen) garage.Close();
+            if (garage.IsOpen) garage.Back();
             else if (menu.SettingsOpen) menu.CloseSettings();
             else if ((pause & PauseReason.LevelUp) == 0) SetPause(PauseReason.Escape, (pause & PauseReason.Escape) == 0);
         }
@@ -257,6 +258,8 @@ public class GameManager : MonoBehaviour
     {
         // A lost game is not saved (its file was deleted at the defeat).
         if (!IsStarted || IsDefeated) return;
+        // A garage preview is never saved: put the bought loadout back first.
+        if (garage != null) garage.CancelPreview();
         SaveSystem.Save(CreateSaveData());
     }
 
@@ -436,7 +439,7 @@ public class GameManager : MonoBehaviour
         }
     }
 
-    // Garage window: the local truck stands still while it is open.
+    // Garage view: the local truck stands still while it is open.
     public void SetDrivingEnabled(bool enabled)
     {
         localTruck.Car.inputEnabled = enabled && !IsTruckDead;
@@ -507,9 +510,16 @@ public class GameManager : MonoBehaviour
         Sfx.Play2D(Sfx.Id.Evolve);
     }
 
+    void OnAbominationBuilt(Anthill hive)
+    {
+        if (!IsStarted) return;
+        ui.ShowToast("В тылу муравьёв выросла мерзость — оттуда пойдут гиганты!");
+        Sfx.Play2D(Sfx.Id.Evolve);
+    }
+
     void OnAnthillDestroyed(Anthill hill, int killerId)
     {
-        ui.ShowToast("Муравейник разрушен!");
+        ui.ShowToast(hill.abomination ? "Мерзость уничтожена!" : "Муравейник разрушен!");
         Sfx.Play(Sfx.Id.AnthillDestroyed, hill.position);
     }
 

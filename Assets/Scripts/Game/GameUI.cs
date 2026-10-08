@@ -64,8 +64,10 @@ public class GameUI : MonoBehaviour
 
     void Update()
     {
-        hud.SetActive(game.IsStarted);
-        if (!game.IsStarted) return;
+        // The garage view has its own panels: no driving HUD under them.
+        bool garage = game.garage != null && game.garage.IsOpen;
+        hud.SetActive(game.IsStarted && !garage);
+        if (!game.IsStarted || garage) return;
 
         hpFill.anchorMax = new Vector2(health.Max > 0f ? health.Current / health.Max : 0f, 1f);
         hpText.text = $"Прочность  {Mathf.CeilToInt(health.Current)} / {Mathf.CeilToInt(health.Max)}";
@@ -214,7 +216,7 @@ public class GameUI : MonoBehaviour
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(hudRect, screen, null, out Vector2 local);
                 bar.anchoredPosition = local;
                 hillFills[used].anchorMax = new Vector2(Mathf.Clamp01(h.health / Mathf.Max(1f, h.maxHealth)), 1f);
-                hillTexts[used].text = $"Муравейник ур.{h.level}  {Mathf.CeilToInt(h.health)} / {Mathf.CeilToInt(h.maxHealth)}";
+                hillTexts[used].text = $"{(h.abomination ? "Мерзость" : $"Муравейник ур.{h.level}")}  {Mathf.CeilToInt(h.health)} / {Mathf.CeilToInt(h.maxHealth)}";
                 if (!bar.gameObject.activeSelf) bar.gameObject.SetActive(true);
                 used++;
             }

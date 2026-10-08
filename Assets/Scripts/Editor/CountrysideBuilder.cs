@@ -86,7 +86,7 @@ public static partial class CountrysideBuilder
 
         // Road network: the base gate (node 0) and every village, joined by a minimum spanning
         // tree, plus extra links to near neighbours.
-        var nodes = new List<Vector2> { new Vector2(0f, 50f) };
+        var nodes = new List<Vector2> { new Vector2(0f, 60f) };
         foreach (var v in L.villages) nodes.Add(v.center);
         int n = nodes.Count;
         var parent = new int[n];
@@ -324,7 +324,7 @@ public static partial class CountrysideBuilder
             int gx = x * (Grid - 1) / (res - 1), gz = z * (Grid - 1) / (res - 1);
             if (L.road[gz, gx] > 0.05f || L.field[gz, gx] != 0) continue;
             float wx = L.World(gx), wz = L.World(gz);
-            if (Mathf.Abs(wx) < 45f && Mathf.Abs(wz) < 45f) continue;   // the base
+            if (Mathf.Abs(wx) < 56f && Mathf.Abs(wz) < 56f) continue;   // the base
             float patch = Mathf.PerlinNoise(wx * 0.02f + 3f, wz * 0.02f + 9f);
             int count = patch > 0.35f ? (int)(2 + patch * 5f) : 0;
             layer[z, x] = count + (rng.NextDouble() < 0.3 ? 1 : 0);

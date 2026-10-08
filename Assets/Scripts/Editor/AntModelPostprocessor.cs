@@ -3,16 +3,17 @@ using UnityEngine;
 
 // Import settings for fromBlender/Ants (copied to Assets/Models/Ants). Ants: Generic rig, no
 // root node, clips Idle / Walk / Run / Sprint / Turn_L / Turn_R loop, Attack / Alert / Death play once.
-// Anthills: static meshes without animation; readable so the dome colliders can be cooked
-// at runtime. The Blender nested-axis fix of BlenderModelPostprocessor is not needed here:
-// the ants' only nested objects are bones (animated in their own space) and the anthill
-// children are all top level.
+// Cripple walks (Crawl_NoLeg_L/R, Crawl_NoFront, Crawl_NoHind) loop too. Giants (A06..A08)
+// are ants like the others. Anthills and the abomination hives (H05_*): static meshes
+// without animation; readable so the dome colliders can be cooked at runtime. The Blender
+// nested-axis fix of BlenderModelPostprocessor is not needed here: the ants' only nested
+// objects are bones (animated in their own space) and the anthill children are all top level.
 public class AntModelPostprocessor : AssetPostprocessor
 {
     const string Folder = "Assets/Models/Ants/";
     static readonly string[] LoopingClips = { "Idle", "Walk", "Run", "Turn_L", "Turn_R",
         "Idle_Hurt", "Crawl_Hurt", "Idle_Dying", "Crawl_Dying", "Carry_Idle", "Carry_Walk", "Carry_Run", "Jump_Air",
-        "Sprint", "Carry_Sprint" };
+        "Sprint", "Carry_Sprint", "Crawl_NoLeg_L", "Crawl_NoLeg_R", "Crawl_NoFront", "Crawl_NoHind" };
 
     bool IsAnt => assetPath.StartsWith(Folder) && System.IO.Path.GetFileName(assetPath).StartsWith("A0") && !IsLimbs;
     // *_Limbs.fbx: one static mesh per limb (flying gibs), no skeleton.

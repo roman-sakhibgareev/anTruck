@@ -107,9 +107,99 @@ public class TruckLoadout : MonoBehaviour
             for (int m = 1; m < weapons.MountCount; m++) InstallWeapon(m, null);
     }
 
-    // Installed part ids go into the truck state (saved per player).
+    // ---------- Garage preview ----------
+    // While previewing, parts, weapons, platforms and the chassis can be put on the truck to look
+    // at them (model + stats) without buying: the truck state (what is saved) keeps the committed
+    // loadout, and EndPreview puts the committed loadout and health back. Purchases always go
+    // through WorldActions after EndPreview, so nothing previewed can stay on the truck for free.
+    class Snapshot
+    {
+        public string chassis;
+        public TruckPart[] parts;
+        public TruckPart[] weapons;
+        public int mountSet, ownedSets;
+        public float health;
+    }
+
+    Snapshot committed;
+    float previewDamage;
+    void OnPreviewDamage(float amount, int source) => previewDamage += amount;
+    public bool Previewing => committed != null;
+
+    public void BeginPreview()
+    {
+        if (Previewing) return;
+        var entity = GetComponent<TruckEntity>();
+        committed = new Snapshot
+        {
+            chassis = entity.Chassis != null ? entity.Chassis.Current : null,
+            parts = (TruckPart[])installed.Clone(),
+            weapons = (TruckPart[])weaponParts.Clone(),
+            mountSet = weapons != null ? weapons.ActiveSet : 0,
+            ownedSets = OwnedMountSets,
+            health = entity.State.health,
+        };
+        previewDamage = 0f;
+        if (entity.Health != null) entity.Health.Damaged += OnPreviewDamage;
+    }
+
+    // Value of a stat / of the weapon on a mount before the preview (the current one when not previewing).
+    public TruckPart CommittedWeapon(int mount)
+    {
+        if (!Previewing) return GetWeapon(mount);
+        return mount >= 0 && mount < committed.weapons.Length ? committed.weapons[mount] : null;
+    }
+
+    public TruckPart CommittedPart(PartSlot slot) => Previewing ? committed.parts[(int)slot] : Get(slot);
+    public string CommittedChassis => Previewing ? committed.chassis : GetComponent<TruckEntity>().Chassis?.Current;
+    public int CommittedMountSet => Previewing ? committed.mountSet : (weapons != null ? weapons.ActiveSet : 0);
+
+    // Puts the committed loadout back; only what differs is rebuilt.
+    public void EndPreview()
+    {
+        if (!Previewing) return;
+        var snap = committed;
+        committed = null;
+        var entity = GetComponent<TruckEntity>();
+        if (entity.Chassis != null && entity.Chassis.Current != snap.chassis)
+        {
+            // A chassis change refits every mount: rebuild the whole committed loadout on the old chassis.
+            entity.Chassis.Select(snap.chassis);
+            Restore(Ids(snap.parts), Ids(snap.weapons), Mathf.Max(0, snap.mountSet), snap.ownedSets);
+        }
+        else
+        {
+            if (weapons != null && snap.mountSet >= 0 && weapons.ActiveSet != snap.mountSet) SetMountSet(snap.mountSet, false);
+            OwnedMountSets = snap.ownedSets;
+            for (int i = 0; i < SlotCount; i++)
+                if (i != (int)PartSlot.Weapon && installed[i] != snap.parts[i] && snap.parts[i] != null) Install(snap.parts[i]);
+            for (int m = 0; m < weaponParts.Length; m++)
+            {
+                var want = m < snap.weapons.Length ? snap.weapons[m] : null;
+                if (weaponParts[m] != want) InstallWeapon(m, want);
+            }
+        }
+        // Previewed armor neither heals nor hurts the truck; damage taken meanwhile stays.
+        if (entity.Health != null)
+        {
+            entity.Health.Damaged -= OnPreviewDamage;
+            if (!entity.Health.IsDead) entity.State.health = Mathf.Clamp(snap.health - previewDamage, 1f, entity.Health.Max);
+        }
+        SyncState();
+        Changed?.Invoke();
+    }
+
+    static string[] Ids(TruckPart[] parts)
+    {
+        var ids = new string[parts.Length];
+        for (int i = 0; i < ids.Length; i++) ids[i] = parts[i] != null ? parts[i].id : null;
+        return ids;
+    }
+
+    // Installed part ids go into the truck state (saved per player). Not during a preview.
     void SyncState()
     {
+        if (Previewing) return;
         var entity = GetComponent<TruckEntity>();
         if (entity == null) return;
         entity.State.parts = PartIds();

@@ -171,8 +171,8 @@ public partial class AnthillSystem
         }
     }
 
-    // Fighting strength: soldiers count fully, workers a little.
-    static float Strength(AntGroup g) => g.Soldiers + g.Workers * 0.3f;
+    // Fighting strength: soldiers count fully (a giant like a whole squad), workers a little.
+    static float Strength(AntGroup g) => g.Soldiers * (g.giants ? 10f : 1f) + g.Workers * 0.3f;
 
     // Lost too many since the fight began.
     bool Broken(AntGroup g) => g.Population < g.engageStrength * (1f - settings.moraleBreak);
@@ -214,7 +214,8 @@ public partial class AnthillSystem
                     g.tactic = AntTactic.Assault;
                     return;
                 }
-                if (!r.Enraged)
+                // Giants don't run.
+                if (!r.Enraged && !r.giants)
                 {
                     float own = Strength(r), allies = AlliedStrength(r);
                     if (own + allies * 0.5f < settings.retreatStrength || (Broken(r) && allies < own))
@@ -270,7 +271,7 @@ public partial class AnthillSystem
         for (int i = 0; i < anthills.Count; i++)
         {
             var h = anthills[i];
-            if (h.IsRuins) continue;
+            if (h.IsRuins || h.abomination) continue;
             float d = FlatDistance(pos, h.position);
             if (d < bestDist)
             {

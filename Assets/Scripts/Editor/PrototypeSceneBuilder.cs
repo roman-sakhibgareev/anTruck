@@ -11,8 +11,10 @@ public static class PrototypeSceneBuilder
     const float MapSize = 3200f;
     const float MapHeight = 30f;
     const float BaseLevel = 13f;      // terrain height (m) that ends up at world y = 0
-    const float BaseInner = 56f;      // inner size of the square base
-    const float FlatRadius = 42f;     // terrain is flat inside this (square) distance from the base
+    const float BaseInner = 80f;      // inner size of the square base
+    const float FlatRadius = 52f;     // terrain is flat inside this (square) distance from the base
+    // Hangar (the garage) in the south-west of the base, door facing north into the yard.
+    static readonly Vector3 HangarCenter = new Vector3(-22f, 0f, -22f);
 
     [MenuItem("Tools/Truck Prototype/Build Scene")]
     public static void Build()
@@ -43,7 +45,6 @@ public static class PrototypeSceneBuilder
         var wallMat = Mat("Wall", new Color(0.55f, 0.55f, 0.52f));
         var padMat = Mat("BasePad", new Color(0.42f, 0.42f, 0.42f));
         var gateMat = Mat("Gate", new Color(0.5f, 0.42f, 0.28f));
-        var garageMat = Mat("GaragePad", new Color(0.85f, 0.7f, 0.2f));
         var boundsMat = Mat("MapBounds", new Color(0.3f, 0.28f, 0.26f));
         var armorMat = Mat("Armor", new Color(0.32f, 0.36f, 0.3f));
         var antMat = Mat("Ant", new Color(0.45f, 0.18f, 0.55f));
@@ -81,12 +82,13 @@ public static class PrototypeSceneBuilder
         SetupTowers(defenseSettings);
         var hqMat = Mat("Headquarters", new Color(0.3f, 0.42f, 0.55f));
         var rubbleMat = Mat("Rubble", new Color(0.38f, 0.36f, 0.33f));
-        var baseController = BuildBase(padMat, garageMat, defenseSettings, wallMat, gateMat, hqMat, rubbleMat);
+        var baseController = BuildBase(padMat, defenseSettings, wallMat, gateMat, hqMat, rubbleMat);
         BuildMapBounds(boundsMat);
         HiddenTruckBuilder.Build(terrain, CountrysideBuilder.LastLayout);
 
-        // Truck: start in the middle of the base facing the gate.
-        car.transform.SetPositionAndRotation(new Vector3(0f, 0.3f, 14f), Quaternion.identity);
+        // Truck: start on the hangar turntable facing the door.
+        var hangarSpot = baseController.hangar.transform.TransformPoint(baseController.hangar.spotLocal);
+        car.transform.SetPositionAndRotation(hangarSpot + Vector3.up * 0.3f, Quaternion.identity);
         var carBody = car.GetComponent<Rigidbody>();
         var entity = BuildTruckModel(car);
         var stats = GetOrAdd<TruckStats>(car);
@@ -620,9 +622,10 @@ public static class PrototypeSceneBuilder
 
     // ---------- Level geometry ----------
 
-    // Pad, garage, spawn point and the controllers. Walls, gate and HQ are built at runtime by
-    // BaseDefense from BaseDefenseSettings (their health and breaches live there).
-    static BaseController BuildBase(Material padMat, Material garageMat, BaseDefenseSettings defenseSettings,
+    // Pad, hangar (garage), spawn point and the controllers. Walls, gate and HQ are built at
+    // runtime by BaseDefense from BaseDefenseSettings (their health and breaches live there),
+    // the hangar by Hangar; both use the Blender models in Assets/Models/Base when present.
+    static BaseController BuildBase(Material padMat, BaseDefenseSettings defenseSettings,
         Material wallMat, Material gateMat, Material hqMat, Material rubbleMat)
     {
         var root = new GameObject("Base").transform;
@@ -631,22 +634,35 @@ public static class PrototypeSceneBuilder
         var pad = Box("Pad", root, new Vector3(0f, 0.03f, 0f), new Vector3(BaseInner, 0.06f, BaseInner), padMat);
         Object.DestroyImmediate(pad.GetComponent<Collider>());
 
-        // Garage pad marking (no collider).
-        var garageCenter = new Vector2(-16f, -14f);
-        var garageSize = new Vector2(10f, 12f);
-        var garage = Box("GaragePad", root, new Vector3(garageCenter.x, 0.07f, garageCenter.y), new Vector3(garageSize.x, 0.04f, garageSize.y), garageMat);
-        Object.DestroyImmediate(garage.GetComponent<Collider>());
+        if (!defenseSettings.layoutV2Migrated)
+        {
+            // Bigger base (80 m), wider gate for the big trucks.
+            defenseSettings.layoutV2Migrated = true;
+            defenseSettings.gateWidth = 10f;
+            EditorUtility.SetDirty(defenseSettings);
+        }
 
-        // Between the HQ and the gate, facing the gate.
+        var hangarGo = new GameObject("Hangar");
+        hangarGo.transform.SetParent(root, false);
+        hangarGo.transform.localPosition = HangarCenter;
+        var hangar = hangarGo.AddComponent<Hangar>();
+        hangar.models = LoadModels("Assets/Models/Base/Hangar", "Hangar");
+        hangar.wallMaterial = Mat("HangarWall", new Color(0.46f, 0.5f, 0.42f));
+        hangar.floorMaterial = Mat("HangarFloor", new Color(0.36f, 0.36f, 0.35f));
+        hangar.roofMaterial = Mat("HangarRoof", new Color(0.4f, 0.4f, 0.4f));
+        hangar.doorMaterial = Mat("HangarDoor", new Color(0.3f, 0.4f, 0.28f));
+        hangar.accentMaterial = Mat("HangarAccent", new Color(0.85f, 0.68f, 0.15f));
+        hangar.lampMaterial = Mat("HangarLamp", new Color(1f, 0.95f, 0.8f), new Color(1f, 0.9f, 0.7f) * 2f);
+
+        // Fallback spawn (the hangar turntable is used while the hangar exists).
         var spawn = new GameObject("SpawnPoint").transform;
         spawn.SetParent(root, false);
-        spawn.localPosition = new Vector3(0f, 0.3f, 14f);
+        spawn.localPosition = new Vector3(0f, 0f, 14f);
 
         var controller = root.gameObject.AddComponent<BaseController>();
         controller.spawnPoint = spawn;
+        controller.hangar = hangar;
         controller.innerHalfSize = new Vector2(half, half);
-        controller.garageCenter = garageCenter;
-        controller.garageSize = garageSize;
 
         var towers = root.gameObject.AddComponent<BaseTowers>();
         towers.settings = defenseSettings;
@@ -658,8 +674,42 @@ public static class PrototypeSceneBuilder
         defense.gateMaterial = gateMat;
         defense.hqMaterial = hqMat;
         defense.rubbleMaterial = rubbleMat;
+        AssignWallModels(defense, towers);
         controller.defense = defense;
         return controller;
+    }
+
+    // Blender base kit (Assets/Models/Base/{Walls,Gate,Towers,HQ}); boxes stay for missing ones.
+    static void AssignWallModels(BaseDefense defense, BaseTowers towers)
+    {
+        GameObject M(string path) => AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Models/Base/{path}.fbx");
+        defense.wallIntact = M("Walls/Wall_Segment_Intact");
+        defense.wallIntactB = M("Walls/Wall_Segment_Intact_B");
+        defense.wallDamaged = M("Walls/Wall_Segment_Damaged");
+        defense.wallRubble = M("Walls/Wall_Segment_Rubble");
+        defense.gateIntact = M("Gate/Gate_Leaf_Intact");
+        defense.gateDamaged = M("Gate/Gate_Leaf_Damaged");
+        defense.gateRubble = M("Gate/Gate_Leaf_Rubble");
+        defense.gateFrame = M("Gate/Gate_Frame");
+        defense.hqIntact = M("HQ/HQ_Intact");
+        defense.hqDamaged = M("HQ/HQ_Damaged");
+        defense.hqRubble = M("HQ/HQ_Rubble");
+        towers.towerIntact = M("Towers/Tower_Intact");
+        towers.towerDamaged = M("Towers/Tower_Damaged");
+        towers.towerRubble = M("Towers/Tower_Rubble");
+    }
+
+    // Every model in a folder whose name starts with 'prefix'.
+    static GameObject[] LoadModels(string folder, string prefix)
+    {
+        var list = new System.Collections.Generic.List<GameObject>();
+        if (AssetDatabase.IsValidFolder(folder))
+            foreach (var guid in AssetDatabase.FindAssets("t:GameObject " + prefix, new[] { folder }))
+            {
+                var go = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(guid));
+                if (go != null && go.name.StartsWith(prefix)) list.Add(go);
+            }
+        return list.ToArray();
     }
 
     static void BuildMapBounds(Material mat)

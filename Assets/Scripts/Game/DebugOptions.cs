@@ -158,9 +158,28 @@ public class DebugOptions : MonoBehaviour
         if (game != null && game.LocalTruck.Chassis != null) game.LocalTruck.Chassis.Select(id);
     }
 
+    // Debug: on the hangar turntable (the spawn point), facing the door.
     public void TeleportToBase()
     {
-        if (game != null) TeleportTruck(game.baseController.SpawnPosition);
+        if (game == null) return;
+        TeleportTruck(game.baseController.SpawnPosition);
+        truckBody.transform.rotation = game.baseController.SpawnRotation;
+        truckBody.rotation = game.baseController.SpawnRotation;
+    }
+
+    // Debug: teleports into the hangar and opens the garage view.
+    public void OpenGarage()
+    {
+        if (game == null) return;
+        TeleportToBase();
+        StartCoroutine(OpenGarageNextFrame());
+    }
+
+    System.Collections.IEnumerator OpenGarageNextFrame()
+    {
+        yield return new WaitForFixedUpdate();
+        yield return null;
+        if (game.LocalTruck.InGarage) game.garage.Open();
     }
 
     public void DamageWalls()
@@ -318,6 +337,15 @@ public class DebugOptions : MonoBehaviour
             if (Vector3.Distance(a.position, truckBody.position) < radius) ants.MaimLegs(a, legs);
     }
 
+    // Cuts these legs (Leg_L1..R3) off every ant within 120 m (cripple walks; giants are big).
+    public void MaimNearbyAnts(params string[] legs)
+    {
+        var ants = AntManager.Instance;
+        if (ants == null || truckBody == null) return;
+        foreach (var a in new List<AntManager.Ant>(ants.Alive))
+            if (Vector3.Distance(a.position, truckBody.position) < 120f) ants.MaimLegs(a, legs);
+    }
+
     // Every anthill sends a forager column now (to see loot being carried).
     public void ForceForagers()
     {
@@ -348,6 +376,40 @@ public class DebugOptions : MonoBehaviour
     {
         if (AnthillSystem.Instance != null) AnthillSystem.Instance.DebugSiegeNow(14, 6);
     }
+
+    // The town nearest to the truck gets its abomination hive right away.
+    public void BuildHiveNearest()
+    {
+        if (AnthillSystem.Instance != null && truckBody != null) AnthillSystem.Instance.DebugBuildHive(truckBody.position);
+    }
+
+    // Next to the nearest living hive (or nowhere).
+    public void TeleportToHive()
+    {
+        var anthills = AnthillSystem.Instance;
+        if (anthills == null || truckBody == null) return;
+        Anthill best = null;
+        float bestDist = float.MaxValue;
+        foreach (var h in anthills.Anthills)
+        {
+            if (!h.abomination || h.IsRuins) continue;
+            float d = (h.position - truckBody.position).sqrMagnitude;
+            if (d < bestDist)
+            {
+                bestDist = d;
+                best = h;
+            }
+        }
+        if (best == null) return;
+        // From the side (behind it is often the map edge, in front the town), facing the hive.
+        Vector3 back = best.position - anthills.BaseCenter;
+        back.y = 0f;
+        Vector3 side = Vector3.Cross(Vector3.up, back.normalized);
+        TeleportTruck(best.position + side * (best.radius + 60f));
+        truckBody.transform.rotation = truckBody.rotation = Quaternion.LookRotation(-side);
+    }
+
+    public static string ColonyReport() => AnthillSystem.Instance != null ? AnthillSystem.Instance.ColonyReport() : "no anthills";
 
     // Nearest living anthill to the local truck.
     Anthill NearestAnthill()

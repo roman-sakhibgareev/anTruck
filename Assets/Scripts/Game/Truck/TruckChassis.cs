@@ -71,7 +71,10 @@ public class TruckChassis : MonoBehaviour
         var spec = TruckSpecs.Get(chosen.id);
 
         ApplyBody(chosen);
-        GetComponent<TruckEntity>().State.modelId = chosen.id == TruckSpecs.StartingTruck ? null : chosen.id;
+        // A garage preview does not touch the saved state (TruckLoadout.EndPreview puts the old one back).
+        var previewLoadout = GetComponent<TruckLoadout>();
+        if (previewLoadout == null || !previewLoadout.Previewing)
+            GetComponent<TruckEntity>().State.modelId = chosen.id == TruckSpecs.StartingTruck ? null : chosen.id;
 
         if (armorRoot != null)
         {

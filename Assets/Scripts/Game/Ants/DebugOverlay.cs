@@ -78,16 +78,25 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Убрать болванки", options.RemoveDummyTrucks);
         AddButton(() => "→ к ближайшему муравейнику", options.TeleportToNearestAnthill);
         AddButton(() => "→ на базу", options.TeleportToBase);
+        AddButton(() => "→ в ангар + гараж", options.OpenGarage);
         AddButton(() => "+ 6 муравейников ур.3", () => options.SpawnAnthillsAroundTruck());
         AddButton(() => "Заполнить муравейники", options.FillAnthills);
         AddButton(() => "Припасы +100 всем муравейникам", () => options.AddSupplies(100f));
         AddButton(() => "Королева родилась (ближайший)", options.ForceQueenBirth);
         AddButton(() => "Уровень +1 (ближайший)", options.LevelUpNearestAnthill);
         AddButton(() => "Муравейник до 20% HP (ближайший)", options.HurtNearestAnthill);
+        AddButton(() => "Мерзость у ближайшего города", options.BuildHiveNearest);
+        AddButton(() => "→ к мерзости", options.TeleportToHive);
+        AddButton(() => "+ громила (атакует)", () => options.SpawnFeralAnts(AntRoleType.Giant, 1, 80f));
+        AddButton(() => "+ титан (атакует)", () => options.SpawnFeralAnts(AntRoleType.GiantTitan, 1, 80f));
+        AddButton(() => "+ ужас (атакует)", () => options.SpawnFeralAnts(AntRoleType.GiantHorror, 1, 80f));
         AddButton(() => "+ 5 прыгунов (атакуют)", () => options.SpawnFeralAnts(AntRoleType.Hopper, 5, 40f));
         AddButton(() => "+ 6 солдат (атакуют)", () => options.SpawnFeralAnts(AntRoleType.Soldier, 6, 30f));
         AddButton(() => "Муравьям рядом: −2 лапы", () => options.MaimNearbyAnts(2));
         AddButton(() => "Муравьям рядом: −4 лапы (при смерти)", () => options.MaimNearbyAnts(4));
+        AddButton(() => "Муравьям рядом: −левая средняя", () => options.MaimNearbyAnts("Leg_L2"));
+        AddButton(() => "Муравьям рядом: −передние", () => options.MaimNearbyAnts("Leg_L1", "Leg_R1"));
+        AddButton(() => "Муравьям рядом: −задние", () => options.MaimNearbyAnts("Leg_L3", "Leg_R3"));
         AddButton(() => "Колонны за припасами сейчас", options.ForceForagers);
         AddButton(() => "+ Рейд впереди (10+4)", () => options.SpawnRaidAhead());
         AddButton(() => "+ Экспедиция впереди", () => options.SpawnExpeditionAhead());
@@ -236,6 +245,16 @@ public class DebugOverlay : MonoBehaviour
             sb.Append($"Колонны за припасами: {anthills.Foragers.Count} ({foragerAnts} муравьёв, с грузом {carriers}), привезено {anthills.SuppliesDelivered}, королев готово {ready}\n");
             sb.Append($"Экспедиций королев: {anthills.Expeditions.Count - building} в пути, {building} строят\n");
             sb.Append($"Построено муравейников: {anthills.AnthillsBuilt}   уничтожено: {anthills.AnthillsDestroyed}   экспансий сорвано: {anthills.ExpansionsCancelled}\n");
+            int covered = 0, hives = 0, hiveSites = 0;
+            float front = float.MaxValue;
+            foreach (var c in anthills.Colonies)
+            {
+                if (c.shields >= settings.abominationShields) covered++;
+                if (c.hive != null) hives++;
+                if (c.hiveBuilding) hiveSites++;
+                if (c.hills > 0) front = Mathf.Min(front, c.baseDistance);
+            }
+            sb.Append($"Городов: {anthills.Colonies.Count} (под {settings.abominationShields}+ щитами {covered}), линия фронта {(front < float.MaxValue ? $"{front:0} м" : "—")} от базы, мерзостей {hives} (строится {hiveSites})\n");
 
             Anthill nearest = null;
             float best = float.MaxValue;

@@ -29,6 +29,7 @@ MonoBehaviour:
   nativeSprintSpeed: 12.3
   nativeTurnSpeed: 71
   deathRestHeight: 0.02
+  nativeCrippleSpeed: 1.09
   alertLength: 1
   walkSpeed: 5.46
   runSpeed: 12.599999
@@ -44,5 +45,6 @@ MonoBehaviour:
   jumpDamage: 18
   jumpSpeed: 16
   modelV2: 1
+  giantModel: 0
   xp: 3
   biomass: 2

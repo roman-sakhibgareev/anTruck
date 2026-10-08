@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 
 // Player base, shared by all players: biomass storage (BaseState), auto-unload and repair of
-// every truck inside, the garage pad and the gate. Walls, gate segments, towers and the HQ
+// every truck inside, the garage (Hangar: a truck inside it can open the upgrade view) and the gate. Walls, gate segments, towers and the HQ
 // (their health, breaches, what stops the ants) are BaseDefense. The gate sinks into the
 // ground while any truck is near it and rises once the opening is clear. While ants are
 // inside the walls nothing is unloaded or repaired.
@@ -15,9 +15,8 @@ public class BaseController : MonoBehaviour
     [Tooltip("Half size of the area inside the walls.")]
     public Vector2 innerHalfSize = new Vector2(28f, 28f);
     public Transform spawnPoint;
-    [Tooltip("Garage pad: centre and size on the XZ plane.")]
-    public Vector2 garageCenter = new Vector2(-16f, -14f);
-    public Vector2 garageSize = new Vector2(10f, 12f);
+    [Tooltip("The garage. Trucks start (and respawn) on its turntable.")]
+    public Hangar hangar;
 
     [Header("Gate")]
     public float gateSpeed = 4f;
@@ -69,9 +68,7 @@ public class BaseController : MonoBehaviour
             bool arrived = inside && !invaded;
             if (arrived && !truck.AtBase) OnTruckEntered(truck);
             truck.AtBase = arrived;
-            truck.InGarage = inside
-                && Mathf.Abs(local.x - garageCenter.x) < garageSize.x * 0.5f
-                && Mathf.Abs(local.z - garageCenter.y) < garageSize.y * 0.5f;
+            truck.InGarage = inside && hangar != null && hangar.IsInside(truck.transform.position);
 
             if (inside && !invaded) WorldActions.Repair(truck.Id, truck.Health.Max / economy.repairTime * dt);
 
@@ -137,6 +134,7 @@ public class BaseController : MonoBehaviour
         return true;
     }
 
-    public Vector3 SpawnPosition => spawnPoint != null ? spawnPoint.position : transform.position + Vector3.up * 0.3f;
-    public Quaternion SpawnRotation => spawnPoint != null ? spawnPoint.rotation : transform.rotation;
+    Transform Spawn => hangar != null && hangar.Spot != null ? hangar.Spot : spawnPoint;
+    public Vector3 SpawnPosition => Spawn != null ? Spawn.position + Vector3.up * 0.3f : transform.position + Vector3.up * 0.3f;
+    public Quaternion SpawnRotation => Spawn != null ? Spawn.rotation : transform.rotation;
 }

@@ -64,6 +64,7 @@ public class AntManager : MonoBehaviour
         public AntLimbRig limbs;
         public bool rigged;             // visual is the full-skeleton variant (limbs can come off)
         public int condition;
+        public int cripple;             // hurt: which cripple walk fits the lost legs (AntLimbRig.CrippleWalk, 0 = Crawl_Hurt)
         public float severCooldown;
         // Loot in the jaws (workers of a returning forager column)
         public bool carrying;           // grabbing / carrying / dropping
@@ -191,6 +192,12 @@ public class AntManager : MonoBehaviour
     static readonly int HurtHash = Animator.StringToHash("Locomotion_Hurt");
     static readonly int DyingHash = Animator.StringToHash("Locomotion_Dying");
     static readonly int CarryHash = Animator.StringToHash("Carry");
+    // Cripple walks by AntLimbRig.CrippleWalk (1 NoLeg_L, 2 NoLeg_R, 3 NoFront, 4 NoHind).
+    static readonly int[] CrippleHashes =
+    {
+        Animator.StringToHash("Cripple_NoLeg_L"), Animator.StringToHash("Cripple_NoLeg_R"),
+        Animator.StringToHash("Cripple_NoFront"), Animator.StringToHash("Cripple_NoHind"),
+    };
     static readonly int AttackHurtHash = Animator.StringToHash("Attack_Hurt");
     static readonly int AttackDyingHash = Animator.StringToHash("Attack_Dying");
     static readonly int GrabHash = Animator.StringToHash("Grab");
@@ -240,6 +247,12 @@ public class AntManager : MonoBehaviour
     public int FeralCount { get; private set; }
     public IReadOnlyList<Ant> Alive => alive;
     public AntRole Role(AntRoleType type) => roles[(int)type];
+    // Giant of kind 0 Brute / 1 Titan / 2 Horror (null: not built).
+    public AntRole GiantRole(int kind)
+    {
+        int i = (int)AntRole.GiantType(kind);
+        return i < roles.Length ? roles[i] : null;
+    }
 
     void Awake()
     {
@@ -613,8 +626,8 @@ public class AntManager : MonoBehaviour
             TurnTowards(a, Flat(intent.structure.ClosestPoint(a.position) - a.position), role.TurnSpeed * dt);
         }
 
-        // Hurt ants crawl, dying ones drag themselves.
-        if (a.condition > 0) targetSpeed = Mathf.Min(targetSpeed, role.WalkSpeed * (a.condition == 1 ? HurtSpeedFactor : DyingSpeedFactor));
+        // Hurt ants crawl (limp on the legs they have left), dying ones drag themselves.
+        if (a.condition > 0) targetSpeed = Mathf.Min(targetSpeed, CrawlSpeed(a));
         // Ants stop almost at once (turning in place needs zero speed), accelerate gently.
         float accel = targetSpeed < a.moveSpeed ? acceleration * 3f : acceleration;
         a.moveSpeed = Mathf.MoveTowards(a.moveSpeed, targetSpeed, accel * dt);
@@ -916,7 +929,7 @@ public class AntManager : MonoBehaviour
 
         if (dist < r)
         {
-            if (truck.Speed >= roadkillSpeed && a.Role != AntRoleType.Queen && a.rammedTimer <= 0f)
+            if (truck.Speed >= roadkillSpeed && a.Role != AntRoleType.Queen && !a.role.IsGiant && a.rammedTimer <= 0f)
             {
                 a.rammedTimer = roadkillCooldown;
                 Blood.Hit(a.AimPoint, truck.transform.forward + Vector3.up * 0.3f, roadkillDamage, false);
@@ -1038,11 +1051,7 @@ public class AntManager : MonoBehaviour
         SetState(a, StateLoco);
         float walk = role.NativeWalk, run = role.NativeRun;
         float sprint = a.condition == 0 ? role.NativeSprint : 0f;
-        if (a.condition > 0)
-        {
-            walk *= a.condition == 1 ? HurtSpeedFactor : DyingSpeedFactor;
-            run = walk;
-        }
+        if (a.condition > 0) walk = run = NativeCrawl(a);
         float gait, mul;
         if (turning) { gait = 1f; mul = 0.5f; }              // hurt / carrying: shuffle on the spot
         else if (v < 0.05f) { gait = 0f; mul = 1f; }
@@ -1082,8 +1091,19 @@ public class AntManager : MonoBehaviour
         a.animPending = 0f;
     }
 
-    // Locomotion / attack come in sets: 0 whole, 1 hurt, 2 dying, 3 carrying (locomotion only).
-    int LocoKind(Ant a) => a.condition > 0 ? a.condition : a.carryReady ? 3 : 0;
+    // Speed of the hurt / dying clips (no sliding feet at it): a cripple walk, or Walk x factor.
+    static float NativeCrawl(Ant a)
+    {
+        if (a.condition == 1 && a.cripple > 0) return a.role.NativeCripple;
+        return a.role.NativeWalk * (a.condition == 1 ? HurtSpeedFactor : DyingSpeedFactor);
+    }
+
+    // How fast a hurt / dying ant may move: its walk slowed as much as the crawl clip is.
+    static float CrawlSpeed(Ant a) => a.role.WalkSpeed * NativeCrawl(a) / Mathf.Max(0.01f, a.role.NativeWalk);
+
+    // Locomotion / attack come in sets: 0 whole, 1 hurt, 2 dying, 3 carrying (locomotion only),
+    // 4.. hurt with a cripple walk (the attack is Attack_Hurt).
+    int LocoKind(Ant a) => a.condition == 1 && a.cripple > 0 ? 3 + a.cripple : a.condition > 0 ? a.condition : a.carryReady ? 3 : 0;
 
     int StateKey(Ant a, int state) => state == StateLoco || state == StateAttack ? state | (LocoKind(a) << 8) : state;
 
@@ -1107,7 +1127,7 @@ public class AntManager : MonoBehaviour
             case StateJumpAir: hash = JumpAirHash; break;
             case StateJumpLand: hash = JumpLandHash; break;
             case StateAlert: hash = AlertHash; break;
-            default: hash = kind == 0 ? LocomotionHash : kind == 1 ? HurtHash : kind == 2 ? DyingHash : CarryHash; break;
+            default: hash = kind == 0 ? LocomotionHash : kind == 1 ? HurtHash : kind == 2 ? DyingHash : kind == 3 ? CarryHash : CrippleHashes[kind - 4]; break;
         }
         a.animator.CrossFadeInFixedTime(hash, crossFade, 0);
     }
@@ -1124,8 +1144,9 @@ public class AntManager : MonoBehaviour
         a.moveSpeed = 0f;
         a.animState = -1;
         SetState(a, StateAttack);
-        // Attack returns to Locomotion by itself: remember that.
-        a.animState = StateKey(a, StateLoco);
+        // Attack returns to Locomotion by itself: remember that (Attack_Hurt goes back to
+        // Locomotion_Hurt: a cripple crossfades to its own walk afterwards).
+        a.animState = a.condition == 1 && a.cripple > 0 ? -1 : StateKey(a, StateLoco);
         if (a.animator != null) a.animator.SetFloat(GaitParam, 0f);
     }
 
@@ -1727,6 +1748,15 @@ public class AntManager : MonoBehaviour
         UpdateCondition(a);
     }
 
+    // Debug: cuts these limbs off (Leg_L1..R3, ...), updates the animation set.
+    public void MaimLegs(Ant a, string[] names)
+    {
+        if (a.limbs == null) return;
+        EnsureRigged(a);
+        foreach (var n in names) a.limbs.Sever(n, Flat(UnityEngine.Random.onUnitSphere));
+        UpdateCondition(a);
+    }
+
     // Debug / scripted wounds: cuts 'legs' legs off (and the gaster rig stays), updates the animation set.
     public void MaimLegs(Ant a, int legs)
     {
@@ -1790,13 +1820,16 @@ public class AntManager : MonoBehaviour
         return d.normalized;
     }
 
-    // Whole / hurt (1-3 legs lost) / dying (HP under 20% or 4+ legs lost): picks the animation set.
+    // Whole / hurt (1-3 legs lost) / dying (HP under 20% or 4+ legs lost): picks the animation set;
+    // a hurt ant limps with the cripple walk of the legs it lost (if its model has them).
     void UpdateCondition(Ant a)
     {
         int legs = a.limbs != null ? a.limbs.LegsLost : 0;
         int c = a.health <= a.maxHealth * 0.2f || legs >= 4 ? 2 : legs >= 1 ? 1 : 0;
-        if (c == a.condition) return;
+        int cripple = c == 1 && a.role.nativeCrippleSpeed > 0f ? a.limbs.CrippleWalk() : 0;
+        if (c == a.condition && cripple == a.cripple) return;
         a.condition = c;
+        a.cripple = cripple;
         a.animState = -1;
         if (c > 0 && a.carrying) DropLootNow(a);
     }
@@ -1818,8 +1851,11 @@ public class AntManager : MonoBehaviour
 
     public Ant SpawnForGroup(Vector3 pos, AntGroup group, Vector3 offset, AntRoleType role, bool mutant = false)
     {
-        // A mutant soldier is a hopper (counted as a soldier by its group).
-        if (mutant && role == AntRoleType.Soldier && roles.Length > (int)AntRoleType.Hopper && roles[(int)AntRoleType.Hopper] != null)
+        // Soldiers of an abomination hive are giants; a mutant soldier is a hopper (both are
+        // counted as soldiers by their group).
+        if (group.giants && role == AntRoleType.Soldier && GiantRole(group.giantKind) != null)
+            role = AntRole.GiantType(group.giantKind);
+        else if (mutant && role == AntRoleType.Soldier && roles.Length > (int)AntRoleType.Hopper && roles[(int)AntRoleType.Hopper] != null)
             role = AntRoleType.Hopper;
         Ant a = Spawn(pos, roles[(int)role]);
         if (role != AntRoleType.Queen) SetTier(a, group.tier);
@@ -1898,6 +1934,7 @@ public class AntManager : MonoBehaviour
         a.alive = true;
         a.animState = -1;
         a.condition = 0;
+        a.cripple = 0;
         a.severCooldown = 0f;
         a.carrying = a.carryReady = false;
         a.carryStep = 0;
@@ -1959,7 +1996,7 @@ public class AntManager : MonoBehaviour
             FeralCount--;
         }
 
-        if (killed) Blood.Pool(a.position, a.role.type == AntRoleType.Queen ? 3f : a.role.type == AntRoleType.Soldier ? 1.3f : 1f);
+        if (killed) Blood.Pool(a.position, a.role.type == AntRoleType.Queen || a.role.IsGiant ? 3f : a.role.type == AntRoleType.Soldier ? 1.3f : 1f);
         if (killed) Sfx.Play(a.Role == AntRoleType.Queen ? Sfx.Id.QueenDeath : Sfx.Id.AntDeath, a.position);
         if (killed && maxCorpses > 0)
         {

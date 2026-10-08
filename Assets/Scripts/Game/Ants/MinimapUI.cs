@@ -28,6 +28,9 @@ public class MinimapUI : MonoBehaviour
     static readonly Color RaidColor = new Color(1f, 0.55f, 0.1f);
     static readonly Color SiegeColor = new Color(1f, 0.1f, 0.1f);
     static readonly Color RuinsColor = new Color(0.45f, 0.45f, 0.45f);
+    static readonly Color HiveColor = new Color(0.3f, 1f, 0.35f);
+    // Town outlines on the big map by how covered they are: 0, 1, 2+ shields.
+    static readonly Color[] TownColors = { new Color(1f, 1f, 1f, 0.25f), new Color(1f, 0.8f, 0.2f, 0.4f), new Color(1f, 0.2f, 0.15f, 0.55f) };
     static readonly Color BaseColor = new Color(0.85f, 0.85f, 0.85f);
     static readonly Color PlayerColor = new Color(0.3f, 0.9f, 1f);
     static readonly Color OtherTruckColor = new Color(0.95f, 0.95f, 0.95f);
@@ -75,7 +78,8 @@ public class MinimapUI : MonoBehaviour
             if (kb != null && kb.mKey.wasPressedThisFrame && started) open = !open;
             if (!started || (gm != null && gm.IsDefeated)) open = false;
         }
-        bool visible = started && (!fullMap || open);
+        bool inGarage = gm != null && gm.garage != null && gm.garage.IsOpen;
+        bool visible = started && !inGarage && (!fullMap || open);
         if (frame.activeSelf != visible) frame.SetActive(visible);
         if (!visible) return;
         usedMarkers = 0;
@@ -91,8 +95,19 @@ public class MinimapUI : MonoBehaviour
         if (anthills != null && anthills.Active)
         {
             float k = fullMap ? 1.3f : 1f;
+            if (fullMap)
+                foreach (var c in anthills.Colonies)
+                    Marker(c.center, Mathf.Max(10f, settings.townRadius * 2.2f * scale), TownColors[Mathf.Min(c.shields, TownColors.Length - 1)], ring);
             foreach (var h in anthills.Anthills)
+            {
+                if (h.abomination && !h.IsRuins)
+                {
+                    Marker(h.position, 22f * k, new Color(HiveColor.r, HiveColor.g, HiveColor.b, 0.4f * pulse), dot);
+                    Marker(h.position, 13f * k, HiveColor, dot);
+                    continue;
+                }
                 Marker(h.position, (6f + 2.5f * h.level) * k, h.IsRuins ? RuinsColor : settings.GetLevel(h.level).color * 1.3f, dot);
+            }
             foreach (var e in anthills.Expeditions)
             {
                 if (e.Building) Marker(e.target, 13f * k, SiteColor, ring);
@@ -104,9 +119,9 @@ public class MinimapUI : MonoBehaviour
                 Marker(f.position, 4.5f * k, f.carrying ? ForagerLoadedColor : ForagerColor, dot);
             foreach (var r in anthills.Raids)
             {
-                float px = (5f + Mathf.Sqrt(r.Population) * 1.2f) * k;
+                float px = (5f + Mathf.Sqrt(r.Population * (r.giants ? 10f : 1f)) * 1.2f) * k;
                 if (r.Storming) Marker(r.position, px * 1.6f, new Color(1f, 0.1f, 0.1f, 0.35f * pulse), dot);
-                Marker(r.position, px, r.Storming ? SiegeColor : RaidColor, dot);
+                Marker(r.position, px, r.giants ? HiveColor : r.Storming ? SiegeColor : RaidColor, dot);
             }
         }
 

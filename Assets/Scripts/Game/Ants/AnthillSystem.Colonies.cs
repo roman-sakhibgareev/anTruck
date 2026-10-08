@@ -1,0 +1,482 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using UnityEngine;
+
+// A town of anthills (up to townMaxHills hills around one centre).
+public class AntColony
+{
+    public int id;
+    public Vector3 center;
+    // Refreshed every sim tick (UpdateColonies):
+    public int hills;                  // living anthills (the hive not counted)
+    public int sites;                  // young queens on their way here / building here
+    public Anthill hive;               // its living abomination hive, or null
+    public bool hiveBuilding;          // …or one under construction
+    public int shields;                // towns between it and the player's base
+    public float baseDistance;
+    public bool Alive => hills > 0 || sites > 0 || hive != null || hiveBuilding;
+}
+
+// Towns and the front line. A game starts with initialColonies towns as far from the base as the
+// map allows. A young queen settles in her own town until it has townMaxHills hills; after that
+// she founds a new town one frontStep closer to the base (or, with no room there, to the side).
+// So the ants advance on the base in lines, and every town in front covers the ones behind it:
+// a town is shielded by every town that is at least shieldMinGap closer to the base and within
+// shieldWidth of the line from the base to it. A town covered by abominationShields towns, with
+// abominationMinHills hills, spends its next young queen on an abomination hive behind itself:
+// a huge hill whose soldiers are giants (Role_Giant) that leave in small raids.
+public partial class AnthillSystem
+{
+    readonly List<AntColony> colonies = new List<AntColony>();
+
+    public IReadOnlyList<AntColony> Colonies => colonies;
+    public int HivesBuilt { get; private set; }
+    // (the new hive)
+    public event Action<Anthill> AbominationBuilt;
+
+    public AntColony FindColony(int id)
+    {
+        if (id == 0) return null;
+        for (int i = 0; i < colonies.Count; i++) if (colonies[i].id == id) return colonies[i];
+        return null;
+    }
+
+    AntColony CreateColony(Vector3 center, int id = 0)
+    {
+        var c = new AntColony { id = id != 0 ? id : EntityIds.Next(), center = center };
+        EntityIds.Reserve(c.id);
+        colonies.Add(c);
+        return c;
+    }
+
+    // The population values of an anthill: its level's, or the hive's.
+    public AnthillSettings.AnthillLevel LevelOf(Anthill h) => LevelOf(h, h.level);
+    AnthillSettings.AnthillLevel LevelOf(Anthill h, int level) => h.abomination ? settings.Hive(h.giantKind) : settings.GetLevel(level);
+
+    // ---------- Start of a game ----------
+
+    // Best-candidate sampling with a seeded RNG: each town is the far-from-base candidate with the
+    // most room to the towns placed so far; its first hill is the centre, the rest fill the town.
+    void GenerateColonies(int seed)
+    {
+        var rng = new System.Random(seed);
+        for (int i = 0; i < settings.initialColonies; i++)
+        {
+            Vector3 best = default;
+            float bestScore = float.MinValue;
+            for (int k = 0; k < 120; k++)
+            {
+                var pos = new Vector3(
+                    Mathf.Lerp(mapMin.x, mapMax.x, (float)rng.NextDouble()), 0f,
+                    Mathf.Lerp(mapMin.y, mapMax.y, (float)rng.NextDouble()));
+                float baseDist = FlatDistance(pos, BaseCenter);
+                if (baseDist < settings.colonyStartDistance) continue;
+                if (!IsFreeSite(pos, settings.MaxDiameter * 0.5f, 0)) continue;
+                float room = colonies.Count == 0 ? 0f : float.MaxValue;
+                for (int c = 0; c < colonies.Count; c++) room = Mathf.Min(room, FlatDistance(pos, colonies[c].center));
+                if (colonies.Count > 0 && room < settings.colonySpacing) continue;
+                // Room first, then distance from the base.
+                float score = room + baseDist * 0.25f;
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    best = pos;
+                }
+            }
+            if (bestScore == float.MinValue)
+            {
+                Debug.LogWarning($"Only {colonies.Count} of {settings.initialColonies} starting ant towns found room.");
+                break;
+            }
+            var colony = CreateColony(best);
+            int hills = rng.Next(settings.initialHillsPerColony.x, settings.initialHillsPerColony.y + 1);
+            for (int n = 0; n < hills; n++)
+            {
+                Vector3 spot = best;
+                if (n > 0 && !FindTownSpot(colony, out spot)) break;
+                var h = CreateAnthill(spot, 1);
+                h.colonyId = colony.id;
+                SeedStartingHill(h, rng);
+            }
+        }
+    }
+
+    void SeedStartingHill(Anthill h, System.Random rng)
+    {
+        var level = settings.GetLevel(1);
+        h.counts[(int)AntRoleType.Worker] = rng.Next(settings.startWorkers.x, settings.startWorkers.y + 1);
+        h.counts[(int)AntRoleType.Soldier] = rng.Next(settings.startSoldiers.x, settings.startSoldiers.y + 1);
+        h.guardSoldiers = Mathf.Min(h.Soldiers, level.guardLimit);
+        // Hills start at different stages so they don't all level up / give birth together.
+        h.levelProgress = level.levelUpSupplies * (float)rng.NextDouble() * 0.4f;
+        h.queenProgress = level.queenSupplies * (float)rng.NextDouble() * 0.4f;
+        h.forageTimer = (float)rng.NextDouble() * settings.forageRest * 4f;
+    }
+
+    // ---------- Bookkeeping ----------
+
+    void UpdateColonies()
+    {
+        for (int i = 0; i < colonies.Count; i++)
+        {
+            var c = colonies[i];
+            c.hills = c.sites = 0;
+            c.hive = null;
+            c.hiveBuilding = false;
+        }
+        for (int i = 0; i < anthills.Count; i++)
+        {
+            var h = anthills[i];
+            var c = FindColony(h.colonyId) ?? AdoptHill(h);
+            if (h.IsRuins) continue;
+            if (h.abomination) c.hive = h;
+            else c.hills++;
+        }
+        for (int i = 0; i < expeditions.Count; i++)
+        {
+            var c = FindColony(expeditions[i].colonyId);
+            if (c == null) continue;
+            if (expeditions[i].abomination) c.hiveBuilding = true;
+            else c.sites++;
+        }
+        for (int i = colonies.Count - 1; i >= 0; i--)
+            if (!colonies[i].Alive && !HasRuins(colonies[i])) colonies.RemoveAt(i);
+        for (int i = 0; i < colonies.Count; i++)
+        {
+            colonies[i].baseDistance = FlatDistance(colonies[i].center, BaseCenter);
+            colonies[i].shields = CountShields(colonies[i]);
+        }
+    }
+
+    bool HasRuins(AntColony c)
+    {
+        for (int i = 0; i < anthills.Count; i++) if (anthills[i].colonyId == c.id) return true;
+        return false;
+    }
+
+    // A hill without a town (old save, debug spawn): joins the town it stands in, or starts one.
+    AntColony AdoptHill(Anthill h)
+    {
+        AntColony best = null;
+        float bestDist = settings.townRadius * 1.3f;
+        for (int i = 0; i < colonies.Count; i++)
+        {
+            float d = FlatDistance(h.position, colonies[i].center);
+            if (d < bestDist)
+            {
+                bestDist = d;
+                best = colonies[i];
+            }
+        }
+        best ??= CreateColony(h.position);
+        h.colonyId = best.id;
+        return best;
+    }
+
+    // Towns with living hills between 'c' and the base (see the top).
+    int CountShields(AntColony c)
+    {
+        Vector3 v = c.center - BaseCenter;
+        v.y = 0f;
+        float d = v.magnitude;
+        if (d < 1f) return 0;
+        Vector3 dir = v / d;
+        int n = 0;
+        for (int i = 0; i < colonies.Count; i++)
+        {
+            var s = colonies[i];
+            if (s == c || s.hills == 0) continue;
+            Vector3 w = s.center - BaseCenter;
+            w.y = 0f;
+            float along = Vector3.Dot(w, dir);
+            if (along <= 0f || along > d - settings.shieldMinGap) continue;
+            if ((w - dir * along).magnitude > settings.shieldWidth) continue;
+            n++;
+        }
+        return n;
+    }
+
+    int HiveCount()
+    {
+        int n = 0;
+        for (int i = 0; i < colonies.Count; i++) if (colonies[i].hive != null || colonies[i].hiveBuilding) n++;
+        return n;
+    }
+
+    bool CanBuildHive(AntColony c) =>
+        c != null && c.hive == null && !c.hiveBuilding && c.shields >= settings.abominationShields
+        && c.hills >= settings.abominationMinHills && HiveCount() < settings.maxAbominations;
+
+    // ---------- Where young queens go ----------
+
+    // Hive behind a covered town > a free place in her own town > a new town at the front.
+    bool PlanExpedition(Anthill h, out Vector3 spot, out int colonyId, out bool hive)
+    {
+        hive = false;
+        colonyId = 0;
+        spot = default;
+        var c = FindColony(h.colonyId);
+        if (c != null && CanBuildHive(c) && FindHiveSpot(c, out spot))
+        {
+            hive = true;
+            colonyId = c.id;
+            return true;
+        }
+        if (c != null && c.hills + c.sites < settings.townMaxHills && FindTownSpot(c, out spot))
+        {
+            colonyId = c.id;
+            return true;
+        }
+        // Full: help fill the young town in front first, so the front moves in whole towns.
+        var front = c != null ? TownInFront(c) : null;
+        if (front != null && FindTownSpot(front, out spot))
+        {
+            colonyId = front.id;
+            return true;
+        }
+        if (FindFrontSpot(c != null ? c.center : h.position, out spot))
+        {
+            // The town exists from now on, so others keep their distance from it.
+            colonyId = CreateColony(spot).id;
+            return true;
+        }
+        return false;
+    }
+
+    // The nearest unfinished town between 'c' and the base (or beside it), within reach of a step.
+    AntColony TownInFront(AntColony c)
+    {
+        Vector3 v = c.center - BaseCenter;
+        v.y = 0f;
+        float d = v.magnitude;
+        if (d < 1f) return null;
+        Vector3 dir = v / d;
+        AntColony best = null;
+        float bestDist = settings.frontStep * 1.6f;
+        for (int i = 0; i < colonies.Count; i++)
+        {
+            var s = colonies[i];
+            if (s == c || s.hills + s.sites >= settings.townMaxHills) continue;
+            Vector3 w = s.center - BaseCenter;
+            w.y = 0f;
+            float along = Vector3.Dot(w, dir);
+            if (along > d + settings.shieldMinGap * 0.5f) continue;
+            float dist = FlatDistance(s.center, c.center);
+            if (dist < bestDist)
+            {
+                bestDist = dist;
+                best = s;
+            }
+        }
+        return best;
+    }
+
+    // A free spot in the town, as close to its centre as there is room (a crowded town
+    // spreads a little wider).
+    bool FindTownSpot(AntColony c, out Vector3 spot)
+    {
+        spot = default;
+        float bestScore = float.MinValue;
+        for (int i = 0; i < 60; i++)
+        {
+            Vector3 p = c.center + RandomOffset(settings.townRadius * (i < 40 ? 1f : 1.5f));
+            if (FlatDistance(p, BaseCenter) < settings.expeditionMinBaseDistance) continue;
+            if (NearestColony(p) != c) continue;
+            if (!IsFreeSite(p, settings.MaxDiameter * 0.5f, c.id)) continue;
+            float score = -FlatDistance(p, c.center);
+            if (score > bestScore)
+            {
+                bestScore = score;
+                spot = p;
+            }
+        }
+        return bestScore > float.MinValue;
+    }
+
+    // Behind the town (the side away from the base), as far back as there is room.
+    bool FindHiveSpot(AntColony c, out Vector3 spot)
+    {
+        spot = default;
+        Vector3 back = c.center - BaseCenter;
+        back.y = 0f;
+        back = back.sqrMagnitude > 1f ? back.normalized : Vector3.forward;
+        float radius = settings.Abomination.Diameter * 0.5f;
+        float bestScore = float.MinValue;
+        for (int i = 0; i < 40; i++)
+        {
+            // Mostly straight back; the map edge may push it to the sides.
+            float spread = i < 25 ? 45f : 110f;
+            Vector3 dir = Quaternion.Euler(0f, Range(-spread, spread), 0f) * back;
+            // (the hive is far bigger than a hill: past the town's edge by its own radius)
+            Vector3 p = c.center + dir * Range(settings.townRadius * 0.5f + radius * 0.5f, settings.townRadius * 1.6f + radius);
+            if (!IsFreeSite(p, radius, c.id)) continue;
+            float score = FlatDistance(p, BaseCenter);
+            if (score > bestScore)
+            {
+                bestScore = score;
+                spot = p;
+            }
+        }
+        return bestScore > float.MinValue;
+    }
+
+    // A new town one frontStep closer to the base, at most frontSideways off the line from the
+    // base to the old town; with no room there (or too close to the base already) — beside it.
+    bool FindFrontSpot(Vector3 from, out Vector3 spot)
+    {
+        spot = default;
+        Vector3 toBase = BaseCenter - from;
+        toBase.y = 0f;
+        if (toBase.sqrMagnitude < 1f) toBase = Vector3.forward;
+        Vector3 u = toBase.normalized, side = Vector3.Cross(Vector3.up, u);
+        float bestScore = float.MinValue;
+        for (int i = 0; i < 60; i++)
+        {
+            bool forward = i < 36;
+            Vector3 p = forward
+                ? from + u * settings.frontStep * Range(0.8f, 1.2f) + side * Range(-settings.frontSideways, settings.frontSideways)
+                : from + u * Range(-50f, 100f) + side * Range(settings.colonySpacing, settings.colonySpacing * 1.5f) * (Range(0f, 1f) < 0.5f ? -1f : 1f);
+            if (FlatDistance(p, BaseCenter) < settings.expeditionMinBaseDistance) continue;
+            float room = float.MaxValue;
+            for (int c = 0; c < colonies.Count; c++) room = Mathf.Min(room, FlatDistance(p, colonies[c].center));
+            if (room < settings.colonySpacing) continue;
+            if (!IsFreeSite(p, settings.MaxDiameter * 0.5f, 0)) continue;
+            float score = (forward ? 10000f : 0f) + Mathf.Min(room, 2000f);
+            if (score > bestScore)
+            {
+                bestScore = score;
+                spot = p;
+            }
+        }
+        return bestScore > float.MinValue;
+    }
+
+    AntColony NearestColony(Vector3 pos)
+    {
+        AntColony best = null;
+        float bestDist = float.MaxValue;
+        for (int i = 0; i < colonies.Count; i++)
+        {
+            float d = FlatDistance(pos, colonies[i].center);
+            if (d < bestDist)
+            {
+                bestDist = d;
+                best = colonies[i];
+            }
+        }
+        return best;
+    }
+
+    // Room for a hill of 'radius' at its biggest: hills of the same town keep townGap from each
+    // other, of other towns anthillMinSpacing; flat, free ground on the map.
+    bool IsFreeSite(Vector3 pos, float radius, int colonyId)
+    {
+        // The whole dome on the map.
+        if (pos.x - radius < mapMin.x || pos.x + radius > mapMax.x || pos.z - radius < mapMin.y || pos.z + radius > mapMax.y) return false;
+        for (int i = 0; i < anthills.Count; i++)
+        {
+            var h = anthills[i];
+            float gap = colonyId != 0 && h.colonyId == colonyId ? settings.townGap : settings.anthillMinSpacing;
+            if (FlatDistance(pos, h.position) < radius + MaxRadius(h.abomination) + gap) return false;
+        }
+        for (int i = 0; i < expeditions.Count; i++)
+        {
+            var e = expeditions[i];
+            float gap = colonyId != 0 && e.colonyId == colonyId ? settings.townGap : settings.anthillMinSpacing;
+            if (FlatDistance(pos, e.target) < radius + MaxRadius(e.abomination) + gap) return false;
+        }
+        Vector3 local = pos - terrain.transform.position;
+        Vector3 size = terrain.terrainData.size;
+        if (terrain.terrainData.GetSteepness(local.x / size.x, local.z / size.z) > settings.maxAnthillSlope) return false;
+        return MapLayers.IsFreeGround(terrain, pos, radius + 4f);
+    }
+
+    float MaxRadius(bool hive) => (hive ? settings.Abomination.Diameter : settings.MaxDiameter) * 0.5f;
+
+    // ---------- The hive ----------
+
+    // Built: the escort's soldiers go back to the town (only giants guard the hive), the
+    // workers stay; the young queen becomes the brood mother.
+    void CompleteHive(Expedition e)
+    {
+        var h = CreateAnthill(e.target, 1, 0, -1f, true);
+        h.colonyId = e.colonyId;
+        h.queenYaw = e.queenYaw;
+        h.counts[(int)AntRoleType.Worker] = e.Workers;
+        e.counts[(int)AntRoleType.Worker] = 0;
+        for (int i = e.ants.Count - 1; i >= 0; i--)
+            if (e.ants[i].Role == AntRoleType.Worker) ants.AssignGroup(e.ants[i], h, e.ants[i].position - h.position);
+        if (e.Soldiers > 0)
+        {
+            var r = CreateRaid(e.position + RandomOffset(e.radius + 6f), e.Soldiers, 0, e.parentId);
+            e.counts[(int)AntRoleType.Soldier] = 0;
+            MoveExcess(e, r);
+            r.destination = TownHill(e.colonyId, e.position);
+        }
+        if (e.queenAnt != null) ants.Despawn(e.queenAnt);
+        e.hasQueen = false;
+        RemoveGroup(e);
+        HivesBuilt++;
+        AbominationBuilt?.Invoke(h);
+    }
+
+    // Nearest living ordinary hill of the town.
+    Anthill TownHill(int colonyId, Vector3 pos)
+    {
+        Anthill best = null;
+        float bestDist = float.MaxValue;
+        for (int i = 0; i < anthills.Count; i++)
+        {
+            var h = anthills[i];
+            if (h.colonyId != colonyId || h.IsRuins || h.abomination) continue;
+            float d = FlatDistance(pos, h.position);
+            if (d < bestDist)
+            {
+                bestDist = d;
+                best = h;
+            }
+        }
+        return best;
+    }
+
+    // The soldier role of a group in the abstract fights (giants hit and take much more).
+    AntRole SoldierRole(AntGroup g) => g.giants ? ants.GiantRole(g.giantKind) ?? ants.Role(AntRoleType.Soldier) : ants.Role(AntRoleType.Soldier);
+
+    // ---------- Debug ----------
+
+    // Debug: the town nearest to 'pos' gets a finished hive behind it right away (no conditions).
+    public Anthill DebugBuildHive(Vector3 pos)
+    {
+        UpdateColonies();
+        var c = NearestColony(pos);
+        if (c == null) return null;
+        if (c.hive != null) return c.hive;
+        if (!FindHiveSpot(c, out Vector3 spot))
+        {
+            Vector3 back = c.center - BaseCenter;
+            back.y = 0f;
+            spot = c.center + back.normalized * settings.townRadius;
+        }
+        var e = CreateExpedition(spot, spot, 0, settings.escortSoldiers, settings.escortWorkers, settings.GetLevel(1).queenHealth, 0, c.id, true);
+        StartBuilding(e);
+        CompleteHive(e);
+        UpdateColonies();
+        return c.hive;
+    }
+
+    public string ColonyReport()
+    {
+        var sb = new StringBuilder();
+        sb.Append($"towns={colonies.Count} hives={HiveCount()} built={HivesBuilt}");
+        var sorted = new List<AntColony>(colonies);
+        sorted.Sort((a, b) => b.baseDistance.CompareTo(a.baseDistance));
+        foreach (var c in sorted)
+        {
+            float bearing = Mathf.Atan2(c.center.x - BaseCenter.x, c.center.z - BaseCenter.z) * Mathf.Rad2Deg;
+            sb.Append($"\n  #{c.id} {c.baseDistance:0} m @{bearing:0}°: hills {c.hills}+{c.sites} shields {c.shields}" +
+                      (c.hive != null ? $" HIVE hp {c.hive.health:0} giants {c.hive.TotalSoldiers}" : c.hiveBuilding ? " hive building" : ""));
+        }
+        return sb.ToString();
+    }
+}

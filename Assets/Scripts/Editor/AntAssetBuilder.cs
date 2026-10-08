@@ -9,17 +9,26 @@ using UnityEngine;
 //    Attack_Hurt / Attack_Dying, Alert, Grab, Drop, Death and the hopper's Jump_Windup / Jump_Air / Jump_Land / Leap_Attack. The
 //    code picks the state (CrossFade) and sets Gait / MoveSpeed / TurnSpeed; no root motion.
 //  * AntAnimator_<Role>.overrideController: the same graph with that model's own clips.
-//  * Ant_<Role>.prefab: the model with its Animator and AntLimbRig (limbs flying off);
-//    Anthill_L<n>.prefab: the hill with the collider meshes hidden (MeshCollider, convex)
-//    and only the Intact state shown.
+//    Cripple_NoLeg_L / _NoLeg_R / _NoFront / _NoHind (Idle_Hurt 0 > Crawl_No* 1): a hurt
+//    ant walks the one that fits the legs it lost.
+//  * Ant_<Role>.prefab: the model with its Animator and AntLimbRig (limbs flying off); the
+//    giants (A06 Brute, A07 Titan, A08 Horror) are roles like the others.
+//    Anthill_L<n>.prefab / Abomination_<A|B|C>.prefab: the hill with the collider meshes
+//    hidden (MeshCollider, convex) and only the Intact state shown (the hives: LODGroup).
 public static class AntAssetBuilder
 {
     public const string Folder = "Assets/Prototype/Ants";
     const string ModelFolder = "Assets/Models/Ants/";
 
-    public static readonly string[] RoleModels = { "A01_Worker", "A02_Soldier", "A03_Queen", "A05_Hopper" };
-    public static readonly string[] RoleNames = { "Worker", "Soldier", "Queen", "Hopper" };
+    // Index = AntRoleType.
+    public static readonly string[] RoleModels = { "A01_Worker", "A02_Soldier", "A03_Queen", "A05_Hopper",
+        "A06_Giant_Brute", "A07_Giant_Titan", "A08_Giant_Horror" };
+    public static readonly string[] RoleNames = { "Worker", "Soldier", "Queen", "Hopper", "Giant", "GiantTitan", "GiantHorror" };
     public static readonly string[] AnthillModels = { "H01_Anthill_L1", "H02_Anthill_L2", "H03_Anthill_L3", "H04_Anthill_L4" };
+    // Abomination hives A / B / C (their giants: Brute / Titan / Horror); size from abominations_manifest.json.
+    public static readonly string[] HiveModels = { "H05_Abomination_A", "H05_Abomination_B", "H05_Abomination_C" };
+    static readonly float[] HiveDiameters = { 190.4f, 164.9f, 204f };
+    static readonly float[] HiveHeights = { 94.4f, 106.1f, 130f };
 
     [MenuItem("Tools/Truck Prototype/Build Ant Assets")]
     public static void BuildMenu() => Build();
@@ -34,12 +43,15 @@ public static class AntAssetBuilder
             BuildAntPrefab(RoleModels[i], RoleNames[i], overrides, RoleModels[i]);
             // The same ant with the full skeleton (AntManager swaps to it when a limb is lost).
             string rigModel = RoleModels[i] + "_Rig";
-            if (AssetDatabase.LoadAssetAtPath<GameObject>(ModelFolder + rigModel + ".fbx") == null)
-                AssetDatabase.CopyAsset(ModelFolder + RoleModels[i] + ".fbx", ModelFolder + rigModel + ".fbx");
-            AssetDatabase.ImportAsset(ModelFolder + rigModel + ".fbx", ImportAssetOptions.ForceUpdate);
+            string src = ModelFolder + RoleModels[i] + ".fbx", dst = ModelFolder + rigModel + ".fbx";
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(dst) == null) AssetDatabase.CopyAsset(src, dst);
+            // A re-exported model: the copy follows it (same .meta, so the prefabs keep their links).
+            else if (System.IO.File.GetLastWriteTimeUtc(src) > System.IO.File.GetLastWriteTimeUtc(dst)) System.IO.File.Copy(src, dst, true);
+            AssetDatabase.ImportAsset(dst, ImportAssetOptions.ForceUpdate);
             BuildAntPrefab(rigModel, RoleNames[i] + "_Rig", overrides, RoleModels[i]);
         }
-        for (int i = 0; i < AnthillModels.Length; i++) BuildAnthillPrefab(AnthillModels[i], i + 1);
+        for (int i = 0; i < AnthillModels.Length; i++) BuildAnthillPrefab(AnthillModels[i], "Anthill_L" + (i + 1));
+        for (int i = 0; i < HiveModels.Length; i++) BuildAnthillPrefab(HiveModels[i], HivePrefabName(i));
         AssetDatabase.SaveAssets();
     }
 
@@ -71,6 +83,24 @@ public static class AntAssetBuilder
             l.height = heights[i];
             settings.levels[i] = l;
         }
+        // The abomination hives: their own models A / B / C at scale 1 (balance values stay as tuned).
+        settings.hiveModels = new AnthillSettings.HiveModel[HiveModels.Length];
+        for (int i = 0; i < HiveModels.Length; i++)
+            settings.hiveModels[i] = new AnthillSettings.HiveModel
+            {
+                prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{Folder}/{HivePrefabName(i)}.prefab"),
+                diameter = HiveDiameters[i],
+                height = HiveHeights[i],
+            };
+        settings.abomination.prefab = settings.hiveModels[0].prefab;
+        settings.abomination.diameter = HiveDiameters[0];
+        settings.abomination.height = HiveHeights[0];
+        if (!settings.hiveModelsV1)
+        {
+            // The placeholder was the L4 hill x1.6.
+            settings.abomination.modelScale = 1f;
+            settings.hiveModelsV1 = true;
+        }
         if (migrate)
         {
             var d = ScriptableObject.CreateInstance<AnthillSettings>();
@@ -95,7 +125,7 @@ public static class AntAssetBuilder
     {
         public AntRoleType type;
         public string name;
-        public float scale, center, hitRadius, hitHalf, collision, walk, run, sprint, turn, deathRest;
+        public float scale, center, hitRadius, hitHalf, collision, walk, run, sprint, turn, deathRest, cripple;
         public Vector3 size;
         public Color cube;
         public float health, dmgUnits, dmgStructures, bite, reach;
@@ -105,27 +135,40 @@ public static class AntAssetBuilder
 
     // Sizes / native speeds from Check Ant Models and the README; balance values only on
     // creation, so tuning in the inspector survives rebuilds. The Blender models are built at
-    // ant_scale 0.5 (worker 1.3 m tall): the role scale is 1 (the queen 0.7 = 8 m long).
+    // ant_scale 0.5 (worker 1.3 m tall): the role scale is 1 (the queen 0.7 = 8 m long). The
+    // giants are built at their final size (Brute 35 m long): scale 1 too.
     public static AntRole[] BuildRoles()
     {
         var specs = new[]
         {
             new RoleSpec { type = AntRoleType.Worker, name = "Строитель", scale = 1f, size = new Vector3(3.1f, 1.4f, 3.4f), center = 0.65f,
-                hitRadius = 0.38f, hitHalf = 1.05f, collision = 1.05f, walk = 1.6f, run = 3.5f, sprint = 9.45f, turn = 61f, deathRest = 0.12f,
+                hitRadius = 0.38f, hitHalf = 1.05f, collision = 1.05f, walk = 1.6f, run = 3.5f, sprint = 9.45f, turn = 61f, deathRest = 0.12f, cripple = 0.9f,
                 cube = new Color(0.75f, 0.45f, 0.2f), health = 25f, dmgUnits = 3f, dmgStructures = 12f, bite = 1f, reach = 0.5f, xp = 1, biomass = 1,
                 targetWalk = 2.2f, targetRun = 4.6f },
             new RoleSpec { type = AntRoleType.Soldier, name = "Солдат", scale = 1f, size = new Vector3(4.4f, 2.1f, 5.5f), center = 1f,
-                hitRadius = 0.6f, hitHalf = 1.65f, collision = 1.7f, walk = 1.6f, run = 4f, sprint = 10.95f, turn = 49f, deathRest = 0.03f,
+                hitRadius = 0.6f, hitHalf = 1.65f, collision = 1.7f, walk = 1.6f, run = 4f, sprint = 10.95f, turn = 49f, deathRest = 0.03f, cripple = 0.91f,
                 cube = new Color(0.55f, 0.1f, 0.1f), health = 90f, dmgUnits = 10f, dmgStructures = 5f, bite = 1.2f, reach = 0.7f, xp = 3, biomass = 2,
                 targetWalk = 2.4f, targetRun = 5.2f },
             new RoleSpec { type = AntRoleType.Queen, name = "Королева", scale = 0.7f, size = new Vector3(8.2f, 3.5f, 11.5f), center = 1.7f,
-                hitRadius = 1.2f, hitHalf = 3.9f, collision = 3.65f, walk = 1.7f, run = 3.85f, sprint = 9.5f, turn = 37f, deathRest = 0.37f,
+                hitRadius = 1.2f, hitHalf = 3.9f, collision = 3.65f, walk = 1.7f, run = 3.85f, sprint = 9.5f, turn = 37f, deathRest = 0.37f, cripple = 0.96f,
                 cube = new Color(0.6f, 0.2f, 0.7f), health = 200f, dmgUnits = 2f, dmgStructures = 0f, bite = 2f, reach = 0.5f, xp = 60, biomass = 40,
                 targetWalk = 1.6f, targetRun = 3.2f },
             new RoleSpec { type = AntRoleType.Hopper, name = "Прыгун", scale = 1f, size = new Vector3(3.3f, 1.9f, 4.2f), center = 0.9f,
-                hitRadius = 0.5f, hitHalf = 1.3f, collision = 1.3f, walk = 1.5f, run = 3.75f, sprint = 12.3f, turn = 71f, deathRest = 0.02f,
+                hitRadius = 0.5f, hitHalf = 1.3f, collision = 1.3f, walk = 1.5f, run = 3.75f, sprint = 12.3f, turn = 71f, deathRest = 0.02f, cripple = 1.09f,
                 cube = new Color(0.3f, 0.7f, 0.2f), health = 70f, dmgUnits = 8f, dmgStructures = 4f, bite = 1.1f, reach = 0.6f, xp = 3, biomass = 2,
                 targetWalk = 2.6f, targetRun = 6f },
+            new RoleSpec { type = AntRoleType.Giant, name = "Гигант-громила", scale = 1f, size = new Vector3(25.8f, 13f, 35.2f), center = 6f,
+                hitRadius = 3.8f, hitHalf = 10.5f, collision = 10.5f, walk = 3.58f, run = 7.81f, sprint = 12f, turn = 20.6f, deathRest = 0.76f, cripple = 2.14f,
+                cube = new Color(0.2f, 0.45f, 0.15f), health = 2600f, dmgUnits = 40f, dmgStructures = 90f, bite = 1.8f, reach = 4f, xp = 60, biomass = 40,
+                targetWalk = 3.5f, targetRun = 8f },
+            new RoleSpec { type = AntRoleType.GiantTitan, name = "Гигант-титан", scale = 1f, size = new Vector3(21.7f, 14f, 22.6f), center = 7.5f,
+                hitRadius = 4f, hitHalf = 6.5f, collision = 9.5f, walk = 2.91f, run = 6.73f, sprint = 14f, turn = 22.5f, deathRest = 0.76f, cripple = 1.74f,
+                cube = new Color(0.35f, 0.25f, 0.45f), health = 3600f, dmgUnits = 35f, dmgStructures = 130f, bite = 2f, reach = 3.5f, xp = 80, biomass = 50,
+                targetWalk = 3f, targetRun = 7f },
+            new RoleSpec { type = AntRoleType.GiantHorror, name = "Гигант-ужас", scale = 1f, size = new Vector3(23.5f, 10.6f, 33.2f), center = 5f,
+                hitRadius = 3.6f, hitHalf = 10f, collision = 10f, walk = 3.78f, run = 8.28f, sprint = 11f, turn = 25.7f, deathRest = 0.55f, cripple = 2.27f,
+                cube = new Color(0.55f, 0.15f, 0.12f), health = 2200f, dmgUnits = 55f, dmgStructures = 70f, bite = 1.4f, reach = 4f, xp = 70, biomass = 45,
+                targetWalk = 3.8f, targetRun = 8.5f },
         };
         var roles = new AntRole[specs.Length];
         for (int i = 0; i < specs.Length; i++)
@@ -146,7 +189,15 @@ public static class AntAssetBuilder
                 role.cubeColor = sp.cube;
                 role.walkSpeed = sp.targetWalk;
                 role.runSpeed = sp.targetRun;
+                role.giantModel = true;
                 AssetDatabase.CreateAsset(role, path);
+            }
+            // One-time move of the giant to its own model (it was the soldier x2.8).
+            if (AntRole.IsGiantType(sp.type) && !role.giantModel)
+            {
+                role.giantModel = true;
+                role.scale = sp.scale;
+                role.attackReach = sp.reach;
             }
             // One-time move to the second set of models (built small in Blender, ant_scale 0.5):
             // the sizes below are for scale 1; the movement speeds stay as tuned.
@@ -172,6 +223,7 @@ public static class AntAssetBuilder
             role.nativeWalkSpeed = sp.walk;
             role.nativeRunSpeed = sp.run;
             role.nativeSprintSpeed = sp.sprint;
+            role.nativeCrippleSpeed = Clip(RoleModels[i], "Crawl_NoFront", false) != null ? sp.cripple : 0f;
             var alert = Clip(RoleModels[i], "Alert", false);
             role.alertLength = alert != null ? alert.length : 0f;
             role.nativeTurnSpeed = sp.turn;
@@ -196,6 +248,7 @@ public static class AntAssetBuilder
 
     public static GameObject AntPrefab(int role) => AssetDatabase.LoadAssetAtPath<GameObject>($"{Folder}/Ant_{RoleNames[role]}.prefab");
     public static GameObject AnthillPrefab(int level) => AssetDatabase.LoadAssetAtPath<GameObject>($"{Folder}/Anthill_L{level}.prefab");
+    static string HivePrefabName(int variant) => "Abomination_" + (char)('A' + variant);
 
     static AnimationClip Clip(string model, string name, bool required = true)
     {
@@ -268,6 +321,8 @@ public static class AntAssetBuilder
             s2.speedParameterActive = true;
             s2.speedParameter = "TurnSpeed";
         }
+        foreach (var cripple in new[] { "NoLeg_L", "NoLeg_R", "NoFront", "NoHind" })
+            Locomotion("Cripple_" + cripple, "Idle_Hurt", "Crawl_" + cripple);
         Single("Attack", loco);
         Single("Alert", loco);
         Single("Attack_Hurt", hurt);
@@ -324,11 +379,12 @@ public static class AntAssetBuilder
         Object.DestroyImmediate(go);
     }
 
-    static void BuildAnthillPrefab(string model, int level)
+    static void BuildAnthillPrefab(string model, string prefabName)
     {
         var fbx = AssetDatabase.LoadAssetAtPath<GameObject>(ModelFolder + model + ".fbx");
         var go = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
-        go.name = "Anthill_L" + level;
+        go.name = prefabName;
+        Renderer[] lods = new Renderer[3];
         foreach (Transform c in go.transform)
         {
             string n = c.name;
@@ -347,8 +403,24 @@ public static class AntAssetBuilder
             {
                 c.gameObject.SetActive(false);
             }
+            else if (n.EndsWith("_Intact")) lods[0] = c.GetComponent<Renderer>();
+            else if (n.EndsWith("_Intact_LOD1")) lods[1] = c.GetComponent<Renderer>();
+            else if (n.EndsWith("_Intact_LOD2")) lods[2] = c.GetComponent<Renderer>();
         }
-        PrefabUtility.SaveAsPrefabAsset(go, $"{Folder}/Anthill_L{level}.prefab");
+        // The hives' Intact state has LOD1 / LOD2 (they are toggled with it, AnthillView).
+        if (lods[1] != null && lods[2] != null)
+        {
+            var group = go.GetComponent<LODGroup>();
+            if (group == null) group = go.AddComponent<LODGroup>();
+            group.SetLODs(new[]
+            {
+                new LOD(0.35f, new[] { lods[0] }),
+                new LOD(0.12f, new[] { lods[1] }),
+                new LOD(0.005f, new[] { lods[2] }),
+            });
+            group.RecalculateBounds();
+        }
+        PrefabUtility.SaveAsPrefabAsset(go, $"{Folder}/{prefabName}.prefab");
         Object.DestroyImmediate(go);
     }
 }

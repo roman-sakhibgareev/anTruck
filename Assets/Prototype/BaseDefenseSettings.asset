@@ -18,7 +18,8 @@ MonoBehaviour:
   segmentHealth: 3000
   rubbleHeight: 0.8
   damagedMinHeight: 0.75
-  gateWidth: 8
+  gateWidth: 10
+  layoutV2Migrated: 1
   gateSegments: 2
   gateSegmentHealth: 4000
   gatePassableOpen: 0.7

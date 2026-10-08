@@ -38,6 +38,8 @@ public abstract class AntGroup
     public float radius;               // area the group's ants keep out of (anthill dome)
     public int tier;                   // evolution tier its ants were born with (Evolution)
     public Vector3[] spawnPath;        // way out of the entrance the last SpawnSpot picked
+    public bool giants;                // its soldiers are giants (an abomination hive and its raids)
+    public int giantKind;              // …of this kind (AntRole.GiantType: the hive's variant)
 
     // Queen
     public bool hasQueen;
@@ -114,6 +116,8 @@ public abstract class AntGroup
 public class Anthill : AntGroup, IDamageable
 {
     public int level = 1;
+    public int colonyId;               // the town (AntColony) it belongs to
+    public bool abomination;           // the colony's monster hive: lays giants, never levels up
     public AnthillState state;
     public int guardSoldiers;          // part of counts[Soldier] that stays home
     public float productionTimer;
@@ -225,6 +229,8 @@ public class Expedition : AntGroup
     public ExpeditionState state;
     public Vector3 target;
     public int parentId;
+    public int colonyId;               // town the new hill joins (a new town is created at launch)
+    public bool abomination;           // builds the colony's abomination hive
     public float progress;             // 0..1 building
     public float stallTimer;           // time left waiting for workers
     public bool reinforcementSent;

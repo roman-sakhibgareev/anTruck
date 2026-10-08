@@ -215,7 +215,102 @@ public class AnthillSettings : ScriptableObject
     [Tooltip("Max terrain slope (degrees) for an anthill spot.")]
     public float maxAnthillSlope = 20f;
 
+    [Header("Colonies (towns and the front line)")]
+    [Tooltip("Towns at the start of a game, as far from the base as the map allows (initialAnthills is no longer used).")]
+    public int initialColonies = 6;
+    [Tooltip("Anthills each starting town begins with.")]
+    public Vector2Int initialHillsPerColony = new Vector2Int(2, 3);
+    [Tooltip("Starting towns are at least this far from the base (the map is ±1600 m).")]
+    public float colonyStartDistance = 1250f;
+    [Tooltip("Anthills one town grows to before its young queens go one step closer to the base.")]
+    public int townMaxHills = 6;
+    [Tooltip("Hills of a town stand within this distance of its centre.")]
+    public float townRadius = 140f;
+    [Tooltip("Gap between two hills of the same town (at their biggest), m.")]
+    public float townGap = 12f;
+    [Tooltip("A new town is founded this much closer to the base than the town its queen came from.")]
+    public float frontStep = 300f;
+    [Tooltip("...and at most this far to the side of the line from the base to the old town, m.")]
+    public float frontSideways = 220f;
+    [Tooltip("Centres of two towns are at least this far apart.")]
+    public float colonySpacing = 330f;
+    [Tooltip("A town shields another one when it is at least this much closer to the base...")]
+    public float shieldMinGap = 150f;
+    [Tooltip("...and at most this far to the side of the line from the base to it.")]
+    public float shieldWidth = 420f;
+
+    [Header("Abomination (monster hive in the rear)")]
+    [Tooltip("Towns shielded by this many towns in front of them build an abomination hive behind them.")]
+    public int abominationShields = 2;
+    [Tooltip("...if they have at least this many living anthills.")]
+    public int abominationMinHills = 3;
+    public int maxAbominations = 4;
+    [Tooltip("The hive is built this many times slower than an anthill.")]
+    public float abominationBuildFactor = 0.3f;
+    [Tooltip("The hive's balance values (model and size come from hiveModels). Its soldiers are giants.")]
+    public AnthillLevel abomination = new AnthillLevel
+    {
+        diameter = 59f, height = 21f, modelScale = 1.6f, productionInterval = 50f, guardLimit = 2, workerShare = 0.6f, queenHealth = 900f,
+        queenOnTop = true, raidSoldiers = 3, raidWorkers = 0, health = 40000f, workerCap = 14, soldierCap = 7, levelUpSupplies = 0f,
+        queenSupplies = 0f, color = new Color(0.25f, 0.9f, 0.35f),
+    };
+
+    [System.Serializable]
+    public struct HiveModel
+    {
+        public GameObject prefab;
+        [Tooltip("Diameter (with the tongue ramps) and height of the model at scale 1, m.")]
+        public float diameter;
+        public float height;
+    }
+
+    [Tooltip("Hive variants A Brood Mound / B Bone Spire / C Hive Maw (Blender H05_Abomination_*); variant i lays giant kind i (Brute / Titan / Horror).")]
+    public HiveModel[] hiveModels;
+    [HideInInspector] public bool hiveModelsV1;
+
     public AnthillLevel GetLevel(int level) => levels[Mathf.Clamp(level, 1, levels.Length) - 1];
+    public int HiveVariants => hiveModels != null && hiveModels.Length > 0 ? hiveModels.Length : 1;
+
+    // Which hive grows on a spot: fixed by the position (saves keep it without a field).
+    public int HiveVariantAt(Vector3 pos)
+    {
+        int h = Mathf.RoundToInt(pos.x) * 73856093 ^ Mathf.RoundToInt(pos.z) * 19349663;
+        return (h & 0x7fffffff) % HiveVariants;
+    }
+
+    // The hive of one variant: the abomination balance with that model and size.
+    public AnthillLevel Hive(int variant)
+    {
+        var a = abomination;
+        if (hiveModels != null && hiveModels.Length > 0)
+        {
+            var m = hiveModels[Mathf.Clamp(variant, 0, hiveModels.Length - 1)];
+            if (m.prefab != null)
+            {
+                a.prefab = m.prefab;
+                a.diameter = m.diameter;
+                a.height = m.height;
+            }
+        }
+        if (a.prefab == null) a.prefab = levels[levels.Length - 1].prefab;
+        if (a.diameter <= 0f) { a.diameter = levels[levels.Length - 1].diameter; a.height = levels[levels.Length - 1].height; }
+        return a;
+    }
+
+    // The biggest hive (room planning).
+    public AnthillLevel Abomination
+    {
+        get
+        {
+            var best = Hive(0);
+            for (int i = 1; i < HiveVariants; i++)
+            {
+                var h = Hive(i);
+                if (h.Diameter > best.Diameter) best = h;
+            }
+            return best;
+        }
+    }
     public int MaxLevel => levels.Length;
     public float MaxDiameter => levels[levels.Length - 1].Diameter;
 }

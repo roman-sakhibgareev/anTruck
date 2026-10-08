@@ -116,7 +116,7 @@ MonoBehaviour:
   queenSpawnCapMultiplier: 1.5
   queenReturnDelay: 8
   ruinsLifetime: 90
-  maxAnthills: 60
+  maxAnthills: 90
   raidSpeed: 4.2
   raidChaseSpeed: 12.599999
   raidStep: {x: 40, y: 90}
@@ -159,3 +159,48 @@ MonoBehaviour:
   initialAnthillSpacing: 300
   anthillMinSpacing: 60
   maxAnthillSlope: 20
+  initialColonies: 6
+  initialHillsPerColony: {x: 2, y: 3}
+  colonyStartDistance: 1250
+  townMaxHills: 6
+  townRadius: 140
+  townGap: 12
+  frontStep: 300
+  frontSideways: 220
+  colonySpacing: 330
+  shieldMinGap: 150
+  shieldWidth: 420
+  abominationShields: 2
+  abominationMinHills: 3
+  maxAbominations: 4
+  abominationBuildFactor: 0.3
+  abomination:
+    prefab: {fileID: 1777224944662432099, guid: a8ac9a5b39ea1ec41b92e545722de067, type: 3}
+    diameter: 190.4
+    height: 94.4
+    modelScale: 1
+    health: 40000
+    workerCap: 14
+    soldierCap: 7
+    levelUpSupplies: 0
+    queenSupplies: 0
+    productionInterval: 50
+    guardLimit: 2
+    workerShare: 0.6
+    raiderCap: 0
+    queenHealth: 900
+    queenOnTop: 1
+    raidSoldiers: 3
+    raidWorkers: 0
+    color: {r: 0.25, g: 0.9, b: 0.35, a: 1}
+  hiveModels:
+  - prefab: {fileID: 1777224944662432099, guid: a8ac9a5b39ea1ec41b92e545722de067, type: 3}
+    diameter: 190.4
+    height: 94.4
+  - prefab: {fileID: 4809071247946658313, guid: 3b16d0a65917da647a925cddd0bf323c, type: 3}
+    diameter: 164.9
+    height: 106.1
+  - prefab: {fileID: 7609503334010126866, guid: 1e6990cdb175c5b4c9bf7ba3d30feffe, type: 3}
+    diameter: 204
+    height: 130
+  hiveModelsV1: 1

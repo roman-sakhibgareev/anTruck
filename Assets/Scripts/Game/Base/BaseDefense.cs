@@ -13,7 +13,8 @@ public class BaseStructure : IDamageable
     public StructureKind kind;
     public int index;                  // in BaseDefense.Structures
     public int side = -1;              // walls / gate: 0 north, 1 east, 2 south, 3 west
-    public Transform visual;           // scaled box (walls, gate, HQ) or root (tower)
+    public Transform visual;           // scaled box (walls, gate, HQ) or root (tower / modelled wall)
+    public GameObject intactModel, damagedModel;   // modelled walls / gate: swapped by health instead of sinking
     public Collider collider;
     public Renderer[] renderers = new Renderer[0];
     public Transform rubble;
@@ -78,6 +79,15 @@ public class BaseDefense : MonoBehaviour
     public Material gateMaterial;
     public Material hqMaterial;
     public Material rubbleMaterial;
+
+    [Header("Models (Assets/Models/Base/Walls); boxes when missing")]
+    [Tooltip("Model length of a wall segment / gate leaf along X: segments are stretched to fit their run.")]
+    public float modelSegmentLength = 5f;
+    public GameObject wallIntact, wallIntactB, wallDamaged, wallRubble;
+    public GameObject gateIntact, gateDamaged, gateRubble, gateFrame;
+    public GameObject hqIntact, hqDamaged, hqRubble;
+    [Tooltip("Modelled segments switch to the damaged model at or below this share of health.")]
+    [Range(0f, 1f)] public float damagedModelBelow = 0.5f;
 
     readonly List<BaseStructure> structures = new List<BaseStructure>();
     readonly List<BaseStructure> walls = new List<BaseStructure>();     // walls + gate, per side in order
@@ -149,6 +159,12 @@ public class BaseDefense : MonoBehaviour
         AddWallRun(root, 2, new Vector3(outer * 0.5f, 0f, -wc), Vector3.left, outer, settings.segmentLength, StructureKind.Wall);
         AddWallRun(root, 3, new Vector3(-wc, 0f, -half), Vector3.forward, half * 2f, settings.segmentLength, StructureKind.Wall);
         GateClosedBounds = new Bounds(transform.TransformPoint(new Vector3(0f, h * 0.5f, wc)), new Vector3(gw, h, t));
+        if (gateFrame != null)
+        {
+            var frame = Instantiate(gateFrame, root, false);
+            frame.name = "GateFrame";
+            frame.transform.localPosition = new Vector3(0f, 0f, wc);
+        }
 
         // Headquarters in the middle.
         var hq = new BaseStructure
@@ -160,13 +176,39 @@ public class BaseDefense : MonoBehaviour
             maxHealth = settings.hqHealth,
             color = hqMaterial != null ? hqMaterial.GetColor(BaseColorId) : Color.gray,
         };
-        var hqGo = Box("Headquarters", transform, new Vector3(0f, hq.height * 0.5f, 0f), settings.hqSize, hqMaterial, true);
-        var roof = Box("Roof", hqGo.transform, new Vector3(0f, 0.55f, 0f), new Vector3(1.1f, 0.1f, 1.1f), wallMaterial, false);
-        var mast = Box("Mast", hqGo.transform, new Vector3(0.3f, 0.95f, 0.3f), new Vector3(0.03f, 0.8f, 0.03f), wallMaterial, false);
-        hq.visual = hqGo.transform;
-        hq.collider = hqGo.GetComponent<Collider>();
-        hq.renderers = new[] { hqGo.GetComponent<Renderer>(), roof.GetComponent<Renderer>(), mast.GetComponent<Renderer>() };
-        hq.rubble = Box("Rubble", transform, new Vector3(0f, settings.rubbleHeight * 0.5f, 0f), new Vector3(settings.hqSize.x * 1.1f, settings.rubbleHeight * 1.5f, settings.hqSize.z * 1.1f), rubbleMaterial, false).transform;
+        if (hqIntact != null)
+        {
+            // Collider box on the root, intact / damaged models under it, rubble beside it.
+            var hqGo = new GameObject("Headquarters");
+            hqGo.transform.SetParent(transform, false);
+            var box = hqGo.AddComponent<BoxCollider>();
+            box.center = Vector3.up * hq.height * 0.5f;
+            box.size = settings.hqSize;
+            hq.intactModel = Model(hqIntact, hqGo.transform, 1f);
+            if (hqDamaged != null)
+            {
+                hq.damagedModel = Model(hqDamaged, hqGo.transform, 1f);
+                hq.damagedModel.SetActive(false);
+            }
+            hq.visual = hqGo.transform;
+            hq.collider = box;
+            hq.renderers = new Renderer[0];
+            var rubble = new GameObject("Rubble");
+            rubble.transform.SetParent(transform, false);
+            if (hqRubble != null) Model(hqRubble, rubble.transform, 1f);
+            else Box("Heap", rubble.transform, new Vector3(0f, settings.rubbleHeight * 0.5f, 0f), new Vector3(settings.hqSize.x * 1.1f, settings.rubbleHeight * 1.5f, settings.hqSize.z * 1.1f), rubbleMaterial, false);
+            hq.rubble = rubble.transform;
+        }
+        else
+        {
+            var hqGo = Box("Headquarters", transform, new Vector3(0f, hq.height * 0.5f, 0f), settings.hqSize, hqMaterial, true);
+            var roof = Box("Roof", hqGo.transform, new Vector3(0f, 0.55f, 0f), new Vector3(1.1f, 0.1f, 1.1f), wallMaterial, false);
+            var mast = Box("Mast", hqGo.transform, new Vector3(0.3f, 0.95f, 0.3f), new Vector3(0.03f, 0.8f, 0.03f), wallMaterial, false);
+            hq.visual = hqGo.transform;
+            hq.collider = hqGo.GetComponent<Collider>();
+            hq.renderers = new[] { hqGo.GetComponent<Renderer>(), roof.GetComponent<Renderer>(), mast.GetComponent<Renderer>() };
+            hq.rubble = Box("Rubble", transform, new Vector3(0f, settings.rubbleHeight * 0.5f, 0f), new Vector3(settings.hqSize.x * 1.1f, settings.rubbleHeight * 1.5f, settings.hqSize.z * 1.1f), rubbleMaterial, false).transform;
+        }
         hq.rubble.gameObject.SetActive(false);
         Headquarters = hq;
         Register(hq);
@@ -191,17 +233,60 @@ public class BaseDefense : MonoBehaviour
             };
             var mat = kind == StructureKind.Gate ? gateMaterial : wallMaterial;
             s.color = mat != null ? mat.GetColor(BaseColorId) : Color.gray;
-            var go = Box($"{kind}_{side}_{i}", parent, local + Vector3.up * h * 0.5f, new Vector3(len - 0.02f, h, t), mat, true);
-            go.transform.localRotation = Quaternion.LookRotation(outwardLocal);
-            // Box scale is (length, height, thickness) in the rotated frame: x along the wall.
-            s.visual = go.transform;
-            s.collider = go.GetComponent<Collider>();
-            s.renderers = new[] { go.GetComponent<Renderer>() };
-            var rubble = Box("Rubble", parent, local + Vector3.up * settings.rubbleHeight * 0.5f, new Vector3(len, settings.rubbleHeight, t * 1.6f), rubbleMaterial, false);
-            rubble.transform.localRotation = go.transform.localRotation;
-            Destroy(rubble.GetComponent<Collider>());
-            rubble.SetActive(false);
-            s.rubble = rubble.transform;
+            bool gate = kind == StructureKind.Gate;
+            var intact = gate ? gateIntact : (wallIntactB != null && i % 3 == 1 ? wallIntactB : wallIntact);
+            var damaged = gate ? gateDamaged : wallDamaged;
+            var rubbleModel = gate ? gateRubble : wallRubble;
+            var rotation = Quaternion.LookRotation(outwardLocal);
+            // Gate leaves: the second one is the mirror image of the first.
+            float stretch = len / modelSegmentLength * (gate && i % 2 == 1 ? -1f : 1f);
+            if (intact != null)
+            {
+                // Collider box on the root, models under it (stretched along the wall).
+                var go = new GameObject($"{kind}_{side}_{i}");
+                go.transform.SetParent(parent, false);
+                go.transform.localPosition = local;
+                go.transform.localRotation = rotation;
+                var box = go.AddComponent<BoxCollider>();
+                box.center = Vector3.up * h * 0.5f;
+                box.size = new Vector3(len - 0.02f, h, t);
+                s.intactModel = Model(intact, go.transform, stretch);
+                if (damaged != null)
+                {
+                    s.damagedModel = Model(damaged, go.transform, stretch);
+                    s.damagedModel.SetActive(false);
+                }
+                s.visual = go.transform;
+                s.collider = box;
+                // Damage shows as the damaged model, no tint (the models have several materials).
+                s.renderers = new Renderer[0];
+            }
+            else
+            {
+                var go = Box($"{kind}_{side}_{i}", parent, local + Vector3.up * h * 0.5f, new Vector3(len - 0.02f, h, t), mat, true);
+                go.transform.localRotation = rotation;
+                // Box scale is (length, height, thickness) in the rotated frame: x along the wall.
+                s.visual = go.transform;
+                s.collider = go.GetComponent<Collider>();
+                s.renderers = new[] { go.GetComponent<Renderer>() };
+            }
+            if (rubbleModel != null)
+            {
+                var rubble = new GameObject("Rubble");
+                rubble.transform.SetParent(parent, false);
+                rubble.transform.localPosition = local;
+                rubble.transform.localRotation = rotation;
+                Model(rubbleModel, rubble.transform, stretch);
+                rubble.SetActive(false);
+                s.rubble = rubble.transform;
+            }
+            else
+            {
+                var rubble = Box("Rubble", parent, local + Vector3.up * settings.rubbleHeight * 0.5f, new Vector3(len, settings.rubbleHeight, t * 1.6f), rubbleMaterial, false);
+                rubble.transform.localRotation = rotation;
+                rubble.SetActive(false);
+                s.rubble = rubble.transform;
+            }
             s.forward = transform.TransformDirection(outwardLocal);
             s.right = Vector3.Cross(Vector3.up, s.forward);
             s.outward = s.forward;
@@ -224,6 +309,15 @@ public class BaseDefense : MonoBehaviour
 
     // Towers (BaseTowers) register their structures here too.
     public void AddStructure(BaseStructure s) => Register(s);
+
+    static GameObject Model(GameObject prefab, Transform parent, float stretch)
+    {
+        var go = Instantiate(prefab, parent, false);
+        go.name = prefab.name;
+        go.transform.localScale = new Vector3(stretch, 1f, 1f);
+        foreach (var c in go.GetComponentsInChildren<Collider>()) Destroy(c);
+        return go;
+    }
 
     static GameObject Box(string name, Transform parent, Vector3 localPos, Vector3 size, Material mat, bool collider)
     {
@@ -307,7 +401,13 @@ public class BaseDefense : MonoBehaviour
         if (s.visual != null)
         {
             s.visual.gameObject.SetActive(!s.destroyed);
-            if (s.IsWall)
+            if (s.intactModel != null)
+            {
+                bool damaged = s.damagedModel != null && f <= damagedModelBelow;
+                s.intactModel.SetActive(!damaged);
+                if (s.damagedModel != null) s.damagedModel.SetActive(damaged);
+            }
+            else if (s.IsWall)
             {
                 float h = s.height * Mathf.Lerp(settings.damagedMinHeight, 1f, f);
                 Vector3 scale = s.visual.localScale;

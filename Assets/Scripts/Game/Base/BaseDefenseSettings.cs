@@ -28,8 +28,9 @@ public class BaseDefenseSettings : ScriptableObject
     [Range(0.3f, 1f)] public float damagedMinHeight = 0.75f;
 
     [Header("Gate")]
-    [Tooltip("Opening in the north wall: fits the truck with room to spare.")]
-    public float gateWidth = 8f;
+    [Tooltip("Opening in the north wall: fits the biggest truck with room to spare.")]
+    public float gateWidth = 10f;
+    [HideInInspector] public bool layoutV2Migrated;   // 80 m base, 10 m gate
     [Tooltip("The gate is made of this many segments.")]
     public int gateSegments = 2;
     public float gateSegmentHealth = 4000f;

@@ -7,7 +7,8 @@ using UnityEngine;
 public class AnthillView : MonoBehaviour
 {
     GameObject model;
-    Transform intact, damaged, ruins, collider, colliderRuins;
+    Transform intact, damaged, ruins, collider, colliderRuins, queenSeat;
+    readonly List<Transform> intactLods = new List<Transform>();
     readonly List<Transform> entrances = new List<Transform>();
     // Marker chain of every entrance (Hole = rim, HoleIn = hidden point inside, Ground = foot).
     readonly Dictionary<int, Transform> holes = new Dictionary<int, Transform>(), holesIn = new Dictionary<int, Transform>(), grounds = new Dictionary<int, Transform>();
@@ -31,6 +32,61 @@ public class AnthillView : MonoBehaviour
     }
 
     int tier;
+    bool abomination;
+    Transform spikes;
+
+    // Abomination hive: its own model (H05_Abomination_*) as is; on a plain hill model (no hive
+    // models yet) a sick, bruised colour and bony spikes all over the dome. Call before or after SetLevel.
+    public void SetAbomination(bool on)
+    {
+        abomination = on;
+        BuildSpikes();
+        ApplyTint();
+        ApplyState();
+    }
+
+    static readonly Color HiveTint = new Color(0.62f, 0.38f, 0.55f);
+    // The hive models are built light (README: meant to be tinted): toned down to the map.
+    static readonly Color HiveModelTint = new Color(0.72f, 0.66f, 0.68f);
+    static readonly Color SpikeColor = new Color(0.22f, 0.07f, 0.1f);
+
+    void BuildSpikes()
+    {
+        if (spikes != null) Destroy(spikes.gameObject);
+        spikes = null;
+        if (!abomination || model == null || OwnHiveModel) return;
+        var source = model.GetComponentInChildren<Renderer>(true);
+        spikes = new GameObject("HiveSpikes").transform;
+        spikes.SetParent(model.transform, false);
+        // The model is scaled: spikes are placed in its unscaled space.
+        float s = model.transform.localScale.x;
+        float r = diameter * 0.5f / s, h = height / s;
+        var rng = new System.Random(Mathf.RoundToInt(transform.position.x * 13f + transform.position.z * 7f));
+        var block = new MaterialPropertyBlock();
+        block.SetColor("_BaseColor", SpikeColor);
+        for (int i = 0; i < 22; i++)
+        {
+            float a = (float)rng.NextDouble() * Mathf.PI * 2f;
+            float f = 0.25f + 0.65f * (float)rng.NextDouble();
+            var pos = new Vector3(Mathf.Cos(a) * f * r, h * Mathf.Sqrt(1f - f * f) * 0.85f, Mathf.Sin(a) * f * r);
+            Vector3 outward = new Vector3(pos.x, 0f, pos.z).normalized;
+            float tilt = 20f + 45f * f;
+            float length = h * (0.35f + 0.6f * (float)rng.NextDouble());
+            float thick = length * 0.09f;
+            var spike = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            Destroy(spike.GetComponent<Collider>());
+            spike.name = "Spike";
+            spike.transform.SetParent(spikes, false);
+            spike.transform.localRotation = Quaternion.AngleAxis(tilt, Vector3.Cross(Vector3.up, outward));
+            spike.transform.localScale = new Vector3(thick, length * 0.5f, thick);
+            spike.transform.localPosition = pos + spike.transform.localRotation * Vector3.up * length * 0.35f;
+            var mr = spike.GetComponent<Renderer>();
+            if (source != null) mr.sharedMaterial = source.sharedMaterial;
+            mr.SetPropertyBlock(block);
+        }
+    }
+
+    bool OwnHiveModel => model != null && model.name.StartsWith("Abomination");
 
     // Evolution tier: the dome is tinted like the ants.
     public void SetTier(int newTier)
@@ -45,10 +101,12 @@ public class AnthillView : MonoBehaviour
         var block = new MaterialPropertyBlock();
         foreach (var r in model.GetComponentsInChildren<Renderer>(true))
         {
-            if (tier <= 0) { r.SetPropertyBlock(null); continue; }
+            if (spikes != null && r.transform.IsChildOf(spikes)) continue;
+            if (tier <= 0 && !abomination) { r.SetPropertyBlock(null); continue; }
             r.GetPropertyBlock(block);
             Color baseColor = r.sharedMaterial != null && r.sharedMaterial.HasProperty("_BaseColor") ? r.sharedMaterial.GetColor("_BaseColor") : Color.white;
             Color tint = Color.Lerp(Color.white, Evolution.Tint(tier), 0.6f);
+            if (abomination) tint *= OwnHiveModel ? HiveModelTint : HiveTint;
             block.SetColor("_BaseColor", baseColor * tint);
             r.SetPropertyBlock(block);
         }
@@ -64,7 +122,8 @@ public class AnthillView : MonoBehaviour
         model = Instantiate(level.prefab, transform, false);
         model.name = level.prefab.name;
         model.transform.localScale = Vector3.one * level.Scale;
-        intact = damaged = ruins = collider = colliderRuins = null;
+        intact = damaged = ruins = collider = colliderRuins = queenSeat = null;
+        intactLods.Clear();
         entrances.Clear();
         entranceIds.Clear();
         holes.Clear();
@@ -77,7 +136,9 @@ public class AnthillView : MonoBehaviour
             if (n.Contains("_HoleIn_")) { holesIn[id] = c; continue; }
             if (n.Contains("_Hole_")) { holes[id] = c; continue; }
             if (n.Contains("_Ground_")) { grounds[id] = c; continue; }
-            if (n.EndsWith("_Intact")) intact = c;
+            if (n.EndsWith("_QueenSeat")) queenSeat = c;
+            else if (n.Contains("_Intact_LOD")) intactLods.Add(c);
+            else if (n.EndsWith("_Intact")) intact = c;
             else if (n.EndsWith("_Damaged")) damaged = c;
             else if (n.EndsWith("_Collider_Ruins")) colliderRuins = c;
             else if (n.EndsWith("_Collider")) collider = c;
@@ -85,6 +146,8 @@ public class AnthillView : MonoBehaviour
             else if (n.Contains("_Spawn_")) { entrances.Add(c); entranceIds.Add(id); }
         }
         entranceReady = new float[entrances.Count];
+        spikes = null;
+        BuildSpikes();
         ApplyState();
         ApplyRise();
         ApplyTint();
@@ -101,10 +164,12 @@ public class AnthillView : MonoBehaviour
     {
         if (model == null) return;
         if (intact != null) intact.gameObject.SetActive(state == AnthillState.Intact);
+        foreach (var l in intactLods) l.gameObject.SetActive(state == AnthillState.Intact);
         if (damaged != null) damaged.gameObject.SetActive(state == AnthillState.Damaged);
         if (ruins != null) ruins.gameObject.SetActive(state == AnthillState.Ruins);
         if (collider != null) collider.gameObject.SetActive(state != AnthillState.Ruins);
         if (colliderRuins != null) colliderRuins.gameObject.SetActive(state == AnthillState.Ruins);
+        if (spikes != null) spikes.gameObject.SetActive(state != AnthillState.Ruins);
     }
 
     // Construction: 0 = under the ground, 1 = built. Colliders only once it's up.
@@ -164,11 +229,17 @@ public class AnthillView : MonoBehaviour
         return false;
     }
 
-    // The queen lies on top of a big hill, or alongside a small one (she is longer than it).
+    // The queen lies on top of a big hill, or alongside a small one (she is longer than it);
+    // a hive has its own seat (QueenSeat marker).
     public bool QueenPose(float yaw, float queenWidth, out Vector3 position, out Vector3 heading)
     {
         Vector3 dir = Quaternion.Euler(0f, yaw, 0f) * Vector3.forward;
-        if (queenOnTop)
+        if (queenSeat != null)
+        {
+            position = queenSeat.position;
+            heading = dir;
+        }
+        else if (queenOnTop)
         {
             position = transform.position + Vector3.up * (height * 0.82f * rise);
             heading = dir;

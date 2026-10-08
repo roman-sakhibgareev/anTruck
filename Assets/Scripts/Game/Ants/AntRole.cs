@@ -1,6 +1,7 @@
 using UnityEngine;
 
-public enum AntRoleType { Worker = 0, Soldier = 1, Queen = 2, Hopper = 3 }
+// Giant / GiantTitan / GiantHorror: the abomination hives' monsters (Brute, Titan, Horror).
+public enum AntRoleType { Worker = 0, Soldier = 1, Queen = 2, Hopper = 3, Giant = 4, GiantTitan = 5, GiantHorror = 6 }
 
 // One kind of ant: model, size, movement and combat values. Sizes and native animation
 // speeds are given for the model as built (scale 1, see fromBlender/Ants/ANTS_README.md);
@@ -9,7 +10,8 @@ public enum AntRoleType { Worker = 0, Soldier = 1, Queen = 2, Hopper = 3 }
 [CreateAssetMenu(menuName = "Truck Prototype/Ant Role", fileName = "AntRole")]
 public class AntRole : ScriptableObject
 {
-    public const int Count = 4;
+    public const int Count = 7;
+    public const int GiantKinds = 3;
     // Roles counted in group populations (queens are tracked separately by their groups).
     public const int RegularCount = 2;
 
@@ -45,6 +47,8 @@ public class AntRole : ScriptableObject
     public float nativeTurnSpeed = 60f;
     [Tooltip("The Death clip ends with the body this high above the ground (scale 1): the corpse is lowered by it.")]
     public float deathRestHeight = 0f;
+    [Tooltip("Cripple walks (Crawl_NoLeg_L/R, Crawl_NoFront, Crawl_NoHind), m/s at scale 1; 0 = no such clips.")]
+    public float nativeCrippleSpeed;
     [Tooltip("Length of the Alert clip, s (0 = no Alert clip).")]
     public float alertLength;
 
@@ -74,6 +78,7 @@ public class AntRole : ScriptableObject
     [Tooltip("Flight speed along the ground, m/s.")]
     public float jumpSpeed = 16f;
     [HideInInspector] public bool modelV2;
+    [HideInInspector] public bool giantModel;      // giants: moved to their own models (A06..A08, scale 1)
 
     [Header("Rewards")]
     public int xp = 1;
@@ -81,12 +86,17 @@ public class AntRole : ScriptableObject
 
     // ---------- Values at the current scale ----------
 
-    // What the anthill books this ant as (a hopper is a mutant soldier).
-    public AntRoleType GroupRole => type == AntRoleType.Hopper ? AntRoleType.Soldier : type;
+    // What the anthill books this ant as (hoppers and giants are mutant soldiers).
+    public AntRoleType GroupRole => type == AntRoleType.Hopper || IsGiant ? AntRoleType.Soldier : type;
+    public bool IsGiant => IsGiantType(type);
+    public static bool IsGiantType(AntRoleType t) => t >= AntRoleType.Giant;
+    // Giant kind 0 Brute, 1 Titan, 2 Horror (hive variants A, B, C).
+    public static AntRoleType GiantType(int kind) => AntRoleType.Giant + Mathf.Clamp(kind, 0, GiantKinds - 1);
 
     public float NativeWalk => nativeWalkSpeed * scale;
     public float NativeRun => nativeRunSpeed * scale;
     public float NativeSprint => nativeSprintSpeed * scale;
+    public float NativeCripple => nativeCrippleSpeed * scale;
     public float WalkSpeed => walkSpeed > 0f ? walkSpeed : NativeWalk;
     public float RunSpeed => runSpeed > 0f ? runSpeed : NativeRun;
     public float TurnSpeed => turnSpeed > 0f ? turnSpeed : nativeTurnSpeed;

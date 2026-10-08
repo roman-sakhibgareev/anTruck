@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 646e785f61b49534695e2bf07177061d, type: 3}
+  m_Name: Role_Giant
+  m_EditorClassIdentifier: Assembly-CSharp::AntRole
+  type: 4
+  displayName: "\u0413\u0438\u0433\u0430\u043D\u0442-\u0433\u0440\u043E\u043C\u0438\u043B\u0430"
+  prefab: {fileID: 2093672313345803846, guid: deebdc89e8cced543b850528ad9f80bc, type: 3}
+  limbsPrefab: {fileID: 919132149155446097, guid: 155666a2986631e45846893d0ee2ebc3, type: 3}
+  rigPrefab: {fileID: 5565511972054821716, guid: 55e97121e3c895e4684d99440a2e8209, type: 3}
+  scale: 1
+  modelSize: {x: 25.8, y: 13, z: 35.2}
+  bodyCenterHeight: 6
+  hitRadius: 3.8
+  hitHalfLength: 10.5
+  collisionRadius: 10.5
+  cubeColor: {r: 0.2, g: 0.45, b: 0.15, a: 1}
+  nativeWalkSpeed: 3.58
+  nativeRunSpeed: 7.81
+  nativeSprintSpeed: 12
+  nativeTurnSpeed: 20.6
+  deathRestHeight: 0.76
+  nativeCrippleSpeed: 2.14
+  alertLength: 1.7333335
+  walkSpeed: 3.5
+  runSpeed: 8
+  turnSpeed: 35
+  health: 2600
+  damageToUnits: 40
+  damageToStructures: 90
+  biteInterval: 1.8
+  attackReach: 4
+  jumpMinRange: 8
+  jumpMaxRange: 24
+  jumpCooldown: 4
+  jumpDamage: 18
+  jumpSpeed: 16
+  modelV2: 1
+  giantModel: 1
+  xp: 60
+  biomass: 40

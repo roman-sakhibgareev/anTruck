@@ -16,6 +16,7 @@ public class BaseTowers : MonoBehaviour
         public WeaponController weapon;
         public Transform column;
         public GameObject model;
+        public GameObject intact, damaged, rubble;     // Blender tower models (null = box column)
     }
 
     // Weapon stats of the towers at the current level (the same for all four).
@@ -34,6 +35,9 @@ public class BaseTowers : MonoBehaviour
 
     public BaseDefenseSettings settings;
     public Material columnMaterial;
+    [Header("Models (Assets/Models/Base/Towers); box column when missing")]
+    public GameObject towerIntact, towerDamaged, towerRubble;
+    [Range(0f, 1f)] public float damagedModelBelow = 0.5f;
 
     readonly List<Tower> towers = new List<Tower>();
     BaseDefense defense;
@@ -75,9 +79,22 @@ public class BaseTowers : MonoBehaviour
         column.transform.localScale = new Vector3(size, h, size);
         column.GetComponent<Renderer>().sharedMaterial = columnMaterial;
 
+        // Models: the column stays as the collider only; the gun goes on the model's Tower_Mount.
+        GameObject intact = null, damaged = null, rubble = null;
+        Vector3 mountLocal = Vector3.up * h;
+        if (towerIntact != null)
+        {
+            column.GetComponent<Renderer>().enabled = false;
+            intact = TowerModel(towerIntact, root);
+            var marker = TruckWeapons.FindDeep(intact.transform, "Tower_Mount");
+            if (marker != null) mountLocal = root.InverseTransformPoint(marker.position);
+            if (towerDamaged != null) { damaged = TowerModel(towerDamaged, root); damaged.SetActive(false); }
+            if (towerRubble != null) { rubble = TowerModel(towerRubble, root); rubble.SetActive(false); }
+        }
+
         var mount = new GameObject("Mount").transform;
         mount.SetParent(root, false);
-        mount.localPosition = Vector3.up * h;
+        mount.localPosition = mountLocal;
         var def = settings.towerWeapon;
         var model = Instantiate(def.model, mount, false);
         model.name = def.id;
@@ -112,7 +129,15 @@ public class BaseTowers : MonoBehaviour
         controller.Stats = Stats;
         controller.TargetSelector = SelectTarget;
         controller.Initialize(def, yaw, pitch, muzzles.ToArray(), s.id, 7919 + index);
-        return new Tower { structure = s, weapon = controller, column = column.transform, model = model };
+        return new Tower { structure = s, weapon = controller, column = column.transform, model = model, intact = intact, damaged = damaged, rubble = rubble };
+    }
+
+    static GameObject TowerModel(GameObject prefab, Transform root)
+    {
+        var go = Instantiate(prefab, root, false);
+        go.name = prefab.name;
+        foreach (var c in go.GetComponentsInChildren<Collider>()) Destroy(c);
+        return go;
     }
 
     void Update()
@@ -165,6 +190,14 @@ public class BaseTowers : MonoBehaviour
             t.column.localScale = new Vector3(settings.towerSize, h, settings.towerSize);
             t.column.localPosition = Vector3.up * h * 0.5f;
             t.model.SetActive(!s.destroyed);
+            if (t.intact != null)
+            {
+                bool hurt = t.damaged != null && s.Fraction <= damagedModelBelow;
+                t.intact.SetActive(!s.destroyed && !hurt);
+                if (t.damaged != null) t.damaged.SetActive(!s.destroyed && hurt);
+                if (t.rubble != null) t.rubble.SetActive(s.destroyed);
+                continue;
+            }
             var r = t.column.GetComponent<Renderer>();
             var block = new MaterialPropertyBlock();
             block.SetColor("_BaseColor", Color.Lerp(s.color * 0.35f, s.color, s.destroyed ? 0f : s.Fraction));

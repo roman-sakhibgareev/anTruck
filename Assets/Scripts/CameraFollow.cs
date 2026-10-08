@@ -45,14 +45,17 @@ public class CameraFollow : MonoBehaviour
     DebugOverlay debugOverlay;
 
     // ---------- Garage orbit (3D mount view) ----------
-    // While on, the camera circles the truck (driven by GarageMountView) instead of following it.
+    // While on, the camera circles the truck (driven by GarageView) instead of following it,
+    // kept inside 'bounds' (the hangar hall) when given.
     public bool GarageOrbit { get; private set; }
     float garageYaw = 35f, garagePitch = 22f, garageDistance = 10f;
     Vector3 garageLook;
+    Bounds? garageBounds;
 
-    public void BeginGarageOrbit()
+    public void BeginGarageOrbit(Bounds? bounds = null)
     {
         GarageOrbit = true;
+        garageBounds = bounds;
         garageYaw = target != null ? target.eulerAngles.y + 150f : 35f;
         garagePitch = 22f;
         garageDistance = 10f;
@@ -138,6 +141,20 @@ public class CameraFollow : MonoBehaviour
             Vector3 pivot = target.position + Vector3.up * 2.1f;
             garageLook = Vector3.Lerp(garageLook == Vector3.zero ? pivot : garageLook, pivot, 10f * Time.unscaledDeltaTime);
             Vector3 want = garageLook + Quaternion.Euler(garagePitch, garageYaw, 0f) * new Vector3(0f, 0f, -garageDistance);
+            if (garageBounds.HasValue)
+            {
+                // Pull the camera in along its ray so it stays inside the hall.
+                var b = garageBounds.Value;
+                b.Expand(new Vector3(-1.2f, -1.6f, -1.2f));
+                Vector3 dir = want - garageLook;
+                float len = dir.magnitude;
+                if (len > 0.01f && !b.Contains(want) && b.Contains(garageLook))
+                {
+                    var inside = new Ray(want, -dir / len);
+                    if (b.IntersectRay(inside, out float enter)) want += -dir / len * enter;
+                }
+                want.y = Mathf.Max(want.y, 0.6f);
+            }
             transform.position = Vector3.Lerp(transform.position, want, 12f * Time.unscaledDeltaTime);
             transform.rotation = Quaternion.LookRotation(garageLook - transform.position, Vector3.up);
             smoothedPosition = transform.position;

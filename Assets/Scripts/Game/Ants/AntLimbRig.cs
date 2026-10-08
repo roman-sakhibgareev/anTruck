@@ -115,6 +115,21 @@ public class AntLimbRig : MonoBehaviour
         return true;
     }
 
+    // The cripple walk that fits the legs lost: 1 Crawl_NoLeg_L, 2 Crawl_NoLeg_R, 3 Crawl_NoFront,
+    // 4 Crawl_NoHind, 0 none (no leg lost). Both front / both hind legs gone win; else the side
+    // with more legs lost; a tie: front / hind by which pair is hit.
+    public int CrippleWalk()
+    {
+        if (LegsLost == 0) return 0;
+        bool l1 = limbs[0].severed, l2 = limbs[1].severed, l3 = limbs[2].severed;
+        bool r1 = limbs[3].severed, r2 = limbs[4].severed, r3 = limbs[5].severed;
+        if (l1 && r1) return 3;
+        if (l3 && r3) return 4;
+        int left = (l1 ? 1 : 0) + (l2 ? 1 : 0) + (l3 ? 1 : 0), right = (r1 ? 1 : 0) + (r2 ? 1 : 0) + (r3 ? 1 : 0);
+        if (left != right) return left > right ? 1 : 2;
+        return l1 || r1 ? 3 : l3 || r3 ? 4 : 1;
+    }
+
     // Cuts a random remaining limb: legs most likely, then the mandibles / antennae, the
     // gaster rarely. Returns the cut limb or null.
     public string SeverRandom(Vector3 hitDir)

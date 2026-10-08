@@ -37,8 +37,9 @@ using UnityEngine;
 // raid materializes with its current numbers where it stands (inside, if it got through).
 //
 // Expeditions: when the young-queen bar is full and escortWorkers workers + escortSoldiers
-// soldiers can be spared, she leaves with them for a free site near the parent (anywhere around
-// it, not towards the base), where the workers build the new anthill.
+// soldiers can be spared, she leaves with them for a free site where the workers build the new
+// anthill: in her own town, at the front line or the town's abomination hive
+// (AnthillSystem.Colonies).
 // Groups have stable entity ids; randomness comes from a System.Random seeded with the world seed.
 public partial class AnthillSystem : MonoBehaviour
 {
@@ -135,14 +136,16 @@ public partial class AnthillSystem : MonoBehaviour
         Seed = seed;
         rng = new System.Random(seed ^ 0x51ED27);
         Clear();
-        GenerateInitialAnthills(seed);
+        GenerateColonies(seed);
+        UpdateColonies();
     }
 
     // Removes every group (starting a new world in the same scene).
     void Clear()
     {
         for (int i = groups.Count - 1; i >= 0; i--) RemoveGroup(groups[i]);
-        AnthillsBuilt = AnthillsDestroyed = ExpansionsCancelled = RaidsLaunched = SuppliesDelivered = 0;
+        colonies.Clear();
+        AnthillsBuilt = AnthillsDestroyed = ExpansionsCancelled = RaidsLaunched = SuppliesDelivered = HivesBuilt = 0;
         GraceSkipped = false;
         simTimer = 0f;
     }
@@ -156,55 +159,11 @@ public partial class AnthillSystem : MonoBehaviour
         return new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r);
     }
 
-    // Best-candidate sampling with a seeded RNG: each new anthill is the valid candidate farthest
-    // from the anthills placed so far, which spreads them evenly and reproducibly.
-    void GenerateInitialAnthills(int seed)
-    {
-        var rng = new System.Random(seed);
-        for (int i = 0; i < settings.initialAnthills; i++)
-        {
-            Vector3 best = default;
-            float bestScore = -1f;
-            for (int k = 0; k < 60; k++)
-            {
-                var pos = new Vector3(
-                    Mathf.Lerp(mapMin.x, mapMax.x, (float)rng.NextDouble()), 0f,
-                    Mathf.Lerp(mapMin.y, mapMax.y, (float)rng.NextDouble()));
-                if (FlatDistance(pos, settings.baseCenter) < settings.baseExclusionRadius) continue;
-                if (!IsValidAnthillSpot(pos, 0f)) continue;
-                float score = NearestAnthillDistance(pos);
-                if (score > bestScore)
-                {
-                    bestScore = score;
-                    best = pos;
-                }
-            }
-            if (bestScore < 0f) break;
-            if (bestScore < settings.initialAnthillSpacing && anthills.Count > 0)
-                Debug.LogWarning($"Initial anthill {i + 1} is only {bestScore:0} m from another anthill.");
-            var h = CreateAnthill(best, 1);
-            var level = settings.GetLevel(1);
-            h.counts[(int)AntRoleType.Worker] = rng.Next(settings.startWorkers.x, settings.startWorkers.y + 1);
-            h.counts[(int)AntRoleType.Soldier] = rng.Next(settings.startSoldiers.x, settings.startSoldiers.y + 1);
-            h.guardSoldiers = Mathf.Min(h.Soldiers, level.guardLimit);
-            // Hills start at different stages so they don't all level up / give birth together.
-            h.levelProgress = level.levelUpSupplies * (float)rng.NextDouble() * 0.4f;
-            h.queenProgress = level.queenSupplies * (float)rng.NextDouble() * 0.4f;
-            h.forageTimer = (float)rng.NextDouble() * settings.forageRest * 4f;
-        }
-    }
-
-    float NearestAnthillDistance(Vector3 pos)
-    {
-        float best = float.MaxValue;
-        for (int i = 0; i < anthills.Count; i++) best = Mathf.Min(best, FlatDistance(pos, anthills[i].position));
-        return best;
-    }
-
     // ---------- Simulation tick ----------
 
     void SimTick(float t)
     {
+        UpdateColonies();
         UpdateTotals();
         UpdateRaids();
         SimulateSieges(t);
@@ -240,8 +199,9 @@ public partial class AnthillSystem : MonoBehaviour
     // (workers beyond none, soldiers beyond the guard). Returns true on the tick she leaves.
     bool TryExpedition(Anthill h, float t)
     {
-        if (!h.hasQueen || !h.queenReady || h.level < settings.expeditionMinLevel) return false;
-        if (anthills.Count + expeditions.Count >= settings.maxAnthills)
+        if (!h.hasQueen || !h.queenReady || h.abomination || h.level < settings.expeditionMinLevel) return false;
+        // The map is full — but a hive is always worth a young queen.
+        if (anthills.Count + expeditions.Count >= settings.maxAnthills && !CanBuildHive(FindColony(h.colonyId)))
         {
             // No room on the map: the supplies of this birth are wasted.
             h.queenReady = false;
@@ -251,14 +211,14 @@ public partial class AnthillSystem : MonoBehaviour
         h.expeditionTimer -= t;
         if (h.expeditionTimer > 0f) return false;
         if (h.Soldiers - h.guardSoldiers < settings.escortSoldiers || h.Workers < settings.escortWorkers) return false;
-        if (!FindExpansionSpot(h.position, out Vector3 spot))
+        if (!PlanExpedition(h, out Vector3 spot, out int colonyId, out bool hive))
         {
             h.expeditionTimer = settings.expeditionRetry;
             return false;
         }
 
         var e = CreateExpedition(h.position + RandomOffset(h.radius + 6f), spot, h.id, settings.escortSoldiers, settings.escortWorkers,
-            settings.GetLevel(1).queenHealth);
+            settings.GetLevel(1).queenHealth, 0, colonyId, hive);
         h.counts[(int)AntRoleType.Soldier] -= settings.escortSoldiers;
         h.counts[(int)AntRoleType.Worker] -= settings.escortWorkers;
         MoveExcess(h, e);
@@ -267,7 +227,8 @@ public partial class AnthillSystem : MonoBehaviour
         return true;
     }
 
-    Expedition CreateExpedition(Vector3 pos, Vector3 target, int parentId, int soldiers, int workers, float queenHealth, int id = 0)
+    Expedition CreateExpedition(Vector3 pos, Vector3 target, int parentId, int soldiers, int workers, float queenHealth, int id = 0,
+        int colonyId = 0, bool hive = false)
     {
         pos.y = ants.GroundHeight(pos);
         target.y = ants.GroundHeight(target);
@@ -276,11 +237,13 @@ public partial class AnthillSystem : MonoBehaviour
             position = pos,
             target = target,
             parentId = parentId,
+            colonyId = colonyId,
+            abomination = hive,
             hasQueen = true,
             queenMaxHealth = settings.GetLevel(1).queenHealth,
             queenHealth = queenHealth,
             queenYaw = Range(0f, 360f),
-            radius = settings.GetLevel(1).Diameter * 0.5f,
+            radius = (hive ? settings.Hive(settings.HiveVariantAt(target)).Diameter : settings.GetLevel(1).Diameter) * 0.5f,
         };
         e.counts[(int)AntRoleType.Soldier] = soldiers;
         e.counts[(int)AntRoleType.Worker] = workers;
@@ -289,36 +252,14 @@ public partial class AnthillSystem : MonoBehaviour
         return e;
     }
 
-    // A free site around 'origin' (expeditionDistance away, in any direction): the best of several
-    // random candidates is the one with the most room to the other anthills, which spreads the
-    // hills over the map. Never within expeditionMinBaseDistance of the base.
-    bool FindExpansionSpot(Vector3 origin, out Vector3 spot)
-    {
-        spot = default;
-        float bestScore = -1f;
-        for (int i = 0; i < 30; i++)
-        {
-            float a = Range(0f, Mathf.PI * 2f);
-            Vector3 p = origin + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * Range(settings.expeditionDistance.x, settings.expeditionDistance.y);
-            if (FlatDistance(p, BaseCenter) < settings.expeditionMinBaseDistance) continue;
-            if (!IsValidAnthillSpot(p, 0f)) continue;
-            float score = NearestAnthillDistance(p);
-            if (score > bestScore)
-            {
-                bestScore = score;
-                spot = p;
-            }
-        }
-        return bestScore >= 0f;
-    }
-
     void StartBuilding(Expedition e)
     {
         e.state = ExpeditionState.Build;
         e.position = e.target;
         e.progress = 0f;
         e.view = AnthillView.Create(viewRoot, e.target, Range(0f, 360f));
-        e.view.SetLevel(settings.GetLevel(1));
+        e.view.SetLevel(e.abomination ? settings.Hive(settings.HiveVariantAt(e.target)) : settings.GetLevel(1));
+        if (e.abomination) e.view.SetAbomination(true);
         e.view.SetRise(0f);
         // The escort now guards the site instead of walking in formation.
         for (int i = 0; i < e.ants.Count; i++) e.ants[i].offset = SpawnOffset(e);
@@ -335,7 +276,7 @@ public partial class AnthillSystem : MonoBehaviour
             {
                 e.state = ExpeditionState.Build;
                 e.reinforcementSent = false;
-                e.progress += workers * settings.buildRatePerWorker * t;
+                e.progress += workers * settings.buildRatePerWorker * (e.abomination ? settings.abominationBuildFactor : 1f) * t;
                 e.view.SetRise(e.progress);
                 if (e.progress >= 1f) CompleteExpedition(e);
                 continue;
@@ -368,7 +309,13 @@ public partial class AnthillSystem : MonoBehaviour
     // Built: an L1 anthill with this queen; the soldiers are its guard, workers its raiders.
     void CompleteExpedition(Expedition e)
     {
+        if (e.abomination)
+        {
+            CompleteHive(e);
+            return;
+        }
         var h = CreateAnthill(e.target, 1, 0, e.queenHealth);
+        h.colonyId = e.colonyId;
         h.queenYaw = e.queenYaw;
         h.counts[(int)AntRoleType.Soldier] = e.Soldiers;
         h.counts[(int)AntRoleType.Worker] = e.Workers;
@@ -425,17 +372,18 @@ public partial class AnthillSystem : MonoBehaviour
         RemoveGroup(e);
     }
 
-    // Debug: an expedition from the nearest anthill (or from 'pos') towards the base.
+    // Debug: an expedition from 'pos' founding a town one step closer to the base.
     public Expedition DebugSpawnExpedition(Vector3 pos)
     {
         pos.y = ants.GroundHeight(pos);
-        if (!FindExpansionSpot(pos, out Vector3 spot))
+        if (!FindFrontSpot(pos, out Vector3 spot))
         {
             Vector3 toBase = BaseCenter - pos;
             toBase.y = 0f;
             spot = pos + toBase.normalized * Mathf.Min(120f, toBase.magnitude * 0.5f);
         }
-        return CreateExpedition(pos, spot, 0, settings.escortSoldiers, settings.escortWorkers, settings.GetLevel(1).queenHealth);
+        return CreateExpedition(pos, spot, 0, settings.escortSoldiers, settings.escortWorkers, settings.GetLevel(1).queenHealth, 0,
+            CreateColony(spot).id);
     }
 
     // ---------- Foraging ----------
@@ -451,6 +399,14 @@ public partial class AnthillSystem : MonoBehaviour
             home.outWorkers += foragers[i].Workers;
             home.outSoldiers += foragers[i].Soldiers;
         }
+        // A hive's giants out raiding still count against its cap: killing them is what lets
+        // it lay new ones.
+        for (int i = 0; i < raids.Count; i++)
+        {
+            if (!raids[i].giants) continue;
+            var home = FindAnthill(raids[i].sourceId);
+            if (home != null && home.abomination) home.outSoldiers += raids[i].Soldiers;
+        }
     }
 
     public Anthill FindAnthill(int id)
@@ -465,7 +421,8 @@ public partial class AnthillSystem : MonoBehaviour
     // A column leaves when enough workers (and at least one soldier beyond the guard) are at home.
     void TryDispatchForager(Anthill h, float t)
     {
-        if (!h.hasQueen) return;
+        // The hive is fed by its town: its giants don't escort columns.
+        if (!h.hasQueen || h.abomination) return;
         h.forageTimer -= t;
         // A waiting young queen keeps everybody at home until her escort is complete.
         if (h.forageTimer > 0f || h.queenReady) return;
@@ -621,7 +578,7 @@ public partial class AnthillSystem : MonoBehaviour
     public float QueenNeed(Anthill h)
     {
         float crowd = Mathf.Clamp01((anthills.Count + expeditions.Count) / (float)Mathf.Max(1, settings.maxAnthills));
-        return settings.GetLevel(h.level).queenSupplies * (1f + 2f * crowd);
+        return LevelOf(h).queenSupplies * (1f + 2f * crowd);
     }
 
     // Supplies fill the level bar and the young-queen bar. Nothing is stored for a queenless hill.
@@ -630,6 +587,8 @@ public partial class AnthillSystem : MonoBehaviour
         if (amount <= 0f || h.IsRuins || !h.hasQueen) return;
         h.totalSupplies += amount;
         SuppliesDelivered += Mathf.RoundToInt(amount);
+        // The hive neither grows nor raises young queens.
+        if (h.abomination) return;
         if (h.level < settings.MaxLevel)
         {
             h.levelProgress += amount;
@@ -658,7 +617,7 @@ public partial class AnthillSystem : MonoBehaviour
 
     void TryLaunchRaid(Anthill h)
     {
-        var level = settings.GetLevel(h.level);
+        var level = LevelOf(h);
         if (h.Soldiers - h.guardSoldiers < level.raidSoldiers || h.Workers < level.raidWorkers) return;
         var r = CreateRaid(h.position + RandomOffset(h.radius + 10f), level.raidSoldiers, level.raidWorkers, h.id);
         h.counts[(int)AntRoleType.Soldier] -= level.raidSoldiers;
@@ -676,7 +635,13 @@ public partial class AnthillSystem : MonoBehaviour
         raids.Add(r);
         AddGroup(r, id);
         var home = FindAnthill(sourceId);
-        if (home != null) r.tier = home.tier;
+        if (home != null)
+        {
+            r.tier = home.tier;
+            // Giants of a hive raid (escorts of the hive's construction are ordinary soldiers).
+            r.giants = home.giants && soldiers > 0;
+            r.giantKind = home.giantKind;
+        }
         r.waypoint = NextWaypoint(pos);
         return r;
     }
@@ -830,7 +795,7 @@ public partial class AnthillSystem : MonoBehaviour
         while (r.Population > 0)
         {
             var role = r.Workers > 0 ? AntRoleType.Worker : AntRoleType.Soldier;
-            float hp = ants.Role(role).health * Evolution.HpMult(r.tier);
+            float hp = (role == AntRoleType.Soldier ? SoldierRole(r) : ants.Role(role)).health * Evolution.HpMult(r.tier);
             if (r.siegeDamage < hp) break;
             r.siegeDamage -= hp;
             r.counts[(int)role]--;
@@ -842,7 +807,7 @@ public partial class AnthillSystem : MonoBehaviour
     void AbstractBites(BaseDefense bd, Raid r, float t)
     {
         var worker = ants.Role(AntRoleType.Worker);
-        var soldier = ants.Role(AntRoleType.Soldier);
+        var soldier = SoldierRole(r);
         float dmg = Evolution.DamageMult(r.tier);
         float workerDps = dmg * r.Workers * worker.damageToStructures / worker.biteInterval;
         float soldierDps = dmg * r.Soldiers * soldier.damageToStructures / soldier.biteInterval;
@@ -896,7 +861,7 @@ public partial class AnthillSystem : MonoBehaviour
                 continue;
             }
             // Storm the base: near enough, big enough, grace period over.
-            if (r.destination == null && r.state != RaidState.Siege && !GraceActive && r.Population >= settings.siegeMinSize
+            if (r.destination == null && r.state != RaidState.Siege && !GraceActive && (r.Population >= settings.siegeMinSize || r.giants)
                 && FlatDistance(r.position, BaseCenter) < settings.siegeRadius)
                 r.state = RaidState.Siege;
         }
@@ -910,7 +875,7 @@ public partial class AnthillSystem : MonoBehaviour
             for (int j = i - 1; j >= 0; j--)
             {
                 Raid b = raids[j];
-                if (b.state != a.state || b.destination != null || FlatDistance(a.position, b.position) > settings.raidMergeRadius) continue;
+                if (b.state != a.state || b.destination != null || b.giants != a.giants || FlatDistance(a.position, b.position) > settings.raidMergeRadius) continue;
                 Raid big = a.Population >= b.Population ? a : b, small = big == a ? b : a;
                 MergeRaid(small, big);
                 break;
@@ -965,7 +930,7 @@ public partial class AnthillSystem : MonoBehaviour
     void Produce(Anthill h, float t)
     {
         if (!h.hasQueen) return;
-        var level = settings.GetLevel(h.level);
+        var level = LevelOf(h);
         h.productionTimer += t;
         // The newly laid ants carry the current evolution (the hill moves up with them).
         if (h.productionTimer >= level.productionInterval && h.tier < Evolution.Tier) SetAnthillTier(h, Evolution.Tier);
@@ -999,7 +964,7 @@ public partial class AnthillSystem : MonoBehaviour
 
     // ---------- Anthills ----------
 
-    Anthill CreateAnthill(Vector3 pos, int level, int id = 0, float queenHealth = -1f)
+    Anthill CreateAnthill(Vector3 pos, int level, int id = 0, float queenHealth = -1f, bool hive = false)
     {
         pos.y = ants.GroundHeight(pos);
         var h = new Anthill
@@ -1007,8 +972,13 @@ public partial class AnthillSystem : MonoBehaviour
             position = pos,
             hasQueen = true,
             queenYaw = Range(0f, 360f),
+            abomination = hive,
+            giants = hive,
+            // The hive's model and its giants: fixed by the spot.
+            giantKind = hive ? settings.HiveVariantAt(pos) : 0,
         };
         h.view = AnthillView.Create(viewRoot, pos, Range(0f, 360f));
+        if (hive) h.view.SetAbomination(true);
         anthills.Add(h);
         AddGroup(h, id);
         SetAnthillLevel(h, level);
@@ -1030,7 +1000,7 @@ public partial class AnthillSystem : MonoBehaviour
 
     void SetAnthillLevel(Anthill h, int level)
     {
-        var stats = settings.GetLevel(level);
+        var stats = LevelOf(h, level);
         float oldMax = h.maxHealth, oldQueenMax = h.queenMaxHealth;
         h.level = level;
         // A level-up adds the extra health on top of what is left.
@@ -1049,7 +1019,7 @@ public partial class AnthillSystem : MonoBehaviour
     {
         float oldMax = h.maxHealth;
         h.tier = tier;
-        h.maxHealth = settings.GetLevel(h.level).health * Evolution.HpMult(tier);
+        h.maxHealth = LevelOf(h).health * Evolution.HpMult(tier);
         if (oldMax > 0f) h.health += h.maxHealth - oldMax;
         h.view.SetTier(tier);
         UpdateAnthillState(h);
@@ -1112,12 +1082,14 @@ public partial class AnthillSystem : MonoBehaviour
             return;
         }
         h.queenCalmTimer = 0f;
-        var level = settings.GetLevel(h.level);
+        var level = LevelOf(h);
         int cap = Mathf.RoundToInt((level.workerCap + level.soldierCap) * settings.queenSpawnCapMultiplier);
+        // The brood mother of a hive lays giants: much slower.
+        float interval = settings.queenSpawnInterval * (h.abomination ? 8f : 1f);
         h.queenSpawnTimer += t;
-        while (h.queenSpawnTimer >= settings.queenSpawnInterval)
+        while (h.queenSpawnTimer >= interval)
         {
-            h.queenSpawnTimer -= settings.queenSpawnInterval;
+            h.queenSpawnTimer -= interval;
             if (h.TotalWorkers + h.TotalSoldiers >= cap) continue;
             // Mostly soldiers (they go first), every third one a worker.
             h.counts[(int)(h.queenSpawned++ % 3 == 2 ? AntRoleType.Worker : AntRoleType.Soldier)]++;
@@ -1229,6 +1201,7 @@ public partial class AnthillSystem : MonoBehaviour
                 id = e.id, position = e.position, target = e.target, parentId = e.parentId, state = (int)e.state,
                 progress = e.progress, stallTimer = e.stallTimer, reinforcementSent = e.reinforcementSent,
                 workers = e.Workers, soldiers = e.Soldiers, queenHealth = e.queenHealth, queenYaw = e.queenYaw,
+                colonyId = e.colonyId, abomination = e.abomination,
             });
         }
         foreach (var f in foragers)
@@ -1250,8 +1223,10 @@ public partial class AnthillSystem : MonoBehaviour
                 ruinsTimer = h.ruinsTimer, productionTimer = h.productionTimer, expeditionTimer = h.expeditionTimer,
                 health = h.health, tier = h.tier, destroyed = h.IsRuins, levelProgress = h.levelProgress, queenProgress = h.queenProgress,
                 queenReady = h.queenReady, forageTimer = h.forageTimer, totalSupplies = h.totalSupplies,
+                colonyId = h.colonyId, abomination = h.abomination,
             });
         }
+        foreach (var c in colonies) save.colonies.Add(new ColonySave { id = c.id, center = c.center });
         return save;
     }
 
@@ -1265,9 +1240,12 @@ public partial class AnthillSystem : MonoBehaviour
         rng = new System.Random(seed ^ 0x51ED27 ^ save.anthills.Count * 7919);
         Clear();
 
+        if (save.colonies != null)
+            foreach (var cs in save.colonies) CreateColony(cs.center, cs.id);
         foreach (var hs in save.anthills)
         {
-            Anthill h = CreateAnthill(hs.position, hs.level, hs.id, hs.queenHealth);
+            Anthill h = CreateAnthill(hs.position, hs.level, hs.id, hs.queenHealth, hs.abomination);
+            h.colonyId = hs.colonyId;
             if (hs.tier > 0) SetAnthillTier(h, hs.tier);
             h.counts[(int)AntRoleType.Worker] = hs.workers;
             h.counts[(int)AntRoleType.Soldier] = hs.soldiers;
@@ -1296,7 +1274,7 @@ public partial class AnthillSystem : MonoBehaviour
 
         foreach (var es in save.expeditions)
         {
-            var e = CreateExpedition(es.position, es.target, es.parentId, es.soldiers, es.workers, es.queenHealth, es.id);
+            var e = CreateExpedition(es.position, es.target, es.parentId, es.soldiers, es.workers, es.queenHealth, es.id, es.colonyId, es.abomination);
             e.queenYaw = es.queenYaw;
             e.progress = es.progress;
             e.stallTimer = es.stallTimer;
@@ -1334,6 +1312,8 @@ public partial class AnthillSystem : MonoBehaviour
         AnthillsDestroyed = save.anthillsDestroyed;
         ExpansionsCancelled = save.expansionsCancelled;
         simTimer = save.simTimer;
+        // Hills of saves from before the towns are grouped into towns here.
+        UpdateColonies();
     }
 
     // ---------- Debug helpers ----------
@@ -1376,7 +1356,7 @@ public partial class AnthillSystem : MonoBehaviour
 
     void FillAnthill(Anthill h)
     {
-        var level = settings.GetLevel(h.level);
+        var level = LevelOf(h);
         h.guardSoldiers = level.guardLimit;
         h.counts[(int)AntRoleType.Soldier] = Mathf.Max(0, level.soldierCap - h.outSoldiers);
         h.counts[(int)AntRoleType.Worker] = Mathf.Max(0, level.workerCap - h.outWorkers);
@@ -1404,7 +1384,7 @@ public partial class AnthillSystem : MonoBehaviour
     // Debug: one level up for the anthill.
     public void DebugLevelUp(Anthill h)
     {
-        if (h == null || h.IsRuins || h.level >= settings.MaxLevel) return;
+        if (h == null || h.IsRuins || h.abomination || h.level >= settings.MaxLevel) return;
         h.levelProgress = 0f;
         SetAnthillLevel(h, h.level + 1);
         AnthillLeveledUp?.Invoke(h, h.level);

@@ -1,0 +1,686 @@
+using System;
+using System.Collections.Generic;
+using System.Text;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+// The garage, in 3D: the camera orbits the truck inside the hangar (drag to turn, wheel to
+// zoom) and every upgrade is picked on the truck itself. Hotspot labels float over the truck
+// (each weapon mount, the platform, wheels, armor, bed, chassis); the left panel lists the
+// same places. Clicking an option first PREVIEWS it — the part goes onto the truck and the
+// stats show "now → with it" — and only the buy button pays for it. The preview is undone
+// (TruckLoadout.EndPreview) when another option, place or the exit is chosen, and every
+// purchase goes through WorldActions after that, so a previewed part is never kept for free.
+public class GarageView : MonoBehaviour
+{
+    public GameManager game;
+    public PartCatalog catalog;
+    public CameraFollow cameraFollow;
+    public Action BaseRequested, CloseRequested;
+
+    enum Place { Mount, Platform, Wheels, Armor, Cargo, Chassis }
+
+    class Option
+    {
+        public TruckPart part;          // weapon / wheels / armor / cargo
+        public int set = -1;            // platform
+        public TruckSpec chassis;
+        public bool indent;             // twin under its single
+    }
+
+    struct Deal
+    {
+        public string label;
+        public bool enabled;
+        public Func<bool> run;
+    }
+
+    class Row
+    {
+        public Button button;
+        public Image bg;
+        public Text name, tag;
+        public Option option;
+    }
+
+    class Hotspot
+    {
+        public Place place;
+        public int mount;
+        public Button button;
+        public Text label;
+        public RectTransform rect;
+        public GameObject marker;
+    }
+
+    TruckEntity Truck => game.LocalTruck;
+    TruckLoadout Loadout => Truck.Loadout;
+    int Storage => game.baseController.Storage;
+    int PlayerId => game.LocalPlayer != null ? game.LocalPlayer.id : 0;
+
+    GameObject root;
+    RectTransform hotspotLayer;
+    Text header, placeTitle, details, hint;
+    Button buyButton, cancelButton, removeButton;
+    Text buyLabel;
+    readonly List<Button> placeButtons = new List<Button>();
+    readonly List<Text> placeLabels = new List<Text>();
+    readonly List<Row> rows = new List<Row>();
+    readonly List<Option> options = new List<Option>();
+    readonly List<Hotspot> hotspots = new List<Hotspot>();
+    readonly float[] before = new float[StatInfo.Count];
+    readonly StringBuilder sb = new StringBuilder();
+    Material markerMaterial;
+
+    Place place = Place.Mount;
+    int mount;
+    Option previewing;
+    TruckPart beforeWeapon;            // weapon on the selected mount before the preview
+    int hotspotsForSet = -2;
+    string hotspotsForChassis;
+    Vector2 pressPosition;
+    bool dragging;
+
+    static readonly Color Installed = new Color(0.2f, 0.35f, 0.25f, 1f);
+    static readonly Color Previewed = new Color(0.42f, 0.36f, 0.16f, 1f);
+    static readonly Color Selected = new Color(0.28f, 0.32f, 0.4f, 1f);
+    static readonly Color MarkerIdle = new Color(1f, 0.8f, 0.2f, 0.8f);
+    static readonly Color MarkerSelected = new Color(0.3f, 1f, 0.45f, 0.95f);
+    static readonly StatType[] TruckStatList = { StatType.MaxHealth, StatType.Speed, StatType.Grip, StatType.Capacity };
+    static readonly StatType[] WeaponStatList = { StatType.Damage, StatType.FireRate, StatType.Range, StatType.Spread, StatType.TurnSpeed };
+
+    public bool IsOpen => root != null && root.activeSelf;
+    public bool IsPreviewing => previewing != null;
+
+    // ---------- Open / close ----------
+
+    public void Open()
+    {
+        if (root == null) Build();
+        root.SetActive(true);
+        place = Place.Mount;
+        mount = 0;
+        if (cameraFollow != null)
+        {
+            var hangar = game.baseController.hangar;
+            cameraFollow.BeginGarageOrbit(hangar != null ? hangar.InteriorBounds : (Bounds?)null);
+        }
+        RebuildOptions();
+        Refresh();
+    }
+
+    public void Close()
+    {
+        if (!IsOpen) return;
+        CancelPreview();
+        root.SetActive(false);
+        if (cameraFollow != null) cameraFollow.EndGarageOrbit();
+        ClearHotspots();
+    }
+
+    // Puts the committed loadout back (also called before every save).
+    public void CancelPreview()
+    {
+        previewing = null;
+        if (Truck != null && Loadout.Previewing) Loadout.EndPreview();
+    }
+
+    void Select(Place p, int mountIndex = 0)
+    {
+        CancelPreview();
+        place = p;
+        mount = mountIndex;
+        RebuildOptions();
+        Refresh();
+    }
+
+    // ---------- Options ----------
+
+    void RebuildOptions()
+    {
+        options.Clear();
+        switch (place)
+        {
+            case Place.Mount:
+                foreach (var single in catalog.ForSlot(PartSlot.Weapon))
+                {
+                    if (single.upgradeOf != null) continue;
+                    options.Add(new Option { part = single });
+                    foreach (var twin in catalog.parts)
+                        if (twin != null && twin.upgradeOf == single) options.Add(new Option { part = twin, indent = true });
+                }
+                break;
+            case Place.Platform:
+                for (int i = 0; i < Truck.Weapons.mountSets.Length; i++) options.Add(new Option { set = i });
+                break;
+            case Place.Wheels: AddSlot(PartSlot.Wheels); break;
+            case Place.Armor: AddSlot(PartSlot.Armor); break;
+            case Place.Cargo: AddSlot(PartSlot.Cargo); break;
+            case Place.Chassis:
+                foreach (var spec in TruckSpecs.All) options.Add(new Option { chassis = spec });
+                break;
+        }
+        for (int i = 0; i < rows.Count; i++)
+        {
+            rows[i].option = i < options.Count ? options[i] : null;
+            rows[i].button.gameObject.SetActive(rows[i].option != null);
+        }
+    }
+
+    void AddSlot(PartSlot slot)
+    {
+        foreach (var p in catalog.ForSlot(slot)) options.Add(new Option { part = p });
+    }
+
+    string OptionName(Option o)
+    {
+        if (o.chassis != null) return o.chassis.name;
+        if (o.set >= 0) return Truck.Weapons.mountSets[o.set].name;
+        return (o.indent ? "   ↳ " : "") + o.part.displayName;
+    }
+
+    // Is this option what the truck has now (outside the preview)?
+    bool IsCommitted(Option o)
+    {
+        if (o.chassis != null) return o.chassis.id == (Loadout.CommittedChassis ?? TruckSpecs.StartingTruck);
+        if (o.set >= 0) return o.set == Loadout.CommittedMountSet;
+        if (o.part.slot == PartSlot.Weapon) return Loadout.CommittedWeapon(mount) == o.part;
+        return Loadout.CommittedPart(o.part.slot) == o.part;
+    }
+
+    bool SameOption(Option a, Option b) => a != null && b != null && a.part == b.part && a.set == b.set && a.chassis == b.chassis;
+
+    // What buying / installing the option costs and does (run after the preview is undone).
+    Deal DealFor(Option o)
+    {
+        int pid = PlayerId;
+        if (IsCommitted(o)) return new Deal { label = "Установлено", enabled = false };
+        if (o.chassis != null)
+        {
+            string id = o.chassis.id;
+            if (!game.baseController.IsTruckUnlocked(id)) return new Deal { label = "Не найден — притащи его на базу", enabled = false };
+            return new Deal { label = "Пересесть — бесплатно", enabled = true, run = () => WorldActions.TrySelectChassis(pid, id) };
+        }
+        if (o.set >= 0)
+        {
+            int set = o.set;
+            if (Loadout.OwnsMountSet(set)) return new Deal { label = "Переставить — бесплатно", enabled = true, run = () => WorldActions.TryBuyMountSet(pid, set) };
+            int price = Truck.Weapons.mountSets[set].price;
+            return new Deal { label = $"Купить — {price} био", enabled = Storage >= price, run = () => WorldActions.TryBuyMountSet(pid, set) };
+        }
+        var part = o.part;
+        int m = mount;
+        if (part.upgradeOf != null && Loadout.CommittedWeapon(m) != part.upgradeOf)
+            return new Deal { label = $"Сначала: {part.upgradeOf.displayName}", enabled = false };
+        Func<bool> buy = () => WorldActions.TryPurchasePart(pid, part.id, m);
+        if (part.price <= 0) return new Deal { label = "Установить — бесплатно", enabled = true, run = buy };
+        return new Deal { label = $"Купить — {part.price} био", enabled = Storage >= part.price, run = buy };
+    }
+
+    // ---------- Preview / buy ----------
+
+    void Preview(Option o)
+    {
+        if (SameOption(o, previewing)) return;
+        CancelPreview();
+        if (IsCommitted(o))
+        {
+            Refresh();
+            return;
+        }
+        for (int i = 0; i < before.Length; i++) before[i] = Truck.Stats.Get((StatType)i);
+        beforeWeapon = Loadout.GetWeapon(mount);
+        Loadout.BeginPreview();
+        if (o.chassis != null) Truck.Chassis.Select(o.chassis.id);
+        else if (o.set >= 0) Loadout.SetMountSet(o.set, false);
+        else if (o.part.slot == PartSlot.Weapon) Loadout.InstallWeapon(mount, o.part);
+        else Loadout.Install(o.part);
+        previewing = o;
+        Refresh();
+    }
+
+    void Buy()
+    {
+        if (previewing == null) return;
+        var deal = DealFor(previewing);
+        CancelPreview();
+        if (deal.enabled && deal.run != null && deal.run()) Sfx.Play2D(Sfx.Id.Unload);
+        RebuildOptions();
+        Refresh();
+    }
+
+    void Remove()
+    {
+        CancelPreview();
+        WorldActions.TryRemoveWeapon(PlayerId, mount);
+        Refresh();
+    }
+
+    // ---------- Frame ----------
+
+    void Update()
+    {
+        if (!IsOpen || Truck == null) return;
+        HandlePointer();
+        if (mount >= Truck.Weapons.MountCount) mount = 0;
+        SyncHotspots();
+        Refresh();
+    }
+
+    // Drag = orbit, wheel = zoom (not over the panels).
+    void HandlePointer()
+    {
+        var mouse = Mouse.current;
+        if (mouse == null) return;
+        bool overUi = EventSystem.current != null && EventSystem.current.IsPointerOverGameObject();
+        Vector2 pos = mouse.position.ReadValue();
+        if (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame)
+        {
+            pressPosition = pos;
+            dragging = !overUi;
+        }
+        float scroll = overUi ? 0f : mouse.scroll.ReadValue().y;
+        Vector2 delta = Vector2.zero;
+        if (dragging && (mouse.leftButton.isPressed || mouse.rightButton.isPressed)) delta = mouse.delta.ReadValue();
+        else dragging = false;
+        if (cameraFollow != null && (delta != Vector2.zero || scroll != 0f)) cameraFollow.OrbitGarage(delta, scroll);
+    }
+
+    // ---------- Hotspots (labels over the truck) ----------
+
+    void ClearHotspots()
+    {
+        foreach (var h in hotspots)
+        {
+            if (h.button != null) Destroy(h.button.gameObject);
+            if (h.marker != null) Destroy(h.marker);
+        }
+        hotspots.Clear();
+        hotspotsForSet = -2;
+        hotspotsForChassis = null;
+    }
+
+    void AddHotspot(Place p, int m = 0)
+    {
+        var h = new Hotspot { place = p, mount = m };
+        h.button = UIFactory.Button("Hotspot_" + p + m, hotspotLayer, () => Select(p, m), out h.label, 18);
+        h.rect = (RectTransform)h.button.transform;
+        h.rect.anchorMin = h.rect.anchorMax = Vector2.zero;
+        h.rect.pivot = new Vector2(0.5f, 0f);
+        h.rect.sizeDelta = new Vector2(170f, 34f);
+        if (markerMaterial == null) markerMaterial = new Material(Shader.Find("Sprites/Default"));
+        h.marker = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        h.marker.name = "GarageMarker";
+        Destroy(h.marker.GetComponent<Collider>());
+        var r = h.marker.GetComponent<Renderer>();
+        r.sharedMaterial = markerMaterial;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.receiveShadows = false;
+        hotspots.Add(h);
+    }
+
+    void SyncHotspots()
+    {
+        var weapons = Truck.Weapons;
+        string chassis = Truck.Chassis != null ? Truck.Chassis.Current : null;
+        if (hotspotsForSet != weapons.ActiveSet || hotspotsForChassis != chassis)
+        {
+            ClearHotspots();
+            hotspotsForSet = weapons.ActiveSet;
+            hotspotsForChassis = chassis;
+            for (int m = 0; m < weapons.MountCount; m++) AddHotspot(Place.Mount, m);
+            AddHotspot(Place.Platform);
+            AddHotspot(Place.Wheels);
+            AddHotspot(Place.Armor);
+            AddHotspot(Place.Cargo);
+            AddHotspot(Place.Chassis);
+        }
+
+        var cam = Camera.main;
+        var canvas = (RectTransform)hotspotLayer.parent;
+        foreach (var h in hotspots)
+        {
+            Vector3 world = HotspotPoint(h);
+            bool selected = h.place == place && (h.place != Place.Mount || h.mount == mount);
+            float pulse = 1f + 0.12f * Mathf.Sin(Time.unscaledTime * 4f + h.mount);
+            h.marker.transform.position = world;
+            h.marker.transform.localScale = Vector3.one * (selected ? 0.42f : 0.3f) * pulse;
+            h.marker.GetComponent<Renderer>().material.color = selected ? MarkerSelected : MarkerIdle;
+            h.label.text = HotspotName(h);
+            h.button.GetComponent<Image>().color = selected ? Installed : new Color(0.1f, 0.12f, 0.15f, 0.85f);
+
+            Vector3 screen = cam != null ? cam.WorldToScreenPoint(world + Vector3.up * 0.35f) : Vector3.back;
+            bool visible = screen.z > 0f;
+            h.button.gameObject.SetActive(visible);
+            if (visible && RectTransformUtility.ScreenPointToLocalPointInRectangle(canvas, screen, null, out var local))
+                h.rect.anchoredPosition = local + canvas.rect.size * 0.5f;
+        }
+    }
+
+    string HotspotName(Hotspot h)
+    {
+        switch (h.place)
+        {
+            case Place.Mount:
+                var w = Loadout.GetWeapon(h.mount);
+                return $"{h.mount + 1}: {(w != null ? Short(w.displayName) : "пусто")}";
+            case Place.Platform: return "Платформа";
+            case Place.Wheels: return "Колёса";
+            case Place.Armor: return "Броня";
+            case Place.Cargo: return "Кузов";
+            default: return "Шасси";
+        }
+    }
+
+    static string Short(string name) => name.Length > 16 ? name.Substring(0, 15) + "…" : name;
+
+    // Where a hotspot sits on the truck (world space).
+    Vector3 HotspotPoint(Hotspot h)
+    {
+        var t = Truck.transform;
+        var spec = TruckSpecs.Get(Truck.Chassis != null ? Truck.Chassis.Current : null);
+        float bedZ = (spec.cabRear + spec.zRear) * 0.5f;
+        switch (h.place)
+        {
+            case Place.Mount:
+                var weapons = Truck.Weapons;
+                if (h.mount >= weapons.MountCount) return t.position;
+                var slot = weapons.GetSlot(h.mount);
+                float height = slot.weapon != null ? SpacerCatalog.Height(slot.spacers) + slot.weapon.barrelAxisHeight + 0.6f : 0.5f;
+                return weapons.mounts[h.mount].position + Vector3.up * height;
+            case Place.Platform: return t.TransformPoint(new Vector3(-spec.halfWidth - 0.4f, spec.platformHeight + 0.3f, bedZ));
+            case Place.Wheels:
+                var wheel = Truck.Car != null && Truck.Car.frontLeft != null ? Truck.Car.frontLeft.transform.position : t.position;
+                return wheel + t.right * -0.6f + Vector3.up * 0.2f;
+            case Place.Armor: return t.TransformPoint(new Vector3(spec.halfWidth + 0.4f, spec.cabRoof * 0.6f, (spec.cabRear + spec.windshield) * 0.5f));
+            case Place.Cargo: return t.TransformPoint(new Vector3(spec.halfWidth + 0.4f, spec.platformHeight + 0.4f, spec.zRear + 0.8f));
+            default: return t.TransformPoint(new Vector3(0f, spec.height * 0.55f, spec.zFront + 0.6f));
+        }
+    }
+
+    // ---------- Refresh ----------
+
+    void Refresh()
+    {
+        header.text = $"<b>ГАРАЖ</b>     Склад: <b>{Storage}</b> био";
+        for (int i = 0; i < placeButtons.Count; i++)
+        {
+            var p = (Place)i;
+            bool sel = p == place;
+            placeButtons[i].GetComponent<Image>().color = sel ? Installed : Selected;
+            if (p == Place.Mount) placeLabels[i].text = "Оружие";
+        }
+        UpdateMountButtons();
+
+        placeTitle.text = PlaceTitle();
+        foreach (var row in rows)
+        {
+            var o = row.option;
+            if (o == null) continue;
+            bool committed = IsCommitted(o);
+            bool shown = SameOption(o, previewing);
+            var deal = DealFor(o);
+            row.name.text = (o.chassis != null && !game.baseController.IsTruckUnlocked(o.chassis.id) ? "<color=#909090>" + OptionName(o) + "</color>" : "<b>" + OptionName(o) + "</b>")
+                            + "\n<size=16>" + Summary(o) + "</size>";
+            row.tag.text = committed ? "установлено" : shown ? "<color=#ffd060>просмотр</color>" : PriceTag(o, deal);
+            row.bg.color = committed ? Installed : shown ? Previewed : UIFactory.PanelColor;
+        }
+
+        details.text = Details();
+        if (previewing != null)
+        {
+            var deal = DealFor(previewing);
+            buyButton.gameObject.SetActive(true);
+            cancelButton.gameObject.SetActive(true);
+            buyButton.interactable = deal.enabled;
+            buyLabel.text = deal.label;
+        }
+        else
+        {
+            buyButton.gameObject.SetActive(false);
+            cancelButton.gameObject.SetActive(false);
+        }
+        removeButton.gameObject.SetActive(place == Place.Mount);
+        removeButton.interactable = previewing == null && Loadout.GetWeapon(mount) != null;
+    }
+
+    // Mount buttons under "Оружие" in the left panel: one per mount of the current platform.
+    readonly List<Button> mountButtons = new List<Button>();
+    readonly List<Text> mountLabels = new List<Text>();
+
+    void UpdateMountButtons()
+    {
+        int count = Truck.Weapons.MountCount;
+        // Stack: "Оружие", its mounts, then the other places.
+        float y = -12f;
+        for (int i = 0; i < placeButtons.Count; i++)
+        {
+            UIFactory.Place((RectTransform)placeButtons[i].transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, y - 50f), new Vector2(-10f, y));
+            y -= 56f;
+            if (i != (int)Place.Mount) continue;
+            for (int m = 0; m < Mathf.Min(count, mountButtons.Count); m++)
+            {
+                UIFactory.Place((RectTransform)mountButtons[m].transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(34f, y - 40f), new Vector2(-10f, y));
+                y -= 44f;
+            }
+            y -= 6f;
+        }
+        for (int m = 0; m < mountButtons.Count; m++)
+        {
+            bool exists = m < count;
+            mountButtons[m].gameObject.SetActive(exists);
+            if (!exists) continue;
+            var w = Loadout.GetWeapon(m);
+            mountLabels[m].text = $"Крепление {m + 1}: {(w != null ? w.displayName : "пусто")}";
+            mountButtons[m].GetComponent<Image>().color = place == Place.Mount && m == mount ? Installed : Selected;
+        }
+    }
+
+    string PlaceTitle()
+    {
+        switch (place)
+        {
+            case Place.Mount: return $"<b>Крепление {mount + 1}</b>  <size=18>— оружие</size>";
+            case Place.Platform: return "<b>Платформа</b>  <size=18>— сколько креплений под оружие</size>";
+            case Place.Wheels: return "<b>Колёса</b>";
+            case Place.Armor: return "<b>Броня</b>";
+            case Place.Cargo: return "<b>Кузов</b>  <size=18>— сколько биомассы везти</size>";
+            default: return "<b>Шасси</b>  <size=18>— грузовики, привезённые на базу</size>";
+        }
+    }
+
+    string PriceTag(Option o, Deal deal)
+    {
+        if (o.chassis != null) return game.baseController.IsTruckUnlocked(o.chassis.id) ? "есть" : "<color=#909090>не найден</color>";
+        if (o.set >= 0 && Loadout.OwnsMountSet(o.set)) return "куплена";
+        int price = o.set >= 0 ? Truck.Weapons.mountSets[o.set].price : o.part.price;
+        if (price <= 0) return "бесплатно";
+        return (Storage >= price ? "" : "<color=#ff8070>") + price + " био" + (Storage >= price ? "" : "</color>");
+    }
+
+    string Summary(Option o)
+    {
+        if (o.chassis != null) return ChassisBonus(o.chassis);
+        if (o.set >= 0) return $"креплений: {Truck.Weapons.mountSets[o.set].mounts.Length}";
+        var p = o.part;
+        if (p.weapon != null)
+        {
+            var w = p.weapon;
+            var stats = Truck.Stats;
+            string dmg = StatInfo.Format(StatType.Damage, stats.GetWeapon(w, StatType.Damage)) + (w.pellets > 1 ? " ×" + w.pellets : "");
+            return $"урон {dmg}, темп {StatInfo.Format(StatType.FireRate, stats.GetWeapon(w, StatType.FireRate))}, дальность {StatInfo.Format(StatType.Range, stats.GetWeapon(w, StatType.Range))}";
+        }
+        sb.Clear();
+        foreach (var mod in p.modifiers)
+        {
+            if (sb.Length > 0) sb.Append(", ");
+            sb.Append(StatInfo.Name(mod.stat)).Append(' ');
+            sb.Append(mod.kind == ModifierKind.Percent ? (mod.value > 0 ? "+" : "") + Mathf.RoundToInt(mod.value * 100f) + "%"
+                    : mod.kind == ModifierKind.Flat ? (mod.value > 0 ? "+" : "") + mod.value.ToString("0.#") : "×" + mod.value.ToString("0.##"));
+        }
+        return sb.Length > 0 ? sb.ToString() : "стандарт";
+    }
+
+    static string ChassisBonus(TruckSpec s)
+    {
+        var b = new StringBuilder();
+        void Add(string name, float v)
+        {
+            if (v == 0f) return;
+            if (b.Length > 0) b.Append(", ");
+            b.Append(name).Append(' ').Append(v > 0f ? "+" : "").Append(Mathf.RoundToInt(v * 100f)).Append('%');
+        }
+        Add("прочность", s.healthBonus);
+        Add("скорость", s.speedBonus);
+        Add("кузов", s.capacityBonus);
+        Add("сцепление", s.gripBonus);
+        return b.Length > 0 ? b.ToString() : "базовые характеристики";
+    }
+
+    // Stats of the truck (or of the selected mount's weapon): now → with the previewed option.
+    string Details()
+    {
+        sb.Clear();
+        var stats = Truck.Stats;
+        if (place == Place.Mount)
+        {
+            var after = Loadout.GetWeapon(mount);
+            var now = previewing != null ? beforeWeapon : after;
+            sb.Append(previewing != null ? "<b>Сравнение</b>\n" : "<b>Сейчас на креплении</b>\n");
+            if (now == null && after == null) return sb.Append("<size=18>пусто</size>").ToString();
+            foreach (var stat in WeaponStatList)
+            {
+                float a = now != null ? WeaponValue(now.weapon, stat) : 0f;
+                float b = after != null ? WeaponValue(after.weapon, stat) : 0f;
+                Line(stat, a, b, previewing != null);
+            }
+            var w = (after ?? now).weapon;
+            if (w.splashRadius > 0f) sb.Append($"<size=18>Разрыв: {w.splashRadius:0.#} м</size>\n");
+            if (w.falloffMinFactor < 1f) sb.Append($"<size=18>Урон {w.falloffMinFactor * 100f:0}% на {w.falloffEnd:0} м</size>\n");
+            return sb.ToString();
+        }
+        sb.Append(previewing != null ? "<b>Сравнение</b>\n" : "<b>Грузовик</b>\n");
+        foreach (var stat in TruckStatList)
+            Line(stat, previewing != null ? before[(int)stat] : stats.Get(stat), stats.Get(stat), previewing != null);
+        if (place == Place.Platform || place == Place.Chassis)
+            sb.Append($"<size=18>Креплений под оружие: {Truck.Weapons.MountCount}</size>\n");
+        if (previewing == null) sb.Append("\n<size=17><color=#a0a0a0>Выбери вариант в списке — он встанет на грузовик для просмотра.</color></size>");
+        return sb.ToString();
+    }
+
+    float WeaponValue(WeaponDefinition w, StatType stat)
+    {
+        float v = Truck.Stats.GetWeapon(w, stat);
+        return stat == StatType.Damage ? v * Mathf.Max(1, w.pellets) : v;
+    }
+
+    void Line(StatType stat, float now, float after, bool compare)
+    {
+        sb.Append("<size=19>").Append(StatInfo.Name(stat)).Append(": ").Append(StatInfo.Format(stat, now));
+        if (compare && Mathf.Abs(after - now) > 0.001f)
+        {
+            string color = (after > now) != StatInfo.LowerIsBetter(stat) ? "#90ff90" : "#ff9090";
+            sb.Append(" → <color=").Append(color).Append('>').Append(StatInfo.Format(stat, after)).Append("</color>");
+        }
+        sb.Append("</size>\n");
+    }
+
+    // ---------- UI ----------
+
+    void Build()
+    {
+        var canvas = UIFactory.Canvas("GarageCanvas", transform, 6);
+        var rootRt = new GameObject("Root", typeof(RectTransform)).GetComponent<RectTransform>();
+        rootRt.SetParent(canvas, false);
+        UIFactory.Stretch(rootRt);
+        root = rootRt.gameObject;
+
+        hotspotLayer = new GameObject("Hotspots", typeof(RectTransform)).GetComponent<RectTransform>();
+        hotspotLayer.SetParent(rootRt, false);
+        UIFactory.Stretch(hotspotLayer);
+
+        var top = UIFactory.Image("Top", rootRt, new Color(0.06f, 0.07f, 0.09f, 0.88f));
+        UIFactory.Place(top.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -76f), Vector2.zero);
+        header = UIFactory.Text("Header", top.transform, 34, TextAnchor.MiddleLeft);
+        UIFactory.Place(header.rectTransform, Vector2.zero, Vector2.one, new Vector2(30f, 0f), new Vector2(-600f, 0f));
+        var exit = UIFactory.Button("Exit", top.transform, () => CloseRequested?.Invoke(), out var exitLabel, 22);
+        exitLabel.text = "Выехать (E / Esc)";
+        UIFactory.Place((RectTransform)exit.transform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-260f, 12f), new Vector2(-20f, -12f));
+        var baseButton = UIFactory.Button("Base", top.transform, () => BaseRequested?.Invoke(), out var baseLabel, 22);
+        baseLabel.text = "База: ремонт, башни";
+        UIFactory.Place((RectTransform)baseButton.transform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-540f, 12f), new Vector2(-280f, -12f));
+
+        hint = UIFactory.Text("Hint", rootRt, 20, TextAnchor.LowerCenter);
+        hint.text = "Мышь с зажатой кнопкой — вращать, колесо — масштаб. Метки на грузовике — что можно поменять. Клик по варианту — примерить, покупка — отдельной кнопкой";
+        UIFactory.Place(hint.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(400f, 16f), new Vector2(-660f, 70f));
+
+        // Left: places on the truck.
+        var left = UIFactory.Image("Left", rootRt, new Color(0.06f, 0.07f, 0.09f, 0.9f));
+        UIFactory.Place(left.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(20f, 90f), new Vector2(380f, -96f));
+        float y = -12f;
+        foreach (Place p in Enum.GetValues(typeof(Place)))
+        {
+            var pp = p;
+            var b = UIFactory.Button("Place_" + p, left.transform, () => Select(pp, pp == Place.Mount ? mount : 0), out var label, 22);
+            label.text = p == Place.Platform ? "Платформа" : p == Place.Wheels ? "Колёса" : p == Place.Armor ? "Броня" : p == Place.Cargo ? "Кузов" : p == Place.Chassis ? "Шасси" : "Оружие";
+            UIFactory.Place((RectTransform)b.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, y - 50f), new Vector2(-10f, y));
+            placeButtons.Add(b);
+            placeLabels.Add(label);
+            y -= 56f;
+            if (p == Place.Mount)
+            {
+                for (int m = 0; m < 4; m++)
+                {
+                    int index = m;
+                    var mb = UIFactory.Button("Mount" + m, left.transform, () => Select(Place.Mount, index), out var ml, 17);
+                    ml.alignment = TextAnchor.MiddleLeft;
+                    UIFactory.Place((RectTransform)mb.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(34f, y - 40f), new Vector2(-10f, y));
+                    mountButtons.Add(mb);
+                    mountLabels.Add(ml);
+                    y -= 44f;
+                }
+                y -= 6f;
+            }
+        }
+
+        // Right: options of the selected place, comparison and the buy button.
+        var right = UIFactory.Image("Right", rootRt, new Color(0.06f, 0.07f, 0.09f, 0.9f));
+        UIFactory.Place(right.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-640f, 20f), new Vector2(-20f, -96f));
+        placeTitle = UIFactory.Text("Title", right.transform, 26, TextAnchor.MiddleLeft);
+        UIFactory.Place(placeTitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(14f, -52f), new Vector2(-14f, -6f));
+        float ry = -58f;
+        for (int i = 0; i < 9; i++)
+        {
+            var row = new Row();
+            int index = i;
+            row.button = UIFactory.Button("Option" + i, right.transform, () => { if (rows[index].option != null) Preview(rows[index].option); }, out var dummy, 18);
+            dummy.text = "";
+            row.bg = row.button.GetComponent<Image>();
+            UIFactory.Place((RectTransform)row.button.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, ry - 58f), new Vector2(-10f, ry));
+            row.name = UIFactory.Text("Name", row.button.transform, 20, TextAnchor.MiddleLeft);
+            UIFactory.Place(row.name.rectTransform, Vector2.zero, Vector2.one, new Vector2(12f, 2f), new Vector2(-150f, -2f));
+            row.tag = UIFactory.Text("Tag", row.button.transform, 18, TextAnchor.MiddleRight);
+            UIFactory.Place(row.tag.rectTransform, Vector2.zero, Vector2.one, new Vector2(-150f, 0f), new Vector2(-12f, 0f));
+            row.tag.rectTransform.anchorMin = new Vector2(1f, 0f);
+            rows.Add(row);
+            ry -= 62f;
+        }
+
+        var detailBg = UIFactory.Image("Details", right.transform, UIFactory.PanelColor);
+        UIFactory.Place(detailBg.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(10f, 70f), new Vector2(-10f, 300f));
+        details = UIFactory.Text("Text", detailBg.transform, 19, TextAnchor.UpperLeft);
+        UIFactory.Place(details.rectTransform, Vector2.zero, Vector2.one, new Vector2(12f, 8f), new Vector2(-12f, -8f));
+
+        buyButton = UIFactory.Button("Buy", right.transform, Buy, out buyLabel, 20);
+        buyButton.GetComponent<Image>().color = new Color(0.25f, 0.45f, 0.28f, 1f);
+        UIFactory.Place((RectTransform)buyButton.transform, new Vector2(0f, 0f), new Vector2(0.62f, 0f), new Vector2(10f, 12f), new Vector2(-5f, 60f));
+        cancelButton = UIFactory.Button("Cancel", right.transform, () => { CancelPreview(); Refresh(); }, out var cancelLabel, 20);
+        cancelLabel.text = "Отмена";
+        UIFactory.Place((RectTransform)cancelButton.transform, new Vector2(0.62f, 0f), new Vector2(1f, 0f), new Vector2(5f, 12f), new Vector2(-10f, 60f));
+        removeButton = UIFactory.Button("Remove", right.transform, Remove, out var removeLabel, 17);
+        removeLabel.text = "Снять оружие";
+        UIFactory.Place((RectTransform)removeButton.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-180f, -50f), new Vector2(-10f, -10f));
+    }
+}

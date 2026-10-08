@@ -30,6 +30,7 @@ public class AntWorldSave
     public List<RaidSave> raids = new List<RaidSave>();
     public List<ExpeditionSave> expeditions = new List<ExpeditionSave>();
     public List<ForagerSave> foragers = new List<ForagerSave>();
+    public List<ColonySave> colonies = new List<ColonySave>();
     public int suppliesDelivered;
 }
 
@@ -48,6 +49,8 @@ public class ExpeditionSave
     public int soldiers;
     public float queenHealth;
     public float queenYaw;
+    public int colonyId;
+    public bool abomination;
 }
 
 [Serializable]
@@ -104,4 +107,13 @@ public class AnthillSave
     public float workerAccumulator;
     public float expeditionTimer;
     public int tier;
+    public int colonyId;
+    public bool abomination;
+}
+
+[Serializable]
+public class ColonySave
+{
+    public int id;
+    public Vector3 center;
 }
