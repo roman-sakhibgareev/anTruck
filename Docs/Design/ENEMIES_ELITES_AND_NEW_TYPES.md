@@ -1,7 +1,6 @@
 # Design: elite ants, new enemy types, front-line polish
 
-Status (2026-10-08): steps 1-4 are IMPLEMENTED (3 = thief + burrower, 4 = acid spitter). Acid spitter: role `Spitter` (worker model tinted lime, 40 HP, from tier 1, 3-7% of soldiers). An aggressive spitter closes in to 48 m, backs off when the truck is within 15 m, and between those stands and spits every ~2.8 s (0.4 s wind-up with the Attack clip). The glob (`AcidShots` in Elites.cs) is lobbed on an arc at where the truck will be (speed 24 m/s, gravity 16), bursts on the ground or a hull: 14 damage within 3 m, slow, and a 4 s puddle (AcidPools, half the acid damage). Burrower and thief: Burrower: affix Землерой and the Burrower enemy (role `Burrower`, soldier model tinted brown, from tier 1, 3-8% of soldiers). An aggressive burrower 20-100 m from its truck (or a hurt one up close) sinks, tunnels hidden at 9 m/s (dust trail, not in the hit grid, not targetable, takes no damage), a mound heaves beside the truck for 1.5 s, then it comes up (20 damage to a truck on the spot) and fights; it may dive again after 8 s. Never rolls with Thief or Commander. Spawn variants are now one `AntVariant` enum (AnthillSystem.RollVariant) instead of booleans. Thief: Thief: affix Вор and the Leafcutter enemy (role `Leafcutter`, soldier model tinted green and 15% bigger, takes x0.5 damage, from tier 1). At the bite they take a share of the truck cargo (thief 40%, leafcutter 60%, max 30, `TruckCargo.Take`), carry a loot model in the jaws and run to the nearest anthill (the loot feeds it as supplies), or away from the trucks if none; killed with the loot, the biomass drops as pickups. Thief never rolls with Exploder or Commander. Burrower is still open. Steps 1 and 2 below. Step 2 added the affixes Commander (aura x1.25 speed/damage within 45 m, runs from trucks), Exploder (runs at the truck, fuse flashes, bursts: 60 dmg in 7 m), Shielded (shell = 50% of max HP, blue bar), Venom (bite = damage over time, ЯД status on the HUD) and the Exploding ant enemy (role `Exploder`, worker model tinted orange, from tier 1; its burst leaves a small acid puddle, counts as nobody's kill, no reward). Exploder never rolls with Splitter or Commander. Step 1 summary follows. Original status: step 1 of section 5 was IMPLEMENTED (elite core + 6 affixes: Armored, Regenerating, Berserker, Splitter, Acid blood, Spiked; icons; random hunters; debug tools). Everything else is still a draft.
-Implementation notes: code in `Assets/Scripts/Game/Ants/Elites.cs`, `AnthillSystem.Elites.cs`, hooks in `AntManager.cs`; tuning in `AnthillSettings` ("Elites", "Affixes", "Elite hunters" headers). Armored reduces damage x0.4 from bullets and x0.75 from explosions. Elites are stored on the group when despawned and come back unchanged (AntGroup.StoreAnt / TakeStored). F1 menu has "+ элита ..." and "+ охотник" buttons, `DebugOptions.EliteReport()` lists them.
+Status (2026-10-08): steps 1-4 of section 5 are IMPLEMENTED (elite core + 12 affixes, hunters, exploding ant, leafcutter, burrower, acid spitter). Everything else is still a draft. What was built, where the code is and how it differs from this plan: section 7.
 Builds on: ant towns / front line / abomination hives (`AnthillSystem.Colonies.cs`), ant tactics (`AnthillSystem.Tactics.cs`), limbs and hurt/dying states (`AntManager`).
 
 Decisions already made with the user:
@@ -151,9 +150,58 @@ Each type is a new `AntRoleType` (own `AntRole` asset, model, clips) except wher
 7. Army-ant swarm event.
 8. Rival colony (own milestone, needs new Blender models).
 
-## 6. Open questions
+## 6. Open questions (answers in section 7)
 
 - How many elites alive at once before it stops being fun? The doc suggests a cap of 12 near the player; to tune by playing.
 - Should some affixes (Thief, Burrower) be limited to certain ant types so they stay readable?
 - Do giants share the full affix pool, or only the big-body ones (Armored, Regenerating, Berserker, Shielded, Spiked, Commander)?
 - Icon style: simple glyphs in a coloured disc, or full art? Needs a decision before the UI work starts.
+
+---
+
+## 7. Implementation log (what was built, decisions, deviations)
+
+Commits: `bed62c5` elite core, `5f8c915` step 2 (affixes + exploding ant), `299c19a` thief + leafcutter, `6778f4d` burrower, `529110c` acid spitter. All tuning values live in `AnthillSettings` (headers "Elites", "Affixes", "Elite hunters"); nothing is hard-coded except effect timings (dive 0.6 s, rise 0.5 s, glob gravity 16).
+
+### 7.1 Where the code is
+- `Game/Ants/Elites.cs`: `EliteAffix` flags and tables (title, glyph, hint, colour, conflicts), `AcidPools`, `AcidShots`, `BlastFx`, `EliteMarkers` (HUD icons).
+- `Game/Ants/AnthillSystem.Elites.cs`: hunters, thief home and delivery. `AnthillSystem.RollVariant` picks the special soldier when a group's ant materializes.
+- `Game/AntManager.cs`: `ApplyElite` / `MakeElite`, damage, shell, regen, commander aura, `EliteBehaviour` (commander, exploder, thief, spitter), `UpdateBurrow` state machine, `TrySteal`, `Detonate`.
+- `Game/Ants/AntGroups.cs`: `StoreAnt` / `TakeStored` (elite persistence). `Game/Truck/TruckEntity.cs`: slow and venom. `Game/Economy/TruckCargo.cs`: `Take`.
+- Roles: `AntRoleType.Exploder` 7, `Leafcutter` 8, `Burrower` 9, `Spitter` 10 (assets `Role_*.asset`, built by `AntAssetBuilder.BuildVariantRole`).
+
+### 7.2 Decisions and deviations from the plan
+| Topic | Decision | Why |
+|---|---|---|
+| Armor | x0.4 from bullets, x0.75 from explosions (as planned; a static flag `AntManager.ExplosiveDamage` set by `ProjectileSystem.Explode`) | the damage API has no damage type, a flag was the smallest change |
+| Live elite cap | 14 (plan said 12); hunters and hive giants ignore it | tunable `maxElites`, hunters and giants must always appear |
+| Elite persistence | stored on the group when despawned (`AntGroup.elites`, `plainStored`), so driving away and back never re-rolls | stops elite farming. Limitation: stored elites are lost when numbers move between groups (raid launch, merge), they re-roll |
+| Special soldiers | one `AntVariant` enum and one roll (hopper, exploder, leafcutter, burrower, spitter) instead of separate booleans | the booleans were growing with every enemy; hunters only get hoppers |
+| New enemies, art | all reuse the worker or soldier model with a runtime tint (`MaterialPropertyBlock`) and no new art | the plan said no new art; swap models when Blender provides them |
+| Suicide ants | an ant that bursts on a truck (Exploder, exploding ant) is nobody's kill: no XP, no biomass, no evolution kill | otherwise self-destruction pays the player |
+| Conflicts | Exploder never with Splitter, Commander or Thief; Thief never with Commander or Burrower; Burrower never with Commander | contradicting behaviours (runs at truck vs keeps away vs steals and flees vs dives) |
+| Commander | aura 45 m (plan 40), x1.25 speed and damage, flees from trucks within 35 m | a commander that fights defeats the point of killing it first |
+| Shielded | the shell is extra health (50% of max) that is hit first, leftovers pass through | readable: separate blue bar |
+| Thief | takes 40% of cargo (max 30); leafcutter 60%; runs to the nearest ordinary anthill and feeds it 3 supplies per unit, or away until 250 m from every truck; killed with loot, the biomass drops as pickups | makes a theft matter to both sides |
+| Leafcutter | soldier model, 15% bigger, takes x0.5 damage, from tier 1 | the plan said "heavily armoured" |
+| Burrower | hidden underground: not in the hit grid, not in `FindNearest` / tower targeting, takes no damage; comes up about 9 m from the truck after a 1.5 s mound telegraph; the pop hurts a truck within 5 m (20) | the plan's dive and telegraph |
+| Spitter | keeps 15-48 m from the truck (plan 25-45), arc leads the truck, puddle deals half acid-pool damage (`spitPuddleDamage`) | first test killed a frozen truck in 6 s |
+| Icons | coloured discs with one Cyrillic letter, all affixes shown, two rows after four | answers the open question about icon style |
+| Giants | hive giants roll from the full affix pool (always elite) | no restriction was added; see known gaps |
+| Technical | `VisualKey` offsets rigged visuals by +32 (roles now reach 10); hidden ants are skipped in `RebuildGrid`; `AcidPools.Spawn` has `dpsScale` | needed by the new roles and the spitter |
+
+### 7.3 Process notes
+- Every new role needs `AntRole.Count` bumped, a `Build*Role` call in `AntAssetBuilder` and a scene rebuild (Tools > Truck Prototype > Build Scene). The rebuilt `SampleScene.unity` is committed with each such change; `AntAnimator.controller` and `MapTerrain.asset` change on every rebuild and were left out of the commits.
+- Tests were run in Play Mode through `unity command eval_file` scripts using the F1 helpers. Tuning values changed for a test (`eliteChance`, `maxElites`, `hunterRespawn`) were set back before stopping. The player's save was backed up before and restored after every run.
+
+### 7.4 Known gaps and things not verified
+- Not exercised: Spiked (ramming damage), Berserker (speed and damage ramp), the exploding ant's fuse flash (seen only as orange tint), performance with many elites on screen.
+- Commander has no visible aura; Shielded has no cracking visual, only the bar and a burst when the shell breaks.
+- Burrowers tunnel under base walls and can come up inside the base. Not tested near the base.
+- Hive giants can roll Burrower, Thief or Exploder; they were never meant to. Restrict the pool for giants if it looks wrong.
+- A thief or leafcutter that despawns (the player drives off) loses its loot.
+- Spitter globs ignore buildings and only collide with ground and truck hulls; the "stays behind the soldiers" idea is not a separate behaviour.
+- Balance (`spitDamage`, burrow timings, elite chances) was never tuned against real driving, only against a stationary or frozen truck.
+
+### 7.5 Open questions from section 6, answered
+1. Elites alive at once: 14 (tunable). 2. Some affixes limited to certain ants: only through the conflict table, not by ant type. 3. Giants: full pool (see known gaps). 4. Icon style: simple glyph discs.
