@@ -13,6 +13,11 @@ public class MenuBackdrop : MonoBehaviour
     static readonly Vector3 Pile = new Vector3(12f, 0f, 9f);
     static readonly Vector3 Hole = new Vector3(2f, 0f, 11f);
     const int WorkerCount = 6;
+    // A second, smaller and more distant column working another pile.
+    static readonly Vector3 FarPile = new Vector3(46f, 0f, 62f);
+    static readonly Vector3 FarHole = new Vector3(14f, 0f, 70f);
+    const int FarWorkerCount = 9;
+    const float FarWorkerScale = 1.3f;
     const float WorkerScale = 1.8f;                    // bigger than in the game: the menu is a close-up
     const float GiantScale = 1.6f;
     const float GiantZ = 330f, GiantRange = 380f;
@@ -42,6 +47,8 @@ public class MenuBackdrop : MonoBehaviour
         public int phase;               // 0 to the pile, 1 grabbing, 2 to the hole, 3 dropping
         public float timer, wait;
         public Vector3 target;
+        public Vector3 pile, hole;
+        public float scale;
         public float lane;              // z offset of this worker's route: keeps the column spread in depth
     }
 
@@ -204,11 +211,14 @@ public class MenuBackdrop : MonoBehaviour
         cam.enabled = false;
 
         BuildGround();
-        BuildHole();
-        BuildPile();
+        BuildHole(Hole, 1f);
+        BuildPile(Pile, 1f);
+        BuildHole(FarHole, 0.7f);
+        BuildPile(FarPile, 0.7f);
         BuildHives();
         BuildGiant();
-        BuildWorkers(workerRole);
+        BuildWorkers(workerRole, WorkerCount, Pile, Hole, WorkerScale);
+        BuildWorkers(workerRole, FarWorkerCount, FarPile, FarHole, FarWorkerScale);
         UpdateCamera();
     }
 
@@ -257,30 +267,31 @@ public class MenuBackdrop : MonoBehaviour
     }
 
     // The entrance the supplies are carried into: a low dark mound with a hole.
-    void BuildHole()
+    void BuildHole(Vector3 at, float size)
     {
         var mound = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         Destroy(mound.GetComponent<Collider>());
         mound.name = "Mound";
         mound.transform.SetParent(root, false);
-        mound.transform.localPosition = Hole + new Vector3(0f, -0.2f, 1.6f);
-        mound.transform.localScale = new Vector3(5.5f, 1.5f, 4.2f);
+        mound.transform.localPosition = at + new Vector3(0f, -0.2f, 1.6f) * size;
+        mound.transform.localScale = new Vector3(5.5f, 1.5f, 4.2f) * size;
         mound.GetComponent<Renderer>().sharedMaterial = Mat(new Color(0.15f, 0.11f, 0.08f), 0f);
         var hole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         Destroy(hole.GetComponent<Collider>());
         hole.name = "HoleMouth";
         hole.transform.SetParent(root, false);
-        hole.transform.localPosition = Hole + new Vector3(0f, 0.34f, 0.9f);
-        hole.transform.localScale = new Vector3(1.9f, 0.02f, 1.5f);
+        hole.transform.localPosition = at + new Vector3(0f, 0.34f, 0.9f) * size;
+        hole.transform.localScale = new Vector3(1.9f, 0.02f, 1.5f) * size;
         hole.GetComponent<Renderer>().sharedMaterial = Mat(new Color(0.01f, 0.01f, 0.01f), 0f);
     }
 
-    void BuildPile()
+    void BuildPile(Vector3 at, float size)
     {
         if (ants.lootPrefabs == null) return;
         var parent = new GameObject("SupplyPile").transform;
         parent.SetParent(root, false);
-        parent.localPosition = Pile;
+        parent.localPosition = at;
+        parent.localScale = Vector3.one * size;
         int n = 0;
         for (int i = 0; i < 14; i++)
         {
@@ -388,20 +399,24 @@ public class MenuBackdrop : MonoBehaviour
         giant.localRotation = Quaternion.Euler(0f, -90f, 0f);
     }
 
-    void BuildWorkers(AntRole role)
+    void BuildWorkers(AntRole role, int count, Vector3 pile, Vector3 hole, float scale)
     {
-        for (int i = 0; i < WorkerCount; i++)
+        for (int i = 0; i < count; i++)
         {
             var go = Instantiate(role.prefab, root, false);
             go.name = "MenuWorker";
             StripColliders(go);
-            go.transform.localScale = Vector3.one * role.scale * WorkerScale;
+            go.transform.localScale = Vector3.one * role.scale * scale;
             var w = new Worker
             {
                 t = go.transform,
                 anim = go.GetComponent<Animator>(),
                 limbs = go.GetComponent<AntLimbRig>(),
                 phase = i % 2 == 0 ? 0 : 2,
+                pile = pile,
+                hole = hole,
+                scale = scale,
+                lane = (i % 3 - 1) * 3.2f * scale / WorkerScale + Rand(-0.6f, 0.6f),
             };
             if (w.anim != null)
             {
@@ -409,9 +424,9 @@ public class MenuBackdrop : MonoBehaviour
                 w.anim.SetFloat(MoveSpeedParam, 1f);
             }
             // Spread along the route so the column is already moving when the menu opens.
-            float f = (i + 0.5f) / WorkerCount;
-            w.t.localPosition = Vector3.Lerp(Pile, Hole, f) + new Vector3(Rand(-1.2f, 1.2f), 0f, w.lane);
-            w.t.localRotation = Quaternion.LookRotation(w.phase == 0 ? Pile - Hole : Hole - Pile);
+            float f = (i + 0.5f) / count;
+            w.t.localPosition = Vector3.Lerp(pile, hole, f) + new Vector3(Rand(-1.2f, 1.2f), 0f, w.lane);
+            w.t.localRotation = Quaternion.LookRotation(w.phase == 0 ? pile - hole : hole - pile);
             w.wait = i * 0.5f;
             PickTarget(w);
             if (w.phase == 2) AttachLoot(w);
@@ -429,6 +444,7 @@ public class MenuBackdrop : MonoBehaviour
         time += dt;
         UpdateCamera();
         for (int i = 0; i < workers.Count; i++) UpdateWorker(workers[i], dt);
+        Separate();
         UpdateGiant(dt);
         for (int i = fading.Count - 1; i >= 0; i--)
         {
@@ -443,12 +459,37 @@ public class MenuBackdrop : MonoBehaviour
         }
     }
 
+    // The ants are puppets without physics: keep them from walking through each other by
+    // pushing overlapping pairs apart (flat, on the ground).
+    void Separate()
+    {
+        for (int i = 0; i < workers.Count; i++)
+            for (int j = i + 1; j < workers.Count; j++)
+            {
+                var a = workers[i];
+                var b = workers[j];
+                float min = (a.scale + b.scale) * 1.15f;
+                Vector3 d = a.t.localPosition - b.t.localPosition;
+                d.y = 0f;
+                float dist = d.magnitude;
+                if (dist >= min) continue;
+                Vector3 dir = dist > 0.001f ? d / dist : Vector3.right;
+                float overlap = min - dist;
+                // Ants that stand still (grabbing / dropping) give way less than walkers.
+                float wa = a.phase == 1 || a.phase == 3 ? 0.3f : 1f;
+                float wb = b.phase == 1 || b.phase == 3 ? 0.3f : 1f;
+                float sum = wa + wb;
+                a.t.localPosition += dir * overlap * wb / sum;
+                b.t.localPosition -= dir * overlap * wa / sum;
+            }
+    }
+
     // Slow drift so the picture is alive even when nothing is in front of the lens.
     void UpdateCamera()
     {
-        Vector3 pos = root.position + new Vector3(Mathf.Sin(time * 0.11f) * 1.2f, 2.0f + Mathf.Sin(time * 0.17f) * 0.1f, -2.5f);
+        Vector3 pos = root.position + new Vector3(Mathf.Sin(time * 0.11f) * 1.2f, 3.4f + Mathf.Sin(time * 0.17f) * 0.1f, -2.5f);
         cam.transform.position = pos;
-        cam.transform.rotation = Quaternion.Euler(3f, 12f + Mathf.Sin(time * 0.07f) * 2.5f, 0f);
+        cam.transform.rotation = Quaternion.Euler(7f, 12f + Mathf.Sin(time * 0.07f) * 2.5f, 0f);
     }
 
     void UpdateWorker(Worker w, float dt)
@@ -510,7 +551,7 @@ public class MenuBackdrop : MonoBehaviour
         float angle = Quaternion.Angle(w.t.localRotation, want);
         if (angle > 20f) { SetGait(w, 0f); return false; }
         SetGait(w, 1f);
-        float step = Mathf.Min(dist, role.NativeWalk * WorkerScale * dt);
+        float step = Mathf.Min(dist, role.NativeWalk * w.scale * dt);
         w.t.localPosition = pos + w.t.localRotation * Vector3.forward * step;
         w.t.localPosition = new Vector3(w.t.localPosition.x, 0f, w.t.localPosition.z);
         return false;
@@ -520,7 +561,7 @@ public class MenuBackdrop : MonoBehaviour
     {
         Vector3 j = new Vector3(Rand(-1.4f, 1.4f), 0f, Rand(-0.5f, 0.5f)) + new Vector3(0f, 0f, w.lane);
         // phase 0 / 1 → the pile; 2 / 3 → the mouth of the hole.
-        w.target = (w.phase == 0 || w.phase == 1 ? Pile : Hole + new Vector3(0f, 0f, 0.6f)) + j * (w.phase == 0 || w.phase == 1 ? 1f : 0.5f);
+        w.target = (w.phase == 0 || w.phase == 1 ? w.pile : w.hole + new Vector3(0f, 0f, 0.6f) * w.scale / WorkerScale) + j * (w.phase == 0 || w.phase == 1 ? 1f : 0.5f);
     }
 
     void AttachLoot(Worker w)

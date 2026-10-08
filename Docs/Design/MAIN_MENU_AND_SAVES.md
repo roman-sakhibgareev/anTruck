@@ -15,7 +15,7 @@
 
 A diorama 4000 m above the map (the real world is never in view), seen by its own camera (`MenuCamera`, depth 100). While the menu is up the main camera is disabled and fog, ambient light and the sun are borrowed; `Hide()` restores all of it and destroys the diorama. It runs on unscaled time because the game is paused behind the menu.
 
-- Foreground: 6 workers (the real `Ant_Worker` prefab and animator controller) walk between a supply pile and a hole: Grab → attach loot to `Carry_Socket` → Carry walk → Drop → loot shrinks into the hole. Same clip timings as `AntManager`'s forager carry.
+- Foreground: 6 workers (plus a second, smaller column of 9 working another pile ~60 m away) (the real `Ant_Worker` prefab and animator controller) walk between a supply pile and a hole: Grab → attach loot to `Carry_Socket` → Carry walk → Drop → loot shrinks into the hole. Same clip timings as `AntManager`'s forager carry.
 - Far: the three real abomination hive prefabs (`settings.Hive(i)`, intact state only, dark tint, dull red point light) 340–440 m away in exponential fog, and one `GiantHorror` that walks across the horizon (scaled 1.6x), rears up now and then (Alert), leaves the view and comes back after a pause.
 
 ## Saving
@@ -34,6 +34,8 @@ A diorama 4000 m above the map (the real world is never in view), seen by its ow
 | Separate camera and a borrowed sun/fog instead of a second scene | Same-scene is simpler for the single-scene game flow (`GameManager` reloads the scene on quit to menu). Cost: global render settings are changed while the menu is up. |
 | Hives drawn at ~native size, 340–440 m away | The hive models are ~190 m wide at scale 1 (more than I assumed at first; my first attempt at 1.7–2.4x filled the screen). |
 | Workers drawn at 1.8x | The menu is a close-up; at game size they were a few pixels tall. |
+| Ants in the menu avoid each other with a position push (`Separate()`), not physics | They are animated puppets with colliders stripped; a pairwise push (min distance ~1.15 x (scale a + scale b)) is enough for 15 ants and costs nothing. Standing ants (grab/drop) give way less. |
+| Camera raised to 3.4 m, pitch 7 deg | Lower, the near column hid the distant one. |
 | Single save slot kept | The request was Continue / New game / Settings / Quit; slots would add a load screen the user did not ask for. |
 | «Выйти из игры» in the editor stops Play Mode | `Application.Quit` does nothing in the Editor. |
 | Pause menu gets Save / Quit game but is otherwise unchanged | The user's complaint was that the main menu was just the pause-style overlay, not the pause menu itself. |
@@ -43,6 +45,7 @@ A diorama 4000 m above the map (the real world is never in view), seen by its ow
 - Not tested in a standalone build (fullscreen toggle, `Application.Quit`, the menu camera on other render settings).
 - The giant ant crossing the horizon was only seen partly in screenshots (a long wait between crossings); its Alert animation and the loop were not watched end to end.
 - Fog/sun values were tuned by eye on a 1280x720 capture; no gamepad/keyboard navigation of the menu (mouse only, as before).
+- Separation is O(n^2) over 15 ants and can still jam two ants head-on for a moment; not watched for long.
 - Backdrop cost was not measured (about 20 animated meshes plus 3 large hive meshes, only while the menu is open).
 - The menu is Russian-only like the rest of the UI.
 - If the main scene has no directional light, the backdrop falls back to ambient light only.
@@ -55,4 +58,5 @@ A diorama 4000 m above the map (the real world is never in view), seen by its ow
 
 ## Implementation log
 
+- 2026-10-08 (later): workers walked through each other. Cause: my lane offset edit never applied (string did not match, lane was always 0) and there was no separation at all. Fixed both; added the distant small column.
 - 2026-10-08: Replaced the dark-overlay main menu with a left-column menu over the live backdrop; added Quit game, New-game confirmation, Continue info card, volume and fullscreen settings; save header, `.bak` fallback, atomic replace, manual save.
