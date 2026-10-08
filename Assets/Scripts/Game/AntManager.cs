@@ -92,11 +92,17 @@ public class AntManager : MonoBehaviour
         public float shellHp, shellMax;          // Shielded
         public float fuseTimer;                  // Exploder: lit fuse
         public bool fuseLit, fuseFlash;
+        // Burrower: 0 on the surface, 1 sinking, 2 tunnelling (hidden), 3 the ground heaves (hidden), 4 rising
+        public int burrow;
+        public float burrowTimer, burrowCooldown, puffTimer;
+        public Vector3 burrowOffset;             // where it comes up, relative to the truck
         public int stolen;                       // Thief: biomass taken from a truck, being carried off
         public GameObject thiefLoot;             // …shown in the jaws
         public bool suicide;                     // burst on a truck: no kill credit, no reward
 
         public int Id => id;
+        // Underground: not in the grid, not a target, takes no damage.
+        public bool Hidden => burrow == 2 || burrow == 3;
         public bool IsAlive => alive;
         public AntRoleType Role => role.GroupRole;
         public float Radius => role.Radius;
@@ -278,6 +284,8 @@ public class AntManager : MonoBehaviour
         exploderBlock.SetColor(BaseColorId, new Color(1f, 0.6f, 0.2f));
         leafBlock = new MaterialPropertyBlock();
         leafBlock.SetColor(BaseColorId, new Color(0.6f, 0.95f, 0.45f));
+        burrowerBlock = new MaterialPropertyBlock();
+        burrowerBlock.SetColor(BaseColorId, new Color(0.8f, 0.6f, 0.4f));
         tierBlocks = new MaterialPropertyBlock[Evolution.MaxTier + 1];
         for (int i = 1; i <= Evolution.MaxTier; i++)
         {
@@ -457,6 +465,7 @@ public class AntManager : MonoBehaviour
         }
 
         TruckEntity target = Nearest(targets, a.position, out float targetDistSq);
+        if (IsBurrower(a) && UpdateBurrow(a, target, targetDistSq, dt)) return;
 
         Intent intent;
         if (a.group != null)
@@ -1349,7 +1358,7 @@ public class AntManager : MonoBehaviour
     }
 
     readonly List<Ant> commanders = new List<Ant>();
-    MaterialPropertyBlock exploderBlock, leafBlock;
+    MaterialPropertyBlock exploderBlock, leafBlock, burrowerBlock;
 
     // Faster and harder-hitting inside a Commander's aura (not for the commander itself).
     float CommanderBuff(Ant a)
@@ -1361,6 +1370,135 @@ public class AntManager : MonoBehaviour
             if (c != a && FlatDistanceSq(c.position, a.position) < r2) return 1f + settings.commanderBuff;
         }
         return 1f;
+    }
+
+    // ---------- Burrowers ----------
+
+    const float DiveTime = 0.6f, RiseTime = 0.5f;
+    static readonly Color DirtColor = new Color(0.5f, 0.38f, 0.25f);
+
+    static bool IsBurrower(Ant a) => a.role.type == AntRoleType.Burrower || (a.affixes & EliteAffix.Burrower) != 0;
+
+    // An aggressive burrower far enough from its truck (or hurt close to it) sinks into the ground,
+    // tunnels to a spot beside the truck (a dust trail marks the way), the ground heaves there for
+    // burrowTelegraph seconds, then it comes up (hurting whatever sits on the spot) and fights
+    // until it may dive again. Hidden underground: not hit, not targeted. True = the frame is used up.
+    bool UpdateBurrow(Ant a, TruckEntity target, float targetDistSq, float dt)
+    {
+        switch (a.burrow)
+        {
+            case 0:
+            {
+                a.burrowCooldown -= dt;
+                if (a.burrowCooldown > 0f || target == null || a.condition == 2 || a.stolen > 0) return false;
+                bool aggro = a.group != null ? a.group.aggro && a.group.targetTruckId == target.Id : a.feral;
+                if (!aggro) return false;
+                float dist = Mathf.Sqrt(targetDistSq);
+                bool hurt = a.health < a.maxHealth * settings.burrowHurt;
+                bool approach = dist >= settings.burrowMinRange && dist <= settings.burrowMaxRange;
+                if (!approach && !(hurt && dist < settings.burrowMinRange)) return false;
+                a.burrow = 1;
+                a.burrowTimer = DiveTime;
+                float angle = Range(0f, Mathf.PI * 2f);
+                a.burrowOffset = new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * settings.burrowOffset;
+                return true;
+            }
+            case 1:
+            {
+                a.burrowTimer -= dt;
+                a.moveSpeed = a.speed = 0f;
+                a.velocity = Vector3.zero;
+                float sunk = 1f - Mathf.Clamp01(a.burrowTimer / DiveTime);
+                a.yOffset = -a.role.Height * a.eliteScale * 1.15f * sunk;
+                Dust(a, dt, 0.1f, 1.8f);
+                PlaceVisual(a, dt);
+                if (a.burrowTimer <= 0f)
+                {
+                    a.burrow = 2;
+                    a.yOffset = 0f;
+                    if (a.visual != null) a.visual.SetActive(false);
+                }
+                return true;
+            }
+            case 2:
+            {
+                a.velocity = Vector3.zero;
+                // No truck any more: comes up where it is.
+                Vector3 goal = target != null ? target.transform.position + a.burrowOffset : a.position;
+                Vector3 to = Flat(goal - a.position);
+                float step = settings.burrowSpeed * dt;
+                if (to.magnitude <= step + 0.5f)
+                {
+                    a.burrow = 3;
+                    a.burrowTimer = target != null ? settings.burrowTelegraph : 0.3f;
+                    a.puffTimer = 0f;
+                    return true;
+                }
+                a.heading = to.normalized;
+                a.position += a.heading * step;
+                a.position.x = Mathf.Clamp(a.position.x, mapMin.x, mapMax.x);
+                a.position.z = Mathf.Clamp(a.position.z, mapMin.y, mapMax.y);
+                a.position.y = GroundHeight(a.position);
+                Dust(a, dt, 0.16f, 1.4f);
+                return true;
+            }
+            case 3:
+            {
+                a.burrowTimer -= dt;
+                float k = 1f - Mathf.Clamp01(a.burrowTimer / Mathf.Max(0.1f, settings.burrowTelegraph));
+                a.puffTimer -= dt;
+                if (a.puffTimer <= 0f)
+                {
+                    a.puffTimer = Mathf.Lerp(0.3f, 0.1f, k);
+                    BlastFx.Spawn(a.position, Mathf.Lerp(2f, 4.5f, k), DirtColor);
+                }
+                if (a.burrowTimer <= 0f) Surface(a);
+                return true;
+            }
+            default:
+            {
+                a.burrowTimer -= dt;
+                a.moveSpeed = a.speed = 0f;
+                float up = 1f - Mathf.Clamp01(a.burrowTimer / RiseTime);
+                a.yOffset = -a.role.Height * a.eliteScale * 1.15f * (1f - up);
+                PlaceVisual(a, dt);
+                if (a.burrowTimer <= 0f)
+                {
+                    a.burrow = 0;
+                    a.yOffset = 0f;
+                    a.burrowCooldown = settings.burrowCooldown;
+                }
+                return true;
+            }
+        }
+    }
+
+    // Dust puffs along the way: every 'interval' seconds one of 'radius'.
+    void Dust(Ant a, float dt, float interval, float radius)
+    {
+        a.puffTimer -= dt;
+        if (a.puffTimer > 0f) return;
+        a.puffTimer = interval;
+        BlastFx.Spawn(a.position, radius, DirtColor);
+    }
+
+    // Comes up: the heave hurts a truck right on the spot.
+    void Surface(Ant a)
+    {
+        a.burrow = 4;
+        a.burrowTimer = RiseTime;
+        a.position.y = GroundHeight(a.position);
+        a.yOffset = -a.role.Height * a.eliteScale * 1.15f;
+        if (a.visual != null) a.visual.SetActive(true);
+        float damage = settings.burrowPopDamage * Evolution.DamageMult(a.tier);
+        foreach (var t in TruckEntity.All)
+        {
+            if (!t.IsAlive || t.IgnoredByAnts) continue;
+            if (Flat(t.ClosestHullPoint(a.position) - a.position).magnitude > settings.burrowPopRadius) continue;
+            WorldActions.ApplyDamage(t.Id, damage, a.id);
+        }
+        BlastFx.Spawn(a.position, settings.burrowPopRadius, DirtColor);
+        Sfx.Play(Sfx.Id.Squash, a.position, 0.8f, 0.6f);
     }
 
     static bool IsThief(Ant a) => a.role.type == AntRoleType.Leafcutter || (a.affixes & EliteAffix.Thief) != 0;
@@ -1913,7 +2051,7 @@ public class AntManager : MonoBehaviour
         {
             Vector3 d = Flat(alive[i].position - from);
             float sq = d.sqrMagnitude;
-            if (sq < bestSq && (filter == null || filter(alive[i])))
+            if (sq < bestSq && !alive[i].Hidden && (filter == null || filter(alive[i])))
             {
                 bestSq = sq;
                 best = alive[i];
@@ -2017,6 +2155,7 @@ public class AntManager : MonoBehaviour
     public void Damage(Ant a, float amount, int sourceId)
     {
         if (!a.alive) return;
+        if (a.burrow >= 1 && a.burrow <= 3) return;
         if (a.role.type == AntRoleType.Leafcutter) amount *= settings.leafcutterArmor;
         if (a.affixes != EliteAffix.None) amount = EliteDamageTaken(a, amount);
         a.lastDamaged = Time.time;
@@ -2188,18 +2327,18 @@ public class AntManager : MonoBehaviour
 
     // ---------- Group API used by AnthillSystem ----------
 
-    public Ant SpawnForGroup(Vector3 pos, AntGroup group, Vector3 offset, AntRoleType role, bool mutant = false, bool exploder = false, bool leafcutter = false)
+    public Ant SpawnForGroup(Vector3 pos, AntGroup group, Vector3 offset, AntRoleType role, AntVariant variant = AntVariant.None)
     {
-        // Soldiers of an abomination hive are giants; a mutant soldier is a hopper (both are
-        // counted as soldiers by their group).
+        // Soldiers of an abomination hive are giants; the other special soldiers (hopper, exploding
+        // ant, leafcutter, burrower) are counted as soldiers by their group.
         if (group.giants && role == AntRoleType.Soldier && GiantRole(group.giantKind) != null)
             role = AntRole.GiantType(group.giantKind);
-        else if (exploder && role == AntRoleType.Soldier && roles.Length > (int)AntRoleType.Exploder && roles[(int)AntRoleType.Exploder] != null)
-            role = AntRoleType.Exploder;
-        else if (leafcutter && role == AntRoleType.Soldier && roles.Length > (int)AntRoleType.Leafcutter && roles[(int)AntRoleType.Leafcutter] != null)
-            role = AntRoleType.Leafcutter;
-        else if (mutant && role == AntRoleType.Soldier && roles.Length > (int)AntRoleType.Hopper && roles[(int)AntRoleType.Hopper] != null)
-            role = AntRoleType.Hopper;
+        else if (role == AntRoleType.Soldier && variant != AntVariant.None)
+        {
+            var special = variant == AntVariant.Hopper ? AntRoleType.Hopper : variant == AntVariant.Exploder ? AntRoleType.Exploder
+                : variant == AntVariant.Leafcutter ? AntRoleType.Leafcutter : AntRoleType.Burrower;
+            if ((int)special < roles.Length && roles[(int)special] != null) role = special;
+        }
         Ant a = Spawn(pos, roles[(int)role]);
         if (role != AntRoleType.Queen) SetTier(a, group.tier);
         AssignGroup(a, group, offset);
@@ -2289,6 +2428,10 @@ public class AntManager : MonoBehaviour
         a.suicide = false;
         a.stolen = 0;
         a.thiefLoot = null;
+        a.burrow = 0;
+        a.burrowTimer = a.puffTimer = 0f;
+        a.burrowCooldown = Range(1f, 4f);
+        if (role.type == AntRoleType.Burrower) a.eliteBlock = burrowerBlock;
         if (role.type == AntRoleType.Exploder) a.eliteBlock = exploderBlock;
         if (role.type == AntRoleType.Leafcutter)
         {
@@ -2513,6 +2656,7 @@ public class AntManager : MonoBehaviour
         for (int i = 0; i < alive.Count; i++)
         {
             Ant a = alive[i];
+            if (a.Hidden) continue;
             long key = Key(Cell(a.position.x), Cell(a.position.z));
             if (!grid.TryGetValue(key, out var list))
             {

@@ -236,96 +236,69 @@ public static class AntAssetBuilder
         roles.CopyTo(all, 0);
         all[(int)AntRoleType.Exploder] = BuildExploderRole(roles[(int)AntRoleType.Worker]);
         all[(int)AntRoleType.Leafcutter] = BuildLeafcutterRole(roles[(int)AntRoleType.Soldier]);
+        all[(int)AntRoleType.Burrower] = BuildBurrowerRole(roles[(int)AntRoleType.Soldier]);
         return all;
     }
 
-    // Leafcutter: an armoured thief on the soldier model (bigger, tinted green at runtime).
-    // Model data always follows the soldier; balance values only on creation.
-    static AntRole BuildLeafcutterRole(AntRole soldier)
+    // Variant roles (exploding ant, leafcutter, burrower) reuse another role's model, tinted at
+    // runtime. Model data always follows the source role; balance values only on creation.
+    static AntRole BuildVariantRole(string file, AntRoleType type, string display, AntRole source, Color cube,
+        float health, float dmgUnits, float dmgStructures, float bite, float reach, float walk, float run, int xp, int biomass)
     {
-        string path = $"{Folder}/Role_Leafcutter.asset";
+        string path = $"{Folder}/Role_{file}.asset";
         var role = AssetDatabase.LoadAssetAtPath<AntRole>(path);
         if (role == null)
         {
             role = ScriptableObject.CreateInstance<AntRole>();
             role.scale = 1f;
-            role.health = 160f;
-            role.damageToUnits = 6f;
-            role.damageToStructures = 4f;
-            role.biteInterval = 1.2f;
-            role.attackReach = 0.7f;
-            role.walkSpeed = 3.4f;
-            role.runSpeed = 7f;
-            role.xp = 4;
-            role.biomass = 3;
-            role.cubeColor = new Color(0.4f, 0.8f, 0.3f);
+            role.health = health;
+            role.damageToUnits = dmgUnits;
+            role.damageToStructures = dmgStructures;
+            role.biteInterval = bite;
+            role.attackReach = reach;
+            role.walkSpeed = walk;
+            role.runSpeed = run;
+            role.xp = xp;
+            role.biomass = biomass;
+            role.cubeColor = cube;
             AssetDatabase.CreateAsset(role, path);
         }
-        role.type = AntRoleType.Leafcutter;
-        role.displayName = "Листорез";
+        role.type = type;
+        role.displayName = display;
         role.modelV2 = true;
-        role.prefab = soldier.prefab;
-        role.limbsPrefab = soldier.limbsPrefab;
-        role.rigPrefab = soldier.rigPrefab;
-        role.modelSize = soldier.modelSize;
-        role.bodyCenterHeight = soldier.bodyCenterHeight;
-        role.hitRadius = soldier.hitRadius;
-        role.hitHalfLength = soldier.hitHalfLength;
-        role.collisionRadius = soldier.collisionRadius;
-        role.nativeWalkSpeed = soldier.nativeWalkSpeed;
-        role.nativeRunSpeed = soldier.nativeRunSpeed;
-        role.nativeSprintSpeed = soldier.nativeSprintSpeed;
-        role.nativeCrippleSpeed = soldier.nativeCrippleSpeed;
-        role.nativeTurnSpeed = soldier.nativeTurnSpeed;
-        role.alertLength = soldier.alertLength;
-        role.deathRestHeight = soldier.deathRestHeight;
+        role.prefab = source.prefab;
+        role.limbsPrefab = source.limbsPrefab;
+        role.rigPrefab = source.rigPrefab;
+        role.modelSize = source.modelSize;
+        role.bodyCenterHeight = source.bodyCenterHeight;
+        role.hitRadius = source.hitRadius;
+        role.hitHalfLength = source.hitHalfLength;
+        role.collisionRadius = source.collisionRadius;
+        role.nativeWalkSpeed = source.nativeWalkSpeed;
+        role.nativeRunSpeed = source.nativeRunSpeed;
+        role.nativeSprintSpeed = source.nativeSprintSpeed;
+        role.nativeCrippleSpeed = source.nativeCrippleSpeed;
+        role.nativeTurnSpeed = source.nativeTurnSpeed;
+        role.alertLength = source.alertLength;
+        role.deathRestHeight = source.deathRestHeight;
         EditorUtility.SetDirty(role);
         return role;
     }
 
-    // Exploding ant: a fast, fragile worker-model ant that bursts on a truck. Model data always
-    // follows the worker; balance values only on creation.
-    static AntRole BuildExploderRole(AntRole worker)
-    {
-        string path = $"{Folder}/Role_Exploder.asset";
-        var role = AssetDatabase.LoadAssetAtPath<AntRole>(path);
-        if (role == null)
-        {
-            role = ScriptableObject.CreateInstance<AntRole>();
-            role.scale = 1f;
-            role.health = 30f;
-            role.damageToUnits = 0f;
-            role.damageToStructures = 0f;
-            role.biteInterval = 1f;
-            role.attackReach = 0.5f;
-            role.walkSpeed = 3f;
-            role.runSpeed = 7f;
-            role.xp = 2;
-            role.biomass = 1;
-            role.cubeColor = new Color(1f, 0.55f, 0.1f);
-            AssetDatabase.CreateAsset(role, path);
-        }
-        role.type = AntRoleType.Exploder;
-        role.displayName = "Взрывник";
-        role.modelV2 = true;
-        role.prefab = worker.prefab;
-        role.limbsPrefab = worker.limbsPrefab;
-        role.rigPrefab = worker.rigPrefab;
-        role.modelSize = worker.modelSize;
-        role.bodyCenterHeight = worker.bodyCenterHeight;
-        role.hitRadius = worker.hitRadius;
-        role.hitHalfLength = worker.hitHalfLength;
-        role.collisionRadius = worker.collisionRadius;
-        role.nativeWalkSpeed = worker.nativeWalkSpeed;
-        role.nativeRunSpeed = worker.nativeRunSpeed;
-        role.nativeSprintSpeed = worker.nativeSprintSpeed;
-        role.nativeCrippleSpeed = worker.nativeCrippleSpeed;
-        role.nativeTurnSpeed = worker.nativeTurnSpeed;
-        role.alertLength = worker.alertLength;
-        role.deathRestHeight = worker.deathRestHeight;
-        EditorUtility.SetDirty(role);
-        return role;
-    }
+    // Exploding ant: a fast, fragile worker that bursts on a truck.
+    static AntRole BuildExploderRole(AntRole worker) =>
+        BuildVariantRole("Exploder", AntRoleType.Exploder, "Взрывник", worker, new Color(1f, 0.55f, 0.1f),
+            30f, 0f, 0f, 1f, 0.5f, 3f, 7f, 2, 1);
+
+    // Leafcutter: an armoured thief on the soldier model (bigger and green at runtime).
+    static AntRole BuildLeafcutterRole(AntRole soldier) =>
+        BuildVariantRole("Leafcutter", AntRoleType.Leafcutter, "Листорез", soldier, new Color(0.4f, 0.8f, 0.3f),
+            160f, 6f, 4f, 1.2f, 0.7f, 3.4f, 7f, 4, 3);
+
+    // Burrower: dives underground and comes up beside the truck (soldier model, brown at runtime).
+    static AntRole BuildBurrowerRole(AntRole soldier) =>
+        BuildVariantRole("Burrower", AntRoleType.Burrower, "Землерой", soldier, new Color(0.7f, 0.5f, 0.3f),
+            120f, 9f, 4f, 1.1f, 0.7f, 3.2f, 7f, 4, 3);
 
     static GameObject LimbsModel(int role) => AssetDatabase.LoadAssetAtPath<GameObject>($"{ModelFolder}{RoleModels[role]}_Limbs.fbx");
 

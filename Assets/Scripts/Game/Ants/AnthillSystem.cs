@@ -1549,21 +1549,33 @@ public partial class AnthillSystem : MonoBehaviour
     bool SpawnAnt(AntGroup g, AntRoleType role)
     {
         Vector3 offset = SpawnOffset(g);
-        // A share of the soldiers are hoppers (mutants), more of them as the ants evolve.
-        bool mutant = role == AntRoleType.Soldier && Range(0f, 1f) < HopperShare(g.tier);
-        // ...and some are exploding ants (fast, fragile, burst on a truck).
-        bool exploder = !mutant && role == AntRoleType.Soldier && !g.giants && !g.hunter && Range(0f, 1f) < settings.ExploderShare(g.tier);
-        // ...and leafcutters (armoured thieves that go for the truck's cargo).
-        bool leafcutter = !mutant && !exploder && role == AntRoleType.Soldier && !g.giants && !g.hunter && Range(0f, 1f) < settings.LeafcutterShare(g.tier);
+        var variant = RollVariant(g, role);
         if (g.SpawnSpot(role, out Vector3 pos, out Vector3 heading))
         {
-            var ant = ants.SpawnForGroup(pos, g, offset, role, mutant, exploder, leafcutter);
+            var ant = ants.SpawnForGroup(pos, g, offset, role, variant);
             ants.Emerge(ant, pos, heading, g.spawnPath);
             return true;
         }
         if (g is Anthill) return false;
-        ants.SpawnForGroup(g.position + offset, g, offset, role, mutant, exploder, leafcutter);
+        ants.SpawnForGroup(g.position + offset, g, offset, role, variant);
         return true;
+    }
+
+    // A share of the soldiers are special, more of them as the ants evolve: hoppers (mutants),
+    // exploding ants, leafcutters (thieves), burrowers. One roll against the shares in a row.
+    AntVariant RollVariant(AntGroup g, AntRoleType role)
+    {
+        if (role != AntRoleType.Soldier || g.giants) return AntVariant.None;
+        float r = Range(0f, 1f);
+        float acc = HopperShare(g.tier);
+        if (r < acc) return AntVariant.Hopper;
+        if (g.hunter) return AntVariant.None;
+        acc += settings.ExploderShare(g.tier);
+        if (r < acc) return AntVariant.Exploder;
+        acc += settings.LeafcutterShare(g.tier);
+        if (r < acc) return AntVariant.Leafcutter;
+        acc += settings.BurrowerShare(g.tier);
+        return r < acc ? AntVariant.Burrower : AntVariant.None;
     }
 
     float HopperShare(int tier)

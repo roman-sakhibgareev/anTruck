@@ -211,6 +211,20 @@ MonoBehaviour:
   - 0.08
   leafcutterArmor: 0.5
   leafcutterCarry: 0.6
+  burrowerShare:
+  - 0
+  - 0.03
+  - 0.05
+  - 0.08
+  burrowMinRange: 20
+  burrowMaxRange: 100
+  burrowHurt: 0.65
+  burrowCooldown: 8
+  burrowSpeed: 9
+  burrowTelegraph: 1.5
+  burrowOffset: 9
+  burrowPopDamage: 20
+  burrowPopRadius: 5
   hunterMax: 02000000030000000400000006000000i
   hunterRespawn: {x: 90, y: 180}
   hunterMinPlayerDistance: 450

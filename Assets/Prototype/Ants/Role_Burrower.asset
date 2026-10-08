@@ -1,0 +1,50 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 646e785f61b49534695e2bf07177061d, type: 3}
+  m_Name: Role_Burrower
+  m_EditorClassIdentifier: Assembly-CSharp::AntRole
+  type: 9
+  displayName: "\u0417\u0435\u043C\u043B\u0435\u0440\u043E\u0439"
+  prefab: {fileID: 3203295883710260064, guid: c5f613d166a375846b1203d0ef627495, type: 3}
+  limbsPrefab: {fileID: 919132149155446097, guid: 5444638ffa576894096bced018fc2b74, type: 3}
+  rigPrefab: {fileID: 4175532098137607898, guid: 5339144be6325ea4ba5e524b52ac2e65, type: 3}
+  scale: 1
+  modelSize: {x: 4.4, y: 2.1, z: 5.5}
+  bodyCenterHeight: 1
+  hitRadius: 0.6
+  hitHalfLength: 1.65
+  collisionRadius: 1.7
+  cubeColor: {r: 0.7, g: 0.5, b: 0.3, a: 1}
+  nativeWalkSpeed: 1.6
+  nativeRunSpeed: 4
+  nativeSprintSpeed: 10.95
+  nativeTurnSpeed: 49
+  deathRestHeight: 0.03
+  nativeCrippleSpeed: 0.91
+  alertLength: 1
+  walkSpeed: 3.2
+  runSpeed: 7
+  turnSpeed: 0
+  health: 120
+  damageToUnits: 9
+  damageToStructures: 4
+  biteInterval: 1.1
+  attackReach: 0.7
+  jumpMinRange: 8
+  jumpMaxRange: 24
+  jumpCooldown: 4
+  jumpDamage: 18
+  jumpSpeed: 16
+  modelV2: 1
+  giantModel: 0
+  xp: 4
+  biomass: 3

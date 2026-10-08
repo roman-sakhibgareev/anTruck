@@ -21,6 +21,7 @@ public enum EliteAffix
     Shielded = 256,     // a shell that has to be broken first
     Venom = 512,        // its bite poisons the truck
     Thief = 1024,       // steals cargo from the truck bed and runs for the nearest anthill
+    Burrower = 2048,    // dives underground and comes up beside the truck
 }
 
 // An elite that is not on the map right now (stored on its group, see AntGroup.StoreAnt).
@@ -37,11 +38,11 @@ public static class Elites
     {
         EliteAffix.Armored, EliteAffix.Regenerating, EliteAffix.Berserker,
         EliteAffix.Splitter, EliteAffix.AcidBlood, EliteAffix.Spiked,
-        EliteAffix.Commander, EliteAffix.Exploder, EliteAffix.Shielded, EliteAffix.Venom, EliteAffix.Thief,
+        EliteAffix.Commander, EliteAffix.Exploder, EliteAffix.Shielded, EliteAffix.Venom, EliteAffix.Thief, EliteAffix.Burrower,
     };
 
-    static readonly string[] titles = { "Бронированный", "Регенерация", "Берсерк", "Делящийся", "Кислотная кровь", "Шипастый", "Командир", "Взрывник", "Щитоносец", "Яд", "Вор" };
-    static readonly string[] glyphs = { "Б", "Р", "Я", "Д", "К", "Ш", "Л", "В", "Щ", "О", "Г" };
+    static readonly string[] titles = { "Бронированный", "Регенерация", "Берсерк", "Делящийся", "Кислотная кровь", "Шипастый", "Командир", "Взрывник", "Щитоносец", "Яд", "Вор", "Землерой" };
+    static readonly string[] glyphs = { "Б", "Р", "Я", "Д", "К", "Ш", "Л", "В", "Щ", "О", "Г", "Н" };
     static readonly string[] hints =
     {
         "меньше урона от пуль",
@@ -55,13 +56,14 @@ public static class Elites
         "сначала нужно пробить панцирь",
         "укус отравляет грузовик",
         "крадёт груз из кузова и бежит в муравейник; убей — вернёшь",
+        "ныряет под землю и всплывает рядом с грузовиком",
     };
     static readonly Color[] colors =
     {
         new Color(0.62f, 0.68f, 0.78f), new Color(0.3f, 0.9f, 0.4f), new Color(1f, 0.28f, 0.2f),
         new Color(1f, 0.75f, 0.2f), new Color(0.65f, 1f, 0.1f), new Color(0.75f, 0.45f, 1f),
         new Color(1f, 0.5f, 0.8f), new Color(1f, 0.5f, 0.1f), new Color(0.3f, 0.65f, 1f), new Color(0.2f, 0.8f, 0.7f),
-        new Color(0.95f, 0.95f, 0.55f),
+        new Color(0.95f, 0.95f, 0.55f), new Color(0.7f, 0.5f, 0.3f),
     };
 
     static readonly string[] firstNames =
@@ -120,8 +122,9 @@ public static class Elites
         const EliteAffix runners = EliteAffix.Exploder | EliteAffix.Commander;
         if (next == EliteAffix.Exploder) return (chosen & (EliteAffix.Splitter | EliteAffix.Commander | EliteAffix.Thief)) != 0;
         if (next == EliteAffix.Splitter) return (chosen & EliteAffix.Exploder) != 0;
-        if (next == EliteAffix.Commander) return (chosen & (EliteAffix.Exploder | EliteAffix.Thief)) != 0;
-        if (next == EliteAffix.Thief) return (chosen & runners) != 0;
+        if (next == EliteAffix.Commander) return (chosen & (EliteAffix.Exploder | EliteAffix.Thief | EliteAffix.Burrower)) != 0;
+        if (next == EliteAffix.Thief) return (chosen & (runners | EliteAffix.Burrower)) != 0;
+        if (next == EliteAffix.Burrower) return (chosen & (EliteAffix.Thief | EliteAffix.Commander)) != 0;
         return false;
     }
 
@@ -290,7 +293,7 @@ public class EliteMarkers
             for (int i = 0; i < alive.Count; i++)
             {
                 var a = alive[i];
-                if ((a.affixes == EliteAffix.None && a.stolen == 0) || !a.alive) continue;
+                if ((a.affixes == EliteAffix.None && a.stolen == 0) || !a.alive || a.Hidden) continue;
                 if ((a.position - from).sqrMagnitude > range * range) continue;
                 Vector3 screen = cam.WorldToScreenPoint(a.position + Vector3.up * (a.role.Height * a.eliteScale + 1.5f + Mathf.Max(0f, a.yOffset)));
                 if (screen.z <= 0f) continue;

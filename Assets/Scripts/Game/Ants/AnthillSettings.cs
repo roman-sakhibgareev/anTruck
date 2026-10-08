@@ -274,6 +274,20 @@ public class AnthillSettings : ScriptableObject
     public float[] leafcutterShare = { 0f, 0.04f, 0.06f, 0.08f };
     public float leafcutterArmor = 0.5f;
     public float leafcutterCarry = 0.6f;
+    [Tooltip("Burrower (affix and the role): share of soldiers by evolution tier 0..3.")]
+    public float[] burrowerShare = { 0f, 0.03f, 0.05f, 0.08f };
+    [Tooltip("It dives when its truck is between these distances (m), or when hurt below burrowHurt of its health with the truck closer; never again before burrowCooldown s.")]
+    public float burrowMinRange = 20f;
+    public float burrowMaxRange = 100f;
+    [Range(0.2f, 1f)] public float burrowHurt = 0.65f;
+    public float burrowCooldown = 8f;
+    [Tooltip("Speed underground (m/s), how long the ground heaves before it comes up, and where it comes up (m from the truck, followed while it digs).")]
+    public float burrowSpeed = 9f;
+    public float burrowTelegraph = 1.5f;
+    public float burrowOffset = 9f;
+    [Tooltip("The heave itself: damage to a truck within this radius when it comes up.")]
+    public float burrowPopDamage = 20f;
+    public float burrowPopRadius = 5f;
     [Header("Elite hunters (lone elites roaming everywhere)")]
     [Tooltip("Hunters alive at once, by evolution tier 0..3.")]
     public int[] hunterMax = { 2, 3, 4, 6 };
@@ -342,6 +356,7 @@ public class AnthillSettings : ScriptableObject
     public int EliteMax(int tier) => Mathf.Max(EliteMin(tier), At(eliteMaxAffixes, tier, 1));
     public int HunterMax(int tier) => At(hunterMax, tier, 2);
     public float LeafcutterShare(int tier) => leafcutterShare == null || leafcutterShare.Length == 0 ? 0f : leafcutterShare[Mathf.Clamp(tier, 0, leafcutterShare.Length - 1)];
+    public float BurrowerShare(int tier) => burrowerShare == null || burrowerShare.Length == 0 ? 0f : burrowerShare[Mathf.Clamp(tier, 0, burrowerShare.Length - 1)];
     public float ExploderShare(int tier) => exploderShare == null || exploderShare.Length == 0 ? 0f : exploderShare[Mathf.Clamp(tier, 0, exploderShare.Length - 1)];
 
     public AnthillLevel GetLevel(int level) => levels[Mathf.Clamp(level, 1, levels.Length) - 1];

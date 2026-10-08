@@ -163,6 +163,7 @@ public class BaseTowers : MonoBehaviour
         for (int i = 0; i < ants.Alive.Count; i++)
         {
             var a = ants.Alive[i];
+            if (a.Hidden) continue;
             Vector3 d = a.position - pivot;
             float sq = d.x * d.x + d.z * d.z;
             if (sq > range * range) continue;
