@@ -28,6 +28,7 @@ public static partial class CountrysideBuilder
     static readonly Dictionary<string, PropData> propCache = new Dictionary<string, PropData>();
     static readonly Dictionary<string, float> Smoothness = new Dictionary<string, float>();
     static int propsMissing;
+    static readonly string[] VarietyNames = { "Cow_Brown", "Cow_Spotted", "Crows_Flock", "Dog_Stray", "Geese_Group", "Goat_Pair", "Hens_Group", "Horse_Bay", "Sheep_Flock", "Ammo_Crates_Stack", "Campfire_Logs", "Jerrycans_Group", "Cable_Drum", "Fuel_Tank_Horizontal", "Pipe_Stack", "Radio_Mast", "Silo_Concrete", "Transformer_Substation", "Water_Tower", "Bathtub_Old", "Bed_Frame_Rusty", "Fridge_Abandoned", "Gas_Cylinders", "Scrap_Heap", "Sofa_Old", "Washing_Machine_Old", "Wheelbarrow_Rusty", "Billboard_Rusty", "Graveyard_Crosses", "Monument_Obelisk_Star", "Monument_Soldier", "Barbed_Wire_Roll", "Concrete_Barriers", "Hedgehog_Antitank", "Sandbag_Nest", "Sandbag_Wall", "Tent_Military", "Banya_Bathhouse", "Bicycle_Rusty", "Clothesline_Laundry", "Compost_Heap", "Greenhouse_Film", "Kiosk_Soviet", "Market_Stall", "Phone_Booth", "Pump_Kolonka", "Rain_Barrel", "Sandbox_Slide", "Swing_Set", "Dock_Wooden", "Footbridge_Plank", "Pond_Large", "Pond_Small", "Puddles_Set", "Rowboat_Wooden", "Stream_Straight", "Fern_Clump", "Leaf_Litter_Patch", "Meadow_Flowers_Patch", "Mushrooms_Cluster", "Path_Dirt_Straight", "Stepping_Stones", "Tank_Wreck", "Rock_Mossy_Large", "Tree_Maple_Autumn", "Combine_Harvester_Rusty" };
     static readonly Dictionary<string, int> placedCount = new Dictionary<string, int>();
 
     static void LogPropStats()
@@ -47,6 +48,9 @@ public static partial class CountrysideBuilder
         for (int i = 0; i < Mathf.Min(24, list.Count); i++) sb.Append($"  {list[i].Key} = {list[i].Value}" + System.Environment.NewLine);
         sb.Append($"  total {total}");
         Debug.Log(sb.ToString());
+        var variety = new System.Text.StringBuilder("Variety props placed:");
+        foreach (var n in VarietyNames) variety.Append($" {n}={(placedCount.TryGetValue(n, out int vc) ? vc : 0)}");
+        Debug.Log(variety.ToString());
         placedCount.Clear();
     }
 
@@ -411,6 +415,7 @@ public static partial class CountrysideBuilder
                 }
             }
         }
+        PropVarietyVillage(v, index, dir, normal, half);
         // Infested village: mounds, holes and patches around.
         if (villageInfest > 0f)
         {
@@ -557,6 +562,8 @@ public static partial class CountrysideBuilder
                 km -= len;
             }
         }
+
+        PropVarietyScatter(lay);
 
         // Fields: hay bales, scarecrows, sunflower and corn patches along the edges.
         foreach (var f in lay.fields)
