@@ -247,6 +247,24 @@ public class AnthillSettings : ScriptableObject
     [Range(0.2f, 1f)] public float acidSlow = 0.5f;
     [Tooltip("Spiked: damage to a truck that rams it.")]
     public float spikeDamage = 25f;
+    [Tooltip("Commander: aura radius, extra speed / damage share for the ants in it, and the distance at which it runs from a truck.")]
+    public float commanderRadius = 45f;
+    public float commanderBuff = 0.25f;
+    public float commanderFlee = 35f;
+    [Tooltip("Exploder (affix and the exploding ant): blast damage and radius, fuse start range / time, speed factor while lit, puddle of the exploding ant.")]
+    public float exploderDamage = 60f;
+    public float exploderRadius = 7f;
+    public float fuseRange = 11f;
+    public float fuseTime = 0.9f;
+    public float fuseSpeed = 1.5f;
+    public float exploderPuddle = 4f;
+    [Tooltip("Share of soldiers that are exploding ants, by evolution tier 0..3.")]
+    public float[] exploderShare = { 0f, 0.06f, 0.1f, 0.15f };
+    [Tooltip("Shielded: the shell is this share of max health (broken before the body takes damage).")]
+    public float shellShare = 0.5f;
+    [Tooltip("Venom: damage per second to the truck, and how long it lasts after a bite.")]
+    public float venomDps = 4f;
+    public float venomSeconds = 8f;
     [Header("Elite hunters (lone elites roaming everywhere)")]
     [Tooltip("Hunters alive at once, by evolution tier 0..3.")]
     public int[] hunterMax = { 2, 3, 4, 6 };
@@ -314,6 +332,7 @@ public class AnthillSettings : ScriptableObject
     public int EliteMin(int tier) => At(eliteMinAffixes, tier, 1);
     public int EliteMax(int tier) => Mathf.Max(EliteMin(tier), At(eliteMaxAffixes, tier, 1));
     public int HunterMax(int tier) => At(hunterMax, tier, 2);
+    public float ExploderShare(int tier) => exploderShare == null || exploderShare.Length == 0 ? 0f : exploderShare[Mathf.Clamp(tier, 0, exploderShare.Length - 1)];
 
     public AnthillLevel GetLevel(int level) => levels[Mathf.Clamp(level, 1, levels.Length) - 1];
     public int HiveVariants => hiveModels != null && hiveModels.Length > 0 ? hiveModels.Length : 1;

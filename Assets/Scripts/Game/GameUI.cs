@@ -70,7 +70,8 @@ public class GameUI : MonoBehaviour
         if (!game.IsStarted || garage) return;
 
         hpFill.anchorMax = new Vector2(health.Max > 0f ? health.Current / health.Max : 0f, 1f);
-        hpText.text = $"Прочность  {Mathf.CeilToInt(health.Current)} / {Mathf.CeilToInt(health.Max)}";
+        string status = Truck != null ? (Truck.Venomed ? "  <color=#a6f25a>ЯД</color>" : "") + (Truck.Slowed ? "  <color=#7fd0ff>ЗАМЕДЛЕН</color>" : "") : "";
+        hpText.text = $"Прочность  {Mathf.CeilToInt(health.Current)} / {Mathf.CeilToInt(health.Max)}{status}";
 
         xpFill.anchorMax = new Vector2((float)experience.Xp / experience.XpToNext, 1f);
         xpText.text = $"Уровень {experience.Level}    {experience.Xp} / {experience.XpToNext}";

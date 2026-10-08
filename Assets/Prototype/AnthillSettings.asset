@@ -159,6 +159,51 @@ MonoBehaviour:
   initialAnthillSpacing: 300
   anthillMinSpacing: 60
   maxAnthillSlope: 20
+  eliteChance:
+  - 0.015
+  - 0.04
+  - 0.08
+  - 0.12
+  eliteMinAffixes: 01000000010000000100000002000000i
+  eliteMaxAffixes: 01000000020000000300000004000000i
+  raidEliteFactor: 2
+  maxElites: 14
+  eliteHealthMult: 1.5
+  eliteSizeMult: 1.2
+  eliteRewardPerAffix: 0.75
+  armoredFactor: 0.4
+  armoredExplosiveFactor: 0.75
+  regenPerSecond: 0.03
+  regenDelay: 3
+  berserkSpeed: 0.8
+  berserkDamage: 0.8
+  splitCount: {x: 3, y: 4}
+  acidRadius: 7
+  acidSeconds: 8
+  acidDps: 8
+  acidSlow: 0.5
+  spikeDamage: 25
+  commanderRadius: 45
+  commanderBuff: 0.25
+  commanderFlee: 35
+  exploderDamage: 60
+  exploderRadius: 7
+  fuseRange: 11
+  fuseTime: 0.9
+  fuseSpeed: 1.5
+  exploderPuddle: 4
+  exploderShare:
+  - 0
+  - 0.06
+  - 0.1
+  - 0.15
+  shellShare: 0.5
+  venomDps: 4
+  venomSeconds: 8
+  hunterMax: 02000000030000000400000006000000i
+  hunterRespawn: {x: 90, y: 180}
+  hunterMinPlayerDistance: 450
+  hunterBaseKeepOut: 500
   initialColonies: 6
   initialHillsPerColony: {x: 2, y: 3}
   colonyStartDistance: 1250

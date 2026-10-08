@@ -67,6 +67,27 @@ public class TruckEntity : MonoBehaviour
         slowUntil = Mathf.Max(slowUntil, Time.time + seconds);
     }
 
+    public bool Slowed => Time.time < slowUntil && slowFactor < 1f;
+
+    // Venom (bite of a Venom elite): damage over time, refreshed by every bite.
+    float venomUntil, venomDps, venomTick;
+    public bool Venomed => Time.time < venomUntil;
+
+    public void ApplyVenom(float dps, float seconds)
+    {
+        venomDps = Time.time < venomUntil ? Mathf.Max(venomDps, dps) : dps;
+        venomUntil = Mathf.Max(venomUntil, Time.time + seconds);
+    }
+
+    void Update()
+    {
+        if (!Venomed || !IsAlive) return;
+        venomTick -= Time.deltaTime;
+        if (venomTick > 0f) return;
+        venomTick = 0.5f;
+        WorldActions.ApplyDamage(Id, venomDps * 0.5f, 0);
+    }
+
     void Awake()
     {
         Car = GetComponent<CarController>();

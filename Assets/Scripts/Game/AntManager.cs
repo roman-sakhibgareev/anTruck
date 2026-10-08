@@ -88,6 +88,11 @@ public class AntManager : MonoBehaviour
         public float eliteScale = 1f;
         public float lastDamaged = -100f;
         public float regenTick;
+        public float buff = 1f;                  // Commander aura: speed / damage factor
+        public float shellHp, shellMax;          // Shielded
+        public float fuseTimer;                  // Exploder: lit fuse
+        public bool fuseLit, fuseFlash;
+        public bool suicide;                     // burst on a truck: no kill credit, no reward
 
         public int Id => id;
         public bool IsAlive => alive;
@@ -267,6 +272,8 @@ public class AntManager : MonoBehaviour
         antRoot = new GameObject("Ants").transform;
         flashBlock = new MaterialPropertyBlock();
         flashBlock.SetColor(BaseColorId, new Color(1f, 0.55f, 0.5f));
+        exploderBlock = new MaterialPropertyBlock();
+        exploderBlock.SetColor(BaseColorId, new Color(1f, 0.6f, 0.2f));
         tierBlocks = new MaterialPropertyBlock[Evolution.MaxTier + 1];
         for (int i = 1; i <= Evolution.MaxTier; i++)
         {
@@ -330,6 +337,9 @@ public class AntManager : MonoBehaviour
             if (!truck.IgnoredByAnts) targets.Add(truck);
         }
 
+        commanders.Clear();
+        for (int i = 0; i < alive.Count; i++)
+            if ((alive[i].affixes & EliteAffix.Commander) != 0) commanders.Add(alive[i]);
         // Iterate backwards: an ant removed here is swap-removed with the last (already updated) one.
         for (int i = alive.Count - 1; i >= 0; i--)
             UpdateAnt(alive[i], dt);
@@ -418,6 +428,7 @@ public class AntManager : MonoBehaviour
             UpdateSittingQueen(a, seat, seatHeading, dt);
             return;
         }
+        a.buff = commanders.Count == 0 ? 1f : CommanderBuff(a);
         if (a.affixes != EliteAffix.None) UpdateElite(a, dt);
         if (a.emergeTimer > 0f)
         {
@@ -463,6 +474,7 @@ public class AntManager : MonoBehaviour
             intent = new Intent { move = Wander(a, dt, a.position, 15f) };
         }
 
+        if ((a.affixes != EliteAffix.None || a.role.type == AntRoleType.Exploder) && EliteBehaviour(a, ref intent, target, targetDistSq, dt)) return;
         if (a.role.type == AntRoleType.Hopper && intent.attack != null && TryStartJump(a, intent.attack))
         {
             PlaceVisual(a, dt);
@@ -637,7 +649,7 @@ public class AntManager : MonoBehaviour
 
         // Hurt ants crawl (limp on the legs they have left), dying ones drag themselves.
         if (a.condition > 0) targetSpeed = Mathf.Min(targetSpeed, CrawlSpeed(a));
-        if (a.affixes != EliteAffix.None) targetSpeed *= EliteSpeedMult(a);
+        if (a.affixes != EliteAffix.None || a.buff != 1f) targetSpeed *= EliteSpeedMult(a);
         // Ants stop almost at once (turning in place needs zero speed), accelerate gently.
         float accel = targetSpeed < a.moveSpeed ? acceleration * 3f : acceleration;
         a.moveSpeed = Mathf.MoveTowards(a.moveSpeed, targetSpeed, accel * dt);
@@ -963,6 +975,7 @@ public class AntManager : MonoBehaviour
             a.biteTimer = a.role.biteInterval;
             PlayAttack(a);
             WorldActions.ApplyDamage(truck.Id, a.role.damageToUnits * Evolution.DamageMult(a.tier) * EliteDamageMult(a), a.id);
+            if ((a.affixes & EliteAffix.Venom) != 0) truck.ApplyVenom(settings.venomDps, settings.venomSeconds);
             Sfx.Play(Sfx.Id.Bite, a.position);
         }
         return false;
@@ -1245,7 +1258,7 @@ public class AntManager : MonoBehaviour
     // one is not rolled again).
     void ApplyElite(Ant a, AntGroup g)
     {
-        if (settings == null || a.Role != AntRoleType.Soldier) return;
+        if (settings == null || a.Role != AntRoleType.Soldier || a.role.type == AntRoleType.Exploder) return;
         int kind = g.TakeStored(out EliteData data);
         if (kind == 2) return;
         if (kind == 1)
@@ -1273,6 +1286,11 @@ public class AntManager : MonoBehaviour
         {
             a.maxHealth *= settings.eliteHealthMult;
             a.health = a.maxHealth;
+            if ((affixes & EliteAffix.Shielded) != 0)
+            {
+                a.shellMax = a.maxHealth * settings.shellShare;
+                a.shellHp = a.shellMax;
+            }
             if (!a.cube && a.visual != null)
             {
                 a.eliteScale = settings.eliteSizeMult;
@@ -1308,14 +1326,100 @@ public class AntManager : MonoBehaviour
 
     float EliteDamageMult(Ant a)
     {
-        if ((a.affixes & EliteAffix.Berserker) == 0) return 1f;
-        return 1f + settings.berserkDamage * Missing(a);
+        float m = a.buff;
+        if ((a.affixes & EliteAffix.Berserker) != 0) m *= 1f + settings.berserkDamage * Missing(a);
+        return m;
     }
 
     float EliteSpeedMult(Ant a)
     {
-        if ((a.affixes & EliteAffix.Berserker) == 0) return 1f;
-        return 1f + settings.berserkSpeed * Missing(a);
+        float m = a.buff;
+        if ((a.affixes & EliteAffix.Berserker) != 0) m *= 1f + settings.berserkSpeed * Missing(a);
+        return m;
+    }
+
+    readonly List<Ant> commanders = new List<Ant>();
+    MaterialPropertyBlock exploderBlock;
+
+    // Faster and harder-hitting inside a Commander's aura (not for the commander itself).
+    float CommanderBuff(Ant a)
+    {
+        float r2 = Sq(settings.commanderRadius);
+        for (int i = 0; i < commanders.Count; i++)
+        {
+            var c = commanders[i];
+            if (c != a && FlatDistanceSq(c.position, a.position) < r2) return 1f + settings.commanderBuff;
+        }
+        return 1f;
+    }
+
+    static bool IsExploder(Ant a) => a.role.type == AntRoleType.Exploder || (a.affixes & EliteAffix.Exploder) != 0;
+
+    // Commander: keeps away from the truck. Exploder: runs at it, the fuse lights within fuseRange
+    // (flashing, faster) and it bursts at the truck or when the fuse is out. True = the ant is gone.
+    bool EliteBehaviour(Ant a, ref Intent intent, TruckEntity target, float targetDistSq, float dt)
+    {
+        if ((a.affixes & EliteAffix.Commander) != 0 && target != null && targetDistSq < Sq(settings.commanderFlee))
+        {
+            Vector3 away = Flat(a.position - target.transform.position);
+            if (away.sqrMagnitude < 0.01f) away = -a.heading;
+            intent = new Intent { move = away.normalized * a.role.RunSpeed };
+            return false;
+        }
+        if (!IsExploder(a)) return false;
+        var victim = intent.attack;
+        if (victim == null)
+        {
+            a.fuseLit = false;
+            return false;
+        }
+        float dist = Flat(victim.ClosestHullPoint(a.position) - a.position).magnitude;
+        if (!a.fuseLit && dist <= settings.fuseRange)
+        {
+            a.fuseLit = true;
+            a.fuseTimer = settings.fuseTime;
+        }
+        if (!a.fuseLit) return false;
+        a.fuseTimer -= dt;
+        bool on = ((int)(a.fuseTimer * 8f) & 1) == 0;
+        if (on != a.fuseFlash)
+        {
+            a.fuseFlash = on;
+            SetFlash(a, on);
+        }
+        intent.move *= settings.fuseSpeed;
+        if (a.fuseTimer <= 0f || dist <= a.Radius + 1f)
+        {
+            Detonate(a);
+            return true;
+        }
+        return false;
+    }
+
+    // Burst: damage to every truck in the radius (less towards the edge); the exploding ant
+    // leaves a small acid puddle. No kill credit and no reward.
+    void Detonate(Ant a)
+    {
+        float radius = settings.exploderRadius;
+        float damage = settings.exploderDamage * Evolution.DamageMult(a.tier);
+        foreach (var t in TruckEntity.All)
+        {
+            if (!t.IsAlive || t.IgnoredByAnts) continue;
+            float d = Flat(t.ClosestHullPoint(a.position) - a.position).magnitude;
+            if (d > radius) continue;
+            WorldActions.ApplyDamage(t.Id, damage * Mathf.Lerp(1f, 0.4f, d / radius), a.id);
+        }
+        BlastFx.Spawn(a.position, radius, new Color(1f, 0.5f, 0.1f));
+        Sfx.Play(Sfx.Id.Explosion, a.position, 0.8f);
+        if (a.role.type == AntRoleType.Exploder) AcidPools.Spawn(a.position, settings.exploderPuddle, 5f);
+        a.suicide = true;
+        Kill(a, true, 0);
+    }
+
+    void BreakShell(Ant a)
+    {
+        BlastFx.Spawn(a.AimPoint, 3f, new Color(0.4f, 0.7f, 1f));
+        Sfx.Play(Sfx.Id.Hit, a.position, 1f, 0.6f);
     }
 
     void UpdateElite(Ant a, float dt)
@@ -1844,6 +1948,20 @@ public class AntManager : MonoBehaviour
         if (!a.alive) return;
         if (a.affixes != EliteAffix.None) amount = EliteDamageTaken(a, amount);
         a.lastDamaged = Time.time;
+        if (a.shellHp > 0f && amount > 0f)
+        {
+            // The shell takes the hit first; a broken shell lets the rest through.
+            float absorbed = Mathf.Min(a.shellHp, amount);
+            a.shellHp -= absorbed;
+            amount -= absorbed;
+            if (a.shellHp <= 0f) BreakShell(a);
+            if (amount <= 0f)
+            {
+                a.flashTimer = 0.08f;
+                SetFlash(a, true);
+                return;
+            }
+        }
         a.health -= amount;
         if (a.health <= 0f)
         {
@@ -1992,12 +2110,14 @@ public class AntManager : MonoBehaviour
 
     // ---------- Group API used by AnthillSystem ----------
 
-    public Ant SpawnForGroup(Vector3 pos, AntGroup group, Vector3 offset, AntRoleType role, bool mutant = false)
+    public Ant SpawnForGroup(Vector3 pos, AntGroup group, Vector3 offset, AntRoleType role, bool mutant = false, bool exploder = false)
     {
         // Soldiers of an abomination hive are giants; a mutant soldier is a hopper (both are
         // counted as soldiers by their group).
         if (group.giants && role == AntRoleType.Soldier && GiantRole(group.giantKind) != null)
             role = AntRole.GiantType(group.giantKind);
+        else if (exploder && role == AntRoleType.Soldier && roles.Length > (int)AntRoleType.Exploder && roles[(int)AntRoleType.Exploder] != null)
+            role = AntRoleType.Exploder;
         else if (mutant && role == AntRoleType.Soldier && roles.Length > (int)AntRoleType.Hopper && roles[(int)AntRoleType.Hopper] != null)
             role = AntRoleType.Hopper;
         Ant a = Spawn(pos, roles[(int)role]);
@@ -2082,6 +2202,12 @@ public class AntManager : MonoBehaviour
         a.eliteScale = 1f;
         a.lastDamaged = -100f;
         a.regenTick = 0f;
+        a.buff = 1f;
+        a.shellHp = a.shellMax = 0f;
+        a.fuseTimer = 0f;
+        a.fuseLit = a.fuseFlash = false;
+        a.suicide = false;
+        if (role.type == AntRoleType.Exploder) a.eliteBlock = exploderBlock;
         a.animState = -1;
         a.condition = 0;
         a.cripple = 0;

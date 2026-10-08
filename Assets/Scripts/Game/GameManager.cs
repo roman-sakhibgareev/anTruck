@@ -463,6 +463,8 @@ public class GameManager : MonoBehaviour
     // XP and the kill count go to the truck that made the kill.
     void OnAntKilled(AntManager.Ant ant, int killerId)
     {
+        // An ant that burst on a truck is nobody's kill.
+        if (ant.suicide) return;
         Stats.antsKilled++;
         Evolution.RegisterKill(ant.Role);
         if (ant.Role == AntRoleType.Queen) Stats.queensKilled++;

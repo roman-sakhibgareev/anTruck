@@ -231,7 +231,55 @@ public static class AntAssetBuilder
             EditorUtility.SetDirty(role);
             roles[i] = role;
         }
-        return roles;
+        // The exploding ant is the worker model, tinted at runtime.
+        var all = new AntRole[AntRole.Count];
+        roles.CopyTo(all, 0);
+        all[(int)AntRoleType.Exploder] = BuildExploderRole(roles[(int)AntRoleType.Worker]);
+        return all;
+    }
+
+    // Exploding ant: a fast, fragile worker-model ant that bursts on a truck. Model data always
+    // follows the worker; balance values only on creation.
+    static AntRole BuildExploderRole(AntRole worker)
+    {
+        string path = $"{Folder}/Role_Exploder.asset";
+        var role = AssetDatabase.LoadAssetAtPath<AntRole>(path);
+        if (role == null)
+        {
+            role = ScriptableObject.CreateInstance<AntRole>();
+            role.scale = 1f;
+            role.health = 30f;
+            role.damageToUnits = 0f;
+            role.damageToStructures = 0f;
+            role.biteInterval = 1f;
+            role.attackReach = 0.5f;
+            role.walkSpeed = 3f;
+            role.runSpeed = 7f;
+            role.xp = 2;
+            role.biomass = 1;
+            role.cubeColor = new Color(1f, 0.55f, 0.1f);
+            AssetDatabase.CreateAsset(role, path);
+        }
+        role.type = AntRoleType.Exploder;
+        role.displayName = "Взрывник";
+        role.modelV2 = true;
+        role.prefab = worker.prefab;
+        role.limbsPrefab = worker.limbsPrefab;
+        role.rigPrefab = worker.rigPrefab;
+        role.modelSize = worker.modelSize;
+        role.bodyCenterHeight = worker.bodyCenterHeight;
+        role.hitRadius = worker.hitRadius;
+        role.hitHalfLength = worker.hitHalfLength;
+        role.collisionRadius = worker.collisionRadius;
+        role.nativeWalkSpeed = worker.nativeWalkSpeed;
+        role.nativeRunSpeed = worker.nativeRunSpeed;
+        role.nativeSprintSpeed = worker.nativeSprintSpeed;
+        role.nativeCrippleSpeed = worker.nativeCrippleSpeed;
+        role.nativeTurnSpeed = worker.nativeTurnSpeed;
+        role.alertLength = worker.alertLength;
+        role.deathRestHeight = worker.deathRestHeight;
+        EditorUtility.SetDirty(role);
+        return role;
     }
 
     static GameObject LimbsModel(int role) => AssetDatabase.LoadAssetAtPath<GameObject>($"{ModelFolder}{RoleModels[role]}_Limbs.fbx");

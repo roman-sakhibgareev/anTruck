@@ -16,6 +16,10 @@ public enum EliteAffix
     Splitter = 8,       // bursts into small ants when it dies
     AcidBlood = 16,     // leaves an acid pool when it dies
     Spiked = 32,        // ramming it hurts the truck
+    Commander = 64,     // ants near it are faster and hit harder; it keeps away from trucks
+    Exploder = 128,     // runs at a truck and bursts
+    Shielded = 256,     // a shell that has to be broken first
+    Venom = 512,        // its bite poisons the truck
 }
 
 // An elite that is not on the map right now (stored on its group, see AntGroup.StoreAnt).
@@ -32,10 +36,11 @@ public static class Elites
     {
         EliteAffix.Armored, EliteAffix.Regenerating, EliteAffix.Berserker,
         EliteAffix.Splitter, EliteAffix.AcidBlood, EliteAffix.Spiked,
+        EliteAffix.Commander, EliteAffix.Exploder, EliteAffix.Shielded, EliteAffix.Venom,
     };
 
-    static readonly string[] titles = { "Бронированный", "Регенерация", "Берсерк", "Делящийся", "Кислотная кровь", "Шипастый" };
-    static readonly string[] glyphs = { "Б", "Р", "Я", "Д", "К", "Ш" };
+    static readonly string[] titles = { "Бронированный", "Регенерация", "Берсерк", "Делящийся", "Кислотная кровь", "Шипастый", "Командир", "Взрывник", "Щитоносец", "Яд" };
+    static readonly string[] glyphs = { "Б", "Р", "Я", "Д", "К", "Ш", "Л", "В", "Щ", "О" };
     static readonly string[] hints =
     {
         "меньше урона от пуль",
@@ -44,11 +49,16 @@ public static class Elites
         "после смерти — стайка мелких",
         "после смерти — лужа кислоты",
         "таран ранит грузовик",
+        "ближние муравьи быстрее и злее, сам держится в тылу",
+        "бежит к грузовику и взрывается",
+        "сначала нужно пробить панцирь",
+        "укус отравляет грузовик",
     };
     static readonly Color[] colors =
     {
         new Color(0.62f, 0.68f, 0.78f), new Color(0.3f, 0.9f, 0.4f), new Color(1f, 0.28f, 0.2f),
         new Color(1f, 0.75f, 0.2f), new Color(0.65f, 1f, 0.1f), new Color(0.75f, 0.45f, 1f),
+        new Color(1f, 0.5f, 0.8f), new Color(1f, 0.5f, 0.1f), new Color(0.3f, 0.65f, 1f), new Color(0.2f, 0.8f, 0.7f),
     };
 
     static readonly string[] firstNames =
@@ -100,8 +110,14 @@ public static class Elites
         return n == 0 ? Color.white : sum / n;
     }
 
-    // Pairs that are never rolled together (none among the first six).
-    static bool Conflicts(EliteAffix chosen, EliteAffix next) => false;
+    // Pairs that are never rolled together.
+    static bool Conflicts(EliteAffix chosen, EliteAffix next)
+    {
+        // A bursting ant can't split or lead from the back.
+        if (next == EliteAffix.Exploder) return (chosen & (EliteAffix.Splitter | EliteAffix.Commander)) != 0;
+        if (next == EliteAffix.Splitter || next == EliteAffix.Commander) return (chosen & EliteAffix.Exploder) != 0;
+        return false;
+    }
 
     // 'count' distinct random affixes.
     public static EliteAffix Roll(int count, System.Random rng)
@@ -236,7 +252,7 @@ public class EliteMarkers
 {
     class Marker
     {
-        public RectTransform root, hpFill;
+        public RectTransform root, hpFill, shellFill;
         public Text name;
         public readonly List<Image> discs = new List<Image>();
         public readonly List<Text> glyphs = new List<Text>();
@@ -302,6 +318,13 @@ public class EliteMarkers
         m.hpFill.pivot = new Vector2(0f, 0.5f);
         m.hpFill.anchoredPosition = new Vector2(2f, 0f);
         m.hpFill.sizeDelta = new Vector2(BarWidth, 9f);
+        var shell = UIFactory.Image("Shell", bg.transform, new Color(0.4f, 0.7f, 1f));
+        shell.raycastTarget = false;
+        m.shellFill = shell.rectTransform;
+        m.shellFill.anchorMin = m.shellFill.anchorMax = new Vector2(0f, 1f);
+        m.shellFill.pivot = new Vector2(0f, 1f);
+        m.shellFill.anchoredPosition = new Vector2(2f, -1f);
+        m.shellFill.sizeDelta = new Vector2(BarWidth, 4f);
         m.name = UIFactory.Text("Name", m.root, 21, TextAnchor.LowerCenter);
         m.name.color = new Color(1f, 0.92f, 0.6f);
         return m;
@@ -316,6 +339,9 @@ public class EliteMarkers
         int n = Elites.Count(a.affixes);
         int rows = (n + PerRow - 1) / PerRow;
         m.hpFill.sizeDelta = new Vector2(BarWidth * Mathf.Clamp01(a.health / Mathf.Max(1f, a.maxHealth)), 9f);
+        bool shelled = a.shellHp > 0f;
+        if (m.shellFill.gameObject.activeSelf != shelled) m.shellFill.gameObject.SetActive(shelled);
+        if (shelled) m.shellFill.sizeDelta = new Vector2(BarWidth * Mathf.Clamp01(a.shellHp / Mathf.Max(1f, a.shellMax)), 4f);
         UIFactory.PlaceCentered(m.name.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 12f + rows * Cell + 14f), new Vector2(320f, 28f));
         m.name.text = a.eliteName;
 
@@ -350,5 +376,78 @@ public class EliteMarkers
         UIFactory.Stretch(glyph.rectTransform);
         m.discs.Add(disc);
         m.glyphs.Add(glyph);
+    }
+}
+
+// Short expanding burst (a truck-killing ant bursting, a shell breaking).
+public class BlastFx : MonoBehaviour
+{
+    class Fx
+    {
+        public Transform view;
+        public Renderer renderer;
+        public float life, maxLife, radius;
+    }
+
+    static BlastFx instance;
+    static Material material;
+    static MaterialPropertyBlock block;
+    readonly List<Fx> active = new List<Fx>();
+    readonly Stack<Fx> pool = new Stack<Fx>();
+
+    public static void Spawn(Vector3 position, float radius, Color color)
+    {
+        if (instance == null) instance = new GameObject("BlastFx").AddComponent<BlastFx>();
+        instance.Add(position, radius, color);
+    }
+
+    void Add(Vector3 position, float radius, Color color)
+    {
+        Fx fx = pool.Count > 0 ? pool.Pop() : Create();
+        fx.life = fx.maxLife = 0.35f;
+        fx.radius = radius;
+        fx.view.position = position;
+        fx.view.localScale = Vector3.zero;
+        fx.view.gameObject.SetActive(true);
+        if (block == null) block = new MaterialPropertyBlock();
+        block.SetColor("_BaseColor", color);
+        fx.renderer.SetPropertyBlock(block);
+        active.Add(fx);
+    }
+
+    Fx Create()
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        go.name = "Blast";
+        Destroy(go.GetComponent<Collider>());
+        go.transform.SetParent(transform, false);
+        var r = go.GetComponent<Renderer>();
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.receiveShadows = false;
+        if (material == null && AntManager.Instance != null && AntManager.Instance.cubeMaterial != null)
+            material = new Material(AntManager.Instance.cubeMaterial) { name = "Blast" };
+        if (material != null) r.sharedMaterial = material;
+        return new Fx { view = go.transform, renderer = r };
+    }
+
+    void Update()
+    {
+        float dt = Time.deltaTime;
+        for (int i = active.Count - 1; i >= 0; i--)
+        {
+            var fx = active[i];
+            fx.life -= dt;
+            if (fx.life <= 0f)
+            {
+                fx.view.gameObject.SetActive(false);
+                pool.Push(fx);
+                active.RemoveAt(i);
+                continue;
+            }
+            // Grows fast to the full radius over the first third, then shrinks away.
+            float t = 1f - fx.life / fx.maxLife;
+            float size = t < 0.33f ? t / 0.33f : 1f - (t - 0.33f) / 0.67f;
+            fx.view.localScale = Vector3.one * (fx.radius * 2f * Mathf.Clamp01(size));
+        }
     }
 }
