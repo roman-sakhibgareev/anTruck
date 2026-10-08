@@ -86,6 +86,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::AntLimbRig
   limbsPrefab: {fileID: 919132149155446097, guid: 4b03a99e5f7862a4c9222dc0976c4915, type: 3}
-  impulse: 3
-  torque: 5
-  upward: 0.6
+  impulse: 0.5
+  torque: 0.8
+  upward: 0.25

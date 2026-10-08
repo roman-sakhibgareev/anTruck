@@ -29,12 +29,12 @@ public static class PrototypeSceneBuilder
             return;
         }
 
-        foreach (var name in new[] { "Ground", "Obstacles", "Terrain", "Scenery", "Base", "MapBounds", "GameSystems", "EventSystem" })
+        foreach (var name in new[] { "Ground", "Obstacles", "Terrain", "Scenery", "Base", "MapBounds", "HiddenTrucks", "GameSystems", "EventSystem" })
         {
             var old = GameObject.Find(name);
             if (old != null) Object.DestroyImmediate(old);
         }
-        foreach (var name in new[] { "Turret", "ArmorLight", "ArmorHeavy" })
+        foreach (var name in new[] { "Turret", "ArmorLight", "ArmorHeavy", "ArmorRoot" })
         {
             var old = car.transform.Find(name);
             if (old != null) Object.DestroyImmediate(old.gameObject);
@@ -83,6 +83,7 @@ public static class PrototypeSceneBuilder
         var rubbleMat = Mat("Rubble", new Color(0.38f, 0.36f, 0.33f));
         var baseController = BuildBase(padMat, garageMat, defenseSettings, wallMat, gateMat, hqMat, rubbleMat);
         BuildMapBounds(boundsMat);
+        HiddenTruckBuilder.Build(terrain, CountrysideBuilder.LastLayout);
 
         // Truck: start in the middle of the base facing the gate.
         car.transform.SetPositionAndRotation(new Vector3(0f, 0.3f, 14f), Quaternion.identity);
@@ -99,22 +100,33 @@ public static class PrototypeSceneBuilder
         weapons.stats = stats;
         weapons.definition = truckDefinition;
         weapons.spacerCatalog = spacerCatalog;
-        weapons.mountSets = BuildMountSets(car.transform);
-        weapons.mounts = weapons.mountSets[0].mounts;
-        weapons.collidersRoot = car.transform.Find("Colliders");
+        var chassis = car.GetComponent<TruckChassis>();
+        var start = chassis.variants[0];
+        weapons.mountSets = start.mountSets;
+        weapons.mounts = start.mountSets[0].mounts;
+        weapons.collidersRoot = start.collidersRoot;
+        weapons.cabRoofHeight = start.cabRoofHeight;
         var loadout = GetOrAdd<TruckLoadout>(car);
         loadout.catalog = catalog;
         loadout.stats = stats;
         loadout.visuals = visuals;
         loadout.weapons = weapons;
         GetOrAdd<Experience>(car);
-        BuildArmor(car.transform, visuals, armorMat);
+        var upgradeVisuals = GetOrAdd<TruckUpgradeVisuals>(car);
+        upgradeVisuals.material = Mat("UpgradePlaceholder", Color.white);
+        upgradeVisuals.pieceModels = LoadUpgradeModels();
+        BuildArmor(car.transform, visuals, armorMat, chassis);
 
         var systems = new GameObject("GameSystems");
         var ants = systems.AddComponent<AntManager>();
         var game = systems.AddComponent<GameManager>();
         var input = systems.AddComponent<LocalTruckInput>();
         input.game = game;
+        var hidden = systems.AddComponent<HiddenTruckSystem>();
+        hidden.game = game;
+        hidden.baseController = baseController;
+        hidden.towBars = HiddenTruckBuilder.LoadTowBars();
+        game.hiddenTrucks = hidden;
         var ui = systems.AddComponent<GameUI>();
         var upgrades = systems.AddComponent<UpgradeSystem>();
         var anthills = systems.AddComponent<AnthillSystem>();
@@ -261,31 +273,6 @@ public static class PrototypeSceneBuilder
     }
 
     // ---------- Garage parts ----------
-
-    // GAZ-AA platforms (fromBlender/weapons_mounts_spec.json, mount_sets): the single platform
-    // and racks with 2..4 mounts. Only the active one is visible; the garage switches them.
-    static TruckWeapons.MountSet[] BuildMountSets(Transform car)
-    {
-        var defs = new[]
-        {
-            ("Platform_Single", "Одиночная платформа", 0, new[] { "WeaponMount" }),
-            ("Rack_2", "Рама на 2 орудия", 200, new[] { "Rack_2_Mount_1", "Rack_2_Mount_2" }),
-            ("Rack_3", "Рама на 3 орудия", 450, new[] { "Rack_3_Mount_1", "Rack_3_Mount_2", "Rack_3_Mount_3" }),
-            ("Rack_4", "Рама на 4 орудия", 800, new[] { "Rack_4_Mount_1", "Rack_4_Mount_2", "Rack_4_Mount_3", "Rack_4_Mount_4" }),
-        };
-        var sets = new TruckWeapons.MountSet[defs.Length];
-        for (int i = 0; i < defs.Length; i++)
-        {
-            var (node, name, price, mounts) = defs[i];
-            var root = car.Find("Model/GAZ_AA_" + node);
-            var set = new TruckWeapons.MountSet { name = name, price = price, root = root, mounts = new Transform[mounts.Length] };
-            for (int m = 0; m < mounts.Length; m++)
-                set.mounts[m] = root.Find("GAZ_AA_" + mounts[m]);
-            root.gameObject.SetActive(i == 0);
-            sets[i] = set;
-        }
-        return sets;
-    }
 
     // ---------- Weapons (fromBlender/weapons_mounts_spec.json + balance from the design doc) ----------
 
@@ -687,91 +674,39 @@ public static class PrototypeSceneBuilder
         Box("Bound_W", root, new Vector3(-edge, 0f, 0f), new Vector3(thickness, height, MapSize), mat);
     }
 
-    // ---------- Truck model (GAZ-AA from fromBlender) ----------
+    // ---------- Truck models (fromBlender trucks, one chassis variant each) ----------
 
-    const string TruckModelPath = "Assets/Models/Trucks/01_GAZ_AA.fbx";
-    // Suspension top sits this far above the wheel centre (keeps the old ride height offset).
-    const float WheelColliderLift = 0.15f;
-
-    // Replaces the truck visuals with the GAZ-AA model, moves the wheel colliders onto its
-    // wheels and fits simple box colliders to cab, hood, bed and frame. Rigidbody, suspension,
-    // friction and CarController tuning are left as they were.
+    // Chassis variants of every Blender truck under CarRoot (TruckChassisBuilder); the GAZ-AA is
+    // active. Rigidbody, suspension, friction and CarController tuning are left as they were.
     static TruckEntity BuildTruckModel(GameObject car)
     {
-        foreach (var name in new[] { "TruckBody", "FL_WheelPivot", "FR_WheelPivot", "RL_WheelPivot", "RR_WheelPivot", "Model", "Colliders" })
-        {
-            var old = car.transform.Find(name);
-            if (old != null) Object.DestroyImmediate(old.gameObject);
-        }
-        var rootBox = car.GetComponent<BoxCollider>();
-        if (rootBox != null) Object.DestroyImmediate(rootBox);
-
-        var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(TruckModelPath);
-        var model = (GameObject)PrefabUtility.InstantiatePrefab(prefab, car.transform);
-        model.name = "Model";
-        model.transform.localPosition = Vector3.zero;
-        model.transform.localRotation = Quaternion.identity;
-        // Only the single-platform mount set is used for now.
-        foreach (var rack in new[] { "GAZ_AA_Rack_2", "GAZ_AA_Rack_3", "GAZ_AA_Rack_4" })
-            model.transform.Find(rack).gameObject.SetActive(false);
-
-        // Wheels are separate objects in the model; map them by position (model front is +Z).
-        var controller = car.GetComponent<CarController>();
-        Transform FindWheel(bool front, bool left)
-        {
-            foreach (Transform t in model.transform)
-            {
-                if (!t.name.StartsWith("GAZ_AA_Wheel_")) continue;
-                if ((t.localPosition.z > 0f) == front && (t.localPosition.x < 0f) == left) return t;
-            }
-            return null;
-        }
-        controller.frontLeftMesh = SetupWheel(controller.frontLeft, FindWheel(true, true));
-        controller.frontRightMesh = SetupWheel(controller.frontRight, FindWheel(true, false));
-        controller.rearLeftMesh = SetupWheel(controller.rearLeft, FindWheel(false, true));
-        controller.rearRightMesh = SetupWheel(controller.rearRight, FindWheel(false, false));
-        controller.meshAxisCorrectionEuler = Vector3.zero;
-
-        var colliders = new GameObject("Colliders").transform;
-        colliders.SetParent(car.transform, false);
-        ColliderBox(colliders, "Cab", new Vector3(0f, 1.25f, 0.15f), new Vector3(1.8f, 1.4f, 1.2f));
-        ColliderBox(colliders, "Hood", new Vector3(0f, 0.95f, 1.5f), new Vector3(1.8f, 0.8f, 1.5f));
-        // Open bed: floor, side rails, front board and tailgate (the weapon stands inside it).
-        ColliderBox(colliders, "BedFloor", new Vector3(0f, 0.8f, -1.68f), new Vector3(2f, 0.26f, 2.54f));
-        ColliderBox(colliders, "BedSideL", new Vector3(-0.96f, 1.1f, -1.68f), new Vector3(0.08f, 0.36f, 2.54f));
-        ColliderBox(colliders, "BedSideR", new Vector3(0.96f, 1.1f, -1.68f), new Vector3(0.08f, 0.36f, 2.54f));
-        ColliderBox(colliders, "BedFront", new Vector3(0f, 1.2f, -0.5f), new Vector3(2f, 0.56f, 0.2f));
-        ColliderBox(colliders, "BedTail", new Vector3(0f, 1.1f, -2.87f), new Vector3(2f, 0.36f, 0.16f));
-        ColliderBox(colliders, "Frame", new Vector3(0f, 0.62f, -0.35f), new Vector3(1.2f, 0.3f, 5.2f));
-
         var entity = GetOrAdd<TruckEntity>(car);
-        entity.hullCenter = new Vector3(0f, 1.25f, -0.35f);
-        entity.hullSize = new Vector3(2f, 1.4f, 5.2f);
+        TruckChassisBuilder.Build(car);
         return entity;
     }
 
-    static Transform SetupWheel(WheelCollider col, Transform wheel)
-    {
-        var mesh = wheel.GetComponent<MeshFilter>().sharedMesh;
-        col.radius = mesh.bounds.extents.y;
-        col.transform.localPosition = wheel.localPosition + Vector3.up * WheelColliderLift;
-        return wheel;
-    }
-
-    static void ColliderBox(Transform parent, string name, Vector3 center, Vector3 size)
-    {
-        var go = new GameObject(name, typeof(BoxCollider));
-        go.transform.SetParent(parent, false);
-        var box = go.GetComponent<BoxCollider>();
-        box.center = center;
-        box.size = size;
-    }
-
     // Armor plates hugging the cab and the bed; TruckVisuals enables the set matching the part.
-    static void BuildArmor(Transform car, TruckVisuals visuals, Material mat)
+    // Blender upgrade kit (UP_*.fbx); TruckUpgradeVisuals draws placeholders for the missing pieces.
+    static GameObject[] LoadUpgradeModels()
     {
+        const string folder = "Assets/Models/Upgrades";
+        var list = new System.Collections.Generic.List<GameObject>();
+        if (AssetDatabase.IsValidFolder(folder))
+            foreach (var guid in AssetDatabase.FindAssets("t:GameObject UP_", new[] { folder }))
+            {
+                var go = AssetDatabase.LoadAssetAtPath<GameObject>(AssetDatabase.GUIDToAssetPath(guid));
+                if (go != null && go.name.StartsWith("UP_")) list.Add(go);
+            }
+        return list.ToArray();
+    }
+
+    static void BuildArmor(Transform car, TruckVisuals visuals, Material mat, TruckChassis chassis)
+    {
+        var armorRoot = new GameObject("ArmorRoot").transform;
+        armorRoot.SetParent(car, false);
+        chassis.armorRoot = armorRoot;
         var light = new GameObject("ArmorLight").transform;
-        light.SetParent(car, false);
+        light.SetParent(armorRoot, false);
         foreach (float side in new[] { -1f, 1f })
         {
             Plate(light, new Vector3(0.95f * side, 1.2f, 0.15f), new Vector3(0.08f, 0.8f, 1.1f), mat);
@@ -779,7 +714,7 @@ public static class PrototypeSceneBuilder
         }
 
         var heavy = new GameObject("ArmorHeavy").transform;
-        heavy.SetParent(car, false);
+        heavy.SetParent(armorRoot, false);
         foreach (float side in new[] { -1f, 1f })
         {
             Plate(heavy, new Vector3(0.98f * side, 1.2f, 0.15f), new Vector3(0.16f, 1.0f, 1.2f), mat);

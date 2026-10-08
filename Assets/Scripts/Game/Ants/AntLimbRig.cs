@@ -11,7 +11,8 @@ using UnityEngine;
 public class AntLimbRig : MonoBehaviour
 {
     public GameObject limbsPrefab;
-    public float impulse = 3f, torque = 5f, upward = 0.6f;
+    // The limb drops off with a little push, it does not fly away.
+    public float impulse = 0.5f, torque = 0.8f, upward = 0.25f;
 
     static readonly string[] LimbNames =
     {

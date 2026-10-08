@@ -7,12 +7,15 @@ public class BiomassSystem : MonoBehaviour
 {
     public EconomySettings economy;
     public Material material;
+    public Color xpColor = new Color(0.3f, 0.75f, 1f);
+    Material xpMaterial;
 
     class Pickup
     {
         public Transform transform;
         public Vector3 ground;      // resting spot
         public int amount;
+        public bool xp;             // XP orb instead of biomass
         public float age;
         public float attractTime;
         public float phase;
@@ -33,9 +36,34 @@ public class BiomassSystem : MonoBehaviour
 
     public void SetSeed(int seed) => rng = new System.Random(seed ^ 0x1B10);
 
-    static bool CanCollect(TruckEntity t) => t.IsAlive && t.Cargo != null && !t.Cargo.IsFull;
+    static bool CanCollect(TruckEntity t, bool xp) =>
+        t.IsAlive && (xp ? t.Experience != null && t.PlayerId != 0 : t.Cargo != null && !t.Cargo.IsFull);
 
-    public void Drop(Vector3 position, int amount)
+    // Nearest truck that can take this pickup and has it inside its (card-boosted) radius.
+    TruckEntity FindCollector(Vector3 pos, bool xp)
+    {
+        TruckEntity best = null;
+        float bestSq = float.MaxValue;
+        var all = TruckEntity.All;
+        for (int i = 0; i < all.Count; i++)
+        {
+            var t = all[i];
+            if (!CanCollect(t, xp)) continue;
+            float radius = economy.pickupRadius * (t.Stats != null ? t.Stats.PickupRadiusMultiplier(xp) : 1f);
+            Vector3 d = t.transform.position - pos;
+            float sq = d.x * d.x + d.z * d.z;
+            if (sq < radius * radius && sq < bestSq)
+            {
+                bestSq = sq;
+                best = t;
+            }
+        }
+        return best;
+    }
+
+    public void DropXp(Vector3 position, int amount) => Drop(position, amount, true);
+
+    public void Drop(Vector3 position, int amount, bool xp = false)
     {
         if (amount <= 0) return;
         int pieces = Mathf.Clamp(amount, 1, economy.maxPickupsPerDrop);
@@ -46,7 +74,7 @@ public class BiomassSystem : MonoBehaviour
         {
             float a = (float)rng.NextDouble() * Mathf.PI * 2f, d = Mathf.Sqrt((float)rng.NextDouble()) * scatter;
             Vector2 r = new Vector2(Mathf.Cos(a) * d, Mathf.Sin(a) * d);
-            Spawn(position + new Vector3(r.x, 0f, r.y), each + (i < remainder ? 1 : 0));
+            Spawn(position + new Vector3(r.x, 0f, r.y), each + (i < remainder ? 1 : 0), xp);
         }
     }
 
@@ -55,15 +83,16 @@ public class BiomassSystem : MonoBehaviour
         for (int i = active.Count - 1; i >= 0; i--) Release(i);
     }
 
-    void Spawn(Vector3 position, int amount)
+    void Spawn(Vector3 position, int amount, bool xp)
     {
         Transform t = pool.Count > 0 ? pool.Pop() : CreateVisual();
+        t.GetComponent<Renderer>().sharedMaterial = xp ? XpMaterial() : material;
         var ants = AntManager.Instance;
         position.y = ants != null ? ants.GroundHeight(position) : position.y;
         t.position = position;
         t.localScale = Vector3.one * (0.45f + 0.08f * Mathf.Min(amount, 5));
         t.gameObject.SetActive(true);
-        active.Add(new Pickup { transform = t, ground = position, amount = amount, phase = (float)rng.NextDouble() * 6.28f });
+        active.Add(new Pickup { transform = t, ground = position, amount = amount, xp = xp, phase = (float)rng.NextDouble() * 6.28f });
     }
 
     void Update()
@@ -71,7 +100,6 @@ public class BiomassSystem : MonoBehaviour
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
 
-        float radius = economy.pickupRadius;
         float time = Time.time;
 
         for (int i = active.Count - 1; i >= 0; i--)
@@ -86,11 +114,10 @@ public class BiomassSystem : MonoBehaviour
 
             Vector3 pos = p.transform.position;
             // A pickup already flying keeps its truck while that one can still take it.
-            if (p.collector != null && !CanCollect(p.collector)) p.collector = null;
+            if (p.collector != null && !CanCollect(p.collector, p.xp)) p.collector = null;
             if (p.collector == null)
             {
-                var nearest = TruckEntity.Nearest(pos, CanCollect, out float d);
-                if (nearest != null && d < radius) p.collector = nearest;
+                p.collector = FindCollector(pos, p.xp);
             }
             if (p.collector != null)
             {
@@ -100,7 +127,15 @@ public class BiomassSystem : MonoBehaviour
                 if (toTruck.magnitude <= step + 1f)
                 {
                     Sfx.Play(Sfx.Id.Pickup, pos);
-                    p.amount -= p.collector.Cargo.Add(p.amount);
+                    if (p.xp)
+                    {
+                        p.collector.Experience.Add(p.amount);
+                        p.amount = 0;
+                    }
+                    else
+                    {
+                        p.amount -= p.collector.Cargo.Add(p.amount);
+                    }
                     if (p.amount <= 0)
                     {
                         Release(i);
@@ -140,6 +175,20 @@ public class BiomassSystem : MonoBehaviour
         pool.Push(t);
         active[index] = active[active.Count - 1];
         active.RemoveAt(active.Count - 1);
+    }
+
+    Material XpMaterial()
+    {
+        if (xpMaterial != null) return xpMaterial;
+        xpMaterial = new Material(material) { name = "XpOrb" };
+        if (xpMaterial.HasProperty("_BaseColor")) xpMaterial.SetColor("_BaseColor", xpColor);
+        if (xpMaterial.HasProperty("_Color")) xpMaterial.SetColor("_Color", xpColor);
+        if (xpMaterial.HasProperty("_EmissionColor"))
+        {
+            xpMaterial.EnableKeyword("_EMISSION");
+            xpMaterial.SetColor("_EmissionColor", xpColor * 1.5f);
+        }
+        return xpMaterial;
     }
 
     Transform CreateVisual()

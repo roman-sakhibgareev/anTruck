@@ -45,6 +45,7 @@ public class GameManager : MonoBehaviour
     public MenuUI menu;
     public GarageUI garage;
     public CameraFollow cameraFollow;
+    public HiddenTruckSystem hiddenTrucks;
 
     [Tooltip("Truck must be slower than this (m/s) to be put back on its wheels with F.")]
     public float maxFlipSpeed = 3f;
@@ -166,7 +167,8 @@ public class GameManager : MonoBehaviour
         if ((actions & TruckActions.Flip) != 0) FlipTruck(truck);
         if ((actions & TruckActions.Interact) != 0 && truck == localTruck)
         {
-            if (garage.IsOpen) garage.Close();
+            if (hiddenTrucks != null && hiddenTrucks.HandleInteract(truck)) { }
+            else if (garage.IsOpen) garage.Close();
             else if (truck.InGarage) garage.Open();
         }
     }
@@ -238,6 +240,7 @@ public class GameManager : MonoBehaviour
         upgrades.SetSeed(Seed);
         PlaceTruckAtBase(localTruck);
         SetTruckActive(localTruck, true);
+        if (hiddenTrucks != null) hiddenTrucks.Refresh();
         if (cameraFollow != null) cameraFollow.target = localTruck.transform;
         Evolution.Sync();
         Blood.Clear();
@@ -308,6 +311,7 @@ public class GameManager : MonoBehaviour
     {
         truck.SetId(state.truckId != 0 ? state.truckId : EntityIds.Next());
         truck.SetState(state);
+        if (truck.Chassis != null) truck.Chassis.Select(state.modelId);
         truck.Loadout.Restore(state.parts, state.weapons, state.mountSet, state.ownedMountSets);
         truck.Stats.RefreshCards();
         truck.Health.Restore(state.health);
@@ -399,6 +403,7 @@ public class GameManager : MonoBehaviour
     void ResetTruck(TruckEntity truck)
     {
         truck.Stats.SetCardLevels(null);
+        if (truck.Chassis != null) truck.Chassis.Select(null);
         truck.Loadout.ResetToDefaults();
         truck.Experience.ResetProgress();
         truck.Cargo.Set(0);
@@ -460,11 +465,9 @@ public class GameManager : MonoBehaviour
         if (ant.Role == AntRoleType.Queen) Stats.queensKilled++;
         var killer = TruckEntity.Find(killerId);
         if (killer != null && killer.Experience != null && killer.PlayerId != 0)
-        {
             killer.State.kills++;
-            killer.Experience.Add(ant.role.xp);
-        }
         biomass.Drop(ant.position, ant.role.biomass);
+        biomass.DropXp(ant.position, ant.role.xp);
     }
 
     // XP and biomass for the queen come with her death (AntKilled); here only the message.

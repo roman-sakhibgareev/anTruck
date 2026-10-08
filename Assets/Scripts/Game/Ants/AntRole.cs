@@ -20,6 +20,8 @@ public class AntRole : ScriptableObject
     public GameObject prefab;
     [Tooltip("The model's *_Limbs.fbx: one mesh per limb, thrown when a limb is cut off.")]
     public GameObject limbsPrefab;
+    [Tooltip("The same model with the full skeleton: an ant switches to it when it loses its first limb.")]
+    public GameObject rigPrefab;
     [Tooltip("Model scale. Queen: ~0.48 makes her ~11 m long.")]
     public float scale = 1f;
     [Tooltip("Model size at scale 1: x = width (with legs), y = height, z = length.")]

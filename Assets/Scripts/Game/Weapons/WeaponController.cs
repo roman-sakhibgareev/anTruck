@@ -46,6 +46,9 @@ public class WeaponController : MonoBehaviour
     [Tooltip("Return-to-rest speed as a fraction of the combat turn speed.")]
     public float idleReturnSpeedFactor = 0.35f;
 
+    [Tooltip("Muzzle flash size factor (the truck's Damage cards grow it).")]
+    public float flashScale = 1f;
+
     public IWeaponStats Stats { get; set; }
     // Lowest allowed elevation for a yaw angle (from WeaponClearance), degrees.
     public Func<float, float> MinElevationAt { get; set; }
@@ -53,7 +56,7 @@ public class WeaponController : MonoBehaviour
     // Current aim (mount frame): yaw 0 = forward, elevation > 0 = up.
     public float Yaw { get; private set; }
     public float Elevation { get; private set; }
-    public bool HasTarget => antTarget != null;
+    public bool HasTarget => antTarget != null || hillTarget != null;
     // Optional target choice (base towers: priorities). Gets the pivot, the range and the
     // "can this barrel reach it" test; null = the nearest reachable ant. With a selector the
     // target is re-chosen every retarget interval, so a higher priority ant takes over.
@@ -62,6 +65,7 @@ public class WeaponController : MonoBehaviour
     public int ShotsFired { get; private set; }
 
     AntManager.Ant antTarget;
+    Anthill hillTarget;       // no ant in range: the truck weapons shoot at an anthill
     int antTargetId;
     float retargetTimer;
     float cooldown;
@@ -109,6 +113,7 @@ public class WeaponController : MonoBehaviour
             retargetTimer = retargetInterval;
             // Keep the current ant while it's valid (unless priorities decide).
             if (antTarget == null || TargetSelector != null) FindTarget(ants, range);
+            if (antTarget == null && hillTarget == null) FindHill(range);
         }
 
         float turn = Stats.TurnSpeed;
@@ -117,7 +122,7 @@ public class WeaponController : MonoBehaviour
         if (HasTarget)
         {
             idleTime = 0f;
-            Vector3 point = LeadPoint();
+            Vector3 point = antTarget != null ? LeadPoint() : HillPoint(hillTarget);
             AimPoint = point;
             AngleTo(point, out float wantYaw, out float wantElevation);
             TurnTowards(wantYaw, wantElevation, turn, dt);
@@ -146,6 +151,8 @@ public class WeaponController : MonoBehaviour
     {
         if (antTarget != null && (Ignoring || !antTarget.alive || antTarget.id != antTargetId || !CanEngage(antTarget.AimPoint, range)))
             antTarget = null;
+        if (hillTarget != null && (Ignoring || antTarget != null || hillTarget.IsRuins || hillTarget.removed || !CanEngage(HillPoint(hillTarget), range)))
+            hillTarget = null;
     }
 
     void FindTarget(AntManager ants, float range)
@@ -156,6 +163,31 @@ public class WeaponController : MonoBehaviour
         if (ant == null) return;
         antTarget = ant;
         antTargetId = ant.id;
+        hillTarget = null;
+    }
+
+    // Nearest anthill whose dome can be hit (truck weapons only; ants come first).
+    void FindHill(float range)
+    {
+        var system = AnthillSystem.Instance;
+        if (!truckWeapon || Ignoring || system == null) return;
+        float best = float.MaxValue;
+        foreach (var h in system.Anthills)
+        {
+            if (h.IsRuins || h.removed || h.view == null) continue;
+            Vector3 p = HillPoint(h);
+            float d = (p - PivotPosition).sqrMagnitude;
+            if (d < best && CanEngage(p, range)) { best = d; hillTarget = h; }
+        }
+    }
+
+    // The point of the dome facing the weapon, at about half its height.
+    Vector3 HillPoint(Anthill h)
+    {
+        Vector3 from = PivotPosition;
+        Vector3 toward = new Vector3(from.x - h.position.x, 0f, from.z - h.position.z);
+        toward = toward.sqrMagnitude > 0.01f ? toward.normalized : Vector3.forward;
+        return h.position + toward * (h.radius * 0.55f) + Vector3.up * (h.view.Height * 0.45f);
     }
 
     // In range and inside the elevation limits (not in the dead zone next to the truck).
@@ -214,7 +246,7 @@ public class WeaponController : MonoBehaviour
         int pellets = Mathf.Max(1, weapon.pellets);
         for (int i = 0; i < pellets; i++)
             projectiles.Fire(weapon, ownerId, muzzle.position, SpreadDirection(forward, Stats.Spread), Stats.Damage, range);
-        projectiles.MuzzleFlash(muzzle.position, forward, weapon.muzzleFlashSize);
+        projectiles.MuzzleFlash(muzzle.position, forward, weapon.muzzleFlashSize * flashScale);
         recoil = 1f;
         ShotsFired++;
         bool heavy = weapon.splashRadius > 0f || weapon.damage >= 40f;
@@ -242,6 +274,7 @@ public class WeaponController : MonoBehaviour
         Yaw = 0f;
         Elevation = 0f;
         antTarget = null;
+        hillTarget = null;
         if (yawPivot != null) yawPivot.localRotation = Quaternion.identity;
         if (pitchPivot != null) pitchPivot.localRotation = Quaternion.identity;
     }

@@ -14,6 +14,9 @@ public static partial class CountrysideBuilder
     const string Dir = "Assets/Prototype/Scenery";
     public const int Grid = 2048;
 
+    // The layout of the last Generate call (hidden truck sites are placed against it).
+    public static Layout LastLayout;
+
     public class Village
     {
         public Vector2 center;
@@ -176,6 +179,7 @@ public static partial class CountrysideBuilder
             }
         }
         foreach (var v in L.villages) StampFlat(L, v.center - v.dir * v.length * 0.5f, v.center + v.dir * v.length * 0.5f, 62f, 24f);
+        LastLayout = L;
         return L;
     }
 

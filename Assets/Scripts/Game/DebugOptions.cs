@@ -126,6 +126,38 @@ public class DebugOptions : MonoBehaviour
         TeleportTruck(nearest.position + dir.normalized * (nearest.radius + 30f));
     }
 
+    // Puts the truck in front of hidden truck 'index' (0 = nearest to the base), facing the same way,
+    // with the rear hitch about 'gap' metres from the truck's front eyes.
+    public void TeleportToHiddenTruck(int index, float gap = 6f)
+    {
+        var system = game != null ? game.hiddenTrucks : null;
+        if (system == null || truckBody == null || index < 0 || index >= system.Sites.Length) return;
+        var sorted = new System.Collections.Generic.List<HiddenTruckSite>(system.Sites);
+        sorted.Sort((a, b) => a.transform.position.magnitude.CompareTo(b.transform.position.magnitude));
+        var site = sorted[index];
+        var spec = site.Spec;
+        var tower = TruckSpecs.Get(game.LocalTruck.State.modelId);
+        Vector3 yawFwd = Quaternion.Euler(0f, site.transform.eulerAngles.y, 0f) * Vector3.forward;
+        Vector3 eye = site.truck.TransformPoint(spec.eyeMid);
+        TeleportTruck(eye + yawFwd * (gap - tower.pintle.z));
+        truckBody.transform.rotation = Quaternion.LookRotation(yawFwd);
+        truckBody.rotation = truckBody.transform.rotation;
+    }
+
+    // Debug: every truck model counts as delivered.
+    public void UnlockAllTrucks()
+    {
+        if (game == null) return;
+        foreach (var spec in TruckSpecs.All) game.baseController.UnlockTruck(spec.id);
+        if (game.hiddenTrucks != null) game.hiddenTrucks.Refresh();
+    }
+
+    // Debug: puts the truck on a chassis right away (no garage visit needed).
+    public void SetChassis(string id)
+    {
+        if (game != null && game.LocalTruck.Chassis != null) game.LocalTruck.Chassis.Select(id);
+    }
+
     public void TeleportToBase()
     {
         if (game != null) TeleportTruck(game.baseController.SpawnPosition);
@@ -217,6 +249,20 @@ public class DebugOptions : MonoBehaviour
         if (Truck == null) return;
         var part = Truck.Loadout.catalog.Find(partId);
         if (part != null && part.slot == PartSlot.Weapon) Truck.Loadout.InstallWeapon(0, part);
+    }
+
+    // Upgrade cards without the level-up panel (null = every card).
+    public void AddCards(UpgradeType? type, int count = 1)
+    {
+        if (Truck == null) return;
+        for (int n = 0; n < count; n++)
+            foreach (UpgradeType t in System.Enum.GetValues(typeof(UpgradeType)))
+                if (type == null || type == t) Truck.Stats.ApplyUpgrade(t);
+    }
+
+    public void ResetCards()
+    {
+        if (Truck != null) Truck.Stats.SetCardLevels(null);
     }
 
     public void KillTruck()

@@ -16,6 +16,7 @@ MonoBehaviour:
   displayName: "\u041F\u0440\u044B\u0433\u0443\u043D"
   prefab: {fileID: 703337759960274667, guid: 50b5714f170131643a23fc36a5b122c6, type: 3}
   limbsPrefab: {fileID: 919132149155446097, guid: 367677a9c0cfe8e42932ec50e9665be0, type: 3}
+  rigPrefab: {fileID: 375342739051508657, guid: b2e7148f4b977b94c8ed59c1cad07fec, type: 3}
   scale: 1
   modelSize: {x: 3.3, y: 1.9, z: 4.2}
   bodyCenterHeight: 0.9
@@ -27,8 +28,8 @@ MonoBehaviour:
   nativeRunSpeed: 3.75
   nativeTurnSpeed: 71
   deathRestHeight: 0.02
-  walkSpeed: 2.6
-  runSpeed: 6
+  walkSpeed: 3.6399999
+  runSpeed: 8.4
   turnSpeed: 0
   health: 70
   damageToUnits: 8

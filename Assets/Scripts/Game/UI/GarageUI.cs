@@ -37,8 +37,17 @@ public class GarageUI : MonoBehaviour
 
     GameObject window;
     Text header;
-    GameObject truckTab, baseTab;
-    Image truckTabButton, baseTabButton;
+    GameObject truckTab, baseTab, chassisTab;
+    Image truckTabButton, baseTabButton, chassisTabButton;
+
+    class ChassisRow
+    {
+        public TruckSpec spec;
+        public Text info;
+        public Button select;
+        public Text selectLabel;
+    }
+    readonly List<ChassisRow> chassisRows = new List<ChassisRow>();
 
     class BaseRow
     {
@@ -82,7 +91,7 @@ public class GarageUI : MonoBehaviour
     {
         Build();
         window.SetActive(false);
-        ShowTab(true);
+        ShowTab(0);
     }
 
     // Opening / closing with E arrives as the truck's Interact action (GameManager).
@@ -121,13 +130,74 @@ public class GarageUI : MonoBehaviour
         if (twin != null) Buy(twin);
     }
 
-    void ShowTab(bool truck)
+    // 0 = truck parts, 1 = base, 2 = chassis (unlocked truck models).
+    void ShowTab(int tab)
     {
-        truckTab.SetActive(truck);
-        baseTab.SetActive(!truck);
-        truckTabButton.color = truck ? InstalledColor : UIFactory.PanelColor;
-        baseTabButton.color = truck ? UIFactory.PanelColor : InstalledColor;
+        truckTab.SetActive(tab == 0);
+        baseTab.SetActive(tab == 1);
+        chassisTab.SetActive(tab == 2);
+        truckTabButton.color = tab == 0 ? InstalledColor : UIFactory.PanelColor;
+        baseTabButton.color = tab == 1 ? InstalledColor : UIFactory.PanelColor;
+        chassisTabButton.color = tab == 2 ? InstalledColor : UIFactory.PanelColor;
         if (IsOpen) Refresh();
+    }
+
+    void SelectChassis(string id)
+    {
+        if (game.LocalPlayer != null && WorldActions.TrySelectChassis(game.LocalPlayer.id, id)) Refresh();
+    }
+
+    static string BonusText(TruckSpec s)
+    {
+        var sbl = new StringBuilder();
+        void Add(string name, float v)
+        {
+            if (v == 0f) return;
+            if (sbl.Length > 0) sbl.Append("   ");
+            sbl.Append(name).Append(' ').Append(v > 0f ? "+" : "").Append(Mathf.RoundToInt(v * 100f)).Append('%');
+        }
+        Add("Прочность", s.healthBonus);
+        Add("Скорость", s.speedBonus);
+        Add("Кузов", s.capacityBonus);
+        Add("Сцепление", s.gripBonus);
+        return sbl.Length > 0 ? sbl.ToString() : "базовые характеристики";
+    }
+
+    void RefreshChassis()
+    {
+        string current = Truck.Chassis != null ? Truck.Chassis.Current : TruckSpecs.StartingTruck;
+        foreach (var row in chassisRows)
+        {
+            bool unlocked = baseController.IsTruckUnlocked(row.spec.id);
+            bool installed = row.spec.id == current;
+            row.info.text = unlocked
+                ? $"<b>{row.spec.name}</b>\n<size=18>{BonusText(row.spec)}</size>"
+                : $"<color=#808080><b>{row.spec.name}</b>\n<size=18>не найден — ищи под укрытиями на карте и притащи на базу буксиром</size></color>";
+            row.select.interactable = unlocked && !installed;
+            row.selectLabel.text = installed ? "Установлено" : unlocked ? "Выбрать" : "Закрыто";
+            row.select.GetComponent<Image>().color = installed ? InstalledColor : new Color(0.28f, 0.32f, 0.4f, 1f);
+        }
+    }
+
+    void BuildChassisTab(Transform tab)
+    {
+        var note = UIFactory.Text("Note", tab, 22, TextAnchor.MiddleLeft);
+        note.text = "Другой грузовик меняет кузов и характеристики. Оружие переносится на новую платформу, платформы нужно покупать заново.";
+        UIFactory.Place(note.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(30f, -126f), new Vector2(-30f, -84f));
+        float y = -130f;
+        foreach (var spec in TruckSpecs.All)
+        {
+            var bg = UIFactory.Image("Chassis_" + spec.id, tab, UIFactory.PanelColor);
+            UIFactory.Place(bg.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, y - 74f), new Vector2(1470f, y));
+            var row = new ChassisRow { spec = spec };
+            row.info = UIFactory.Text("Info", bg.transform, 24, TextAnchor.MiddleLeft);
+            UIFactory.Place(row.info.rectTransform, Vector2.zero, new Vector2(1f, 1f), new Vector2(16f, 0f), new Vector2(-340f, 0f));
+            string id = spec.id;
+            row.select = UIFactory.Button("Select", bg.transform, () => SelectChassis(id), out row.selectLabel, 22);
+            UIFactory.Place((RectTransform)row.select.transform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-320f, 12f), new Vector2(-20f, -12f));
+            chassisRows.Add(row);
+            y -= 80f;
+        }
     }
 
     static string KindName(StructureKind kind)
@@ -202,6 +272,11 @@ public class GarageUI : MonoBehaviour
         if (baseTab.activeSelf)
         {
             RefreshBase();
+            return;
+        }
+        if (chassisTab.activeSelf)
+        {
+            RefreshChassis();
             return;
         }
         foreach (var pair in slotTitles)
@@ -284,18 +359,22 @@ public class GarageUI : MonoBehaviour
         header = UIFactory.Text("Header", panel.transform, 36, TextAnchor.MiddleLeft);
         UIFactory.Place(header.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(30f, -70f), new Vector2(-760f, -10f));
 
-        var truckButton = UIFactory.Button("TabTruck", panel.transform, () => ShowTab(true), out var tl, 24);
-        tl.text = "Грузовик";
-        UIFactory.Place((RectTransform)truckButton.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-740f, -64f), new Vector2(-510f, -16f));
-        truckTabButton = truckButton.GetComponent<Image>();
-        var baseButton = UIFactory.Button("TabBase", panel.transform, () => ShowTab(false), out var bl, 24);
+        var baseButton = UIFactory.Button("TabBase", panel.transform, () => ShowTab(1), out var bl, 24);
         bl.text = "База";
-        UIFactory.Place((RectTransform)baseButton.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-500f, -64f), new Vector2(-270f, -16f));
+        UIFactory.Place((RectTransform)baseButton.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-450f, -64f), new Vector2(-260f, -16f));
         baseTabButton = baseButton.GetComponent<Image>();
+        var truckButton = UIFactory.Button("TabTruck", panel.transform, () => ShowTab(0), out var tl, 24);
+        tl.text = "Грузовик";
+        UIFactory.Place((RectTransform)truckButton.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-650f, -64f), new Vector2(-460f, -16f));
+        truckTabButton = truckButton.GetComponent<Image>();
+        var chassisButton = UIFactory.Button("TabChassis", panel.transform, () => ShowTab(2), out var cl, 24);
+        cl.text = "Шасси";
+        UIFactory.Place((RectTransform)chassisButton.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-850f, -64f), new Vector2(-660f, -16f));
+        chassisTabButton = chassisButton.GetComponent<Image>();
 
         var mountButton = UIFactory.Button("Mounts3D", panel.transform, OpenMountView, out var ml, 22);
         ml.text = "Монтаж 3D";
-        UIFactory.Place((RectTransform)mountButton.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-1000f, -64f), new Vector2(-750f, -16f));
+        UIFactory.Place((RectTransform)mountButton.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-1050f, -64f), new Vector2(-860f, -16f));
 
         truckTab = new GameObject("TruckTab", typeof(RectTransform));
         truckTab.transform.SetParent(panel.transform, false);
@@ -304,6 +383,10 @@ public class GarageUI : MonoBehaviour
         baseTab.transform.SetParent(panel.transform, false);
         UIFactory.Stretch((RectTransform)baseTab.transform);
         BuildBaseTab(baseTab.transform);
+        chassisTab = new GameObject("ChassisTab", typeof(RectTransform));
+        chassisTab.transform.SetParent(panel.transform, false);
+        UIFactory.Stretch((RectTransform)chassisTab.transform);
+        BuildChassisTab(chassisTab.transform);
 
         var close = UIFactory.Button("Close", panel.transform, Close, out var closeLabel, 24);
         closeLabel.text = "Закрыть (E / Esc)";

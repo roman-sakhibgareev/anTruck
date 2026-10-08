@@ -17,6 +17,8 @@ public class TruckWeapons : MonoBehaviour
     public MountSet[] mountSets = new MountSet[0];
     [Tooltip("Box colliders of the truck body (the weapon must clear them).")]
     public Transform collidersRoot;
+    [Tooltip("Cab roof height of the current chassis (0 = TruckDefinition.cabRoofHeight).")]
+    public float cabRoofHeight;
 
     [Serializable]
     public class MountSet
@@ -77,6 +79,22 @@ public class TruckWeapons : MonoBehaviour
         stats.PrimaryWeapon = null;
         Changed?.Invoke();
     }
+    // Another chassis: its platforms and body colliders. Every slot is emptied and no platform is
+    // active until SetMountSet (TruckLoadout.RefitMounts puts the weapons back).
+    public void SetChassis(MountSet[] sets, Transform colliders, float cabRoof)
+    {
+        if (slots != null)
+            foreach (var s in slots)
+                if (s.root != null) Destroy(s.root);
+        slots = null;
+        mountSets = sets;
+        collidersRoot = colliders;
+        cabRoofHeight = cabRoof;
+        ActiveSet = -1;
+        mounts = new Transform[0];
+        stats.PrimaryWeapon = null;
+    }
+
     public Slot GetSlot(int mount) => Slots[mount];
     public WeaponController Primary => Slots.Length > 0 && Slots[0].controller != null ? Slots[0].controller : null;
     public WeaponDefinition PrimaryWeapon => Slots.Length > 0 ? Slots[0].weapon : null;
@@ -179,7 +197,7 @@ public class TruckWeapons : MonoBehaviour
             spacerHeight = spacerHeight,
             barrelAxisHeight = weapon.barrelAxisHeight,
             minElevation = weapon.minElevation,
-            cabRoofHeight = definition.cabRoofHeight,
+            cabRoofHeight = cabRoofHeight > 0f ? cabRoofHeight : definition.cabRoofHeight,
         };
         foreach (var box in collidersRoot.GetComponentsInChildren<BoxCollider>(true))
             if (!box.isTrigger) setup.truckBoxes.Add(WeaponClearance.BoxOf(box, transform));

@@ -1,0 +1,95 @@
+using UnityEngine;
+
+// Static facts about the Blender trucks (fromBlender/Props/trucks_dims.json, Tow/tow_geometry.json
+// and weapons_mounts_spec.json; Blender -Y = Unity +Z): body box, cab, towing eyes and rear hitch
+// (pintle), plus what the chassis adds to the truck's stats once it is unlocked. The list goes
+// from the smallest truck to the biggest: the biggest hides the farthest on the map.
+public class TruckSpec
+{
+    public string id;               // matches the FBX / prefab suffix
+    public string name;             // display name
+    public string file;             // Assets/Models/Trucks/<file>.fbx
+    public char coverSize;          // S / M / L (Cover_<Type>_<size>)
+    public float halfWidth, zFront, zRear, height;   // truck-local body box
+    public float cabRoof, cabRear, windshield;       // cab walls along z, roof height
+    public float platformHeight;    // mount height of the single weapon platform
+    public Vector3 eyeMid;          // middle of the front tow eyes (x = half span)
+    public float eyeSpan;
+    public Vector3 pintle;          // rear hook
+    public float barLength;         // A-frame length, apex to hooks
+    public float rearAxleZ;         // centre of the rear axles (the towed truck pivots around it)
+
+    // Chassis bonuses over the starting truck, as Percent modifiers.
+    public float healthBonus, speedBonus, capacityBonus, gripBonus;
+
+    public Vector3 BoxCenter => new Vector3(0f, height * 0.5f + 0.1f, (zFront + zRear) * 0.5f);
+    public Vector3 BoxSize => new Vector3(halfWidth * 2f, height - 0.2f, zFront - zRear);
+    public float Length => zFront - zRear;
+
+    public StatModifier[] Modifiers()
+    {
+        var list = new System.Collections.Generic.List<StatModifier>();
+        if (healthBonus != 0f) list.Add(new StatModifier(StatType.MaxHealth, ModifierKind.Percent, healthBonus));
+        if (speedBonus != 0f) list.Add(new StatModifier(StatType.Speed, ModifierKind.Percent, speedBonus));
+        if (capacityBonus != 0f) list.Add(new StatModifier(StatType.Capacity, ModifierKind.Percent, capacityBonus));
+        if (gripBonus != 0f) list.Add(new StatModifier(StatType.Grip, ModifierKind.Percent, gripBonus));
+        return list.ToArray();
+    }
+}
+
+public static class TruckSpecs
+{
+    public const string StartingTruck = "GAZ_AA";
+    public const string ChassisSource = "chassis";
+
+    // Index 0 is the starting truck, the rest are found on the map in this order (small → big).
+    public static readonly TruckSpec[] All =
+    {
+        new TruckSpec { id = "GAZ_AA", name = "ГАЗ-АА", file = "01_GAZ_AA", coverSize = 'S',
+            halfWidth = 0.97f, zFront = 2.25f, zRear = -2.96f, height = 1.95f, cabRoof = 1.953f, cabRear = -0.377f, windshield = 0.613f, platformHeight = 1.04f,
+            eyeMid = new Vector3(0f, 0.50f, 2.55f), eyeSpan = 0.46f, pintle = new Vector3(0f, 0.55f, -3.26f), barLength = 2.6f, rearAxleZ = -1.67f },
+        new TruckSpec { id = "GAZ_53", name = "ГАЗ-53", file = "02_GAZ_53", coverSize = 'S',
+            halfWidth = 1.19f, zFront = 2.66f, zRear = -3.61f, height = 2.25f, cabRoof = 2.251f, cabRear = 0.264f, windshield = 1.44f, platformHeight = 1.18f,
+            eyeMid = new Vector3(0f, 0.50f, 2.96f), eyeSpan = 0.49f, pintle = new Vector3(0f, 0.60f, -3.91f), barLength = 2.6f, rearAxleZ = -1.85f,
+            healthBonus = 0.25f, speedBonus = 0.05f, capacityBonus = 0.3f },
+        new TruckSpec { id = "GAZ_66", name = "ГАЗ-66", file = "03_GAZ_66", coverSize = 'S',
+            halfWidth = 1.28f, zFront = 2.70f, zRear = -2.96f, height = 2.52f, cabRoof = 2.517f, cabRear = 0.961f, windshield = 2.109f, platformHeight = 1.30f,
+            eyeMid = new Vector3(0f, 0.52f, 3.00f), eyeSpan = 0.52f, pintle = new Vector3(0f, 0.67f, -3.26f), barLength = 2.6f, rearAxleZ = -1.65f,
+            healthBonus = 0.4f, speedBonus = 0.1f, capacityBonus = 0.2f, gripBonus = 0.1f },
+        new TruckSpec { id = "ZIL_130", name = "ЗИЛ-130", file = "07_ZIL_130", coverSize = 'M',
+            halfWidth = 1.28f, zFront = 3.15f, zRear = -3.53f, height = 2.21f, cabRoof = 2.208f, cabRear = 0.475f, windshield = 1.752f, platformHeight = 1.20f,
+            eyeMid = new Vector3(0f, 0.50f, 3.45f), eyeSpan = 0.52f, pintle = new Vector3(0f, 0.62f, -3.83f), barLength = 2.6f, rearAxleZ = -1.70f,
+            healthBonus = 0.5f, speedBonus = 0.1f, capacityBonus = 0.8f },
+        new TruckSpec { id = "ZIL_131", name = "ЗИЛ-131", file = "06_ZIL_131", coverSize = 'M',
+            halfWidth = 1.30f, zFront = 3.62f, zRear = -3.27f, height = 2.57f, cabRoof = 2.548f, cabRear = 0.788f, windshield = 2.185f, platformHeight = 1.28f,
+            eyeMid = new Vector3(0f, 0.56f, 3.92f), eyeSpan = 0.53f, pintle = new Vector3(0f, 0.71f, -3.57f), barLength = 3.0f, rearAxleZ = -1.575f,
+            healthBonus = 0.8f, capacityBonus = 0.9f, gripBonus = 0.15f },
+        new TruckSpec { id = "Ural_4320", name = "Урал-4320", file = "05_Ural_4320", coverSize = 'M',
+            halfWidth = 1.37f, zFront = 3.89f, zRear = -3.51f, height = 2.61f, cabRoof = 2.606f, cabRear = 1.026f, windshield = 2.194f, platformHeight = 1.51f,
+            eyeMid = new Vector3(0f, 0.60f, 4.19f), eyeSpan = 0.58f, pintle = new Vector3(0f, 0.75f, -3.81f), barLength = 3.0f, rearAxleZ = -1.63f,
+            healthBonus = 1.1f, speedBonus = -0.05f, capacityBonus = 1.2f, gripBonus = 0.2f },
+        new TruckSpec { id = "KamAZ_5320", name = "КамАЗ-5320", file = "08_KamAZ_5320", coverSize = 'L',
+            halfWidth = 1.61f, zFront = 3.50f, zRear = -3.96f, height = 2.82f, cabRoof = 2.637f, cabRear = 1.826f, windshield = 3.305f, platformHeight = 1.38f,
+            eyeMid = new Vector3(0f, 0.50f, 3.80f), eyeSpan = 0.59f, pintle = new Vector3(0f, 0.62f, -4.26f), barLength = 3.0f, rearAxleZ = -1.65f,
+            healthBonus = 1.5f, speedBonus = -0.05f, capacityBonus = 2.0f },
+        new TruckSpec { id = "KrAZ_255", name = "КрАЗ-255", file = "04_KrAZ_255", coverSize = 'L',
+            halfWidth = 1.50f, zFront = 4.08f, zRear = -4.45f, height = 2.91f, cabRoof = 2.909f, cabRear = 0.715f, windshield = 2.136f, platformHeight = 1.64f,
+            eyeMid = new Vector3(0f, 0.65f, 4.38f), eyeSpan = 0.62f, pintle = new Vector3(0f, 0.80f, -4.75f), barLength = 3.0f, rearAxleZ = -2.30f,
+            healthBonus = 2.2f, speedBonus = -0.1f, capacityBonus = 2.5f, gripBonus = 0.2f },
+    };
+
+    public static TruckSpec Get(string id)
+    {
+        if (!string.IsNullOrEmpty(id))
+            foreach (var s in All)
+                if (s.id == id) return s;
+        return All[0];
+    }
+
+    public static int IndexOf(string id)
+    {
+        for (int i = 0; i < All.Length; i++)
+            if (All[i].id == id) return i;
+        return 0;
+    }
+}

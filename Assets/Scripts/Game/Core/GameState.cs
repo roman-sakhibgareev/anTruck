@@ -29,6 +29,7 @@ public class TruckState
     public int ownedMountSets = 1;          // bit mask of bought platforms (bit 0 = the starting one)
     public int kills;
     public float lifetime;
+    public string modelId;                  // TruckSpecs id of the chassis (empty = the starting truck)
 }
 
 // The shared player base.
@@ -39,6 +40,8 @@ public class BaseState
     // BaseDefense structures (walls, gate, towers, HQ) in build order.
     public float[] structureHealth;
     public int towerLevel = 1;
+    // Truck models found on the map and towed to the base (TruckSpecs ids).
+    public string[] unlockedTrucks = new string[0];
 }
 
 // Counters for the end-of-game screen.

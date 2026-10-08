@@ -83,8 +83,8 @@ public class Blood : MonoBehaviour
 
         var shader = Shader.Find("Universal Render Pipeline/Unlit");
         if (shader == null) shader = Shader.Find("Unlit/Transparent Cutout");
-        material = MakeMaterial(shader, new Color(0.85f, 0.05f, 0.05f), MakeSplat(1));
-        decalMaterial = MakeMaterial(shader, new Color(0.5f, 0.02f, 0.03f), MakeSplat(2));
+        material = MakeMaterial(shader, new Color(0.6f, 0.78f, 0.1f), MakeSplat(1));
+        decalMaterial = MakeMaterial(shader, new Color(0.4f, 0.54f, 0.07f), MakeSplat(2));
         ResizeDecals();
     }
 

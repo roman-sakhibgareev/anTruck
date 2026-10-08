@@ -17,6 +17,17 @@ public class CarController : MonoBehaviour
     public Transform rearLeftMesh;
     public Transform rearRightMesh;
 
+    // Wheels beyond the four driven ones (6-wheel trucks): they follow a collider's pose with an offset.
+    [System.Serializable]
+    public class ExtraWheel
+    {
+        public Transform mesh;
+        [Tooltip("0 front left, 1 front right, 2 rear left, 3 rear right")]
+        public int source;
+        public Vector3 offset;
+    }
+    public ExtraWheel[] extraWheels = new ExtraWheel[0];
+
     // Extra rest-pose rotation applied on top of WheelCollider.GetWorldPose(), for
     // meshes whose axle doesn't already lie along local X at identity rotation.
     public Vector3 meshAxisCorrectionEuler = Vector3.zero;
@@ -48,6 +59,19 @@ public class CarController : MonoBehaviour
     // Off while the truck is dead or the garage window is open: no throttle, brakes on.
     [HideInInspector] public bool inputEnabled = true;
 
+    [Header("Payload (upgrade pieces, cargo)")]
+    [Tooltip("Extra rest compression of a wheel per kg of payload it carries, m. WheelColliders balance any mass at their target position, so the sag is set explicitly.")]
+    public float sagPerKg = 0.0003f;
+    [Tooltip("Most a wheel sags under payload, m (keeps some travel before the bump stop).")]
+    public float maxSag = 0.08f;
+    [Tooltip("How far the payload pulls the centre of mass toward itself (1 = physical). The stock centre of mass is held artificially low for stability, so a real-sized shift makes a loaded truck flip too easily.")]
+    [Range(0f, 1f)] public float payloadComInfluence = 0.5f;
+
+    public float PayloadMass { get; private set; }
+    float baseMass;
+    Vector3 baseCenterOfMass;
+    JointSpring[] baseSprings;
+
     Rigidbody rb;
     TruckEntity entity;
     WheelFrictionCurve baseForwardFriction;
@@ -62,6 +86,73 @@ public class CarController : MonoBehaviour
         rb.angularDamping = Mathf.Max(rb.angularDamping, 0.6f);
         rb.interpolation = RigidbodyInterpolation.Interpolate;
         CaptureFriction();
+        CapturePayloadBase();
+    }
+
+    WheelCollider[] Wheels => new[] { frontLeft, frontRight, rearLeft, rearRight };
+
+    void CapturePayloadBase()
+    {
+        if (baseSprings != null) return;
+        baseMass = rb.mass;
+        baseCenterOfMass = rb.centerOfMass;
+        var wheels = Wheels;
+        baseSprings = new JointSpring[wheels.Length];
+        for (int i = 0; i < wheels.Length; i++) baseSprings[i] = wheels[i].suspensionSpring;
+    }
+
+    // Extra mass carried by the truck, one entry per source (bolted-on upgrade pieces, biomass
+    // in the bed), centred at 'center' (truck-local). The truck gets heavier (slower to
+    // accelerate and stop), its centre of mass moves toward the load (top-heavy in turns), and
+    // every wheel sags by the share of the load it carries, so a front ram dips the nose and a
+    // loaded bed squats the rear.
+    public void SetPayload(string source, float mass, Vector3 center)
+    {
+        if (mass > 0f) payloads[source] = new Vector4(center.x, center.y, center.z, mass);
+        else payloads.Remove(source);
+        float total = 0f;
+        Vector3 moment = Vector3.zero;
+        foreach (var p in payloads.Values)
+        {
+            total += p.w;
+            moment += new Vector3(p.x, p.y, p.z) * p.w;
+        }
+        ApplyPayload(total, total > 0f ? moment / total : Vector3.zero);
+    }
+
+    public float PayloadOf(string source) => payloads.TryGetValue(source, out var p) ? p.w : 0f;
+
+    readonly System.Collections.Generic.Dictionary<string, Vector4> payloads = new System.Collections.Generic.Dictionary<string, Vector4>();
+
+    void ApplyPayload(float mass, Vector3 center)
+    {
+        if (rb == null) rb = GetComponent<Rigidbody>();
+        CapturePayloadBase();
+        PayloadMass = mass;
+        float total = baseMass + mass;
+        rb.mass = total;
+        Vector3 physical = (baseCenterOfMass * baseMass + center * mass) / total;
+        rb.centerOfMass = Vector3.Lerp(baseCenterOfMass, physical, payloadComInfluence);
+
+        var wheels = Wheels;
+        float frontZ = (frontLeft.transform.localPosition.z + frontRight.transform.localPosition.z) * 0.5f;
+        float rearZ = (rearLeft.transform.localPosition.z + rearRight.transform.localPosition.z) * 0.5f;
+        float rearShare = Mathf.Abs(frontZ - rearZ) > 0.1f ? Mathf.Clamp01((frontZ - center.z) / (frontZ - rearZ)) : 0.5f;
+        for (int i = 0; i < wheels.Length; i++)
+        {
+            var w = wheels[i];
+            bool front = i < 2, right = i % 2 == 1;
+            float halfTrack = Mathf.Max(0.3f, Mathf.Abs(w.transform.localPosition.x));
+            float rightShare = Mathf.Clamp01(0.5f + center.x / (2f * halfTrack));
+            float load = mass * (front ? 1f - rearShare : rearShare) * (right ? rightShare : 1f - rightShare);
+            float sag = Mathf.Min(maxSag, load * sagPerKg);
+
+            var spring = baseSprings[i];
+            spring.targetPosition = Mathf.Clamp(spring.targetPosition + sag / Mathf.Max(0.01f, w.suspensionDistance), 0f, 0.95f);
+            // Same spring on a heavier body: damp it in proportion so it doesn't bounce forever.
+            spring.damper *= Mathf.Sqrt(total / baseMass);
+            w.suspensionSpring = spring;
+        }
     }
 
     void CaptureFriction()
@@ -127,6 +218,13 @@ public class CarController : MonoBehaviour
         UpdateWheelVisual(frontRight, frontRightMesh);
         UpdateWheelVisual(rearLeft, rearLeftMesh);
         UpdateWheelVisual(rearRight, rearRightMesh);
+        foreach (var extra in extraWheels)
+        {
+            if (extra.mesh == null) continue;
+            var source = extra.source == 0 ? frontLeft : extra.source == 1 ? frontRight : extra.source == 2 ? rearLeft : rearRight;
+            source.GetWorldPose(out Vector3 pos, out Quaternion rot);
+            extra.mesh.SetPositionAndRotation(pos + transform.TransformVector(extra.offset), rot * Quaternion.Euler(meshAxisCorrectionEuler));
+        }
     }
 
     // Anti-roll bar: the more one wheel of an axle is compressed relative to the other,

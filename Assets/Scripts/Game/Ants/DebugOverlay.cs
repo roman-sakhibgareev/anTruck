@@ -20,6 +20,7 @@ public class DebugOverlay : MonoBehaviour
     Text text;
     Text speedText;
     bool visible;
+    UpgradeType debugCard = UpgradeType.Damage;
 
     public bool IsVisible => visible;
     float fps;
@@ -97,6 +98,11 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => $"Башни: ур. {(BaseDefense.Instance != null && BaseDefense.Instance.Towers != null ? BaseDefense.Instance.Towers.Level : 0)} → +1", options.TowersLevelUp);
         AddButton(() => "Склад +100 / кузов +10", () => { options.AddStorage(100); options.AddCargo(10); });
         AddButton(() => "Склад −100 / кузов −10", () => { options.AddStorage(-100); options.AddCargo(-10); });
+        AddButton(() => "Все карточки +1", () => options.AddCards(null));
+        AddStepper(() => $"Карточка: {UpgradeSystem.Title(debugCard)}",
+            () => debugCard = (UpgradeType)(((int)debugCard + 8) % 9), () => debugCard = (UpgradeType)(((int)debugCard + 1) % 9));
+        AddButton(() => $"{UpgradeSystem.Title(debugCard)} +1", () => options.AddCards(debugCard));
+        AddButton(() => "Сбросить карточки", options.ResetCards);
         AddButton(() => "Убить грузовик", options.KillTruck);
         AddButton(() => perf != null && perf.Running ? "Замер идёт…" : "Замер производительности", () => { if (perf != null) perf.Begin(); });
         // Tuning (steppers: − / +)

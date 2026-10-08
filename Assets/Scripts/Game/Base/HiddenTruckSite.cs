@@ -1,0 +1,97 @@
+using UnityEngine;
+
+// One hidden truck on the map: the truck model and the cover standing over it (built into the
+// scene by HiddenTruckBuilder; both share the site's origin). The truck is just a prop until
+// it is delivered to the base: no engine, no physics, only a box collider so nobody drives
+// through it. HiddenTruckSystem drives the phases.
+public class HiddenTruckSite : MonoBehaviour
+{
+    public enum Phase { Hidden, Revealed, Towed, Delivered }
+
+    public string truckId;
+    public string coverName;
+    public Transform truck;
+    public Transform cover;
+    public BoxCollider coverBox;
+    public BoxCollider truckBox;
+
+    public Phase PhaseNow { get; private set; }
+    public TruckSpec Spec => TruckSpecs.Get(truckId);
+
+    Vector3 coverScale, coverPos;
+    float sink = -1f;
+    const float SinkTime = 1.4f;
+
+    void Awake()
+    {
+        if (cover != null)
+        {
+            coverScale = cover.localScale;
+            coverPos = cover.localPosition;
+        }
+    }
+
+    // Truck back under its cover at its original place (new game / loaded save).
+    public void ResetToHidden()
+    {
+        sink = -1f;
+        PhaseNow = Phase.Hidden;
+        gameObject.SetActive(true);
+        if (truck != null)
+        {
+            truck.SetParent(transform, false);
+            truck.localPosition = Vector3.zero;
+            truck.localRotation = Quaternion.identity;
+            truck.gameObject.SetActive(true);
+        }
+        if (cover != null)
+        {
+            cover.gameObject.SetActive(true);
+            cover.localScale = coverScale;
+            cover.localPosition = coverPos;
+        }
+        if (coverBox != null) coverBox.enabled = true;
+        if (truckBox != null) truckBox.enabled = false;
+    }
+
+    public void Reveal()
+    {
+        if (PhaseNow != Phase.Hidden) return;
+        PhaseNow = Phase.Revealed;
+        sink = 0f;
+        if (coverBox != null) coverBox.enabled = false;
+        if (truckBox != null) truckBox.enabled = true;
+    }
+
+    public void SetTowed(bool towed)
+    {
+        if (PhaseNow != Phase.Revealed && PhaseNow != Phase.Towed) return;
+        PhaseNow = towed ? Phase.Towed : Phase.Revealed;
+        if (truckBox != null) truckBox.enabled = !towed;
+    }
+
+    public void SetDelivered()
+    {
+        PhaseNow = Phase.Delivered;
+        sink = -1f;
+        if (cover != null) cover.gameObject.SetActive(false);
+        if (truck != null) truck.gameObject.SetActive(false);
+        if (truckBox != null) truckBox.enabled = false;
+        if (coverBox != null) coverBox.enabled = false;
+    }
+
+    void Update()
+    {
+        if (sink < 0f || cover == null) return;
+        sink += Time.deltaTime / SinkTime;
+        float k = Mathf.Clamp01(sink);
+        float e = k * k;
+        cover.localScale = new Vector3(coverScale.x, Mathf.Lerp(coverScale.y, coverScale.y * 0.02f, e), coverScale.z);
+        cover.localPosition = coverPos + Vector3.down * 0.6f * e;
+        if (k >= 1f)
+        {
+            cover.gameObject.SetActive(false);
+            sink = -1f;
+        }
+    }
+}

@@ -62,6 +62,7 @@ public class AntManager : MonoBehaviour
         public int tier;                // evolution tier (health, damage, colour)
         // Limbs / condition: 0 whole, 1 hurt (1-3 legs lost), 2 dying (HP < 20% or 4+ legs lost)
         public AntLimbRig limbs;
+        public bool rigged;             // visual is the full-skeleton variant (limbs can come off)
         public int condition;
         public float severCooldown;
         // Loot in the jaws (workers of a returning forager column)
@@ -1606,6 +1607,7 @@ public class AntManager : MonoBehaviour
         else
             return;
         Vector3 dir = HitDirection(a, sourceId);
+        EnsureRigged(a);
         for (int i = 0; i < n; i++) a.limbs.SeverRandom(dir);
         a.severCooldown = limbCooldown;
         UpdateCondition(a);
@@ -1615,9 +1617,54 @@ public class AntManager : MonoBehaviour
     public void MaimLegs(Ant a, int legs)
     {
         if (a.limbs == null) return;
+        EnsureRigged(a);
         string[] names = { "Leg_L1", "Leg_R2", "Leg_L3", "Leg_R1", "Leg_L2", "Leg_R3" };
         for (int i = 0; i < legs && i < names.Length; i++) a.limbs.Sever(names[i], Flat(UnityEngine.Random.onUnitSphere));
         UpdateCondition(a);
+    }
+
+    // Swaps the ant's visual for the full-skeleton variant (same pose, same animation state).
+    void EnsureRigged(Ant a)
+    {
+        if (a.rigged || a.cube || a.visual == null || a.role.rigPrefab == null) return;
+        if (a.carrying) DropLootNow(a);
+        var old = a.visual;
+        var oldAnimator = a.animator;
+        int key = VisualKey(a.role, false, true);
+        GameObject go = null;
+        if (visualPool.TryGetValue(key, out var stack) && stack.Count > 0) go = stack.Pop();
+        if (go == null) go = CreateModel(a.role, true);
+        go.transform.SetPositionAndRotation(old.transform.position, old.transform.rotation);
+        // Old visual back to the plain pool.
+        foreach (var r in a.renderers) r.SetPropertyBlock(null);
+        old.SetActive(false);
+        int oldKey = VisualKey(a.role, false, false);
+        if (!visualPool.TryGetValue(oldKey, out var oldStack)) visualPool[oldKey] = oldStack = new Stack<GameObject>();
+        oldStack.Push(old);
+
+        a.visual = go;
+        a.transform = go.transform;
+        a.animator = go.GetComponent<Animator>();
+        a.limbs = go.GetComponent<AntLimbRig>();
+        a.limbs.ResetLimbs();
+        a.renderers = go.GetComponentsInChildren<Renderer>(true);
+        a.rigged = true;
+        a.lodGroup = go.GetComponent<LODGroup>();
+        go.SetActive(true);
+        if (a.animator != null)
+        {
+            a.animator.enabled = true;
+            a.animator.Rebind();
+            var info = oldAnimator.GetCurrentAnimatorStateInfo(0);
+            a.animator.Play(info.fullPathHash, 0, info.normalizedTime);
+            a.animator.SetFloat(GaitParam, oldAnimator.GetFloat(GaitParam));
+            a.animator.SetFloat(MoveSpeedParam, oldAnimator.GetFloat(MoveSpeedParam));
+            a.animator.SetFloat(TurnSpeedParam, oldAnimator.GetFloat(TurnSpeedParam));
+            a.animator.Update(0f);
+            a.animFar = false;
+            a.animPending = 0f;
+        }
+        ApplyTint(a);
     }
 
     // Away from whoever hit it (a truck / the world).
@@ -1812,7 +1859,7 @@ public class AntManager : MonoBehaviour
         if (killed) AntKilled?.Invoke(a, sourceId);
     }
 
-    int VisualKey(AntRole role, bool cube) => (int)role.type * 2 + (cube ? 1 : 0);
+    int VisualKey(AntRole role, bool cube, bool rigged = false) => (int)role.type * 2 + (cube ? 1 : 0) + (rigged ? 16 : 0);
 
     void AttachVisual(Ant a)
     {
@@ -1839,13 +1886,14 @@ public class AntManager : MonoBehaviour
         if (a.carrying) DropLootNow(a);
         foreach (var r in a.renderers) if (!a.cube) r.SetPropertyBlock(null);
         a.visual.SetActive(false);
-        int key = VisualKey(a.role, a.cube);
+        int key = VisualKey(a.role, a.cube, a.rigged);
         if (!visualPool.TryGetValue(key, out var stack)) visualPool[key] = stack = new Stack<GameObject>();
         stack.Push(a.visual);
         a.visual = null;
         a.transform = null;
         a.animator = null;
         a.limbs = null;
+        a.rigged = false;
     }
 
     // Debug switch "ants as cubes": replace the visuals of everything on the map.
@@ -1870,9 +1918,9 @@ public class AntManager : MonoBehaviour
         }
     }
 
-    GameObject CreateModel(AntRole role)
+    GameObject CreateModel(AntRole role, bool rigged = false)
     {
-        var go = Instantiate(role.prefab, antRoot);
+        var go = Instantiate(rigged ? role.rigPrefab : role.prefab, antRoot);
         go.name = "Ant_" + role.type;
         go.transform.localScale = Vector3.one * role.scale;
         var animator = go.GetComponent<Animator>();

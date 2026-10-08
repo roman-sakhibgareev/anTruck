@@ -114,6 +114,21 @@ public class BaseController : MonoBehaviour
         else gate.position = target;
     }
 
+    public bool IsTruckUnlocked(string id)
+    {
+        if (id == TruckSpecs.StartingTruck) return true;
+        return System.Array.IndexOf(State.unlockedTrucks ?? new string[0], id) >= 0;
+    }
+
+    // True when the model is new to the player.
+    public bool UnlockTruck(string id)
+    {
+        if (IsTruckUnlocked(id)) return false;
+        var list = new System.Collections.Generic.List<string>(State.unlockedTrucks ?? new string[0]) { id };
+        State.unlockedTrucks = list.ToArray();
+        return true;
+    }
+
     // Spending goes through WorldActions.
     public bool TrySpend(int amount)
     {

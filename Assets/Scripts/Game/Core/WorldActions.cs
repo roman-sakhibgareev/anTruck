@@ -90,6 +90,18 @@ public static class WorldActions
         return true;
     }
 
+    // Puts the truck on an unlocked chassis (a truck model towed to the base). Free, in the garage.
+    public static bool TrySelectChassis(int playerId, string chassisId)
+    {
+        var game = GameManager.Instance;
+        var truck = game != null ? game.TruckOfPlayer(playerId) : null;
+        if (truck == null || truck.Chassis == null || truck.Health.IsDead || !truck.InGarage) return false;
+        if (!game.baseController.IsTruckUnlocked(chassisId) || truck.Chassis.Current == chassisId) return false;
+        truck.Chassis.Select(chassisId);
+        game.Save();
+        return true;
+    }
+
     // Buys (first time) or just switches to a platform of the truck: single platform / racks with more mounts.
     public static bool TryBuyMountSet(int playerId, int set)
     {

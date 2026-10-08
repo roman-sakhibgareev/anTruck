@@ -109,8 +109,8 @@ MonoBehaviour:
   queenReturnDelay: 8
   ruinsLifetime: 90
   maxAnthills: 60
-  raidSpeed: 3
-  raidChaseSpeed: 6
+  raidSpeed: 4.2
+  raidChaseSpeed: 8.4
   raidStep: {x: 40, y: 90}
   raidBaseBias: 0.45
   raidLeashRadius: 140
@@ -122,7 +122,7 @@ MonoBehaviour:
   forageMinRadius: 40
   forageDistanceBias: 1.6
   forageBaseKeepOut: 130
-  forageSpeed: 2.4
+  forageSpeed: 3.3600001
   forageGatherTime: 4
   carryPerWorker: 3
   squadWorkers: 8

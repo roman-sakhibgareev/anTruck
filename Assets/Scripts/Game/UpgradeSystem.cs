@@ -21,6 +21,8 @@ public class UpgradeSystem : MonoBehaviour
         new Option { type = UpgradeType.Speed, title = "Мотор", description = "+50% к скорости грузовика" },
         new Option { type = UpgradeType.TurnSpeed, title = "Поворотный механизм", description = "+50% к скорости поворота пушки" },
         new Option { type = UpgradeType.Accuracy, title = "Точность", description = "Разброс ×0.7" },
+        new Option { type = UpgradeType.BioRadius, title = "Биомагнит", description = "+50% к радиусу подбора биомассы" },
+        new Option { type = UpgradeType.XpRadius, title = "Магнит опыта", description = "+50% к радиусу подбора опыта" },
     };
 
     public GameManager game;
@@ -77,7 +79,12 @@ public class UpgradeSystem : MonoBehaviour
         for (int i = 0; i < choicesCount && pool.Count > 0; i++)
         {
             int index = rng.Next(0, pool.Count);
-            choices.Add(pool[index]);
+            var option = pool[index];
+            // Bolted-on pieces weigh the truck down: say how much this level adds.
+            int level = Truck.Stats.GetLevel(option.type);
+            float kg = TruckUpgradeVisuals.MassAtLevel(option.type, level + 1) - TruckUpgradeVisuals.MassAtLevel(option.type, level);
+            if (kg >= 1f) option.description += $"\n+{kg:0} кг";
+            choices.Add(option);
             pool.RemoveAt(index);
         }
         ui.ShowLevelUp(choices, Choose);

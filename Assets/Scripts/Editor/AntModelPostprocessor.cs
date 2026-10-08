@@ -28,9 +28,12 @@ public class AntModelPostprocessor : AssetPostprocessor
             importer.motionNodeName = "";
             // Bones are not needed as GameObjects (nothing attaches to them): the Animator
             // writes the skeleton straight to the skinned meshes, much cheaper per ant.
-            importer.optimizeGameObjects = true;
-            // ...except the limb bones (AntLimbRig hides and throws them) and the loot socket.
-            importer.extraExposedTransformPaths = ExposedPaths(System.IO.Path.GetFileNameWithoutExtension(assetPath));
+            // *_Rig.fbx (a copy of the model): the full skeleton, for ants that lose limbs
+            // (scaling a limb bone only hides the limb when every bone is a real transform).
+            bool rig = assetPath.Contains("_Rig");
+            importer.optimizeGameObjects = !rig;
+            // The optimized ones keep the loot socket exposed.
+            importer.extraExposedTransformPaths = rig ? new string[0] : ExposedPaths(System.IO.Path.GetFileNameWithoutExtension(assetPath));
             importer.importAnimation = true;
             importer.importConstraints = false;
             importer.importCameras = false;

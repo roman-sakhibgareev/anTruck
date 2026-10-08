@@ -46,6 +46,7 @@ public class TruckEntity : MonoBehaviour
     public TruckCargo Cargo { get; private set; }
     public Experience Experience { get; private set; }
     public TruckWeapons Weapons { get; private set; }
+    public TruckChassis Chassis { get; private set; }
 
     public bool IsAlive => Health != null && !Health.IsDead && isActiveAndEnabled;
     // Ants neither chase nor bite a dead truck. Inside the base a truck is only safe while the
@@ -65,6 +66,7 @@ public class TruckEntity : MonoBehaviour
         Cargo = GetComponent<TruckCargo>();
         Experience = GetComponent<Experience>();
         Weapons = GetComponent<TruckWeapons>();
+        Chassis = GetComponent<TruckChassis>();
         if (Id == 0) SetId(EntityIds.Next());
     }
 

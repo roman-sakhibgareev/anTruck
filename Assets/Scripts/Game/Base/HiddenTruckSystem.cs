@@ -1,0 +1,224 @@
+using UnityEngine;
+
+// Hidden trucks and towing. A truck is found when the local truck drives close (its cover sinks
+// away), hooked with E to the rear hitch of the player's truck with a rigid A-frame tow bar, and
+// delivered by towing it into the base. A delivered model is unlocked for good
+// (BaseState.unlockedTrucks). The towed truck is not simulated: it is placed behind the tower
+// every frame like a drawbar trailer (it pivots at the hitch and its rear axle follows), which is
+// stable and cannot tear the player's truck around.
+public class HiddenTruckSystem : MonoBehaviour
+{
+    // Prompt for the HUD (null = none); rewritten every frame.
+    public static string Hint { get; private set; }
+
+    public GameManager game;
+    public BaseController baseController;
+    [Tooltip("TowBar prefab per TruckSpecs.All index (the bar fits the towing truck).")]
+    public GameObject[] towBars = new GameObject[0];
+    [Tooltip("A truck this close (m) uncovers the hidden one.")]
+    public float revealRadius = 12f;
+    [Tooltip("Hitch to the towed truck's front eyes, m.")]
+    public float hookRange = 8f;
+    public float hintRange = 30f;
+    [Tooltip("Extra drag on the towing truck.")]
+    public float towDamping = 0.2f;
+    public float maxTrailerAngle = 75f;
+
+    HiddenTruckSite[] sites = new HiddenTruckSite[0];
+    HiddenTruckSite towed;
+    GameObject bar;
+    Vector3 axle, heading;
+    float armLength, savedDamping;
+
+    public bool IsTowing => towed != null;
+    public HiddenTruckSite[] Sites => sites;
+
+    TruckEntity Tower => game.LocalTruck;
+    TruckSpec TowerSpec => TruckSpecs.Get(Tower.State.modelId);
+
+    void Awake()
+    {
+        sites = FindObjectsByType<HiddenTruckSite>(FindObjectsInactive.Include);
+    }
+
+    // After a new game / a loaded save: delivered trucks are gone, the rest are hidden again.
+    public void Refresh()
+    {
+        Drop(false);
+        foreach (var s in sites)
+        {
+            if (baseController.IsTruckUnlocked(s.truckId)) s.SetDelivered();
+            else s.ResetToHidden();
+        }
+    }
+
+    void Update()
+    {
+        Hint = null;
+        if (game == null || !game.IsStarted || game.IsPaused) return;
+        var tower = Tower;
+        if (!tower.IsAlive)
+        {
+            if (towed != null) Drop(true);
+            return;
+        }
+
+        Vector3 tp = tower.transform.position;
+        foreach (var s in sites)
+        {
+            if (s.PhaseNow != HiddenTruckSite.Phase.Hidden) continue;
+            if (Flat(s.transform.position - tp).magnitude > revealRadius) continue;
+            s.Reveal();
+            game.ui.ShowToast($"Под укрытием грузовик: {s.Spec.name}");
+        }
+
+        if (towed != null)
+        {
+            Hint = "<b>E</b> — отцепить    |    довези грузовик до базы";
+            return;
+        }
+        Hint = FindHookHint(tower);
+    }
+
+    string FindHookHint(TruckEntity tower)
+    {
+        Vector3 pintle = tower.transform.TransformPoint(TowerSpec.pintle);
+        HiddenTruckSite near = null;
+        float best = hintRange;
+        foreach (var s in sites)
+        {
+            if (s.PhaseNow != HiddenTruckSite.Phase.Revealed) continue;
+            float d = Flat(EyeWorld(s) - pintle).magnitude;
+            if (d < best) { best = d; near = s; }
+        }
+        if (near == null) return null;
+        if (best <= hookRange) return $"<b>E</b> — взять {near.Spec.name} на буксир";
+        return $"{near.Spec.name}: подъедь кормой к передку грузовика";
+    }
+
+    Vector3 EyeWorld(HiddenTruckSite s) => s.truck.TransformPoint(s.Spec.eyeMid);
+
+    static Vector3 Flat(Vector3 v)
+    {
+        v.y = 0f;
+        return v;
+    }
+
+    // E: unhook when towing, otherwise hook the revealed truck in reach. True = the key was used.
+    public bool HandleInteract(TruckEntity truck)
+    {
+        if (game == null || truck != game.LocalTruck) return false;
+        if (towed != null)
+        {
+            Drop(true);
+            return true;
+        }
+        Vector3 pintle = truck.transform.TransformPoint(TowerSpec.pintle);
+        HiddenTruckSite best = null;
+        float bestD = hookRange;
+        foreach (var s in sites)
+        {
+            if (s.PhaseNow != HiddenTruckSite.Phase.Revealed) continue;
+            float d = Flat(EyeWorld(s) - pintle).magnitude;
+            if (d < bestD) { bestD = d; best = s; }
+        }
+        if (best == null) return false;
+        Hook(truck, best);
+        return true;
+    }
+
+    void Hook(TruckEntity tower, HiddenTruckSite site)
+    {
+        var tspec = TowerSpec;
+        var spec = site.Spec;
+        towed = site;
+        site.SetTowed(true);
+        heading = Flat(tower.transform.forward).normalized;
+        armLength = tspec.barLength + spec.eyeMid.z - spec.rearAxleZ;
+        Vector3 pintle = tower.transform.TransformPoint(tspec.pintle);
+        axle = pintle - heading * armLength;
+
+        int index = TruckSpecs.IndexOf(tspec.id);
+        var prefab = index < towBars.Length ? towBars[index] : null;
+        if (prefab != null) bar = Instantiate(prefab);
+
+        savedDamping = tower.Body.linearDamping;
+        tower.Body.linearDamping = savedDamping + towDamping;
+        PlaceTowed(tower, tspec, site);
+        game.ui.ShowToast($"{spec.name} на буксире — вези на базу");
+        Sfx.Play2D(Sfx.Id.Click);
+    }
+
+    void Drop(bool toast)
+    {
+        if (towed == null) return;
+        towed.SetTowed(false);
+        towed = null;
+        if (bar != null) Destroy(bar);
+        bar = null;
+        if (Tower != null && Tower.Body != null) Tower.Body.linearDamping = savedDamping;
+        if (toast) game.ui.ShowToast("Грузовик отцеплен");
+    }
+
+    void LateUpdate()
+    {
+        if (towed == null) return;
+        var tower = Tower;
+        if (!tower.IsAlive) return;
+        var tspec = TowerSpec;
+        Vector3 pintle = tower.transform.TransformPoint(tspec.pintle);
+
+        // Drawbar trailer: the heading points from the rear axle to the hitch, the axle then
+        // trails at the arm length behind the hitch.
+        Vector3 toHitch = Flat(pintle - axle);
+        if (toHitch.sqrMagnitude > 0.01f) heading = toHitch.normalized;
+        Vector3 towerFwd = Flat(tower.transform.forward).normalized;
+        float angle = Mathf.Clamp(Vector3.SignedAngle(towerFwd, heading, Vector3.up), -maxTrailerAngle, maxTrailerAngle);
+        heading = Quaternion.AngleAxis(angle, Vector3.up) * towerFwd;
+        axle = Flat(pintle) - heading * armLength;
+        PlaceTowed(tower, tspec, towed);
+
+        Vector3 center = towed.truck.position;
+        if (!baseController.Invaded && baseController.IsInside(center)) Deliver();
+    }
+
+    void PlaceTowed(TruckEntity tower, TruckSpec tspec, HiddenTruckSite site)
+    {
+        var spec = site.Spec;
+        Vector3 pintle = tower.transform.TransformPoint(tspec.pintle);
+        Vector3 center = axle - heading * spec.rearAxleZ;
+        float yRear = GroundY(axle);
+        float yFront = GroundY(axle + heading * (spec.eyeMid.z - spec.rearAxleZ));
+        float slope = (yFront - yRear) / Mathf.Max(0.1f, spec.eyeMid.z - spec.rearAxleZ);
+        float yCenter = yRear + slope * -spec.rearAxleZ;
+        Vector3 forward = new Vector3(heading.x, slope, heading.z).normalized;
+        site.truck.SetPositionAndRotation(new Vector3(center.x, yCenter, center.z), Quaternion.LookRotation(forward, Vector3.up));
+
+        if (bar != null)
+        {
+            Vector3 eye = site.truck.TransformPoint(spec.eyeMid);
+            Vector3 along = eye - pintle;
+            if (along.sqrMagnitude > 0.01f)
+                bar.transform.SetPositionAndRotation(pintle, Quaternion.LookRotation(-along.normalized, Vector3.up));
+        }
+    }
+
+    static float GroundY(Vector3 p)
+    {
+        var t = Terrain.activeTerrain;
+        return t != null ? t.SampleHeight(p) + t.transform.position.y : p.y;
+    }
+
+    void Deliver()
+    {
+        var site = towed;
+        Drop(false);
+        site.SetDelivered();
+        bool isNew = baseController.UnlockTruck(site.truckId);
+        game.ui.ShowToast(isNew
+            ? $"{site.Spec.name} доставлен на базу — теперь доступен в гараже!"
+            : $"{site.Spec.name} доставлен на базу");
+        Sfx.Play2D(Sfx.Id.Unload);
+        game.Save();
+    }
+}

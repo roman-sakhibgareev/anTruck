@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum UpgradeType { Range, Damage, FireRate, Health, Speed, TurnSpeed, Accuracy }
+public enum UpgradeType { Range, Damage, FireRate, Health, Speed, TurnSpeed, Accuracy, BioRadius, XpRadius }
 
 // Final truck characteristics. Each stat is
 //     (base + Σ Flat) × (1 + Σ Percent) × Π Multiply
@@ -129,6 +129,12 @@ public class TruckStats : MonoBehaviour
     // Re-applies the card levels already stored in the truck state (after loading).
     public void RefreshCards() => RebuildCards();
 
+    static bool IsPickupCard(UpgradeType type) => type == UpgradeType.BioRadius || type == UpgradeType.XpRadius;
+
+    // Pickup radius factor from the BioRadius / XpRadius cards (+cardBonus per level).
+    public float PickupRadiusMultiplier(bool xp) =>
+        1f + definition.cardBonus * GetLevel(xp ? UpgradeType.XpRadius : UpgradeType.BioRadius);
+
     public static StatType CardStat(UpgradeType type)
     {
         switch (type)
@@ -150,6 +156,7 @@ public class TruckStats : MonoBehaviour
         for (int i = 0; i < levels.Length; i++)
         {
             if (levels[i] <= 0) continue;
+            if (IsPickupCard((UpgradeType)i)) continue; // not a stat: read via PickupRadiusMultiplier
             if ((UpgradeType)i == UpgradeType.Accuracy)
                 mods.Add(new StatModifier(StatType.Spread, ModifierKind.Multiply, Mathf.Pow(definition.accuracyCardFactor, levels[i])));
             else

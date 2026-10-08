@@ -1,13 +1,35 @@
 using UnityEngine;
 
 // Biomass carried in the truck bed (TruckState.cargo). Capacity is the Capacity stat; lost
-// with the truck.
+// with the truck. The load weighs the truck down (CarController payload "cargo", in the
+// middle of the bed): a full bed squats the rear and makes the drive home sluggish.
 public class TruckCargo : MonoBehaviour
 {
     public TruckStats stats;
+    [Tooltip("Weight of one unit of biomass, kg.")]
+    public float kgPerUnit = 10f;
 
     TruckEntity entity;
     TruckState State => (entity != null ? entity : entity = GetComponent<TruckEntity>()).State;
+
+    int appliedAmount = -1;
+    string appliedChassis;
+
+    public float Mass => Amount * kgPerUnit;
+
+    // Polled: the amount also changes when a save is loaded or the state is replaced.
+    void LateUpdate()
+    {
+        var e = entity != null ? entity : entity = GetComponent<TruckEntity>();
+        if (e == null || e.Car == null) return;
+        string chassis = e.Chassis != null ? e.Chassis.Current : null;
+        if (Amount == appliedAmount && chassis == appliedChassis) return;
+        appliedAmount = Amount;
+        appliedChassis = chassis;
+        var spec = TruckSpecs.Get(chassis);
+        var bedCenter = new Vector3(0f, spec.platformHeight + 0.3f, (spec.cabRear + spec.zRear) * 0.5f);
+        e.Car.SetPayload("cargo", Mass, bedCenter);
+    }
 
     public int Amount => State.cargo;
     public int Capacity => Mathf.RoundToInt(stats.Capacity);

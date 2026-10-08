@@ -74,6 +74,22 @@ public class TruckLoadout : MonoBehaviour
         Changed?.Invoke();
     }
 
+    // After a chassis change: platform bought-state starts over, the first platform is active and
+    // the weapons of the old mounts that still exist (by index) go back on.
+    public void RefitMounts()
+    {
+        OwnedMountSets = 1;
+        var keep = weaponParts;
+        weaponParts = new TruckPart[0];
+        weapons.SetMountSet(0);
+        weaponParts = new TruckPart[weapons.MountCount];
+        for (int m = 0; m < weaponParts.Length; m++)
+            if (m < keep.Length && keep[m] != null) InstallWeapon(m, keep[m]);
+        if (weaponParts.Length > 0 && weaponParts[0] == null) installed[(int)PartSlot.Weapon] = null;
+        SyncState();
+        Changed?.Invoke();
+    }
+
     public void ResetToDefaults()
     {
         OwnedMountSets = 1;

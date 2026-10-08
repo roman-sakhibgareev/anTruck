@@ -37,6 +37,11 @@ public class GameUI : MonoBehaviour
     readonly List<Text> queenTexts = new List<Text>();
     RectTransform hudRect;
     public float queenBarDistance = 90f;
+    // Health bars over the anthills near the truck.
+    readonly List<RectTransform> hillBars = new List<RectTransform>();
+    readonly List<RectTransform> hillFills = new List<RectTransform>();
+    readonly List<Text> hillTexts = new List<Text>();
+    public float hillBarDistance = 120f;
     float alertTimer;
     readonly List<Text> choiceTexts = new List<Text>();
     readonly List<GameObject> choiceButtons = new List<GameObject>();
@@ -90,7 +95,8 @@ public class GameUI : MonoBehaviour
 
         var defense = baseController.defense;
         bool inBaseArea = baseController.IsInside(Truck.transform.position);
-        if (baseController.Invaded && inBaseArea)
+        if (!string.IsNullOrEmpty(HiddenTruckSystem.Hint)) hintText.text = HiddenTruckSystem.Hint;
+        else if (baseController.Invaded && inBaseArea)
             hintText.text = "<color=#ff6050><b>Муравьи на базе!</b> Разгрузка и ремонт недоступны</color>";
         else if (Truck.InGarage) hintText.text = "<b>E</b> — открыть гараж";
         else if (Truck.AtBase) hintText.text = health.Current < health.Max ? "На базе — ремонт" : "На базе";
@@ -98,6 +104,7 @@ public class GameUI : MonoBehaviour
 
         UpdateBase(defense);
         UpdateQueenBars();
+        UpdateHillBars();
 
         toastTimer -= Time.unscaledDeltaTime;
         toastText.color = new Color(1f, 1f, 1f, Mathf.Clamp01(toastTimer));
@@ -186,6 +193,46 @@ public class GameUI : MonoBehaviour
         }
         for (int i = used; i < queenBars.Count; i++)
             if (queenBars[i].gameObject.activeSelf) queenBars[i].gameObject.SetActive(false);
+    }
+
+    void UpdateHillBars()
+    {
+        int used = 0;
+        var cam = Camera.main;
+        var system = AnthillSystem.Instance;
+        if (cam != null && system != null && Truck != null)
+        {
+            Vector3 truck = Truck.transform.position;
+            foreach (var h in system.Anthills)
+            {
+                if (h.IsRuins || h.removed || h.view == null) continue;
+                if (Vector3.Distance(h.position, truck) > hillBarDistance + h.radius) continue;
+                Vector3 screen = cam.WorldToScreenPoint(h.position + Vector3.up * (h.view.Height + 3f));
+                if (screen.z <= 0f) continue;
+                if (used == hillBars.Count) AddHillBar();
+                var bar = hillBars[used];
+                RectTransformUtility.ScreenPointToLocalPointInRectangle(hudRect, screen, null, out Vector2 local);
+                bar.anchoredPosition = local;
+                hillFills[used].anchorMax = new Vector2(Mathf.Clamp01(h.health / Mathf.Max(1f, h.maxHealth)), 1f);
+                hillTexts[used].text = $"Муравейник ур.{h.level}  {Mathf.CeilToInt(h.health)} / {Mathf.CeilToInt(h.maxHealth)}";
+                if (!bar.gameObject.activeSelf) bar.gameObject.SetActive(true);
+                used++;
+            }
+        }
+        for (int i = used; i < hillBars.Count; i++)
+            if (hillBars[i].gameObject.activeSelf) hillBars[i].gameObject.SetActive(false);
+    }
+
+    void AddHillBar()
+    {
+        var fill = UIFactory.Bar("HillBar", hud.transform, new Color(0.85f, 0.5f, 0.2f), out var label, out _);
+        var bar = (RectTransform)fill.parent.parent;
+        bar.anchorMin = bar.anchorMax = new Vector2(0.5f, 0.5f);
+        bar.sizeDelta = new Vector2(240f, 22f);
+        label.fontSize = 15;
+        hillBars.Add(bar);
+        hillFills.Add(fill);
+        hillTexts.Add(label);
     }
 
     void AddQueenBar()

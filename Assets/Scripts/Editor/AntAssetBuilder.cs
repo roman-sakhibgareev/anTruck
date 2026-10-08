@@ -31,7 +31,13 @@ public static class AntAssetBuilder
         for (int i = 0; i < RoleModels.Length; i++)
         {
             var overrides = BuildOverride(controller, RoleModels[i], RoleNames[i]);
-            BuildAntPrefab(RoleModels[i], RoleNames[i], overrides);
+            BuildAntPrefab(RoleModels[i], RoleNames[i], overrides, RoleModels[i]);
+            // The same ant with the full skeleton (AntManager swaps to it when a limb is lost).
+            string rigModel = RoleModels[i] + "_Rig";
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(ModelFolder + rigModel + ".fbx") == null)
+                AssetDatabase.CopyAsset(ModelFolder + RoleModels[i] + ".fbx", ModelFolder + rigModel + ".fbx");
+            AssetDatabase.ImportAsset(ModelFolder + rigModel + ".fbx", ImportAssetOptions.ForceUpdate);
+            BuildAntPrefab(rigModel, RoleNames[i] + "_Rig", overrides, RoleModels[i]);
         }
         for (int i = 0; i < AnthillModels.Length; i++) BuildAnthillPrefab(AnthillModels[i], i + 1);
         AssetDatabase.SaveAssets();
@@ -157,6 +163,7 @@ public static class AntAssetBuilder
             role.displayName = sp.name;
             role.prefab = AntPrefab(i);
             role.limbsPrefab = LimbsModel(i);
+            role.rigPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{Folder}/Ant_{RoleNames[i]}_Rig.prefab");
             role.modelSize = sp.size;
             role.bodyCenterHeight = sp.center;
             role.hitRadius = sp.hitRadius;
@@ -291,7 +298,7 @@ public static class AntAssetBuilder
         return ovr;
     }
 
-    static void BuildAntPrefab(string model, string role, RuntimeAnimatorController controller)
+    static void BuildAntPrefab(string model, string role, RuntimeAnimatorController controller, string limbsOf)
     {
         var fbx = AssetDatabase.LoadAssetAtPath<GameObject>(ModelFolder + model + ".fbx");
         var go = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
@@ -303,7 +310,7 @@ public static class AntAssetBuilder
         animator.cullingMode = AnimatorCullingMode.CullCompletely;
         var rig = go.GetComponent<AntLimbRig>();
         if (rig == null) rig = go.AddComponent<AntLimbRig>();
-        rig.limbsPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{ModelFolder}{model}_Limbs.fbx");
+        rig.limbsPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{ModelFolder}{limbsOf}_Limbs.fbx");
         foreach (var r in go.GetComponentsInChildren<SkinnedMeshRenderer>())
         {
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
