@@ -50,6 +50,7 @@ public class AnthillSettings : ScriptableObject
 
     [HideInInspector] public bool suppliesMigrated;
     [HideInInspector] public bool mapV2Migrated;
+    [HideInInspector] public bool mapV3Migrated;
     [HideInInspector] public bool levelsV2;
 
     [Header("World")]
@@ -313,12 +314,18 @@ public class AnthillSettings : ScriptableObject
     public float hunterBaseKeepOut = 500f;
 
     [Header("Colonies (towns and the front line)")]
-    [Tooltip("Towns at the start of a game, as far from the base as the map allows (initialAnthills is no longer used).")]
-    public int initialColonies = 6;
+    [Tooltip("Towns at the start of a game, nearColonies of them close to the centre, the rest spread over the whole map in random directions (initialAnthills is no longer used).")]
+    public int initialColonies = 11;
+    [Tooltip("How many of the starting towns are near: at colonyNearDistance from the base.")]
+    public int nearColonies = 3;
+    [Tooltip("Distance from the base (min, max) of the near starting towns, m.")]
+    public Vector2 colonyNearDistance = new Vector2(520f, 1100f);
+    [Tooltip("Anthills a near starting town begins with (fewer: it is the first one the player meets).")]
+    public Vector2Int nearColonyHills = new Vector2Int(1, 2);
     [Tooltip("Anthills each starting town begins with.")]
     public Vector2Int initialHillsPerColony = new Vector2Int(2, 3);
-    [Tooltip("Starting towns are at least this far from the base (the map is ±1600 m).")]
-    public float colonyStartDistance = 1250f;
+    [Tooltip("The other (far) starting towns are at least this far from the base (the map is ±3200 m).")]
+    public float colonyStartDistance = 1100f;
     [Tooltip("Anthills one town grows to before its young queens go one step closer to the base.")]
     public int townMaxHills = 6;
     [Tooltip("Hills of a town stand within this distance of its centre.")]

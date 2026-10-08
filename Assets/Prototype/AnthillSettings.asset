@@ -14,6 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::AnthillSettings
   suppliesMigrated: 1
   mapV2Migrated: 1
+  mapV3Migrated: 1
   levelsV2: 1
   useFixedSeed: 0
   seed: 12345
@@ -239,13 +240,17 @@ MonoBehaviour:
   spitRadius: 3
   spitPuddle: 3.5
   spitPuddleSeconds: 4
+  spitPuddleDamage: 0.5
   hunterMax: 02000000030000000400000006000000i
   hunterRespawn: {x: 90, y: 180}
   hunterMinPlayerDistance: 450
   hunterBaseKeepOut: 500
-  initialColonies: 6
+  initialColonies: 11
+  nearColonies: 3
+  colonyNearDistance: {x: 520, y: 1100}
+  nearColonyHills: {x: 1, y: 2}
   initialHillsPerColony: {x: 2, y: 3}
-  colonyStartDistance: 1250
+  colonyStartDistance: 1100
   townMaxHills: 6
   townRadius: 140
   townGap: 12

@@ -12,9 +12,9 @@ public static class HiddenTruckBuilder
     const string TruckFolder = "Assets/Models/Trucks/";
     const string TowFolder = "Assets/Models/Props/Tow/";
     const float NearestDistance = 450f;
-    const float FarthestDistance = 1330f;
-    const float MapLimit = 1480f;
-    const float MinSiteSpacing = 220f;
+    const float FarthestDistance = 2700f;   // the map is ±3200 m now (it was ±1600 m: 1330)
+    const float MapLimit = 3080f;
+    const float MinSiteSpacing = 320f;
     const int Seed = 51423;
 
     public static Transform Build(Terrain terrain, CountrysideBuilder.Layout layout)

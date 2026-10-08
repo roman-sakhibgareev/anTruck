@@ -13,6 +13,7 @@ public static partial class CountrysideBuilder
 {
     const string Dir = "Assets/Prototype/Scenery";
     public const int Grid = 2048;
+    const float TrackHalfWidth = 2.4f;   // ~5 m wide: about 1.5 cells on the 6400 m map
 
     // The layout of the last Generate call (hidden truck sites are placed against it).
     public static Layout LastLayout;
@@ -31,6 +32,7 @@ public static partial class CountrysideBuilder
         public List<Vector2> points = new List<Vector2>();
         public float halfWidth;
         public bool main;
+        public bool track;          // off-road dirt track: narrow, not flattened, painted as dirt
     }
 
     public class Field
@@ -49,16 +51,19 @@ public static partial class CountrysideBuilder
         public float[,] road = new float[Grid, Grid];       // [z, x] road coverage 0..1
         public float[,] flat = new float[Grid, Grid];       // how much the hills are flattened here
         public byte[,] field = new byte[Grid, Grid];        // field kind
+        public float[,] trail = new float[Grid, Grid];      // [z, x] off-road track coverage 0..1
+        public readonly List<Vector2> trackEnds = new List<Vector2>();   // where wild trails stop
         public float cell => mapSize / Grid;
 
         public int Px(float world) => Mathf.Clamp(Mathf.RoundToInt((world + mapSize * 0.5f) / mapSize * (Grid - 1)), 0, Grid - 1);
         public float World(int pixel) => pixel / (float)(Grid - 1) * mapSize - mapSize * 0.5f;
         public float RoadAt(float x, float z) => road[Px(z), Px(x)];
         public float FlatAt(float x, float z) => flat[Px(z), Px(x)];
+        public float TrailAt(float x, float z) => trail[Px(z), Px(x)];
         public bool Occupied(float x, float z)
         {
             int px = Px(x), pz = Px(z);
-            return field[pz, px] != 0 || flat[pz, px] > 0.02f || road[pz, px] > 0.02f;
+            return field[pz, px] != 0 || flat[pz, px] > 0.02f || road[pz, px] > 0.02f || trail[pz, px] > 0.02f;
         }
     }
 
@@ -70,61 +75,80 @@ public static partial class CountrysideBuilder
         float R() => (float)rng.NextDouble();
         var L = new Layout { mapSize = mapSize };
         float half = mapSize * 0.5f;
+        float k = mapSize / 3200f;                 // 1 = the original 3200 m map
 
         // Villages on a jittered grid, none near the base (the base sits at the origin).
-        const int cells = 6;
+        // Fewer per square km than before and a noise field that leaves whole regions empty:
+        // the empty land is where the dead ends and the off-road tracks go.
+        int cells = Mathf.Max(6, Mathf.RoundToInt(5.1f * k));
         float cell = (mapSize - 500f) / cells;
+        float noiseOffset = (seed % 977) * 0.37f;
         for (int cz = 0; cz < cells; cz++)
         for (int cx = 0; cx < cells; cx++)
         {
-            var c = new Vector2(-half + 250f + (cx + 0.5f) * cell + (R() - 0.5f) * cell * 0.55f,
-                                -half + 250f + (cz + 0.5f) * cell + (R() - 0.5f) * cell * 0.55f);
-            if (c.magnitude < 340f || R() < 0.1f) continue;
+            var c = new Vector2(-half + 250f + (cx + 0.5f) * cell + (R() - 0.5f) * cell * 0.6f,
+                                -half + 250f + (cz + 0.5f) * cell + (R() - 0.5f) * cell * 0.6f);
+            float wild = Mathf.PerlinNoise(c.x * 0.0009f + noiseOffset, c.y * 0.0009f + noiseOffset * 1.3f);
+            if (c.magnitude < 360f || R() < 0.1f || wild < 0.3f) continue;
             int houses = 8 + rng.Next(0, 17);
             L.villages.Add(new Village { center = c, houses = houses, church = houses >= 17 && R() < 0.8f, length = 50f + houses * 6f });
         }
 
         // Road network: the base gate (node 0) and every village, joined by a minimum spanning
-        // tree, plus extra links to near neighbours.
+        // tree grown from the base. Roads that carry five or more villages behind them are
+        // trunk roads (wider, poles and alleys); the branches get narrower, and a lone far-off
+        // leaf may get only a dirt track. Loops are rare (one in five villages), so most of the
+        // network is a tree with dead ends rather than a mesh.
         var nodes = new List<Vector2> { new Vector2(0f, 60f) };
         foreach (var v in L.villages) nodes.Add(v.center);
         int n = nodes.Count;
         var parent = new int[n];
         var inTree = new bool[n];
         var best = new float[n];
+        var order = new List<int>();
         for (int i = 0; i < n; i++) { best[i] = float.MaxValue; parent[i] = -1; }
         best[0] = 0f;
-        var edges = new List<(int a, int b, bool main)>();
-        var linked = new HashSet<long>();
         for (int step = 0; step < n; step++)
         {
             int u = -1;
             for (int i = 0; i < n; i++) if (!inTree[i] && (u < 0 || best[i] < best[u])) u = i;
             inTree[u] = true;
-            if (parent[u] >= 0)
-            {
-                edges.Add((parent[u], u, true));
-                linked.Add(Pair(parent[u], u));
-            }
+            order.Add(u);
             for (int i = 0; i < n; i++)
             {
                 float d = Vector2.Distance(nodes[u], nodes[i]);
                 if (!inTree[i] && d < best[i]) { best[i] = d; parent[i] = u; }
             }
         }
+        var sub = new int[n];
+        for (int i = 0; i < n; i++) sub[i] = 1;
+        for (int s = order.Count - 1; s > 0; s--) sub[parent[order[s]]] += sub[order[s]];
+
+        var edges = new List<(int a, int b, int kind)>();    // kind 2 trunk, 1 road, 0 dirt track
+        var linked = new HashSet<long>();
+        var remote = new bool[n];
+        for (int s = 1; s < order.Count; s++)
+        {
+            int u = order[s];
+            int kind = sub[u] >= 5 ? 2 : 1;
+            if (sub[u] == 1 && best[u] > 480f && R() < 0.4f) { kind = 0; remote[u] = true; }
+            edges.Add((parent[u], u, kind));
+            linked.Add(Pair(parent[u], u));
+        }
         for (int i = 1; i < n; i++)
         {
-            // Two nearest neighbours that are not linked yet.
-            var order = new List<int>();
-            for (int j = 1; j < n; j++) if (j != i) order.Add(j);
-            order.Sort((a, b) => Vector2.Distance(nodes[i], nodes[a]).CompareTo(Vector2.Distance(nodes[i], nodes[b])));
-            for (int k = 0; k < 2 && k < order.Count; k++)
+            if (remote[i] || R() > 0.2f) continue;
+            int bj = -1;
+            float bd = 640f;
+            for (int j = 1; j < n; j++)
             {
-                int j = order[k];
-                if (Vector2.Distance(nodes[i], nodes[j]) > 720f || linked.Contains(Pair(i, j)) || R() < 0.35f) continue;
-                linked.Add(Pair(i, j));
-                edges.Add((i, j, false));
+                if (j == i || remote[j] || linked.Contains(Pair(i, j))) continue;
+                float d = Vector2.Distance(nodes[i], nodes[j]);
+                if (d < bd) { bd = d; bj = j; }
             }
+            if (bj < 0) continue;
+            linked.Add(Pair(i, bj));
+            edges.Add((i, bj, 1));
         }
 
         // The street of a village runs towards its tree parent (so the road continues it).
@@ -140,22 +164,13 @@ public static partial class CountrysideBuilder
         }
         foreach (var e in edges)
         {
-            var road = new Road { halfWidth = e.main ? 3.6f : 2.6f, main = e.main };
-            Vector2 a = nodes[e.a], b = nodes[e.b];
-            float len = Vector2.Distance(a, b);
-            int segs = Mathf.Max(2, Mathf.CeilToInt(len / 24f));
-            Vector2 side = new Vector2(-(b - a).y, (b - a).x).normalized;
-            float amp = Mathf.Min(35f, len * 0.07f), phase = R() * 6.28f, waves = 1f + R() * 1.5f;
-            for (int s = 0; s <= segs; s++)
-            {
-                float t = s / (float)segs;
-                float bend = Mathf.Sin(t * Mathf.PI * waves + phase) * amp * Mathf.Sin(t * Mathf.PI);
-                road.points.Add(Vector2.Lerp(a, b, t) + side * bend);
-            }
+            bool track = e.kind == 0;
+            var road = new Road { halfWidth = track ? TrackHalfWidth : e.kind == 2 ? 3.6f : 2.6f, main = e.kind == 2, track = track };
+            road.points = WavyPath(nodes[e.a], nodes[e.b], rng, track ? 0.12f : 0.07f, track ? 60f : 35f, track ? 2.5f : 1.5f);
             L.roads.Add(road);
         }
 
-        foreach (var road in L.roads) StampRoad(L, road);
+        foreach (var road in L.roads) { if (road.track) StampTrack(L, road); else StampRoad(L, road); }
 
         // Fields around the villages.
         foreach (var v in L.villages)
@@ -179,8 +194,135 @@ public static partial class CountrysideBuilder
             }
         }
         foreach (var v in L.villages) StampFlat(L, v.center - v.dir * v.length * 0.5f, v.center + v.dir * v.length * 0.5f, 62f, 24f);
+
+        AddTracks(L, rng, nodes, remote, k);
         LastLayout = L;
         return L;
+    }
+
+    // Dirt tracks that are not part of the road network (see Docs/Design/BIG_MAP_AND_STARTING_TOWNS.md):
+    // a field track out of most villages, cut-throughs between near villages that have no road,
+    // and trails that leave a road or a village into the wild and simply stop (a hunter's camp,
+    // a logging site, an abandoned car: LayoutTrackEnds).
+    static void AddTracks(Layout L, System.Random rng, List<Vector2> nodes, bool[] remote, float k)
+    {
+        float R() => (float)rng.NextDouble();
+        float half = L.mapSize * 0.5f;
+        int trackStart = L.roads.Count;
+
+        Vector2 NearestStreetEnd(Village v, Vector2 to)
+        {
+            Vector2 a = v.center - v.dir * v.length * 0.5f, b = v.center + v.dir * v.length * 0.5f;
+            return (to - a).sqrMagnitude < (to - b).sqrMagnitude ? a : b;
+        }
+
+        // Field tracks.
+        foreach (var v in L.villages)
+        {
+            if (R() > 0.55f) continue;
+            Field nearest = null;
+            float bestD = 420f;
+            foreach (var f in L.fields)
+            {
+                float d = Vector2.Distance(f.center, v.center);
+                if (d < bestD) { bestD = d; nearest = f; }
+            }
+            if (nearest == null) continue;
+            var track = new Road { halfWidth = TrackHalfWidth, track = true };
+            track.points = WavyPath(NearestStreetEnd(v, nearest.center), nearest.center, rng, 0.1f, 40f, 2f);
+            L.roads.Add(track);
+        }
+
+        // Cut-throughs between villages that have no road between them.
+        for (int i = 0; i < L.villages.Count; i++)
+        for (int j = i + 1; j < L.villages.Count; j++)
+        {
+            var a = L.villages[i];
+            var b = L.villages[j];
+            float d = Vector2.Distance(a.center, b.center);
+            if (d > 560f || R() > 0.22f || remote[i + 1] || remote[j + 1] || RoadBetween(L, a.center, b.center)) continue;
+            var track = new Road { halfWidth = TrackHalfWidth, track = true };
+            track.points = WavyPath(NearestStreetEnd(a, b.center), NearestStreetEnd(b, a.center), rng, 0.1f, 50f, 2f);
+            L.roads.Add(track);
+        }
+
+        // Wild trails: a random walk away from a road or a street end, that stops after a while.
+        var seeds = new List<(Vector2 p, Vector2 outward)>();
+        foreach (var r in L.roads)
+        {
+            if (r.track || r.points.Count < 2) continue;
+            for (int i = 0; i + 1 < r.points.Count; i += 3)
+            {
+                Vector2 dir = (r.points[i + 1] - r.points[i]).normalized;
+                seeds.Add((r.points[i], new Vector2(-dir.y, dir.x)));
+            }
+        }
+        int trails = Mathf.RoundToInt(16f * k);
+        for (int attempt = 0; attempt < trails * 6 && trails > 0 && seeds.Count > 0; attempt++)
+        {
+            var s = seeds[rng.Next(seeds.Count)];
+            if (s.p.magnitude < 250f) continue;
+            Vector2 heading = (s.outward * (R() < 0.5f ? 1f : -1f) + new Vector2(R() - 0.5f, R() - 0.5f) * 0.5f).normalized;
+            var track = new Road { halfWidth = TrackHalfWidth, track = true };
+            Vector2 p = s.p;
+            float want = 180f + R() * 520f, walked = 0f;
+            bool clear = false;     // has left the flat ground of the road / village it started at
+            track.points.Add(p);
+            while (walked < want)
+            {
+                heading = (Quaternion.Euler(0f, 0f, (R() - 0.5f) * 36f) * heading).normalized;
+                Vector2 next = p + heading * 22f;
+                if (Mathf.Abs(next.x) > half - 90f || Mathf.Abs(next.y) > half - 90f) break;
+                bool busy = L.flat[L.Px(next.y), L.Px(next.x)] > 0.15f || L.field[L.Px(next.y), L.Px(next.x)] != 0;
+                if (!busy) clear = true;
+                else if (clear) break;
+                p = next;
+                walked += 22f;
+                track.points.Add(p);
+            }
+            if (walked < 120f) continue;
+            L.roads.Add(track);
+            L.trackEnds.Add(p);
+            trails--;
+        }
+
+        for (int i = trackStart; i < L.roads.Count; i++) StampTrack(L, L.roads[i]);
+        Debug.Log($"Countryside tracks: {L.roads.Count - trackStart} off-road tracks, {L.trackEnds.Count} dead-end trails.");
+    }
+
+    // A road already joins the two points (a road point within 60 m of both ends).
+    static bool RoadBetween(Layout L, Vector2 a, Vector2 b)
+    {
+        foreach (var r in L.roads)
+        {
+            if (r.track || r.points.Count < 3) continue;
+            bool nearA = false, nearB = false;
+            foreach (var p in r.points)
+            {
+                if ((p - a).sqrMagnitude < 90f * 90f) nearA = true;
+                if ((p - b).sqrMagnitude < 90f * 90f) nearB = true;
+            }
+            if (nearA && nearB) return true;
+        }
+        return false;
+    }
+
+    // A curving polyline from a to b (a sine bend, 'waves' half-periods, amplitude capped).
+    static List<Vector2> WavyPath(Vector2 a, Vector2 b, System.Random rng, float ampFactor, float ampMax, float wavesMax)
+    {
+        var pts = new List<Vector2>();
+        float len = Vector2.Distance(a, b);
+        int segs = Mathf.Max(2, Mathf.CeilToInt(len / 24f));
+        Vector2 side = new Vector2(-(b - a).y, (b - a).x).normalized;
+        float amp = Mathf.Min(ampMax, len * ampFactor);
+        float phase = (float)rng.NextDouble() * 6.28f, waves = 1f + (float)rng.NextDouble() * (wavesMax - 1f);
+        for (int s = 0; s <= segs; s++)
+        {
+            float t = s / (float)segs;
+            float bend = Mathf.Sin(t * Mathf.PI * waves + phase) * amp * Mathf.Sin(t * Mathf.PI);
+            pts.Add(Vector2.Lerp(a, b, t) + side * bend);
+        }
+        return pts;
     }
 
     static long Pair(int a, int b) => a < b ? ((long)a << 32) | (uint)b : ((long)b << 32) | (uint)a;
@@ -203,9 +345,37 @@ public static partial class CountrysideBuilder
                 for (int x = Mathf.Max(0, cx - rad); x <= Mathf.Min(Grid - 1, cx + rad); x++)
                 {
                     float d = Vector2.Distance(new Vector2(L.World(x), L.World(z)), p);
-                    float cov = Mathf.Clamp01((r.halfWidth + 0.6f - d) / 1.4f);
+                    float cov = Mathf.Clamp01((r.halfWidth + 0.6f - d) / Mathf.Max(1.4f, cell));
                     if (cov > L.road[z, x]) L.road[z, x] = cov;
                     float fl = Mathf.Clamp01((r.halfWidth + 16f - d) / 14f);
+                    if (fl > L.flat[z, x]) L.flat[z, x] = fl;
+                }
+            }
+        }
+    }
+
+    // An off-road track: dirt coverage in 'trail', only a light smoothing of the ground around it.
+    static void StampTrack(Layout L, Road r)
+    {
+        float cell = L.cell;
+        for (int i = 0; i + 1 < r.points.Count; i++)
+        {
+            Vector2 a = r.points[i], b = r.points[i + 1];
+            float len = Vector2.Distance(a, b);
+            int steps = Mathf.Max(1, Mathf.CeilToInt(len / (cell * 0.6f)));
+            for (int s = 0; s <= steps; s++)
+            {
+                Vector2 p = Vector2.Lerp(a, b, s / (float)steps);
+                float reach = r.halfWidth + 5f;
+                int rad = Mathf.CeilToInt(reach / cell) + 1;
+                int cx = L.Px(p.x), cz = L.Px(p.y);
+                for (int z = Mathf.Max(0, cz - rad); z <= Mathf.Min(Grid - 1, cz + rad); z++)
+                for (int x = Mathf.Max(0, cx - rad); x <= Mathf.Min(Grid - 1, cx + rad); x++)
+                {
+                    float d = Vector2.Distance(new Vector2(L.World(x), L.World(z)), p);
+                    float cov = Mathf.Clamp01((r.halfWidth + 0.6f - d) / Mathf.Max(1.4f, cell));
+                    if (cov > L.trail[z, x]) L.trail[z, x] = cov;
+                    float fl = Mathf.Clamp01((reach - d) / 5f) * 0.5f;
                     if (fl > L.flat[z, x]) L.flat[z, x] = fl;
                 }
             }
@@ -240,7 +410,7 @@ public static partial class CountrysideBuilder
             float x = f.center.x + o.x, z = f.center.y + o.z;
             if (Mathf.Abs(x) > L.mapSize * 0.5f - 40f || Mathf.Abs(z) > L.mapSize * 0.5f - 40f) return false;
             int px = L.Px(x), pz = L.Px(z);
-            if (L.road[pz, px] > 0.01f || L.field[pz, px] != 0 || L.flat[pz, px] > 0.5f) return false;
+            if (L.road[pz, px] > 0.01f || L.trail[pz, px] > 0.01f || L.field[pz, px] != 0 || L.flat[pz, px] > 0.5f) return false;
         }
         return true;
     }
@@ -286,11 +456,14 @@ public static partial class CountrysideBuilder
             else if (L.field[z, x] == 3) grass = 0f;
             float road = L.road[z, x];
             float keep = 1f - road;
-            a[z, x, 0] = grass * keep;
-            a[z, x, 1] = dirt * keep;
+            // Off-road tracks are bare dirt (also through a field).
+            float trail = L.trail[z, x] * keep;
+            float rest = keep - trail;
+            a[z, x, 0] = grass * rest;
+            a[z, x, 1] = dirt * rest + trail;
             a[z, x, 2] = road;
-            a[z, x, 3] = wheat * keep;
-            a[z, x, 4] = sun * keep;
+            a[z, x, 3] = wheat * rest;
+            a[z, x, 4] = sun * rest;
         }
         double sr = 0, sd = 0, sw = 0;
         for (int z = 0; z < Grid; z += 4) for (int x = 0; x < Grid; x += 4) { sr += a[z, x, 2]; sd += a[z, x, 1]; sw += a[z, x, 3] + a[z, x, 4]; }
@@ -301,7 +474,7 @@ public static partial class CountrysideBuilder
     // Grass tufts (terrain details), denser away from roads and fields.
     public static void PaintGrass(TerrainData data, Layout L, Texture2D grassTexture)
     {
-        const int res = 1024;
+        const int res = 2048;
         data.SetDetailResolution(res, 16);
         data.detailPrototypes = new[]
         {
@@ -322,7 +495,7 @@ public static partial class CountrysideBuilder
         for (int x = 0; x < res; x++)
         {
             int gx = x * (Grid - 1) / (res - 1), gz = z * (Grid - 1) / (res - 1);
-            if (L.road[gz, gx] > 0.05f || L.field[gz, gx] != 0) continue;
+            if (L.road[gz, gx] > 0.05f || L.trail[gz, gx] > 0.05f || L.field[gz, gx] != 0) continue;
             float wx = L.World(gx), wz = L.World(gz);
             if (Mathf.Abs(wx) < 56f && Mathf.Abs(wz) < 56f) continue;   // the base
             float patch = Mathf.PerlinNoise(wx * 0.02f + 3f, wz * 0.02f + 9f);
@@ -410,6 +583,11 @@ public static partial class CountrysideBuilder
     static Terrain terrain;
     static System.Random rng;
     static Layout layout;
+
+    // Map-wide scatter counts follow the map's side length (not its area): the chunk meshes stay
+    // resident, and four times the props would be ~2.4 GB of meshes (see BIG_MAP_AND_STARTING_TOWNS.md).
+    static float mapScale = 1f;
+    static int N(int count) => Mathf.RoundToInt(count * mapScale);
 
     static float R() => (float)rng.NextDouble();
     static float R(float a, float b) => a + (float)rng.NextDouble() * (b - a);
@@ -558,7 +736,7 @@ public static partial class CountrysideBuilder
     {
         if (Mathf.Abs(x) > mapHalf - 30f || Mathf.Abs(z) > mapHalf - 30f) return true;
         if (new Vector2(x, z).magnitude < 150f) return true;
-        return layout.RoadAt(x, z) > 0.04f;
+        return layout.RoadAt(x, z) > 0.04f || layout.TrailAt(x, z) > 0.04f;
     }
 
     static void House(float x, float z, float yaw, bool big)
@@ -842,6 +1020,7 @@ public static partial class CountrysideBuilder
         layout = lay;
         rng = new System.Random(seed);
         mapHalf = lay.mapSize * 0.5f;
+        mapScale = lay.mapSize / 3200f;
         chunks = new Dictionary<long, Chunk>();
         propCache.Clear();
         propsMissing = 0;
@@ -914,7 +1093,7 @@ public static partial class CountrysideBuilder
 
         // Forests and copses away from everything else.
         int forests = 0;
-        for (int attempt = 0; attempt < 400 && forests < 42; attempt++)
+        for (int attempt = 0; attempt < N(400) && forests < N(42); attempt++)
         {
             float cx = R(-mapHalf + 80f, mapHalf - 80f), cz = R(-mapHalf + 80f, mapHalf - 80f);
             float radius = R(32f, 105f);
@@ -942,13 +1121,13 @@ public static partial class CountrysideBuilder
         }
 
         // Lone trees and bushes everywhere.
-        for (int i = 0; i < 700; i++)
+        for (int i = 0; i < N(700); i++)
         {
             float x = R(-mapHalf + 40f, mapHalf - 40f), z = R(-mapHalf + 40f, mapHalf - 40f);
             if (lay.Occupied(x, z)) continue;
             Tree(x, z, R() < 0.55f ? TreeKind.Oak : R() < 0.6f ? TreeKind.Birch : TreeKind.Autumn);
         }
-        for (int i = 0; i < 2600; i++)
+        for (int i = 0; i < N(2600); i++)
         {
             float x = R(-mapHalf + 40f, mapHalf - 40f), z = R(-mapHalf + 40f, mapHalf - 40f);
             if (lay.Occupied(x, z)) continue;

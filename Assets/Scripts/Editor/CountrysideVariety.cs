@@ -67,7 +67,7 @@ public static partial class CountrysideBuilder
 
         // Ponds with reeds and a rowboat or dock now and then. Visual only (no collider).
         int ponds = 0;
-        for (int i = 0; i < 400 && ponds < 22; i++)
+        for (int i = 0; i < N(400) && ponds < N(22); i++)
         {
             float x = Rx(), z = Rx();
             bool large = R() < 0.3f;
@@ -90,7 +90,7 @@ public static partial class CountrysideBuilder
 
         // Streams: 3-6 tiles in a (mostly) straight line, a footbridge across the middle.
         int streams = 0;
-        for (int i = 0; i < 200 && streams < 8; i++)
+        for (int i = 0; i < N(200) && streams < N(8); i++)
         {
             float x = Rx(), z = Rx();
             Vector2 dir = RandomDir();
@@ -112,7 +112,7 @@ public static partial class CountrysideBuilder
         }
 
         // Wild undergrowth: mushrooms, ferns, flowers, leaf litter, mossy boulders, maples.
-        for (int i = 0; i < 520; i++)
+        for (int i = 0; i < N(520); i++)
         {
             float x = Rx(), z = Rx();
             if (!WildSpot(lay, x, z)) continue;
@@ -132,7 +132,7 @@ public static partial class CountrysideBuilder
         }
 
         // Grazing animals out on the pastures (anywhere unoccupied, tied to the same spots as flowers).
-        for (int i = 0; i < 120; i++)
+        for (int i = 0; i < N(120); i++)
         {
             float x = Rx(), z = Rx();
             if (!WildSpot(lay, x, z, 3f)) continue;
@@ -158,7 +158,7 @@ public static partial class CountrysideBuilder
 
         // Military sites: sandbag nests, barriers, wire, tents, camps, the odd tank wreck.
         int military = 0;
-        for (int i = 0; i < 300 && military < 14; i++)
+        for (int i = 0; i < N(300) && military < N(14); i++)
         {
             float x = Rx(), z = Rx();
             if (!WildSpot(lay, x, z, 12f) || !FlatEnough(x, z, 8f, 2f)) continue;
@@ -205,7 +205,7 @@ public static partial class CountrysideBuilder
 
         // Dumps: junk heaps near the roads and at the village edges' wild side.
         int dumps = 0;
-        for (int i = 0; i < 300 && dumps < 16; i++)
+        for (int i = 0; i < N(300) && dumps < N(16); i++)
         {
             float x = Rx(), z = Rx();
             if (!WildSpot(lay, x, z, 6f) || !FlatEnough(x, z, 5f, 2f)) continue;
@@ -224,7 +224,7 @@ public static partial class CountrysideBuilder
 
         // Landmarks out in the open: radio masts, water towers, silos, substations, billboards.
         int landmarks = 0;
-        for (int i = 0; i < 300 && landmarks < 20; i++)
+        for (int i = 0; i < N(300) && landmarks < N(20); i++)
         {
             float x = Rx(), z = Rx();
             if (!WildSpot(lay, x, z, 8f) || !FlatEnough(x, z, 6f, 2.5f)) continue;
@@ -253,6 +253,77 @@ public static partial class CountrysideBuilder
                     if (!Blocked(p.x, p.y)) Place("Billboard_Rusty", p.x, p.y, YawOf(-nrm * sd) + R(-8f, 8f), 1f, true, 0f, 0.6f);
                 }
                 next -= len;
+            }
+        }
+    }
+
+    // Off-road tracks: puddles and weeds along them, and a small site where every wild trail stops.
+    static void PropTracks(Layout lay)
+    {
+        foreach (var road in lay.roads)
+        {
+            if (!road.track) continue;
+            float next = R(30f, 80f);
+            for (int i = 0; i + 1 < road.points.Count; i++)
+            {
+                Vector2 a = road.points[i], b = road.points[i + 1];
+                float len = Vector2.Distance(a, b);
+                Vector2 dir = (b - a) / Mathf.Max(len, 0.01f), nrm = new Vector2(dir.y, -dir.x);
+                for (float t = next; t < len; t = next)
+                {
+                    next += R(60f, 140f);
+                    Vector2 p = a + dir * t + nrm * R(-0.8f, 0.8f);
+                    float r = R();
+                    if (r < 0.5f) Place("Puddles_Set", p.x, p.y, R(0f, 360f), R(0.7f, 1.1f));
+                    else if (r < 0.8f) { p += nrm * (road.halfWidth + 1.5f) * (R() < 0.5f ? 1f : -1f); if (!Blocked(p.x, p.y)) Place(Pick("Weeds_Burdock", "Grass_Tuft", "Fern_Clump"), p.x, p.y, R(0f, 360f), R(0.9f, 1.4f)); }
+                }
+                next -= len;
+            }
+        }
+        foreach (var end in lay.trackEnds)
+        {
+            if (Blocked(end.x, end.y, 3f)) continue;
+            Quaternion q = Quaternion.Euler(0f, R(0f, 360f), 0f);
+            Vector2 At(float a, float b) { var o = q * new Vector3(a, 0f, b); return new Vector2(end.x + o.x, end.y + o.z); }
+            float r = R();
+            if (r < 0.25f)
+            {
+                // Hunters' camp.
+                var t = At(0f, 3f); var c = At(0f, -1f);
+                Place("Tent_Military", t.x, t.y, R(0f, 360f), 1f, true, 0f, 0.85f);
+                Place("Campfire_Logs", c.x, c.y, R(0f, 360f));
+                var s1 = At(2.5f, -1.5f); var s2 = At(-2.5f, -1.5f);
+                Place("Stump", s1.x, s1.y, R(0f, 360f)); Place("Stump", s2.x, s2.y, R(0f, 360f));
+            }
+            else if (r < 0.5f)
+            {
+                // Logging site.
+                var l = At(0f, 0f);
+                Place("Log_Pile_Fallen", l.x, l.y, R(0f, 360f), 1.2f, true, 0f, 0.8f);
+                for (int k = 0; k < 3; k++) { var s = At(R(-6f, 6f), R(-6f, 6f)); Place("Stump", s.x, s.y, R(0f, 360f)); }
+                var tr = At(7f, 2f);
+                Place(Pick("Tractor_Old", "Trailer_Farm", "Cart_Horse_Wooden"), tr.x, tr.y, R(0f, 360f), 1f, true, 0f, 0.9f);
+            }
+            else if (r < 0.7f)
+            {
+                // Hay for the winter, never collected.
+                Haystack(end.x, end.y);
+                var h2 = At(7f, 3f);
+                if (!Blocked(h2.x, h2.y, 2f)) Haystack(h2.x, h2.y);
+                if (R() < 0.5f) VarietyAnimals(At(-8f, -4f).x, At(-8f, -4f).y, 0.7f);
+            }
+            else if (r < 0.88f)
+            {
+                // Abandoned vehicle with its junk.
+                Place(Pick("Car_Wreck_Rusty", "Car_VAZ2101_Rusty", "Van_UAZ452_Wreck", "Car_ZAZ965_Rusty"), end.x, end.y, R(0f, 360f), 1f, true, 0f, 0.95f);
+                var b1 = At(4f, 1f);
+                Place(Pick("Tires_Stack", "Barrels_Rusty", "Crates_Stack"), b1.x, b1.y, R(0f, 360f));
+            }
+            else
+            {
+                // Shrine of the road: a lone cross among birches.
+                Place("Graveyard_Crosses", end.x, end.y, R(0f, 360f));
+                for (int k = 0; k < 3; k++) { var tp = At(R(-9f, 9f), R(-9f, 9f)); if (!Blocked(tp.x, tp.y)) Tree(tp.x, tp.y, TreeKind.Birch); }
             }
         }
     }

@@ -8,7 +8,7 @@ using UnityEngine;
 public static class PrototypeSceneBuilder
 {
     const string Root = "Assets/Prototype";
-    const float MapSize = 3200f;
+    const float MapSize = 6400f;
     const float MapHeight = 30f;
     const float BaseLevel = 13f;      // terrain height (m) that ends up at world y = 0
     const float BaseInner = 80f;      // inner size of the square base
@@ -67,6 +67,19 @@ public static class PrototypeSceneBuilder
             anthillSettings.maxAnthills = 60;
             anthillSettings.initialAnthillSpacing = 300f;
             anthillSettings.baseExclusionRadius = 330f;
+            EditorUtility.SetDirty(anthillSettings);
+        }
+        if (!anthillSettings.mapV3Migrated)
+        {
+            // The map doubled again (6400 m): more starting towns spread over the whole map, some near the centre.
+            anthillSettings.mapV3Migrated = true;
+            anthillSettings.initialColonies = 11;
+            anthillSettings.nearColonies = 3;
+            anthillSettings.colonyNearDistance = new Vector2(520f, 1100f);
+            anthillSettings.colonyStartDistance = 1100f;
+            anthillSettings.initialHillsPerColony = new Vector2Int(2, 3);
+            anthillSettings.nearColonyHills = new Vector2Int(1, 2);
+            anthillSettings.maxAnthills = 90;
             EditorUtility.SetDirty(anthillSettings);
         }
         var truckDefinition = LoadOrCreate<TruckDefinition>("TruckDefinition");

@@ -18,8 +18,8 @@ public class AntColony
     public bool Alive => hills > 0 || sites > 0 || hive != null || hiveBuilding;
 }
 
-// Towns and the front line. A game starts with initialColonies towns as far from the base as the
-// map allows. A young queen settles in her own town until it has townMaxHills hills; after that
+// Towns and the front line. A game starts with initialColonies towns in random directions around
+// the base (nearColonies of them close to the centre, the others anywhere out to the edge of the map). A young queen settles in her own town until it has townMaxHills hills; after that
 // she founds a new town one frontStep closer to the base (or, with no room there, to the side).
 // So the ants advance on the base in lines, and every town in front covers the ones behind it:
 // a town is shielded by every town that is at least shieldMinGap closer to the base and within
@@ -56,41 +56,57 @@ public partial class AnthillSystem
 
     // ---------- Start of a game ----------
 
-    // Best-candidate sampling with a seeded RNG: each town is the far-from-base candidate with the
-    // most room to the towns placed so far; its first hill is the centre, the rest fill the town.
+    // Random bearings, stratified: the compass is cut into one sector per town (a random turn per
+    // game, the order of the sectors shuffled), so the towns end up all around the base instead of
+    // piling up in the far corners. nearColonies of them get a distance from colonyNearDistance
+    // (close to the centre), the rest anywhere between colonyStartDistance and the edge of the map.
+    // A sector that has no room (water, roads, other towns) is retried at a fresh bearing.
     void GenerateColonies(int seed)
     {
         var rng = new System.Random(seed);
-        for (int i = 0; i < settings.initialColonies; i++)
+        int total = settings.initialColonies;
+        int near = Mathf.Clamp(settings.nearColonies, 0, total);
+        var sectors = new List<float>();
+        float turn = (float)rng.NextDouble() * 360f;
+        for (int i = 0; i < total; i++) sectors.Add(turn + (i + (float)rng.NextDouble() * 0.8f) / total * 360f);
+        for (int i = sectors.Count - 1; i > 0; i--)
         {
+            int j = rng.Next(i + 1);
+            (sectors[i], sectors[j]) = (sectors[j], sectors[i]);
+        }
+        for (int i = 0; i < total; i++)
+        {
+            bool isNear = i < near;
             Vector3 best = default;
-            float bestScore = float.MinValue;
-            for (int k = 0; k < 120; k++)
+            bool found = false;
+            for (int k = 0; k < 90 && !found; k++)
             {
-                var pos = new Vector3(
-                    Mathf.Lerp(mapMin.x, mapMax.x, (float)rng.NextDouble()), 0f,
-                    Mathf.Lerp(mapMin.y, mapMax.y, (float)rng.NextDouble()));
-                float baseDist = FlatDistance(pos, BaseCenter);
-                if (baseDist < settings.colonyStartDistance) continue;
+                // The first tries keep the sector, later ones may pick any bearing.
+                float bearing = k < 30 ? sectors[i] + ((float)rng.NextDouble() - 0.5f) * 360f / total : (float)rng.NextDouble() * 360f;
+                Vector3 dir = Quaternion.Euler(0f, bearing, 0f) * Vector3.forward;
+                float minD = isNear ? settings.colonyNearDistance.x : settings.colonyStartDistance;
+                float maxD = isNear ? settings.colonyNearDistance.y : DistanceToMapEdge(dir) - 60f;
+                if (maxD <= minD) continue;
+                // Far towns lean towards the near end: the far corners get only a few of them.
+                float t = (float)rng.NextDouble();
+                if (!isNear) t = Mathf.Pow(t, 1.3f);
+                var pos = BaseCenter + dir * Mathf.Lerp(minD, maxD, t);
+                pos.y = 0f;
                 if (!IsFreeSite(pos, settings.MaxDiameter * 0.5f, 0)) continue;
-                float room = colonies.Count == 0 ? 0f : float.MaxValue;
+                float room = float.MaxValue;
                 for (int c = 0; c < colonies.Count; c++) room = Mathf.Min(room, FlatDistance(pos, colonies[c].center));
-                if (colonies.Count > 0 && room < settings.colonySpacing) continue;
-                // Room first, then distance from the base.
-                float score = room + baseDist * 0.25f;
-                if (score > bestScore)
-                {
-                    bestScore = score;
-                    best = pos;
-                }
+                if (room < settings.colonySpacing) continue;
+                best = pos;
+                found = true;
             }
-            if (bestScore == float.MinValue)
+            if (!found)
             {
-                Debug.LogWarning($"Only {colonies.Count} of {settings.initialColonies} starting ant towns found room.");
-                break;
+                Debug.LogWarning($"Starting ant town {i + 1} of {total} ({(isNear ? "near" : "far")}) found no room.");
+                continue;
             }
             var colony = CreateColony(best);
-            int hills = rng.Next(settings.initialHillsPerColony.x, settings.initialHillsPerColony.y + 1);
+            var range = isNear ? settings.nearColonyHills : settings.initialHillsPerColony;
+            int hills = rng.Next(range.x, range.y + 1);
             for (int n = 0; n < hills; n++)
             {
                 Vector3 spot = best;
@@ -100,6 +116,14 @@ public partial class AnthillSystem
                 SeedStartingHill(h, rng);
             }
         }
+    }
+
+    // How far from the base a ray in dir (flat) leaves the playable map.
+    float DistanceToMapEdge(Vector3 dir)
+    {
+        float tx = Mathf.Abs(dir.x) < 1e-4f ? float.MaxValue : ((dir.x > 0f ? mapMax.x : mapMin.x) - BaseCenter.x) / dir.x;
+        float tz = Mathf.Abs(dir.z) < 1e-4f ? float.MaxValue : ((dir.z > 0f ? mapMax.y : mapMin.y) - BaseCenter.z) / dir.z;
+        return Mathf.Min(tx, tz);
     }
 
     void SeedStartingHill(Anthill h, System.Random rng)

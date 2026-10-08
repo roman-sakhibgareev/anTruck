@@ -472,7 +472,7 @@ public static partial class CountrysideBuilder
         float half = lay.mapSize * 0.5f;
 
         // Boulders and rocks, more of them where it is wild.
-        for (int i = 0; i < 520; i++)
+        for (int i = 0; i < N(520); i++)
         {
             float x = R(-half + 40f, half - 40f), z = R(-half + 40f, half - 40f);
             if (lay.Occupied(x, z) || Blocked(x, z)) continue;
@@ -486,7 +486,7 @@ public static partial class CountrysideBuilder
         }
 
         // Wild plants, stumps, logs, dead trees.
-        for (int i = 0; i < 700; i++)
+        for (int i = 0; i < N(700); i++)
         {
             float x = R(-half + 40f, half - 40f), z = R(-half + 40f, half - 40f);
             if (lay.Occupied(x, z) || Blocked(x, z)) continue;
@@ -497,7 +497,7 @@ public static partial class CountrysideBuilder
 
         // Infested sites out in the wild: the ants dragged their dirt over everything.
         int sites = 0;
-        for (int i = 0; i < 260 && sites < 40; i++)
+        for (int i = 0; i < N(260) && sites < N(40); i++)
         {
             float x = R(-half + 60f, half - 60f), z = R(-half + 60f, half - 60f);
             if (lay.Occupied(x, z) || Blocked(x, z) || new Vector2(x, z).magnitude < 320f) continue;
@@ -564,6 +564,7 @@ public static partial class CountrysideBuilder
         }
 
         PropVarietyScatter(lay);
+        PropTracks(lay);
 
         // Fields: hay bales, scarecrows, sunflower and corn patches along the edges.
         foreach (var f in lay.fields)
