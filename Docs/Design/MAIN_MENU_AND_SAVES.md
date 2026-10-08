@@ -15,7 +15,7 @@
 
 A diorama 4000 m above the map (the real world is never in view), seen by its own camera (`MenuCamera`, depth 100). While the menu is up the main camera is disabled and fog, ambient light and the sun are borrowed; `Hide()` restores all of it and destroys the diorama. It runs on unscaled time because the game is paused behind the menu.
 
-- Foreground: 6 workers (plus a second, smaller column of 9 working another pile ~60 m away) (the real `Ant_Worker` prefab and animator controller) walk between a supply pile and a hole: Grab → attach loot to `Carry_Socket` → Carry walk → Drop → loot shrinks into the hole. Same clip timings as `AntManager`'s forager carry.
+- Foreground: 3 workers (was 6; they looped in place and looked crowded). They enter from the right edge, grab loot at the pile, carry it to the hole, drop it and walk back off screen (phase 4), return after 4-9 s. The far column of 9 still loops. Original text: 6 workers (plus a second, smaller column of 9 working another pile ~60 m away) (the real `Ant_Worker` prefab and animator controller) walk between a supply pile and a hole: Grab → attach loot to `Carry_Socket` → Carry walk → Drop → loot shrinks into the hole. Same clip timings as `AntManager`'s forager carry.
 - Zones, front to back (the view runs +Z, camera 6 m up, yaw ~22 deg so the scene sits right of the menu column):
   1. **Happy countryside** (z 0-140, left/centre): green ground, crop patches (wheat, sunflowers, corn, flowers), 7 houses with picket fences and yard props, apple/birch/oak trees. Warm sun, blue-grey sky gradient.
   2. **Infected village** (z 125-260, right): the `*_Infested` houses/barns at 2.1-2.6x, tilted, darkened, with dead trees, mounds, wrecked vehicles, bony spikes, raised blight patches on the ground and red point lights.
@@ -72,5 +72,6 @@ A diorama 4000 m above the map (the real world is never in view), seen by its ow
 
 ## Implementation log
 
+- 2026-10-09: near workers reduced to 3 and made to leave the screen between deliveries (`Worker.leaves`, `NearExit`). Checked in screenshots; the walk-off itself was not watched end to end.
 - 2026-10-08 (later): workers walked through each other. Cause: my lane offset edit never applied (string did not match, lane was always 0) and there was no separation at all. Fixed both; added the distant small column.
 - 2026-10-08: Replaced the dark-overlay main menu with a left-column menu over the live backdrop; added Quit game, New-game confirmation, Continue info card, volume and fullscreen settings; save header, `.bak` fallback, atomic replace, manual save.

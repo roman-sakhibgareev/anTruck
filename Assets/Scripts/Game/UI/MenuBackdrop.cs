@@ -12,7 +12,9 @@ public partial class MenuBackdrop : MonoBehaviour
     const float RootHeight = 4000f;                    // above the map: the real world is never in view
     static readonly Vector3 Pile = new Vector3(12f, 0f, 9f);
     static readonly Vector3 Hole = new Vector3(2f, 0f, 11f);
-    const int WorkerCount = 6;
+    const int WorkerCount = 3;
+    // The near workers come in from, and go back out of, the right edge of the picture.
+    static readonly Vector3 NearExit = new Vector3(75f, 0f, 16f);
     // A second, smaller and more distant column working another pile.
     static readonly Vector3 FarPile = new Vector3(46f, 0f, 62f);
     static readonly Vector3 FarHole = new Vector3(14f, 0f, 70f);
@@ -50,6 +52,8 @@ public partial class MenuBackdrop : MonoBehaviour
         public Vector3 target;
         public Vector3 pile, hole;
         public float scale;
+        public bool leaves;             // walks off screen after each delivery (phase 4), returns later
+        public Vector3 exit;
         public float lane;              // z offset of this worker's route: keeps the column spread in depth
     }
 
@@ -220,8 +224,8 @@ public partial class MenuBackdrop : MonoBehaviour
         BuildPile(FarPile, 0.7f);
         BuildHives();
         BuildGiant();
-        BuildWorkers(workerRole, WorkerCount, Pile, Hole, WorkerScale);
-        BuildWorkers(workerRole, FarWorkerCount, FarPile, FarHole, FarWorkerScale);
+        BuildWorkers(workerRole, WorkerCount, Pile, Hole, WorkerScale, true);
+        BuildWorkers(workerRole, FarWorkerCount, FarPile, FarHole, FarWorkerScale, false);
         UpdateCamera();
     }
 
@@ -413,7 +417,7 @@ public partial class MenuBackdrop : MonoBehaviour
         giant.localRotation = Quaternion.Euler(0f, -90f, 0f);
     }
 
-    void BuildWorkers(AntRole role, int count, Vector3 pile, Vector3 hole, float scale)
+    void BuildWorkers(AntRole role, int count, Vector3 pile, Vector3 hole, float scale, bool leaves)
     {
         for (int i = 0; i < count; i++)
         {
@@ -426,7 +430,8 @@ public partial class MenuBackdrop : MonoBehaviour
                 t = go.transform,
                 anim = go.GetComponent<Animator>(),
                 limbs = go.GetComponent<AntLimbRig>(),
-                phase = i % 2 == 0 ? 0 : 2,
+                phase = leaves ? (i == 0 ? 2 : 0) : (i % 2 == 0 ? 0 : 2),
+                leaves = leaves,
                 pile = pile,
                 hole = hole,
                 scale = scale,
@@ -442,6 +447,18 @@ public partial class MenuBackdrop : MonoBehaviour
             w.t.localPosition = Vector3.Lerp(pile, hole, f) + new Vector3(Rand(-1.2f, 1.2f), 0f, w.lane);
             w.t.localRotation = Quaternion.LookRotation(w.phase == 0 ? pile - hole : hole - pile);
             w.wait = i * 0.5f;
+            if (leaves)
+            {
+                w.exit = NearExit + new Vector3(0f, 0f, w.lane);
+                if (i > 0)
+                {
+                    // Not on screen yet: arrives from the right after a pause.
+                    w.t.localPosition = w.exit;
+                    w.t.localRotation = Quaternion.LookRotation(pile - w.exit);
+                    w.wait = 3f + (i - 1) * 6f;
+                }
+                else w.t.localPosition = Vector3.Lerp(pile, hole, 0.45f) + new Vector3(0f, 0f, w.lane);
+            }
             PickTarget(w);
             if (w.phase == 2) AttachLoot(w);
             if (w.anim != null) w.anim.Play(w.phase == 2 ? CarryHash : LocomotionHash, 0, Rand(0f, 1f));
@@ -545,9 +562,27 @@ public partial class MenuBackdrop : MonoBehaviour
                 }
                 if (w.timer <= 0f)
                 {
-                    w.phase = 0;
-                    PickTarget(w);
+                    if (w.leaves)
+                    {
+                        w.phase = 4;
+                        w.target = w.exit;
+                    }
+                    else
+                    {
+                        w.phase = 0;
+                        PickTarget(w);
+                    }
                     Cross(w, LocomotionHash);
+                }
+                break;
+            case 4:
+                // Off screen: wait a while, then come back in for the next load.
+                if (WalkTo(w, role, dt))
+                {
+                    w.phase = 0;
+                    w.wait = Rand(4f, 9f);
+                    PickTarget(w);
+                    SetGait(w, 0f);
                 }
                 break;
         }
