@@ -185,13 +185,14 @@ public class CarController : MonoBehaviour
         float horizontal = Mathf.Clamp(commands.steer, -1f, 1f);
         bool brake = commands.brake;
 
-        float motor = vertical * maxMotorTorque * powerMultiplier;
+        float power = powerMultiplier * (entity != null ? entity.SlowFactor : 1f);
+        float motor = vertical * maxMotorTorque * power;
         float forwardSpeed = Vector3.Dot(rb.linearVelocity, transform.forward);
-        if (Mathf.Abs(forwardSpeed) > maxSpeed * powerMultiplier && Mathf.Sign(forwardSpeed) == Mathf.Sign(vertical))
+        if (Mathf.Abs(forwardSpeed) > maxSpeed * power && Mathf.Sign(forwardSpeed) == Mathf.Sign(vertical))
             motor = 0f;
         // Steering: the angle chases the target at a limited rate, and the reachable lock
         // shrinks with speed so full-lock turns at speed don't flick the truck over.
-        float speedFactor = Mathf.Clamp01(Mathf.Abs(forwardSpeed) / Mathf.Max(1f, maxSpeed * powerMultiplier));
+        float speedFactor = Mathf.Clamp01(Mathf.Abs(forwardSpeed) / Mathf.Max(1f, maxSpeed * power));
         float lockAtSpeed = Mathf.Lerp(maxSteerAngle, maxSteerAngle * highSpeedSteerFraction, speedFactor);
         float targetSteer = horizontal * lockAtSpeed;
         float rate = Mathf.Approximately(horizontal, 0f) ? steerReturnRate : steerRate;

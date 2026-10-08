@@ -57,6 +57,16 @@ public class TruckEntity : MonoBehaviour
 
     public event Action<TruckEntity> Removed;
 
+    // Slowed (acid pools): CarController scales the engine and top speed by SlowFactor.
+    float slowUntil, slowFactor = 1f;
+    public float SlowFactor => Time.time < slowUntil ? slowFactor : 1f;
+
+    public void ApplySlow(float factor, float seconds)
+    {
+        slowFactor = Time.time < slowUntil ? Mathf.Min(slowFactor, factor) : factor;
+        slowUntil = Mathf.Max(slowUntil, Time.time + seconds);
+    }
+
     void Awake()
     {
         Car = GetComponent<CarController>();

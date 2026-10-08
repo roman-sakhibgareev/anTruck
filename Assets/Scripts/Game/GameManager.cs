@@ -469,8 +469,12 @@ public class GameManager : MonoBehaviour
         var killer = TruckEntity.Find(killerId);
         if (killer != null && killer.Experience != null && killer.PlayerId != 0)
             killer.State.kills++;
-        biomass.Drop(ant.position, ant.role.biomass);
-        biomass.DropXp(ant.position, ant.role.xp);
+        // Elites pay more for every affix.
+        float reward = 1f;
+        if (ant.affixes != EliteAffix.None)
+            reward += (anthills != null ? anthills.settings.eliteRewardPerAffix : 0.75f) * Elites.Count(ant.affixes);
+        biomass.Drop(ant.position, Mathf.RoundToInt(ant.role.biomass * reward));
+        biomass.DropXp(ant.position, Mathf.RoundToInt(ant.role.xp * reward));
     }
 
     // XP and biomass for the queen come with her death (AntKilled); here only the message.

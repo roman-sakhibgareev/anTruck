@@ -21,6 +21,7 @@ public class DebugOverlay : MonoBehaviour
     Text speedText;
     bool visible;
     UpgradeType debugCard = UpgradeType.Damage;
+    int debugAffix;
 
     public bool IsVisible => visible;
     float fps;
@@ -87,6 +88,11 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Муравейник до 20% HP (ближайший)", options.HurtNearestAnthill);
         AddButton(() => "Мерзость у ближайшего города", options.BuildHiveNearest);
         AddButton(() => "→ к мерзости", options.TeleportToHive);
+        AddStepper(() => $"Аффикс: {Elites.Title(Elites.All[debugAffix])}", () => debugAffix = (debugAffix + Elites.All.Length - 1) % Elites.All.Length, () => debugAffix = (debugAffix + 1) % Elites.All.Length);
+        AddButton(() => "+ элита с этим аффиксом", () => options.SpawnElite(1, Elites.All[debugAffix]));
+        AddButton(() => "+ 3 случайных элиты", () => options.SpawnElite(3));
+        AddButton(() => "+ элита со ВСЕМИ аффиксами", options.SpawnMaxElite);
+        AddButton(() => "+ охотник впереди", () => options.SpawnHunterAhead());
         AddButton(() => "+ громила (атакует)", () => options.SpawnFeralAnts(AntRoleType.Giant, 1, 80f));
         AddButton(() => "+ титан (атакует)", () => options.SpawnFeralAnts(AntRoleType.GiantTitan, 1, 80f));
         AddButton(() => "+ ужас (атакует)", () => options.SpawnFeralAnts(AntRoleType.GiantHorror, 1, 80f));
@@ -244,6 +250,7 @@ public class DebugOverlay : MonoBehaviour
             sb.Append($"Эволюция: {Evolution.Name(Evolution.Tier)} (убийств {Evolution.Kills}, до следующей {Evolution.KillsToNext})   крови: {Blood.ParticleCount} брызг, {Blood.DecalCount} пятен\n");
             sb.Append($"Колонны за припасами: {anthills.Foragers.Count} ({foragerAnts} муравьёв, с грузом {carriers}), привезено {anthills.SuppliesDelivered}, королев готово {ready}\n");
             sb.Append($"Экспедиций королев: {anthills.Expeditions.Count - building} в пути, {building} строят\n");
+            sb.Append($"Элит на карте: {ants.EliteCount}, охотников: {anthills.HunterCount}, луж кислоты: {AcidPools.Active}\n");
             sb.Append($"Построено муравейников: {anthills.AnthillsBuilt}   уничтожено: {anthills.AnthillsDestroyed}   экспансий сорвано: {anthills.ExpansionsCancelled}\n");
             int covered = 0, hives = 0, hiveSites = 0;
             float front = float.MaxValue;

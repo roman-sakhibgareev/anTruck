@@ -145,6 +145,7 @@ public partial class AnthillSystem : MonoBehaviour
     {
         for (int i = groups.Count - 1; i >= 0; i--) RemoveGroup(groups[i]);
         colonies.Clear();
+        hunterTimer = settings != null ? Range(settings.hunterRespawn.x, settings.hunterRespawn.y) * 0.3f : 30f;
         AnthillsBuilt = AnthillsDestroyed = ExpansionsCancelled = RaidsLaunched = SuppliesDelivered = HivesBuilt = 0;
         GraceSkipped = false;
         simTimer = 0f;
@@ -164,6 +165,7 @@ public partial class AnthillSystem : MonoBehaviour
     void SimTick(float t)
     {
         UpdateColonies();
+        UpdateHunters(t);
         UpdateTotals();
         UpdateRaids();
         SimulateSieges(t);
@@ -650,13 +652,14 @@ public partial class AnthillSystem : MonoBehaviour
 
     // Next roaming leg: random direction pulled towards the base by raidBaseBias; during the
     // grace period the raid stays graceKeepOut away from the base.
-    Vector3 NextWaypoint(Vector3 from)
+    Vector3 NextWaypoint(Vector3 from, bool free = false)
     {
         Vector3 toBase = BaseCenter - from;
         toBase.y = 0f;
         float a = Range(0f, Mathf.PI * 2f);
         Vector3 random = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
-        Vector3 dir = (random * (1f - settings.raidBaseBias) + toBase.normalized * settings.raidBaseBias).normalized;
+        float bias = free ? 0f : settings.raidBaseBias;
+        Vector3 dir = (random * (1f - bias) + toBase.normalized * bias).normalized;
         Vector3 wp = from + dir * Range(settings.raidStep.x, settings.raidStep.y);
         if (GraceActive)
         {
@@ -711,7 +714,7 @@ public partial class AnthillSystem : MonoBehaviour
         else if (!r.aggro && r.state == RaidState.Chase)
         {
             r.state = RaidState.Roam;
-            r.waypoint = NextWaypoint(r.position);
+            r.waypoint = NextWaypoint(r.position, r.hunter);
         }
 
         switch (r.state)
@@ -726,7 +729,7 @@ public partial class AnthillSystem : MonoBehaviour
                 }
                 break;
             case RaidState.Roam:
-                if (MoveTowards(r, r.waypoint, r.TravelSpeed * dt)) r.waypoint = NextWaypoint(r.position);
+                if (MoveTowards(r, r.waypoint, r.TravelSpeed * dt)) r.waypoint = NextWaypoint(r.position, r.hunter);
                 break;
             case RaidState.Siege:
                 // Materialized: the anchor is where the ants are (inside or outside the walls).
@@ -871,11 +874,11 @@ public partial class AnthillSystem : MonoBehaviour
         {
             if (i >= raids.Count) continue;
             Raid a = raids[i];
-            if (a.state == RaidState.Chase || a.destination != null) continue;
+            if (a.state == RaidState.Chase || a.destination != null || a.hunter) continue;
             for (int j = i - 1; j >= 0; j--)
             {
                 Raid b = raids[j];
-                if (b.state != a.state || b.destination != null || b.giants != a.giants || FlatDistance(a.position, b.position) > settings.raidMergeRadius) continue;
+                if (b.state != a.state || b.destination != null || b.hunter || b.giants != a.giants || FlatDistance(a.position, b.position) > settings.raidMergeRadius) continue;
                 Raid big = a.Population >= b.Population ? a : b, small = big == a ? b : a;
                 MergeRaid(small, big);
                 break;
@@ -1188,7 +1191,7 @@ public partial class AnthillSystem : MonoBehaviour
         {
             save.raids.Add(new RaidSave
             {
-                id = r.id, position = r.position, waypoint = r.waypoint, state = (int)r.state,
+                id = r.id, position = r.position, waypoint = r.waypoint, state = (int)r.state, hunter = r.hunter,
                 workers = r.Workers, soldiers = r.Soldiers, sourceId = r.sourceId, enraged = r.enraged,
                 insideBase = r.insideBase, siegeTarget = r.siegeTarget,
                 destinationId = r.destination != null && !r.destination.removed ? r.destination.id : 0,
@@ -1294,6 +1297,7 @@ public partial class AnthillSystem : MonoBehaviour
             // A chase can't be restored (the truck starts at the base): back to roaming.
             r.state = (RaidState)rs.state == RaidState.Chase ? RaidState.Roam : (RaidState)rs.state;
             r.enraged = rs.enraged;
+            r.hunter = rs.hunter;
             r.insideBase = rs.insideBase;
             r.siegeTarget = rs.siegeTarget;
             if (rs.destinationId != 0) r.destination = expeditions.Find(x => x.id == rs.destinationId);

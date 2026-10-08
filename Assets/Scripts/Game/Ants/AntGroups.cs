@@ -39,6 +39,13 @@ public abstract class AntGroup
     public int tier;                   // evolution tier its ants were born with (Evolution)
     public Vector3[] spawnPath;        // way out of the entrance the last SpawnSpot picked
     public bool giants;                // its soldiers are giants (an abomination hive and its raids)
+    public bool hunter;                // a lone elite roaming the map (Raid): its soldier is always elite
+
+    // Elites that are not on the map (despawned soldiers), and soldiers already rolled as plain:
+    // driving away and coming back must not re-roll them (see AntManager.ApplyElite).
+    public readonly List<EliteData> elites = new List<EliteData>();
+    public int plainStored;
+    public bool AlwaysElite => giants || hunter;
     public int giantKind;              // …of this kind (AntRole.GiantType: the hive's variant)
 
     // Queen
@@ -80,6 +87,45 @@ public abstract class AntGroup
     public virtual float HillRadius => 0f;
     // The queen is seen on the map (else she stays hidden: numbers only).
     public virtual bool QueenShown => true;
+
+    // A soldier went back into the group's numbers (despawned, not killed).
+    public void StoreAnt(AntManager.Ant a)
+    {
+        if (a.Role != AntRoleType.Soldier) return;
+        if (a.affixes != EliteAffix.None) elites.Add(new EliteData { affixes = a.affixes, name = a.eliteName });
+        else plainStored++;
+        TrimStored(0);
+    }
+
+    // Stored ones can't outnumber the soldiers that are not on the map.
+    void TrimStored(int extra)
+    {
+        int cap = Mathf.Max(0, Soldiers - MaterializedOf(AntRoleType.Soldier) + extra);
+        while (elites.Count + plainStored > cap)
+        {
+            if (plainStored > 0) plainStored--;
+            else elites.RemoveAt(0);
+        }
+    }
+
+    // A soldier is about to appear: 1 = it is a stored elite (data), 2 = a stored plain one, 0 = new (roll).
+    public int TakeStored(out EliteData data)
+    {
+        data = null;
+        TrimStored(1);
+        if (elites.Count > 0)
+        {
+            data = elites[elites.Count - 1];
+            elites.RemoveAt(elites.Count - 1);
+            return 1;
+        }
+        if (plainStored > 0)
+        {
+            plainStored--;
+            return 2;
+        }
+        return 0;
+    }
 
     public int MaterializedOf(AntRoleType role)
     {

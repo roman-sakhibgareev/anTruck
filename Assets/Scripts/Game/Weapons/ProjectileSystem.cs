@@ -154,6 +154,7 @@ public class ProjectileSystem : MonoBehaviour
         float radius = p.weapon.splashRadius;
         splashHits.Clear();
         ants.QueryRadius(point, radius, splashHits);
+        AntManager.ExplosiveDamage = true;
         foreach (var b in splashHits)
         {
             WorldActions.ApplyDamage(b.id, damage, p.ownerId);
@@ -161,6 +162,7 @@ public class ProjectileSystem : MonoBehaviour
             away.y = Mathf.Max(away.y, 0.3f);
             Blood.Hit(b.AimPoint, away, damage, !b.alive);
         }
+        AntManager.ExplosiveDamage = false;
         Sfx.Play(Sfx.Id.Explosion, point, Mathf.Clamp(0.5f + radius * 0.15f, 0.5f, 1.2f));
         if (anthills != null) anthills.SplashHills(point, radius, damage, p.ownerId);
 

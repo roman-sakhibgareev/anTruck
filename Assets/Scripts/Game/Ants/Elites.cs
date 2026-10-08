@@ -1,0 +1,354 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+// Elite ants: soldiers (and hoppers / giants) that carry one or more stackable affixes. Rolled
+// when a group's ant materializes (AntManager.ApplyElite); the affixes change damage taken,
+// speed, what happens on death or when a truck rams the ant. Design: Docs/Design/ENEMIES_ELITES_AND_NEW_TYPES.md
+[Flags]
+public enum EliteAffix
+{
+    None = 0,
+    Armored = 1,        // takes much less damage (explosions less so)
+    Regenerating = 2,   // heals while left alone
+    Berserker = 4,      // faster and harder-hitting the more it is hurt
+    Splitter = 8,       // bursts into small ants when it dies
+    AcidBlood = 16,     // leaves an acid pool when it dies
+    Spiked = 32,        // ramming it hurts the truck
+}
+
+// An elite that is not on the map right now (stored on its group, see AntGroup.StoreAnt).
+public class EliteData
+{
+    public EliteAffix affixes;
+    public string name;
+}
+
+public static class Elites
+{
+    // Bit order of the affixes (the icon row follows it).
+    public static readonly EliteAffix[] All =
+    {
+        EliteAffix.Armored, EliteAffix.Regenerating, EliteAffix.Berserker,
+        EliteAffix.Splitter, EliteAffix.AcidBlood, EliteAffix.Spiked,
+    };
+
+    static readonly string[] titles = { "Бронированный", "Регенерация", "Берсерк", "Делящийся", "Кислотная кровь", "Шипастый" };
+    static readonly string[] glyphs = { "Б", "Р", "Я", "Д", "К", "Ш" };
+    static readonly string[] hints =
+    {
+        "меньше урона от пуль",
+        "лечится, если его не бьют",
+        "чем меньше HP, тем быстрее и злее",
+        "после смерти — стайка мелких",
+        "после смерти — лужа кислоты",
+        "таран ранит грузовик",
+    };
+    static readonly Color[] colors =
+    {
+        new Color(0.62f, 0.68f, 0.78f), new Color(0.3f, 0.9f, 0.4f), new Color(1f, 0.28f, 0.2f),
+        new Color(1f, 0.75f, 0.2f), new Color(0.65f, 1f, 0.1f), new Color(0.75f, 0.45f, 1f),
+    };
+
+    static readonly string[] firstNames =
+    {
+        "Острозуб", "Громила", "Жнец", "Тень", "Клещ", "Пожиратель", "Душитель", "Хрустун",
+        "Костолом", "Скрежет", "Ржавый", "Багровый", "Могильщик", "Грызун",
+    };
+    static readonly string[] epithets =
+    {
+        "Безжалостный", "Древний", "Голодный", "Проклятый", "Ядовитый", "Неугомонный", "Свирепый", "Хитрый",
+    };
+
+    public static int Count(EliteAffix a)
+    {
+        int n = 0;
+        for (int v = (int)a; v != 0; v &= v - 1) n++;
+        return n;
+    }
+
+    public static int Index(EliteAffix a)
+    {
+        for (int i = 0; i < All.Length; i++) if (All[i] == a) return i;
+        return 0;
+    }
+
+    public static string Title(EliteAffix a) => titles[Index(a)];
+    public static string Glyph(EliteAffix a) => glyphs[Index(a)];
+    public static string Hint(EliteAffix a) => hints[Index(a)];
+    public static Color AffixColor(EliteAffix a) => colors[Index(a)];
+
+    public static string Describe(EliteAffix a)
+    {
+        var parts = new List<string>();
+        foreach (var f in All) if ((a & f) != 0) parts.Add(Title(f));
+        return string.Join(", ", parts);
+    }
+
+    // Average colour of the affixes, for the model's tint.
+    public static Color Tint(EliteAffix a)
+    {
+        Color sum = Color.black;
+        int n = 0;
+        foreach (var f in All)
+        {
+            if ((a & f) == 0) continue;
+            sum += AffixColor(f);
+            n++;
+        }
+        return n == 0 ? Color.white : sum / n;
+    }
+
+    // Pairs that are never rolled together (none among the first six).
+    static bool Conflicts(EliteAffix chosen, EliteAffix next) => false;
+
+    // 'count' distinct random affixes.
+    public static EliteAffix Roll(int count, System.Random rng)
+    {
+        EliteAffix result = EliteAffix.None;
+        count = Mathf.Clamp(count, 1, All.Length);
+        for (int guard = 0; guard < 60 && Count(result) < count; guard++)
+        {
+            var next = All[rng.Next(All.Length)];
+            if ((result & next) != 0 || Conflicts(result, next)) continue;
+            result |= next;
+        }
+        return result;
+    }
+
+    public static string MakeName(System.Random rng) => firstNames[rng.Next(firstNames.Length)] + " " + epithets[rng.Next(epithets.Length)];
+
+    public static EliteAffix Parse(int bits) => (EliteAffix)bits;
+
+    static Sprite disc;
+    public static Sprite Disc
+    {
+        get
+        {
+            if (disc != null) return disc;
+            const int res = 48;
+            var tex = new Texture2D(res, res, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+            var pixels = new Color[res * res];
+            float c = (res - 1) * 0.5f;
+            for (int y = 0; y < res; y++)
+            for (int x = 0; x < res; x++)
+            {
+                float d = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c)) / c;
+                pixels[y * res + x] = new Color(1f, 1f, 1f, Mathf.Clamp01((1f - d) * res * 0.5f));
+            }
+            tex.SetPixels(pixels);
+            tex.Apply();
+            disc = Sprite.Create(tex, new Rect(0, 0, res, res), new Vector2(0.5f, 0.5f));
+            return disc;
+        }
+    }
+}
+
+// Acid pools left by AcidBlood elites: damage and slow every truck standing in them.
+public class AcidPools : MonoBehaviour
+{
+    class Pool
+    {
+        public Vector3 position;
+        public float radius, life, maxLife, tick;
+        public Transform view;
+    }
+
+    static AcidPools instance;
+    static Material material;
+    readonly List<Pool> pools = new List<Pool>();
+    readonly Stack<Transform> viewPool = new Stack<Transform>();
+
+    public int Count => pools.Count;
+    public static int Active => instance != null ? instance.pools.Count : 0;
+
+    public static void Spawn(Vector3 position, float radius, float seconds)
+    {
+        if (instance == null) instance = new GameObject("AcidPools").AddComponent<AcidPools>();
+        instance.Add(position, radius, seconds);
+    }
+
+    void Add(Vector3 position, float radius, float seconds)
+    {
+        var p = new Pool { position = position, radius = radius, life = seconds, maxLife = seconds, view = TakeView() };
+        p.view.position = position + Vector3.up * 0.08f;
+        p.view.localScale = new Vector3(radius * 2f, 0.04f, radius * 2f);
+        p.view.gameObject.SetActive(true);
+        pools.Add(p);
+    }
+
+    Transform TakeView()
+    {
+        if (viewPool.Count > 0) return viewPool.Pop();
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        go.name = "AcidPool";
+        Destroy(go.GetComponent<Collider>());
+        go.transform.SetParent(transform, false);
+        var r = go.GetComponent<Renderer>();
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.receiveShadows = false;
+        if (material == null && AntManager.Instance != null && AntManager.Instance.cubeMaterial != null)
+        {
+            material = new Material(AntManager.Instance.cubeMaterial) { name = "AcidPool" };
+            material.SetColor("_BaseColor", new Color(0.45f, 0.95f, 0.1f));
+        }
+        if (material != null) r.sharedMaterial = material;
+        return go.transform;
+    }
+
+    void Update()
+    {
+        var settings = AnthillSystem.Instance != null ? AnthillSystem.Instance.settings : null;
+        float dt = Time.deltaTime;
+        for (int i = pools.Count - 1; i >= 0; i--)
+        {
+            var p = pools[i];
+            p.life -= dt;
+            if (p.life <= 0f)
+            {
+                p.view.gameObject.SetActive(false);
+                viewPool.Push(p.view);
+                pools.RemoveAt(i);
+                continue;
+            }
+            // Shrinks away over its last third.
+            float fade = Mathf.Clamp01(p.life / (p.maxLife * 0.33f));
+            p.view.localScale = new Vector3(p.radius * 2f * Mathf.Lerp(0.7f, 1f, fade), 0.04f, p.radius * 2f * Mathf.Lerp(0.7f, 1f, fade));
+            p.tick -= dt;
+            if (p.tick > 0f || settings == null) continue;
+            p.tick = 0.5f;
+            foreach (var truck in TruckEntity.All)
+            {
+                if (!truck.IsAlive) continue;
+                Vector3 d = truck.transform.position - p.position;
+                d.y = 0f;
+                if (d.magnitude > p.radius + 2f) continue;
+                WorldActions.ApplyDamage(truck.Id, settings.acidDps * 0.5f, 0);
+                truck.ApplySlow(settings.acidSlow, 0.9f);
+            }
+        }
+    }
+}
+
+// Name, health bar and a row of affix icons over every elite near the truck (HUD overlay).
+public class EliteMarkers
+{
+    class Marker
+    {
+        public RectTransform root, hpFill;
+        public Text name;
+        public readonly List<Image> discs = new List<Image>();
+        public readonly List<Text> glyphs = new List<Text>();
+    }
+
+    const float Cell = 38f;
+    const int PerRow = 4;
+    const float BarWidth = 160f;
+
+    readonly List<Marker> markers = new List<Marker>();
+    readonly Transform parent;
+    readonly RectTransform rect;
+
+    public EliteMarkers(Transform parent, RectTransform rect)
+    {
+        this.parent = parent;
+        this.rect = rect;
+    }
+
+    public int Shown { get; private set; }
+
+    public void Refresh(Camera cam, Vector3 from, float range)
+    {
+        int used = 0;
+        var ants = AntManager.Instance;
+        if (cam != null && ants != null)
+        {
+            var alive = ants.Alive;
+            for (int i = 0; i < alive.Count; i++)
+            {
+                var a = alive[i];
+                if (a.affixes == EliteAffix.None || !a.alive) continue;
+                if ((a.position - from).sqrMagnitude > range * range) continue;
+                Vector3 screen = cam.WorldToScreenPoint(a.position + Vector3.up * (a.role.Height * a.eliteScale + 1.5f + Mathf.Max(0f, a.yOffset)));
+                if (screen.z <= 0f) continue;
+                if (used == markers.Count) markers.Add(Create());
+                Show(markers[used], a, screen);
+                used++;
+            }
+        }
+        for (int i = used; i < markers.Count; i++)
+            if (markers[i].root.gameObject.activeSelf) markers[i].root.gameObject.SetActive(false);
+        Shown = used;
+    }
+
+    Marker Create()
+    {
+        var m = new Marker();
+        var go = new GameObject("EliteMarker", typeof(RectTransform));
+        go.transform.SetParent(parent, false);
+        m.root = (RectTransform)go.transform;
+        m.root.anchorMin = m.root.anchorMax = new Vector2(0.5f, 0.5f);
+        m.root.pivot = new Vector2(0.5f, 0f);
+        m.root.sizeDelta = Vector2.zero;
+        var bg = UIFactory.Image("Bg", m.root, new Color(0f, 0f, 0f, 0.7f));
+        UIFactory.PlaceCentered(bg.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(BarWidth + 4f, 13f));
+        bg.raycastTarget = false;
+        var fill = UIFactory.Image("Fill", bg.transform, new Color(0.95f, 0.35f, 0.25f));
+        fill.raycastTarget = false;
+        m.hpFill = fill.rectTransform;
+        m.hpFill.anchorMin = new Vector2(0f, 0.5f);
+        m.hpFill.anchorMax = new Vector2(0f, 0.5f);
+        m.hpFill.pivot = new Vector2(0f, 0.5f);
+        m.hpFill.anchoredPosition = new Vector2(2f, 0f);
+        m.hpFill.sizeDelta = new Vector2(BarWidth, 9f);
+        m.name = UIFactory.Text("Name", m.root, 21, TextAnchor.LowerCenter);
+        m.name.color = new Color(1f, 0.92f, 0.6f);
+        return m;
+    }
+
+    void Show(Marker m, AntManager.Ant a, Vector3 screen)
+    {
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(rect, screen, null, out Vector2 local);
+        m.root.anchoredPosition = local;
+        if (!m.root.gameObject.activeSelf) m.root.gameObject.SetActive(true);
+
+        int n = Elites.Count(a.affixes);
+        int rows = (n + PerRow - 1) / PerRow;
+        m.hpFill.sizeDelta = new Vector2(BarWidth * Mathf.Clamp01(a.health / Mathf.Max(1f, a.maxHealth)), 9f);
+        UIFactory.PlaceCentered(m.name.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 12f + rows * Cell + 14f), new Vector2(320f, 28f));
+        m.name.text = a.eliteName;
+
+        int shown = 0;
+        foreach (var f in Elites.All)
+        {
+            if ((a.affixes & f) == 0) continue;
+            if (shown == m.discs.Count) AddIcon(m);
+            int row = shown / PerRow, col = shown % PerRow;
+            int inRow = Mathf.Min(PerRow, n - row * PerRow);
+            float x = (col - (inRow - 1) * 0.5f) * Cell;
+            float y = 12f + Cell * 0.5f + row * Cell;
+            var disc = m.discs[shown];
+            UIFactory.PlaceCentered(disc.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, y), new Vector2(Cell - 2f, Cell - 2f));
+            disc.color = Elites.AffixColor(f);
+            m.glyphs[shown].text = Elites.Glyph(f);
+            disc.gameObject.SetActive(true);
+            shown++;
+        }
+        for (int i = shown; i < m.discs.Count; i++) m.discs[i].gameObject.SetActive(false);
+    }
+
+    void AddIcon(Marker m)
+    {
+        var disc = UIFactory.Image("Icon", m.root, Color.white);
+        disc.sprite = Elites.Disc;
+        disc.raycastTarget = false;
+        var glyph = UIFactory.Text("Glyph", disc.transform, 23, TextAnchor.MiddleCenter);
+        glyph.fontStyle = FontStyle.Bold;
+        glyph.color = new Color(0.08f, 0.08f, 0.1f);
+        glyph.GetComponent<Outline>().effectColor = new Color(1f, 1f, 1f, 0.35f);
+        UIFactory.Stretch(glyph.rectTransform);
+        m.discs.Add(disc);
+        m.glyphs.Add(glyph);
+    }
+}

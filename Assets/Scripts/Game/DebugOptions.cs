@@ -363,6 +363,57 @@ public class DebugOptions : MonoBehaviour
         anthills.DebugSpawnRaid(truckBody.position + fwd * distance, soldiers, workers);
     }
 
+    // Loose elites around the truck (they attack on sight); affixes None = random ones.
+    public void SpawnElite(int count = 1, EliteAffix affixes = EliteAffix.None, AntRoleType role = AntRoleType.Soldier, float distance = 40f)
+    {
+        var ants = AntManager.Instance;
+        if (ants == null || truckBody == null) return;
+        var rng = new System.Random();
+        for (int i = 0; i < count; i++)
+        {
+            float a = i * Mathf.PI * 2f / Mathf.Max(1, count);
+            var af = affixes != EliteAffix.None ? affixes : Elites.Roll(rng.Next(1, 4), rng);
+            ants.DebugSpawnElite(role, truckBody.position + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * distance, af, Elites.MakeName(rng));
+        }
+    }
+
+    // One elite with every affix at once.
+    public void SpawnMaxElite()
+    {
+        EliteAffix all = EliteAffix.None;
+        foreach (var f in Elites.All) all |= f;
+        SpawnElite(1, all);
+    }
+
+    // A hunter (lone roaming elite) in front of the truck.
+    public void SpawnHunterAhead(float distance = 120f)
+    {
+        var anthills = AnthillSystem.Instance;
+        if (anthills == null || truckBody == null) return;
+        Vector3 fwd = Vector3.ProjectOnPlane(truckBody.transform.forward, Vector3.up).normalized;
+        anthills.DebugSpawnHunter(truckBody.position + fwd * distance);
+    }
+
+    // Elites on the map and hunters (CLI eval).
+    public static string EliteReport(float radius = 400f)
+    {
+        var ants = AntManager.Instance;
+        var anthills = AnthillSystem.Instance;
+        var game = GameManager.Instance;
+        if (ants == null) return "no ants";
+        Vector3 p = game != null && game.LocalTruck != null ? game.LocalTruck.transform.position : Vector3.zero;
+        var sb = new System.Text.StringBuilder();
+        sb.Append($"elites alive={ants.EliteCount} hunters={(anthills != null ? anthills.HunterCount : 0)} acidPools={AcidPools.Active}");
+        foreach (var a in ants.Alive)
+        {
+            if (a.affixes == EliteAffix.None) continue;
+            float d = Vector3.Distance(a.position, p);
+            if (d > radius) continue;
+            sb.Append($"\n  {a.eliteName} [{a.role.type}] {Elites.Describe(a.affixes)} hp {a.health:0}/{a.maxHealth:0} {d:0} m group={(a.group != null ? a.group.Kind.ToString() : "feral")}");
+        }
+        return sb.ToString();
+    }
+
     // Young queen with escort 'distance' m in front of the truck, heading for the base.
     public void SpawnExpeditionAhead(float distance = 60f)
     {

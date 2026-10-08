@@ -81,6 +81,13 @@ public class AntManager : MonoBehaviour
         // Emerging along the entrance path (anthill models: HoleIn > Hole > Spawn > Ground)
         public Vector3[] emergePath;
         public float emergeDistance, emergeSpeed;
+        // Elite (Ants/Elites.cs)
+        public EliteAffix affixes;
+        public string eliteName;
+        public MaterialPropertyBlock eliteBlock;
+        public float eliteScale = 1f;
+        public float lastDamaged = -100f;
+        public float regenTick;
 
         public int Id => id;
         public bool IsAlive => alive;
@@ -326,6 +333,7 @@ public class AntManager : MonoBehaviour
         // Iterate backwards: an ant removed here is swap-removed with the last (already updated) one.
         for (int i = alive.Count - 1; i >= 0; i--)
             UpdateAnt(alive[i], dt);
+        ProcessSplits();
         UpdateCorpses(dt);
         UpdateLootPiles();
     }
@@ -410,6 +418,7 @@ public class AntManager : MonoBehaviour
             UpdateSittingQueen(a, seat, seatHeading, dt);
             return;
         }
+        if (a.affixes != EliteAffix.None) UpdateElite(a, dt);
         if (a.emergeTimer > 0f)
         {
             UpdateEmerging(a, dt);
@@ -628,6 +637,7 @@ public class AntManager : MonoBehaviour
 
         // Hurt ants crawl (limp on the legs they have left), dying ones drag themselves.
         if (a.condition > 0) targetSpeed = Mathf.Min(targetSpeed, CrawlSpeed(a));
+        if (a.affixes != EliteAffix.None) targetSpeed *= EliteSpeedMult(a);
         // Ants stop almost at once (turning in place needs zero speed), accelerate gently.
         float accel = targetSpeed < a.moveSpeed ? acceleration * 3f : acceleration;
         a.moveSpeed = Mathf.MoveTowards(a.moveSpeed, targetSpeed, accel * dt);
@@ -856,7 +866,7 @@ public class AntManager : MonoBehaviour
         {
             a.biteTimer = a.role.biteInterval;
             PlayAttack(a);
-            WorldActions.ApplyDamage(s.id, a.role.damageToStructures * Evolution.DamageMult(a.tier), a.id);
+            WorldActions.ApplyDamage(s.id, a.role.damageToStructures * Evolution.DamageMult(a.tier) * EliteDamageMult(a), a.id);
             Sfx.Play(Sfx.Id.Bite, a.position, 0.6f);
         }
     }
@@ -932,6 +942,7 @@ public class AntManager : MonoBehaviour
             if (truck.Speed >= roadkillSpeed && a.Role != AntRoleType.Queen && !a.role.IsGiant && a.rammedTimer <= 0f)
             {
                 a.rammedTimer = roadkillCooldown;
+                if ((a.affixes & EliteAffix.Spiked) != 0) WorldActions.ApplyDamage(truck.Id, settings.spikeDamage, a.id);
                 Blood.Hit(a.AimPoint, truck.transform.forward + Vector3.up * 0.3f, roadkillDamage, false);
                 Sfx.Play(Sfx.Id.Squash, a.position);
                 WorldActions.ApplyDamage(a.id, roadkillDamage * truck.Speed / roadkillSpeed, truck.Id);
@@ -951,7 +962,7 @@ public class AntManager : MonoBehaviour
         {
             a.biteTimer = a.role.biteInterval;
             PlayAttack(a);
-            WorldActions.ApplyDamage(truck.Id, a.role.damageToUnits * Evolution.DamageMult(a.tier), a.id);
+            WorldActions.ApplyDamage(truck.Id, a.role.damageToUnits * Evolution.DamageMult(a.tier) * EliteDamageMult(a), a.id);
             Sfx.Play(Sfx.Id.Bite, a.position);
         }
         return false;
@@ -1213,8 +1224,136 @@ public class AntManager : MonoBehaviour
             else a.renderers[0].SetPropertyBlock(null);
             return;
         }
-        var block = flash ? flashBlock : a.tier > 0 ? tierBlocks[a.tier] : null;
+        var block = flash ? flashBlock : a.eliteBlock != null ? a.eliteBlock : a.tier > 0 ? tierBlocks[a.tier] : null;
         foreach (var r in a.renderers) r.SetPropertyBlock(block);
+    }
+
+    // ---------- Elites ----------
+
+    // Set by the shell burst while it damages ants (Armored takes more from explosions).
+    public static bool ExplosiveDamage;
+    public int EliteCount { get; private set; }
+
+    struct Split
+    {
+        public Vector3 position;
+        public int tier;
+    }
+    readonly List<Split> splits = new List<Split>();
+
+    // A soldier just materialized: a stored elite of its group, or a new roll (a stored plain
+    // one is not rolled again).
+    void ApplyElite(Ant a, AntGroup g)
+    {
+        if (settings == null || a.Role != AntRoleType.Soldier) return;
+        int kind = g.TakeStored(out EliteData data);
+        if (kind == 2) return;
+        if (kind == 1)
+        {
+            MakeElite(a, data.affixes, data.name);
+            return;
+        }
+        if (!g.AlwaysElite && EliteCount >= settings.maxElites) return;
+        int tier = Mathf.Clamp(g.tier, 0, Evolution.MaxTier);
+        float chance = g.AlwaysElite ? 1f : settings.EliteChance(tier) * (g is Raid ? settings.raidEliteFactor : 1f);
+        if (Range(0f, 1f) >= chance) return;
+        int n = rng.Next(settings.EliteMin(tier), settings.EliteMax(tier) + 1);
+        if (g.hunter) n = Mathf.Max(n, 2);
+        MakeElite(a, Elites.Roll(n, rng), Elites.MakeName(rng));
+    }
+
+    public void MakeElite(Ant a, EliteAffix affixes, string name)
+    {
+        if (affixes == EliteAffix.None || settings == null) return;
+        bool first = a.affixes == EliteAffix.None;
+        if (first) EliteCount++;
+        a.affixes = affixes;
+        a.eliteName = string.IsNullOrEmpty(name) ? Elites.MakeName(rng) : name;
+        if (first)
+        {
+            a.maxHealth *= settings.eliteHealthMult;
+            a.health = a.maxHealth;
+            if (!a.cube && a.visual != null)
+            {
+                a.eliteScale = settings.eliteSizeMult;
+                a.visual.transform.localScale *= a.eliteScale;
+            }
+        }
+        var block = new MaterialPropertyBlock();
+        Color c = Color.Lerp(Color.white, Elites.Tint(affixes), 0.65f);
+        if (a.tier > 0) c *= Evolution.Tint(a.tier);
+        block.SetColor(BaseColorId, c);
+        a.eliteBlock = block;
+        ApplyTint(a);
+    }
+
+    // Debug: a loose elite that attacks trucks on sight.
+    public Ant DebugSpawnElite(AntRoleType role, Vector3 pos, EliteAffix affixes, string name = null)
+    {
+        var a = Spawn(pos, roles[(int)role]);
+        SetTier(a, Evolution.Tier);
+        MakeElite(a, affixes, name);
+        MakeFeral(a);
+        return a;
+    }
+
+    static float Missing(Ant a) => 1f - Mathf.Clamp01(a.health / Mathf.Max(1f, a.maxHealth));
+
+    float EliteDamageTaken(Ant a, float amount)
+    {
+        if ((a.affixes & EliteAffix.Armored) != 0)
+            amount *= ExplosiveDamage ? settings.armoredExplosiveFactor : settings.armoredFactor;
+        return amount;
+    }
+
+    float EliteDamageMult(Ant a)
+    {
+        if ((a.affixes & EliteAffix.Berserker) == 0) return 1f;
+        return 1f + settings.berserkDamage * Missing(a);
+    }
+
+    float EliteSpeedMult(Ant a)
+    {
+        if ((a.affixes & EliteAffix.Berserker) == 0) return 1f;
+        return 1f + settings.berserkSpeed * Missing(a);
+    }
+
+    void UpdateElite(Ant a, float dt)
+    {
+        if ((a.affixes & EliteAffix.Regenerating) == 0 || a.health >= a.maxHealth) return;
+        if (Time.time - a.lastDamaged < settings.regenDelay) return;
+        a.health = Mathf.Min(a.maxHealth, a.health + a.maxHealth * settings.regenPerSecond * dt);
+        a.regenTick -= dt;
+        if (a.regenTick <= 0f)
+        {
+            a.regenTick = 0.5f;
+            UpdateCondition(a);
+        }
+    }
+
+    void OnEliteKilled(Ant a)
+    {
+        if ((a.affixes & EliteAffix.Splitter) != 0)
+        {
+            int n = rng.Next(settings.splitCount.x, settings.splitCount.y + 1);
+            for (int i = 0; i < n; i++) splits.Add(new Split { position = a.position, tier = a.tier });
+        }
+        if ((a.affixes & EliteAffix.AcidBlood) != 0) AcidPools.Spawn(a.position, settings.acidRadius, settings.acidSeconds);
+    }
+
+    // The small ants of a Splitter appear after the ant loop (they attack on sight).
+    void ProcessSplits()
+    {
+        if (splits.Count == 0) return;
+        var worker = roles[(int)AntRoleType.Worker];
+        foreach (var s in splits)
+        {
+            Vector2 o = InsideUnitCircle() * 3f;
+            var w = Spawn(s.position + new Vector3(o.x, 0f, o.y), worker);
+            SetTier(w, s.tier);
+            MakeFeral(w);
+        }
+        splits.Clear();
     }
 
     // ---------- Hopper leap ----------
@@ -1703,6 +1842,8 @@ public class AntManager : MonoBehaviour
     public void Damage(Ant a, float amount, int sourceId)
     {
         if (!a.alive) return;
+        if (a.affixes != EliteAffix.None) amount = EliteDamageTaken(a, amount);
+        a.lastDamaged = Time.time;
         a.health -= amount;
         if (a.health <= 0f)
         {
@@ -1781,6 +1922,7 @@ public class AntManager : MonoBehaviour
         go.transform.SetPositionAndRotation(old.transform.position, old.transform.rotation);
         // Old visual back to the plain pool.
         foreach (var r in a.renderers) r.SetPropertyBlock(null);
+        if (a.eliteScale != 1f) old.transform.localScale /= a.eliteScale;
         old.SetActive(false);
         int oldKey = VisualKey(a.role, false, false);
         if (!visualPool.TryGetValue(oldKey, out var oldStack)) visualPool[oldKey] = oldStack = new Stack<GameObject>();
@@ -1792,6 +1934,7 @@ public class AntManager : MonoBehaviour
         a.limbs = go.GetComponent<AntLimbRig>();
         a.limbs.ResetLimbs();
         a.renderers = go.GetComponentsInChildren<Renderer>(true);
+        if (a.eliteScale != 1f) go.transform.localScale *= a.eliteScale;
         a.rigged = true;
         a.lodGroup = go.GetComponent<LODGroup>();
         go.SetActive(true);
@@ -1860,6 +2003,7 @@ public class AntManager : MonoBehaviour
         Ant a = Spawn(pos, roles[(int)role]);
         if (role != AntRoleType.Queen) SetTier(a, group.tier);
         AssignGroup(a, group, offset);
+        ApplyElite(a, group);
         return a;
     }
 
@@ -1932,6 +2076,12 @@ public class AntManager : MonoBehaviour
         a.feral = false;
         a.group = null;
         a.alive = true;
+        a.affixes = EliteAffix.None;
+        a.eliteName = null;
+        a.eliteBlock = null;
+        a.eliteScale = 1f;
+        a.lastDamaged = -100f;
+        a.regenTick = 0f;
         a.animState = -1;
         a.condition = 0;
         a.cripple = 0;
@@ -1989,6 +2139,15 @@ public class AntManager : MonoBehaviour
             {
                 g.OnKilled(a.Role);
             }
+            else
+            {
+                g.StoreAnt(a);
+            }
+        }
+        if (a.affixes != EliteAffix.None)
+        {
+            EliteCount--;
+            if (killed) OnEliteKilled(a);
         }
         if (a.feral)
         {
@@ -2036,6 +2195,7 @@ public class AntManager : MonoBehaviour
         if (a.visual == null) return;
         if (a.carrying) DropLootNow(a);
         foreach (var r in a.renderers) if (!a.cube) r.SetPropertyBlock(null);
+        if (a.eliteScale != 1f) a.visual.transform.localScale /= a.eliteScale;
         a.visual.SetActive(false);
         int key = VisualKey(a.role, a.cube, a.rigged);
         if (!visualPool.TryGetValue(key, out var stack)) visualPool[key] = stack = new Stack<GameObject>();

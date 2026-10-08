@@ -78,6 +78,7 @@ public class RaidSave
     public int soldiers;
     public int sourceId;
     public bool enraged;
+    public bool hunter;
     public bool insideBase;
     public int siegeTarget = -1;
     public int destinationId;

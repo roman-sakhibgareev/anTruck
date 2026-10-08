@@ -215,6 +215,47 @@ public class AnthillSettings : ScriptableObject
     [Tooltip("Max terrain slope (degrees) for an anthill spot.")]
     public float maxAnthillSlope = 20f;
 
+    [Header("Elites (random perks)")]
+    [Tooltip("Chance that a soldier-class ant is elite, by evolution tier 0..3.")]
+    public float[] eliteChance = { 0.015f, 0.04f, 0.08f, 0.12f };
+    public int[] eliteMinAffixes = { 1, 1, 1, 2 };
+    public int[] eliteMaxAffixes = { 1, 2, 3, 4 };
+    [Tooltip("Raids roll elites this many times more often than the hills.")]
+    public float raidEliteFactor = 2f;
+    [Tooltip("No new random elites while this many are on the map (hunters and giants ignore it).")]
+    public int maxElites = 14;
+    public float eliteHealthMult = 1.5f;
+    public float eliteSizeMult = 1.2f;
+    [Tooltip("XP and biomass x (1 + this per affix).")]
+    public float eliteRewardPerAffix = 0.75f;
+    [Header("Affixes")]
+    [Tooltip("Armored: damage taken x this (bullets) / x this (explosions).")]
+    public float armoredFactor = 0.4f;
+    public float armoredExplosiveFactor = 0.75f;
+    [Tooltip("Regenerating: share of max health per second, after regenDelay seconds without being hit.")]
+    public float regenPerSecond = 0.03f;
+    public float regenDelay = 3f;
+    [Tooltip("Berserker: up to +this speed / damage at 0 health.")]
+    public float berserkSpeed = 0.8f;
+    public float berserkDamage = 0.8f;
+    [Tooltip("Splitter: small ants it bursts into.")]
+    public Vector2Int splitCount = new Vector2Int(3, 4);
+    [Tooltip("Acid blood: pool radius, lifetime, damage per second to a truck inside and its speed factor.")]
+    public float acidRadius = 7f;
+    public float acidSeconds = 8f;
+    public float acidDps = 8f;
+    [Range(0.2f, 1f)] public float acidSlow = 0.5f;
+    [Tooltip("Spiked: damage to a truck that rams it.")]
+    public float spikeDamage = 25f;
+    [Header("Elite hunters (lone elites roaming everywhere)")]
+    [Tooltip("Hunters alive at once, by evolution tier 0..3.")]
+    public int[] hunterMax = { 2, 3, 4, 6 };
+    [Tooltip("Seconds between a hunter's death and the next one.")]
+    public Vector2 hunterRespawn = new Vector2(90f, 180f);
+    [Tooltip("They appear at least this far from every truck (not in view) and from the base.")]
+    public float hunterMinPlayerDistance = 450f;
+    public float hunterBaseKeepOut = 500f;
+
     [Header("Colonies (towns and the front line)")]
     [Tooltip("Towns at the start of a game, as far from the base as the map allows (initialAnthills is no longer used).")]
     public int initialColonies = 6;
@@ -267,6 +308,12 @@ public class AnthillSettings : ScriptableObject
     [Tooltip("Hive variants A Brood Mound / B Bone Spire / C Hive Maw (Blender H05_Abomination_*); variant i lays giant kind i (Brute / Titan / Horror).")]
     public HiveModel[] hiveModels;
     [HideInInspector] public bool hiveModelsV1;
+
+    static int At(int[] a, int tier, int fallback) => a == null || a.Length == 0 ? fallback : a[Mathf.Clamp(tier, 0, a.Length - 1)];
+    public float EliteChance(int tier) => eliteChance == null || eliteChance.Length == 0 ? 0f : eliteChance[Mathf.Clamp(tier, 0, eliteChance.Length - 1)];
+    public int EliteMin(int tier) => At(eliteMinAffixes, tier, 1);
+    public int EliteMax(int tier) => Mathf.Max(EliteMin(tier), At(eliteMaxAffixes, tier, 1));
+    public int HunterMax(int tier) => At(hunterMax, tier, 2);
 
     public AnthillLevel GetLevel(int level) => levels[Mathf.Clamp(level, 1, levels.Length) - 1];
     public int HiveVariants => hiveModels != null && hiveModels.Length > 0 ? hiveModels.Length : 1;

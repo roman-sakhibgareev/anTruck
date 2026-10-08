@@ -107,6 +107,7 @@ public class GameUI : MonoBehaviour
         UpdateBase(defense);
         UpdateQueenBars();
         UpdateHillBars();
+        UpdateEliteMarkers();
 
         toastTimer -= Time.unscaledDeltaTime;
         toastText.color = new Color(1f, 1f, 1f, Mathf.Clamp01(toastTimer));
@@ -195,6 +196,16 @@ public class GameUI : MonoBehaviour
         }
         for (int i = used; i < queenBars.Count; i++)
             if (queenBars[i].gameObject.activeSelf) queenBars[i].gameObject.SetActive(false);
+    }
+
+    // Name, health and affix icons over the elites near the truck.
+    EliteMarkers eliteMarkers;
+    public float eliteMarkerDistance = 170f;
+
+    void UpdateEliteMarkers()
+    {
+        if (eliteMarkers == null) eliteMarkers = new EliteMarkers(hud.transform, hudRect);
+        eliteMarkers.Refresh(Camera.main, Truck != null ? Truck.transform.position : Vector3.zero, eliteMarkerDistance);
     }
 
     void UpdateHillBars()
