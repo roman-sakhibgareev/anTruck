@@ -186,6 +186,7 @@ public class AntManager : MonoBehaviour
     static readonly int TurnLHash = Animator.StringToHash("Turn_L");
     static readonly int TurnRHash = Animator.StringToHash("Turn_R");
     static readonly int AttackHash = Animator.StringToHash("Attack");
+    static readonly int AlertHash = Animator.StringToHash("Alert");
     static readonly int DeathHash = Animator.StringToHash("Death");
     static readonly int HurtHash = Animator.StringToHash("Locomotion_Hurt");
     static readonly int DyingHash = Animator.StringToHash("Locomotion_Dying");
@@ -202,7 +203,7 @@ public class AntManager : MonoBehaviour
     static readonly int TurnSpeedParam = Animator.StringToHash("TurnSpeed");
     static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
     const int StateLoco = 0, StateTurnL = 1, StateTurnR = 2, StateAttack = 3, StateDeath = 4,
-        StateGrab = 5, StateDrop = 6, StateJumpWindup = 7, StateJumpAir = 8, StateJumpLand = 9;
+        StateGrab = 5, StateDrop = 6, StateJumpWindup = 7, StateJumpAir = 8, StateJumpLand = 9, StateAlert = 10;
     const float AttackClipLength = 1f;
     const float HurtAttackClipLength = 1.67f;
     const float GrabLength = 1.2f, GrabAttachAt = 0.6f, DropLength = 1f, DropReleaseAt = 0.27f;
@@ -1012,8 +1013,9 @@ public class AntManager : MonoBehaviour
         a.transform.SetPositionAndRotation(a.position + Vector3.up * a.yOffset, Quaternion.LookRotation(fwd, a.up));
     }
 
-    // Locomotion blend by the real speed so the feet don't slide: Gait 0 idle, 1 walk, 2 run;
-    // MoveSpeed plays the clip faster / slower between and beyond the native speeds. Turning
+    // Locomotion blend by the real speed so the feet don't slide: Gait 0 idle, 1 walk, 2 run,
+    // 3 sprint (if the model has one); MoveSpeed plays the clip faster / slower between and
+    // beyond the native speeds. Turning
     // on the spot plays Turn_L / Turn_R at the real angular speed. Hurt / dying ants crawl
     // (Gait 0 idle, 1 crawl, clips built for Walk x 0.7 / x 0.4); a worker with loot uses the
     // Carry set.
@@ -1035,6 +1037,7 @@ public class AntManager : MonoBehaviour
         }
         SetState(a, StateLoco);
         float walk = role.NativeWalk, run = role.NativeRun;
+        float sprint = a.condition == 0 ? role.NativeSprint : 0f;
         if (a.condition > 0)
         {
             walk *= a.condition == 1 ? HurtSpeedFactor : DyingSpeedFactor;
@@ -1046,7 +1049,9 @@ public class AntManager : MonoBehaviour
         else if (v < walk * 0.3f) { gait = v / (walk * 0.3f); mul = 0.3f; }
         else if (v <= walk) { gait = 1f; mul = v / walk; }
         else if (v < run) { gait = 1f + (v - walk) / (run - walk); mul = 1f; }
-        else { gait = a.condition > 0 ? 1f : 2f; mul = v / run; }
+        else if (sprint <= run) { gait = a.condition > 0 ? 1f : 2f; mul = v / run; }
+        else if (v < sprint) { gait = 2f + (v - run) / (sprint - run); mul = 1f; }
+        else { gait = 3f; mul = v / sprint; }
         a.animator.SetFloat(GaitParam, gait);
         a.animator.SetFloat(MoveSpeedParam, mul);
     }
@@ -1101,6 +1106,7 @@ public class AntManager : MonoBehaviour
             case StateJumpWindup: hash = JumpWindupHash; break;
             case StateJumpAir: hash = JumpAirHash; break;
             case StateJumpLand: hash = JumpLandHash; break;
+            case StateAlert: hash = AlertHash; break;
             default: hash = kind == 0 ? LocomotionHash : kind == 1 ? HurtHash : kind == 2 ? DyingHash : CarryHash; break;
         }
         a.animator.CrossFadeInFixedTime(hash, crossFade, 0);
@@ -1121,6 +1127,48 @@ public class AntManager : MonoBehaviour
         // Attack returns to Locomotion by itself: remember that.
         a.animState = StateKey(a, StateLoco);
         if (a.animator != null) a.animator.SetFloat(GaitParam, 0f);
+    }
+
+    // A group noticed a truck (or was called in to help): the ant nearest to it and a couple of
+    // others rear up and sound the alarm (Alert clip, on the spot, facing the truck) before
+    // they run in.
+    public void AlertGroup(AntGroup g, Vector3 towards)
+    {
+        Ant first = null;
+        float best = float.MaxValue;
+        for (int i = 0; i < g.ants.Count; i++)
+        {
+            Ant a = g.ants[i];
+            if (!CanAlert(a)) continue;
+            float d = FlatDistanceSq(a.position, towards);
+            if (d < best)
+            {
+                best = d;
+                first = a;
+            }
+        }
+        if (first == null) return;
+        PlayAlert(first);
+        int extra = Mathf.Min(2, g.ants.Count / 6);
+        for (int k = 0; k < extra; k++)
+        {
+            Ant o = g.ants[rng.Next(g.ants.Count)];
+            if (CanAlert(o)) PlayAlert(o);
+        }
+    }
+
+    static bool CanAlert(Ant a) => a.alive && a.animator != null && a.role.alertLength > 0f && a.condition == 0
+        && a.emergeTimer <= 0f && a.jumpPhase == 0 && a.actionTimer <= 0f && !a.carrying;
+
+    void PlayAlert(Ant a)
+    {
+        a.actionTimer = a.role.alertLength;
+        a.moveSpeed = 0f;
+        a.animState = -1;
+        SetState(a, StateAlert);
+        // Alert returns to Locomotion by itself: remember that.
+        a.animState = StateKey(a, StateLoco);
+        a.animator.SetFloat(GaitParam, 0f);
     }
 
     void SetFlash(Ant a, bool on)

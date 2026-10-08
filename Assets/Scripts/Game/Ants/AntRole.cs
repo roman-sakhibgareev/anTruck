@@ -39,10 +39,14 @@ public class AntRole : ScriptableObject
     [Header("Native animation speeds at scale 1 (README): feet don't slide at these")]
     public float nativeWalkSpeed = 3f;
     public float nativeRunSpeed = 6.1f;
+    [Tooltip("Sprint (and the worker's Carry_Sprint) clip, m/s at scale 1; 0 = no Sprint clip.")]
+    public float nativeSprintSpeed;
     [Tooltip("Degrees per second of Turn_L / Turn_R (angular speed does not depend on scale).")]
     public float nativeTurnSpeed = 60f;
     [Tooltip("The Death clip ends with the body this high above the ground (scale 1): the corpse is lowered by it.")]
     public float deathRestHeight = 0f;
+    [Tooltip("Length of the Alert clip, s (0 = no Alert clip).")]
+    public float alertLength;
 
     [Header("Movement (m/s at the current scale; 0 = native × scale)")]
     public float walkSpeed;
@@ -82,6 +86,7 @@ public class AntRole : ScriptableObject
 
     public float NativeWalk => nativeWalkSpeed * scale;
     public float NativeRun => nativeRunSpeed * scale;
+    public float NativeSprint => nativeSprintSpeed * scale;
     public float WalkSpeed => walkSpeed > 0f ? walkSpeed : NativeWalk;
     public float RunSpeed => runSpeed > 0f ? runSpeed : NativeRun;
     public float TurnSpeed => turnSpeed > 0f ? turnSpeed : nativeTurnSpeed;

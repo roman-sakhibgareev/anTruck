@@ -2,7 +2,7 @@ using UnityEditor;
 using UnityEngine;
 
 // Import settings for fromBlender/Ants (copied to Assets/Models/Ants). Ants: Generic rig, no
-// root node, clips Idle / Walk / Run / Turn_L / Turn_R loop, Attack / Death play once.
+// root node, clips Idle / Walk / Run / Sprint / Turn_L / Turn_R loop, Attack / Alert / Death play once.
 // Anthills: static meshes without animation; readable so the dome colliders can be cooked
 // at runtime. The Blender nested-axis fix of BlenderModelPostprocessor is not needed here:
 // the ants' only nested objects are bones (animated in their own space) and the anthill
@@ -11,7 +11,8 @@ public class AntModelPostprocessor : AssetPostprocessor
 {
     const string Folder = "Assets/Models/Ants/";
     static readonly string[] LoopingClips = { "Idle", "Walk", "Run", "Turn_L", "Turn_R",
-        "Idle_Hurt", "Crawl_Hurt", "Idle_Dying", "Crawl_Dying", "Carry_Idle", "Carry_Walk", "Carry_Run", "Jump_Air" };
+        "Idle_Hurt", "Crawl_Hurt", "Idle_Dying", "Crawl_Dying", "Carry_Idle", "Carry_Walk", "Carry_Run", "Jump_Air",
+        "Sprint", "Carry_Sprint" };
 
     bool IsAnt => assetPath.StartsWith(Folder) && System.IO.Path.GetFileName(assetPath).StartsWith("A0") && !IsLimbs;
     // *_Limbs.fbx: one static mesh per limb (flying gibs), no skeleton.

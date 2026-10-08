@@ -4,9 +4,9 @@ using UnityEngine;
 
 // Builds the ant / anthill assets from the fromBlender models (Assets/Models/Ants):
 //  * AntAnimator.controller: one controller for every ant. Locomotion blend trees on "Gait"
-//    (healthy Idle 0 > Walk 1 > Run 2; Locomotion_Hurt / _Dying Idle 0 > Crawl 1; Carry
-//    Carry_Idle > Carry_Walk > Carry_Run), Turn_L, Turn_R, Attack / Attack_Hurt / Attack_Dying,
-//    Grab, Drop, Death and the hopper's Jump_Windup / Jump_Air / Jump_Land / Leap_Attack. The
+//    (healthy Idle 0 > Walk 1 > Run 2 > Sprint 3; Locomotion_Hurt / _Dying Idle 0 > Crawl 1;
+//    Carry Carry_Idle > Carry_Walk > Carry_Run > Carry_Sprint), Turn_L, Turn_R, Attack /
+//    Attack_Hurt / Attack_Dying, Alert, Grab, Drop, Death and the hopper's Jump_Windup / Jump_Air / Jump_Land / Leap_Attack. The
 //    code picks the state (CrossFade) and sets Gait / MoveSpeed / TurnSpeed; no root motion.
 //  * AntAnimator_<Role>.overrideController: the same graph with that model's own clips.
 //  * Ant_<Role>.prefab: the model with its Animator and AntLimbRig (limbs flying off);
@@ -95,7 +95,7 @@ public static class AntAssetBuilder
     {
         public AntRoleType type;
         public string name;
-        public float scale, center, hitRadius, hitHalf, collision, walk, run, turn, deathRest;
+        public float scale, center, hitRadius, hitHalf, collision, walk, run, sprint, turn, deathRest;
         public Vector3 size;
         public Color cube;
         public float health, dmgUnits, dmgStructures, bite, reach;
@@ -111,19 +111,19 @@ public static class AntAssetBuilder
         var specs = new[]
         {
             new RoleSpec { type = AntRoleType.Worker, name = "Строитель", scale = 1f, size = new Vector3(3.1f, 1.4f, 3.4f), center = 0.65f,
-                hitRadius = 0.38f, hitHalf = 1.05f, collision = 1.05f, walk = 1.6f, run = 3.5f, turn = 61f, deathRest = 0.12f,
+                hitRadius = 0.38f, hitHalf = 1.05f, collision = 1.05f, walk = 1.6f, run = 3.5f, sprint = 9.45f, turn = 61f, deathRest = 0.12f,
                 cube = new Color(0.75f, 0.45f, 0.2f), health = 25f, dmgUnits = 3f, dmgStructures = 12f, bite = 1f, reach = 0.5f, xp = 1, biomass = 1,
                 targetWalk = 2.2f, targetRun = 4.6f },
             new RoleSpec { type = AntRoleType.Soldier, name = "Солдат", scale = 1f, size = new Vector3(4.4f, 2.1f, 5.5f), center = 1f,
-                hitRadius = 0.6f, hitHalf = 1.65f, collision = 1.7f, walk = 1.6f, run = 4f, turn = 49f, deathRest = 0.03f,
+                hitRadius = 0.6f, hitHalf = 1.65f, collision = 1.7f, walk = 1.6f, run = 4f, sprint = 10.95f, turn = 49f, deathRest = 0.03f,
                 cube = new Color(0.55f, 0.1f, 0.1f), health = 90f, dmgUnits = 10f, dmgStructures = 5f, bite = 1.2f, reach = 0.7f, xp = 3, biomass = 2,
                 targetWalk = 2.4f, targetRun = 5.2f },
             new RoleSpec { type = AntRoleType.Queen, name = "Королева", scale = 0.7f, size = new Vector3(8.2f, 3.5f, 11.5f), center = 1.7f,
-                hitRadius = 1.2f, hitHalf = 3.9f, collision = 3.65f, walk = 1.7f, run = 3.85f, turn = 37f, deathRest = 0.37f,
+                hitRadius = 1.2f, hitHalf = 3.9f, collision = 3.65f, walk = 1.7f, run = 3.85f, sprint = 9.5f, turn = 37f, deathRest = 0.37f,
                 cube = new Color(0.6f, 0.2f, 0.7f), health = 200f, dmgUnits = 2f, dmgStructures = 0f, bite = 2f, reach = 0.5f, xp = 60, biomass = 40,
                 targetWalk = 1.6f, targetRun = 3.2f },
             new RoleSpec { type = AntRoleType.Hopper, name = "Прыгун", scale = 1f, size = new Vector3(3.3f, 1.9f, 4.2f), center = 0.9f,
-                hitRadius = 0.5f, hitHalf = 1.3f, collision = 1.3f, walk = 1.5f, run = 3.75f, turn = 71f, deathRest = 0.02f,
+                hitRadius = 0.5f, hitHalf = 1.3f, collision = 1.3f, walk = 1.5f, run = 3.75f, sprint = 12.3f, turn = 71f, deathRest = 0.02f,
                 cube = new Color(0.3f, 0.7f, 0.2f), health = 70f, dmgUnits = 8f, dmgStructures = 4f, bite = 1.1f, reach = 0.6f, xp = 3, biomass = 2,
                 targetWalk = 2.6f, targetRun = 6f },
         };
@@ -171,6 +171,9 @@ public static class AntAssetBuilder
             role.collisionRadius = sp.collision;
             role.nativeWalkSpeed = sp.walk;
             role.nativeRunSpeed = sp.run;
+            role.nativeSprintSpeed = sp.sprint;
+            var alert = Clip(RoleModels[i], "Alert", false);
+            role.alertLength = alert != null ? alert.length : 0f;
             role.nativeTurnSpeed = sp.turn;
             role.deathRestHeight = sp.deathRest;
             EditorUtility.SetDirty(role);
@@ -253,11 +256,11 @@ public static class AntAssetBuilder
             return st;
         }
 
-        var loco = Locomotion("Locomotion", "Idle", "Walk", "Run");
+        var loco = Locomotion("Locomotion", "Idle", "Walk", "Run", "Sprint");
         sm.defaultState = loco;
         var hurt = Locomotion("Locomotion_Hurt", "Idle_Hurt", "Crawl_Hurt");
         var dying = Locomotion("Locomotion_Dying", "Idle_Dying", "Crawl_Dying");
-        var carry = Locomotion("Carry", "Carry_Idle", "Carry_Walk", "Carry_Run");
+        var carry = Locomotion("Carry", "Carry_Idle", "Carry_Walk", "Carry_Run", "Carry_Sprint");
 
         foreach (var name in new[] { "Turn_L", "Turn_R" })
         {
@@ -266,6 +269,7 @@ public static class AntAssetBuilder
             s2.speedParameter = "TurnSpeed";
         }
         Single("Attack", loco);
+        Single("Alert", loco);
         Single("Attack_Hurt", hurt);
         Single("Attack_Dying", dying);
         Single("Grab", carry);

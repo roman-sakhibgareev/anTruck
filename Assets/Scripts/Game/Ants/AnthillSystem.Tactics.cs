@@ -27,12 +27,17 @@ public partial class AnthillSystem
     const float HurtMemory = 4f;          // s: a shot group goes after the shooter a little further
     const float HillHitMemory = 6f;       // s: the dome was hit — everybody out
     const float LoneRetreatTime = 15f;    // s: running away with no anthill to run to
+    const float AlertCooldown = 15f;      // s between two alarms of one group
 
     float planTimer;
 
     void UpdateTactics(float dt)
     {
-        for (int i = 0; i < groups.Count; i++) UpdateTarget(groups[i]);
+        for (int i = 0; i < groups.Count; i++)
+        {
+            UpdateTarget(groups[i]);
+            if (groups[i].alertPending) SoundAlarm(groups[i]);
+        }
         planTimer -= dt;
         if (planTimer > 0f) return;
         planTimer = PlanInterval;
@@ -82,13 +87,29 @@ public partial class AnthillSystem
         }
     }
 
-    // The fight begins: remember where (leash of roaming groups) and how many we were (morale).
+    // The fight begins: remember where (leash of roaming groups) and how many we were (morale);
+    // a few ants sound the alarm (not again for AlertCooldown) once the group is on the map.
     void Engage(AntGroup g, Vector3 point)
     {
         g.engaged = true;
         g.engagePoint = point;
         g.engageStrength = Mathf.Max(1, g.Population);
         Plan(g);
+        if (g.aggro && Time.time - g.lastAlert > AlertCooldown) g.alertPending = true;
+    }
+
+    void SoundAlarm(AntGroup g)
+    {
+        var truck = TruckEntity.Find(g.targetTruckId);
+        if (!g.aggro || truck == null)
+        {
+            g.alertPending = false;
+            return;
+        }
+        if (g.Materialized == 0) return;
+        g.alertPending = false;
+        g.lastAlert = Time.time;
+        ants.AlertGroup(g, truck.transform.position);
     }
 
     void Disengage(AntGroup g)

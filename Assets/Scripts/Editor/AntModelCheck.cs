@@ -7,14 +7,14 @@ using UnityEngine;
 // prints a report. Ants: root scale, facing (+Z like the trucks), feet on the ground, every
 // clip sampled frame by frame for distortions (bone lengths must stay as in the bind pose,
 // no NaN, the mesh stays on / above the ground) and the stride speed of the planted feet in
-// Walk / Run / Turn (to compare with the README speeds). Anthills: scale, ground contact,
+// Walk / Run / Sprint / Turn (to compare with the README speeds). Anthills: scale, ground contact,
 // the expected children and spawn points facing away from the hill.
 public static class AntModelCheck
 {
     const string Folder = "Assets/Models/Ants/";
     static readonly string[] Ants = { "A01_Worker", "A02_Soldier", "A03_Queen", "A05_Hopper" };
     static readonly string[] Anthills = { "H01_Anthill_L1", "H02_Anthill_L2", "H03_Anthill_L3", "H04_Anthill_L4" };
-    static readonly string[] Clips = { "Idle", "Walk", "Run", "Turn_L", "Turn_R", "Attack", "Death" };
+    static readonly string[] Clips = { "Idle", "Walk", "Run", "Sprint", "Carry_Sprint", "Turn_L", "Turn_R", "Attack", "Alert", "Death" };
     static readonly string[] Feet = { "Leg_L1_Tarsus", "Leg_L2_Tarsus", "Leg_L3_Tarsus", "Leg_R1_Tarsus", "Leg_R2_Tarsus", "Leg_R3_Tarsus" };
 
     [MenuItem("Tools/Truck Prototype/Check Ant Models")]
@@ -70,10 +70,11 @@ public static class AntModelCheck
             Bounds rest = WorldBounds(mesh, smr.transform);
             sb.Append($"bind pose: min y {rest.min.y:0.00}, height {rest.size.y:0.00}, length {rest.size.z:0.00}, width {rest.size.x:0.00}\n");
 
-            // Bind pose bone lengths (parent → child), to detect stretching in clips.
+            // Bind pose bone lengths (parent → child), to detect stretching in clips. Root → Thorax
+            // is the body's height over the ground (it bobs, rears up in Alert), not a bone.
             var restLengths = new Dictionary<Transform, float>();
             foreach (var b in smr.bones)
-                if (b.parent != null) restLengths[b] = Vector3.Distance(b.position, b.parent.position);
+                if (b.parent != null && b.parent.name != "Root") restLengths[b] = Vector3.Distance(b.position, b.parent.position);
 
             var clips = new Dictionary<string, AnimationClip>();
             foreach (var o in AssetDatabase.LoadAllAssetsAtPath(path))
@@ -179,7 +180,7 @@ public static class AntModelCheck
         Object.DestroyImmediate(mesh);
 
         string stride = "";
-        if (speeds.Count > 0 && (clip.name == "Walk" || clip.name == "Run"))
+        if (speeds.Count > 0 && (clip.name == "Walk" || clip.name == "Run" || clip.name.EndsWith("Sprint")))
             stride = $", planted tips move back at {Median(speeds):0.00} m/s ({speeds.Count} samples)";
         if (angular.Count > 0 && clip.name.StartsWith("Turn"))
             stride = $", planted tips sweep {Median(angular):0} °/s around the centre ({angular.Count} samples)";

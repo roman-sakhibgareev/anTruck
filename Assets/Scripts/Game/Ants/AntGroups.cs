@@ -58,6 +58,8 @@ public abstract class AntGroup
     public int engageStrength;
     public float lastHurt = -100f;
     public float retreatUntil;         // a retreat with no anthill to run to: until this time
+    public float lastAlert = -100f;    // Time.time its ants last sounded the alarm (Alert clip)
+    public bool alertPending;          // …and will as soon as some of them are on the map
 
     // Scratch values of the materializer, refreshed every frame.
     public float playerDistance;

@@ -26,8 +26,10 @@ MonoBehaviour:
   cubeColor: {r: 0.3, g: 0.7, b: 0.2, a: 1}
   nativeWalkSpeed: 1.5
   nativeRunSpeed: 3.75
+  nativeSprintSpeed: 12.3
   nativeTurnSpeed: 71
   deathRestHeight: 0.02
+  alertLength: 1
   walkSpeed: 5.46
   runSpeed: 12.599999
   turnSpeed: 0
