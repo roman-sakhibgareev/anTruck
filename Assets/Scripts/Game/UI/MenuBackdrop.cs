@@ -6,7 +6,7 @@ using UnityEngine;
 // horizon. A separate diorama high above the map, seen by its own camera; the real world (paused
 // behind the menu) is not touched, only the fog / ambient / sun are borrowed and restored in
 // Hide(). Everything runs on unscaled time (the game is paused while the menu is up).
-public class MenuBackdrop : MonoBehaviour
+public partial class MenuBackdrop : MonoBehaviour
 {
     // ---- Tuning ----
     const float RootHeight = 4000f;                    // above the map: the real world is never in view
@@ -19,12 +19,13 @@ public class MenuBackdrop : MonoBehaviour
     const int FarWorkerCount = 9;
     const float FarWorkerScale = 1.3f;
     const float WorkerScale = 1.8f;                    // bigger than in the game: the menu is a close-up
-    const float GiantScale = 1.6f;
-    const float GiantZ = 330f, GiantRange = 380f;
-    static readonly Color FogColor = new Color(0.27f, 0.19f, 0.22f);
-    const float FogDensity = 0.0036f;
-    // Hives: x, z, extra scale. The hive models are ~190 m wide, so they stand far back.
-    static readonly Vector3[] HiveSpots = { new Vector3(-200f, 340f, 1.0f), new Vector3(30f, 440f, 1.1f), new Vector3(290f, 400f, 0.95f) };
+    const float GiantScale = 3.2f;                     // twice as far as before, twice as big: same size on screen
+    const float GiantZ = 660f, GiantRange = 760f;
+    static readonly Color FogColor = new Color(0.40f, 0.30f, 0.34f);
+    const float FogDensity = 0.0022f;
+    // Hives: x, z, extra scale. The hive models are ~190 m wide; they stand twice as far as the
+    // first version (and are scaled up a bit so they still read through the fog).
+    static readonly Vector3[] HiveSpots = { new Vector3(110f, 700f, 1.7f), new Vector3(420f, 800f, 1.8f), new Vector3(800f, 830f, 1.6f) };
 
     // Same clip timings as AntManager's forager carry.
     const float GrabLength = 1.2f, GrabAttachAt = 0.6f, DropLength = 1f, DropReleaseAt = 0.27f;
@@ -141,7 +142,7 @@ public class MenuBackdrop : MonoBehaviour
         RenderSettings.fogColor = FogColor;
         RenderSettings.fogDensity = FogDensity;
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-        RenderSettings.ambientLight = new Color(0.40f, 0.36f, 0.40f);
+        RenderSettings.ambientLight = new Color(0.50f, 0.50f, 0.56f);
 
         sun = RenderSettings.sun;
         if (sun == null)
@@ -153,9 +154,9 @@ public class MenuBackdrop : MonoBehaviour
             oldSunColor = sun.color;
             oldSunIntensity = sun.intensity;
             oldSunRotation = sun.transform.rotation;
-            sun.color = new Color(1f, 0.62f, 0.45f);
-            sun.intensity = 1.1f;
-            sun.transform.rotation = Quaternion.Euler(26f, 150f, 0f);
+            sun.color = new Color(1f, 0.88f, 0.72f);
+            sun.intensity = 1.3f;
+            sun.transform.rotation = Quaternion.Euler(34f, 150f, 0f);
         }
     }
 
@@ -205,12 +206,14 @@ public class MenuBackdrop : MonoBehaviour
         cam.backgroundColor = FogColor;
         cam.fieldOfView = 55f;
         cam.nearClipPlane = 0.1f;
-        cam.farClipPlane = 1500f;
+        cam.farClipPlane = 2600f;
         cam.depth = 100f;
         cam.allowHDR = false;
         cam.enabled = false;
 
         BuildGround();
+        BuildSky();
+        BuildScenery();
         BuildHole(Hole, 1f);
         BuildPile(Pile, 1f);
         BuildHole(FarHole, 0.7f);
@@ -228,12 +231,23 @@ public class MenuBackdrop : MonoBehaviour
         ground.name = "Ground";
         Destroy(ground.GetComponent<Collider>());
         ground.transform.SetParent(root, false);
-        ground.transform.localScale = new Vector3(160f, 1f, 160f);
-        ground.GetComponent<Renderer>().sharedMaterial = Mat(new Color(0.32f, 0.23f, 0.15f), 0f);
+        ground.transform.localScale = new Vector3(GroundHalf / 5f, 1f, GroundHalf / 5f);
+        ground.GetComponent<Renderer>().sharedMaterial = MakeGroundMaterial();
+        // Trodden dirt under the two ant sites.
+        var dirt = Mat(new Color(0.34f, 0.24f, 0.15f), 0f);
+        foreach (var site in new[] { new Vector4(7f, 10f, 22f, 12f), new Vector4(30f, 66f, 14f, 8f) })
+        {
+            var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(disc.GetComponent<Collider>());
+            disc.transform.SetParent(root, false);
+            disc.transform.localPosition = new Vector3(site.x, 0.02f, site.y);
+            disc.transform.localScale = new Vector3(site.z, 0.01f, site.w);
+            disc.GetComponent<Renderer>().sharedMaterial = dirt;
+        }
 
         // Pebbles and tufts so the dirt is not a flat sheet.
         var stone = Mat(new Color(0.28f, 0.24f, 0.2f), 0.1f);
-        var grass = Mat(new Color(0.16f, 0.2f, 0.1f), 0.05f);
+        var grass = Mat(new Color(0.17f, 0.40f, 0.10f), 0.05f);
         for (int i = 0; i < 90; i++)
         {
             float x = Rand(-40f, 40f), z = Rand(-4f, 60f);
@@ -443,6 +457,7 @@ public class MenuBackdrop : MonoBehaviour
         float dt = Time.unscaledDeltaTime;
         time += dt;
         UpdateCamera();
+        UpdateSky();
         for (int i = 0; i < workers.Count; i++) UpdateWorker(workers[i], dt);
         Separate();
         UpdateGiant(dt);
@@ -487,9 +502,9 @@ public class MenuBackdrop : MonoBehaviour
     // Slow drift so the picture is alive even when nothing is in front of the lens.
     void UpdateCamera()
     {
-        Vector3 pos = root.position + new Vector3(Mathf.Sin(time * 0.11f) * 1.2f, 3.4f + Mathf.Sin(time * 0.17f) * 0.1f, -2.5f);
+        Vector3 pos = root.position + new Vector3(Mathf.Sin(time * 0.11f) * 1.2f, 6f + Mathf.Sin(time * 0.17f) * 0.1f, -2.5f);
         cam.transform.position = pos;
-        cam.transform.rotation = Quaternion.Euler(7f, 12f + Mathf.Sin(time * 0.07f) * 2.5f, 0f);
+        cam.transform.rotation = Quaternion.Euler(8f, 22f + Mathf.Sin(time * 0.07f) * 2.5f, 0f);
     }
 
     void UpdateWorker(Worker w, float dt)

@@ -1,0 +1,60 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a259581417c1c54888d07e8f8a06c06, type: 3}
+  m_Name: MenuScenery
+  m_EditorClassIdentifier: Assembly-CSharp::MenuScenery
+  happyHouses:
+  - {fileID: 919132149155446097, guid: efba6f08b6251374fa76518839995037, type: 3}
+  - {fileID: 919132149155446097, guid: d24cbc6739cfb67408313fa0ff1fa4b1, type: 3}
+  - {fileID: 919132149155446097, guid: 25981f9c334dd4e4ea8607b839e179d1, type: 3}
+  - {fileID: 919132149155446097, guid: ca8afbf808f4d8c4fa1a7738d21e798e, type: 3}
+  happyTrees:
+  - {fileID: 919132149155446097, guid: 0bb5f1a0f40cf1d40baffcbb3d51a10c, type: 3}
+  - {fileID: 919132149155446097, guid: c08421ff72b50514ca367fef4f559e71, type: 3}
+  - {fileID: 919132149155446097, guid: 075750d5f44bb9e40af83b9cbc3c2827, type: 3}
+  - {fileID: 919132149155446097, guid: 241e67b6aaf45f44eb34d5dde408bb8c, type: 3}
+  - {fileID: 919132149155446097, guid: e9eafa9ca4ccd4448903ef12b9eab0bf, type: 3}
+  - {fileID: 919132149155446097, guid: 7eb314d10973a044a8eaa2b49aa384ed, type: 3}
+  happyFields:
+  - {fileID: 919132149155446097, guid: b1c4b5ed5b8c06c40a95052ef14c21f4, type: 3}
+  - {fileID: 919132149155446097, guid: 6b48dce096e51064f830215fa3289bb5, type: 3}
+  - {fileID: 919132149155446097, guid: 884e816511567604a8dc585e5546872f, type: 3}
+  - {fileID: 919132149155446097, guid: 00a4f513df9da2b449f67f266b935ad3, type: 3}
+  happyExtras:
+  - {fileID: 919132149155446097, guid: 49b9bd844810ffe4284edaead92b2cd8, type: 3}
+  - {fileID: 919132149155446097, guid: e4706480114ab524d8044cbedced3515, type: 3}
+  - {fileID: 919132149155446097, guid: c9982df78739f504bb306b1efd14c543, type: 3}
+  - {fileID: 919132149155446097, guid: 393c52a1974038949984c1e094aa776f, type: 3}
+  - {fileID: 919132149155446097, guid: bfda7e98bff0aca419673545825de1f4, type: 3}
+  - {fileID: 919132149155446097, guid: f6da0cc540f106e49a9a70d46092379c, type: 3}
+  - {fileID: 919132149155446097, guid: aa0216bfba03f624d8ffe3b1eb1e036e, type: 3}
+  infestedHouses:
+  - {fileID: 919132149155446097, guid: 9cfaf10d66815d342b9c3c7cc76215f4, type: 3}
+  - {fileID: 919132149155446097, guid: 337718e4f5765db4d8981a47902b8d7c, type: 3}
+  - {fileID: 919132149155446097, guid: a01b2f4ee74f3884599b75ccaec9836b, type: 3}
+  - {fileID: 919132149155446097, guid: bec1a998193903546a64e14b0e354708, type: 3}
+  infestedTrees:
+  - {fileID: 919132149155446097, guid: ad47ecc79e233974f91840c8c8fbc7f9, type: 3}
+  - {fileID: 919132149155446097, guid: 0868c8c44ab98db468660218dbc37129, type: 3}
+  - {fileID: 919132149155446097, guid: 8e8b1d9582f3fea46b1bd60078ee0abc, type: 3}
+  infestedExtras:
+  - {fileID: 919132149155446097, guid: 3c341422c614bf948b6a6ce4f7520cca, type: 3}
+  - {fileID: 919132149155446097, guid: a338be2570140b74b89b5bc7398ca168, type: 3}
+  - {fileID: 919132149155446097, guid: dc4e99ccf445b1240bb9957a655e4093, type: 3}
+  - {fileID: 919132149155446097, guid: 63627bb02b5149c4e8dc8176c5c4a3a6, type: 3}
+  - {fileID: 919132149155446097, guid: 31306efa47da8124a9ad3e56e94c5e2a, type: 3}
+  - {fileID: 919132149155446097, guid: e60c8839f91c93746a1f4f803b34b6ce, type: 3}
+  - {fileID: 919132149155446097, guid: 37eb463f73171d547a6df0b8a81a106d, type: 3}
+  - {fileID: 919132149155446097, guid: 9cf4770821f32404e94171318b868786, type: 3}
+  - {fileID: 919132149155446097, guid: 7dafbe7118378aa48a175513cdb9842f, type: 3}
+  - {fileID: 919132149155446097, guid: aa429dec0eeb0b2469db72045de6dafb, type: 3}
+  - {fileID: 919132149155446097, guid: 1af1cadab5f855c4fa79bac87f1a5ff6, type: 3}

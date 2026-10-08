@@ -1,6 +1,6 @@
 # Main menu and save system
 
-**Status:** Main menu (Продолжить / Новая игра / Настройки / Выйти из игры) over a living 3D backdrop, pause menu with Save and Quit, save file with header + rolling backup. Verified in the Editor (Play Mode); not built or tried in a standalone player.
+**Status (updated):** the backdrop is now a three-zone scene (happy fields and village, infected village, horror hives); see the Backdrop section. Main menu (Продолжить / Новая игра / Настройки / Выйти из игры) over a living 3D backdrop, pause menu with Save and Quit, save file with header + rolling backup. Verified in the Editor (Play Mode); not built or tried in a standalone player.
 
 ## Where the code is
 
@@ -16,7 +16,12 @@
 A diorama 4000 m above the map (the real world is never in view), seen by its own camera (`MenuCamera`, depth 100). While the menu is up the main camera is disabled and fog, ambient light and the sun are borrowed; `Hide()` restores all of it and destroys the diorama. It runs on unscaled time because the game is paused behind the menu.
 
 - Foreground: 6 workers (plus a second, smaller column of 9 working another pile ~60 m away) (the real `Ant_Worker` prefab and animator controller) walk between a supply pile and a hole: Grab → attach loot to `Carry_Socket` → Carry walk → Drop → loot shrinks into the hole. Same clip timings as `AntManager`'s forager carry.
-- Far: the three real abomination hive prefabs (`settings.Hive(i)`, intact state only, dark tint, dull red point light) 340–440 m away in exponential fog, and one `GiantHorror` that walks across the horizon (scaled 1.6x), rears up now and then (Alert), leaves the view and comes back after a pause.
+- Zones, front to back (the view runs +Z, camera 6 m up, yaw ~22 deg so the scene sits right of the menu column):
+  1. **Happy countryside** (z 0-140, left/centre): green ground, crop patches (wheat, sunflowers, corn, flowers), 7 houses with picket fences and yard props, apple/birch/oak trees. Warm sun, blue-grey sky gradient.
+  2. **Infected village** (z 125-260, right): the `*_Infested` houses/barns at 2.1-2.6x, tilted, darkened, with dead trees, mounds, wrecked vehicles, bony spikes, raised blight patches on the ground and red point lights.
+  3. **Horror hives** (z 700-830, three of them at 1.6-1.8x) and the giant ant, twice the earlier distance, in the haze.
+  Props come from `Assets/Resources/MenuScenery.asset` (filled by **Tools > Truck Prototype > Build Menu Scenery**); the ground is one generated texture that turns grass to blight to dead earth with distance; the sky is a gradient quad that follows the camera (fog does not tint it).
+- Far (old text): the three real abomination hive prefabs (`settings.Hive(i)`, intact state only, dark tint, dull red point light) in exponential fog, and one `GiantHorror` that walks across the horizon (scaled 3.2x), rears up now and then (Alert), leaves the view and comes back after a pause.
 
 ## Saving
 
@@ -36,12 +41,20 @@ A diorama 4000 m above the map (the real world is never in view), seen by its ow
 | Workers drawn at 1.8x | The menu is a close-up; at game size they were a few pixels tall. |
 | Ants in the menu avoid each other with a position push (`Separate()`), not physics | They are animated puppets with colliders stripped; a pairwise push (min distance ~1.15 x (scale a + scale b)) is enough for 15 ants and costs nothing. Standing ants (grab/drop) give way less. |
 | Camera raised to 3.4 m, pitch 7 deg | Lower, the near column hid the distant one. |
+| Villages come from a `Resources` ScriptableObject, not scene wiring | The FBX props are not loadable by name at runtime and a scene rebuild would also rewrite terrain assets. The asset is created by an editor menu item and must be committed. |
+| Infected village to the right of the happy one, not only behind it | Depth alone squeezed both onto the horizon line (camera 6 m high); lateral offset separates them on screen. |
+| Blight patches raised 0.3 m with thick discs | Thin discs at 0.03 m z-fought with the ground at 150+ m. |
+| FBX materials rebuilt on the ants' URP shader (`Recolor`) | Same colours as the originals, avoids shader surprises; also lets infected props be tinted. |
 | Single save slot kept | The request was Continue / New game / Settings / Quit; slots would add a load screen the user did not ask for. |
 | «Выйти из игры» in the editor stops Play Mode | `Application.Quit` does nothing in the Editor. |
 | Pause menu gets Save / Quit game but is otherwise unchanged | The user's complaint was that the main menu was just the pause-style overlay, not the pause menu itself. |
 
 ## Known gaps
 
+- Scenery was tuned against 1280x720 captures with the camera at one pose; sway and the giant crossing were not reviewed. At the horizon the infected props are small: the zones read as colour bands more than as a clear village.
+- The ground colour depends on distance only (one texture row per z); the infected side is faked with raised dark discs.
+- Menu scene adds ~150 prop instances and 4 point lights while the menu is open; cost not measured.
+- I recompiled once while Play Mode was running (editor reported `playing` after I thought it was stopped); the save files were checked afterwards and are untouched.
 - Not tested in a standalone build (fullscreen toggle, `Application.Quit`, the menu camera on other render settings).
 - The giant ant crossing the horizon was only seen partly in screenshots (a long wait between crossings); its Alert animation and the loop were not watched end to end.
 - Fog/sun values were tuned by eye on a 1280x720 capture; no gamepad/keyboard navigation of the menu (mouse only, as before).
@@ -52,6 +65,7 @@ A diorama 4000 m above the map (the real world is never in view), seen by its ow
 
 ## Process notes
 
+- After adding or renaming props, run **Tools > Truck Prototype > Build Menu Scenery** and commit `Assets/Resources/MenuScenery.asset`.
 - No scene rebuild is needed.
 - Never edit `.cs` files while Play Mode is running (I did once by mistake during tuning and stopped Play before recompiling).
 - Left out of the commit on purpose: `Assets/Prototype/AnthillSettings.asset`, `AntAnimator.controller`, `MapTerrain.asset`, `.mcp.json`, `fromBlender/` (unrelated working-tree changes from before this task).
