@@ -18,6 +18,9 @@ public class GroupIntentsView : MonoBehaviour
         public Text label;
     }
 
+    // Indexed by AntTactic.
+    static readonly string[] TacticNames = { "", "оборона", "все в бой", "прикрытие", "атака", "окружение", "отступление" };
+
     readonly List<View> views = new List<View>();
     Transform lineRoot;
     RectTransform canvas;
@@ -60,7 +63,7 @@ public class GroupIntentsView : MonoBehaviour
                 break;
             case Raid r:
                 color = r.Storming ? Color.red : new Color(1f, 0.55f, 0.1f);
-                string state = r.destination != null ? "подкрепление" : r.state == RaidState.Roam ? "бродит" : r.state == RaidState.Chase ? "погоня" : r.insideBase ? "штурм: внутри" : "штурм";
+                string state = r.tactic == AntTactic.Retreat ? (r.destination != null ? "отходит к муравейнику" : "убегает") : r.destination != null ? "подкрепление" : r.state == RaidState.Roam ? "бродит" : r.state == RaidState.Chase ? "погоня" : r.insideBase ? "штурм: внутри" : "штурм";
                 text = $"Рейд{(r.enraged ? " (ярость)" : "")}: {state}\nС{r.Soldiers} Р{r.Workers}";
                 target = r.destination != null ? r.destination.position
                     : r.state == RaidState.Roam ? r.waypoint
@@ -83,6 +86,7 @@ public class GroupIntentsView : MonoBehaviour
             default:
                 return;
         }
+        if (g.tactic != AntTactic.Idle) text += "\nтактика: " + TacticNames[(int)g.tactic];
 
         var v = Next();
         Vector3 a = g.position + Vector3.up * 4f, b = target + Vector3.up * 4f;

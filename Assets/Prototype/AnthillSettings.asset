@@ -26,9 +26,17 @@ MonoBehaviour:
   maxDespawnsPerFrame: 40
   entranceSpawnInterval: 0.35
   guardRadius: 18
-  aggroRadius: 40
-  leashRadius: 80
+  aggroRadius: 70
+  leashRadius: 130
   formationRadius: 5
+  helpRadius: 160
+  escortLeash: 60
+  refugeRadius: 450
+  retreatSpeed: 7
+  retreatStrength: 5
+  moraleBreak: 0.55
+  surroundSoldiers: 8
+  hurtLeashFactor: 1.4
   levels:
   - prefab: {fileID: 3688458334777989502, guid: b88a6e0585430e648ba681d7f1b95cfb, type: 3}
     diameter: 13
@@ -43,7 +51,7 @@ MonoBehaviour:
     guardLimit: 6
     workerShare: 0.58
     raiderCap: 0
-    queenHealth: 150
+    queenHealth: 300
     queenOnTop: 0
     raidSoldiers: 14
     raidWorkers: 0
@@ -61,7 +69,7 @@ MonoBehaviour:
     guardLimit: 9
     workerShare: 0.58
     raiderCap: 0
-    queenHealth: 200
+    queenHealth: 400
     queenOnTop: 1
     raidSoldiers: 20
     raidWorkers: 0
@@ -79,7 +87,7 @@ MonoBehaviour:
     guardLimit: 12
     workerShare: 0.58
     raiderCap: 0
-    queenHealth: 250
+    queenHealth: 500
     queenOnTop: 1
     raidSoldiers: 28
     raidWorkers: 0
@@ -97,7 +105,7 @@ MonoBehaviour:
     guardLimit: 16
     workerShare: 0.55
     raiderCap: 0
-    queenHealth: 320
+    queenHealth: 640
     queenOnTop: 1
     raidSoldiers: 40
     raidWorkers: 0
@@ -110,10 +118,10 @@ MonoBehaviour:
   ruinsLifetime: 90
   maxAnthills: 60
   raidSpeed: 4.2
-  raidChaseSpeed: 8.4
+  raidChaseSpeed: 12.599999
   raidStep: {x: 40, y: 90}
   raidBaseBias: 0.45
-  raidLeashRadius: 140
+  raidLeashRadius: 120
   raidMergeRadius: 35
   siegeRadius: 250
   siegeMinSize: 10

@@ -40,7 +40,7 @@ using UnityEngine;
 // soldiers can be spared, she leaves with them for a free site near the parent (anywhere around
 // it, not towards the base), where the workers build the new anthill.
 // Groups have stable entity ids; randomness comes from a System.Random seeded with the world seed.
-public class AnthillSystem : MonoBehaviour
+public partial class AnthillSystem : MonoBehaviour
 {
     public static AnthillSystem Instance { get; private set; }
 
@@ -114,7 +114,7 @@ public class AnthillSystem : MonoBehaviour
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
 
-        UpdateAggro();
+        UpdateTactics(dt);
         MoveGroups(dt);
 
         simTimer += dt;
@@ -199,36 +199,6 @@ public class AnthillSystem : MonoBehaviour
         float best = float.MaxValue;
         for (int i = 0; i < anthills.Count; i++) best = Mathf.Min(best, FlatDistance(pos, anthills[i].position));
         return best;
-    }
-
-    // ---------- Aggro ----------
-
-    // A group attacks the nearest truck that comes within aggroRadius of its anchor and gives
-    // up once its target is dead, safe in the base or beyond leashRadius (then it may pick
-    // another truck in range). Ruins attack anything within the materialization range.
-    void UpdateAggro()
-    {
-        for (int i = 0; i < groups.Count; i++)
-        {
-            AntGroup g = groups[i];
-            float aggro = g.Enraged ? settings.enragedRadius : settings.aggroRadius;
-            float leash = g.Enraged ? settings.enragedRadius + settings.dematerializeHysteresis
-                : g.Kind == GroupKind.Raid ? settings.raidLeashRadius : settings.leashRadius;
-            if (g.aggro)
-            {
-                var target = TruckEntity.Find(g.targetTruckId);
-                if (target != null && !target.IgnoredByAnts && FlatDistance(target.transform.position, g.position) <= leash)
-                    continue;
-                g.aggro = false;
-                g.targetTruckId = 0;
-            }
-            var nearest = TruckEntity.Nearest(g.position, t => !t.IgnoredByAnts, out float d);
-            if (nearest != null && d < aggro)
-            {
-                g.aggro = true;
-                g.targetTruckId = nearest.Id;
-            }
-        }
     }
 
     // ---------- Simulation tick ----------
@@ -594,7 +564,7 @@ public class AnthillSystem : MonoBehaviour
             }
             // No carriers left: the escort goes home.
             if (f.Workers == 0 && f.state != ForagerState.Return) f.state = ForagerState.Return;
-            if (f.state == ForagerState.Gather && !f.aggro)
+            if (f.state == ForagerState.Gather)
             {
                 f.gatherTimer -= t;
                 if (f.gatherTimer <= 0f)
@@ -608,8 +578,8 @@ public class AnthillSystem : MonoBehaviour
 
     void MoveForager(Forager f, float dt)
     {
-        // Stands its ground while the escort fights.
-        if (f.aggro || f.state == ForagerState.Gather) return;
+        // Goes on while the escort fights (AntTactics: Escort / Retreat).
+        if (f.state == ForagerState.Gather) return;
         Vector3 goal;
         if (f.state == ForagerState.Out) goal = f.target;
         else
@@ -755,8 +725,8 @@ public class AnthillSystem : MonoBehaviour
         for (int i = expeditions.Count - 1; i >= 0; i--)
         {
             var e = expeditions[i];
-            // Stands its ground while the escort fights.
-            if (e.state == ExpeditionState.Travel && !e.aggro && MoveTowards(e, e.target, e.TravelSpeed * dt)) StartBuilding(e);
+            // Walks on while the escort fights.
+            if (e.state == ExpeditionState.Travel && MoveTowards(e, e.target, e.TravelSpeed * dt)) StartBuilding(e);
         }
     }
 
@@ -1102,6 +1072,7 @@ public class AnthillSystem : MonoBehaviour
         {
             h.aggro = true;
             h.targetTruckId = source.Id;
+            h.lastHillHit = h.lastHurt = Time.time;
         }
         if (h.health <= 0f) DestroyAnthill(h, sourceId);
         else

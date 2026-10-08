@@ -28,10 +28,10 @@ MonoBehaviour:
   nativeRunSpeed: 4
   nativeTurnSpeed: 49
   deathRestHeight: 0.03
-  walkSpeed: 3.3600001
-  runSpeed: 7.2799997
+  walkSpeed: 5.04
+  runSpeed: 10.92
   turnSpeed: 0
-  health: 90
+  health: 180
   damageToUnits: 10
   damageToStructures: 5
   biteInterval: 1.2

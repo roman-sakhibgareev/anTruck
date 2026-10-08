@@ -1,0 +1,262 @@
+using UnityEngine;
+
+// Group-level fighting decisions (every frame: targets and leashes; every PlanInterval: plans
+// and calls for help).
+//
+// Sight and leash: a group goes for a truck that comes within aggroRadius of its anchor (or of
+// any of its ants, AntManager) and gives it up beyond its leash — anthills defend their
+// territory (leashRadius around the hill), columns and expeditions keep their escort close
+// (escortLeash around the moving column), raids don't follow a truck more than
+// raidLeashRadius from where the fight began. Being shot stretches the leash a little.
+//
+// Help: a group in a fight calls the groups within helpRadius. Anthills send their soldiers
+// out if the truck is inside their territory, roaming raids come and fight (leashed to the
+// fight's spot, so they don't chase across the map either), a column's escort helps only right
+// next to it; expeditions mind their queen.
+//
+// Plans (AntTactic) by the group's kind, size, soldiers / workers and losses:
+// anthills Defend (soldiers sortie, workers stay at the door) or AllHands (the dome is being
+// shot, the queen is out, no soldiers left); columns and travelling expeditions Escort
+// (soldiers fight, workers carry on — the column hurries on), a column without soldiers or
+// broken retreats home; raids Surround the truck when they have the soldiers for it, else
+// Assault (soldiers first); a weak raid, or one that has lost too much without help in sight,
+// Retreats to the nearest anthill (and joins its defenders) — or, with none near, runs away.
+public partial class AnthillSystem
+{
+    const float PlanInterval = 0.5f;
+    const float HurtMemory = 4f;          // s: a shot group goes after the shooter a little further
+    const float HillHitMemory = 6f;       // s: the dome was hit — everybody out
+    const float LoneRetreatTime = 15f;    // s: running away with no anthill to run to
+
+    float planTimer;
+
+    void UpdateTactics(float dt)
+    {
+        for (int i = 0; i < groups.Count; i++) UpdateTarget(groups[i]);
+        planTimer -= dt;
+        if (planTimer > 0f) return;
+        planTimer = PlanInterval;
+        for (int i = 0; i < groups.Count; i++)
+        {
+            var g = groups[i];
+            if (g.aggro)
+            {
+                CallForHelp(g);
+                Plan(g);
+            }
+            else if (g.tactic != AntTactic.Retreat)
+            {
+                g.tactic = AntTactic.Idle;
+            }
+        }
+    }
+
+    // Keeps or drops the group's target, picks a new one in sight.
+    void UpdateTarget(AntGroup g)
+    {
+        if (g.tactic == AntTactic.Retreat)
+        {
+            // Running: no new fights (the ants bite only what is in reach). A column runs until it
+            // is home, a raid until it joins its refuge, or for a while when it had none.
+            Disengage(g);
+            if (g is Raid r && r.destination == null && Time.time >= r.retreatUntil) g.tactic = AntTactic.Idle;
+            return;
+        }
+        if (g.aggro)
+        {
+            var target = TruckEntity.Find(g.targetTruckId);
+            if (target != null && !target.IgnoredByAnts && InLeash(g, target.transform.position))
+            {
+                if (!g.engaged) Engage(g, g.position);
+                return;
+            }
+            Disengage(g);
+        }
+        float sight = g.Enraged ? settings.enragedRadius : settings.aggroRadius;
+        var nearest = TruckEntity.Nearest(g.position, t => !t.IgnoredByAnts, out float d);
+        if (nearest != null && d < sight && InLeash(g, nearest.transform.position))
+        {
+            g.aggro = true;
+            g.targetTruckId = nearest.Id;
+            Engage(g, g.position);
+        }
+    }
+
+    // The fight begins: remember where (leash of roaming groups) and how many we were (morale).
+    void Engage(AntGroup g, Vector3 point)
+    {
+        g.engaged = true;
+        g.engagePoint = point;
+        g.engageStrength = Mathf.Max(1, g.Population);
+        Plan(g);
+    }
+
+    void Disengage(AntGroup g)
+    {
+        g.aggro = false;
+        g.targetTruckId = 0;
+        g.engaged = false;
+        if (g.tactic != AntTactic.Retreat) g.tactic = AntTactic.Idle;
+    }
+
+    // Is 'pos' inside the area the group fights in?
+    public bool InLeash(AntGroup g, Vector3 pos)
+    {
+        Vector3 center = g.position;
+        float r;
+        if (g.Enraged) r = settings.enragedRadius + settings.dematerializeHysteresis;
+        else if (g is Anthill) r = settings.leashRadius;
+        else if (g is Raid)
+        {
+            r = settings.raidLeashRadius;
+            if (g.engaged) center = g.engagePoint;
+        }
+        else r = settings.escortLeash;
+        if (Time.time - g.lastHurt < HurtMemory) r *= settings.hurtLeashFactor;
+        return FlatDistance(center, pos) <= r;
+    }
+
+    // Groups near a fight join it (each by its own rules, see the top).
+    void CallForHelp(AntGroup g)
+    {
+        var truck = TruckEntity.Find(g.targetTruckId);
+        if (truck == null) return;
+        Vector3 fight = g.position;
+        Vector3 tp = truck.transform.position;
+        for (int i = 0; i < groups.Count; i++)
+        {
+            var h = groups[i];
+            if (h == g || h.aggro || h.removed || h.tactic == AntTactic.Retreat || h.Population <= 0) continue;
+            if (FlatDistance(h.position, fight) > settings.helpRadius) continue;
+            Vector3 leashPoint = h.position;
+            switch (h)
+            {
+                case Anthill hill:
+                    if (FlatDistance(hill.position, tp) > settings.leashRadius) continue;
+                    break;
+                case Raid r:
+                    if (r.Storming || r.destination != null) continue;
+                    leashPoint = fight;
+                    break;
+                case Forager f:
+                    if (f.Soldiers == 0 || FlatDistance(f.position, tp) > settings.escortLeash) continue;
+                    break;
+                default:
+                    continue;
+            }
+            h.aggro = true;
+            h.targetTruckId = truck.Id;
+            Engage(h, leashPoint);
+        }
+    }
+
+    // Fighting strength: soldiers count fully, workers a little.
+    static float Strength(AntGroup g) => g.Soldiers + g.Workers * 0.3f;
+
+    // Lost too many since the fight began.
+    bool Broken(AntGroup g) => g.Population < g.engageStrength * (1f - settings.moraleBreak);
+
+    // Strength of the other groups around that fight or would (anthill soldiers at home count).
+    float AlliedStrength(AntGroup g)
+    {
+        float sum = 0f;
+        for (int i = 0; i < groups.Count; i++)
+        {
+            var h = groups[i];
+            if (h == g || h.removed || h.tactic == AntTactic.Retreat) continue;
+            if (h is Anthill hill && hill.IsRuins) continue;
+            if (h is Raid r && (r.Storming || r.destination != null)) continue;
+            if (FlatDistance(h.position, g.position) > settings.helpRadius) continue;
+            sum += h is Anthill ? h.Soldiers : Strength(h);
+        }
+        return sum;
+    }
+
+    void Plan(AntGroup g)
+    {
+        switch (g)
+        {
+            case Anthill h:
+                bool hillHit = Time.time - h.lastHillHit < HillHitMemory;
+                g.tactic = h.IsRuins || hillHit || h.queenOut || h.Soldiers == 0 ? AntTactic.AllHands : AntTactic.Defend;
+                return;
+            case Expedition e:
+                g.tactic = !e.Building ? AntTactic.Escort : e.Soldiers == 0 ? AntTactic.AllHands : AntTactic.Defend;
+                return;
+            case Forager f:
+                if (f.Soldiers == 0 || (Broken(f) && AlliedStrength(f) < Strength(f))) StartRetreat(f);
+                else g.tactic = AntTactic.Escort;
+                return;
+            case Raid r:
+                if (r.Storming || r.destination != null)
+                {
+                    g.tactic = AntTactic.Assault;
+                    return;
+                }
+                if (!r.Enraged)
+                {
+                    float own = Strength(r), allies = AlliedStrength(r);
+                    if (own + allies * 0.5f < settings.retreatStrength || (Broken(r) && allies < own))
+                    {
+                        StartRetreat(r);
+                        return;
+                    }
+                }
+                g.tactic = r.Soldiers >= settings.surroundSoldiers ? AntTactic.Surround : AntTactic.Assault;
+                return;
+        }
+    }
+
+    void StartRetreat(AntGroup g)
+    {
+        var truck = TruckEntity.Find(g.targetTruckId);
+        g.tactic = AntTactic.Retreat;
+        Disengage(g);
+        if (g is Forager f)
+        {
+            // Home, with the find or without it.
+            f.state = ForagerState.Return;
+            return;
+        }
+        if (g is Raid r)
+        {
+            r.state = RaidState.Roam;
+            var refuge = Refuge(r.position);
+            if (refuge != null)
+            {
+                // Joins the hill's defenders (MoveRaid → JoinGroup).
+                r.destination = refuge;
+                return;
+            }
+            // Nowhere to go: away from the truck for a while.
+            Vector3 away = truck != null ? r.position - truck.transform.position : Vector3.zero;
+            away.y = 0f;
+            if (away.sqrMagnitude < 1f) away = Quaternion.Euler(0f, Range(0f, 360f), 0f) * Vector3.forward;
+            Vector3 wp = r.position + away.normalized * 120f;
+            wp.x = Mathf.Clamp(wp.x, mapMin.x, mapMax.x);
+            wp.z = Mathf.Clamp(wp.z, mapMin.y, mapMax.y);
+            wp.y = ants.GroundHeight(wp);
+            r.waypoint = wp;
+            r.retreatUntil = Time.time + LoneRetreatTime;
+        }
+    }
+
+    // Nearest living anthill within refugeRadius.
+    Anthill Refuge(Vector3 pos)
+    {
+        Anthill best = null;
+        float bestDist = settings.refugeRadius;
+        for (int i = 0; i < anthills.Count; i++)
+        {
+            var h = anthills[i];
+            if (h.IsRuins) continue;
+            float d = FlatDistance(pos, h.position);
+            if (d < bestDist)
+            {
+                bestDist = d;
+                best = h;
+            }
+        }
+        return best;
+    }
+}

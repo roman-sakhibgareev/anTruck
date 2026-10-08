@@ -147,6 +147,15 @@ public class AntManager : MonoBehaviour
     [Tooltip("Storming soldiers leave the assault only for a truck this close to them.")]
     public float siegeTruckRadius = 20f;
 
+    [Header("Tactics (see AnthillSystem.Tactics)")]
+    [Tooltip("Retreating soldiers turn on a truck this close to them (the rear guard); workers only bite what is in reach.")]
+    public float rearguardRadius = 10f;
+    [Tooltip("Chasing ants run to where the truck will be in at most this many seconds.")]
+    public float maxLeadTime = 2.5f;
+    [Tooltip("Ants of a surrounding pack fan out up to this many degrees off the straight line, others up to flankSpread.")]
+    public float surroundSpread = 70f;
+    public float flankSpread = 20f;
+
     [Header("Animation")]
     public float crossFade = 0.15f;
 
@@ -623,14 +632,16 @@ public class AntManager : MonoBehaviour
         a.heading = Quaternion.Euler(0f, step, 0f) * a.heading;
     }
 
-    // Group ant: attack the group's target truck when the group is aggroed, otherwise keep
-    // formation (traveling groups) or guard the anchor, running back home when too far from
-    // it. A truck coming close to any of the group's ants aggroes the whole group.
+    // Group ant: attack the group's target truck when the group is aggroed (who joins in is up
+    // to the group's tactic), otherwise keep formation (traveling groups) or guard the anchor,
+    // running back home when too far from it. A truck that one of the group's ants sees (and
+    // that is inside the group's leash) aggroes the whole group; a fleeing group sees nothing.
     Intent GroupIntent(Ant a, float dt, TruckEntity nearest, float nearestDistSq)
     {
         AntGroup g = a.group;
         float aggro = settings.aggroRadius;
-        if (!g.aggro && nearest != null && nearestDistSq < aggro * aggro)
+        if (!g.aggro && g.tactic != AntTactic.Retreat && nearest != null && nearestDistSq < aggro * aggro
+            && g.system.InLeash(g, nearest.transform.position))
         {
             g.aggro = true;
             g.targetTruckId = nearest.Id;
@@ -647,17 +658,20 @@ public class AntManager : MonoBehaviour
                 return defend;
             return SiegeIntent(a, raid);
         }
-        if (g.aggro && a.Role != AntRoleType.Queen)
+        if (g.tactic == AntTactic.Retreat && a.Role != AntRoleType.Queen)
+        {
+            // Fleeing: only what is on top of them (the soldiers cover the rear a bit further).
+            float rear = a.Role == AntRoleType.Soldier ? rearguardRadius : a.role.AttackRange * 1.2f;
+            if (nearest != null && FlatDistanceSq(a.position, nearest.ClosestHullPoint(a.position)) < rear * rear
+                && TryChase(a, nearest, out Intent bite))
+                return bite;
+        }
+        else if (g.aggro && a.Role != AntRoleType.Queen)
         {
             TruckEntity target = TruckEntity.Find(g.targetTruckId);
             if (target == null || target.IgnoredByAnts) target = nearest;
-            // Soldiers go first; workers follow once a soldier has reached the truck (or when
-            // there are no soldiers, or the fight has dragged on), and bite a truck right next
-            // to them at once. Ruins / leftovers: everybody attacks. A truck behind intact
-            // walls can't be reached.
-            if (target != null && (a.Role == AntRoleType.Soldier || g.Enraged || WorkersJoin(g)
-                || FlatDistanceSq(a.position, target.transform.position) < workerDefendRadius * workerDefendRadius)
-                && TryChase(a, target, out Intent chase))
+            // A truck behind intact walls can't be reached.
+            if (target != null && Fights(a, g, target) && TryChase(a, target, out Intent chase))
                 return chase;
         }
 
@@ -685,6 +699,28 @@ public class AntManager : MonoBehaviour
             return new Intent { move = toAnchor.normalized * role.RunSpeed };
         }
         return new Intent { move = Wander(a, dt, g.position, guard) };
+    }
+
+    // Does this ant of a fighting group go for the truck? Soldiers (and everybody of ruins /
+    // leftovers) always. Workers by the group's tactic: all hands - yes; escort - only a truck in
+    // their way, else they carry on; defend - only a truck at the hill's door or right next to
+    // them; attack - after the soldiers (WorkersJoin), or a truck right next to them.
+    bool Fights(Ant a, AntGroup g, TruckEntity target)
+    {
+        if (a.Role == AntRoleType.Soldier || g.Enraged) return true;
+        float distSq = FlatDistanceSq(a.position, target.transform.position);
+        switch (g.tactic)
+        {
+            case AntTactic.AllHands:
+                return true;
+            case AntTactic.Escort:
+                return distSq < Sq(a.role.AttackRange * 1.5f + 3f);
+            case AntTactic.Defend:
+                float door = g.HillRadius + settings.guardRadius;
+                return FlatDistanceSq(g.position, target.transform.position) < door * door || distSq < Sq(workerDefendRadius);
+            default:
+                return WorkersJoin(g) || distSq < Sq(workerDefendRadius);
+        }
     }
 
     // The workers of an attacking group let the soldiers go first.
@@ -820,10 +856,36 @@ public class AntManager : MonoBehaviour
         var intent = new Intent { attack = truck };
         float reach = a.role.AttackRange;
         if (dist > reach * 0.9f)
-            intent.move = to / Mathf.Max(dist, 0.01f) * (dist > reach * 2f ? a.role.RunSpeed : a.role.WalkSpeed);
+        {
+            float speed = dist > reach * 2f ? a.role.RunSpeed : a.role.WalkSpeed;
+            intent.move = (dist > reach * 3f ? Approach(a, truck, closest, dist) : to / Mathf.Max(dist, 0.01f)) * speed;
+        }
         // The workers of the group follow a soldier (or the queen) that has reached the truck.
         if (a.group != null && a.Role != AntRoleType.Worker && dist < reach * soldierEngageRanges) a.group.soldierContact = Time.time;
         return intent;
+    }
+
+    // Direction of an ant running at a truck from afar: to where the truck will be (it leads a
+    // moving truck), turned off the straight line to its own flank - a surrounding pack fans
+    // out wide and closes in from all sides, others spread a little - straightening out over the
+    // last metres.
+    Vector3 Approach(Ant a, TruckEntity truck, Vector3 closest, float dist)
+    {
+        float lead = Mathf.Min(dist / Mathf.Max(a.role.RunSpeed, 0.1f), maxLeadTime);
+        Vector3 dir = Flat(closest + truck.Velocity * lead - a.position);
+        if (dir.sqrMagnitude < 0.01f) dir = Flat(closest - a.position);
+        dir.Normalize();
+        float spread = a.group != null && a.group.tactic == AntTactic.Surround ? surroundSpread : flankSpread;
+        float k = Mathf.Clamp01((dist - 8f) / 30f);
+        return Quaternion.Euler(0f, FlankSide(a) * spread * k, 0f) * dir;
+    }
+
+    // -1..1, fixed for the ant: which flank it takes.
+    static float FlankSide(Ant a)
+    {
+        uint h = (uint)a.id * 2654435761u;
+        h ^= h >> 13;
+        return (h % 1001u) / 500f - 1f;
     }
 
     // Slow walk to random points within 'radius' of 'center' with pauses.
@@ -1582,12 +1644,16 @@ public class AntManager : MonoBehaviour
         }
         LoseLimbs(a, amount, sourceId, false);
         if (a.Role == AntRoleType.Queen && a.group != null) a.group.system.OnQueenDamaged(a.group, a.health);
-        // The group turns on whoever shot it.
+        // The group turns on whoever shot it (a fleeing one just runs faster).
         var source = TruckEntity.Find(sourceId);
         if (a.group != null && source != null && !source.IgnoredByAnts)
         {
-            a.group.aggro = true;
-            a.group.targetTruckId = source.Id;
+            a.group.lastHurt = Time.time;
+            if (a.group.tactic != AntTactic.Retreat)
+            {
+                a.group.aggro = true;
+                a.group.targetTruckId = source.Id;
+            }
         }
         a.flashTimer = 0.08f;
         SetFlash(a, true);

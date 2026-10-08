@@ -53,6 +53,7 @@ public class TruckEntity : MonoBehaviour
     // walls hold (ants can't get to it).
     public bool IgnoredByAnts => !IsAlive || DebugOptions.AntsIgnorePlayer;
     public float Speed => Body != null && !Body.isKinematic ? Body.linearVelocity.magnitude : 0f;
+    public Vector3 Velocity => Body != null && !Body.isKinematic ? Body.linearVelocity : Vector3.zero;
 
     public event Action<TruckEntity> Removed;
 

@@ -428,4 +428,24 @@ public class DebugOptions : MonoBehaviour
         }
         return s;
     }
+
+    // Groups within 'radius' of the local truck: kind, tactic, target, numbers (CLI eval).
+    public static string TacticsReport(float radius = 300f)
+    {
+        var anthills = AnthillSystem.Instance;
+        var game = GameManager.Instance;
+        if (anthills == null || game == null || game.LocalTruck == null) return "no game";
+        Vector3 p = game.LocalTruck.transform.position;
+        var sb = new System.Text.StringBuilder();
+        foreach (var g in anthills.Groups)
+        {
+            Vector3 d = g.position - p;
+            d.y = 0f;
+            if (d.magnitude > radius) continue;
+            string extra = g is Raid r ? $" {r.state}{(r.destination != null ? " ->" + r.destination.Kind : "")}"
+                : g is Forager f ? $" {f.state}" : g is Anthill h ? $" L{h.level} hp={h.health:0}" : "";
+            sb.AppendLine($"{g.Kind}#{g.id}{extra} d={d.magnitude:0} tactic={g.tactic} aggro={g.aggro} S{g.Soldiers} W{g.Workers} mat={g.Materialized} engaged@{g.engageStrength}");
+        }
+        return sb.ToString();
+    }
 }

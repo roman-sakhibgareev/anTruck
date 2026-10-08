@@ -78,12 +78,30 @@ public class AnthillSettings : ScriptableObject
     [Header("Ant behaviour")]
     [Tooltip("Guards wander this far from the edge of their anthill.")]
     public float guardRadius = 18f;
-    [Tooltip("Truck this close to an ant or its anthill makes the whole group attack.")]
-    public float aggroRadius = 40f;
-    [Tooltip("Group stops chasing and goes home when the truck is this far from the anthill / group.")]
-    public float leashRadius = 80f;
+    [Tooltip("Truck this close to an ant or its anthill makes the whole group attack (how far ants see).")]
+    public float aggroRadius = 70f;
+    [Tooltip("Anthill territory: its ants stop chasing and go home when the truck is this far from the hill.")]
+    public float leashRadius = 130f;
     [Tooltip("Spread of ants walking together in a group.")]
     public float formationRadius = 5f;
+
+    [Header("Tactics (AntTactics)")]
+    [Tooltip("A group in a fight calls the groups this close to it for help.")]
+    public float helpRadius = 160f;
+    [Tooltip("Escort soldiers of a column / expedition leave it for a truck at most this far.")]
+    public float escortLeash = 60f;
+    [Tooltip("Retreating ants run to an anthill at most this far away (else they just run away from the truck).")]
+    public float refugeRadius = 450f;
+    [Tooltip("Speed of a retreating group, m/s.")]
+    public float retreatSpeed = 7f;
+    [Tooltip("Fighting strength (soldiers + 0.3 x workers, helpers on the way count half) below which a group retreats.")]
+    public float retreatStrength = 5f;
+    [Tooltip("A group that has lost this share of its numbers since the fight began breaks and retreats (unless helped).")]
+    [Range(0f, 1f)] public float moraleBreak = 0.55f;
+    [Tooltip("Soldiers needed for a pack to surround the truck instead of charging straight at it.")]
+    public int surroundSoldiers = 8;
+    [Tooltip("Being shot extends a group's leash this many times (it goes after the shooter).")]
+    public float hurtLeashFactor = 1.4f;
 
     [Header("Anthills")]
     public AnthillLevel[] levels =
@@ -122,8 +140,8 @@ public class AnthillSettings : ScriptableObject
     public Vector2 raidStep = new Vector2(40f, 90f);
     [Tooltip("0 = roam at random, 1 = walk straight to the base.")]
     [Range(0f, 1f)] public float raidBaseBias = 0.45f;
-    [Tooltip("A raid gives up a truck that got this far from it.")]
-    public float raidLeashRadius = 140f;
+    [Tooltip("A raid gives up a truck that got this far from where the fight began.")]
+    public float raidLeashRadius = 120f;
     [Tooltip("Roaming raids closer than this merge.")]
     public float raidMergeRadius = 35f;
     [Tooltip("A raid this close to the base storms it (if big enough and after the grace period).")]

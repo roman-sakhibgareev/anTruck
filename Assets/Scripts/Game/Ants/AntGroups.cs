@@ -11,6 +11,15 @@ public enum ForagerState { Out, Gather, Return }
 
 public enum AnthillState { Intact, Damaged, Ruins }
 
+// How a group deals with the truck it is fighting (AntTactics picks it):
+// Defend   — anthill: soldiers sortie inside the territory, workers stay by the hill;
+// AllHands — everybody bites (the hill itself is under fire, or no soldiers are left at home);
+// Escort   — column / expedition: soldiers fight, workers carry on with their task;
+// Assault  — soldiers charge first, workers follow once the soldiers are in contact;
+// Surround — a big pack fans out and closes in on the truck from all sides;
+// Retreat  — too weak or broken: run to the nearest anthill (and join it), bite only in reach.
+public enum AntTactic { Idle, Defend, AllHands, Escort, Assault, Surround, Retreat }
+
 // Abstract "owner" of ants. counts[role] (workers, soldiers) are the true numbers of ants in
 // the group; the ones currently standing near a truck as GameObjects are listed in 'ants'
 // and are part of those numbers, not extra. Killing a materialized ant lowers its count;
@@ -40,6 +49,15 @@ public abstract class AntGroup
     // when a soldier (or the queen) last reached the truck. Workers wait for the soldiers.
     public float aggroSince = -1f;
     public float soldierContact = -100f;
+
+    // Tactics (AntTactics): the plan, where the fight began (leash centre of roaming groups and
+    // of helpers), the population then (morale), when the group was last hurt by the target.
+    public AntTactic tactic;
+    public bool engaged;
+    public Vector3 engagePoint;
+    public int engageStrength;
+    public float lastHurt = -100f;
+    public float retreatUntil;         // a retreat with no anthill to run to: until this time
 
     // Scratch values of the materializer, refreshed every frame.
     public float playerDistance;
@@ -117,6 +135,7 @@ public class Anthill : AntGroup, IDamageable
     public float queenSpawnTimer;
     public float queenCalmTimer;
     public int queenSpawned;
+    public float lastHillHit = -100f;  // Time.time the dome was last hit by a truck
     public AnthillView view;
 
     public override GroupKind Kind => GroupKind.Anthill;
@@ -167,7 +186,10 @@ public class Forager : AntGroup
 
     public override GroupKind Kind => GroupKind.Forager;
     public override bool IsTraveling => state != ForagerState.Gather;
-    public override float TravelSpeed => system != null ? system.settings.forageSpeed : 2.4f;
+    public override float TravelSpeed => system == null ? 2.4f
+        : tactic == AntTactic.Retreat ? system.settings.retreatSpeed
+        : aggro ? system.settings.forageSpeed * 1.3f   // under attack: hurry on
+        : system.settings.forageSpeed;
 }
 
 // Raid: raiders sent out by an anthill (or what is left of one whose queen died). Roams the
@@ -186,7 +208,7 @@ public class Raid : AntGroup
 
     public override GroupKind Kind => GroupKind.Raid;
     public override bool IsTraveling => true;
-    public override float TravelSpeed => system != null ? system.settings.raidSpeed : 3f;
+    public override float TravelSpeed => system == null ? 3f : tactic == AntTactic.Retreat ? system.settings.retreatSpeed : system.settings.raidSpeed;
     public override bool Enraged => enraged;
     public bool Storming => state == RaidState.Siege;
 }
