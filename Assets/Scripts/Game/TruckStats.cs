@@ -7,8 +7,8 @@ public enum UpgradeType { Range, Damage, FireRate, Health, Speed, TurnSpeed, Acc
 // Final truck characteristics. Each stat is
 //     (base + Σ Flat) × (1 + Σ Percent) × Π Multiply
 // over all modifier sources: one source per installed part slot plus one for upgrade cards
-// (a card level is a Percent modifier of TruckDefinition.cardBonus; Accuracy multiplies the
-// spread by accuracyCardFactor per level). Truck stats take their base from TruckDefinition,
+// (a card level is a Percent modifier of CardPercent(type); Accuracy multiplies the
+// spread by 1 - CardPercent per level). Truck stats take their base from TruckDefinition,
 // weapon stats from a WeaponDefinition: Get() uses the primary weapon (mount 0), GetWeapon()
 // any weapon — every mounted weapon gets the same cards. Changed fires after a recalculation.
 public class TruckStats : MonoBehaviour
@@ -131,9 +131,30 @@ public class TruckStats : MonoBehaviour
 
     static bool IsPickupCard(UpgradeType type) => type == UpgradeType.BioRadius || type == UpgradeType.XpRadius;
 
-    // Pickup radius factor from the BioRadius / XpRadius cards (+cardBonus per level).
-    public float PickupRadiusMultiplier(bool xp) =>
-        1f + definition.cardBonus * GetLevel(xp ? UpgradeType.XpRadius : UpgradeType.BioRadius);
+    // Common-tier card: how much one level adds (fraction of the stat; for Accuracy the spread
+    // shrinks by this fraction per level, multiplicatively). Kept small on purpose: a card is a
+    // nudge, not a power spike. Index = UpgradeType.
+    static readonly float[] CardPercents =
+    {
+        0.03f, // Range
+        0.03f, // Damage
+        0.03f, // FireRate
+        0.05f, // Health
+        0.02f, // Speed
+        0.05f, // TurnSpeed
+        0.04f, // Accuracy
+        0.05f, // BioRadius
+        0.05f, // XpRadius
+    };
+
+    public static float CardPercent(UpgradeType type) => CardPercents[(int)type];
+
+    // Pickup radius factor from the BioRadius / XpRadius cards.
+    public float PickupRadiusMultiplier(bool xp)
+    {
+        var type = xp ? UpgradeType.XpRadius : UpgradeType.BioRadius;
+        return 1f + CardPercent(type) * GetLevel(type);
+    }
 
     public static StatType CardStat(UpgradeType type)
     {
@@ -158,9 +179,9 @@ public class TruckStats : MonoBehaviour
             if (levels[i] <= 0) continue;
             if (IsPickupCard((UpgradeType)i)) continue; // not a stat: read via PickupRadiusMultiplier
             if ((UpgradeType)i == UpgradeType.Accuracy)
-                mods.Add(new StatModifier(StatType.Spread, ModifierKind.Multiply, Mathf.Pow(definition.accuracyCardFactor, levels[i])));
+                mods.Add(new StatModifier(StatType.Spread, ModifierKind.Multiply, Mathf.Pow(1f - CardPercent(UpgradeType.Accuracy), levels[i])));
             else
-                mods.Add(new StatModifier(CardStat((UpgradeType)i), ModifierKind.Percent, definition.cardBonus * levels[i]));
+                mods.Add(new StatModifier(CardStat((UpgradeType)i), ModifierKind.Percent, CardPercent((UpgradeType)i) * levels[i]));
         }
         SetModifiers(CardsSource, mods.ToArray());
     }

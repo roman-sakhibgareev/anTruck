@@ -12,11 +12,6 @@ public class TruckDefinition : ScriptableObject
     public float grip = 1f;
     public float capacity = 50f;
 
-    [Tooltip("Bonus of one upgrade card level, as a Percent modifier (0.5 = +50%).")]
-    public float cardBonus = 0.5f;
-    [Tooltip("Spread multiplier of one Accuracy card (stacks multiplicatively, never reaches 0).")]
-    public float accuracyCardFactor = 0.7f;
-
     [Header("Weapon mounting (fromBlender/weapons_mounts_spec.json)")]
     [Tooltip("spec: cab_roof_height")]
     public float cabRoofHeight = 1.953f;

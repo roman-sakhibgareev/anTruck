@@ -14,16 +14,23 @@ public class UpgradeSystem : MonoBehaviour
 
     static readonly Option[] Catalog =
     {
-        new Option { type = UpgradeType.Range, title = "Дальнобойность", description = "+50% к радиусу стрельбы" },
-        new Option { type = UpgradeType.Damage, title = "Калибр", description = "+50% к урону" },
-        new Option { type = UpgradeType.FireRate, title = "Скорострельность", description = "+50% к скорострельности" },
-        new Option { type = UpgradeType.Health, title = "Броня", description = "+50% к здоровью грузовика" },
-        new Option { type = UpgradeType.Speed, title = "Мотор", description = "+50% к скорости грузовика" },
-        new Option { type = UpgradeType.TurnSpeed, title = "Поворотный механизм", description = "+50% к скорости поворота пушки" },
-        new Option { type = UpgradeType.Accuracy, title = "Точность", description = "Разброс ×0.7" },
-        new Option { type = UpgradeType.BioRadius, title = "Биомагнит", description = "+50% к радиусу подбора биомассы" },
-        new Option { type = UpgradeType.XpRadius, title = "Магнит опыта", description = "+50% к радиусу подбора опыта" },
+        new Option { type = UpgradeType.Range, title = "Дальнобойность", description = "к радиусу стрельбы" },
+        new Option { type = UpgradeType.Damage, title = "Калибр", description = "к урону" },
+        new Option { type = UpgradeType.FireRate, title = "Скорострельность", description = "к скорострельности" },
+        new Option { type = UpgradeType.Health, title = "Броня", description = "к здоровью грузовика" },
+        new Option { type = UpgradeType.Speed, title = "Мотор", description = "к скорости грузовика" },
+        new Option { type = UpgradeType.TurnSpeed, title = "Поворотный механизм", description = "к скорости поворота пушки" },
+        new Option { type = UpgradeType.Accuracy, title = "Точность", description = "разброс" },
+        new Option { type = UpgradeType.BioRadius, title = "Биомагнит", description = "к радиусу подбора биомассы" },
+        new Option { type = UpgradeType.XpRadius, title = "Магнит опыта", description = "к радиусу подбора опыта" },
     };
+
+    // "+3% к урону" / "−4% разброс", from the same table the stats use.
+    static string Describe(Option o)
+    {
+        int pct = Mathf.RoundToInt(TruckStats.CardPercent(o.type) * 100f);
+        return o.type == UpgradeType.Accuracy ? $"−{pct}% {o.description}" : $"+{pct}% {o.description}";
+    }
 
     public GameManager game;
     public GameUI ui;
@@ -80,6 +87,7 @@ public class UpgradeSystem : MonoBehaviour
         {
             int index = rng.Next(0, pool.Count);
             var option = pool[index];
+            option.description = Describe(option);
             // Bolted-on pieces weigh the truck down: say how much this level adds.
             int level = Truck.Stats.GetLevel(option.type);
             float kg = TruckUpgradeVisuals.MassAtLevel(option.type, level + 1) - TruckUpgradeVisuals.MassAtLevel(option.type, level);
