@@ -3,15 +3,22 @@ using UnityEngine;
 using UnityEngine.UI;
 
 // Main menu (shown on scene load, over the living MenuBackdrop) and the Esc pause menu.
-// Main menu: Продолжить (with the save's level / play time / date), Новая игра (asks before
-// replacing a save), Настройки, Выйти из игры.
+// Main menu: Продолжить (the slot saved last, with its level / play time / date), Новая игра and
+// Загрузить игру (both open the 3-slot screen), Настройки, Выйти из игры. The pause menu's
+// Сохранить / Загрузить use the same slot screen.
 public class MenuUI : MonoBehaviour
 {
     public GameManager game;
 
-    GameObject mainMenu, pauseMenu, settingsMenu, confirmDialog;
-    Button continueButton;
-    Text continueLabel, saveNote;
+    GameObject mainMenu, pauseMenu, settingsMenu, confirmDialog, slotMenu;
+    Button continueButton, loadButton;
+    Text continueLabel, saveNote, confirmText, confirmYesLabel, slotTitle;
+    Action confirmAction;
+    enum SlotMode { New, Load, Save }
+    SlotMode slotMode;
+    readonly Button[] slotCards = new Button[SaveSystem.SlotCount];
+    readonly Text[] slotLabels = new Text[SaveSystem.SlotCount];
+    readonly Button[] slotDeletes = new Button[SaveSystem.SlotCount];
     Text sensitivityValue, zoomValue, followLabel, volumeValue, fullscreenLabel;
     MenuBackdrop backdrop;
 
@@ -25,11 +32,13 @@ public class MenuUI : MonoBehaviour
         BuildMainMenu(root);
         BuildPauseMenu(root);
         BuildSettings(root);
+        BuildSlots(root);
         BuildConfirm(root);
 
         mainMenu.SetActive(false);
         pauseMenu.SetActive(false);
         settingsMenu.SetActive(false);
+        slotMenu.SetActive(false);
         confirmDialog.SetActive(false);
     }
 
@@ -62,21 +71,25 @@ public class MenuUI : MonoBehaviour
         title.lineSpacing = 0.9f;
         UIFactory.PlaceCentered(title.rectTransform, new Vector2(0f, 0.5f), new Vector2(PanelX + 20f, 310f), new Vector2(580f, 300f));
 
-        continueButton = Menu("Continue", frame.transform, "", () => game.ContinueGame(), 60f, 104f);
+        continueButton = Menu("Continue", frame.transform, "", () => game.ContinueLatest(), 60f, 104f);
         continueLabel = continueButton.GetComponentInChildren<Text>();
-        Menu("NewGame", frame.transform, "Новая игра", OnNewGame, -50f);
-        Menu("Settings", frame.transform, "Настройки", () => ShowSettings(true), -150f);
-        Menu("Quit", frame.transform, "Выйти из игры", () => game.QuitGame(), -250f);
+        Menu("NewGame", frame.transform, "Новая игра", () => ShowSlots(SlotMode.New), -50f);
+        loadButton = Menu("Load", frame.transform, "Загрузить игру", () => ShowSlots(SlotMode.Load), -150f);
+        Menu("Settings", frame.transform, "Настройки", () => ShowSettings(true), -250f);
+        Menu("Quit", frame.transform, "Выйти из игры", () => game.QuitGame(), -350f);
 
         saveNote = UIFactory.Text("Note", frame.transform, 20, TextAnchor.MiddleLeft);
-        UIFactory.PlaceCentered(saveNote.rectTransform, new Vector2(0f, 0.5f), new Vector2(PanelX, -340f), new Vector2(ButtonW, 70f));
+        UIFactory.PlaceCentered(saveNote.rectTransform, new Vector2(0f, 0.5f), new Vector2(PanelX, -440f), new Vector2(ButtonW, 70f));
     }
 
-    void OnNewGame()
+    // ---------- Confirm dialog ----------
+
+    void Confirm(string title, string detail, string yesText, Action onYes)
     {
-        // Nothing to lose: start right away. Otherwise ask first.
-        if (SaveSystem.Exists) confirmDialog.SetActive(true);
-        else game.NewGame();
+        confirmText.text = $"<b>{title}</b>\n<size=26>{detail}</size>";
+        confirmYesLabel.text = yesText;
+        confirmAction = onYes;
+        confirmDialog.SetActive(true);
     }
 
     void BuildConfirm(Transform root)
@@ -86,15 +99,114 @@ public class MenuUI : MonoBehaviour
         confirmDialog = dim.gameObject;
         var box = UIFactory.Image("Box", dim.transform, new Color(0.08f, 0.09f, 0.12f, 1f));
         UIFactory.PlaceCentered(box.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(780f, 340f));
-        var text = UIFactory.Text("Text", box.transform, 34, TextAnchor.MiddleCenter);
-        text.text = "<b>Начать новую игру?</b>\n<size=26>Текущее сохранение будет удалено.</size>";
-        UIFactory.PlaceCentered(text.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 70f), new Vector2(700f, 140f));
-        var yes = UIFactory.Button("Yes", box.transform, () => { confirmDialog.SetActive(false); game.NewGame(); }, out var yLabel, 32);
-        yLabel.text = "Удалить и начать";
+        confirmText = UIFactory.Text("Text", box.transform, 34, TextAnchor.MiddleCenter);
+        UIFactory.PlaceCentered(confirmText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 70f), new Vector2(700f, 140f));
+        var yes = UIFactory.Button("Yes", box.transform, () => { confirmDialog.SetActive(false); confirmAction?.Invoke(); }, out confirmYesLabel, 32);
         UIFactory.PlaceCentered((RectTransform)yes.transform, new Vector2(0.5f, 0.5f), new Vector2(-190f, -85f), new Vector2(340f, 76f));
         var no = UIFactory.Button("No", box.transform, () => confirmDialog.SetActive(false), out var nLabel, 32);
         nLabel.text = "Отмена";
         UIFactory.PlaceCentered((RectTransform)no.transform, new Vector2(0.5f, 0.5f), new Vector2(190f, -85f), new Vector2(340f, 76f));
+    }
+
+    // ---------- Slot screen (new game / load / save) ----------
+
+    void BuildSlots(Transform root)
+    {
+        var bg = UIFactory.Image("SlotMenu", root, new Color(0.05f, 0.06f, 0.08f, 0.98f));
+        UIFactory.Stretch(bg.rectTransform);
+        slotMenu = bg.gameObject;
+        slotTitle = UIFactory.Text("Title", bg.transform, 64, TextAnchor.MiddleCenter);
+        UIFactory.PlaceCentered(slotTitle.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 330f), new Vector2(1000f, 100f));
+
+        for (int i = 0; i < SaveSystem.SlotCount; i++)
+        {
+            int slot = i + 1;
+            float y = 170f - i * 150f;
+            slotCards[i] = UIFactory.Button("Slot" + slot, bg.transform, () => OnSlotClicked(slot), out slotLabels[i], 30);
+            UIFactory.PlaceCentered((RectTransform)slotCards[i].transform, new Vector2(0.5f, 0.5f), new Vector2(-70f, y), new Vector2(800f, 120f));
+            slotDeletes[i] = UIFactory.Button("Delete" + slot, bg.transform, () => OnSlotDelete(slot), out var dLabel, 28);
+            dLabel.text = "Удалить";
+            UIFactory.PlaceCentered((RectTransform)slotDeletes[i].transform, new Vector2(0.5f, 0.5f), new Vector2(490f, y), new Vector2(200f, 120f));
+        }
+
+        var back = UIFactory.Button("Back", bg.transform, () => slotMenu.SetActive(false), out var bLabel, 32);
+        bLabel.text = "Назад";
+        UIFactory.PlaceCentered((RectTransform)back.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -340f), new Vector2(420f, 76f));
+    }
+
+    void ShowSlots(SlotMode mode)
+    {
+        slotMode = mode;
+        slotTitle.text = mode == SlotMode.New ? "<b>НОВАЯ ИГРА</b>" : mode == SlotMode.Load ? "<b>ЗАГРУЗИТЬ ИГРУ</b>" : "<b>СОХРАНИТЬ ИГРУ</b>";
+        RefreshSlots();
+        slotMenu.SetActive(true);
+    }
+
+    void RefreshSlots()
+    {
+        for (int i = 0; i < SaveSystem.SlotCount; i++)
+        {
+            int slot = i + 1;
+            var state = SaveSystem.GetState(slot);
+            string mark = slot == SaveSystem.CurrentSlot && game.IsStarted ? "  <color=#ffd060>● текущий</color>" : "";
+            string detail;
+            if (state == SaveSystem.SlotState.Valid && SaveSystem.TryGetInfo(slot, out var info))
+            {
+                var t = TimeSpan.FromSeconds(info.gameTime);
+                string when = info.savedAt.Year > 2000 ? $" · {info.savedAt:dd.MM.yyyy HH:mm}" : "";
+                string level = info.level > 0 ? $"Ур. {info.level} · " : "";
+                detail = $"{level}в игре {(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}{when}";
+            }
+            else if (state == SaveSystem.SlotState.Incompatible) detail = "<color=#ffb060>сохранение от другой версии игры</color>";
+            else detail = "пусто";
+            slotLabels[i].text = $"Слот {slot}{mark}\n<size=22>{detail}</size>";
+            // Loading needs a valid save; new game / save can use any slot.
+            slotCards[i].interactable = slotMode != SlotMode.Load || state == SaveSystem.SlotState.Valid;
+            slotDeletes[i].gameObject.SetActive(state != SaveSystem.SlotState.Empty);
+        }
+    }
+
+    void OnSlotClicked(int slot)
+    {
+        var state = SaveSystem.GetState(slot);
+        switch (slotMode)
+        {
+            case SlotMode.New:
+                if (state == SaveSystem.SlotState.Empty) game.NewGame(slot);
+                else Confirm("Начать новую игру?", $"Сохранение в слоте {slot} будет заменено.", "Заменить и начать", () => game.NewGame(slot));
+                break;
+            case SlotMode.Load:
+                if (game.IsStarted)
+                    Confirm("Загрузить игру?", "Несохранённый прогресс будет потерян.", "Загрузить", () => game.LoadSlot(slot));
+                else game.ContinueGame(slot);
+                break;
+            case SlotMode.Save:
+                if (state == SaveSystem.SlotState.Empty || slot == SaveSystem.CurrentSlot) SaveTo(slot);
+                else Confirm("Перезаписать слот?", $"Сохранение в слоте {slot} будет заменено.", "Перезаписать", () => SaveTo(slot));
+                break;
+        }
+    }
+
+    void SaveTo(int slot)
+    {
+        game.SaveToSlot(slot);
+        RefreshSlots();
+    }
+
+    void OnSlotDelete(int slot)
+    {
+        Confirm("Удалить сохранение?", $"Слот {slot} будет очищен без возможности восстановления.", "Удалить", () =>
+        {
+            // The running game's slot would just be rewritten by the next autosave.
+            if (game.IsStarted && slot == SaveSystem.CurrentSlot)
+            {
+                game.ui.ShowToast("Это слот текущей игры: сохраните в другой слот или выйдите в меню");
+                return;
+            }
+            SaveSystem.Delete(slot);
+            RefreshSlots();
+            RefreshMainButtons();
+        });
     }
 
     // ---------- Pause menu ----------
@@ -106,12 +218,13 @@ public class MenuUI : MonoBehaviour
         pauseMenu = dim.gameObject;
         var pTitle = UIFactory.Text("Title", dim.transform, 64, TextAnchor.MiddleCenter);
         pTitle.text = "<b>ПАУЗА</b>";
-        UIFactory.PlaceCentered(pTitle.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 250f), new Vector2(800f, 100f));
-        PauseButton(dim.transform, "Продолжить (Esc)", () => game.SetPause(PauseReason.Escape, false), 140f);
-        PauseButton(dim.transform, "Сохранить игру", () => game.ManualSave(), 50f);
-        PauseButton(dim.transform, "Настройки", () => ShowSettings(true), -40f);
-        PauseButton(dim.transform, "Выйти в меню", () => game.QuitToMenu(), -130f);
-        PauseButton(dim.transform, "Выйти из игры", () => game.QuitGame(), -220f);
+        UIFactory.PlaceCentered(pTitle.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 300f), new Vector2(800f, 100f));
+        PauseButton(dim.transform, "Продолжить (Esc)", () => game.SetPause(PauseReason.Escape, false), 190f);
+        PauseButton(dim.transform, "Сохранить игру", () => ShowSlots(SlotMode.Save), 100f);
+        PauseButton(dim.transform, "Загрузить игру", () => ShowSlots(SlotMode.Load), 10f);
+        PauseButton(dim.transform, "Настройки", () => ShowSettings(true), -80f);
+        PauseButton(dim.transform, "Выйти в меню", () => game.QuitToMenu(), -170f);
+        PauseButton(dim.transform, "Выйти из игры", () => game.QuitGame(), -260f);
     }
 
     void PauseButton(Transform parent, string text, Action onClick, float y)
@@ -205,21 +318,23 @@ public class MenuUI : MonoBehaviour
 
     public void CloseSettings() => ShowSettings(false);
 
+    // Esc: closes the topmost sub-screen; false if none was open.
+    public bool CloseTopScreen()
+    {
+        if (confirmDialog.activeSelf) confirmDialog.SetActive(false);
+        else if (slotMenu.activeSelf) slotMenu.SetActive(false);
+        else if (settingsMenu.activeSelf) settingsMenu.SetActive(false);
+        else return false;
+        return true;
+    }
+
     // ---------- Showing ----------
 
     // incompatibleSave: there is a save file from another version of the game — it can't be
     // continued, "Новая игра" replaces it.
     public void ShowMainMenu(bool hasSave, bool incompatibleSave = false)
     {
-        continueButton.interactable = hasSave;
-        if (hasSave && SaveSystem.TryGetInfo(out var info))
-        {
-            var t = TimeSpan.FromSeconds(info.gameTime);
-            string when = info.savedAt.Year > 2000 ? $" · {info.savedAt:dd.MM HH:mm}" : "";
-            string level = info.level > 0 ? $"Ур. {info.level} · " : "";
-            continueLabel.text = $"Продолжить\n<size=20>{level}в игре {(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}{when}</size>";
-        }
-        else continueLabel.text = "Продолжить\n<size=20>нет сохранения</size>";
+        RefreshMainButtons();
         saveNote.text = incompatibleSave
             ? "<color=#ffb060>Сохранение от старой версии игры несовместимо — начните новую игру.</color>"
             : "";
@@ -229,10 +344,27 @@ public class MenuUI : MonoBehaviour
         mainMenu.SetActive(true);
     }
 
+    // Continue shows the slot saved last; Load needs at least one valid save.
+    void RefreshMainButtons()
+    {
+        int latest = SaveSystem.LatestSlot();
+        continueButton.interactable = latest != 0;
+        loadButton.interactable = latest != 0;
+        if (latest != 0 && SaveSystem.TryGetInfo(latest, out var info))
+        {
+            var t = TimeSpan.FromSeconds(info.gameTime);
+            string when = info.savedAt.Year > 2000 ? $" · {info.savedAt:dd.MM HH:mm}" : "";
+            string level = info.level > 0 ? $"Ур. {info.level} · " : "";
+            continueLabel.text = $"Продолжить\n<size=20>Слот {latest} · {level}{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}{when}</size>";
+        }
+        else continueLabel.text = "Продолжить\n<size=20>нет сохранения</size>";
+    }
+
     public void HideMainMenu()
     {
         mainMenu.SetActive(false);
         confirmDialog.SetActive(false);
+        slotMenu.SetActive(false);
         if (backdrop != null) backdrop.Hide();
     }
 
@@ -240,5 +372,7 @@ public class MenuUI : MonoBehaviour
     {
         if (pauseMenu != null) pauseMenu.SetActive(visible);
         if (!visible && settingsMenu != null) settingsMenu.SetActive(false);
+        if (!visible && slotMenu != null) slotMenu.SetActive(false);
+        if (!visible && confirmDialog != null) confirmDialog.SetActive(false);
     }
 }

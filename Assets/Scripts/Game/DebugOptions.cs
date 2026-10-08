@@ -294,7 +294,7 @@ public class DebugOptions : MonoBehaviour
         var game = GameManager.Instance;
         if (game == null) return;
         game.Save();
-        game.ui.ShowToast("Сохранено: " + SaveSystem.FilePath);
+        game.ui.ShowToast($"Сохранено (слот {SaveSystem.CurrentSlot}): " + SaveSystem.FilePath);
     }
 
     public void LoadNow()

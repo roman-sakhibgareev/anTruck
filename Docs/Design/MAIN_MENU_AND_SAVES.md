@@ -1,6 +1,6 @@
 # Main menu and save system
 
-**Status (updated):** the backdrop is now a three-zone scene (happy fields and village, infected village, horror hives); see the Backdrop section. Main menu (Продолжить / Новая игра / Настройки / Выйти из игры) over a living 3D backdrop, pause menu with Save and Quit, save file with header + rolling backup. Verified in the Editor (Play Mode); not built or tried in a standalone player.
+**Status (updated 2026-10-09):** three save slots (slot screen for New / Load / Save, see Saving). The backdrop is now a three-zone scene (happy fields and village, infected village, horror hives); see the Backdrop section. Main menu (Продолжить / Новая игра / Настройки / Выйти из игры) over a living 3D backdrop, pause menu with Save and Quit, save file with header + rolling backup. Verified in the Editor (Play Mode); not built or tried in a standalone player.
 
 ## Where the code is
 
@@ -9,7 +9,7 @@
 - `Assets/Scripts/Game/Save/SaveSystem.cs`, `SaveData.cs`: file I/O, header (`savedAtUtc`, `level`), backup.
 - `Assets/Scripts/Game/GameManager.cs`: `Save()` now returns bool, `ManualSave()`, `QuitGame()`.
 - `Assets/Scripts/Game/GameSettings.cs`: `MasterVolume` (PlayerPrefs `audio.volume`), applied to `Sfx.MasterVolume` in `MenuUI.Awake`.
-- Save file: `%USERPROFILE%/AppData/LocalLow/DefaultCompany/My project/save.json` (+ `.bak`).
+- Save files: `%USERPROFILE%/AppData/LocalLow/DefaultCompany/My project/save_slot1..3.json` (+ `.bak` each). Last used slot is in PlayerPrefs `save.lastSlot`.
 
 ## Backdrop
 
@@ -25,11 +25,13 @@ A diorama 4000 m above the map (the real world is never in view), seen by its ow
 
 ## Saving
 
-- One slot. Autosaves as before (enter base, garage purchases, death, quit); the pause menu adds «Сохранить игру» with a toast.
-- Write goes to `save.json.tmp`, then `File.Replace` keeps the previous save as `save.json.bak`. If `save.json` is unreadable or has the wrong version, the backup is used (`SaveSystem.TryLoad`).
-- Continue button shows level, time in game and save date from the header.
-- «Новая игра» asks for confirmation if a save exists. A lost game (HQ destroyed) still deletes the save.
-- Save `Version` stays 3: the new header fields default to 0 in older files, so existing saves keep working (their Continue card shows no level/date).
+- **Three slots** (`SaveSystem.SlotCount`). `SaveSystem.CurrentSlot` is where every autosave goes (enter base, garage purchases, death, quit): the slot last started, continued or saved to.
+- Main menu: «Продолжить» opens the most recently saved slot (`LatestSlot`, by `savedAtUtc`); «Новая игра» and «Загрузить игру» open the slot screen. Pause menu: «Сохранить игру» (slot screen, save mode) and «Загрузить игру» (reloads the scene and continues from the slot).
+- Slot screen: card per slot (level, time in game, date, «● текущий» marker) and a «Удалить» button. New game on an occupied slot, saving over another slot, loading from the pause menu and deleting all ask for confirmation. Deleting the running game's slot is refused with a toast (the next autosave would recreate it).
+- Write goes to `save_slotN.json.tmp`, then `File.Replace` keeps the previous save as `.bak`. If the main file is unreadable or has the wrong version, the backup is used (`SaveSystem.TryLoad`).
+- A lost game (HQ destroyed) deletes the current slot; «Новая игра» after defeat restarts in the same slot.
+- An old single `save.json` (+ `.bak`) is moved to slot 1 on first access if slot 1 is unused.
+- Save `Version` stays 3: the file format is unchanged, only the file names and the slot selection are new.
 
 ## Decisions and deviations
 
@@ -45,7 +47,10 @@ A diorama 4000 m above the map (the real world is never in view), seen by its ow
 | Infected village to the right of the happy one, not only behind it | Depth alone squeezed both onto the horizon line (camera 6 m high); lateral offset separates them on screen. |
 | Blight patches raised 0.3 m with thick discs | Thin discs at 0.03 m z-fought with the ground at 150+ m. |
 | FBX materials rebuilt on the ants' URP shader (`Recolor`) | Same colours as the originals, avoids shader surprises; also lets infected props be tinted. |
-| Single save slot kept | The request was Continue / New game / Settings / Quit; slots would add a load screen the user did not ask for. |
+| Three slots, with «Продолжить» kept as a shortcut to the latest | Requested. Continue stays one click for the common case; Load/New go through the slot screen. |
+| Pause-menu «Сохранить игру» opens the slot screen instead of quick-saving | Without it there was no way to write to a slot other than the current one. Autosaves still cover the current slot. |
+| Picking a slot to save to makes it the current one | Otherwise autosaves would keep overwriting the old slot while the manual save sits in another. |
+| Slot data is read from disk each time the screen opens | 3 files of ~130 KB; no cache to keep in sync. |
 | «Выйти из игры» in the editor stops Play Mode | `Application.Quit` does nothing in the Editor. |
 | Pause menu gets Save / Quit game but is otherwise unchanged | The user's complaint was that the main menu was just the pause-style overlay, not the pause menu itself. |
 
@@ -63,6 +68,11 @@ A diorama 4000 m above the map (the real world is never in view), seen by its ow
 - The menu is Russian-only like the rest of the UI.
 - If the main scene has no directional light, the backdrop falls back to ambient light only.
 
+- Slots were tested by logic (migration of the old save.json into slot 1, save/delete/latest, new game in slot 2, save to slot 3, autosave target) and by a screenshot of the New-game slot screen. Not clicked through with the mouse: the Save and Load modes, the confirm dialogs, and loading from the pause menu (scene reload) were not exercised in the UI.
+- Deleting is permanent (no `.bak` kept). A slot whose game is running cannot be deleted from the menu.
+- Slot cards have no thumbnail, name or rename.
+- The old `save.json.bak-upgradevis` file in the save folder is a manual leftover and is ignored.
+
 ## Process notes
 
 - After adding or renaming props, run **Tools > Truck Prototype > Build Menu Scenery** and commit `Assets/Resources/MenuScenery.asset`.
@@ -72,6 +82,7 @@ A diorama 4000 m above the map (the real world is never in view), seen by its ow
 
 ## Implementation log
 
+- 2026-10-09: three save slots: `SaveSystem` per-slot paths, `CurrentSlot`, legacy migration; `GameManager.NewGame(slot)/ContinueGame(slot)/ContinueLatest/LoadSlot/SaveToSlot` (`ManualSave` removed); `MenuUI` slot screen, generic confirm dialog, Esc closes the top sub-screen (`CloseTopScreen`), pause menu gets Load. Debug F1 save toast shows the slot.
 - 2026-10-09: near workers reduced to 3 and made to leave the screen between deliveries (`Worker.leaves`, `NearExit`). Checked in screenshots; the walk-off itself was not watched end to end.
 - 2026-10-08 (later): workers walked through each other. Cause: my lane offset edit never applied (string did not match, lane was always 0) and there was no separation at all. Fixed both; added the distant small column.
 - 2026-10-08: Replaced the dark-overlay main menu with a left-column menu over the live backdrop; added Quit game, New-game confirmation, Continue info card, volume and fullscreen settings; save header, `.bak` fallback, atomic replace, manual save.

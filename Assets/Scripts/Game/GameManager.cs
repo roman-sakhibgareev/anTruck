@@ -116,7 +116,7 @@ public class GameManager : MonoBehaviour
         GameSession.NextStart = GameSession.StartMode.Menu;
         if (mode == GameSession.StartMode.Continue && SaveSystem.Exists) StartGame(true);
         else if (mode == GameSession.StartMode.NewGame) NewGame();
-        else menu.ShowMainMenu(SaveSystem.Exists, SaveSystem.IncompatibleSave);
+        else menu.ShowMainMenu(SaveSystem.AnyExists, SaveSystem.IncompatibleSave);
     }
 
     // Death / damage events of a truck (players' trucks and debug dummies).
@@ -143,7 +143,7 @@ public class GameManager : MonoBehaviour
         if (kb != null && kb.escapeKey.wasPressedThisFrame)
         {
             if (garage.IsOpen) garage.Back();
-            else if (menu.SettingsOpen) menu.CloseSettings();
+            else if (menu.CloseTopScreen()) { }
             else if ((pause & PauseReason.LevelUp) == 0) SetPause(PauseReason.Escape, (pause & PauseReason.Escape) == 0);
         }
         if (IsPaused) return;
@@ -200,13 +200,40 @@ public class GameManager : MonoBehaviour
 
     // ---------- Starting / saving ----------
 
+    // Starts a fresh game in the current slot (after a defeat) or in the chosen one.
     public void NewGame()
     {
         SaveSystem.Delete();
         StartGame(false);
     }
 
-    public void ContinueGame() => StartGame(true);
+    public void NewGame(int slot)
+    {
+        SaveSystem.CurrentSlot = slot;
+        NewGame();
+    }
+
+    public void ContinueGame(int slot)
+    {
+        if (!SaveSystem.SlotExists(slot)) return;
+        SaveSystem.CurrentSlot = slot;
+        StartGame(true);
+    }
+
+    // Main menu "Продолжить": the slot saved last.
+    public void ContinueLatest()
+    {
+        int slot = SaveSystem.LatestSlot();
+        if (slot != 0) ContinueGame(slot);
+    }
+
+    // Pause menu "Загрузить": reloads the scene and continues from that slot.
+    public void LoadSlot(int slot)
+    {
+        if (!SaveSystem.SlotExists(slot)) return;
+        SaveSystem.CurrentSlot = slot;
+        ReloadFromSave();
+    }
 
     void StartGame(bool load)
     {
@@ -263,11 +290,14 @@ public class GameManager : MonoBehaviour
         return SaveSystem.Save(CreateSaveData());
     }
 
-    // The pause menu's "Сохранить": same file as the autosaves, with feedback.
-    public void ManualSave()
+    // The pause menu's slot picker: that slot becomes the current one (autosaves go there).
+    public void SaveToSlot(int slot)
     {
+        int previous = SaveSystem.CurrentSlot;
+        SaveSystem.CurrentSlot = slot;
         bool ok = Save();
-        ui.ShowToast(ok ? "Игра сохранена" : "<color=#ff8080>Не удалось сохранить игру</color>");
+        if (!ok) SaveSystem.CurrentSlot = previous;
+        ui.ShowToast(ok ? $"Игра сохранена в слот {slot}" : "<color=#ff8080>Не удалось сохранить игру</color>");
     }
 
     // Main menu / pause menu "Выйти из игры": saves first (OnApplicationQuit saves too).
@@ -347,7 +377,7 @@ public class GameManager : MonoBehaviour
         SceneManager.LoadScene(SceneManager.GetActiveScene().name);
     }
 
-    // Debug: reload the scene and continue from the save file.
+    // Reload the scene and continue from the current slot (debug button, pause-menu load).
     public void ReloadFromSave()
     {
         GameSession.NextStart = GameSession.StartMode.Continue;
