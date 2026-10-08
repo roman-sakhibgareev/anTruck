@@ -74,9 +74,9 @@ public static class PrototypeSceneBuilder
             // The map doubled again (6400 m): more starting towns spread over the whole map, some near the centre.
             anthillSettings.mapV3Migrated = true;
             anthillSettings.initialColonies = 11;
-            anthillSettings.nearColonies = 3;
+            anthillSettings.nearColonies = 2;
             anthillSettings.colonyNearDistance = new Vector2(520f, 1100f);
-            anthillSettings.colonyStartDistance = 1100f;
+            anthillSettings.colonyStartDistance = 1700f;
             anthillSettings.initialHillsPerColony = new Vector2Int(2, 3);
             anthillSettings.nearColonyHills = new Vector2Int(1, 2);
             anthillSettings.maxAnthills = 90;

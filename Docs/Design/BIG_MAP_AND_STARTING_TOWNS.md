@@ -13,7 +13,7 @@
 - `Assets/Scripts/Editor/CountrysideVariety.cs`: `PropTracks` (puddles/weeds along tracks, a small site at each trail end); counts go through `N()`.
 - `Assets/Scripts/Editor/HiddenTruckBuilder.cs`: far distance 1330 → 2700, map limit 3080, spacing 320.
 - `Assets/Scripts/Game/Ants/AnthillSystem.Colonies.cs`: `GenerateColonies` (rewritten), `DistanceToMapEdge`.
-- `AnthillSettings` header "Colonies": `initialColonies` 11, `nearColonies` 3, `colonyNearDistance` 520-1100 m, `nearColonyHills` 1-2, `colonyStartDistance` 1100 (far towns), `maxAnthills` 90.
+- `AnthillSettings` header "Colonies": `initialColonies` 11, `nearColonies` 2, `colonyNearDistance` 520-1100 m, `nearColonyHills` 1-2, `colonyStartDistance` 1700 (far towns), `maxAnthills` 90.
 
 ## How it works
 **Starting towns.** The old code scored candidates by `room + 0.25 * distance` with a minimum of 1250 m, so towns always ended up in the corners and the same few places (random seed or not). Now: the compass is cut into one sector per town (random turn per game, sectors shuffled); `nearColonies` towns get a distance in `colonyNearDistance`, the rest anywhere from `colonyStartDistance` to the map edge along that bearing (biased a little towards the near end). A sector with no room retries at other bearings. Seed is random per game unless `useFixedSeed` (currently off). Test of 6 seeds: all 11 towns placed each time, 3 at 550-1030 m, the rest between 1100 and 4300 m, bearings all around.

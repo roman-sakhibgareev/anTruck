@@ -246,11 +246,11 @@ MonoBehaviour:
   hunterMinPlayerDistance: 450
   hunterBaseKeepOut: 500
   initialColonies: 11
-  nearColonies: 3
+  nearColonies: 2
   colonyNearDistance: {x: 520, y: 1100}
   nearColonyHills: {x: 1, y: 2}
   initialHillsPerColony: {x: 2, y: 3}
-  colonyStartDistance: 1100
+  colonyStartDistance: 1700
   townMaxHills: 6
   townRadius: 140
   townGap: 12

@@ -87,9 +87,9 @@ public partial class AnthillSystem
                 float minD = isNear ? settings.colonyNearDistance.x : settings.colonyStartDistance;
                 float maxD = isNear ? settings.colonyNearDistance.y : DistanceToMapEdge(dir) - 60f;
                 if (maxD <= minD) continue;
-                // Far towns lean towards the near end: the far corners get only a few of them.
+                // Far towns lean outwards (sqrt: even per area, not per distance) so most of them are near the edges.
                 float t = (float)rng.NextDouble();
-                if (!isNear) t = Mathf.Pow(t, 1.3f);
+                if (!isNear) t = Mathf.Pow(t, 0.5f);
                 var pos = BaseCenter + dir * Mathf.Lerp(minD, maxD, t);
                 pos.y = 0f;
                 if (!IsFreeSite(pos, settings.MaxDiameter * 0.5f, 0)) continue;

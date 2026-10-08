@@ -317,7 +317,7 @@ public class AnthillSettings : ScriptableObject
     [Tooltip("Towns at the start of a game, nearColonies of them close to the centre, the rest spread over the whole map in random directions (initialAnthills is no longer used).")]
     public int initialColonies = 11;
     [Tooltip("How many of the starting towns are near: at colonyNearDistance from the base.")]
-    public int nearColonies = 3;
+    public int nearColonies = 2;
     [Tooltip("Distance from the base (min, max) of the near starting towns, m.")]
     public Vector2 colonyNearDistance = new Vector2(520f, 1100f);
     [Tooltip("Anthills a near starting town begins with (fewer: it is the first one the player meets).")]
@@ -325,7 +325,7 @@ public class AnthillSettings : ScriptableObject
     [Tooltip("Anthills each starting town begins with.")]
     public Vector2Int initialHillsPerColony = new Vector2Int(2, 3);
     [Tooltip("The other (far) starting towns are at least this far from the base (the map is ±3200 m).")]
-    public float colonyStartDistance = 1100f;
+    public float colonyStartDistance = 1700f;
     [Tooltip("Anthills one town grows to before its young queens go one step closer to the base.")]
     public int townMaxHills = 6;
     [Tooltip("Hills of a town stand within this distance of its centre.")]
