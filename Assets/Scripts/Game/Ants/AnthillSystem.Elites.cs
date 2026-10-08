@@ -63,6 +63,28 @@ public partial class AnthillSystem
         return r;
     }
 
+    // Where a thief with loot runs: the nearest living ordinary anthill (null: none).
+    public Anthill ThiefHome(Vector3 pos)
+    {
+        Anthill best = null;
+        float bestDist = float.MaxValue;
+        for (int i = 0; i < anthills.Count; i++)
+        {
+            var h = anthills[i];
+            if (h.IsRuins || h.abomination) continue;
+            float d = FlatDistance(pos, h.position);
+            if (d < bestDist)
+            {
+                bestDist = d;
+                best = h;
+            }
+        }
+        return best;
+    }
+
+    // The thief got home: the loot feeds the hill.
+    public void ThiefDelivered(Anthill h, int amount) => AddSupplies(h, amount * settings.thiefSupplyPerUnit);
+
     // Debug: a hunter right here.
     public Raid DebugSpawnHunter(Vector3 pos) => SpawnHunter(new Vector3(pos.x, ants.GroundHeight(pos), pos.z));
 }

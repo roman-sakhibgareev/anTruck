@@ -94,6 +94,7 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "+ элита со ВСЕМИ аффиксами", options.SpawnMaxElite);
         AddButton(() => "+ охотник впереди", () => options.SpawnHunterAhead());
         AddButton(() => "+ 6 муравьёв-взрывников (атакуют)", () => options.SpawnFeralAnts(AntRoleType.Exploder, 6, 45f));
+        AddButton(() => "+ 3 листореза (воруют груз)", () => options.SpawnFeralAnts(AntRoleType.Leafcutter, 3, 45f));
         AddButton(() => "+ громила (атакует)", () => options.SpawnFeralAnts(AntRoleType.Giant, 1, 80f));
         AddButton(() => "+ титан (атакует)", () => options.SpawnFeralAnts(AntRoleType.GiantTitan, 1, 80f));
         AddButton(() => "+ ужас (атакует)", () => options.SpawnFeralAnts(AntRoleType.GiantHorror, 1, 80f));

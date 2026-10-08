@@ -20,6 +20,7 @@ public enum EliteAffix
     Exploder = 128,     // runs at a truck and bursts
     Shielded = 256,     // a shell that has to be broken first
     Venom = 512,        // its bite poisons the truck
+    Thief = 1024,       // steals cargo from the truck bed and runs for the nearest anthill
 }
 
 // An elite that is not on the map right now (stored on its group, see AntGroup.StoreAnt).
@@ -36,11 +37,11 @@ public static class Elites
     {
         EliteAffix.Armored, EliteAffix.Regenerating, EliteAffix.Berserker,
         EliteAffix.Splitter, EliteAffix.AcidBlood, EliteAffix.Spiked,
-        EliteAffix.Commander, EliteAffix.Exploder, EliteAffix.Shielded, EliteAffix.Venom,
+        EliteAffix.Commander, EliteAffix.Exploder, EliteAffix.Shielded, EliteAffix.Venom, EliteAffix.Thief,
     };
 
-    static readonly string[] titles = { "Бронированный", "Регенерация", "Берсерк", "Делящийся", "Кислотная кровь", "Шипастый", "Командир", "Взрывник", "Щитоносец", "Яд" };
-    static readonly string[] glyphs = { "Б", "Р", "Я", "Д", "К", "Ш", "Л", "В", "Щ", "О" };
+    static readonly string[] titles = { "Бронированный", "Регенерация", "Берсерк", "Делящийся", "Кислотная кровь", "Шипастый", "Командир", "Взрывник", "Щитоносец", "Яд", "Вор" };
+    static readonly string[] glyphs = { "Б", "Р", "Я", "Д", "К", "Ш", "Л", "В", "Щ", "О", "Г" };
     static readonly string[] hints =
     {
         "меньше урона от пуль",
@@ -53,12 +54,14 @@ public static class Elites
         "бежит к грузовику и взрывается",
         "сначала нужно пробить панцирь",
         "укус отравляет грузовик",
+        "крадёт груз из кузова и бежит в муравейник; убей — вернёшь",
     };
     static readonly Color[] colors =
     {
         new Color(0.62f, 0.68f, 0.78f), new Color(0.3f, 0.9f, 0.4f), new Color(1f, 0.28f, 0.2f),
         new Color(1f, 0.75f, 0.2f), new Color(0.65f, 1f, 0.1f), new Color(0.75f, 0.45f, 1f),
         new Color(1f, 0.5f, 0.8f), new Color(1f, 0.5f, 0.1f), new Color(0.3f, 0.65f, 1f), new Color(0.2f, 0.8f, 0.7f),
+        new Color(0.95f, 0.95f, 0.55f),
     };
 
     static readonly string[] firstNames =
@@ -113,9 +116,12 @@ public static class Elites
     // Pairs that are never rolled together.
     static bool Conflicts(EliteAffix chosen, EliteAffix next)
     {
-        // A bursting ant can't split or lead from the back.
-        if (next == EliteAffix.Exploder) return (chosen & (EliteAffix.Splitter | EliteAffix.Commander)) != 0;
-        if (next == EliteAffix.Splitter || next == EliteAffix.Commander) return (chosen & EliteAffix.Exploder) != 0;
+        // A bursting ant can't split or lead from the back; a thief runs, so it doesn't burst or lead.
+        const EliteAffix runners = EliteAffix.Exploder | EliteAffix.Commander;
+        if (next == EliteAffix.Exploder) return (chosen & (EliteAffix.Splitter | EliteAffix.Commander | EliteAffix.Thief)) != 0;
+        if (next == EliteAffix.Splitter) return (chosen & EliteAffix.Exploder) != 0;
+        if (next == EliteAffix.Commander) return (chosen & (EliteAffix.Exploder | EliteAffix.Thief)) != 0;
+        if (next == EliteAffix.Thief) return (chosen & runners) != 0;
         return false;
     }
 
@@ -284,7 +290,7 @@ public class EliteMarkers
             for (int i = 0; i < alive.Count; i++)
             {
                 var a = alive[i];
-                if (a.affixes == EliteAffix.None || !a.alive) continue;
+                if ((a.affixes == EliteAffix.None && a.stolen == 0) || !a.alive) continue;
                 if ((a.position - from).sqrMagnitude > range * range) continue;
                 Vector3 screen = cam.WorldToScreenPoint(a.position + Vector3.up * (a.role.Height * a.eliteScale + 1.5f + Mathf.Max(0f, a.yOffset)));
                 if (screen.z <= 0f) continue;
@@ -343,7 +349,8 @@ public class EliteMarkers
         if (m.shellFill.gameObject.activeSelf != shelled) m.shellFill.gameObject.SetActive(shelled);
         if (shelled) m.shellFill.sizeDelta = new Vector2(BarWidth * Mathf.Clamp01(a.shellHp / Mathf.Max(1f, a.shellMax)), 4f);
         UIFactory.PlaceCentered(m.name.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 12f + rows * Cell + 14f), new Vector2(320f, 28f));
-        m.name.text = a.eliteName;
+        string title = string.IsNullOrEmpty(a.eliteName) ? a.role.displayName : a.eliteName;
+        m.name.text = a.stolen > 0 ? $"{title}  (несёт {a.stolen})" : title;
 
         int shown = 0;
         foreach (var f in Elites.All)

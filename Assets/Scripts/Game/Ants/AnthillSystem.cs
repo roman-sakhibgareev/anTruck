@@ -1553,14 +1553,16 @@ public partial class AnthillSystem : MonoBehaviour
         bool mutant = role == AntRoleType.Soldier && Range(0f, 1f) < HopperShare(g.tier);
         // ...and some are exploding ants (fast, fragile, burst on a truck).
         bool exploder = !mutant && role == AntRoleType.Soldier && !g.giants && !g.hunter && Range(0f, 1f) < settings.ExploderShare(g.tier);
+        // ...and leafcutters (armoured thieves that go for the truck's cargo).
+        bool leafcutter = !mutant && !exploder && role == AntRoleType.Soldier && !g.giants && !g.hunter && Range(0f, 1f) < settings.LeafcutterShare(g.tier);
         if (g.SpawnSpot(role, out Vector3 pos, out Vector3 heading))
         {
-            var ant = ants.SpawnForGroup(pos, g, offset, role, mutant, exploder);
+            var ant = ants.SpawnForGroup(pos, g, offset, role, mutant, exploder, leafcutter);
             ants.Emerge(ant, pos, heading, g.spawnPath);
             return true;
         }
         if (g is Anthill) return false;
-        ants.SpawnForGroup(g.position + offset, g, offset, role, mutant, exploder);
+        ants.SpawnForGroup(g.position + offset, g, offset, role, mutant, exploder, leafcutter);
         return true;
     }
 

@@ -43,6 +43,14 @@ public class TruckCargo : MonoBehaviour
         return accepted;
     }
 
+    // Thieves: takes up to 'amount' out of the bed, returns how much it got.
+    public int Take(int amount)
+    {
+        int taken = Mathf.Clamp(amount, 0, State.cargo);
+        State.cargo -= taken;
+        return taken;
+    }
+
     public int Unload()
     {
         int amount = State.cargo;

@@ -382,7 +382,7 @@ public class DebugOptions : MonoBehaviour
     {
         // Every affix except the ones that exclude each other (Commander runs away, Exploder bursts).
         EliteAffix all = EliteAffix.None;
-        foreach (var f in Elites.All) if (f != EliteAffix.Commander && f != EliteAffix.Exploder) all |= f;
+        foreach (var f in Elites.All) if (f != EliteAffix.Commander && f != EliteAffix.Exploder && f != EliteAffix.Thief) all |= f;
         SpawnElite(1, all);
     }
 

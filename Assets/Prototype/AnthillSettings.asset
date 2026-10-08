@@ -200,6 +200,17 @@ MonoBehaviour:
   shellShare: 0.5
   venomDps: 4
   venomSeconds: 8
+  thiefShare: 0.4
+  thiefMax: 30
+  thiefSupplyPerUnit: 3
+  thiefEscapeDistance: 250
+  leafcutterShare:
+  - 0
+  - 0.04
+  - 0.06
+  - 0.08
+  leafcutterArmor: 0.5
+  leafcutterCarry: 0.6
   hunterMax: 02000000030000000400000006000000i
   hunterRespawn: {x: 90, y: 180}
   hunterMinPlayerDistance: 450

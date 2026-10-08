@@ -477,6 +477,8 @@ public class GameManager : MonoBehaviour
             reward += (anthills != null ? anthills.settings.eliteRewardPerAffix : 0.75f) * Elites.Count(ant.affixes);
         biomass.Drop(ant.position, Mathf.RoundToInt(ant.role.biomass * reward));
         biomass.DropXp(ant.position, Mathf.RoundToInt(ant.role.xp * reward));
+        // A thief killed with its loot: the stolen biomass falls where it died.
+        if (ant.stolen > 0) biomass.Drop(ant.position, ant.stolen);
     }
 
     // XP and biomass for the queen come with her death (AntKilled); here only the message.

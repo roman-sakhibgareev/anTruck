@@ -265,6 +265,15 @@ public class AnthillSettings : ScriptableObject
     [Tooltip("Venom: damage per second to the truck, and how long it lasts after a bite.")]
     public float venomDps = 4f;
     public float venomSeconds = 8f;
+    [Tooltip("Thief (affix) and the leafcutter: share of the cargo they take (at most thiefMax). The thief runs to the nearest anthill (supplies x thiefSupplyPerUnit for it) or, with none, away until this far from every truck.")]
+    public float thiefShare = 0.4f;
+    public int thiefMax = 30;
+    public float thiefSupplyPerUnit = 3f;
+    public float thiefEscapeDistance = 250f;
+    [Tooltip("Leafcutter: share of soldiers by evolution tier 0..3, damage taken x this, cargo share it takes.")]
+    public float[] leafcutterShare = { 0f, 0.04f, 0.06f, 0.08f };
+    public float leafcutterArmor = 0.5f;
+    public float leafcutterCarry = 0.6f;
     [Header("Elite hunters (lone elites roaming everywhere)")]
     [Tooltip("Hunters alive at once, by evolution tier 0..3.")]
     public int[] hunterMax = { 2, 3, 4, 6 };
@@ -332,6 +341,7 @@ public class AnthillSettings : ScriptableObject
     public int EliteMin(int tier) => At(eliteMinAffixes, tier, 1);
     public int EliteMax(int tier) => Mathf.Max(EliteMin(tier), At(eliteMaxAffixes, tier, 1));
     public int HunterMax(int tier) => At(hunterMax, tier, 2);
+    public float LeafcutterShare(int tier) => leafcutterShare == null || leafcutterShare.Length == 0 ? 0f : leafcutterShare[Mathf.Clamp(tier, 0, leafcutterShare.Length - 1)];
     public float ExploderShare(int tier) => exploderShare == null || exploderShare.Length == 0 ? 0f : exploderShare[Mathf.Clamp(tier, 0, exploderShare.Length - 1)];
 
     public AnthillLevel GetLevel(int level) => levels[Mathf.Clamp(level, 1, levels.Length) - 1];

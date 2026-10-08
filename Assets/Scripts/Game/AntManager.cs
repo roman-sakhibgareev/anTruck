@@ -92,6 +92,8 @@ public class AntManager : MonoBehaviour
         public float shellHp, shellMax;          // Shielded
         public float fuseTimer;                  // Exploder: lit fuse
         public bool fuseLit, fuseFlash;
+        public int stolen;                       // Thief: biomass taken from a truck, being carried off
+        public GameObject thiefLoot;             // …shown in the jaws
         public bool suicide;                     // burst on a truck: no kill credit, no reward
 
         public int Id => id;
@@ -274,6 +276,8 @@ public class AntManager : MonoBehaviour
         flashBlock.SetColor(BaseColorId, new Color(1f, 0.55f, 0.5f));
         exploderBlock = new MaterialPropertyBlock();
         exploderBlock.SetColor(BaseColorId, new Color(1f, 0.6f, 0.2f));
+        leafBlock = new MaterialPropertyBlock();
+        leafBlock.SetColor(BaseColorId, new Color(0.6f, 0.95f, 0.45f));
         tierBlocks = new MaterialPropertyBlock[Evolution.MaxTier + 1];
         for (int i = 1; i <= Evolution.MaxTier; i++)
         {
@@ -474,7 +478,7 @@ public class AntManager : MonoBehaviour
             intent = new Intent { move = Wander(a, dt, a.position, 15f) };
         }
 
-        if ((a.affixes != EliteAffix.None || a.role.type == AntRoleType.Exploder) && EliteBehaviour(a, ref intent, target, targetDistSq, dt)) return;
+        if ((a.affixes != EliteAffix.None || a.role.type == AntRoleType.Exploder || a.stolen > 0) && EliteBehaviour(a, ref intent, target, targetDistSq, dt)) return;
         if (a.role.type == AntRoleType.Hopper && intent.attack != null && TryStartJump(a, intent.attack))
         {
             PlaceVisual(a, dt);
@@ -972,6 +976,12 @@ public class AntManager : MonoBehaviour
         a.biteTimer -= dt;
         if (a.biteTimer <= 0f && a.actionTimer <= 0f)
         {
+            if (IsThief(a) && a.stolen == 0 && TrySteal(a, truck))
+            {
+                a.biteTimer = a.role.biteInterval;
+                PlayAttack(a);
+                return false;
+            }
             a.biteTimer = a.role.biteInterval;
             PlayAttack(a);
             WorldActions.ApplyDamage(truck.Id, a.role.damageToUnits * Evolution.DamageMult(a.tier) * EliteDamageMult(a), a.id);
@@ -1258,7 +1268,7 @@ public class AntManager : MonoBehaviour
     // one is not rolled again).
     void ApplyElite(Ant a, AntGroup g)
     {
-        if (settings == null || a.Role != AntRoleType.Soldier || a.role.type == AntRoleType.Exploder) return;
+        if (settings == null || a.Role != AntRoleType.Soldier || a.role.type == AntRoleType.Exploder || a.role.type == AntRoleType.Leafcutter) return;
         int kind = g.TakeStored(out EliteData data);
         if (kind == 2) return;
         if (kind == 1)
@@ -1339,7 +1349,7 @@ public class AntManager : MonoBehaviour
     }
 
     readonly List<Ant> commanders = new List<Ant>();
-    MaterialPropertyBlock exploderBlock;
+    MaterialPropertyBlock exploderBlock, leafBlock;
 
     // Faster and harder-hitting inside a Commander's aura (not for the commander itself).
     float CommanderBuff(Ant a)
@@ -1353,12 +1363,73 @@ public class AntManager : MonoBehaviour
         return 1f;
     }
 
+    static bool IsThief(Ant a) => a.role.type == AntRoleType.Leafcutter || (a.affixes & EliteAffix.Thief) != 0;
+
+    // A thief that reaches a truck with cargo takes a share of it (loot shown in the jaws) and
+    // runs for home instead of biting. False: nothing to take, it bites as usual.
+    bool TrySteal(Ant a, TruckEntity truck)
+    {
+        var cargo = truck.Cargo;
+        if (cargo == null || cargo.Amount <= 0) return false;
+        float share = a.role.type == AntRoleType.Leafcutter ? settings.leafcutterCarry : settings.thiefShare;
+        int got = cargo.Take(Mathf.Clamp(Mathf.CeilToInt(cargo.Amount * share), 1, settings.thiefMax));
+        if (got <= 0) return false;
+        a.stolen = got;
+        if (!a.cube && a.limbs != null && a.limbs.CarrySocket != null && lootPrefabs.Length > 0)
+        {
+            a.lootKind = LootKindOf(a.id);
+            a.thiefLoot = GetLoot(a.lootKind);
+            if (a.thiefLoot != null)
+            {
+                a.thiefLoot.transform.SetParent(a.limbs.CarrySocket, false);
+                a.thiefLoot.transform.localPosition = Vector3.zero;
+                a.thiefLoot.transform.localRotation = Quaternion.identity;
+            }
+        }
+        Sfx.Play(Sfx.Id.Pickup, a.position);
+        return true;
+    }
+
+    // Runs for the nearest anthill (the loot feeds it); with none, away from the trucks until
+    // it is far enough to be gone. True = the ant left the map.
+    bool ThiefFlee(Ant a, ref Intent intent, float dt)
+    {
+        var sys = AnthillSystem.Instance;
+        float speed = a.role.RunSpeed * 1.15f;
+        Anthill home = sys != null ? sys.ThiefHome(a.position) : null;
+        if (home != null)
+        {
+            Vector3 to = Flat(home.position - a.position);
+            if (to.magnitude <= home.radius + 6f)
+            {
+                sys.ThiefDelivered(home, a.stolen);
+                a.stolen = 0;
+                Kill(a, false, 0);
+                return true;
+            }
+            intent = new Intent { move = to.normalized * speed };
+            return false;
+        }
+        var truck = Nearest(targets, a.position, out float d2);
+        if (truck == null || d2 > Sq(settings.thiefEscapeDistance))
+        {
+            a.stolen = 0;
+            Kill(a, false, 0);
+            return true;
+        }
+        Vector3 away = Flat(a.position - truck.transform.position);
+        if (away.sqrMagnitude < 0.01f) away = -a.heading;
+        intent = new Intent { move = away.normalized * speed };
+        return false;
+    }
+
     static bool IsExploder(Ant a) => a.role.type == AntRoleType.Exploder || (a.affixes & EliteAffix.Exploder) != 0;
 
     // Commander: keeps away from the truck. Exploder: runs at it, the fuse lights within fuseRange
     // (flashing, faster) and it bursts at the truck or when the fuse is out. True = the ant is gone.
     bool EliteBehaviour(Ant a, ref Intent intent, TruckEntity target, float targetDistSq, float dt)
     {
+        if (a.stolen > 0) return ThiefFlee(a, ref intent, dt);
         if ((a.affixes & EliteAffix.Commander) != 0 && target != null && targetDistSq < Sq(settings.commanderFlee))
         {
             Vector3 away = Flat(a.position - target.transform.position);
@@ -1946,6 +2017,7 @@ public class AntManager : MonoBehaviour
     public void Damage(Ant a, float amount, int sourceId)
     {
         if (!a.alive) return;
+        if (a.role.type == AntRoleType.Leafcutter) amount *= settings.leafcutterArmor;
         if (a.affixes != EliteAffix.None) amount = EliteDamageTaken(a, amount);
         a.lastDamaged = Time.time;
         if (a.shellHp > 0f && amount > 0f)
@@ -2069,6 +2141,12 @@ public class AntManager : MonoBehaviour
             a.animFar = false;
             a.animPending = 0f;
         }
+        if (a.thiefLoot != null && a.limbs != null && a.limbs.CarrySocket != null)
+        {
+            a.thiefLoot.transform.SetParent(a.limbs.CarrySocket, false);
+            a.thiefLoot.transform.localPosition = Vector3.zero;
+            a.thiefLoot.transform.localRotation = Quaternion.identity;
+        }
         ApplyTint(a);
     }
 
@@ -2110,7 +2188,7 @@ public class AntManager : MonoBehaviour
 
     // ---------- Group API used by AnthillSystem ----------
 
-    public Ant SpawnForGroup(Vector3 pos, AntGroup group, Vector3 offset, AntRoleType role, bool mutant = false, bool exploder = false)
+    public Ant SpawnForGroup(Vector3 pos, AntGroup group, Vector3 offset, AntRoleType role, bool mutant = false, bool exploder = false, bool leafcutter = false)
     {
         // Soldiers of an abomination hive are giants; a mutant soldier is a hopper (both are
         // counted as soldiers by their group).
@@ -2118,6 +2196,8 @@ public class AntManager : MonoBehaviour
             role = AntRole.GiantType(group.giantKind);
         else if (exploder && role == AntRoleType.Soldier && roles.Length > (int)AntRoleType.Exploder && roles[(int)AntRoleType.Exploder] != null)
             role = AntRoleType.Exploder;
+        else if (leafcutter && role == AntRoleType.Soldier && roles.Length > (int)AntRoleType.Leafcutter && roles[(int)AntRoleType.Leafcutter] != null)
+            role = AntRoleType.Leafcutter;
         else if (mutant && role == AntRoleType.Soldier && roles.Length > (int)AntRoleType.Hopper && roles[(int)AntRoleType.Hopper] != null)
             role = AntRoleType.Hopper;
         Ant a = Spawn(pos, roles[(int)role]);
@@ -2207,7 +2287,18 @@ public class AntManager : MonoBehaviour
         a.fuseTimer = 0f;
         a.fuseLit = a.fuseFlash = false;
         a.suicide = false;
+        a.stolen = 0;
+        a.thiefLoot = null;
         if (role.type == AntRoleType.Exploder) a.eliteBlock = exploderBlock;
+        if (role.type == AntRoleType.Leafcutter)
+        {
+            a.eliteBlock = leafBlock;
+            if (!a.cube)
+            {
+                a.eliteScale = 1.15f;
+                a.visual.transform.localScale *= a.eliteScale;
+            }
+        }
         a.animState = -1;
         a.condition = 0;
         a.cripple = 0;
@@ -2295,7 +2386,7 @@ public class AntManager : MonoBehaviour
         if (killed) AntKilled?.Invoke(a, sourceId);
     }
 
-    int VisualKey(AntRole role, bool cube, bool rigged = false) => (int)role.type * 2 + (cube ? 1 : 0) + (rigged ? 16 : 0);
+    int VisualKey(AntRole role, bool cube, bool rigged = false) => (int)role.type * 2 + (cube ? 1 : 0) + (rigged ? 32 : 0);
 
     void AttachVisual(Ant a)
     {
@@ -2320,6 +2411,11 @@ public class AntManager : MonoBehaviour
     {
         if (a.visual == null) return;
         if (a.carrying) DropLootNow(a);
+        if (a.thiefLoot != null)
+        {
+            ReturnLoot(a.lootKind, a.thiefLoot);
+            a.thiefLoot = null;
+        }
         foreach (var r in a.renderers) if (!a.cube) r.SetPropertyBlock(null);
         if (a.eliteScale != 1f) a.visual.transform.localScale /= a.eliteScale;
         a.visual.SetActive(false);

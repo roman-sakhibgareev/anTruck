@@ -235,7 +235,52 @@ public static class AntAssetBuilder
         var all = new AntRole[AntRole.Count];
         roles.CopyTo(all, 0);
         all[(int)AntRoleType.Exploder] = BuildExploderRole(roles[(int)AntRoleType.Worker]);
+        all[(int)AntRoleType.Leafcutter] = BuildLeafcutterRole(roles[(int)AntRoleType.Soldier]);
         return all;
+    }
+
+    // Leafcutter: an armoured thief on the soldier model (bigger, tinted green at runtime).
+    // Model data always follows the soldier; balance values only on creation.
+    static AntRole BuildLeafcutterRole(AntRole soldier)
+    {
+        string path = $"{Folder}/Role_Leafcutter.asset";
+        var role = AssetDatabase.LoadAssetAtPath<AntRole>(path);
+        if (role == null)
+        {
+            role = ScriptableObject.CreateInstance<AntRole>();
+            role.scale = 1f;
+            role.health = 160f;
+            role.damageToUnits = 6f;
+            role.damageToStructures = 4f;
+            role.biteInterval = 1.2f;
+            role.attackReach = 0.7f;
+            role.walkSpeed = 3.4f;
+            role.runSpeed = 7f;
+            role.xp = 4;
+            role.biomass = 3;
+            role.cubeColor = new Color(0.4f, 0.8f, 0.3f);
+            AssetDatabase.CreateAsset(role, path);
+        }
+        role.type = AntRoleType.Leafcutter;
+        role.displayName = "Листорез";
+        role.modelV2 = true;
+        role.prefab = soldier.prefab;
+        role.limbsPrefab = soldier.limbsPrefab;
+        role.rigPrefab = soldier.rigPrefab;
+        role.modelSize = soldier.modelSize;
+        role.bodyCenterHeight = soldier.bodyCenterHeight;
+        role.hitRadius = soldier.hitRadius;
+        role.hitHalfLength = soldier.hitHalfLength;
+        role.collisionRadius = soldier.collisionRadius;
+        role.nativeWalkSpeed = soldier.nativeWalkSpeed;
+        role.nativeRunSpeed = soldier.nativeRunSpeed;
+        role.nativeSprintSpeed = soldier.nativeSprintSpeed;
+        role.nativeCrippleSpeed = soldier.nativeCrippleSpeed;
+        role.nativeTurnSpeed = soldier.nativeTurnSpeed;
+        role.alertLength = soldier.alertLength;
+        role.deathRestHeight = soldier.deathRestHeight;
+        EditorUtility.SetDirty(role);
+        return role;
     }
 
     // Exploding ant: a fast, fragile worker-model ant that bursts on a truck. Model data always

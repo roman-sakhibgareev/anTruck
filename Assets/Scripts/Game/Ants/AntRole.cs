@@ -1,7 +1,7 @@
 using UnityEngine;
 
 // Giant / GiantTitan / GiantHorror: the abomination hives' monsters (Brute, Titan, Horror).
-public enum AntRoleType { Worker = 0, Soldier = 1, Queen = 2, Hopper = 3, Giant = 4, GiantTitan = 5, GiantHorror = 6, Exploder = 7 }
+public enum AntRoleType { Worker = 0, Soldier = 1, Queen = 2, Hopper = 3, Giant = 4, GiantTitan = 5, GiantHorror = 6, Exploder = 7, Leafcutter = 8 }
 
 // One kind of ant: model, size, movement and combat values. Sizes and native animation
 // speeds are given for the model as built (scale 1, see fromBlender/Ants/ANTS_README.md);
@@ -10,7 +10,7 @@ public enum AntRoleType { Worker = 0, Soldier = 1, Queen = 2, Hopper = 3, Giant 
 [CreateAssetMenu(menuName = "Truck Prototype/Ant Role", fileName = "AntRole")]
 public class AntRole : ScriptableObject
 {
-    public const int Count = 8;
+    public const int Count = 9;
     public const int GiantKinds = 3;
     // Roles counted in group populations (queens are tracked separately by their groups).
     public const int RegularCount = 2;
@@ -87,7 +87,7 @@ public class AntRole : ScriptableObject
     // ---------- Values at the current scale ----------
 
     // What the anthill books this ant as (hoppers and giants are mutant soldiers).
-    public AntRoleType GroupRole => type == AntRoleType.Hopper || type == AntRoleType.Exploder || IsGiant ? AntRoleType.Soldier : type;
+    public AntRoleType GroupRole => type == AntRoleType.Hopper || type == AntRoleType.Exploder || type == AntRoleType.Leafcutter || IsGiant ? AntRoleType.Soldier : type;
     public bool IsGiant => IsGiantType(type);
     public static bool IsGiantType(AntRoleType t) => t >= AntRoleType.Giant && t <= AntRoleType.GiantHorror;
     // Giant kind 0 Brute, 1 Titan, 2 Horror (hive variants A, B, C).
