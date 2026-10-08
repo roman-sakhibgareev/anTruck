@@ -33,6 +33,13 @@ public static class GameSettings
         set { Load(); zoomSpeed = value; PlayerPrefs.SetFloat(ZoomKey, value); PlayerPrefs.Save(); }
     }
 
+    // Master volume of the sound effects, 0..1.
+    public static float MasterVolume
+    {
+        get { return PlayerPrefs.GetFloat("audio.volume", 1f); }
+        set { PlayerPrefs.SetFloat("audio.volume", Mathf.Clamp01(value)); PlayerPrefs.Save(); }
+    }
+
     // Camera swings back behind the truck after the player stops moving the mouse for a while.
     public static bool CameraFollow
     {

@@ -10,6 +10,9 @@ public class SaveData
     public int version = 1;
     public int seed;
     public float gameTime;
+    // Header for the main menu's Continue card (missing in older files: 0).
+    public long savedAtUtc;
+    public int level;
     public int nextEntityId;
     public BaseState playerBase = new BaseState();
     public List<PlayerState> players = new List<PlayerState>();

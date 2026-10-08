@@ -254,13 +254,31 @@ public class GameManager : MonoBehaviour
         return baseController.State;
     }
 
-    public void Save()
+    public bool Save()
     {
         // A lost game is not saved (its file was deleted at the defeat).
-        if (!IsStarted || IsDefeated) return;
+        if (!IsStarted || IsDefeated) return false;
         // A garage preview is never saved: put the bought loadout back first.
         if (garage != null) garage.CancelPreview();
-        SaveSystem.Save(CreateSaveData());
+        return SaveSystem.Save(CreateSaveData());
+    }
+
+    // The pause menu's "Сохранить": same file as the autosaves, with feedback.
+    public void ManualSave()
+    {
+        bool ok = Save();
+        ui.ShowToast(ok ? "Игра сохранена" : "<color=#ff8080>Не удалось сохранить игру</color>");
+    }
+
+    // Main menu / pause menu "Выйти из игры": saves first (OnApplicationQuit saves too).
+    public void QuitGame()
+    {
+        Save();
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
+        Application.Quit();
+#endif
     }
 
     SaveData CreateSaveData()
@@ -270,6 +288,7 @@ public class GameManager : MonoBehaviour
             version = SaveSystem.Version,
             seed = Seed,
             gameTime = GameTime,
+            level = localTruck.Experience != null ? localTruck.Experience.Level : 1,
             nextEntityId = EntityIds.Peek,
             playerBase = CaptureBase(),
             stats = Stats,
