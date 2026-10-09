@@ -311,7 +311,10 @@ public class Hangar : MonoBehaviour
         var cam = Camera.main;
         if (sun == null || cam == null) return;
         if (sunBaseIntensity < 0f) sunBaseIntensity = sun.intensity;
-        bool inside = IsInside(cam.transform.position);
+        // The garage camera often sits behind the walls, so the truck counts too.
+        var game = GameManager.Instance;
+        var local = game != null ? game.LocalTruck : null;
+        bool inside = IsInside(cam.transform.position) || (local != null && IsInside(local.transform.position));
         sunFade = Mathf.MoveTowards(sunFade, inside ? 1f : 0f, dt / 0.4f);
         if (sunFade > 0f || sunFaded)
         {

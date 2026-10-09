@@ -11,6 +11,14 @@
 | Fade `RenderSettings.sun` intensity to 0 over 0.4 s when the main camera is inside the hall (`IsInside`) | Bug report: floor flashed between dark and light gray while driving or rotating the camera, calming after ~5 s. Reproduced: stripy sunlit patches popped in at the edges of the hall. The roof shadows the whole interior from the sun, and that shadow map shimmers (4 cascades, 40 m, huge roof caster). The interior was already dark (roof blocks the sun), so removing the sun changes the look very little. |
 | Did not tune cascades / bias | Global URP settings affect the whole map; the interior does not need sun shadows. Root cause of the shimmer is not identified. |
 
+| Fade also when the local truck is inside, not only the camera | First version keyed on the camera only; the user saw no change because the garage camera sits behind the walls (outside the footprint). |
+
+## Investigated and ruled out (2026-10-09)
+Per-pixel additional lights + limit 8, 1 cascade, 4096 shadow map, higher bias, soft shadows off, shadowNearPlaneOffset 60, and disabling the cutaway toggling: none removed the sunlit patches (tested by capturing frames while rotating the camera). Only removing the sun did. All test edits to PC_RPAsset were reverted.
+
+## Graphics settings
+Pipeline asset (PC_RPAsset): MSAA off, a ScreenSpaceAmbientOcclusion renderer feature exists (not checked whether it is enabled), soft shadows on, 4 cascades / 50 m. There is no in-game graphics menu.
+
 ## Known gaps
 - Root cause (cascade/caster culling) not confirmed, only the symptom removed.
 - Exterior shadows seen from outside the hangar are untouched. Fade is based on the camera, so a camera outside looking in at a truck inside still has the sun.
