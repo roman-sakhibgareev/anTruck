@@ -49,6 +49,7 @@ public class CameraFollow : MonoBehaviour
     Camera cam;
     float baseFov;
     float yaw;
+    bool warpedLastFrame;
     bool initialized;
     float idleTime;
     bool hadControl;
@@ -126,7 +127,7 @@ public class CameraFollow : MonoBehaviour
         Cursor.visible = !control;
 
         // Skip the first frame after capturing: the warp to the screen centre shows up as a big delta.
-        if (control && hadControl)
+        if (control && hadControl && !warpedLastFrame)
         {
             Vector2 delta = Vector2.ClampMagnitude(mouse.delta.ReadValue(), maxDeltaPerFrame);
             if (delta.sqrMagnitude > 0.25f)
@@ -143,6 +144,20 @@ public class CameraFollow : MonoBehaviour
         // Manual fire lets the view tilt up past the horizon, so the crosshair can reach above the ground.
         pitch = Mathf.Clamp(pitch, TruckWeapons.ManualAim ? manualMinPitch : minPitch, maxPitch);
         hadControl = control;
+
+        // Some setups (full screen, remote desktops, mouse drivers) ignore the cursor lock, so the pointer runs into the
+        // screen edge and the delta dies. Pull it back to the centre before that; the warp frame's delta is skipped.
+        warpedLastFrame = false;
+        if (control)
+        {
+            Vector2 pos = mouse.position.ReadValue();
+            float mx = Screen.width * 0.2f, my = Screen.height * 0.2f;
+            if (pos.x < mx || pos.x > Screen.width - mx || pos.y < my || pos.y > Screen.height - my)
+            {
+                mouse.WarpCursorPosition(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f));
+                warpedLastFrame = true;
+            }
+        }
 
         if (control)
         {

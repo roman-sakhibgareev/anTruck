@@ -27,3 +27,4 @@ No scene rebuild needed. Blender MCP failed to connect this session.
 
 ## Implementation log
 - 2026-10-09: first pass of all four items.
+- 2026-10-09: camera 360 cause found by the user: in the built .exe (also alt+enter full screen) the cursor lock is ignored, the pointer hits the screen edge and the mouse delta dies. Fix: `CameraFollow.Update` warps the cursor to the centre when it enters the outer 20% band (skips that frame's delta). Not tested; the real reason the lock fails is unknown (the yaw wrap earlier was not the fix).
