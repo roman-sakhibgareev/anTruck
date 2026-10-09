@@ -31,6 +31,19 @@ public class DriveTuning : ScriptableObject
     [Tooltip("Air drag, N per (m/s)^2.")]
     public float airDrag = 2f;
 
+    [Header("Pedal feel")]
+    [Tooltip("How fast the gas pedal goes down, full travel per second (2 = 0.5 s from 0 to 100%).")]
+    public float throttleRise = 2f;
+    public float throttleFall = 4f;
+    [Tooltip("How fast the brake pedal goes down, full travel per second.")]
+    public float brakeRise = 3f;
+    public float brakeFall = 6f;
+    [Tooltip("How fast the steering wheel input moves to a key press, full lock per second.")]
+    public float steerInputRise = 3f;
+    public float steerInputFall = 5f;
+    [Tooltip("How fast the engine can gain or lose revs, rpm per second (engine inertia).")]
+    public float revRate = 2600f;
+
     [Header("Steering")]
     public float maxSteerAngle = 30f;
     [Tooltip("Steering speed toward the target angle, deg/s.")]

@@ -118,7 +118,8 @@ public class Drivetrain
         float slipRpm = Mathf.Lerp(t.idleRpm, t.launchRpm, throttle);
         bool launching = Mathf.Abs(Gear) == 1 && mechRpm < slipRpm;
         float target = launching ? slipRpm : Mathf.Max(t.idleRpm, mechRpm);
-        float rate = shiftTimer > 0f ? 2500f : 9000f;   // rpm/s the engine can change by
+        // The engine has inertia: it gains revs at revRate (a little less during a shift), loses them a bit faster.
+        float rate = shiftTimer > 0f ? t.revRate * 0.8f : target > Rpm ? t.revRate : t.revRate * 1.3f;
         Rpm = Mathf.MoveTowards(Rpm, target, rate * dt);
         Rpm = Mathf.Clamp(Rpm, t.idleRpm * 0.7f, t.redlineRpm * 1.08f);
 

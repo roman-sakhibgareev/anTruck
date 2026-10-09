@@ -76,6 +76,7 @@ Figures are from memory of factory data (approximate, not re-checked against a s
 - Not tried in a player build (only the editor path was run); the Import reads whatever JSON follows the first `{` in the text.
 
 ## Implementation log
+- 2026-10-09: pedal feel: gas 0→100% in 0.5 s (falls in 0.25 s), brake and steering input ramps, engine inertia (2600 rpm/s) — all sliders in F3 ("Педали и руль"). Panel now 3 columns. The read-only defaults file was regenerated to include the new fields.
 - 2026-10-09: F3 export / import of tuning for testers.
 - 2026-10-09: tracks and blood saved with each slot (`WorldMarks`); round trip checked: 556 quads + 4 splats → 7.6 KB, identical counts after a reload.
 - 2026-10-09: road marks added (faint dark trace, darker when skidding; 8 mark kinds now).

@@ -77,7 +77,7 @@ public class CarController : MonoBehaviour
     readonly bool[] grounded = new bool[4];
     readonly Vector3[] lastMark = new Vector3[4];
     readonly bool[] hasMark = new bool[4];
-    float handbrakeBlend, pedalPosition, wheelOmega;
+    float handbrakeBlend, pedalPosition, brakePedal, steerPedal, wheelOmega;
     float throttleNow, brakeNow;
     bool handbrakeNow;
 
@@ -286,11 +286,15 @@ public class CarController : MonoBehaviour
             }
         }
         if (!inputEnabled) throttle = 0f;
-        // The pedal is not instant: rises over ~0.3 s, lifts faster.
-        throttle = Mathf.MoveTowards(pedalPosition, throttle, (throttle > pedalPosition ? 3.5f : 7f) * dt);
+        // Pedals and the wheel are not instant (DriveTuning pedal feel).
+        throttle = Mathf.MoveTowards(pedalPosition, throttle, (throttle > pedalPosition ? t.throttleRise : t.throttleFall) * dt);
         pedalPosition = throttle;
         throttleNow = throttle;
+        service = Mathf.MoveTowards(brakePedal, service, (service > brakePedal ? t.brakeRise : t.brakeFall) * dt);
+        brakePedal = service;
         brakeNow = service;
+        horizontal = Mathf.MoveTowards(steerPedal, horizontal, (Mathf.Abs(horizontal) > Mathf.Abs(steerPedal) ? t.steerInputRise : t.steerInputFall) * dt);
+        steerPedal = horizontal;
 
         // The wheels' own speed drives the engine; a stalled / airborne axle just reads what it has.
         // Wheel speed, low-passed (the tyre model rings a little); never below what the road speed implies,

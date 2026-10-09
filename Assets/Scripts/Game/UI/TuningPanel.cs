@@ -69,7 +69,7 @@ public class TuningPanel : MonoBehaviour
         panel = new GameObject("Panel", typeof(RectTransform), typeof(Image));
         panel.transform.SetParent(root, false);
         var rt = (RectTransform)panel.transform;
-        UIFactory.Place(rt, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-1000f, -1040f), new Vector2(-16f, -16f));
+        UIFactory.Place(rt, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-1500f, -1040f), new Vector2(-16f, -16f));
         panel.GetComponent<Image>().color = new Color(0.04f, 0.05f, 0.07f, 0.88f);
 
         var title = UIFactory.Text("Title", panel.transform, 26, TextAnchor.UpperLeft);
@@ -104,7 +104,7 @@ public class TuningPanel : MonoBehaviour
         }
         void NextColumn()
         {
-            col = 1;
+            col++;
             y = -110f;
         }
 
@@ -118,6 +118,13 @@ public class TuningPanel : MonoBehaviour
         Add("Время переключения, с", () => t.shiftTime, v => t.shiftTime = v, 0.05f, 0.8f);
         Add("Торможение двигателем", () => t.engineBrake, v => t.engineBrake = v, 0f, 600f, "{0:0}");
         Add("Сопротивление воздуха", () => t.airDrag, v => t.airDrag = v, 0f, 8f);
+        Header("Педали и руль");
+        Add("Газ: нажатие, 1/с", () => t.throttleRise, v => t.throttleRise = v, 0.5f, 12f);
+        Add("Газ: отпускание, 1/с", () => t.throttleFall, v => t.throttleFall = v, 0.5f, 12f);
+        Add("Тормоз: нажатие, 1/с", () => t.brakeRise, v => t.brakeRise = v, 0.5f, 12f);
+        Add("Инерция мотора, об/мин в с", () => t.revRate, v => t.revRate = v, 800f, 9000f, "{0:0}");
+        Add("Руль: нажатие, 1/с", () => t.steerInputRise, v => t.steerInputRise = v, 0.5f, 12f);
+        NextColumn();
         Header("Руль");
         Add("Угол поворота, °", () => t.maxSteerAngle, v => t.maxSteerAngle = v, 10f, 45f, "{0:0}");
         Add("Скорость руля, °/с", () => t.steerRate, v => t.steerRate = v, 20f, 200f, "{0:0}");
@@ -127,7 +134,6 @@ public class TuningPanel : MonoBehaviour
         Add("Масса грузовика ×", () => t.massScale, v => t.massScale = v, 0.4f, 2.5f);
         Add("Центр масс, высота", () => t.centerOfMassY, v => t.centerOfMassY = v, -1.6f, 0f);
 
-        NextColumn();
         Header("Шины и тормоза");
         Add("Сцепление вперёд", () => t.gripForward, v => t.gripForward = v, 0.3f, 2f);
         Add("Сцепление боковое", () => t.gripSideways, v => t.gripSideways = v, 0.3f, 2f);
@@ -136,6 +142,7 @@ public class TuningPanel : MonoBehaviour
         Add("Антибуксовка", () => t.tractionControl, v => t.tractionControl = v, 0f, 1f);
         Add("Тормоз, Нм", () => t.brakeTorque, v => t.brakeTorque = v, 500f, 8000f, "{0:0}");
         Add("Ручник, Нм", () => t.handbrakeTorque, v => t.handbrakeTorque = v, 1000f, 12000f, "{0:0}");
+        NextColumn();
         Header("Покрытия: сцепление");
         Add("Дорога", () => t.gripRoad, v => t.gripRoad = v, 0.2f, 1.5f);
         Add("Грунт", () => t.gripDirt, v => t.gripDirt = v, 0.2f, 1.5f);
