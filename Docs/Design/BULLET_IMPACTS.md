@@ -21,6 +21,9 @@
 
 | Manual fire uses `ManualReach` = 700 m for projectile life and the crosshair ground search (was the weapon's auto range) | Shots beyond auto range expired mid-air with no impact. Falloff still uses the weapon's own curve. |
 
+| Hangar hit via `Physics.RaycastNonAlloc` on all layers, keeping hits whose collider has a `Hangar` parent | Its colliders are default-layer; trucks share that layer so a plain linecast would hit trucks. Hangar has no health: effect only. |
+| Friendly fire: bullets damage base walls/gate/towers/HQ (`ProjectileSystem.FriendlyFire`, default on, no UI toggle yet) | Requested. Shell splash does NOT yet damage structures (only direct hits). |
+
 ## Known gaps
 - Not seen in-game: sizes, colours and counts are untuned.
 - No persistent bullet-hole / scorch decals; no impact sound variety per surface (reuses `Sfx.Id.Hit`).
@@ -32,6 +35,7 @@
 - No scene rebuild needed.
 
 ## Implementation log
+- 2026-10-09 (4): hangar impacts, friendly fire on base structures.
 - 2026-10-09 (3): manual mode reaches 700 m.
 - 2026-10-09 (2): base structures now stop bullets and show impacts; distance scaling.
 - 2026-10-09: added ImpactFx, hooked ground/hill/scenery/shell impacts, scenery collision for bullets.

@@ -106,9 +106,10 @@ public class BaseDefense : MonoBehaviour
     public IReadOnlyList<BaseStructure> Structures => structures;
 
     // Nearest standing structure along from->to (bullet impacts); false if none.
-    public bool Raycast(Vector3 from, Vector3 to, out RaycastHit best)
+    public bool Raycast(Vector3 from, Vector3 to, out RaycastHit best, out BaseStructure structure)
     {
         best = default;
+        structure = null;
         Vector3 d = to - from;
         float len = d.magnitude;
         if (len < 1e-4f) return false;
@@ -119,7 +120,7 @@ public class BaseDefense : MonoBehaviour
         {
             var c = structures[i].collider;
             if (c == null || !c.enabled || !c.gameObject.activeInHierarchy) continue;
-            if (c.Raycast(ray, out RaycastHit h, nearest)) { best = h; nearest = h.distance; found = true; }
+            if (c.Raycast(ray, out RaycastHit h, nearest)) { best = h; nearest = h.distance; found = true; structure = structures[i]; }
         }
         return found;
     }

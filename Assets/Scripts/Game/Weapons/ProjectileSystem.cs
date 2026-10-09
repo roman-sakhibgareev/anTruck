@@ -45,6 +45,10 @@ public class ProjectileSystem : MonoBehaviour
     readonly Stack<Transform> explosionPool = new Stack<Transform>();
     readonly List<AntManager.Ant> splashHits = new List<AntManager.Ant>();
     Transform root;
+    readonly RaycastHit[] rayBuffer = new RaycastHit[16];
+
+    // Shots damage the player's own base walls, gate and towers.
+    public static bool FriendlyFire = true;
 
     public int FlyingCount => flying.Count;
 
@@ -120,8 +124,20 @@ public class ProjectileSystem : MonoBehaviour
             bool hitScenery = false;
             bool solid = stepLength > 1e-4f && Physics.Linecast(from, to, out sceneryHit, 1 << MapLayers.Scenery, QueryTriggerInteraction.Ignore);
             // Base walls, gate and towers are not on the scenery layer.
-            if (stepLength > 1e-4f && BaseDefense.Instance != null && BaseDefense.Instance.Raycast(from, to, out RaycastHit baseHit)
-                && (!solid || baseHit.distance < sceneryHit.distance)) { sceneryHit = baseHit; solid = true; }
+            BaseStructure hitStructure = null;
+            if (stepLength > 1e-4f && BaseDefense.Instance != null && BaseDefense.Instance.Raycast(from, to, out RaycastHit baseHit, out BaseStructure structure)
+                && (!solid || baseHit.distance < sceneryHit.distance)) { sceneryHit = baseHit; solid = true; hitStructure = structure; }
+            // The hangar is built from plain colliders on the default layer (trucks share it, so filter by parent).
+            if (stepLength > 1e-4f)
+            {
+                int n = Physics.RaycastNonAlloc(from, step / stepLength, rayBuffer, stepLength, ~0, QueryTriggerInteraction.Ignore);
+                for (int k = 0; k < n; k++)
+                {
+                    if (rayBuffer[k].collider.GetComponentInParent<Hangar>() == null) continue;
+                    if (solid && rayBuffer[k].distance >= sceneryHit.distance) continue;
+                    sceneryHit = rayBuffer[k]; solid = true; hitStructure = null;
+                }
+            }
             if (solid)
             {
                 float sceneryDist = sceneryHit.distance;
@@ -143,6 +159,7 @@ public class ProjectileSystem : MonoBehaviour
                 if (p.weapon.splashRadius > 0f)
                 {
                     Explode(p, impact, damage);
+                    if (hitScenery && hitStructure != null && FriendlyFire) WorldActions.ApplyDamage(hitStructure.id, damage, p.ownerId);
                     if (hitScenery)
                         ImpactFx.Hit(impact, sceneryHit.normal, p.velocity.normalized, ImpactFx.Surface.Hill, 1f);
                     else if (hitGround || hitHill != null)
@@ -163,6 +180,7 @@ public class ProjectileSystem : MonoBehaviour
                 }
                 else if (hitScenery)
                 {
+                    if (hitStructure != null && FriendlyFire) WorldActions.ApplyDamage(hitStructure.id, damage, p.ownerId);
                     Vector3 dir = p.velocity.normalized;
                     ImpactFx.Hit(impact, sceneryHit.normal, dir, ImpactFx.Surface.Hill, Mathf.Clamp01(damage / 40f));
                     Sfx.Play(Sfx.Id.Hit, impact, 0.6f, 0.9f);
