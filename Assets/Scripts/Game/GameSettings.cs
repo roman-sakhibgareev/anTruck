@@ -33,6 +33,19 @@ public static class GameSettings
         set { Load(); zoomSpeed = value; PlayerPrefs.SetFloat(ZoomKey, value); PlayerPrefs.Save(); }
     }
 
+    // Size of the player-facing UI (HUD, menus), 1 = full size. Applied live to all UI canvases.
+    public const float MinUiScale = 0.6f, MaxUiScale = 1.2f;
+    public static float UiScale
+    {
+        get { return Mathf.Clamp(PlayerPrefs.GetFloat("ui.scale", 0.8f), MinUiScale, MaxUiScale); }
+        set
+        {
+            PlayerPrefs.SetFloat("ui.scale", Mathf.Clamp(value, MinUiScale, MaxUiScale));
+            PlayerPrefs.Save();
+            UIFactory.ApplyUiScale();
+        }
+    }
+
     // Master volume of the sound effects, 0..1.
     public static float MasterVolume
     {

@@ -13,7 +13,11 @@ public static class UIFactory
 
     public static readonly Color PanelColor = new Color(0.16f, 0.18f, 0.22f, 1f);
 
-    public static Transform Canvas(string name, Transform parent, int sortingOrder)
+    static readonly System.Collections.Generic.List<CanvasScaler> scalers = new System.Collections.Generic.List<CanvasScaler>();
+
+    // Player UI canvases follow GameSettings.UiScale (bigger scale = smaller reference resolution);
+    // debug canvases (debug = true) stay at the fixed 1920x1080 reference.
+    public static Transform Canvas(string name, Transform parent, int sortingOrder, bool debug = false)
     {
         EnsureEventSystem();
         var go = new GameObject(name, typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
@@ -25,7 +29,27 @@ public static class UIFactory
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
         scaler.matchWidthOrHeight = 0.5f;
+        if (!debug)
+        {
+            scalers.Add(scaler);
+            scaler.referenceResolution = new Vector2(1920f, 1080f) / GameSettings.UiScale;
+        }
         return go.transform;
+    }
+
+    // For canvases built elsewhere (the minimap): follow the UI scale setting too.
+    public static void RegisterScaler(CanvasScaler scaler)
+    {
+        scalers.Add(scaler);
+        scaler.referenceResolution = new Vector2(1920f, 1080f) / GameSettings.UiScale;
+    }
+
+    // Re-applies the UI scale setting to every player canvas.
+    public static void ApplyUiScale()
+    {
+        var reference = new Vector2(1920f, 1080f) / GameSettings.UiScale;
+        scalers.RemoveAll(s => s == null);
+        foreach (var s in scalers) s.referenceResolution = reference;
     }
 
     public static Image Image(string name, Transform parent, Color color)

@@ -191,6 +191,7 @@ public class MinimapUI : MonoBehaviour
         var scaler = canvasGo.GetComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
+        if (!fullMap) UIFactory.RegisterScaler(scaler);
         scaler.matchWidthOrHeight = 0.5f;
 
         var frameImage = NewImage(fullMap ? "BigMap" : "Minimap", canvasGo.transform, new Color(0f, 0f, 0f, 0.8f));

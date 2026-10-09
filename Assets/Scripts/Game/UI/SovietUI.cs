@@ -61,6 +61,7 @@ public static class SovietUI
     public static Image Panel(string name, Transform parent) => Sliced(name, parent, PanelSprite, Color.white);
     public static Image SidePanel(string name, Transform parent) => Sliced(name, parent, SidePanelSprite, Color.white);
     public static Image DashPlate(string name, Transform parent) => Sliced(name, parent, SovietTextures.Metal("dashplate", 504, 268, 29, new Color(0.19f, 0.22f, 0.15f), new Color(0.29f, 0.32f, 0.21f), 22, true, 0.5f, 0), Color.white);
+    public static Image LargePanel(string name, Transform parent) => Sliced(name, parent, SovietTextures.Metal("largepanel", 512, 384, 31, new Color(0.20f, 0.23f, 0.15f), new Color(0.31f, 0.34f, 0.22f), 30, true, 0.6f, 0), Color.white);
     public static Image RedPlate(string name, Transform parent) => Sliced(name, parent, RedPlateSprite, Color.white);
     public static Image Slab(string name, Transform parent) => Sliced(name, parent, SlabSprite, Color.white);
 

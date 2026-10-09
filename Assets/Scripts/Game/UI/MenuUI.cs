@@ -20,7 +20,7 @@ public class MenuUI : MonoBehaviour
     readonly Button[] slotCards = new Button[SaveSystem.SlotCount];
     readonly Text[] slotLabels = new Text[SaveSystem.SlotCount];
     readonly Button[] slotDeletes = new Button[SaveSystem.SlotCount];
-    Text sensitivityValue, zoomValue, followLabel, volumeValue, fullscreenLabel, invertLabel, invertManualLabel, sensitivityManualValue;
+    Text uiScaleValue, sensitivityValue, zoomValue, followLabel, volumeValue, fullscreenLabel, invertLabel, invertManualLabel, sensitivityManualValue;
     MenuBackdrop backdrop;
 
     const float PanelX = 340f;          // centre of the left column
@@ -94,7 +94,7 @@ public class MenuUI : MonoBehaviour
 
     void Confirm(string title, string detail, string yesText, Action onYes)
     {
-        confirmText.text = $"<b>{title}</b>\n<size=26>{detail}</size>";
+        confirmText.text = $"{title}\n<size=26>{detail}</size>";
         confirmYesLabel.text = yesText;
         confirmAction = onYes;
         confirmDialog.SetActive(true);
@@ -102,50 +102,56 @@ public class MenuUI : MonoBehaviour
 
     void BuildConfirm(Transform root)
     {
-        var dim = UIFactory.Image("Confirm", root, new Color(0f, 0f, 0f, 0.7f));
+        var dim = UIFactory.Image("Confirm", root, SovietUI.Dim);
         UIFactory.Stretch(dim.rectTransform);
         confirmDialog = dim.gameObject;
-        var box = UIFactory.Image("Box", dim.transform, new Color(0.08f, 0.09f, 0.12f, 1f));
-        UIFactory.PlaceCentered(box.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(780f, 340f));
-        confirmText = UIFactory.Text("Text", box.transform, 34, TextAnchor.MiddleCenter);
-        UIFactory.PlaceCentered(confirmText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 70f), new Vector2(700f, 140f));
-        var yes = UIFactory.Button("Yes", box.transform, () => { confirmDialog.SetActive(false); confirmAction?.Invoke(); }, out confirmYesLabel, 32);
-        UIFactory.PlaceCentered((RectTransform)yes.transform, new Vector2(0.5f, 0.5f), new Vector2(-190f, -85f), new Vector2(340f, 76f));
-        var no = UIFactory.Button("No", box.transform, () => confirmDialog.SetActive(false), out var nLabel, 32);
+        var box = SovietUI.LargePanel("Box", dim.transform);
+        UIFactory.PlaceCentered(box.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820f, 380f));
+        confirmText = SovietUI.Label("Text", box.transform, 40, TextAnchor.MiddleCenter);
+        UIFactory.PlaceCentered(confirmText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 70f), new Vector2(720f, 170f));
+        var yes = SovietUI.Button("Yes", box.transform, () => { confirmDialog.SetActive(false); confirmAction?.Invoke(); }, out confirmYesLabel, 32);
+        UIFactory.PlaceCentered((RectTransform)yes.transform, new Vector2(0.5f, 0.5f), new Vector2(-190f, -105f), new Vector2(340f, 76f));
+        var no = SovietUI.Button("No", box.transform, () => confirmDialog.SetActive(false), out var nLabel, 32);
         nLabel.text = "Отмена";
-        UIFactory.PlaceCentered((RectTransform)no.transform, new Vector2(0.5f, 0.5f), new Vector2(190f, -85f), new Vector2(340f, 76f));
+        UIFactory.PlaceCentered((RectTransform)no.transform, new Vector2(0.5f, 0.5f), new Vector2(190f, -105f), new Vector2(340f, 76f));
+        SovietUI.Ants(box.transform, 3);
     }
 
     // ---------- Slot screen (new game / load / save) ----------
 
     void BuildSlots(Transform root)
     {
-        var bg = UIFactory.Image("SlotMenu", root, new Color(0.05f, 0.06f, 0.08f, 0.98f));
+        var bg = UIFactory.Image("SlotMenu", root, SovietUI.Dim);
         UIFactory.Stretch(bg.rectTransform);
         slotMenu = bg.gameObject;
-        slotTitle = UIFactory.Text("Title", bg.transform, 64, TextAnchor.MiddleCenter);
-        UIFactory.PlaceCentered(slotTitle.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 330f), new Vector2(1000f, 100f));
+        var plate = SovietUI.LargePanel("Plate", bg.transform);
+        UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1240f, 800f));
+        var banner = SovietUI.RedPlate("Banner", plate.transform);
+        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 320f), new Vector2(760f, 96f));
+        slotTitle = SovietUI.Label("Title", banner.transform, 58, TextAnchor.MiddleCenter);
+        UIFactory.Stretch(slotTitle.rectTransform);
 
         for (int i = 0; i < SaveSystem.SlotCount; i++)
         {
             int slot = i + 1;
-            float y = 170f - i * 150f;
-            slotCards[i] = UIFactory.Button("Slot" + slot, bg.transform, () => OnSlotClicked(slot), out slotLabels[i], 30);
-            UIFactory.PlaceCentered((RectTransform)slotCards[i].transform, new Vector2(0.5f, 0.5f), new Vector2(-70f, y), new Vector2(800f, 120f));
-            slotDeletes[i] = UIFactory.Button("Delete" + slot, bg.transform, () => OnSlotDelete(slot), out var dLabel, 28);
+            float y = 170f - i * 140f;
+            slotCards[i] = SovietUI.Button("Slot" + slot, plate.transform, () => OnSlotClicked(slot), out slotLabels[i], 32, false);
+            UIFactory.PlaceCentered((RectTransform)slotCards[i].transform, new Vector2(0.5f, 0.5f), new Vector2(-130f, y), new Vector2(800f, 118f));
+            slotDeletes[i] = SovietUI.Button("Delete" + slot, plate.transform, () => OnSlotDelete(slot), out var dLabel, 28);
             dLabel.text = "Удалить";
-            UIFactory.PlaceCentered((RectTransform)slotDeletes[i].transform, new Vector2(0.5f, 0.5f), new Vector2(490f, y), new Vector2(200f, 120f));
+            UIFactory.PlaceCentered((RectTransform)slotDeletes[i].transform, new Vector2(0.5f, 0.5f), new Vector2(430f, y), new Vector2(240f, 118f));
         }
 
-        var back = UIFactory.Button("Back", bg.transform, () => slotMenu.SetActive(false), out var bLabel, 32);
+        var back = SovietUI.Button("Back", plate.transform, () => slotMenu.SetActive(false), out var bLabel, 32);
         bLabel.text = "Назад";
-        UIFactory.PlaceCentered((RectTransform)back.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -340f), new Vector2(420f, 76f));
+        UIFactory.PlaceCentered((RectTransform)back.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -320f), new Vector2(420f, 76f));
+        SovietUI.Ants(plate.transform, 6);
     }
 
     void ShowSlots(SlotMode mode)
     {
         slotMode = mode;
-        slotTitle.text = mode == SlotMode.New ? "<b>НОВАЯ ИГРА</b>" : mode == SlotMode.Load ? "<b>ЗАГРУЗИТЬ ИГРУ</b>" : "<b>СОХРАНИТЬ ИГРУ</b>";
+        slotTitle.text = mode == SlotMode.New ? "НОВАЯ ИГРА" : mode == SlotMode.Load ? "ЗАГРУЗИТЬ ИГРУ" : "СОХРАНИТЬ ИГРУ";
         RefreshSlots();
         slotMenu.SetActive(true);
     }
@@ -156,7 +162,7 @@ public class MenuUI : MonoBehaviour
         {
             int slot = i + 1;
             var state = SaveSystem.GetState(slot);
-            string mark = slot == SaveSystem.CurrentSlot && game.IsStarted ? "  <color=#ffd060>● текущий</color>" : "";
+            string mark = slot == SaveSystem.CurrentSlot && game.IsStarted ? "  <color=#ffc040>● текущий</color>" : "";
             string detail;
             if (state == SaveSystem.SlotState.Valid && SaveSystem.TryGetInfo(slot, out var info))
             {
@@ -165,7 +171,7 @@ public class MenuUI : MonoBehaviour
                 string level = info.level > 0 ? $"Ур. {info.level} · " : "";
                 detail = $"{level}в игре {(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}{when}";
             }
-            else if (state == SaveSystem.SlotState.Incompatible) detail = "<color=#ffb060>сохранение от другой версии игры</color>";
+            else if (state == SaveSystem.SlotState.Incompatible) detail = "<color=#ffc040>сохранение от другой версии игры</color>";
             else detail = "пусто";
             slotLabels[i].text = $"Слот {slot}{mark}\n<size=22>{detail}</size>";
             // Loading needs a valid save; new game / save can use any slot.
@@ -226,7 +232,7 @@ public class MenuUI : MonoBehaviour
         pauseMenu = dim.gameObject;
 
         // Central metal plate with the buttons; the ants live on it.
-        var plate = SovietUI.Panel("Plate", dim.transform);
+        var plate = SovietUI.SidePanel("Plate", dim.transform);
         UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 15f), new Vector2(610f, 730f));
         var banner = SovietUI.RedPlate("Banner", plate.transform);
         UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 285f), new Vector2(470f, 92f));
@@ -301,65 +307,75 @@ public class MenuUI : MonoBehaviour
 
     void BuildSettings(Transform root)
     {
-        var bg = UIFactory.Image("SettingsMenu", root, new Color(0.05f, 0.06f, 0.08f, 0.94f));
+        var bg = UIFactory.Image("SettingsMenu", root, SovietUI.Dim);
         UIFactory.Stretch(bg.rectTransform);
         settingsMenu = bg.gameObject;
-        var title = UIFactory.Text("Title", bg.transform, 64, TextAnchor.MiddleCenter);
-        title.text = "<b>НАСТРОЙКИ</b>";
-        UIFactory.PlaceCentered(title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 355f), new Vector2(800f, 100f));
+        var plate = SovietUI.LargePanel("Plate", bg.transform);
+        UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1160f, 860f));
+        var banner = SovietUI.RedPlate("Banner", plate.transform);
+        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 366f), new Vector2(620f, 84f));
+        var title = SovietUI.Label("Title", banner.transform, 54, TextAnchor.MiddleCenter);
+        title.text = "НАСТРОЙКИ";
+        UIFactory.Stretch(title.rectTransform);
+        var t = plate.transform;
 
-        sensitivityValue = StepperRow(bg.transform, "Чувствительность (обзор)", 240f,
+        const float pitch = 62f;
+        float y = 270f;
+        sensitivityValue = StepperRow(t, "Чувствительность (обзор)", y,
             d => GameSettings.MouseSensitivity = StepMultiplier(GameSettings.MouseSensitivity, d));
-        sensitivityManualValue = StepperRow(bg.transform, "Чувствительность (ручной огонь)", 160f,
+        sensitivityManualValue = StepperRow(t, "Чувствительность (ручной огонь)", y -= pitch,
             d => GameSettings.MouseSensitivityManual = StepMultiplier(GameSettings.MouseSensitivityManual, d));
-        zoomValue = StepperRow(bg.transform, "Скорость зума", 80f,
+        zoomValue = StepperRow(t, "Скорость зума", y -= pitch,
             d => GameSettings.ZoomSpeed = StepMultiplier(GameSettings.ZoomSpeed, d));
-        volumeValue = StepperRow(bg.transform, "Громкость звука", 0f, d =>
+        volumeValue = StepperRow(t, "Громкость звука", y -= pitch, d =>
         {
             GameSettings.MasterVolume = Mathf.Clamp(Mathf.Round(GameSettings.MasterVolume * 10f + d) / 10f, 0f, 1f);
             Sfx.MasterVolume = GameSettings.MasterVolume;
         });
+        uiScaleValue = StepperRow(t, "Размер интерфейса", y -= pitch,
+            d => GameSettings.UiScale = Mathf.Round((GameSettings.UiScale + d * 0.1f) * 10f) / 10f);
 
-        ToggleRow(bg.transform, "Камера следует за грузовиком\n<size=20>(через 10 с без движения мыши)</size>", -80f,
+        ToggleRow(t, "Камера следует за грузовиком\n<size=20>(через 10 с без движения мыши)</size>", y -= pitch,
             () => GameSettings.CameraFollow = !GameSettings.CameraFollow, out followLabel);
-        ToggleRow(bg.transform, "Инвертировать вертикаль (обзор)", -160f,
+        ToggleRow(t, "Инвертировать вертикаль (обзор)", y -= pitch,
             () => GameSettings.InvertVertical = !GameSettings.InvertVertical, out invertLabel);
-        ToggleRow(bg.transform, "Инвертировать вертикаль (ручной огонь)", -240f,
+        ToggleRow(t, "Инвертировать вертикаль (ручной огонь)", y -= pitch,
             () => GameSettings.InvertVerticalManual = !GameSettings.InvertVerticalManual, out invertManualLabel);
-        ToggleRow(bg.transform, "Полный экран", -320f, () => Screen.fullScreen = !Screen.fullScreen, out fullscreenLabel);
+        ToggleRow(t, "Полный экран", y -= pitch, () => Screen.fullScreen = !Screen.fullScreen, out fullscreenLabel);
 
-        var hint = UIFactory.Text("Hint", bg.transform, 20, TextAnchor.MiddleCenter);
+        var hint = SovietUI.Label("Hint", t, 20, TextAnchor.MiddleCenter, false);
         hint.text = "Камера крутится движением мыши. Зажми Alt, чтобы освободить курсор.";
-        UIFactory.PlaceCentered(hint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -385f), new Vector2(1000f, 40f));
+        UIFactory.PlaceCentered(hint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, y - 56f), new Vector2(1000f, 36f));
 
-        var back = UIFactory.Button("Back", bg.transform, () => ShowSettings(false), out var bLabel, 32);
+        var back = SovietUI.Button("Back", t, () => ShowSettings(false), out var bLabel, 32);
         bLabel.text = "Назад";
-        UIFactory.PlaceCentered((RectTransform)back.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -450f), new Vector2(420f, 76f));
+        UIFactory.PlaceCentered((RectTransform)back.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, y - 124f), new Vector2(420f, 70f));
+        SovietUI.Ants(t, 6);
     }
 
     void ToggleRow(Transform parent, string name, float y, Action toggle, out Text valueLabel)
     {
-        var label = UIFactory.Text("Name", parent, 30, TextAnchor.MiddleLeft);
+        var label = SovietUI.Label("Name", parent, 28, TextAnchor.MiddleLeft);
         label.text = name;
-        UIFactory.PlaceCentered(label.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-170f, y), new Vector2(560f, 80f));
-        var button = UIFactory.Button("Toggle", parent, () => { toggle(); RefreshSettings(); }, out valueLabel, 30);
-        UIFactory.PlaceCentered((RectTransform)button.transform, new Vector2(0.5f, 0.5f), new Vector2(290f, y), new Vector2(260f, 64f));
+        UIFactory.PlaceCentered(label.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-170f, y), new Vector2(560f, 60f));
+        var button = SovietUI.Button("Toggle", parent, () => { toggle(); RefreshSettings(); }, out valueLabel, 28);
+        UIFactory.PlaceCentered((RectTransform)button.transform, new Vector2(0.5f, 0.5f), new Vector2(290f, y), new Vector2(260f, 54f));
     }
 
     // "Name   [-] value [+]" row; returns the value label.
     Text StepperRow(Transform parent, string name, float y, Action<int> step)
     {
-        var label = UIFactory.Text(name, parent, 30, TextAnchor.MiddleLeft);
+        var label = SovietUI.Label(name, parent, 28, TextAnchor.MiddleLeft);
         label.text = name;
-        UIFactory.PlaceCentered(label.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-170f, y), new Vector2(560f, 64f));
-        var minus = UIFactory.Button("Minus", parent, () => { step(-1); RefreshSettings(); }, out var mLabel, 34);
+        UIFactory.PlaceCentered(label.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-170f, y), new Vector2(560f, 54f));
+        var minus = SovietUI.Button("Minus", parent, () => { step(-1); RefreshSettings(); }, out var mLabel, 34);
         mLabel.text = "−";
-        UIFactory.PlaceCentered((RectTransform)minus.transform, new Vector2(0.5f, 0.5f), new Vector2(192f, y), new Vector2(64f, 64f));
-        var value = UIFactory.Text("Value", parent, 30, TextAnchor.MiddleCenter);
-        UIFactory.PlaceCentered(value.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(290f, y), new Vector2(120f, 64f));
-        var plus = UIFactory.Button("Plus", parent, () => { step(1); RefreshSettings(); }, out var pLabel, 34);
+        UIFactory.PlaceCentered((RectTransform)minus.transform, new Vector2(0.5f, 0.5f), new Vector2(192f, y), new Vector2(56f, 54f));
+        var value = SovietUI.Label("Value", parent, 28, TextAnchor.MiddleCenter);
+        UIFactory.PlaceCentered(value.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(290f, y), new Vector2(120f, 54f));
+        var plus = SovietUI.Button("Plus", parent, () => { step(1); RefreshSettings(); }, out var pLabel, 34);
         pLabel.text = "+";
-        UIFactory.PlaceCentered((RectTransform)plus.transform, new Vector2(0.5f, 0.5f), new Vector2(388f, y), new Vector2(64f, 64f));
+        UIFactory.PlaceCentered((RectTransform)plus.transform, new Vector2(0.5f, 0.5f), new Vector2(388f, y), new Vector2(56f, 54f));
         return value;
     }
 
@@ -368,6 +384,7 @@ public class MenuUI : MonoBehaviour
 
     void RefreshSettings()
     {
+        uiScaleValue.text = $"{Mathf.RoundToInt(GameSettings.UiScale * 100f)}%";
         sensitivityValue.text = $"x{GameSettings.MouseSensitivity:0.##}";
         zoomValue.text = $"x{GameSettings.ZoomSpeed:0.##}";
         volumeValue.text = $"{Mathf.RoundToInt(GameSettings.MasterVolume * 100f)}%";

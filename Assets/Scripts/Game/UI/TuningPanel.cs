@@ -65,7 +65,7 @@ public class TuningPanel : MonoBehaviour
     void Build()
     {
         built = true;
-        var root = UIFactory.Canvas("TuningCanvas", transform, 3);
+        var root = UIFactory.Canvas("TuningCanvas", transform, 3, true);
         panel = new GameObject("Panel", typeof(RectTransform), typeof(Image));
         panel.transform.SetParent(root, false);
         var rt = (RectTransform)panel.transform;
