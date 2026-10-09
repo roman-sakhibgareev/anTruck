@@ -401,7 +401,7 @@ public class AnthillSettings : ScriptableObject
     [Tooltip("Shots from further off the wall's facing than this (degrees) get round the disc.")]
     public float flankAngle = 70f;
     [Tooltip("Share of the damage that shield ants (and their wall's pool) actually take.")]
-    [Range(0f, 1f)] public float shieldDamageTaken = 0.005f;
+    [Range(0f, 1f)] public float shieldDamageTaken = 0.05f;
     [Tooltip("The wall follows the shooter round the hill: its speed, m/s (the bottom row walks, the rest ride on it).")]
     public float wallMoveSpeed = 1.3f;
     [HideInInspector] public bool shieldV2Migrated;
