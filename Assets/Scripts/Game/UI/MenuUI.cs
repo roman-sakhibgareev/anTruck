@@ -234,6 +234,13 @@ public class MenuUI : MonoBehaviour
         var head = UIFactory.Text("Title", panel.transform, 24, TextAnchor.MiddleCenter);
         head.text = "<b>Ручной огонь (T): оружие</b>";
         UIFactory.PlaceCentered(head.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -28f), new Vector2(440f, 44f));
+
+        // Below it: bullets damaging the player's own base walls, gate and towers.
+        var ff = UIFactory.Button("FriendlyFire", dim.transform, () => { }, out var ffLabel, 22);
+        void SetFf() => ffLabel.text = $"Огонь по своей базе:  {(ProjectileSystem.FriendlyFire ? "<color=#ffd060>ВКЛ</color>" : "выкл")}";
+        ff.onClick.AddListener(() => { ProjectileSystem.FriendlyFire = !ProjectileSystem.FriendlyFire; SetFf(); });
+        SetFf();
+        UIFactory.PlaceCentered((RectTransform)ff.transform, new Vector2(1f, 1f), new Vector2(-250f, -380f), new Vector2(460f, 52f));
     }
 
     RectTransform manualPanel;

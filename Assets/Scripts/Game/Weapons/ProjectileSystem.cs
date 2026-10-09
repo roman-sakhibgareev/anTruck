@@ -48,7 +48,11 @@ public class ProjectileSystem : MonoBehaviour
     readonly RaycastHit[] rayBuffer = new RaycastHit[16];
 
     // Shots damage the player's own base walls, gate and towers.
-    public static bool FriendlyFire = true;
+    public static bool FriendlyFire
+    {
+        get => PlayerPrefs.GetInt("weapons.friendlyFire", 1) != 0;
+        set { PlayerPrefs.SetInt("weapons.friendlyFire", value ? 1 : 0); PlayerPrefs.Save(); }
+    }
 
     public int FlyingCount => flying.Count;
 
