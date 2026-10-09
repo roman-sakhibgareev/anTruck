@@ -40,7 +40,22 @@ public static class GameSettings
         set { PlayerPrefs.SetFloat("audio.volume", Mathf.Clamp01(value)); PlayerPrefs.Save(); }
     }
 
-    // Flips the camera's vertical mouse direction. On by default: mouse up raises the camera pitch
+    // Separate sensitivity of the manual-fire (aim) camera; multiplier, 1 = default.
+    public static float MouseSensitivityManual
+    {
+        get { return PlayerPrefs.GetFloat("cam.sensitivityManual", 1f); }
+        set { PlayerPrefs.SetFloat("cam.sensitivityManual", value); PlayerPrefs.Save(); }
+    }
+
+    // Manual-fire camera: on = mouse up tilts the view down (like the orbit camera with its default);
+    // off (default) = mouse up looks up, as in a shooter.
+    public static bool InvertVerticalManual
+    {
+        get { return PlayerPrefs.GetInt("cam.invertYManual", 0) != 0; }
+        set { PlayerPrefs.SetInt("cam.invertYManual", value ? 1 : 0); PlayerPrefs.Save(); }
+    }
+
+    // Flips the orbit camera's vertical mouse direction. On by default: mouse up raises the camera pitch
     // (looks down at the truck); off is the original behaviour (mouse up looks up).
     public static bool InvertVertical
     {

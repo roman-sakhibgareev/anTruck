@@ -13,6 +13,7 @@ public class CameraFollow : MonoBehaviour
     public float minPitch = 5f;
     public float maxPitch = 80f;
     [Header("Manual fire (T): over-the-shoulder view that looks along the aim")]
+    public float minHeightAboveGround = 0.6f;
     public float manualMinPitch = -35f;
     public float manualPivotHeight = 2.4f;
     // Degrees per pixel of mouse movement, times GameSettings.MouseSensitivity.
@@ -110,9 +111,10 @@ public class CameraFollow : MonoBehaviour
             Vector2 delta = Vector2.ClampMagnitude(mouse.delta.ReadValue(), maxDeltaPerFrame);
             if (delta.sqrMagnitude > 0.25f)
             {
-                float k = degreesPerPixel * GameSettings.MouseSensitivity;
+                bool aiming = TruckWeapons.ManualAim;
+                float k = degreesPerPixel * (aiming ? GameSettings.MouseSensitivityManual : GameSettings.MouseSensitivity);
                 yaw += delta.x * k;
-                float dir = GameSettings.InvertVertical ? 1f : -1f;
+                float dir = (aiming ? GameSettings.InvertVerticalManual : GameSettings.InvertVertical) ? 1f : -1f;
                 pitch = pitch + dir * delta.y * k;
                 idleTime = 0f;
             }
@@ -185,7 +187,11 @@ public class CameraFollow : MonoBehaviour
         Vector3 desiredPosition = orbitPivot + orbitRotation * new Vector3(0f, 0f, -distance);
         smoothedPosition = Vector3.SmoothDamp(smoothedPosition, desiredPosition, ref velocity, positionSmoothTime);
         shake = Mathf.MoveTowards(shake, 0f, shakeDecay * Time.unscaledDeltaTime);
-        transform.position = smoothedPosition + Random.insideUnitSphere * (shake * shake * shakeAmplitude);
+        Vector3 camPos = smoothedPosition + Random.insideUnitSphere * (shake * shake * shakeAmplitude);
+        // Never below the terrain (the aim view swings low behind hills).
+        var antManager = AntManager.Instance;
+        if (antManager != null) camPos.y = Mathf.Max(camPos.y, antManager.GroundHeight(camPos) + minHeightAboveGround);
+        transform.position = camPos;
 
         Vector3 targetLookDir = manual ? orbitRotation * Vector3.forward : (target.position + Vector3.up * 0.5f) - smoothedPosition;
         currentLookDir = Vector3.Slerp(currentLookDir.sqrMagnitude > 0.0001f ? currentLookDir : targetLookDir, targetLookDir, lookSmoothSpeed * Time.deltaTime);

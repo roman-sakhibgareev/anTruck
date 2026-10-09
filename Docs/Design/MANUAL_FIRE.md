@@ -23,6 +23,8 @@ camera crosshair (screen centre) and fire while the left mouse button is held. T
 | Flag is saved in PlayerPrefs | The choice survives restarts. Not part of the save slot. |
 | Manual mode changes the camera (`CameraFollow`): orbit pivot 2.4 m above the truck, view direction = orbit direction, pitch floor -35° instead of 5° | The normal camera looks down at the truck, so the crosshair could only ever hit the ground near it. Now the player can aim at the horizon and above. |
 | Vertical mouse inversion setting (`GameSettings.InvertVertical`, default ON, row in Settings) | Requested: the old direction (mouse up = look up) is the "off" state. Default flipped for everyone, including existing installs. |
+| Manual camera has its own invert (`InvertVerticalManual`, default OFF = mouse up looks up) and its own sensitivity (`MouseSensitivityManual`); the orbit ones keep their names and defaults | The orbit camera direction felt right, the aim view felt backwards with the same flag: they are different cameras. Four rows in Settings (two steppers, two toggles) and the layout was re-spaced. |
+| Camera position is clamped to terrain height + 0.6 m, in both modes (`CameraFollow.minHeightAboveGround`) | The aim view with negative pitch swung the camera under the ground. Only the position is lifted; the view direction is untouched, so the crosshair still aims where the player points. |
 | Key T | Free; F/E/R/M/Space/WASD are taken. |
 
 ## Known gaps
@@ -36,5 +38,6 @@ camera crosshair (screen centre) and fire while the left mouse button is held. T
 - No scene rebuild needed (code and runtime-built HUD only).
 
 ## Implementation log
+- 2026-10-09: separate manual camera invert + sensitivity, camera kept above terrain.
 - 2026-10-09: manual-mode camera + vertical invert option (Settings).
 - 2026-10-09: added manual-fire toggle (T), crosshair HUD, doc.

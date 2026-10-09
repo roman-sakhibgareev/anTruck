@@ -19,7 +19,7 @@ public class MenuUI : MonoBehaviour
     readonly Button[] slotCards = new Button[SaveSystem.SlotCount];
     readonly Text[] slotLabels = new Text[SaveSystem.SlotCount];
     readonly Button[] slotDeletes = new Button[SaveSystem.SlotCount];
-    Text sensitivityValue, zoomValue, followLabel, volumeValue, fullscreenLabel, invertLabel;
+    Text sensitivityValue, zoomValue, followLabel, volumeValue, fullscreenLabel, invertLabel, invertManualLabel, sensitivityManualValue;
     MenuBackdrop backdrop;
 
     const float PanelX = 340f;          // centre of the left column
@@ -245,13 +245,15 @@ public class MenuUI : MonoBehaviour
         settingsMenu = bg.gameObject;
         var title = UIFactory.Text("Title", bg.transform, 64, TextAnchor.MiddleCenter);
         title.text = "<b>НАСТРОЙКИ</b>";
-        UIFactory.PlaceCentered(title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 330f), new Vector2(800f, 100f));
+        UIFactory.PlaceCentered(title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 355f), new Vector2(800f, 100f));
 
-        sensitivityValue = StepperRow(bg.transform, "Чувствительность мыши", 200f,
+        sensitivityValue = StepperRow(bg.transform, "Чувствительность (обзор)", 240f,
             d => GameSettings.MouseSensitivity = StepMultiplier(GameSettings.MouseSensitivity, d));
-        zoomValue = StepperRow(bg.transform, "Скорость зума", 110f,
+        sensitivityManualValue = StepperRow(bg.transform, "Чувствительность (ручной огонь)", 160f,
+            d => GameSettings.MouseSensitivityManual = StepMultiplier(GameSettings.MouseSensitivityManual, d));
+        zoomValue = StepperRow(bg.transform, "Скорость зума", 80f,
             d => GameSettings.ZoomSpeed = StepMultiplier(GameSettings.ZoomSpeed, d));
-        volumeValue = StepperRow(bg.transform, "Громкость звука", 20f, d =>
+        volumeValue = StepperRow(bg.transform, "Громкость звука", 0f, d =>
         {
             GameSettings.MasterVolume = Mathf.Clamp(Mathf.Round(GameSettings.MasterVolume * 10f + d) / 10f, 0f, 1f);
             Sfx.MasterVolume = GameSettings.MasterVolume;
@@ -259,17 +261,19 @@ public class MenuUI : MonoBehaviour
 
         ToggleRow(bg.transform, "Камера следует за грузовиком\n<size=20>(через 10 с без движения мыши)</size>", -80f,
             () => GameSettings.CameraFollow = !GameSettings.CameraFollow, out followLabel);
-        ToggleRow(bg.transform, "Инвертировать камеру по вертикали", -170f,
+        ToggleRow(bg.transform, "Инвертировать вертикаль (обзор)", -160f,
             () => GameSettings.InvertVertical = !GameSettings.InvertVertical, out invertLabel);
-        ToggleRow(bg.transform, "Полный экран", -260f, () => Screen.fullScreen = !Screen.fullScreen, out fullscreenLabel);
+        ToggleRow(bg.transform, "Инвертировать вертикаль (ручной огонь)", -240f,
+            () => GameSettings.InvertVerticalManual = !GameSettings.InvertVerticalManual, out invertManualLabel);
+        ToggleRow(bg.transform, "Полный экран", -320f, () => Screen.fullScreen = !Screen.fullScreen, out fullscreenLabel);
 
         var hint = UIFactory.Text("Hint", bg.transform, 20, TextAnchor.MiddleCenter);
         hint.text = "Камера крутится движением мыши. Зажми Alt, чтобы освободить курсор.";
-        UIFactory.PlaceCentered(hint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -325f), new Vector2(1000f, 40f));
+        UIFactory.PlaceCentered(hint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -385f), new Vector2(1000f, 40f));
 
         var back = UIFactory.Button("Back", bg.transform, () => ShowSettings(false), out var bLabel, 32);
         bLabel.text = "Назад";
-        UIFactory.PlaceCentered((RectTransform)back.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -410f), new Vector2(420f, 76f));
+        UIFactory.PlaceCentered((RectTransform)back.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -450f), new Vector2(420f, 76f));
     }
 
     void ToggleRow(Transform parent, string name, float y, Action toggle, out Text valueLabel)
@@ -307,6 +311,8 @@ public class MenuUI : MonoBehaviour
         zoomValue.text = $"x{GameSettings.ZoomSpeed:0.##}";
         volumeValue.text = $"{Mathf.RoundToInt(GameSettings.MasterVolume * 100f)}%";
         followLabel.text = GameSettings.CameraFollow ? "Вкл" : "Выкл";
+        sensitivityManualValue.text = $"x{GameSettings.MouseSensitivityManual:0.##}";
+        invertManualLabel.text = GameSettings.InvertVerticalManual ? "Вкл" : "Выкл";
         invertLabel.text = GameSettings.InvertVertical ? "Вкл" : "Выкл";
         fullscreenLabel.text = Screen.fullScreen ? "Вкл" : "Выкл";
     }
