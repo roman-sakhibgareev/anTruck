@@ -26,14 +26,14 @@ public class GameUI : MonoBehaviour
     DriveGauges gauges;
     RectTransform hpFill, xpFill, cargoFill;
     Image cargoFillImage;
-    Text hpText, xpText, cargoText, storageText, timeText, infoText, hintText, toastText, deathText, ammoText;
+    Text hpText, xpText, cargoText, storageText, timeText, infoText, hintText, toastText, deathText, deathTitle, ammoText;
     float shownRefill, shownFallback;
     readonly System.Text.StringBuilder ammoBuilder = new System.Text.StringBuilder();
     Image damageFlash;
     Text crosshair, aimModeText;
     GameObject levelUpPanel, deathPanel, defeatPanel;
     RectTransform hqFill;
-    Text hqText, defeatText, alertText;
+    Text hqText, defeatText, defeatTitle, alertText;
     float lastAttackSeen = -999f;
     // Health bars over queens near the local truck.
     readonly List<RectTransform> queenBars = new List<RectTransform>();
@@ -224,7 +224,6 @@ public class GameUI : MonoBehaviour
         string cards = r.cards.Count > 0 ? string.Join(", ", r.cards) : "нет";
         string parts = r.parts.Count > 0 ? string.Join(", ", r.parts) : "только стартовые";
         deathText.text =
-            "<size=60>ГРУЗОВИК УНИЧТОЖЕН</size>\n" +
             $"<size=24>прожил {(int)time.TotalMinutes:00}:{time.Seconds:00}, убил муравьёв: {r.kills}</size>\n\n" +
             SovietUI.Rich.Bad("Потеряно:") + "\n" +
             $"Уровень {r.level}\n" +
@@ -374,7 +373,7 @@ public class GameUI : MonoBehaviour
 
     public void ShowDefeat(string stats)
     {
-        defeatText.text = "<size=72>БАЗА ПОТЕРЯНА</size>\n<size=26>Муравьи разрушили штаб</size>\n\n" + stats;
+        defeatText.text = "<size=26>Муравьи разрушили штаб</size>\n\n" + stats;
         levelUpPanel.SetActive(false);
         deathPanel.SetActive(false);
         defeatPanel.SetActive(true);
@@ -504,7 +503,10 @@ public class GameUI : MonoBehaviour
         UIFactory.Stretch(dim.rectTransform);
         defeatPanel = dim.gameObject;
         defeatText = SovietUI.Label("Text", dim.transform, 30, TextAnchor.MiddleCenter, false);
-        UIFactory.Place(defeatText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-700f, -80f), new Vector2(700f, 380f));
+        UIFactory.Place(defeatText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-700f, -80f), new Vector2(700f, 300f));
+        defeatTitle = SovietUI.Label("Title", dim.transform, 72, TextAnchor.MiddleCenter);
+        defeatTitle.text = "БАЗА ПОТЕРЯНА";
+        UIFactory.Place(defeatTitle.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-700f, 300f), new Vector2(700f, 400f));
         var button = SovietUI.Button("NewGame", dim.transform, () => game.RestartAfterDefeat(), out var label, 34);
         label.text = "Новая игра";
         UIFactory.Place((RectTransform)button.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-230f, -240f), new Vector2(230f, -150f));
@@ -521,7 +523,10 @@ public class GameUI : MonoBehaviour
         deathPanel = dim.gameObject;
 
         deathText = SovietUI.Label("Text", dim.transform, 30, TextAnchor.MiddleCenter, false);
-        UIFactory.Place(deathText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-700f, -60f), new Vector2(700f, 400f));
+        UIFactory.Place(deathText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-700f, -60f), new Vector2(700f, 320f));
+        deathTitle = SovietUI.Label("Title", dim.transform, 60, TextAnchor.MiddleCenter);
+        deathTitle.text = "ГРУЗОВИК УНИЧТОЖЕН";
+        UIFactory.Place(deathTitle.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-700f, 320f), new Vector2(700f, 400f));
 
         var button = SovietUI.Button("NewTruck", dim.transform, () => game.RespawnTruck(), out var label, 34);
         label.text = "Новый грузовик  (Enter)";

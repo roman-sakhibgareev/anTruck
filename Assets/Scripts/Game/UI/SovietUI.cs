@@ -15,7 +15,7 @@ public static class SovietUI
 
     public static readonly Color Amber = new Color(0.91f, 0.69f, 0.29f);
     public static readonly Color Danger = new Color(0.78f, 0.25f, 0.18f);
-    public static readonly Color Good = new Color(0.81f, 0.88f, 0.63f);
+    public static readonly Color Good = new Color(0.62f, 0.82f, 0.42f);
     public static readonly Color Muted = new Color(0.66f, 0.62f, 0.50f);
 
     public static string Hex(Color c) => ColorUtility.ToHtmlStringRGB(c);
