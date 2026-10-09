@@ -161,7 +161,7 @@ public class GarageUI : MonoBehaviour
 
         baseHeader = SovietUI.Label("Header", panel.transform, 36, TextAnchor.MiddleLeft);
         UIFactory.Place(baseHeader.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(30f, -70f), new Vector2(-300f, -10f));
-        var close = UIFactory.Button("Close", panel.transform, () => baseWindow.SetActive(false), out var closeLabel, 24);
+        var close = SovietUI.FlatButton("Close", panel.transform, () => baseWindow.SetActive(false), out var closeLabel, 24);
         closeLabel.text = "← К грузовику";
         UIFactory.Place((RectTransform)close.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-280f, -64f), new Vector2(-20f, -16f));
 
@@ -178,9 +178,9 @@ public class GarageUI : MonoBehaviour
             row.status = SovietUI.Body("Status", bg.transform, 24, TextAnchor.MiddleLeft);
             UIFactory.Place(row.status.rectTransform, Vector2.zero, new Vector2(0f, 1f), new Vector2(16f, 0f), new Vector2(560f, 0f));
             var k = kind;
-            row.repair = UIFactory.Button("Repair", bg.transform, () => RepairBase(k, false), out row.repairLabel, 20);
+            row.repair = SovietUI.FlatButton("Repair", bg.transform, () => RepairBase(k, false), out row.repairLabel, 20);
             UIFactory.Place((RectTransform)row.repair.transform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-880f, 12f), new Vector2(-460f, -12f));
-            row.rebuild = UIFactory.Button("Rebuild", bg.transform, () => RepairBase(k, true), out row.rebuildLabel, 20);
+            row.rebuild = SovietUI.FlatButton("Rebuild", bg.transform, () => RepairBase(k, true), out row.rebuildLabel, 20);
             UIFactory.Place((RectTransform)row.rebuild.transform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-440f, 12f), new Vector2(-20f, -12f));
             baseRows.Add(row);
             y -= 90f;
@@ -190,7 +190,7 @@ public class GarageUI : MonoBehaviour
         UIFactory.Place(towerBg.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, y - 190f), new Vector2(1470f, y - 6f));
         towerText = SovietUI.Body("Stats", towerBg.transform, 22, TextAnchor.UpperLeft);
         UIFactory.Place(towerText.rectTransform, Vector2.zero, Vector2.one, new Vector2(16f, 8f), new Vector2(-460f, -8f));
-        upgradeButton = UIFactory.Button("Upgrade", towerBg.transform, UpgradeTowers, out upgradeLabel, 22);
+        upgradeButton = SovietUI.FlatButton("Upgrade", towerBg.transform, UpgradeTowers, out upgradeLabel, 22);
         UIFactory.Place((RectTransform)upgradeButton.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-440f, 20f), new Vector2(-20f, 90f));
     }
 }

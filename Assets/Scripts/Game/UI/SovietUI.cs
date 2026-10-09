@@ -103,6 +103,16 @@ public static class SovietUI
     public static Text Body(string name, Transform parent, int size, TextAnchor anchor, Color? color = null) =>
         Label(name, parent, size, anchor, false, color);
 
+    // Flat dark button (garage etc.) with the typed body font, for screens that keep plain backgrounds.
+    public static UnityEngine.UI.Button FlatButton(string name, Transform parent, Action onClick, out Text label, int fontSize = 24)
+    {
+        var b = UIFactory.Button(name, parent, onClick, out label, fontSize);
+        label.font = BodyFont;
+        label.fontStyle = FontStyle.Bold;
+        label.color = Cream;
+        return b;
+    }
+
     // Plate button: pressed look, a few droppings near its edges (decided by the name) and
     // sometimes a chewed corner. Place it with UIFactory.Place / PlaceCentered afterwards.
     public static UnityEngine.UI.Button Button(string name, Transform parent, Action onClick, out Text label, int fontSize = 30, bool fit = true)

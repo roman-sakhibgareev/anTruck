@@ -334,7 +334,7 @@ public class GarageView : MonoBehaviour
     void AddHotspot(Place p, int m = 0)
     {
         var h = new Hotspot { place = p, mount = m };
-        h.button = UIFactory.Button("Hotspot_" + p + m, hotspotLayer, () => Select(p, m), out h.label, 18);
+        h.button = SovietUI.FlatButton("Hotspot_" + p + m, hotspotLayer, () => Select(p, m), out h.label, 18);
         h.rect = (RectTransform)h.button.transform;
         h.rect.anchorMin = h.rect.anchorMax = Vector2.zero;
         h.rect.pivot = new Vector2(0.5f, 0f);
@@ -670,10 +670,10 @@ public class GarageView : MonoBehaviour
         UIFactory.Place(top.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -76f), Vector2.zero);
         header = SovietUI.Label("Header", top.transform, 34, TextAnchor.MiddleLeft);
         UIFactory.Place(header.rectTransform, Vector2.zero, Vector2.one, new Vector2(30f, 0f), new Vector2(-600f, 0f));
-        var exit = UIFactory.Button("Exit", top.transform, () => CloseRequested?.Invoke(), out var exitLabel, 22);
+        var exit = SovietUI.FlatButton("Exit", top.transform, () => CloseRequested?.Invoke(), out var exitLabel, 22);
         exitLabel.text = "Выехать (E / Esc)";
         UIFactory.Place((RectTransform)exit.transform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-260f, 12f), new Vector2(-20f, -12f));
-        var baseButton = UIFactory.Button("Base", top.transform, () => BaseRequested?.Invoke(), out var baseLabel, 22);
+        var baseButton = SovietUI.FlatButton("Base", top.transform, () => BaseRequested?.Invoke(), out var baseLabel, 22);
         baseLabel.text = "База: ремонт, башни";
         UIFactory.Place((RectTransform)baseButton.transform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-540f, 12f), new Vector2(-280f, -12f));
 
@@ -688,7 +688,7 @@ public class GarageView : MonoBehaviour
         foreach (Place p in Enum.GetValues(typeof(Place)))
         {
             var pp = p;
-            var b = UIFactory.Button("Place_" + p, left.transform, () => Select(pp, pp == Place.Mount ? mount : 0), out var label, 22);
+            var b = SovietUI.FlatButton("Place_" + p, left.transform, () => Select(pp, pp == Place.Mount ? mount : 0), out var label, 22);
             label.text = p == Place.Platform ? "Платформа" : p == Place.Wheels ? "Колёса" : p == Place.Armor ? "Броня" : p == Place.Cargo ? "Кузов" : p == Place.Fuel ? "Топливный бак" : p == Place.Chassis ? "Шасси" : p == Place.Ammo ? "Боеприпасы" : "Оружие";
             UIFactory.Place((RectTransform)b.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, y - 50f), new Vector2(-10f, y));
             placeButtons.Add(b);
@@ -699,7 +699,7 @@ public class GarageView : MonoBehaviour
                 for (int m = 0; m < 4; m++)
                 {
                     int index = m;
-                    var mb = UIFactory.Button("Mount" + m, left.transform, () => Select(Place.Mount, index), out var ml, 17);
+                    var mb = SovietUI.FlatButton("Mount" + m, left.transform, () => Select(Place.Mount, index), out var ml, 17);
                     ml.alignment = TextAnchor.MiddleLeft;
                     UIFactory.Place((RectTransform)mb.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(34f, y - 40f), new Vector2(-10f, y));
                     mountButtons.Add(mb);
@@ -720,7 +720,7 @@ public class GarageView : MonoBehaviour
         {
             var row = new Row();
             int index = i;
-            row.button = UIFactory.Button("Option" + i, right.transform, () => { if (rows[index].option != null) Preview(rows[index].option); }, out var dummy, 18);
+            row.button = SovietUI.FlatButton("Option" + i, right.transform, () => { if (rows[index].option != null) Preview(rows[index].option); }, out var dummy, 18);
             dummy.text = "";
             row.bg = row.button.GetComponent<Image>();
             UIFactory.Place((RectTransform)row.button.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, ry - 58f), new Vector2(-10f, ry));
@@ -738,13 +738,13 @@ public class GarageView : MonoBehaviour
         details = SovietUI.Body("Text", detailBg.transform, 19, TextAnchor.UpperLeft);
         UIFactory.Place(details.rectTransform, Vector2.zero, Vector2.one, new Vector2(12f, 8f), new Vector2(-12f, -8f));
 
-        buyButton = UIFactory.Button("Buy", right.transform, Buy, out buyLabel, 20);
+        buyButton = SovietUI.FlatButton("Buy", right.transform, Buy, out buyLabel, 20);
         buyButton.GetComponent<Image>().color = new Color(0.25f, 0.45f, 0.28f, 1f);
         UIFactory.Place((RectTransform)buyButton.transform, new Vector2(0f, 0f), new Vector2(0.62f, 0f), new Vector2(10f, 12f), new Vector2(-5f, 60f));
-        cancelButton = UIFactory.Button("Cancel", right.transform, () => { CancelPreview(); Refresh(); }, out var cancelLabel, 20);
+        cancelButton = SovietUI.FlatButton("Cancel", right.transform, () => { CancelPreview(); Refresh(); }, out var cancelLabel, 20);
         cancelLabel.text = "Отмена";
         UIFactory.Place((RectTransform)cancelButton.transform, new Vector2(0.62f, 0f), new Vector2(1f, 0f), new Vector2(5f, 12f), new Vector2(-10f, 60f));
-        removeButton = UIFactory.Button("Remove", right.transform, Remove, out var removeLabel, 17);
+        removeButton = SovietUI.FlatButton("Remove", right.transform, Remove, out var removeLabel, 17);
         removeLabel.text = "Снять оружие";
         UIFactory.Place((RectTransform)removeButton.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-180f, -50f), new Vector2(-10f, -10f));
     }
