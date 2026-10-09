@@ -73,6 +73,9 @@ public class ImpactFx : MonoBehaviour
         strength = Mathf.Clamp01(strength);
         Color earth = surface == Surface.Hill ? new Color(0.36f, 0.24f, 0.14f) : new Color(0.62f, 0.52f, 0.36f);
         Vector3 lift = point + normal * 0.05f;
+        // Grow with camera distance so far impacts still read on screen.
+        var cam = Camera.main;
+        float far = cam != null ? Mathf.Clamp(Vector3.Distance(cam.transform.position, point) / 20f, 1f, 8f) : 1f;
 
         // Dust puff: slow soft billboards drifting up.
         int dustCount = 3 + Mathf.RoundToInt(strength * 5f);
@@ -82,7 +85,7 @@ public class ImpactFx : MonoBehaviour
             p.position = lift + Random.insideUnitSphere * 0.1f;
             p.velocity = normal * Random.Range(0.6f, 1.6f) + Random.insideUnitSphere * 0.6f;
             p.startLifetime = Random.Range(0.5f, 0.9f);
-            p.startSize = Random.Range(0.35f, 0.6f) * (0.8f + strength);
+            p.startSize = Random.Range(0.35f, 0.6f) * (0.8f + strength) * far;
             p.startColor = Color.Lerp(earth, Color.white, 0.25f) * new Color(1f, 1f, 1f, 0.55f);
             p.rotation = Random.Range(0f, 360f);
             dust.Emit(p, 1);
@@ -98,7 +101,7 @@ public class ImpactFx : MonoBehaviour
             Vector3 v = (normal * 0.8f + back * 0.4f + Random.insideUnitSphere * 0.7f).normalized;
             p.velocity = v * Random.Range(2.5f, 6f) * (0.7f + strength);
             p.startLifetime = Random.Range(0.35f, 0.7f);
-            p.startSize = Random.Range(0.04f, 0.09f);
+            p.startSize = Random.Range(0.04f, 0.09f) * far;
             p.startColor = Color.Lerp(earth, Color.black, Random.Range(0f, 0.4f));
             chips.Emit(p, 1);
         }
@@ -112,7 +115,7 @@ public class ImpactFx : MonoBehaviour
             Vector3 v = (normal + back * 0.6f + Random.insideUnitSphere * 0.5f).normalized;
             p.velocity = v * Random.Range(4f, 9f);
             p.startLifetime = Random.Range(0.12f, 0.25f);
-            p.startSize = Random.Range(0.03f, 0.05f);
+            p.startSize = Random.Range(0.03f, 0.05f) * far;
             p.startColor = new Color(1f, 0.85f, 0.45f, 1f);
             sparks.Emit(p, 1);
         }

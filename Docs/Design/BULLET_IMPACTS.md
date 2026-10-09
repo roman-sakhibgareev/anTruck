@@ -16,6 +16,9 @@
 | Hill normal approximated as `(-dir + up)` | `SweepHills` returns no normal. |
 | Strength = damage/40 clamped | Bigger weapons throw more debris. |
 
+| Base walls/gate/towers hit via `BaseDefense.Raycast` (their colliders are on the default layer, not Scenery) | Linecast on the Scenery layer missed them; default layer also holds trucks, so structure colliders are tested directly. |
+| Particle sizes scale by camera distance / 20 (1x to 8x) | Effects were sub-pixel at range. |
+
 ## Known gaps
 - Not seen in-game: sizes, colours and counts are untuned.
 - No persistent bullet-hole / scorch decals; no impact sound variety per surface (reuses `Sfx.Id.Hit`).
@@ -27,4 +30,5 @@
 - No scene rebuild needed.
 
 ## Implementation log
+- 2026-10-09 (2): base structures now stop bullets and show impacts; distance scaling.
 - 2026-10-09: added ImpactFx, hooked ground/hill/scenery/shell impacts, scenery collision for bullets.

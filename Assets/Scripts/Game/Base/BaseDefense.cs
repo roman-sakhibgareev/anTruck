@@ -104,6 +104,25 @@ public class BaseDefense : MonoBehaviour
     public Bounds GateClosedBounds { get; private set; }
     public BaseStructure Headquarters { get; private set; }
     public IReadOnlyList<BaseStructure> Structures => structures;
+
+    // Nearest standing structure along from->to (bullet impacts); false if none.
+    public bool Raycast(Vector3 from, Vector3 to, out RaycastHit best)
+    {
+        best = default;
+        Vector3 d = to - from;
+        float len = d.magnitude;
+        if (len < 1e-4f) return false;
+        var ray = new Ray(from, d / len);
+        float nearest = len;
+        bool found = false;
+        for (int i = 0; i < structures.Count; i++)
+        {
+            var c = structures[i].collider;
+            if (c == null || !c.enabled || !c.gameObject.activeInHierarchy) continue;
+            if (c.Raycast(ray, out RaycastHit h, nearest)) { best = h; nearest = h.distance; found = true; }
+        }
+        return found;
+    }
     public IReadOnlyList<BaseStructure> Walls => walls;
     public IReadOnlyList<Breach> Breaches { get { UpdateBreaches(); return breaches; } }
     public Vector3 Center => transform.position;

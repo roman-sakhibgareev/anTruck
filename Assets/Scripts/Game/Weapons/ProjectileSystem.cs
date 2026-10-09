@@ -118,7 +118,11 @@ public class ProjectileSystem : MonoBehaviour
             // Solid scenery (houses, trunks) stops a shot that reaches it before anything else.
             RaycastHit sceneryHit = default;
             bool hitScenery = false;
-            if (stepLength > 1e-4f && Physics.Linecast(from, to, out sceneryHit, 1 << MapLayers.Scenery, QueryTriggerInteraction.Ignore))
+            bool solid = stepLength > 1e-4f && Physics.Linecast(from, to, out sceneryHit, 1 << MapLayers.Scenery, QueryTriggerInteraction.Ignore);
+            // Base walls, gate and towers are not on the scenery layer.
+            if (stepLength > 1e-4f && BaseDefense.Instance != null && BaseDefense.Instance.Raycast(from, to, out RaycastHit baseHit)
+                && (!solid || baseHit.distance < sceneryHit.distance)) { sceneryHit = baseHit; solid = true; }
+            if (solid)
             {
                 float sceneryDist = sceneryHit.distance;
                 float otherDist = hitAnt != null ? Vector3.Distance(from, ClosestOnSegment(from, to, hitAnt.AimPoint))
