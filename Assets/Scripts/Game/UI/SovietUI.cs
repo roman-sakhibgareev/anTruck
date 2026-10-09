@@ -1,0 +1,184 @@
+using System;
+using UnityEngine;
+using UnityEngine.UI;
+
+// Player-facing UI style: Soviet 1970s-80s industrial. Olive-drab scuffed metal plates, yellowed
+// poster paper, stencil-ish headings, buttons smeared with ant droppings and ants crawling over
+// the panels. Debug menus keep using plain UIFactory. Textures are procedural placeholders
+// (SovietTextures); see Docs/Design/UI_STYLE.md.
+public static class SovietUI
+{
+    public static readonly Color Cream = new Color(0.93f, 0.88f, 0.70f);
+    public static readonly Color Ink = new Color(0.13f, 0.10f, 0.07f);
+    public static readonly Color StampRed = new Color(0.62f, 0.09f, 0.06f);
+    public static readonly Color Dim = new Color(0.04f, 0.05f, 0.03f, 0.74f);
+
+    static Font headFont, bodyFont;
+
+    // Impact for posters and plates, Courier New for typed text; both have Cyrillic. Windows
+    // only: elsewhere (or if missing) the built-in font is used and the layout still works.
+    public static Font HeadFont => headFont != null ? headFont : headFont = Pick("Impact", "Arial Black", "Bahnschrift");
+    public static Font BodyFont => bodyFont != null ? bodyFont : bodyFont = Pick("Courier New", "Consolas", "Lucida Console");
+
+    static Font Pick(params string[] names)
+    {
+        string[] installed = Font.GetOSInstalledFontNames();
+        foreach (string wanted in names)
+            foreach (string have in installed)
+                if (string.Equals(have, wanted, StringComparison.OrdinalIgnoreCase))
+                    return Font.CreateDynamicFontFromOSFont(have, 32);
+        return UIFactory.Font;
+    }
+
+    // ---------- sprites ----------
+
+    public static Sprite PanelSprite => SovietTextures.Metal("panel", 160, 160, 11, new Color(0.20f, 0.23f, 0.15f), new Color(0.31f, 0.34f, 0.22f), 26, true, 1f, 0);
+    public static Sprite RedPlateSprite => SovietTextures.Metal("redplate", 160, 72, 23, new Color(0.45f, 0.08f, 0.06f), new Color(0.62f, 0.13f, 0.09f), 18, true, 0.2f, 0);
+    public static Sprite SlabSprite => SovietTextures.Metal("slab", 120, 72, 37, new Color(0.16f, 0.17f, 0.15f), new Color(0.26f, 0.27f, 0.23f), 16, true, 0.8f, 0);
+
+    // Button plates come in a few worn variants; the name picks one so a button always looks the same.
+    static Sprite PlateSprite(int variant)
+    {
+        variant = Mathf.Abs(variant) % 3;
+        var lo = new Color(0.34f, 0.31f, 0.20f);
+        var hi = new Color(0.50f, 0.46f, 0.30f);
+        return SovietTextures.Metal("plate" + variant, 128, 64, 50 + variant * 17, lo, hi, 16, true, 0.9f + variant * 0.2f, variant == 2 ? 2 : variant);
+    }
+
+    public static Sprite CardSprite => SovietTextures.Paper("card", 192, 224, 71, 56);
+
+    // ---------- building blocks ----------
+
+    static Image Sliced(string name, Transform parent, Sprite sprite, Color tint)
+    {
+        var image = UIFactory.Image(name, parent, tint);
+        image.sprite = sprite;
+        image.type = Image.Type.Sliced;
+        return image;
+    }
+
+    public static Image Panel(string name, Transform parent) => Sliced(name, parent, PanelSprite, Color.white);
+    public static Image RedPlate(string name, Transform parent) => Sliced(name, parent, RedPlateSprite, Color.white);
+    public static Image Slab(string name, Transform parent) => Sliced(name, parent, SlabSprite, Color.white);
+
+    public static Text Label(string name, Transform parent, int size, TextAnchor anchor, bool head = true, Color? color = null, bool shadow = true)
+    {
+        var text = UIFactory.Text(name, parent, size, anchor);
+        UnityEngine.Object.Destroy(text.GetComponent<Outline>());
+        text.font = head ? HeadFont : BodyFont;
+        text.color = color ?? Cream;
+        if (shadow)
+        {
+            var s = text.gameObject.AddComponent<Shadow>();
+            s.effectColor = new Color(0f, 0f, 0f, 0.7f);
+            s.effectDistance = new Vector2(2f, -2f);
+        }
+        return text;
+    }
+
+    // Plate button: pressed look, a few droppings near its edges (decided by the name) and
+    // sometimes a chewed corner. Place it with UIFactory.Place / PlaceCentered afterwards.
+    public static UnityEngine.UI.Button Button(string name, Transform parent, Action onClick, out Text label, int fontSize = 30)
+    {
+        int hash = StableHash(name);
+        var image = Sliced(name, parent, PlateSprite(hash), Color.white);
+        var button = image.gameObject.AddComponent<UnityEngine.UI.Button>();
+        var colors = button.colors;
+        colors.normalColor = new Color(0.84f, 0.84f, 0.84f, 1f);
+        colors.highlightedColor = Color.white;
+        colors.pressedColor = new Color(0.6f, 0.6f, 0.6f, 1f);
+        colors.selectedColor = new Color(0.84f, 0.84f, 0.84f, 1f);
+        colors.disabledColor = new Color(0.45f, 0.45f, 0.45f, 0.75f);
+        button.colors = colors;
+        button.onClick.AddListener(() =>
+        {
+            Sfx.Play2D(Sfx.Id.Click);
+            onClick();
+        });
+
+        label = Label("Label", image.transform, fontSize, TextAnchor.MiddleCenter);
+        label.resizeTextForBestFit = true;
+        label.resizeTextMinSize = Mathf.Max(12, fontSize / 2);
+        label.resizeTextMaxSize = fontSize;
+        UIFactory.Place(label.rectTransform, Vector2.zero, Vector2.one, new Vector2(12f, 6f), new Vector2(-12f, -6f));
+        AddDroppings(image.transform, hash, fontSize);
+
+        var feel = image.gameObject.AddComponent<SovietButton>();
+        feel.label = label.rectTransform;
+        return button;
+    }
+
+    // Droppings are anchored by fraction, so they sit on the edges at any button size.
+    static void AddDroppings(Transform button, int hash, int fontSize)
+    {
+        var rng = new System.Random(hash);
+        int count = rng.Next(0, 4);                   // 0..3, a quarter of the buttons stay clean
+        for (int i = 0; i < count; i++)
+        {
+            var d = UIFactory.Image("Dropping", button, Color.white);
+            d.sprite = SovietTextures.Dropping(rng.Next(4));
+            d.raycastTarget = false;
+            bool left = rng.Next(2) == 0;
+            float u = left ? 0.02f + (float)rng.NextDouble() * 0.1f : 0.88f + (float)rng.NextDouble() * 0.1f;
+            float v = 0.1f + (float)rng.NextDouble() * 0.8f;
+            float size = 32f + (float)rng.NextDouble() * 14f;
+            var rt = d.rectTransform;
+            rt.anchorMin = rt.anchorMax = new Vector2(u, v);
+            rt.sizeDelta = new Vector2(size, size);
+            rt.localEulerAngles = new Vector3(0f, 0f, rng.Next(360));
+        }
+    }
+
+    // Poster card for a level-up choice: red header (title), typed body text, red "level" stamp.
+    public static UnityEngine.UI.Button Card(string name, Transform parent, Action onClick, out Text title, out Text body, out Text stamp, out Text key)
+    {
+        var image = Sliced(name, parent, CardSprite, Color.white);
+        var button = image.gameObject.AddComponent<UnityEngine.UI.Button>();
+        var colors = button.colors;
+        colors.normalColor = new Color(0.9f, 0.9f, 0.9f, 1f);
+        colors.highlightedColor = Color.white;
+        colors.pressedColor = new Color(0.7f, 0.7f, 0.7f, 1f);
+        colors.selectedColor = new Color(0.9f, 0.9f, 0.9f, 1f);
+        button.colors = colors;
+        button.onClick.AddListener(() =>
+        {
+            Sfx.Play2D(Sfx.Id.Click);
+            onClick();
+        });
+
+        title = Label("Title", image.transform, 34, TextAnchor.MiddleCenter);
+        title.resizeTextForBestFit = true;
+        title.resizeTextMinSize = 18;
+        title.resizeTextMaxSize = 34;
+        UIFactory.Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(14f, -58f), new Vector2(-14f, -4f));
+
+        body = Label("Body", image.transform, 28, TextAnchor.MiddleCenter, false, Ink, false);
+        body.fontStyle = FontStyle.Bold;
+        UIFactory.Place(body.rectTransform, Vector2.zero, Vector2.one, new Vector2(22f, 70f), new Vector2(-22f, -80f));
+
+        stamp = Label("Stamp", image.transform, 30, TextAnchor.MiddleCenter, true, StampRed, false);
+        UIFactory.PlaceCentered(stamp.rectTransform, new Vector2(0.5f, 0f), new Vector2(34f, 40f), new Vector2(230f, 44f));
+        stamp.rectTransform.localEulerAngles = new Vector3(0f, 0f, 5f);
+
+        key = Label("Key", image.transform, 22, TextAnchor.MiddleLeft, false, Ink, false);
+        UIFactory.PlaceCentered(key.rectTransform, new Vector2(0f, 0f), new Vector2(46f, 36f), new Vector2(70f, 30f));
+
+        var feel = image.gameObject.AddComponent<SovietButton>();
+        feel.label = body.rectTransform;
+        feel.hoverScale = 1.05f;
+        feel.pressDepth = 3f;
+        return button;
+    }
+
+    public static CrawlingAnts Ants(Transform panel, int count) => CrawlingAnts.Add((RectTransform)panel, count);
+
+    static int StableHash(string s)
+    {
+        unchecked
+        {
+            int h = 17;
+            foreach (char c in s) h = h * 31 + c;
+            return h & 0x7fffffff;
+        }
+    }
+}

@@ -214,33 +214,41 @@ public class MenuUI : MonoBehaviour
 
     void BuildPauseMenu(Transform root)
     {
-        var dim = UIFactory.Image("PauseMenu", root, new Color(0f, 0f, 0f, 0.6f));
+        var dim = UIFactory.Image("PauseMenu", root, SovietUI.Dim);
         UIFactory.Stretch(dim.rectTransform);
         pauseMenu = dim.gameObject;
-        var pTitle = UIFactory.Text("Title", dim.transform, 64, TextAnchor.MiddleCenter);
-        pTitle.text = "<b>ПАУЗА</b>";
-        UIFactory.PlaceCentered(pTitle.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 300f), new Vector2(800f, 100f));
-        PauseButton(dim.transform, "Продолжить (Esc)", () => game.SetPause(PauseReason.Escape, false), 190f);
-        PauseButton(dim.transform, "Сохранить игру", () => ShowSlots(SlotMode.Save), 100f);
-        PauseButton(dim.transform, "Загрузить игру", () => ShowSlots(SlotMode.Load), 10f);
-        PauseButton(dim.transform, "Настройки", () => ShowSettings(true), -80f);
-        PauseButton(dim.transform, "Выйти в меню", () => game.QuitToMenu(), -170f);
-        PauseButton(dim.transform, "Выйти из игры", () => game.QuitGame(), -260f);
+
+        // Central metal plate with the buttons; the ants live on it.
+        var plate = SovietUI.Panel("Plate", dim.transform);
+        UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 15f), new Vector2(610f, 730f));
+        var banner = SovietUI.RedPlate("Banner", plate.transform);
+        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 285f), new Vector2(470f, 92f));
+        var pTitle = SovietUI.Label("Title", banner.transform, 58, TextAnchor.MiddleCenter);
+        pTitle.text = "ПАУЗА";
+        UIFactory.Stretch(pTitle.rectTransform);
+
+        PauseButton(plate.transform, "Продолжить (Esc)", () => game.SetPause(PauseReason.Escape, false), 175f);
+        PauseButton(plate.transform, "Сохранить игру", () => ShowSlots(SlotMode.Save), 85f);
+        PauseButton(plate.transform, "Загрузить игру", () => ShowSlots(SlotMode.Load), -5f);
+        PauseButton(plate.transform, "Настройки", () => ShowSettings(true), -95f);
+        PauseButton(plate.transform, "Выйти в меню", () => game.QuitToMenu(), -185f);
+        PauseButton(plate.transform, "Выйти из игры", () => game.QuitGame(), -275f);
+        SovietUI.Ants(plate.transform, 7);
 
         // Small panel, top right: which mounted weapons go manual when T is pressed.
-        var panel = UIFactory.Image("ManualWeapons", dim.transform, new Color(0.05f, 0.06f, 0.08f, 0.9f));
+        var panel = SovietUI.Slab("ManualWeapons", dim.transform);
         manualPanel = panel.rectTransform;
         UIFactory.PlaceCentered(manualPanel, new Vector2(1f, 1f), new Vector2(-250f, -150f), new Vector2(460f, 260f));
-        var head = UIFactory.Text("Title", panel.transform, 24, TextAnchor.MiddleCenter);
-        head.text = "<b>Ручной огонь (T): оружие</b>";
-        UIFactory.PlaceCentered(head.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -28f), new Vector2(440f, 44f));
+        var head = SovietUI.Label("Title", panel.transform, 26, TextAnchor.MiddleCenter);
+        head.text = "Ручной огонь (T): оружие";
+        UIFactory.PlaceCentered(head.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -30f), new Vector2(430f, 44f));
 
         // Below it: bullets damaging the player's own base walls, gate and towers.
-        var ff = UIFactory.Button("FriendlyFire", dim.transform, () => { }, out var ffLabel, 22);
-        void SetFf() => ffLabel.text = $"Огонь по своей базе:  {(ProjectileSystem.FriendlyFire ? "<color=#ffd060>ВКЛ</color>" : "выкл")}";
+        var ff = SovietUI.Button("FriendlyFire", dim.transform, () => { }, out var ffLabel, 24);
+        void SetFf() => ffLabel.text = $"Огонь по своей базе:  {(ProjectileSystem.FriendlyFire ? "<color=#ffc040>ВКЛ</color>" : "выкл")}";
         ff.onClick.AddListener(() => { ProjectileSystem.FriendlyFire = !ProjectileSystem.FriendlyFire; SetFf(); });
         SetFf();
-        UIFactory.PlaceCentered((RectTransform)ff.transform, new Vector2(1f, 1f), new Vector2(-250f, -380f), new Vector2(460f, 52f));
+        UIFactory.PlaceCentered((RectTransform)ff.transform, new Vector2(1f, 1f), new Vector2(-250f, -380f), new Vector2(460f, 56f));
     }
 
     RectTransform manualPanel;
@@ -260,11 +268,11 @@ public class MenuUI : MonoBehaviour
             int mount = i;
             var def = weapons.GetSlot(i).weapon;
             string name = def != null ? def.displayName : "пусто";
-            var b = UIFactory.Button("Mount" + i, manualPanel, () => { }, out var label, 22);
+            var b = SovietUI.Button("Mount" + i, manualPanel, () => { }, out var label, 24);
             void Set()
             {
                 bool on = TruckWeapons.IsManualMount(mount);
-                label.text = $"{mount + 1}. {name}:  {(on ? "<color=#ffd060>РУЧНОЙ</color>" : "авто")}";
+                label.text = $"{mount + 1}. {name}:  {(on ? "<color=#ffc040>РУЧНОЙ</color>" : "авто")}";
             }
             b.onClick.AddListener(() => { TruckWeapons.SetManualMount(mount, !TruckWeapons.IsManualMount(mount)); Set(); });
             Set();
@@ -275,9 +283,9 @@ public class MenuUI : MonoBehaviour
 
     void PauseButton(Transform parent, string text, Action onClick, float y)
     {
-        var b = UIFactory.Button(text, parent, onClick, out var label, 32);
+        var b = SovietUI.Button(text, parent, onClick, out var label, 34);
         label.text = text;
-        UIFactory.PlaceCentered((RectTransform)b.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, y), new Vector2(460f, 76f));
+        UIFactory.PlaceCentered((RectTransform)b.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, y), new Vector2(480f, 76f));
     }
 
     // ---------- Settings ----------

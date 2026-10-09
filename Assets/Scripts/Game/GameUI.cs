@@ -46,6 +46,8 @@ public class GameUI : MonoBehaviour
     public float hillBarDistance = 120f;
     float alertTimer;
     readonly List<Text> choiceTexts = new List<Text>();
+    readonly List<Text> choiceTitles = new List<Text>();
+    readonly List<Text> choiceStamps = new List<Text>();
     readonly List<GameObject> choiceButtons = new List<GameObject>();
 
     IReadOnlyList<UpgradeSystem.Option> options;
@@ -151,8 +153,9 @@ public class GameUI : MonoBehaviour
             if (!used) continue;
             var o = options[i];
             int level = stats.GetLevel(o.type);
-            choiceTexts[i].text =
-                $"<size=22>[{i + 1}]</size>\n\n<size=34><b>{o.title}</b></size>\n\n{o.description}\n\n<size=20>ур. {level} → {level + 1}</size>";
+            choiceTitles[i].text = o.title.ToUpperInvariant();
+            choiceTexts[i].text = o.description;
+            choiceStamps[i].text = $"УР. {level} → {level + 1}";
         }
         levelUpPanel.SetActive(true);
     }
@@ -386,23 +389,29 @@ public class GameUI : MonoBehaviour
 
     void BuildLevelUpPanel(Transform root)
     {
-        var dim = UIFactory.Image("LevelUpPanel", root, new Color(0f, 0f, 0f, 0.7f));
+        var dim = UIFactory.Image("LevelUpPanel", root, SovietUI.Dim);
         UIFactory.Stretch(dim.rectTransform);
         levelUpPanel = dim.gameObject;
 
-        var title = UIFactory.Text("Title", dim.transform, 60, TextAnchor.MiddleCenter);
-        title.text = "<b>НОВЫЙ УРОВЕНЬ!</b>\n<size=26>Выберите улучшение (мышь или 1 / 2 / 3)</size>";
-        UIFactory.Place(title.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-700f, 190f), new Vector2(700f, 360f));
+        var banner = SovietUI.RedPlate("Banner", dim.transform);
+        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 275f), new Vector2(880f, 150f));
+        var title = SovietUI.Label("Title", banner.transform, 64, TextAnchor.MiddleCenter);
+        title.text = "НОВЫЙ УРОВЕНЬ!\n<size=26>Выберите улучшение (мышь или 1 / 2 / 3)</size>";
+        UIFactory.Place(title.rectTransform, Vector2.zero, Vector2.one, new Vector2(16f, 8f), new Vector2(-16f, -8f));
 
         for (int i = 0; i < 3; i++)
         {
             int index = i;
             float x = (i - 1) * 420f;
-            var button = UIFactory.Button($"Choice{i + 1}", dim.transform, () => Choose(index), out var label, 26);
+            var button = SovietUI.Card($"Choice{i + 1}", dim.transform, () => Choose(index), out var cTitle, out var cBody, out var cStamp, out var cKey);
             UIFactory.Place((RectTransform)button.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x - 190f, -170f), new Vector2(x + 190f, 150f));
             choiceButtons.Add(button.gameObject);
-            choiceTexts.Add(label);
+            choiceTitles.Add(cTitle);
+            choiceTexts.Add(cBody);
+            choiceStamps.Add(cStamp);
+            cKey.text = $"[{i + 1}]";
         }
+        SovietUI.Ants(dim.transform, 6);
         levelUpPanel.SetActive(false);
     }
 
