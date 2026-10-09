@@ -31,6 +31,7 @@ MonoBehaviour:
   falloffMinFactor: 1
   splashRadius: 2.5
   projectileSpeed: 90
+  projectileModel: {fileID: 919132149155446097, guid: e514e138b4c7c2149b1e7dbce570df84, type: 3}
   tracerLength: 2
   tracerWidth: 0.22
   muzzleFlashSize: 1.1

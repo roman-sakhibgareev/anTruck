@@ -22,6 +22,7 @@ public class ProjectileSystem : MonoBehaviour
         public int ownerId;
         public WeaponDefinition weapon;
         public Transform visual;
+        public GameObject model;     // pool key: null = tracer box
         public Vector3 position;
         public Vector3 velocity;
         public float traveled;
@@ -39,7 +40,7 @@ public class ProjectileSystem : MonoBehaviour
     }
 
     readonly List<Projectile> flying = new List<Projectile>();
-    readonly Stack<Projectile> projectilePool = new Stack<Projectile>();
+    readonly Dictionary<EntityId, Stack<Projectile>> projectilePools = new Dictionary<EntityId, Stack<Projectile>>();
     readonly List<Effect> effects = new List<Effect>();
     readonly Stack<Transform> flashPool = new Stack<Transform>();
     readonly Stack<Transform> explosionPool = new Stack<Transform>();
@@ -65,7 +66,10 @@ public class ProjectileSystem : MonoBehaviour
     // One projectile. 'damage' is before distance falloff.
     public int Fire(WeaponDefinition weapon, int ownerId, Vector3 origin, Vector3 direction, float damage, float range)
     {
-        Projectile p = projectilePool.Count > 0 ? projectilePool.Pop() : new Projectile { visual = CreateTracer() };
+        GameObject model = weapon.projectileModel;
+        Projectile p = null;
+        if (projectilePools.TryGetValue(PoolKey(model), out var pool) && pool.Count > 0) p = pool.Pop();
+        if (p == null) p = new Projectile { model = model, visual = model != null ? CreateModel(model) : CreateTracer() };
         p.id = EntityIds.Next();
         p.ownerId = ownerId;
         p.weapon = weapon;
@@ -74,7 +78,6 @@ public class ProjectileSystem : MonoBehaviour
         p.traveled = 0f;
         p.maxDistance = range * 1.1f;
         p.damage = damage;
-        p.visual.localScale = new Vector3(weapon.tracerWidth, weapon.tracerWidth, weapon.tracerLength);
         PlaceTracer(p);
         p.visual.gameObject.SetActive(true);
         flying.Add(p);
@@ -230,6 +233,13 @@ public class ProjectileSystem : MonoBehaviour
 
     void PlaceTracer(Projectile p)
     {
+        if (p.model != null)
+        {
+            // Blender model: centred on the projectile, nose along local +Y (see Docs/Design/PROJECTILE_MODELS.md).
+            Vector3 d = p.velocity.normalized;
+            p.visual.SetPositionAndRotation(p.position, Quaternion.LookRotation(d) * ModelToFlight);
+            return;
+        }
         // Tail of the tracer at the projectile, pointing along the flight.
         Vector3 dir = p.velocity.normalized;
         float length = Mathf.Min(p.weapon.tracerLength, p.traveled + 0.01f);
@@ -241,7 +251,9 @@ public class ProjectileSystem : MonoBehaviour
     {
         Projectile p = flying[index];
         p.visual.gameObject.SetActive(false);
-        projectilePool.Push(p);
+        EntityId key = PoolKey(p.model);
+        if (!projectilePools.TryGetValue(key, out var pool)) projectilePools[key] = pool = new Stack<Projectile>();
+        pool.Push(p);
         flying[index] = flying[flying.Count - 1];
         flying.RemoveAt(flying.Count - 1);
     }
@@ -264,6 +276,19 @@ public class ProjectileSystem : MonoBehaviour
             float scale = e.grows ? e.size * Mathf.Sin(Mathf.Min(1f, t * 1.4f) * Mathf.PI * 0.5f) * (1f - t * t) + 0.01f : e.size * (1f - t);
             e.transform.localScale = e.grows ? Vector3.one * scale : new Vector3(scale * 0.7f, scale * 0.7f, scale * 1.6f);
         }
+    }
+
+    // 0 = tracer box.
+    static EntityId PoolKey(GameObject model) => model != null ? model.GetEntityId() : default;
+    static readonly Quaternion ModelToFlight = Quaternion.Euler(90f, 0f, 0f);   // local +Y -> forward
+
+    Transform CreateModel(GameObject prefab)
+    {
+        var go = Instantiate(prefab, root);
+        go.name = prefab.name;
+        foreach (var c in go.GetComponentsInChildren<Collider>()) Destroy(c);
+        foreach (var r in go.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        return go.transform;
     }
 
     Transform CreateTracer()

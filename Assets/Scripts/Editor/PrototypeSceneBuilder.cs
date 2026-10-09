@@ -293,7 +293,7 @@ public static class PrototypeSceneBuilder
 
     struct WeaponSpec
     {
-        public string id, name, model, spacerClass;
+        public string id, name, model, spacerClass, projectile;
         public float reach, damage, rate, range, spread, turn, speed, tracer, width, flash, recoil;
         public int pellets;
         public float falloffStart, falloffEnd, falloffMin, splash;
@@ -304,14 +304,14 @@ public static class PrototypeSceneBuilder
         EnsureFolder(Root, "Weapons");
         var specs = new[]
         {
-            new WeaponSpec { id = "hmg127", name = "Пулемёт 12,7 мм", model = "W03_HMG_12_7", spacerClass = "S", reach = 1.27f,
+            new WeaponSpec { id = "hmg127", name = "Пулемёт 12,7 мм", projectile = "P02_Bullet_HMG", model = "W03_HMG_12_7", spacerClass = "S", reach = 1.27f,
                 damage = 6f, pellets = 1, rate = 6f, range = 30f, spread = 3f, turn = 1.2f, speed = 120f, tracer = 1.6f, width = 0.08f, flash = 0.45f, recoil = 0.06f },
-            new WeaponSpec { id = "spas12", name = "SPAS-12", model = "W01_SPAS12", spacerClass = "S", reach = 0.87f,
+            new WeaponSpec { id = "spas12", name = "SPAS-12", projectile = "P01_Pellet", model = "W01_SPAS12", spacerClass = "S", reach = 0.87f,
                 damage = 5f, pellets = 8, rate = 1.2f, range = 15f, spread = 12f, turn = 1.5f, speed = 70f, tracer = 0.5f, width = 0.05f, flash = 0.8f, recoil = 0.15f,
                 falloffStart = 6f, falloffEnd = 15f, falloffMin = 0.3f },
-            new WeaponSpec { id = "cannon20", name = "Пушка 20 мм", model = "W07_Cannon_20mm", spacerClass = "M", reach = 1.67f,
+            new WeaponSpec { id = "cannon20", name = "Пушка 20 мм", projectile = "P04_Shell_20mm", model = "W07_Cannon_20mm", spacerClass = "M", reach = 1.67f,
                 damage = 25f, pellets = 1, rate = 2.5f, range = 35f, spread = 2f, turn = 1f, speed = 110f, tracer = 1.8f, width = 0.16f, flash = 0.7f, recoil = 0.18f },
-            new WeaponSpec { id = "cannon30", name = "Пушка 30 мм", model = "W09_Cannon_30mm", spacerClass = "M", reach = 2f,
+            new WeaponSpec { id = "cannon30", name = "Пушка 30 мм", projectile = "P05_Shell_30mm", model = "W09_Cannon_30mm", spacerClass = "M", reach = 2f,
                 damage = 60f, pellets = 1, rate = 1f, range = 40f, spread = 1.5f, turn = 0.7f, speed = 90f, tracer = 2f, width = 0.22f, flash = 1.1f, recoil = 0.3f,
                 splash = 2.5f },
         };
@@ -362,6 +362,7 @@ public static class PrototypeSceneBuilder
             def.id = w.id;
             def.displayName = w.name;
             def.model = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Models/Weapons/{w.model}.fbx");
+            def.projectileModel = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Models/Projectiles/{w.projectile}.fbx");
             def.spacerClass = w.spacerClass;
             def.barrelAxisHeight = 1.65f;
             def.barrelReach = w.reach;
@@ -393,6 +394,7 @@ public static class PrototypeSceneBuilder
         def.id = "tower_hmg127";
         def.displayName = "Башенный пулемёт 12,7 мм";
         def.model = hmg.model;
+        def.projectileModel = hmg.projectileModel;
         EditorUtility.SetDirty(def);
         settings.towerWeapon = def;
 

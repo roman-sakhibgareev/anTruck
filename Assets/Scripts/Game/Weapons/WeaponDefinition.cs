@@ -47,6 +47,8 @@ public class WeaponDefinition : ScriptableObject
 
     [Header("Projectile / effects")]
     public float projectileSpeed = 100f;
+    [Tooltip("Projectile model (Assets/Models/Projectiles, flight along local +Y). Empty = stretched tracer box.")]
+    public GameObject projectileModel;
     public float tracerLength = 1f;
     public float tracerWidth = 0.12f;
     public float muzzleFlashSize = 0.5f;

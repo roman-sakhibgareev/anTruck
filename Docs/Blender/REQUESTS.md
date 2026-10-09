@@ -7,6 +7,7 @@ Single list of every model/asset a feature needs from the Blender agent. Claude 
 | # | Feature / design doc | Asset needed | Naming / sockets / size notes | Placeholder in Unity meanwhile | Status | Date added |
 |---|---|---|---|---|---|---|
 | 1 | Bullet impacts (`Docs/Design/BULLET_IMPACTS.md`) | *Optional:* debris chunk meshes (dirt, stone, wood splinters) | Low-poly, ~5-10 cm, 3 variants per material | Sprite particles in `ImpactFx.cs` | open (optional) | 2026-10-09 |
+| 2 | Projectile models (`Docs/Design/PROJECTILE_MODELS.md`) | P01-P10 projectiles per caliber | Origin centre, nose +Z (Unity +Y) | Stretched tracer box | integrated for W01-W04, W07-W10 (not visually verified); P03/P06-P10 await weapons | 2026-10-09 |
 
 ## How to use
 - One row per asset (or per kit when it is delivered together). Put anything longer than a cell into a brief file in this folder and link it.
