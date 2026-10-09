@@ -179,6 +179,7 @@ public class TruckLoadout : MonoBehaviour
                 if (weaponParts[m] != want) InstallWeapon(m, want);
             }
         }
+        if (entity.Ammo != null) entity.Ammo.ClearPreview();
         // Previewed armor neither heals nor hurts the truck; damage taken meanwhile stays.
         if (entity.Health != null)
         {

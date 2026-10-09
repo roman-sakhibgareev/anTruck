@@ -28,6 +28,37 @@ public class ProjectileSystem : MonoBehaviour
         public float traveled;
         public float maxDistance;
         public float damage;
+        public AmmoType ammo;
+        public float splash;                       // burst radius: the weapon's own, or the explosive ammo's
+        public int pierceLeft;                     // ants still to fly through
+        public readonly List<int> hitIds = new List<int>();   // ants already passed through
+        public Renderer[] renderers;
+        public AmmoType tinted;                    // ammo the visual is currently coloured for
+    }
+
+    static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+    static readonly int ColorId = Shader.PropertyToID("_Color");
+    static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
+    MaterialPropertyBlock tintBlock;   // created on first use: Unity objects can't be made in a MonoBehaviour field initializer
+
+    // Special rounds glow in their colour; pooled visuals are recoloured only when the kind changes.
+    void TintProjectile(Projectile p)
+    {
+        if (p.renderers == null) p.renderers = p.visual.GetComponentsInChildren<Renderer>();
+        if (p.tinted == p.ammo) return;
+        p.tinted = p.ammo;
+        if (p.ammo == AmmoType.Standard)
+        {
+            foreach (var r in p.renderers) r.SetPropertyBlock(null);
+            return;
+        }
+        Color c = AmmoInfo.Tint(p.ammo);
+        if (tintBlock == null) tintBlock = new MaterialPropertyBlock();
+        tintBlock.Clear();
+        tintBlock.SetColor(BaseColorId, c);
+        tintBlock.SetColor(ColorId, c);
+        tintBlock.SetColor(EmissionId, c * 2f);
+        foreach (var r in p.renderers) r.SetPropertyBlock(tintBlock);
     }
 
     class Effect
@@ -64,12 +95,17 @@ public class ProjectileSystem : MonoBehaviour
     }
 
     // One projectile. 'damage' is before distance falloff.
-    public int Fire(WeaponDefinition weapon, int ownerId, Vector3 origin, Vector3 direction, float damage, float range)
+    public int Fire(WeaponDefinition weapon, int ownerId, Vector3 origin, Vector3 direction, float damage, float range, AmmoType ammo = AmmoType.Standard)
     {
         GameObject model = weapon.projectileModel;
         Projectile p = null;
         if (projectilePools.TryGetValue(PoolKey(model), out var pool) && pool.Count > 0) p = pool.Pop();
         if (p == null) p = new Projectile { model = model, visual = model != null ? CreateModel(model) : CreateTracer() };
+        p.ammo = ammo;
+        p.splash = ammo == AmmoType.Explosive ? Mathf.Max(weapon.splashRadius, AmmoInfo.ExplosiveRadius) : weapon.splashRadius;
+        p.pierceLeft = ammo == AmmoType.Piercing ? AmmoInfo.PierceTargets : 0;
+        p.hitIds.Clear();
+        TintProjectile(p);
         p.id = EntityIds.Next();
         p.ownerId = ownerId;
         p.weapon = weapon;
@@ -114,6 +150,8 @@ public class ProjectileSystem : MonoBehaviour
             Vector3 to = from + step;
 
             AntManager.Ant hitAnt = ants.SweepTest(from, to, projectileRadius);
+            // An ant the round already went through can't stop it again while it is still inside it.
+            if (hitAnt != null && p.hitIds.Count > 0 && p.hitIds.Contains(hitAnt.id)) hitAnt = null;
             // The anthill dome stops a shot that reaches it before any ant does.
             float hillT = 1f;
             Anthill hitHill = anthills != null ? anthills.SweepHills(from, to, out hillT) : null;
@@ -180,7 +218,7 @@ public class ProjectileSystem : MonoBehaviour
                 float distance = p.traveled + Vector3.Distance(from, impact);
                 float damage = p.damage * p.weapon.Falloff(distance);
 
-                if (p.weapon.splashRadius > 0f)
+                if (p.splash > 0f)
                 {
                     Explode(p, impact, damage);
                     if (hitScenery && hitStructure != null && FriendlyFire) WorldActions.ApplyDamage(hitStructure.id, damage, p.ownerId);
@@ -202,6 +240,18 @@ public class ProjectileSystem : MonoBehaviour
                     WorldActions.ApplyDamage(hitAnt.id, damage, p.ownerId);
                     Blood.Hit(impact, p.velocity, damage, !hitAnt.alive);
                     Sfx.Play(Sfx.Id.Hit, impact);
+                    if (p.ammo == AmmoType.Poison || p.ammo == AmmoType.Fire) ants.ApplyStatus(hitAnt, p.ammo, p.ownerId);
+                    if (p.pierceLeft > 0 && !expired)
+                    {
+                        // Through the ant and on: step past its body so the next sweep starts behind it.
+                        p.pierceLeft--;
+                        p.hitIds.Add(hitAnt.id);
+                        Vector3 dir = p.velocity.normalized;
+                        p.position = impact + dir * (hitAnt.Radius + projectileRadius);
+                        p.traveled += Vector3.Distance(from, p.position);
+                        PlaceTracer(p);
+                        continue;
+                    }
                 }
                 else if (hitHill != null)
                 {
@@ -237,7 +287,7 @@ public class ProjectileSystem : MonoBehaviour
     // Shell burst: full damage to every ant within the splash radius.
     void Explode(Projectile p, Vector3 point, float damage)
     {
-        float radius = p.weapon.splashRadius;
+        float radius = p.splash;
         splashHits.Clear();
         ants.QueryRadius(point, radius, splashHits);
         AntManager.ExplosiveDamage = true;

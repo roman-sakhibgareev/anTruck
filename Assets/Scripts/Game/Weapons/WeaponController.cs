@@ -329,8 +329,17 @@ public class WeaponController : MonoBehaviour
         var projectiles = ProjectileSystem.Instance;
         if (projectiles == null) return;
         int pellets = Mathf.Max(1, weapon.pellets);
+        // Truck weapons fire the kind picked for this mount (one round per trigger pull); towers always standard.
+        AmmoType ammo = AmmoType.Standard;
+        if (truckWeapon)
+        {
+            var truck = TruckEntity.Find(ownerId);
+            if (truck != null && truck.Ammo != null) ammo = truck.Ammo.Resolve(mountIndex);
+        }
+        float damage = Stats.Damage;
+        if (ammo == AmmoType.Explosive && pellets > 1) damage *= AmmoInfo.ExplosivePelletFactor;
         for (int i = 0; i < pellets; i++)
-            projectiles.Fire(weapon, ownerId, muzzle.position, SpreadDirection(forward, Stats.Spread), Stats.Damage, range);
+            projectiles.Fire(weapon, ownerId, muzzle.position, SpreadDirection(forward, Stats.Spread), damage, range, ammo);
         projectiles.MuzzleFlash(muzzle.position, forward, weapon.muzzleFlashSize * flashScale);
         recoil = 1f;
         ShotsFired++;

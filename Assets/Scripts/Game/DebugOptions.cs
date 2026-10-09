@@ -25,6 +25,8 @@ public class DebugOptions : MonoBehaviour
     public bool showIntents;
     [Tooltip("The engine burns no fuel.")]
     public bool infiniteFuel;
+    [Tooltip("Special ammo is not used up.")]
+    public bool infiniteAmmo;
 
     public GameManager game;
 
@@ -52,6 +54,7 @@ public class DebugOptions : MonoBehaviour
     public static bool AntsAsCubes => instance != null && instance.antsAsCubes;
     public static bool TowersHoldFire => instance != null && instance.towersHoldFire;
     public static bool InfiniteFuel => instance != null && instance.infiniteFuel;
+    public static bool InfiniteAmmo => instance != null && instance.infiniteAmmo;
     public static bool ShowIntents => instance != null && instance.showIntents;
 
     void Awake()
@@ -191,6 +194,21 @@ public class DebugOptions : MonoBehaviour
     {
         var fuel = Truck != null ? Truck.Fuel : null;
         if (fuel != null) Truck.State.fuel = fuel.Capacity * Mathf.Clamp01(fraction);
+    }
+
+    // Debug: the four ammo packs get one of each special type (free), full.
+    public void GiveAmmoPacks()
+    {
+        var ammo = Truck != null ? Truck.Ammo : null;
+        if (ammo == null) return;
+        for (int i = 0; i < AmmoInfo.Slots; i++) ammo.Install(i, AmmoInfo.Special[i % AmmoInfo.Special.Length]);
+    }
+
+    // Debug: every pack to a fraction of its rounds.
+    public void SetAmmo(float fraction)
+    {
+        var ammo = Truck != null ? Truck.Ammo : null;
+        if (ammo != null) ammo.SetFraction(fraction);
     }
 
     // Debug: teleports into the hangar and opens the garage view.

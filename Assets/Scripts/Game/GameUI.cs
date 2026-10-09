@@ -26,7 +26,9 @@ public class GameUI : MonoBehaviour
     DriveGauges gauges;
     RectTransform hpFill, xpFill, cargoFill;
     Image cargoFillImage;
-    Text hpText, xpText, cargoText, storageText, timeText, infoText, hintText, toastText, deathText;
+    Text hpText, xpText, cargoText, storageText, timeText, infoText, hintText, toastText, deathText, ammoText;
+    float shownRefill, shownFallback;
+    readonly System.Text.StringBuilder ammoBuilder = new System.Text.StringBuilder();
     Image damageFlash;
     Text crosshair, aimModeText;
     GameObject levelUpPanel, deathPanel, defeatPanel;
@@ -118,6 +120,7 @@ public class GameUI : MonoBehaviour
 
         gauges.Update(Truck.Car, Truck.Fuel);
         WatchFuel();
+        UpdateAmmo();
         UpdateBase(defense);
         UpdateQueenBars();
         UpdateHillBars();
@@ -150,6 +153,43 @@ public class GameUI : MonoBehaviour
         if (level > fuelWarning)
             ShowToast(level == 2 ? "<color=#ff6050><b>Бак пуст!</b></color> Двигатель встал" : "<color=#ffb040><b>Мало топлива</b></color> — пора на заправку");
         fuelWarning = level;
+    }
+
+    // Ammo strip under the weapon plate: the kind each turret fires and what is left (Q / Tab change them).
+    void UpdateAmmo()
+    {
+        var ammo = Truck.Ammo;
+        var weapons = Truck.Weapons;
+        if (ammo == null || weapons == null) return;
+        int mounts = weapons.MountCount;
+        if (ammo.SelectedMount >= mounts) ammo.SelectedMount = 0;
+        var sb = ammoBuilder;
+        sb.Clear();
+        sb.Append("<b>БОЕЗАПАС</b>  <size=16>Q — тип").Append(mounts > 1 ? ", Tab — орудие" : "").Append("</size>\n");
+        for (int m = 0; m < mounts; m++)
+        {
+            var slot = weapons.GetSlot(m);
+            if (slot == null || slot.weapon == null) continue;
+            var type = ammo.Selected(m);
+            string count = type == AmmoType.Standard || DebugOptions.InfiniteAmmo ? "∞" : ammo.Count(type).ToString();
+            string mark = mounts > 1 && m == ammo.SelectedMount ? "▶ " : (mounts > 1 ? "   " : "");
+            sb.Append(mark).Append(m + 1).Append(". <color=#").Append(ColorUtility.ToHtmlStringRGB(AmmoInfo.Tint(type))).Append('>')
+              .Append(AmmoInfo.Name(type)).Append("</color>  ").Append(count).Append('\n');
+        }
+        if (Time.time - ammo.LastFallback < 2.5f) sb.Append("<color=#ff6050>Патроны кончились — обычные</color>\n");
+        ammoText.text = sb.ToString().TrimEnd('\n');
+        ammoText.transform.parent.gameObject.SetActive(ammo.PacksInstalled() > 0 || ammo.Selected(0) != AmmoType.Standard);
+
+        if (ammo.LastFallback != shownFallback)
+        {
+            shownFallback = ammo.LastFallback;
+            ShowToast("<color=#ff6050><b>Патроны кончились</b></color> — переключено на обычные");
+        }
+        else if (ammo.LastRefill != shownRefill)
+        {
+            shownRefill = ammo.LastRefill;
+            ShowToast("<color=#a6f25a><b>Боезапас пополнен</b></color>");
+        }
     }
 
     public void ShowToast(string message)
@@ -388,6 +428,16 @@ public class GameUI : MonoBehaviour
         infoText = SovietUI.Label("Info", infoPlate.transform, 21, TextAnchor.UpperLeft, false, null, false);
         UIFactory.Place(infoText.rectTransform, Vector2.zero, Vector2.one, new Vector2(20f, 14f), new Vector2(-14f, -14f));
 
+        // Ammo strip: only shown once the truck carries special ammo packs.
+        var ammoPlate = SovietUI.Slab("AmmoPlate", h);
+        ammoPlate.raycastTarget = false;
+        UIFactory.Place(ammoPlate.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-450f, -480f), new Vector2(-20f, -360f));
+        var ammoBack = UIFactory.Image("Back", ammoPlate.transform, new Color(0.03f, 0.04f, 0.02f, 0.62f));
+        ammoBack.raycastTarget = false;
+        UIFactory.Place(ammoBack.rectTransform, Vector2.zero, Vector2.one, new Vector2(10f, 10f), new Vector2(-10f, -10f));
+        ammoText = SovietUI.Label("Ammo", ammoPlate.transform, 20, TextAnchor.UpperLeft, false, null, false);
+        UIFactory.Place(ammoText.rectTransform, Vector2.zero, Vector2.one, new Vector2(20f, 12f), new Vector2(-14f, -12f));
+
         hintText = SovietUI.Label("Hint", h, 32, TextAnchor.MiddleCenter);
         UIFactory.Place(hintText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-400f, 150f), new Vector2(400f, 200f));
 
@@ -402,7 +452,7 @@ public class GameUI : MonoBehaviour
         UIFactory.Place(aimModeText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-300f, 100f), new Vector2(300f, 140f));
 
         var help = SovietUI.Label("Help", h, 15, TextAnchor.LowerLeft, false);
-        help.text = "WASD — езда    Space — ручник    F — на колёса    T — ручной огонь    H — фары    Мышь — камера (Alt — курсор)    Колесо — зум    M — карта    Esc — пауза    F1 — отладка    F2 — скорость    F3 — настройка езды";
+        help.text = "WASD — езда    Space — ручник    F — на колёса    T — ручной огонь    Q — тип патронов    Tab — орудие    H — фары    Мышь — камера (Alt — курсор)    Колесо — зум    M — карта    Esc — пауза    F1 — отладка    F2 — скорость    F3 — настройка езды";
         UIFactory.Place(help.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(20f, 6f), new Vector2(-20f, 40f));
 
         gauges = new DriveGauges(h);

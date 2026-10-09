@@ -1,0 +1,63 @@
+# Ammo packs and ammo types
+
+**Status:** built and checked in Play Mode (pack purchase/preview in the garage, per-turret selector, consumption, fallback to standard, refill, poison/fire stacking and ticking, packs drawn on the bed). Explosive and piercing rounds are wired but were not seen hitting ants; balance is untested. Models are placeholders; Blender request #9 is open.
+
+## What it does
+- **Standard** ammo is infinite and unchanged. Four special kinds: **Explosive** (burst, splash 2 m), **Piercing** (flies through one ant), **Poison** (stacking damage over time, max 3 stacks), **Fire** (the same, hotter and shorter).
+- Special rounds are carried in **up to 4 ammo packs**. A pack is bought in the garage (place "Боеприпасы", or the "Пак 1-4" hotspots on the truck bed), holds **100 rounds of one kind**, and kinds mix freely: 4 packs of one kind = 400 rounds, 2+2 = 200 of each, or 100 each of four.
+- All mounts draw from one pool per kind. **Each turret picks its own kind**: Tab chooses the turret, Q cycles its kind. One round is used per trigger pull (a shotgun's 8 pellets cost one round).
+- When the selected kind runs out the turret falls back to standard automatically (toast + red HUD line).
+- Packs **refill for free** while the truck is at the base. Dying loses them (like parts).
+- HUD: an ammo strip under the weapon plate (top right): turret, kind (in its colour) and rounds left. Shown once a pack is installed.
+
+## Numbers (`AmmoInfo`, `Weapons/AmmoType.cs`)
+| Kind | Price per pack | Effect |
+|---|---|---|
+| Explosive | 120 | splash 2 m (the weapon's own if bigger), full damage; shotgun pellets deal 35% each |
+| Piercing | 80 | passes through 1 ant, stops on the second, walls, hills, scenery |
+| Poison | 100 | +1 stack per hit (max 3), 3 dmg/s per stack, 5 s, refreshed by each hit |
+| Fire | 100 | +1 stack per hit (max 3), 6 dmg/s per stack, 3 s, refreshed by each hit |
+
+Damage over time ticks every 0.5 s through `AntManager.Damage` (so shields, armoured elites and kill credit apply).
+
+## Where the code is
+- `Weapons/AmmoType.cs`: `AmmoType` enum, `AmmoInfo` (all numbers, names, colours, prices).
+- `Truck/TruckAmmo.cs`: pack slots, counts, consume/refill, per-mount selection (PlayerPrefs `ammo.mount<N>`), garage preview, `Resolve(mount)` used by the fire path. Added to the truck at runtime by `TruckEntity.Awake` (no scene rebuild).
+- `Truck/AmmoPackVisuals.cs`: bed slots and placeholder/Blender models, pack weight via `SetPayload("ammo")`.
+- `Weapons/WeaponController.cs` (`Fire`), `Weapons/ProjectileSystem.cs` (per-projectile ammo, splash, pierce, tint), `AntManager.cs` (`ApplyStatus`, `UpdateStatus`, fields on `Ant`).
+- `Core/GameState.cs` (`TruckState.ammoPackType/ammoPackRounds`), `Core/WorldActions.cs` (`TryBuyAmmoPack`, `TryRemoveAmmoPack`), `UI/GarageView.cs` (`Place.Ammo`), `GameUI.cs` (strip), `LocalTruckInput.cs` (Q/Tab), `Base/BaseController.cs` (refill), `DebugOptions.cs` + `Ants/DebugOverlay.cs` (F1: infinite ammo, 4 packs, 10%, empty; ammo per mount in the report).
+
+## Decisions and deviations
+| Decision | Why |
+|---|---|
+| Pack = 100 rounds of one chosen kind, kinds mixable, one shared pool per kind | The user's spec; simpler than binding a pack to a turret |
+| Selector state lives in `TruckAmmo`, not `TruckWeapons` (plan said `TruckWeapons`) | Keeps the weapon code untouched; it also needs the counts |
+| Poison/fire numbers live in `AmmoInfo`, not in `AnthillSettings` (plan said settings) | `AnthillSettings` is a ScriptableObject asset: new fields need a migration. Move them there if tuning in the inspector is wanted |
+| `TruckAmmo` and `AmmoPackVisuals` are added in `TruckEntity.Awake` instead of by `PrototypeSceneBuilder` | No scene rebuild needed. When Blender models arrive, add `AmmoPackVisuals` with `models` in the builder (like `tankVisuals`); the builder's one wins because Awake only adds a missing one |
+| `SaveSystem.Version` stays 3 | Only new array fields on `TruckState`; old saves load with no packs |
+| Packs are lost when the truck dies | They are part of the truck's state like parts (`ResetTruck`) |
+| Explosive pellets cut to 35% | 8 bursting pellets per shotgun round would be absurd |
+| Refill is free and instant while `AtBase` | The user said "for now"; a price can hook into `BaseController` next to the refill call |
+| Standard remains the empty-pack value in the garage ("Пусто (снять пакет)") | One list row removes a pack; no refund |
+| Q / Tab for the selector | Free keys; 1-3 are taken by the level-up cards |
+
+## Known gaps
+- **Balance is untested**: prices, DoT numbers, 100 rounds per pack, 35% explosive pellets are first guesses.
+- Piercing and explosive hits were not watched in play; consumption, selection, fallback, poison/fire stacking (capped at 3, ticking and killing) and the HUD/garage were.
+- Poison and fire have no visual on the ant (only the white damage flash every tick); no fire/poison particles or hit colours (`ImpactFx`/`Blood` unchanged).
+- Tracers are tinted per kind through a property block; with Blender projectile models the tint multiplies their texture, so colours may look off.
+- Base towers always fire standard rounds.
+- Garage hotspots "Пак 3/4" overlap the "Кузов" / "Платформа" labels from some camera angles.
+- The left garage panel got one more button; it may not fit at small resolutions.
+- The garage still uses the plain (non-Soviet) widgets.
+- Packs hold rounds only per slot, not per mount; removing a pack drops its rounds. Chassis switching keeps the packs.
+- Manual fire (T) uses the same selector, not tested separately.
+
+## Process notes
+- No scene rebuild is needed for this feature. The new `.cs` files come with their `.meta`.
+- Blender: request #9, brief `Docs/Blender/AMMO_PACKS_BRIEF.md` (copy for the agent in `blenderAgentDirectory/Trucks/BRIEF_FROM_UNITY_AMMO.md`). When models arrive: move them to `Assets/Models/Trucks/AmmoPacks/`, add `AmmoPackVisuals` with `models` to the truck in `PrototypeSceneBuilder` (see `FuelTankVisuals` / `LoadModels`), rebuild the scene.
+- A MonoBehaviour field initializer must not create Unity objects (`new MaterialPropertyBlock()` there aborted the whole constructor and left every field of `ProjectileSystem` null). Create them lazily.
+- Testing after a code edit: stop Play Mode first, recompile, play (a recompile in Play Mode leaves HUD objects half-built).
+
+## Implementation log
+- 2026-10-09: ammo kinds, packs, garage place, selector, HUD strip, refill, DoT, visuals, debug hooks, doc and Blender request. Play-tested as described in Status.

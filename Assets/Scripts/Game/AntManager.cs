@@ -88,6 +88,10 @@ public partial class AntManager : MonoBehaviour
         public float eliteScale = 1f;
         public float lastDamaged = -100f;
         public float regenTick;
+        // Poison / fire ammo: stacks (max AmmoInfo.MaxStacks), when they wear off, who gets the kill
+        public int poisonStacks, fireStacks;
+        public float poisonUntil, fireUntil, dotTick;
+        public int dotSource;
         public float buff = 1f;                  // Commander aura: speed / damage factor
         public float shellHp, shellMax;          // Shielded
         public float fuseTimer;                  // Exploder: lit fuse
@@ -459,6 +463,11 @@ public partial class AntManager : MonoBehaviour
         }
         a.buff = commanders.Count == 0 ? 1f : CommanderBuff(a);
         if (a.affixes != EliteAffix.None) UpdateElite(a, dt);
+        if (a.poisonStacks > 0 || a.fireStacks > 0)
+        {
+            UpdateStatus(a, dt);
+            if (!a.alive) return;
+        }
         if (a.emergeTimer > 0f)
         {
             UpdateEmerging(a, dt);
@@ -2228,6 +2237,38 @@ public partial class AntManager : MonoBehaviour
         return a + ab * t;
     }
 
+    // Poison / fire ammo: +1 stack (max AmmoInfo.MaxStacks), the duration restarts.
+    public void ApplyStatus(Ant a, AmmoType type, int sourceId)
+    {
+        if (!a.alive) return;
+        a.dotSource = sourceId;
+        if (type == AmmoType.Poison)
+        {
+            a.poisonStacks = Mathf.Min(AmmoInfo.MaxStacks, a.poisonStacks + 1);
+            a.poisonUntil = Time.time + AmmoInfo.PoisonSeconds;
+        }
+        else if (type == AmmoType.Fire)
+        {
+            a.fireStacks = Mathf.Min(AmmoInfo.MaxStacks, a.fireStacks + 1);
+            a.fireUntil = Time.time + AmmoInfo.FireSeconds;
+        }
+        else return;
+        if (a.dotTick <= 0f) a.dotTick = AmmoInfo.DotTick;
+    }
+
+    // Damage over time every AmmoInfo.DotTick seconds (not every frame: each hit flashes the ant and can cut limbs).
+    void UpdateStatus(Ant a, float dt)
+    {
+        if (a.poisonStacks > 0 && Time.time >= a.poisonUntil) a.poisonStacks = 0;
+        if (a.fireStacks > 0 && Time.time >= a.fireUntil) a.fireStacks = 0;
+        if (a.poisonStacks == 0 && a.fireStacks == 0) { a.dotTick = 0f; return; }
+        a.dotTick -= dt;
+        if (a.dotTick > 0f) return;
+        a.dotTick = AmmoInfo.DotTick;
+        float dps = a.poisonStacks * AmmoInfo.PoisonDps + a.fireStacks * AmmoInfo.FireDps;
+        Damage(a, dps * AmmoInfo.DotTick, a.dotSource);
+    }
+
     // Use WorldActions.ApplyDamage(ant.id, ...) from gameplay code.
     public void Damage(Ant a, float amount, int sourceId)
     {
@@ -2505,6 +2546,9 @@ public partial class AntManager : MonoBehaviour
         a.eliteScale = 1f;
         a.lastDamaged = -100f;
         a.regenTick = 0f;
+        a.poisonStacks = a.fireStacks = 0;
+        a.poisonUntil = a.fireUntil = a.dotTick = 0f;
+        a.dotSource = 0;
         a.buff = 1f;
         a.shellHp = a.shellMax = 0f;
         a.fuseTimer = 0f;

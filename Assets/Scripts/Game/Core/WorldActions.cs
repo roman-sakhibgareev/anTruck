@@ -97,6 +97,31 @@ public static class WorldActions
         return true;
     }
 
+    // Buys a full ammo pack of 'type' for a pack slot of the truck (replacing what was in it).
+    public static bool TryBuyAmmoPack(int playerId, int slot, AmmoType type)
+    {
+        var game = GameManager.Instance;
+        var truck = game != null ? game.TruckOfPlayer(playerId) : null;
+        if (truck == null || truck.Ammo == null || truck.Health.IsDead || slot < 0 || slot >= AmmoInfo.Slots || type == AmmoType.Standard) return false;
+        // Same kind, already full: nothing to buy.
+        if (truck.Ammo.PackType(slot) == type && truck.Ammo.PackRounds(slot) >= AmmoInfo.PackRounds) return false;
+        if (!game.baseController.TrySpend(AmmoInfo.Price(type))) return false;
+        truck.Ammo.Install(slot, type);
+        game.Save();
+        return true;
+    }
+
+    // Takes the pack out of a slot (nothing is refunded).
+    public static bool TryRemoveAmmoPack(int playerId, int slot)
+    {
+        var game = GameManager.Instance;
+        var truck = game != null ? game.TruckOfPlayer(playerId) : null;
+        if (truck == null || truck.Ammo == null || truck.Health.IsDead || truck.Ammo.PackType(slot) == AmmoType.Standard) return false;
+        truck.Ammo.Remove(slot);
+        game.Save();
+        return true;
+    }
+
     // Puts the truck on an unlocked chassis (a truck model towed to the base). Free, in the garage.
     public static bool TrySelectChassis(int playerId, string chassisId)
     {

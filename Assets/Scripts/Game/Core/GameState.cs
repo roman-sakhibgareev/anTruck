@@ -31,6 +31,8 @@ public class TruckState
     public float lifetime;
     public float fuel = -1f;                // litres in the tank; negative = not set yet (full)
     public string modelId;                  // TruckSpecs id of the chassis (empty = the starting truck)
+    public int[] ammoPackType = new int[0]; // AmmoType per ammo pack slot (0 = empty), see TruckAmmo
+    public int[] ammoPackRounds = new int[0];// rounds left in each pack
 }
 
 // The shared player base.

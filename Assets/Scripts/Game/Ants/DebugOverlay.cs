@@ -71,6 +71,10 @@ public class DebugOverlay : MonoBehaviour
         AddToggle(() => options.antsAsCubes, v => options.antsAsCubes = v, "Муравьи кубами");
         AddToggle(() => options.towersHoldFire, v => options.towersHoldFire = v, "Башни не стреляют");
         AddToggle(() => options.infiniteFuel, v => options.infiniteFuel = v, "Бесконечное топливо");
+        AddToggle(() => options.infiniteAmmo, v => options.infiniteAmmo = v, "Бесконечные патроны");
+        AddButton(() => "Патроны: 4 пакета (по типу)", () => options.GiveAmmoPacks());
+        AddButton(() => "Патроны: 10%", () => options.SetAmmo(0.1f));
+        AddButton(() => "Патроны: пусто", () => options.SetAmmo(0f));
         AddToggle(() => NightMods.Enabled, v => NightMods.Enabled = v, "Ночное поведение муравьёв");
         AddButton(() => "Время: 22:00 (ночь)", () => options.SetHour(22f));
         AddButton(() => "Время: 09:00 (день)", () => options.SetHour(9f));
@@ -325,6 +329,18 @@ public class DebugOverlay : MonoBehaviour
             sb.Append($"\n<b>Крепление {m}:</b> {slot.weapon.displayName}, проставки: {spacers}, ось {(r != null ? r.pivotHeight : 0f):0.00} м\n");
             sb.Append($"  поворот {c.Yaw:0}°, наклон {c.Elevation:0.#}° (допустимо {min:0.#}…{c.weapon.maxElevation:0}°), цель: {(c.HasTarget ? "есть" : "нет")}\n");
             if (r != null) sb.Append($"  мёртвая зона: спереди {r.deadZoneFront:0.0} / сбоку {r.deadZoneSide:0.0} / сзади {r.deadZoneRear:0.0} м\n");
+            var ammo = game.LocalTruck.Ammo;
+            if (ammo != null)
+            {
+                var sel = ammo.Selected(m);
+                sb.Append($"  патроны: {AmmoInfo.Name(sel)} {(sel == AmmoType.Standard ? "∞" : ammo.Count(sel).ToString())}");
+                if (m == 0)
+                {
+                    sb.Append("   пакеты:");
+                    for (int s = 0; s < AmmoInfo.Slots; s++) sb.Append($" [{AmmoInfo.Tag(ammo.PackType(s))} {ammo.PackRounds(s)}]");
+                }
+                sb.Append('\n');
+            }
         }
     }
 

@@ -486,6 +486,7 @@ public class GameManager : MonoBehaviour
         truck.Experience.ResetProgress();
         truck.Cargo.Set(0);
         if (truck.Fuel != null) truck.Fuel.Fill();
+        if (truck.Ammo != null) truck.Ammo.Clear();
         if (!truck.Health.IsDead) truck.Health.Revive();
     }
 

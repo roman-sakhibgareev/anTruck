@@ -20,7 +20,7 @@ public class GarageView : MonoBehaviour
     public CameraFollow cameraFollow;
     public Action BaseRequested, CloseRequested;
 
-    enum Place { Mount, Platform, Wheels, Armor, Cargo, Fuel, Chassis }
+    enum Place { Mount, Platform, Wheels, Armor, Cargo, Fuel, Chassis, Ammo }
 
     class Option
     {
@@ -28,6 +28,8 @@ public class GarageView : MonoBehaviour
         public int set = -1;            // platform
         public TruckSpec chassis;
         public bool indent;             // twin under its single
+        public bool isAmmo;             // ammo pack for the selected pack slot (Standard = empty slot)
+        public AmmoType ammo;
     }
 
     struct Deal
@@ -76,6 +78,7 @@ public class GarageView : MonoBehaviour
 
     Place place = Place.Mount;
     int mount;
+    int ammoSlot;                      // selected ammo pack slot (Place.Ammo)
     Option previewing;
     TruckPart beforeWeapon;            // weapon on the selected mount before the preview
     int hotspotsForSet = -2;
@@ -125,13 +128,15 @@ public class GarageView : MonoBehaviour
     {
         previewing = null;
         if (Truck != null && Loadout.Previewing) Loadout.EndPreview();
+        if (Truck != null && Truck.Ammo != null) Truck.Ammo.ClearPreview();
     }
 
     void Select(Place p, int mountIndex = 0)
     {
         CancelPreview();
         place = p;
-        mount = mountIndex;
+        if (p == Place.Ammo) ammoSlot = Mathf.Clamp(mountIndex, 0, AmmoInfo.Slots - 1);
+        else mount = mountIndex;
         RebuildOptions();
         Refresh();
     }
@@ -162,6 +167,10 @@ public class GarageView : MonoBehaviour
             case Place.Chassis:
                 foreach (var spec in TruckSpecs.All) options.Add(new Option { chassis = spec });
                 break;
+            case Place.Ammo:
+                options.Add(new Option { isAmmo = true, ammo = AmmoType.Standard });
+                foreach (var t in AmmoInfo.Special) options.Add(new Option { isAmmo = true, ammo = t });
+                break;
         }
         for (int i = 0; i < rows.Count; i++)
         {
@@ -179,6 +188,7 @@ public class GarageView : MonoBehaviour
     {
         if (o.chassis != null) return o.chassis.name;
         if (o.set >= 0) return Truck.Weapons.mountSets[o.set].name;
+        if (o.isAmmo) return o.ammo == AmmoType.Standard ? "Пусто (снять пакет)" : $"{AmmoInfo.Name(o.ammo)} ×{AmmoInfo.PackRounds}";
         return (o.indent ? "   ↳ " : "") + o.part.displayName;
     }
 
@@ -187,11 +197,13 @@ public class GarageView : MonoBehaviour
     {
         if (o.chassis != null) return o.chassis.id == (Loadout.CommittedChassis ?? TruckSpecs.StartingTruck);
         if (o.set >= 0) return o.set == Loadout.CommittedMountSet;
+        if (o.isAmmo) return Truck.Ammo.PackType(ammoSlot) == o.ammo;
         if (o.part.slot == PartSlot.Weapon) return Loadout.CommittedWeapon(mount) == o.part;
         return Loadout.CommittedPart(o.part.slot) == o.part;
     }
 
-    bool SameOption(Option a, Option b) => a != null && b != null && a.part == b.part && a.set == b.set && a.chassis == b.chassis;
+    bool SameOption(Option a, Option b) => a != null && b != null && a.part == b.part && a.set == b.set && a.chassis == b.chassis
+                                           && a.isAmmo == b.isAmmo && a.ammo == b.ammo;
 
     // What buying / installing the option costs and does (run after the preview is undone).
     Deal DealFor(Option o)
@@ -203,6 +215,14 @@ public class GarageView : MonoBehaviour
             string id = o.chassis.id;
             if (!game.baseController.IsTruckUnlocked(id)) return new Deal { label = "Не найден — притащи его на базу", enabled = false };
             return new Deal { label = "Пересесть — бесплатно", enabled = true, run = () => WorldActions.TrySelectChassis(pid, id) };
+        }
+        if (o.isAmmo)
+        {
+            int slot = ammoSlot;
+            var type = o.ammo;
+            if (type == AmmoType.Standard) return new Deal { label = "Снять пакет", enabled = true, run = () => WorldActions.TryRemoveAmmoPack(pid, slot) };
+            int cost = AmmoInfo.Price(type);
+            return new Deal { label = $"Купить — {cost} био", enabled = Storage >= cost, run = () => WorldActions.TryBuyAmmoPack(pid, slot, type) };
         }
         if (o.set >= 0)
         {
@@ -228,6 +248,14 @@ public class GarageView : MonoBehaviour
         CancelPreview();
         if (IsCommitted(o))
         {
+            Refresh();
+            return;
+        }
+        if (o.isAmmo)
+        {
+            // Only the look changes; rounds are given when bought.
+            Truck.Ammo.PreviewSlot(ammoSlot, o.ammo);
+            previewing = o;
             Refresh();
             return;
         }
@@ -338,6 +366,7 @@ public class GarageView : MonoBehaviour
             AddHotspot(Place.Cargo);
             AddHotspot(Place.Fuel);
             AddHotspot(Place.Chassis);
+            for (int s = 0; s < AmmoInfo.Slots; s++) AddHotspot(Place.Ammo, s);
         }
 
         var cam = Camera.main;
@@ -345,7 +374,7 @@ public class GarageView : MonoBehaviour
         foreach (var h in hotspots)
         {
             Vector3 world = HotspotPoint(h);
-            bool selected = h.place == place && (h.place != Place.Mount || h.mount == mount);
+            bool selected = h.place == place && (h.place == Place.Mount ? h.mount == mount : h.place != Place.Ammo || h.mount == ammoSlot);
             float pulse = 1f + 0.12f * Mathf.Sin(Time.unscaledTime * 4f + h.mount);
             h.marker.transform.position = world;
             h.marker.transform.localScale = Vector3.one * (selected ? 0.42f : 0.3f) * pulse;
@@ -373,6 +402,9 @@ public class GarageView : MonoBehaviour
             case Place.Armor: return "Броня";
             case Place.Cargo: return "Кузов";
             case Place.Fuel: return "Бак";
+            case Place.Ammo:
+                var type = Truck.Ammo.DisplayType(h.mount);
+                return $"Пак {h.mount + 1}: {(type == AmmoType.Standard ? "пусто" : AmmoInfo.Tag(type))}";
             default: return "Шасси";
         }
     }
@@ -400,6 +432,7 @@ public class GarageView : MonoBehaviour
             case Place.Armor: return t.TransformPoint(new Vector3(spec.halfWidth + 0.4f, spec.cabRoof * 0.6f, (spec.cabRear + spec.windshield) * 0.5f));
             case Place.Cargo: return t.TransformPoint(new Vector3(spec.halfWidth + 0.4f, spec.platformHeight + 0.4f, spec.zRear + 0.8f));
             case Place.Fuel: return t.TransformPoint(new Vector3(-spec.halfWidth - 0.3f, 0.75f, (spec.cabRear + spec.rearAxleZ) * 0.5f));
+            case Place.Ammo: return t.TransformPoint(AmmoPackVisuals.SlotPosition(spec, h.mount) + Vector3.up * 0.3f);
             default: return t.TransformPoint(new Vector3(0f, spec.height * 0.55f, spec.zFront + 0.6f));
         }
     }
@@ -492,6 +525,7 @@ public class GarageView : MonoBehaviour
             case Place.Armor: return "<b>Броня</b>";
             case Place.Cargo: return "<b>Кузов</b>  <size=18>— сколько биомассы везти</size>";
             case Place.Fuel: return "<b>Топливный бак</b>  <size=18>— дальность поездки, заправка на базе</size>";
+            case Place.Ammo: return $"<b>Пакет боеприпасов {ammoSlot + 1}</b>  <size=18>— {AmmoInfo.PackRounds} патронов, пополняется на базе</size>";
             default: return "<b>Шасси</b>  <size=18>— грузовики, привезённые на базу</size>";
         }
     }
@@ -499,6 +533,12 @@ public class GarageView : MonoBehaviour
     string PriceTag(Option o, Deal deal)
     {
         if (o.chassis != null) return game.baseController.IsTruckUnlocked(o.chassis.id) ? "есть" : "<color=#909090>не найден</color>";
+        if (o.isAmmo)
+        {
+            int cost = AmmoInfo.Price(o.ammo);
+            if (cost <= 0) return "";
+            return (Storage >= cost ? "" : "<color=#ff8070>") + cost + " био" + (Storage >= cost ? "" : "</color>");
+        }
         if (o.set >= 0 && Loadout.OwnsMountSet(o.set)) return "куплена";
         int price = o.set >= 0 ? Truck.Weapons.mountSets[o.set].price : o.part.price;
         if (price <= 0) return "бесплатно";
@@ -509,6 +549,7 @@ public class GarageView : MonoBehaviour
     {
         if (o.chassis != null) return ChassisBonus(o.chassis);
         if (o.set >= 0) return $"креплений: {Truck.Weapons.mountSets[o.set].mounts.Length}";
+        if (o.isAmmo) return o.ammo == AmmoType.Standard ? "слот без патронов" : AmmoInfo.Description(o.ammo);
         var p = o.part;
         if (p.weapon != null)
         {
@@ -551,6 +592,7 @@ public class GarageView : MonoBehaviour
     {
         sb.Clear();
         var stats = Truck.Stats;
+        if (place == Place.Ammo) return AmmoDetails();
         if (place == Place.Mount)
         {
             var after = Loadout.GetWeapon(mount);
@@ -574,6 +616,22 @@ public class GarageView : MonoBehaviour
         if (place == Place.Platform || place == Place.Chassis)
             sb.Append($"<size=18>Креплений под оружие: {Truck.Weapons.MountCount}</size>\n");
         if (previewing == null) sb.Append("\n<size=17><color=#a0a0a0>Выбери вариант в списке — он встанет на грузовик для просмотра.</color></size>");
+        return sb.ToString();
+    }
+
+    // Ammo place: what every pack holds and the totals per kind. Previewed packs show as "просмотр".
+    string AmmoDetails()
+    {
+        var ammo = Truck.Ammo;
+        sb.Append("<b>Пакеты на грузовике</b>\n");
+        for (int s = 0; s < AmmoInfo.Slots; s++)
+        {
+            var type = ammo.PackType(s);
+            string line = type == AmmoType.Standard ? "пусто" : $"{AmmoInfo.Name(type)}  {ammo.PackRounds(s)}/{AmmoInfo.PackRounds}";
+            if (ammo.IsPreviewing(s) && ammo.DisplayType(s) != type) line += "  → <color=#ffd060>" + (ammo.DisplayType(s) == AmmoType.Standard ? "пусто" : AmmoInfo.Name(ammo.DisplayType(s))) + "</color>";
+            sb.Append(s == ammoSlot ? "<size=19><b>" : "<size=19>").Append(s + 1).Append(": ").Append(line).Append(s == ammoSlot ? "</b></size>\n" : "</size>\n");
+        }
+        sb.Append("<size=17><color=#a0a0a0>Обычные патроны бесконечны. Типы можно смешивать: 4 пакета — это 400 патронов одного типа, 200+200 или по 100 каждого. Пополнение — на базе, бесплатно. Тип для каждого орудия — клавиша Q.</color></size>");
         return sb.ToString();
     }
 
@@ -631,7 +689,7 @@ public class GarageView : MonoBehaviour
         {
             var pp = p;
             var b = UIFactory.Button("Place_" + p, left.transform, () => Select(pp, pp == Place.Mount ? mount : 0), out var label, 22);
-            label.text = p == Place.Platform ? "Платформа" : p == Place.Wheels ? "Колёса" : p == Place.Armor ? "Броня" : p == Place.Cargo ? "Кузов" : p == Place.Fuel ? "Топливный бак" : p == Place.Chassis ? "Шасси" : "Оружие";
+            label.text = p == Place.Platform ? "Платформа" : p == Place.Wheels ? "Колёса" : p == Place.Armor ? "Броня" : p == Place.Cargo ? "Кузов" : p == Place.Fuel ? "Топливный бак" : p == Place.Chassis ? "Шасси" : p == Place.Ammo ? "Боеприпасы" : "Оружие";
             UIFactory.Place((RectTransform)b.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, y - 50f), new Vector2(-10f, y));
             placeButtons.Add(b);
             placeLabels.Add(label);
