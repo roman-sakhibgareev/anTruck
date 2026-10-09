@@ -1,0 +1,137 @@
+using UnityEngine;
+
+// Bullet impact effects on terrain and anthill domes: a dust puff, flying dirt chips and
+// (for hard hits) a few sparks. Two shared particle systems, self-installing like Blood.
+public class ImpactFx : MonoBehaviour
+{
+    public static bool Enabled = true;
+
+    public enum Surface { Ground, Hill }
+
+    static ImpactFx instance;
+    ParticleSystem dust, chips, sparks;
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Install()
+    {
+        if (instance != null) return;
+        var go = new GameObject("ImpactFx");
+        DontDestroyOnLoad(go);
+        instance = go.AddComponent<ImpactFx>();
+    }
+
+    // 'direction' is the bullet's flight direction, 'strength' roughly 0..1 (shells use more).
+    public static void Hit(Vector3 point, Vector3 normal, Vector3 direction, Surface surface, float strength = 0.5f)
+    {
+        if (instance != null && Enabled) instance.Emit(point, normal, direction, surface, strength);
+    }
+
+    void Awake()
+    {
+        var shader = Shader.Find("Sprites/Default");
+        var soft = MakeSoftTexture();
+        dust = Build("ImpactDust", shader, soft, 0f, 120);
+        chips = Build("ImpactChips", shader, null, 1.8f, 160);
+        sparks = Build("ImpactSparks", shader, null, 1.2f, 100);
+    }
+
+    ParticleSystem Build(string name, Shader shader, Texture2D tex, float gravity, int max)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(transform, false);
+        var ps = go.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        var main = ps.main;
+        main.playOnAwake = false;
+        main.loop = false;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.maxParticles = max;
+        main.gravityModifier = gravity;
+        main.startLifetime = 1f;
+        var em = ps.emission; em.enabled = false;
+        var shape = ps.shape; shape.enabled = false;
+
+        var col = ps.colorOverLifetime;
+        col.enabled = true;
+        var grad = new Gradient();
+        grad.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) },
+                     new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0.7f, 0.5f), new GradientAlphaKey(0f, 1f) });
+        col.color = grad;
+
+        var r = go.GetComponent<ParticleSystemRenderer>();
+        r.renderMode = ParticleSystemRenderMode.Billboard;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.receiveShadows = false;
+        var mat = new Material(shader);
+        if (tex != null) mat.mainTexture = tex;
+        r.sharedMaterial = mat;
+        return ps;
+    }
+
+    void Emit(Vector3 point, Vector3 normal, Vector3 dir, Surface surface, float strength)
+    {
+        strength = Mathf.Clamp01(strength);
+        Color earth = surface == Surface.Hill ? new Color(0.36f, 0.24f, 0.14f) : new Color(0.62f, 0.52f, 0.36f);
+        Vector3 lift = point + normal * 0.05f;
+
+        // Dust puff: slow soft billboards drifting up.
+        int dustCount = 3 + Mathf.RoundToInt(strength * 5f);
+        for (int i = 0; i < dustCount; i++)
+        {
+            var p = new ParticleSystem.EmitParams();
+            p.position = lift + Random.insideUnitSphere * 0.1f;
+            p.velocity = normal * Random.Range(0.6f, 1.6f) + Random.insideUnitSphere * 0.6f;
+            p.startLifetime = Random.Range(0.5f, 0.9f);
+            p.startSize = Random.Range(0.35f, 0.6f) * (0.8f + strength);
+            p.startColor = Color.Lerp(earth, Color.white, 0.25f) * new Color(1f, 1f, 1f, 0.55f);
+            p.rotation = Random.Range(0f, 360f);
+            dust.Emit(p, 1);
+        }
+
+        // Dirt chips thrown back along the surface normal, biased against the bullet.
+        int chipCount = 4 + Mathf.RoundToInt(strength * 8f);
+        Vector3 back = Vector3.Reflect(dir, normal);
+        for (int i = 0; i < chipCount; i++)
+        {
+            var p = new ParticleSystem.EmitParams();
+            p.position = lift;
+            Vector3 v = (normal * 0.8f + back * 0.4f + Random.insideUnitSphere * 0.7f).normalized;
+            p.velocity = v * Random.Range(2.5f, 6f) * (0.7f + strength);
+            p.startLifetime = Random.Range(0.35f, 0.7f);
+            p.startSize = Random.Range(0.04f, 0.09f);
+            p.startColor = Color.Lerp(earth, Color.black, Random.Range(0f, 0.4f));
+            chips.Emit(p, 1);
+        }
+
+        // A few bright sparks.
+        int sparkCount = 2 + Mathf.RoundToInt(strength * 4f);
+        for (int i = 0; i < sparkCount; i++)
+        {
+            var p = new ParticleSystem.EmitParams();
+            p.position = lift;
+            Vector3 v = (normal + back * 0.6f + Random.insideUnitSphere * 0.5f).normalized;
+            p.velocity = v * Random.Range(4f, 9f);
+            p.startLifetime = Random.Range(0.12f, 0.25f);
+            p.startSize = Random.Range(0.03f, 0.05f);
+            p.startColor = new Color(1f, 0.85f, 0.45f, 1f);
+            sparks.Emit(p, 1);
+        }
+    }
+
+    static Texture2D MakeSoftTexture()
+    {
+        const int n = 32;
+        var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+        var px = new Color[n * n];
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float d = Vector2.Distance(new Vector2(x, y), new Vector2(n * 0.5f - 0.5f, n * 0.5f - 0.5f)) / (n * 0.5f);
+                float a = Mathf.Clamp01(1f - d);
+                px[y * n + x] = new Color(1f, 1f, 1f, a * a);
+            }
+        t.SetPixels(px);
+        t.Apply();
+        return t;
+    }
+}

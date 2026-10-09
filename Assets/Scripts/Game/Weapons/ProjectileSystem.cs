@@ -115,9 +115,22 @@ public class ProjectileSystem : MonoBehaviour
             float ground = ants.GroundHeight(to);
             bool hitGround = hitAnt == null && hitHill == null && to.y < ground;
 
-            if (hitAnt != null || hitHill != null || hitGround || expired)
+            // Solid scenery (houses, trunks) stops a shot that reaches it before anything else.
+            RaycastHit sceneryHit = default;
+            bool hitScenery = false;
+            if (stepLength > 1e-4f && Physics.Linecast(from, to, out sceneryHit, 1 << MapLayers.Scenery, QueryTriggerInteraction.Ignore))
             {
-                Vector3 impact = hitAnt != null ? ClosestOnSegment(from, to, hitAnt.AimPoint)
+                float sceneryDist = sceneryHit.distance;
+                float otherDist = hitAnt != null ? Vector3.Distance(from, ClosestOnSegment(from, to, hitAnt.AimPoint))
+                    : hitHill != null ? hillT * stepLength : hitGround ? stepLength : float.MaxValue;
+                hitScenery = sceneryDist < otherDist;
+                if (hitScenery) { hitAnt = null; hitHill = null; hitGround = false; }
+            }
+
+            if (hitAnt != null || hitHill != null || hitGround || hitScenery || expired)
+            {
+                Vector3 impact = hitScenery ? sceneryHit.point
+                    : hitAnt != null ? ClosestOnSegment(from, to, hitAnt.AimPoint)
                     : hitHill != null ? Vector3.Lerp(from, to, hillT)
                     : hitGround ? new Vector3(to.x, ground, to.z) : to;
                 float distance = p.traveled + Vector3.Distance(from, impact);
@@ -126,6 +139,10 @@ public class ProjectileSystem : MonoBehaviour
                 if (p.weapon.splashRadius > 0f)
                 {
                     Explode(p, impact, damage);
+                    if (hitScenery)
+                        ImpactFx.Hit(impact, sceneryHit.normal, p.velocity.normalized, ImpactFx.Surface.Hill, 1f);
+                    else if (hitGround || hitHill != null)
+                        ImpactFx.Hit(impact, Vector3.up, p.velocity.normalized, hitHill != null ? ImpactFx.Surface.Hill : ImpactFx.Surface.Ground, 1f);
                 }
                 else if (hitAnt != null)
                 {
@@ -137,6 +154,19 @@ public class ProjectileSystem : MonoBehaviour
                 {
                     WorldActions.ApplyDamage(hitHill.id, damage, p.ownerId);
                     Sfx.Play(Sfx.Id.Hit, impact, 0.7f, 0.7f);
+                    Vector3 dir = p.velocity.normalized;
+                    ImpactFx.Hit(impact, (-dir + Vector3.up).normalized, dir, ImpactFx.Surface.Hill, Mathf.Clamp01(damage / 40f));
+                }
+                else if (hitScenery)
+                {
+                    Vector3 dir = p.velocity.normalized;
+                    ImpactFx.Hit(impact, sceneryHit.normal, dir, ImpactFx.Surface.Hill, Mathf.Clamp01(damage / 40f));
+                    Sfx.Play(Sfx.Id.Hit, impact, 0.6f, 0.9f);
+                }
+                else if (hitGround)
+                {
+                    Vector3 dir = p.velocity.normalized;
+                    ImpactFx.Hit(impact, Vector3.up, dir, ImpactFx.Surface.Ground, Mathf.Clamp01(damage / 40f));
                 }
                 Release(i);
                 continue;
