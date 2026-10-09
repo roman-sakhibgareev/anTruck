@@ -336,6 +336,7 @@ public class EliteMarkers
         m.shellFill.sizeDelta = new Vector2(BarWidth, 4f);
         m.name = UIFactory.Text("Name", m.root, 21, TextAnchor.LowerCenter);
         m.name.color = new Color(1f, 0.92f, 0.6f);
+        m.name.font = SovietUI.HeadFont;
         return m;
     }
 

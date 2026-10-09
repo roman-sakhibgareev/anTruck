@@ -46,7 +46,7 @@ public class MenuUI : MonoBehaviour
     // Left-aligned button in the menu column, y measured from the screen centre.
     Button Menu(string name, Transform parent, string text, Action onClick, float y, float height = 84f, int size = 34)
     {
-        var b = UIFactory.Button(name, parent, onClick, out var label, size);
+        var b = SovietUI.Button(name, parent, onClick, out var label, size, false);
         label.text = text;
         UIFactory.PlaceCentered((RectTransform)b.transform, new Vector2(0f, 0.5f), new Vector2(PanelX, y), new Vector2(ButtonW, height));
         return b;
@@ -62,15 +62,16 @@ public class MenuUI : MonoBehaviour
         frame.raycastTarget = false;
         mainMenu = frame.gameObject;
 
-        var strip = UIFactory.Image("Strip", frame.transform, new Color(0.03f, 0.03f, 0.05f, 0.62f));
-        UIFactory.Place(strip.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), Vector2.zero, new Vector2(680f, 0f));
-        var edge = UIFactory.Image("Edge", frame.transform, new Color(0.85f, 0.25f, 0.2f, 0.9f));
-        UIFactory.Place(edge.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(680f, 0f), new Vector2(684f, 0f));
+        // Tall metal plate down the left edge: title banner, buttons, ants. The 3D backdrop shows to its right.
+        var strip = SovietUI.SidePanel("Strip", frame.transform);
+        UIFactory.Place(strip.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(-30f, -30f), new Vector2(680f, 30f));
 
-        var title = UIFactory.Text("Title", frame.transform, 84, TextAnchor.MiddleLeft);
-        title.text = "<b>ГРУЗОВИК\nПРОТИВ\nМУРАВЬЁВ</b>";
-        title.lineSpacing = 0.9f;
-        UIFactory.PlaceCentered(title.rectTransform, new Vector2(0f, 0.5f), new Vector2(PanelX + 20f, 310f), new Vector2(580f, 300f));
+        var banner = SovietUI.RedPlate("TitlePlate", frame.transform);
+        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0f, 0.5f), new Vector2(PanelX, 310f), new Vector2(580f, 330f));
+        var title = SovietUI.Label("Title", banner.transform, 84, TextAnchor.MiddleCenter);
+        title.text = "ГРУЗОВИК\nПРОТИВ\nМУРАВЬЁВ";
+        title.lineSpacing = 0.85f;
+        UIFactory.Place(title.rectTransform, Vector2.zero, Vector2.one, new Vector2(10f, 10f), new Vector2(-10f, -10f));
 
         continueButton = Menu("Continue", frame.transform, "", () => game.ContinueLatest(), 60f, 104f);
         continueLabel = continueButton.GetComponentInChildren<Text>();
@@ -79,8 +80,14 @@ public class MenuUI : MonoBehaviour
         Menu("Settings", frame.transform, "Настройки", () => ShowSettings(true), -250f);
         Menu("Quit", frame.transform, "Выйти из игры", () => game.QuitGame(), -350f);
 
-        saveNote = UIFactory.Text("Note", frame.transform, 20, TextAnchor.MiddleLeft);
+        saveNote = SovietUI.Label("Note", frame.transform, 20, TextAnchor.MiddleLeft, false);
         UIFactory.PlaceCentered(saveNote.rectTransform, new Vector2(0f, 0.5f), new Vector2(PanelX, -440f), new Vector2(ButtonW, 70f));
+
+        // Ants walk over the plate and its buttons (a layer above them, same rect as the plate).
+        var antArea = new GameObject("AntArea", typeof(RectTransform)).GetComponent<RectTransform>();
+        antArea.SetParent(frame.transform, false);
+        UIFactory.Place(antArea, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0f), new Vector2(660f, 0f));
+        SovietUI.Ants(antArea, 9);
     }
 
     // ---------- Confirm dialog ----------

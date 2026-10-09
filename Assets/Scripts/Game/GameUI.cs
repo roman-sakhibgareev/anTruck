@@ -120,7 +120,7 @@ public class GameUI : MonoBehaviour
         UpdateEliteMarkers();
 
         toastTimer -= Time.unscaledDeltaTime;
-        toastText.color = new Color(1f, 1f, 1f, Mathf.Clamp01(toastTimer));
+        toastText.color = new Color(SovietUI.Cream.r, SovietUI.Cream.g, SovietUI.Cream.b, Mathf.Clamp01(toastTimer));
 
         if (health.Current < lastHealth) flashAlpha = 0.35f;
         lastHealth = health.Current;
@@ -249,7 +249,7 @@ public class GameUI : MonoBehaviour
 
     void AddHillBar()
     {
-        var fill = UIFactory.Bar("HillBar", hud.transform, new Color(0.85f, 0.5f, 0.2f), out var label, out _);
+        var fill = SovietUI.Bar("HillBar", hud.transform, new Color(0.85f, 0.5f, 0.2f), out var label, out _);
         var bar = (RectTransform)fill.parent.parent;
         bar.anchorMin = bar.anchorMax = new Vector2(0.5f, 0.5f);
         bar.sizeDelta = new Vector2(240f, 22f);
@@ -261,7 +261,7 @@ public class GameUI : MonoBehaviour
 
     void AddQueenBar()
     {
-        var fill = UIFactory.Bar("QueenBar", hud.transform, new Color(0.8f, 0.3f, 0.95f), out var label, out _);
+        var fill = SovietUI.Bar("QueenBar", hud.transform, new Color(0.8f, 0.3f, 0.95f), out var label, out _);
         var bar = (RectTransform)fill.parent.parent;
         bar.anchorMin = bar.anchorMax = new Vector2(0.5f, 0.5f);
         bar.sizeDelta = new Vector2(240f, 24f);
@@ -345,40 +345,49 @@ public class GameUI : MonoBehaviour
         UIFactory.Stretch(damageFlash.rectTransform);
         damageFlash.raycastTarget = false;
 
-        xpFill = UIFactory.Bar("XpBar", h, new Color(0.3f, 0.65f, 1f), out xpText, out _);
+        xpFill = SovietUI.Bar("XpBar", h, new Color(0.3f, 0.65f, 1f), out xpText, out _);
         UIFactory.Place(xpFill.parent.parent as RectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(20f, -48f), new Vector2(-20f, -14f));
 
-        hpFill = UIFactory.Bar("HpBar", h, new Color(0.85f, 0.2f, 0.2f), out hpText, out _);
+        hpFill = SovietUI.Bar("HpBar", h, new Color(0.85f, 0.2f, 0.2f), out hpText, out _);
         UIFactory.Place(hpFill.parent.parent as RectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -96f), new Vector2(440f, -60f));
 
-        cargoFill = UIFactory.Bar("CargoBar", h, CargoColor, out cargoText, out cargoFillImage);
+        cargoFill = SovietUI.Bar("CargoBar", h, CargoColor, out cargoText, out cargoFillImage);
         UIFactory.Place(cargoFill.parent.parent as RectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -134f), new Vector2(440f, -104f));
 
-        storageText = UIFactory.Text("Storage", h, 22, TextAnchor.UpperLeft);
+        storageText = SovietUI.Label("Storage", h, 24, TextAnchor.UpperLeft);
         UIFactory.Place(storageText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(22f, -172f), new Vector2(440f, -140f));
 
-        timeText = UIFactory.Text("Timer", h, 44, TextAnchor.UpperCenter);
-        UIFactory.Place(timeText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-150f, -120f), new Vector2(150f, -58f));
+        var timerPlate = SovietUI.RedPlate("TimerPlate", h);
+        timerPlate.raycastTarget = false;
+        UIFactory.PlaceCentered(timerPlate.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -92f), new Vector2(190f, 66f));
+        timeText = SovietUI.Label("Timer", timerPlate.transform, 46, TextAnchor.MiddleCenter);
+        UIFactory.Stretch(timeText.rectTransform);
 
-        infoText = UIFactory.Text("Info", h, 22, TextAnchor.UpperRight);
-        UIFactory.Place(infoText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-440f, -300f), new Vector2(-20f, -60f));
+        var infoPlate = SovietUI.Slab("InfoPlate", h);
+        infoPlate.raycastTarget = false;
+        UIFactory.Place(infoPlate.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-450f, -350f), new Vector2(-20f, -60f));
+        var infoBack = UIFactory.Image("Back", infoPlate.transform, new Color(0.03f, 0.04f, 0.02f, 0.62f));
+        infoBack.raycastTarget = false;
+        UIFactory.Place(infoBack.rectTransform, Vector2.zero, Vector2.one, new Vector2(10f, 10f), new Vector2(-10f, -10f));
+        infoText = SovietUI.Label("Info", infoPlate.transform, 21, TextAnchor.UpperLeft, false, null, false);
+        UIFactory.Place(infoText.rectTransform, Vector2.zero, Vector2.one, new Vector2(20f, 14f), new Vector2(-14f, -14f));
 
-        hintText = UIFactory.Text("Hint", h, 30, TextAnchor.MiddleCenter);
+        hintText = SovietUI.Label("Hint", h, 32, TextAnchor.MiddleCenter);
         UIFactory.Place(hintText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-400f, 150f), new Vector2(400f, 200f));
 
-        toastText = UIFactory.Text("Toast", h, 32, TextAnchor.MiddleCenter);
+        toastText = SovietUI.Label("Toast", h, 34, TextAnchor.MiddleCenter);
         UIFactory.Place(toastText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-400f, 210f), new Vector2(400f, 260f));
 
         crosshair = UIFactory.Text("Crosshair", h, 40, TextAnchor.MiddleCenter);
         crosshair.text = "+";
         UIFactory.Place(crosshair.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-30f, -30f), new Vector2(30f, 30f));
 
-        aimModeText = UIFactory.Text("AimMode", h, 24, TextAnchor.MiddleCenter);
+        aimModeText = SovietUI.Label("AimMode", h, 26, TextAnchor.MiddleCenter);
         UIFactory.Place(aimModeText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-300f, 100f), new Vector2(300f, 140f));
 
-        var help = UIFactory.Text("Help", h, 20, TextAnchor.LowerLeft);
+        var help = SovietUI.Label("Help", h, 15, TextAnchor.LowerLeft, false);
         help.text = "WASD — езда    Space — ручник    F — на колёса    T — ручной огонь    Мышь — камера (Alt — курсор)    Колесо — зум    M — карта    Esc — пауза    F1 — отладка    F2 — скорость    F3 — настройка езды";
-        UIFactory.Place(help.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(20f, 16f), new Vector2(-20f, 60f));
+        UIFactory.Place(help.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(20f, 6f), new Vector2(-20f, 40f));
 
         gauges = new DriveGauges(h);
         BuildLevelUpPanel(h);
@@ -417,9 +426,9 @@ public class GameUI : MonoBehaviour
 
     void BuildBaseHud(Transform root)
     {
-        hqFill = UIFactory.Bar("HqBar", root, new Color(0.35f, 0.6f, 0.95f), out hqText, out _);
+        hqFill = SovietUI.Bar("HqBar", root, new Color(0.35f, 0.6f, 0.95f), out hqText, out _);
         UIFactory.Place(hqFill.parent.parent as RectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-220f, -158f), new Vector2(220f, -128f));
-        alertText = UIFactory.Text("BaseAlert", root, 34, TextAnchor.MiddleCenter);
+        alertText = SovietUI.Label("BaseAlert", root, 38, TextAnchor.MiddleCenter);
         UIFactory.Place(alertText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-500f, -215f), new Vector2(500f, -165f));
     }
 

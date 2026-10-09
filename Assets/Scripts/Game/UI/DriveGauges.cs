@@ -2,14 +2,19 @@ using UnityEngine;
 using UnityEngine.UI;
 
 // Round tachometer (with the gear in the middle) and speedometer in the lower left corner of the
-// HUD. Dial faces are drawn into textures at startup and redrawn when the scale changes (top speed,
-// redline); only the needles move. Built from code like the rest of the HUD.
+// HUD, styled as truck dashboard instruments on a metal plate (see SovietUI). Dial faces are drawn
+// into textures at startup and redrawn when the scale changes (top speed, redline); only the
+// needles move. Built from code like the rest of the HUD.
 public class DriveGauges
 {
     const float StartAngle = -135f;
     const float SweepAngle = 270f;
     const int TextureSize = 256;
     const float DialSize = 230f;
+
+    static readonly Color NeedleColor = new Color(0.86f, 0.36f, 0.06f);
+    static readonly Color NeedleRedline = new Color(0.72f, 0.04f, 0.04f);
+    static readonly Color ShiftColor = new Color(0.80f, 0.42f, 0.04f);
 
     class Dial
     {
@@ -36,31 +41,37 @@ public class DriveGauges
         root.transform.SetParent(parent, false);
         UIFactory.Stretch((RectTransform)root.transform);
 
-        BuildDial(tach, "Tachometer", new Vector2(20f + DialSize * 0.5f, 70f + DialSize * 0.5f));
-        BuildDial(speedo, "Speedometer", new Vector2(20f + DialSize * 1.5f + 10f, 70f + DialSize * 0.5f));
+        // Dashboard plate behind both dials.
+        var plate = SovietUI.DashPlate("Plate", root.transform);
+        plate.color = new Color(1f, 1f, 1f, 0.96f);
+        plate.raycastTarget = false;
+        UIFactory.PlaceCentered(plate.rectTransform, Vector2.zero, new Vector2(256f, 186f), new Vector2(504f, 268f));
 
-        gearText = UIFactory.Text("Gear", tach.root, 64, TextAnchor.MiddleCenter);
-        gearText.fontStyle = FontStyle.Bold;
+        BuildDial(tach, "Tachometer", new Vector2(20f + DialSize * 0.5f, 70f + DialSize * 0.5f), 1);
+        BuildDial(speedo, "Speedometer", new Vector2(20f + DialSize * 1.5f + 10f, 70f + DialSize * 0.5f), 2);
+
+        gearText = SovietUI.Label("Gear", tach.root, 64, TextAnchor.MiddleCenter, true, SovietUI.Ink, false);
         UIFactory.PlaceCentered(gearText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -4f), new Vector2(120f, 80f));
-        rpmText = UIFactory.Text("Rpm", tach.root, 17, TextAnchor.MiddleCenter);
+        rpmText = SovietUI.Label("Rpm", tach.root, 17, TextAnchor.MiddleCenter, false, SovietUI.Ink, false);
+        rpmText.fontStyle = FontStyle.Bold;
         UIFactory.PlaceCentered(rpmText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -62f), new Vector2(150f, 24f));
 
-        speedText = UIFactory.Text("Kmh", speedo.root, 52, TextAnchor.MiddleCenter);
-        speedText.fontStyle = FontStyle.Bold;
+        speedText = SovietUI.Label("Kmh", speedo.root, 52, TextAnchor.MiddleCenter, true, SovietUI.Ink, false);
         UIFactory.PlaceCentered(speedText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -4f), new Vector2(150f, 70f));
-        var unit = UIFactory.Text("Unit", speedo.root, 17, TextAnchor.MiddleCenter);
+        var unit = SovietUI.Label("Unit", speedo.root, 17, TextAnchor.MiddleCenter, false, SovietUI.Ink, false);
+        unit.fontStyle = FontStyle.Bold;
         unit.text = "км/ч";
         UIFactory.PlaceCentered(unit.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -50f), new Vector2(100f, 24f));
-        surfaceText = UIFactory.Text("Surface", speedo.root, 17, TextAnchor.MiddleCenter);
+        surfaceText = SovietUI.Label("Surface", speedo.root, 17, TextAnchor.MiddleCenter, false, SovietUI.Ink, false);
+        surfaceText.fontStyle = FontStyle.Bold;
         UIFactory.PlaceCentered(surfaceText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -74f), new Vector2(150f, 24f));
-        statusText = UIFactory.Text("Status", speedo.root, 20, TextAnchor.MiddleCenter);
-        statusText.fontStyle = FontStyle.Bold;
+        statusText = SovietUI.Label("Status", speedo.root, 22, TextAnchor.MiddleCenter, true, SovietUI.Ink, false);
         UIFactory.PlaceCentered(statusText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 38f), new Vector2(150f, 26f));
     }
 
     public void SetActive(bool on) => root.SetActive(on);
 
-    void BuildDial(Dial d, string name, Vector2 center)
+    void BuildDial(Dial d, string name, Vector2 center, int seed)
     {
         var go = new GameObject(name, typeof(RectTransform));
         go.transform.SetParent(root.transform, false);
@@ -71,7 +82,7 @@ public class DriveGauges
         UIFactory.Stretch(d.face.rectTransform);
         d.face.raycastTarget = false;
 
-        var needleGo = UIFactory.Image("Needle", d.root, new Color(1f, 0.45f, 0.1f));
+        var needleGo = UIFactory.Image("Needle", d.root, NeedleColor);
         needleGo.raycastTarget = false;
         d.needleImage = needleGo;
         d.needle = needleGo.rectTransform;
@@ -79,55 +90,14 @@ public class DriveGauges
         d.needle.pivot = new Vector2(0.5f, 0f);
         d.needle.sizeDelta = new Vector2(5f, DialSize * 0.40f);
         d.needle.anchoredPosition = Vector2.zero;
-        var hub = UIFactory.Image("Hub", d.root, new Color(0.12f, 0.12f, 0.14f));
+        var hub = UIFactory.Image("Hub", d.root, Color.white);
+        hub.sprite = SovietTextures.Hub();
         hub.raycastTarget = false;
-        UIFactory.PlaceCentered(hub.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(16f, 16f));
+        UIFactory.PlaceCentered(hub.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(24f, 24f));
         needleGo.transform.SetAsLastSibling();
-    }
 
-    // Draws the dial face: dark disc, rim, tick marks, red zone from 'redFrom' to 'max'.
-    static Texture2D DrawFace(float max, float redFrom, float major, float minor, Texture2D reuse)
-    {
-        var tex = reuse != null ? reuse : new Texture2D(TextureSize, TextureSize, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
-        var pixels = new Color[TextureSize * TextureSize];
-        float c = (TextureSize - 1) * 0.5f;
-        var disc = new Color(0.04f, 0.045f, 0.055f, 0.72f);
-        var rim = new Color(0.55f, 0.57f, 0.6f, 0.95f);
-        var tick = new Color(0.92f, 0.92f, 0.9f, 1f);
-        var red = new Color(0.95f, 0.18f, 0.12f, 1f);
-        for (int y = 0; y < TextureSize; y++)
-        for (int x = 0; x < TextureSize; x++)
-        {
-            float dx = x - c, dy = y - c;
-            float r = Mathf.Sqrt(dx * dx + dy * dy) / c;
-            var col = new Color(0f, 0f, 0f, 0f);
-            if (r <= 1f)
-            {
-                col = disc;
-                if (r > 0.955f) col = rim;
-                float ang = Mathf.Atan2(dx, dy) * Mathf.Rad2Deg;   // 0 = up, clockwise positive
-                float t = (ang - StartAngle) / SweepAngle;
-                if (t >= -0.002f && t <= 1.002f)
-                {
-                    float value = t * max;
-                    if (r > 0.86f && r < 0.93f) col = value >= redFrom ? red : new Color(0.3f, 0.32f, 0.35f, 1f);
-                    float degPerUnit = SweepAngle / max;
-                    if (IsTick(value, major, degPerUnit, 1.1f) && r > 0.70f && r <= 0.93f) col = value >= redFrom ? red : tick;
-                    else if (minor > 0f && IsTick(value, minor, degPerUnit, 0.7f) && r > 0.8f && r <= 0.93f) col = tick;
-                }
-            }
-            pixels[y * TextureSize + x] = col;
-        }
-        tex.SetPixels(pixels);
-        tex.Apply();
-        return tex;
-    }
-
-    // Within 'halfDeg' degrees of a multiple of 'step'.
-    static bool IsTick(float value, float step, float degPerUnit, float halfDeg)
-    {
-        float nearest = Mathf.Round(value / step) * step;
-        return Mathf.Abs(value - nearest) * degPerUnit < halfDeg;
+        // A smear of ant mess on the glass.
+        SovietUI.Smear(d.root, seed * 101, 1, 34f, 44f);
     }
 
     void Rebuild(Dial d, ref Texture2D tex, float max, float redFrom, float major, float minor, System.Func<float, string> label)
@@ -138,7 +108,7 @@ public class DriveGauges
         d.redFrom = redFrom;
         d.major = major;
         d.minor = minor;
-        tex = DrawFace(max, redFrom, major, minor, tex);
+        tex = SovietTextures.DialFace(TextureSize, max, redFrom, major, minor, StartAngle, SweepAngle, tex);
         d.face.sprite = Sprite.Create(tex, new Rect(0, 0, TextureSize, TextureSize), new Vector2(0.5f, 0.5f), 100f);
 
         foreach (var old in d.labels) if (old != null) Object.Destroy(old.gameObject);
@@ -148,9 +118,9 @@ public class DriveGauges
         {
             float value = i * major;
             float ang = (StartAngle + value / max * SweepAngle) * Mathf.Deg2Rad;
-            var text = UIFactory.Text("Label", d.root, 17, TextAnchor.MiddleCenter);
+            var text = SovietUI.Label("Label", d.root, 20, TextAnchor.MiddleCenter, true, value >= redFrom ? SovietUI.StampRed : SovietUI.Ink, false);
             text.text = label(value);
-            Vector2 pos = new Vector2(Mathf.Sin(ang), Mathf.Cos(ang)) * DialSize * 0.5f * 0.58f;
+            Vector2 pos = new Vector2(Mathf.Sin(ang), Mathf.Cos(ang)) * DialSize * 0.5f * 0.56f;
             UIFactory.PlaceCentered(text.rectTransform, new Vector2(0.5f, 0.5f), pos, new Vector2(40f, 24f));
             d.labels[i] = text;
         }
@@ -188,10 +158,10 @@ public class DriveGauges
         float rpm = car.Rpm;
         SetNeedle(tach, rpm);
         SetNeedle(speedo, car.SpeedKmh);
-        tach.needleImage.color = car.RevLimiter || rpm > redline - 300f ? new Color(1f, 0.15f, 0.1f) : new Color(1f, 0.6f, 0.15f);
+        tach.needleImage.color = car.RevLimiter || rpm > redline - 300f ? NeedleRedline : NeedleColor;
 
         gearText.text = car.GearLabel;
-        gearText.color = car.Shifting ? new Color(1f, 0.8f, 0.2f) : car.Gear < 0 ? new Color(1f, 0.55f, 0.45f) : Color.white;
+        gearText.color = car.Shifting ? ShiftColor : car.Gear < 0 ? SovietUI.StampRed : SovietUI.Ink;
         rpmText.text = $"{rpm:0} об/мин";
         speedText.text = car.SpeedKmh.ToString("0");
 
@@ -200,9 +170,9 @@ public class DriveGauges
         surfaceText.text = SurfaceName(surface);
         float slide = Mathf.Max(Mathf.Abs(car.SlipSide(2)), Mathf.Abs(car.SlipSide(3)), Mathf.Abs(car.SlipSide(0)));
         float spin = Mathf.Max(Mathf.Abs(car.SlipForward(2)), Mathf.Abs(car.SlipForward(3)));
-        if (car.Handbrake) statusText.text = "<color=#ff6050>РУЧНИК</color>";
-        else if (slide > 0.45f && car.SpeedKmh > 8f) statusText.text = "<color=#ffb030>ЗАНОС</color>";
-        else if (spin > 0.6f && car.Throttle > 0.3f) statusText.text = "<color=#ffb030>БУКСУЕТ</color>";
+        if (car.Handbrake) statusText.text = "<color=#a01810>РУЧНИК</color>";
+        else if (slide > 0.45f && car.SpeedKmh > 8f) statusText.text = "<color=#b05a00>ЗАНОС</color>";
+        else if (spin > 0.6f && car.Throttle > 0.3f) statusText.text = "<color=#b05a00>БУКСУЕТ</color>";
         else statusText.text = "";
     }
 }

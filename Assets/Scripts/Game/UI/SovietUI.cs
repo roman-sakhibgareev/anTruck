@@ -33,6 +33,7 @@ public static class SovietUI
     // ---------- sprites ----------
 
     public static Sprite PanelSprite => SovietTextures.Metal("panel", 160, 160, 11, new Color(0.20f, 0.23f, 0.15f), new Color(0.31f, 0.34f, 0.22f), 26, true, 1f, 0);
+    public static Sprite SidePanelSprite => SovietTextures.Metal("sidepanel", 384, 512, 19, new Color(0.20f, 0.23f, 0.15f), new Color(0.31f, 0.34f, 0.22f), 30, true, 0.6f, 0);
     public static Sprite RedPlateSprite => SovietTextures.Metal("redplate", 160, 72, 23, new Color(0.45f, 0.08f, 0.06f), new Color(0.62f, 0.13f, 0.09f), 18, true, 0.2f, 0);
     public static Sprite SlabSprite => SovietTextures.Metal("slab", 120, 72, 37, new Color(0.16f, 0.17f, 0.15f), new Color(0.26f, 0.27f, 0.23f), 16, true, 0.8f, 0);
 
@@ -58,6 +59,8 @@ public static class SovietUI
     }
 
     public static Image Panel(string name, Transform parent) => Sliced(name, parent, PanelSprite, Color.white);
+    public static Image SidePanel(string name, Transform parent) => Sliced(name, parent, SidePanelSprite, Color.white);
+    public static Image DashPlate(string name, Transform parent) => Sliced(name, parent, SovietTextures.Metal("dashplate", 504, 268, 29, new Color(0.19f, 0.22f, 0.15f), new Color(0.29f, 0.32f, 0.21f), 22, true, 0.5f, 0), Color.white);
     public static Image RedPlate(string name, Transform parent) => Sliced(name, parent, RedPlateSprite, Color.white);
     public static Image Slab(string name, Transform parent) => Sliced(name, parent, SlabSprite, Color.white);
 
@@ -78,7 +81,7 @@ public static class SovietUI
 
     // Plate button: pressed look, a few droppings near its edges (decided by the name) and
     // sometimes a chewed corner. Place it with UIFactory.Place / PlaceCentered afterwards.
-    public static UnityEngine.UI.Button Button(string name, Transform parent, Action onClick, out Text label, int fontSize = 30)
+    public static UnityEngine.UI.Button Button(string name, Transform parent, Action onClick, out Text label, int fontSize = 30, bool fit = true)
     {
         int hash = StableHash(name);
         var image = Sliced(name, parent, PlateSprite(hash), Color.white);
@@ -97,11 +100,14 @@ public static class SovietUI
         });
 
         label = Label("Label", image.transform, fontSize, TextAnchor.MiddleCenter);
-        label.resizeTextForBestFit = true;
-        label.resizeTextMinSize = Mathf.Max(12, fontSize / 2);
-        label.resizeTextMaxSize = fontSize;
+        if (fit)
+        {
+            label.resizeTextForBestFit = true;
+            label.resizeTextMinSize = Mathf.Max(12, fontSize / 2);
+            label.resizeTextMaxSize = fontSize;
+        }
         UIFactory.Place(label.rectTransform, Vector2.zero, Vector2.one, new Vector2(12f, 6f), new Vector2(-12f, -6f));
-        AddDroppings(image.transform, hash, fontSize);
+        Smear(image.transform, hash, new System.Random(hash).Next(0, 4));
 
         var feel = image.gameObject.AddComponent<SovietButton>();
         feel.label = label.rectTransform;
@@ -109,10 +115,9 @@ public static class SovietUI
     }
 
     // Droppings are anchored by fraction, so they sit on the edges at any button size.
-    static void AddDroppings(Transform button, int hash, int fontSize)
+    public static void Smear(Transform button, int hash, int count, float minSize = 32f, float maxSize = 46f)
     {
-        var rng = new System.Random(hash);
-        int count = rng.Next(0, 4);                   // 0..3, a quarter of the buttons stay clean
+        var rng = new System.Random(hash + 1);
         for (int i = 0; i < count; i++)
         {
             var d = UIFactory.Image("Dropping", button, Color.white);
@@ -121,7 +126,7 @@ public static class SovietUI
             bool left = rng.Next(2) == 0;
             float u = left ? 0.02f + (float)rng.NextDouble() * 0.1f : 0.88f + (float)rng.NextDouble() * 0.1f;
             float v = 0.1f + (float)rng.NextDouble() * 0.8f;
-            float size = 32f + (float)rng.NextDouble() * 14f;
+            float size = minSize + (float)rng.NextDouble() * (maxSize - minSize);
             var rt = d.rectTransform;
             rt.anchorMin = rt.anchorMax = new Vector2(u, v);
             rt.sizeDelta = new Vector2(size, size);
@@ -168,6 +173,25 @@ public static class SovietUI
         feel.hoverScale = 1.05f;
         feel.pressDepth = 3f;
         return button;
+    }
+
+    public static Sprite BarFrameSprite => SovietTextures.Metal("barframe", 64, 32, 61, new Color(0.14f, 0.15f, 0.12f), new Color(0.24f, 0.25f, 0.2f), 6, false, 0.4f, 0);
+
+    // HUD bar: riveted dark frame, recessed track, gradient fill and a label. Same hierarchy as
+    // UIFactory.Bar (frame > Inner > Fill) so callers can keep using fill.parent.parent as the frame.
+    public static RectTransform Bar(string name, Transform parent, Color fillColor, out Text label, out Image fill)
+    {
+        var bg = Sliced(name, parent, BarFrameSprite, Color.white);
+        var inner = UIFactory.Image("Inner", bg.transform, new Color(0.04f, 0.04f, 0.03f, 0.9f));
+        inner.raycastTarget = false;
+        UIFactory.Place(inner.rectTransform, Vector2.zero, Vector2.one, new Vector2(5f, 5f), new Vector2(-5f, -5f));
+        fill = UIFactory.Image("Fill", inner.transform, fillColor);
+        fill.sprite = SovietTextures.BarFill();
+        fill.raycastTarget = false;
+        UIFactory.Place(fill.rectTransform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        label = Label("Label", bg.transform, 20, TextAnchor.MiddleCenter);
+        UIFactory.Stretch(label.rectTransform);
+        return fill.rectTransform;
     }
 
     public static CrawlingAnts Ants(Transform panel, int count) => CrawlingAnts.Add((RectTransform)panel, count);

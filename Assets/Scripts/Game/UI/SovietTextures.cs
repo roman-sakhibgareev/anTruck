@@ -321,6 +321,208 @@ static class SovietTextures
         return sprite;
     }
 
+    // ---------- squashed ant goo ----------
+
+    static readonly Color GooDark = new Color(0.30f, 0.38f, 0.05f);
+    static readonly Color GooLight = new Color(0.62f, 0.72f, 0.14f);
+
+    // Top-down splat: wobbly puddle, flung droplets and a few streaks, 96x96.
+    public static Sprite Splat(int variant)
+    {
+        variant = Mathf.Abs(variant) % 3;
+        string key = "splat" + variant;
+        if (cache.TryGetValue(key, out var cached)) return cached;
+        const int size = 96;
+        var tex = NewTexture(size, size);
+        var px = new Color[size * size];
+        var rng = new System.Random(900 + variant);
+        float c = size * 0.5f;
+        var drops = new List<Vector3>();
+        for (int i = 0; i < 14; i++)
+        {
+            float a = (float)(rng.NextDouble() * Mathf.PI * 2.0);
+            float d = 20f + (float)rng.NextDouble() * 24f;
+            drops.Add(new Vector3(c + Mathf.Cos(a) * d, c + Mathf.Sin(a) * d, 1.4f + (float)rng.NextDouble() * 3.2f));
+        }
+        var streaks = new List<(Vector2 a, Vector2 b)>();
+        for (int i = 0; i < 6; i++)
+        {
+            float a = (float)(rng.NextDouble() * Mathf.PI * 2.0);
+            float len = 22f + (float)rng.NextDouble() * 20f;
+            streaks.Add((new Vector2(c, c), new Vector2(c + Mathf.Cos(a) * len, c + Mathf.Sin(a) * len)));
+        }
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dx = x - c, dy = y - c;
+                float dist = Mathf.Sqrt(dx * dx + dy * dy);
+                float ang = Mathf.Atan2(dy, dx);
+                float rr = 14f + 6f * Hash(Mathf.RoundToInt(ang * 4f), variant, 77) + 3f * Mathf.Sin(ang * 5f + variant);
+                float cover = Mathf.Clamp01(rr + 0.7f - dist);
+                float depth = Mathf.Clamp01(1f - dist / rr);
+                foreach (var d in drops)
+                {
+                    float dd = Mathf.Sqrt((x - d.x) * (x - d.x) + (y - d.y) * (y - d.y));
+                    float cv = Mathf.Clamp01(d.z + 0.7f - dd);
+                    if (cv > cover) { cover = cv; depth = Mathf.Clamp01(1f - dd / d.z) * 0.8f; }
+                }
+                foreach (var s in streaks)
+                {
+                    float sd = SegDist(new Vector2(x, y), s.a, s.b);
+                    float cv = Mathf.Clamp01(1.9f - sd) * (1f - Vector2.Distance(new Vector2(x, y), s.a) / 60f);
+                    if (cv > cover) { cover = cv; depth = 0.35f; }
+                }
+                var col = Color.Lerp(GooDark, GooLight, depth);
+                float shine = Mathf.Clamp01(1f - ((x - c + 4f) * (x - c + 4f) + (y - c - 4f) * (y - c - 4f)) / 40f);
+                col = Color.Lerp(col, new Color(0.95f, 1f, 0.7f), shine * 0.55f * depth);
+                col.a = cover;
+                px[y * size + x] = col;
+            }
+        }
+        var sprite = ToSprite(tex, px, Vector4.zero);
+        cache[key] = sprite;
+        return sprite;
+    }
+
+    // Vertical drip with a rounded tip; slice with border (0, 5, 0, 1) and stretch the height.
+    public static Sprite Drip()
+    {
+        if (cache.TryGetValue("drip", out var cached)) return cached;
+        const int w = 8, h = 32;
+        var tex = NewTexture(w, h);
+        var px = new Color[w * h];
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                float fx = x + 0.5f - 4f;
+                bool inside;
+                float cover;
+                if (y < 5)
+                {
+                    float dd = Mathf.Sqrt(fx * fx + (y + 0.5f - 4f) * (y + 0.5f - 4f));
+                    cover = Mathf.Clamp01(4f + 0.5f - dd);
+                    inside = cover > 0f;
+                }
+                else
+                {
+                    cover = Mathf.Clamp01(3.2f - Mathf.Abs(fx) + 0.5f);
+                    inside = cover > 0f;
+                }
+                if (!inside) { px[y * w + x] = new Color(0f, 0f, 0f, 0f); continue; }
+                float lit = Mathf.Clamp01(0.5f - fx * 0.25f);
+                var col = Color.Lerp(GooDark, GooLight, lit);
+                if (Mathf.Abs(fx + 1.2f) < 0.6f) col = Color.Lerp(col, new Color(0.95f, 1f, 0.7f), 0.5f);
+                col.a = cover;
+                px[y * w + x] = col;
+            }
+        }
+        var sprite = ToSprite(tex, px, new Vector4(0f, 5f, 0f, 1f));
+        cache["drip"] = sprite;
+        return sprite;
+    }
+
+    // ---------- HUD bars and dials ----------
+
+    // Soft vertical gradient with grain; tinted per bar with Image.color.
+    public static Sprite BarFill()
+    {
+        if (cache.TryGetValue("barfill", out var cached)) return cached;
+        const int w = 64, h = 32;
+        var tex = NewTexture(w, h);
+        var px = new Color[w * h];
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                float v = Mathf.Lerp(0.68f, 1f, (float)y / (h - 1)) + (Hash(x, y, 91) - 0.5f) * 0.12f + (Fbm(x * 0.15f, y * 0.4f, 92, 2) - 0.5f) * 0.2f;
+                if (y == h - 2) v += 0.18f;
+                px[y * w + x] = new Color(v, v, v, 1f);
+            }
+        }
+        var sprite = ToSprite(tex, px, Vector4.zero);
+        cache["barfill"] = sprite;
+        return sprite;
+    }
+
+    // Round metal cap for the needle pivot.
+    public static Sprite Hub()
+    {
+        if (cache.TryGetValue("hub", out var cached)) return cached;
+        const int s = 32;
+        var tex = NewTexture(s, s);
+        var px = new Color[s * s];
+        DrawRivet(px, s, s, 15.5f, 15.5f, 14f);
+        for (int i = 0; i < px.Length; i++) if (px[i].a < 0.01f) px[i] = new Color(0f, 0f, 0f, 0f);
+        var sprite = ToSprite(tex, px, Vector4.zero);
+        cache["hub"] = sprite;
+        return sprite;
+    }
+
+    // Instrument dial like a truck dashboard: black bezel, aged cream face with stains, ink ticks
+    // and a red zone from redFrom to max. Angles: 0 = up, clockwise positive.
+    public static Texture2D DialFace(int size, float max, float redFrom, float major, float minor, float startAngle, float sweep, Texture2D reuse)
+    {
+        var tex = reuse != null ? reuse : new Texture2D(size, size, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
+        var px = new Color[size * size];
+        float c = (size - 1) * 0.5f;
+        var ink = new Color(0.10f, 0.08f, 0.06f);
+        var red = new Color(0.70f, 0.10f, 0.07f);
+        var brown = new Color(0.50f, 0.34f, 0.15f);
+        float degPerUnit = sweep / max;
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dx = x - c, dy = y - c;
+                float r = Mathf.Sqrt(dx * dx + dy * dy) / c;
+                var col = new Color(0f, 0f, 0f, 0f);
+                if (r <= 1f)
+                {
+                    if (r > 0.93f)
+                    {
+                        float lit = Mathf.Clamp((-dx + dy) / c, -1f, 1f);
+                        float v = 0.08f + 0.06f * lit + (Hash(x, y, 5) - 0.5f) * 0.03f;
+                        col = new Color(v, v, v * 0.95f, 1f);
+                        if (r < 0.945f) col = new Color(0.55f, 0.55f, 0.5f, 1f);          // chrome lip
+                        if (r > 0.985f) col.a = Mathf.Clamp01((1f - r) / 0.015f);          // antialiased outer edge
+                    }
+                    else
+                    {
+                        col = Color.Lerp(new Color(0.72f, 0.66f, 0.48f), new Color(0.90f, 0.85f, 0.68f), Fbm(x * 0.03f, y * 0.03f, 41, 3));
+                        float edge = Mathf.SmoothStep(0f, 1f, (r - 0.72f) / 0.21f);
+                        col = Shade(col, 1f - 0.28f * edge);
+                        float stain = Fbm(x * 0.025f, y * 0.025f, 43, 3);
+                        if (stain > 0.6f) col = Color.Lerp(col, brown, Mathf.Clamp01((stain - 0.6f) * 2.5f));
+                        float n = (Hash(x, y, 7) - 0.5f) * 0.05f;
+                        col = new Color(col.r + n, col.g + n, col.b + n, 1f);
+
+                        float ang = Mathf.Atan2(dx, dy) * Mathf.Rad2Deg;
+                        float t = (ang - startAngle) / sweep;
+                        if (t >= -0.002f && t <= 1.002f)
+                        {
+                            float value = t * max;
+                            if (r > 0.83f && r < 0.9f) col = value >= redFrom ? red : Color.Lerp(col, ink, 0.35f);
+                            if (IsTick(value, major, degPerUnit, 1.2f) && r > 0.66f && r <= 0.9f) col = value >= redFrom ? red : ink;
+                            else if (minor > 0f && IsTick(value, minor, degPerUnit, 0.75f) && r > 0.77f && r <= 0.9f) col = value >= redFrom ? red : ink;
+                        }
+                    }
+                }
+                px[y * size + x] = col;
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        return tex;
+    }
+
+    static bool IsTick(float value, float step, float degPerUnit, float halfDeg)
+    {
+        float nearest = Mathf.Round(value / step) * step;
+        return Mathf.Abs(value - nearest) * degPerUnit < halfDeg;
+    }
+
     static float Ellipse(Vector2 p, float cx, float cy, float rx, float ry)
     {
         float v = Mathf.Sqrt((p.x - cx) * (p.x - cx) / (rx * rx) + (p.y - cy) * (p.y - cy) / (ry * ry));
