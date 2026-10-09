@@ -258,8 +258,10 @@ public class GameManager : MonoBehaviour
         menu.HideMainMenu();
         EntityIds.Reset();
 
+        bool loaded = false;
         if (load && SaveSystem.TryLoad(out SaveData data))
         {
+            loaded = true;
             ApplySave(data);
         }
         else
@@ -289,6 +291,8 @@ public class GameManager : MonoBehaviour
         if (cameraFollow != null) cameraFollow.target = localTruck.transform;
         Evolution.Sync();
         Blood.Clear();
+        TyreTracks.Clear();
+        if (loaded) WorldMarks.Read(SaveSystem.CurrentSlot);
         SetPause(PauseReason.Menu, false);
     }
 

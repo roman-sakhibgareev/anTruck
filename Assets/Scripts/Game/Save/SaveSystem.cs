@@ -137,6 +137,7 @@ public static class SaveSystem
                 File.Replace(tmp, path, BackupPath(slot));
             }
             else File.Move(tmp, path);
+            WorldMarks.Write(slot);
             return true;
         }
         catch (Exception e)
@@ -167,6 +168,7 @@ public static class SaveSystem
         TryDelete(path);
         TryDelete(path + ".bak");
         TryDelete(path + ".tmp");
+        WorldMarks.Delete(slot);
     }
 
     static void TryDelete(string path)

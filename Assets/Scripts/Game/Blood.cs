@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 
 // Blood: on a hit red sprites fly out of the wound, mostly on along the bullet's path (the
@@ -45,7 +46,7 @@ public class Blood : MonoBehaviour
     {
         public Matrix4x4 matrix;
         public Vector3 position, normal;
-        public float size;
+        public float size, roll;
     }
 
     class Cell
@@ -223,8 +224,45 @@ public class Blood : MonoBehaviour
         // Tiny height steps so overlapping splats never fight for the same depth.
         decalLift = decalLift > 0.045f ? 0.012f : decalLift + 0.0025f;
         Vector3 pos = ground + normal * (0.03f + decalLift);
-        Quaternion rot = Quaternion.FromToRotation(Vector3.back, normal) * Quaternion.Euler(0f, 0f, Range(0f, 360f));
-        AddDecal(new Decal { matrix = Matrix4x4.TRS(pos, rot, new Vector3(size, size, 1f)), position = pos, normal = normal, size = size });
+        AddDecal(MakeDecal(pos, normal, size, Range(0f, 360f)));
+    }
+
+    static Decal MakeDecal(Vector3 pos, Vector3 normal, float size, float roll)
+    {
+        Quaternion rot = Quaternion.FromToRotation(Vector3.back, normal) * Quaternion.Euler(0f, 0f, roll);
+        return new Decal { matrix = Matrix4x4.TRS(pos, rot, new Vector3(size, size, 1f)), position = pos, normal = normal, size = size, roll = roll };
+    }
+
+    // ---------- Saving (WorldMarks wraps the stream in gzip) ----------
+
+    public static void WriteAll(BinaryWriter w)
+    {
+        var self = instance;
+        w.Write(self != null ? self.decalTotal : 0);
+        if (self == null) return;
+        foreach (var cell in self.cells.Values)
+            foreach (var d in cell.decals)
+            {
+                w.Write(d.position.x); w.Write(d.position.y); w.Write(d.position.z);
+                w.Write((sbyte)Mathf.RoundToInt(d.normal.x * 127f));
+                w.Write((sbyte)Mathf.RoundToInt(d.normal.z * 127f));
+                w.Write((ushort)Mathf.Min(65535, Mathf.RoundToInt(d.size * 100f)));
+                w.Write((ushort)Mathf.RoundToInt(Mathf.Repeat(d.roll, 360f) / 360f * 65535f));
+            }
+    }
+
+    public static void ReadAll(BinaryReader r)
+    {
+        int count = r.ReadInt32();
+        for (int i = 0; i < count; i++)
+        {
+            var p = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+            float nx = r.ReadSByte() / 127f, nz = r.ReadSByte() / 127f;
+            float size = r.ReadUInt16() / 100f, roll = r.ReadUInt16() / 65535f * 360f;
+            if (instance == null) continue;
+            var normal = new Vector3(nx, Mathf.Sqrt(Mathf.Max(0.0001f, 1f - nx * nx - nz * nz)), nz).normalized;
+            instance.AddDecal(MakeDecal(p, normal, size, roll));
+        }
     }
 
     static long Key(Vector3 p) => ((long)Mathf.FloorToInt(p.x / CellSize) << 32) ^ (uint)Mathf.FloorToInt(p.z / CellSize);
@@ -265,11 +303,10 @@ public class Blood : MonoBehaviour
         pos /= area;
         normal = normal.sqrMagnitude > 1e-4f ? normal.normalized : Vector3.up;
         float size = Mathf.Min(MaxStain, Mathf.Sqrt(area) * 0.75f);
-        Quaternion rot = Quaternion.FromToRotation(Vector3.back, normal) * Quaternion.Euler(0f, 0f, Range(0f, 360f));
         pos += normal * 0.045f;
         decalTotal -= cell.decals.Count - 1;
         cell.decals.Clear();
-        cell.decals.Add(new Decal { matrix = Matrix4x4.TRS(pos, rot, new Vector3(size, size, 1f)), position = pos, normal = normal, size = size });
+        cell.decals.Add(MakeDecal(pos, normal, size, Range(0f, 360f)));
         cell.capped = size >= MaxStain - 0.01f;
     }
 

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using UnityEngine;
 
 // Tyre marks on the ground (dirt, grass, fields: dark ruts; road: a faint, lighter trace) that stay for good. Every mark is one flat
@@ -7,7 +8,7 @@ using UnityEngine;
 // Memory is the only cost: 64 bytes per quad (about 8 quads per metre of four-wheel driving), and
 // when the total passes MaxQuads the cell farthest from the camera is forgotten.
 // CarController calls AddSegment for each wheel pressed into soft ground; slipping wheels leave a
-// darker, wider mark. Marks are not saved with the game (a new session starts with clean ground).
+// darker, wider mark. The marks are saved with each slot (WorldMarks.cs).
 public class TyreTracks : MonoBehaviour
 {
     public static TyreTracks Instance { get; private set; }
@@ -151,6 +152,12 @@ public class TyreTracks : MonoBehaviour
         var rot = Quaternion.LookRotation(d / length, normal);
         var m = Matrix4x4.TRS(mid, rot, new Vector3(width, 1f, length * 1.12f));
 
+        Store(kind, m, mid);
+        return true;
+    }
+
+    void Store(int kind, Matrix4x4 m, Vector3 mid)
+    {
         int cx = Mathf.FloorToInt(mid.x / CellSize), cz = Mathf.FloorToInt(mid.z / CellSize);
         long key = Key(cx, cz);
         if (!cells.TryGetValue(key, out var cell))
@@ -166,7 +173,48 @@ public class TyreTracks : MonoBehaviour
         cell.quads[kind][n] = m;
         cell.count[kind] = n + 1;
         total++;
-        return true;
+    }
+
+    // ---------- Saving (20 bytes a quad; WorldMarks wraps the stream in gzip) ----------
+
+    public void Write(BinaryWriter w)
+    {
+        w.Write(total);
+        foreach (var cell in cells.Values)
+            for (int k = 0; k < Kinds; k++)
+                for (int i = 0; i < cell.count[k]; i++)
+                {
+                    var m = cell.quads[k][i];
+                    Vector3 p = m.GetColumn(3);
+                    Quaternion r = m.rotation;
+                    Vector3 n = r * Vector3.up, f = r * Vector3.forward;
+                    w.Write((byte)k);
+                    w.Write(p.x); w.Write(p.y); w.Write(p.z);
+                    w.Write((sbyte)Mathf.RoundToInt(n.x * 127f));
+                    w.Write((sbyte)Mathf.RoundToInt(n.z * 127f));
+                    w.Write((ushort)Mathf.RoundToInt(Mathf.Repeat(Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg, 360f) / 360f * 65535f));
+                    w.Write((ushort)Mathf.Min(65535, Mathf.RoundToInt(m.GetColumn(2).magnitude * 100f)));
+                    w.Write((byte)Mathf.Min(255, Mathf.RoundToInt(m.GetColumn(0).magnitude * 100f)));
+                }
+    }
+
+    public void Read(BinaryReader r)
+    {
+        int count = Mathf.Min(r.ReadInt32(), MaxQuads);
+        for (int q = 0; q < count; q++)
+        {
+            int kind = r.ReadByte();
+            var p = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+            float nx = r.ReadSByte() / 127f, nz = r.ReadSByte() / 127f;
+            float yaw = r.ReadUInt16() / 65535f * 360f * Mathf.Deg2Rad;
+            float length = r.ReadUInt16() / 100f, width = r.ReadByte() / 100f;
+            if (kind >= Kinds) continue;
+            var normal = new Vector3(nx, Mathf.Sqrt(Mathf.Max(0.0001f, 1f - nx * nx - nz * nz)), nz).normalized;
+            var h = new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
+            var f = Vector3.ProjectOnPlane(h, normal);
+            if (f.sqrMagnitude < 1e-4f) continue;
+            Store(kind, Matrix4x4.TRS(p, Quaternion.LookRotation(f.normalized, normal), new Vector3(width, 1f, length)), p);
+        }
     }
 
     void EvictFarthest()
