@@ -75,7 +75,7 @@ public class ImpactFx : MonoBehaviour
         Vector3 lift = point + normal * 0.05f;
         // Grow with camera distance so far impacts still read on screen.
         var cam = Camera.main;
-        float far = cam != null ? Mathf.Clamp(Vector3.Distance(cam.transform.position, point) / 20f, 1f, 8f) : 1f;
+        float far = cam != null ? Mathf.Clamp(Vector3.Distance(cam.transform.position, point) / 20f, 1f, 30f) : 1f;
 
         // Dust puff: slow soft billboards drifting up.
         int dustCount = 3 + Mathf.RoundToInt(strength * 5f);

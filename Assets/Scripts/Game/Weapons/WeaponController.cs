@@ -131,7 +131,9 @@ public class WeaponController : MonoBehaviour
         if (manual)
         {
             idleTime = 0f;
-            Vector3 point = ManualAimPoint(range);
+            // Manual shots are not limited by the auto-target range: they fly (and show impacts) out to ManualReach.
+            float reach = Mathf.Max(range, ManualReach);
+            Vector3 point = ManualAimPoint(reach);
             AimPoint = point;
             AngleTo(point, out float wantYaw, out float wantElevation);
             TurnTowards(wantYaw, wantElevation, turn, dt);
@@ -139,7 +141,7 @@ public class WeaponController : MonoBehaviour
             float error = Vector3.Angle(pitchPivot.forward, point - PivotPosition);
             if (cooldown <= 0f && TriggerHeld && error <= Mathf.Max(aimTolerance, Stats.Spread * 0.5f))
             {
-                Fire(range);
+                Fire(reach);
                 cooldown += 1f / Mathf.Max(0.01f, Stats.FireRate);
             }
         }
@@ -169,6 +171,8 @@ public class WeaponController : MonoBehaviour
         pitchPivot.localPosition = pitchRest - pitchPivot.localRotation * Vector3.forward * (recoil * weapon.recoil);
     }
 
+    const float ManualReach = 700f;
+
     bool Ignoring => truckWeapon && DebugOptions.TurretIgnoresAnts;
 
     // Left mouse button, only while the mouse steers the camera (no menu / garage / pause under the cursor).
@@ -193,16 +197,15 @@ public class WeaponController : MonoBehaviour
         if (ants == null) return ray.origin + ray.direction * range;
 
         // March along the ray until it dips under the ground, then bisect.
-        const float step = 1f;
         float lo = 0f, hi = -1f;
-        for (float d = 0f; d <= maxDist; d += step)
+        for (float d = 0f; d <= maxDist; d += Mathf.Max(1f, d * 0.015f))
         {
             Vector3 p = ray.origin + ray.direction * d;
             if (p.y <= ants.GroundHeight(p)) { hi = d; break; }
             lo = d;
         }
         if (hi < 0f) return ray.origin + ray.direction * maxDist;
-        for (int i = 0; i < 6; i++)
+        for (int i = 0; i < 8; i++)
         {
             float mid = (lo + hi) * 0.5f;
             Vector3 p = ray.origin + ray.direction * mid;

@@ -17,7 +17,9 @@
 | Strength = damage/40 clamped | Bigger weapons throw more debris. |
 
 | Base walls/gate/towers hit via `BaseDefense.Raycast` (their colliders are on the default layer, not Scenery) | Linecast on the Scenery layer missed them; default layer also holds trucks, so structure colliders are tested directly. |
-| Particle sizes scale by camera distance / 20 (1x to 8x) | Effects were sub-pixel at range. |
+| Particle sizes scale by camera distance / 20 (1x to 30x) | Effects were sub-pixel at range. |
+
+| Manual fire uses `ManualReach` = 700 m for projectile life and the crosshair ground search (was the weapon's auto range) | Shots beyond auto range expired mid-air with no impact. Falloff still uses the weapon's own curve. |
 
 ## Known gaps
 - Not seen in-game: sizes, colours and counts are untuned.
@@ -30,5 +32,6 @@
 - No scene rebuild needed.
 
 ## Implementation log
+- 2026-10-09 (3): manual mode reaches 700 m.
 - 2026-10-09 (2): base structures now stop bullets and show impacts; distance scaling.
 - 2026-10-09: added ImpactFx, hooked ground/hill/scenery/shell impacts, scenery collision for bullets.
