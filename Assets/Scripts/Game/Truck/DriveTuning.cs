@@ -91,6 +91,11 @@ public class DriveTuning : ScriptableObject
             if (instance != null) return instance;
             instance = Resources.Load<DriveTuning>(ResourceName);
             if (instance == null) instance = CreateInstance<DriveTuning>();
+#if !UNITY_EDITOR
+            // A tester's locked-in values (written by LockIn) override the shipped defaults.
+            try { if (System.IO.File.Exists(PlayerFile)) JsonUtility.FromJsonOverwrite(System.IO.File.ReadAllText(PlayerFile), instance); }
+            catch (System.Exception e) { Debug.LogWarning("Could not read " + PlayerFile + ": " + e.Message); }
+#endif
             instance.lockedJson = JsonUtility.ToJson(instance);
             return instance;
         }
@@ -118,6 +123,30 @@ public class DriveTuning : ScriptableObject
         }
     }
 
+    // Where a player build keeps the locked-in values and exports.
+    public static string PlayerFile => System.IO.Path.Combine(Application.persistentDataPath, "drive_tuning.json");
+    public static string ExportFile => System.IO.Path.Combine(Application.persistentDataPath, "drive_tuning_export.json");
+
+    // The current values as text to send around: a small JSON with a few lines of context. Also written to
+    // ExportFile and put on the clipboard. Import takes the same text back.
+    public string Export(string truckName)
+    {
+        string json = JsonUtility.ToJson(this, true);
+        string text = $"// Truck Prototype drive tuning, truck: {truckName}, {System.DateTime.Now:yyyy-MM-dd HH:mm}\n" + json;
+        try { System.IO.File.WriteAllText(ExportFile, text); } catch (System.Exception) { }
+        GUIUtility.systemCopyBuffer = text;
+        return $"Скопировано в буфер обмена и сохранено: {ExportFile}";
+    }
+
+    public bool Import(string text)
+    {
+        if (string.IsNullOrEmpty(text)) return false;
+        int brace = text.IndexOf('{');
+        if (brace < 0) return false;
+        try { JsonUtility.FromJsonOverwrite(text.Substring(brace), this); return true; }
+        catch (System.Exception) { return false; }
+    }
+
     public void Revert()
     {
         if (!string.IsNullOrEmpty(lockedJson)) JsonUtility.FromJsonOverwrite(lockedJson, this);
@@ -139,7 +168,8 @@ public class DriveTuning : ScriptableObject
         UnityEditor.AssetDatabase.SaveAssets();
         return "Saved Assets/Resources/" + ResourceName + ".asset";
 #else
-        return "Locked for this session only (the asset can only be written in the editor)";
+        try { System.IO.File.WriteAllText(PlayerFile, lockedJson); return "Сохранено: " + PlayerFile; }
+        catch (System.Exception e) { return "Не удалось сохранить: " + e.Message; }
 #endif
     }
 }

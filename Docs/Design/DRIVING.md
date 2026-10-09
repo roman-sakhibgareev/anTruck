@@ -68,7 +68,14 @@ Figures are from memory of factory data (approximate, not re-checked against a s
 - Test recipe: `Quick start > New game`, then drive with `DebugOptions.manualOverride` and read `CarController.driveLog` via `unity command eval_file`.
 - Files deliberately not committed: Chunk/Solid scenery assets and other pre-existing modifications.
 
+## Sharing settings with testers
+- F3 → **ЭКСПОРТ (в буфер)** copies the current values (a short JSON with the truck name and time) to the clipboard and writes `drive_tuning_export.json` in the game's persistent data folder (Windows: `%USERPROFILE%\AppData\LocalLow\DefaultCompany\My project\`). The tester pastes it into a message.
+- **ИМПОРТ (из буфера)** loads such text back (updates the sliders): that is how the developer tries a tester's values.
+- In a built game **ЗАФИКСИРОВАТЬ** writes `drive_tuning.json` there; it is read at startup and overrides the shipped defaults. In the editor it writes `Assets/Resources/DriveTuning.asset` instead.
+- Not tried in a player build (only the editor path was run); the Import reads whatever JSON follows the first `{` in the text.
+
 ## Implementation log
+- 2026-10-09: F3 export / import of tuning for testers.
 - 2026-10-09: tracks and blood saved with each slot (`WorldMarks`); round trip checked: 556 quads + 4 splats → 7.6 KB, identical counts after a reload.
 - 2026-10-09: road marks added (faint dark trace, darker when skidding; 8 mark kinds now).
 - 2026-10-09: gearbox, gauges, F3 panel, surface grip, handbrake, tyre tracks, quick start.

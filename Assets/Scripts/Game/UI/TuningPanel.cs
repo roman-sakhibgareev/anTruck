@@ -73,7 +73,7 @@ public class TuningPanel : MonoBehaviour
         panel.GetComponent<Image>().color = new Color(0.04f, 0.05f, 0.07f, 0.88f);
 
         var title = UIFactory.Text("Title", panel.transform, 26, TextAnchor.UpperLeft);
-        title.text = "<b>НАСТРОЙКА ЕЗДЫ (F3)</b>   ползунки действуют сразу, «Зафиксировать» сохраняет";
+        title.text = "<b>НАСТРОЙКА ЕЗДЫ (F3)</b>   ползунки действуют сразу";
         UIFactory.Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(16f, -44f), new Vector2(-16f, -8f));
 
         telemetry = UIFactory.Text("Telemetry", panel.transform, 19, TextAnchor.UpperLeft);
@@ -160,8 +160,30 @@ public class TuningPanel : MonoBehaviour
         Button("Вернуть зафиксированное", () => { DriveTuning.Instance.Revert(); Refresh(); status.text = "Возвращено последнее зафиксированное"; }, 290f);
         Button("Следы: вкл/выкл", () => { TyreTracks.Enabled = !TyreTracks.Enabled; status.text = TyreTracks.Enabled ? "Следы включены" : "Следы выключены"; }, 210f);
         Button("Стереть следы", TyreTracks.Clear, 190f);
+        // Second row: sharing settings with whoever is tuning the game.
+        bx = 16f;
+        void Button2(string text, Action action, float width)
+        {
+            var b = UIFactory.Button("B", panel.transform, action, out var label, 21);
+            label.text = text;
+            UIFactory.Place((RectTransform)b.transform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(bx, 66f), new Vector2(bx + width, 110f));
+            bx += width + 10f;
+        }
+        Button2("ЭКСПОРТ (в буфер)", () =>
+        {
+            var game = GameManager.Instance;
+            string name = game != null && game.LocalTruck != null ? game.LocalTruck.Car.ModelName : "?";
+            status.text = DriveTuning.Instance.Export(name);
+        }, 270f);
+        Button2("ИМПОРТ (из буфера)", () =>
+        {
+            bool ok = DriveTuning.Instance.Import(GUIUtility.systemCopyBuffer);
+            Refresh();
+            status.text = ok ? "Настройки загружены из буфера (ползунки обновлены)" : "В буфере нет настроек";
+        }, 270f);
         status = UIFactory.Text("Status", panel.transform, 18, TextAnchor.LowerLeft);
-        UIFactory.Place(status.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(16f, 62f), new Vector2(-16f, 90f));
+        status.horizontalOverflow = HorizontalWrapMode.Wrap;
+        UIFactory.Place(status.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(500f, 118f), new Vector2(-16f, 190f));
         status.color = new Color(0.6f, 1f, 0.6f);
 
         panel.SetActive(false);
