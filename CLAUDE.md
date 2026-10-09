@@ -14,3 +14,7 @@ Every feature, enemy, affix or system change leaves its reasoning in the repo, n
 - If something said earlier in the conversation turns out to be wrong, correct it in the doc and tell the user.
 - Update the matching memory note (`MEMORY.md` index) so future sessions find the doc.
 - Keep the plan sections of a doc honest: when the build overrules the plan, mark it in the log instead of leaving both versions unexplained.
+
+## Track Blender needs
+
+When a requested feature needs new models/assets made in Blender (or an existing one changed), add a row to `Docs/Blender/REQUESTS.md` in the same piece of work: feature + design doc link, asset, naming/sockets/size notes, what placeholder Unity uses meanwhile, status, date. Put long briefs in `Docs/Blender/<NAME>_BRIEF.md` and link them. Build the feature with a placeholder so it isn't blocked, and mention the new request in the final summary. Update the status when the asset arrives or is integrated.

@@ -1,0 +1,13 @@
+# Blender requests
+
+Single list of every model/asset a feature needs from the Blender agent. Claude adds a row the moment a requested feature needs something that does not exist yet (see CLAUDE.md). Detailed briefs live next to this file (e.g. `HANGAR_BASE_BRIEF.md`); the row links to them.
+
+**Status values:** `open` (not started) · `in progress` · `delivered` (files in `fromBlender/` or imported) · `integrated` (wired in Unity, tested) · `dropped`.
+
+| # | Feature / design doc | Asset needed | Naming / sockets / size notes | Placeholder in Unity meanwhile | Status | Date added |
+|---|---|---|---|---|---|---|
+| 1 | Bullet impacts (`Docs/Design/BULLET_IMPACTS.md`) | *Optional:* debris chunk meshes (dirt, stone, wood splinters) | Low-poly, ~5-10 cm, 3 variants per material | Sprite particles in `ImpactFx.cs` | open (optional) | 2026-10-09 |
+
+## How to use
+- One row per asset (or per kit when it is delivered together). Put anything longer than a cell into a brief file in this folder and link it.
+- When the Blender agent delivers or the asset is wired in, change the status and note the file path in the row or the feature's design doc.
