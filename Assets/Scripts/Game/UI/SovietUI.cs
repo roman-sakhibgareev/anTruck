@@ -90,6 +90,8 @@ public static class SovietUI
         text.fontStyle = head ? FontStyle.Normal : FontStyle.Bold; // Impact is already heavy; Courier needs weight to read
         text.verticalOverflow = VerticalWrapMode.Overflow; // Truncate hid the 2nd line of labels with <size> tags
         text.color = color ?? Cream;
+        var nudge = text.gameObject.AddComponent<TextNudge>(); // before Shadow so the shadow follows
+        nudge.lift = head ? 0.11f : 0.07f;
         if (shadow)
         {
             var s = text.gameObject.AddComponent<Shadow>();
@@ -237,6 +239,30 @@ public static class SovietUI
             int h = 17;
             foreach (char c in s) h = h * 31 + c;
             return h & 0x7fffffff;
+        }
+    }
+}
+
+// Impact and Courier New (OS fonts in legacy Text) sit low in their line box, so "centred" text looks
+// pushed down. Lifts the glyph quads by a fraction of the font size; tune the factors in SovietUI.Label.
+public class TextNudge : UnityEngine.UI.BaseMeshEffect
+{
+    public float lift = 0.1f;
+
+    public override void ModifyMesh(UnityEngine.UI.VertexHelper vh)
+    {
+        if (!IsActive() || vh.currentVertCount == 0) return;
+        var text = graphic as Text;
+        if (text == null) return;
+        float size = text.resizeTextForBestFit && text.cachedTextGenerator.fontSizeUsedForBestFit > 0
+            ? text.cachedTextGenerator.fontSizeUsedForBestFit : text.fontSize;
+        float dy = size * lift;
+        var v = new UIVertex();
+        for (int i = 0; i < vh.currentVertCount; i++)
+        {
+            vh.PopulateUIVertex(ref v, i);
+            v.position.y += dy;
+            vh.SetUIVertex(v, i);
         }
     }
 }
