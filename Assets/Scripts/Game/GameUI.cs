@@ -100,7 +100,7 @@ public class GameUI : MonoBehaviour
             $"Макс. скорость: {stats.Speed * 3.6f:0} км/ч\n" +
             $"Сцепление: x{stats.Grip:0.##}" +
             (DayNightCycle.Instance != null && WeatherSystem.Instance != null
-                ? $"\n\n{DayNightCycle.Clock(DayNightCycle.Instance.Hour)}  {WeatherSystem.Label(WeatherSystem.Instance.Current)}" : "");
+                ? $"\n\n{DayNightCycle.Clock(DayNightCycle.Instance.Hour)}  {WeatherSystem.Label(WeatherSystem.Instance.Current)}\nФары (H): {DayNightCycle.HeadlightLabel(DayNightCycle.Instance.Headlights)}" : "");
 
         var defense = baseController.defense;
         bool inBaseArea = baseController.IsInside(Truck.transform.position);
@@ -402,7 +402,7 @@ public class GameUI : MonoBehaviour
         UIFactory.Place(aimModeText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-300f, 100f), new Vector2(300f, 140f));
 
         var help = SovietUI.Label("Help", h, 15, TextAnchor.LowerLeft, false);
-        help.text = "WASD — езда    Space — ручник    F — на колёса    T — ручной огонь    Мышь — камера (Alt — курсор)    Колесо — зум    M — карта    Esc — пауза    F1 — отладка    F2 — скорость    F3 — настройка езды";
+        help.text = "WASD — езда    Space — ручник    F — на колёса    T — ручной огонь    H — фары    Мышь — камера (Alt — курсор)    Колесо — зум    M — карта    Esc — пауза    F1 — отладка    F2 — скорость    F3 — настройка езды";
         UIFactory.Place(help.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(20f, 6f), new Vector2(-20f, 40f));
 
         gauges = new DriveGauges(h);

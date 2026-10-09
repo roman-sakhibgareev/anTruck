@@ -1,6 +1,6 @@
 # Day-night cycle and weather
 
-**Status:** first pass built and seen in Play Mode (noon, dusk, night, storm, fog, night rain). Visual + tyre grip only; no gameplay effect on ants yet. Branch `feature/day-night-weather`.
+**Status:** rain/thunder sound, H headlight switch and longer dusk added (2026-10-09, seen/measured in Play Mode). First pass built and seen in Play Mode (noon, dusk, night, storm, fog, night rain). Visual + tyre grip only; no gameplay effect on ants yet. Branch `feature/day-night-weather`.
 
 ## Where the code is
 - `Assets/Scripts/Game/Environment/DayNightCycle.cs`: hour, sun/moon light, flat ambient, procedural skybox exposure, fog colour, truck headlights. Created at runtime (`RuntimeInitializeOnLoadMethod`), no scene rebuild.
@@ -22,12 +22,15 @@
 | Hangar no longer touches sun intensity when the cycle exists | Both fought over `sun.intensity`. Hangar keeps its own fallback if the cycle is absent. |
 | Wet grip = lerp(1, 0.78, rain) on every surface | Simple, readable gameplay hook. Value is a guess. |
 | Headlights: two spot lights child of the local truck, no shadows | Night is unplayable without them. Offsets (+-0.9, 1.0, 2.8) are tuned for one chassis only. |
+| Dusk: sun keeps lighting until it is 0.30 below the horizon; ambient and skybox follow sqrt(day) | Direct sun fades fast near the horizon, which made 18:30 near black. Sky glow now outlasts the sun (about 17:00 to 19:00 gradual). |
+| H cycles headlights Auto / On / Off | Auto = from dusk and heavy rain. Shown in the info panel and key help. Not saved between sessions. |
+| Rain and thunder are synthesized (noise clips built at startup) | Same approach as Sfx; no audio assets. Rain loop muted while paused, 30% indoors. |
 | Rain is a camera-following Sprites/Default particle system | Same shader ImpactFx uses; no new assets. |
 
 ## Known gaps
 - Balance untested: day length, night darkness, headlight reach, wet grip.
-- Dusk is short: about 20 game minutes after nominal sunset it is already near black (see `18:28` capture). Widen twilight if it feels abrupt.
-- Lightning only flashes; no thunder / rain audio (no sounds exist for it).
+- Rain/thunder sounds were only confirmed playing (volume read back), not listened to for quality; they are plain filtered noise. Not on the Sfx master mixer beyond `Sfx.MasterVolume`.
+- Headlight mode resets to Auto each launch; H press itself not exercised (mode set by script).
 - Rain streaks are not occluded by roofs (rain falls through the hangar), no ground splashes, no wet-ground look.
 - Headlights not checked on other chassis; not checked while driving or with the menu backdrop.
 - No gameplay tie-in for ants (night aggro, rain slowing them, fog hiding hives). Ideas only.
@@ -40,4 +43,5 @@
 - Files left out of the commit: `MenuUI.cs`, `AntAnimator.controller`, scratch/untracked dirs (not mine).
 
 ## Implementation log
+- 2026-10-09: longer dusk, rain/thunder audio, H headlight switch.
 - 2026-10-09: DayNightCycle + WeatherSystem + hooks; verified visually; twilight, fog density, rain size tuned after first screenshots.

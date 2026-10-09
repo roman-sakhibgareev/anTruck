@@ -31,6 +31,10 @@ public class WeatherSystem : MonoBehaviour
     // Debug / scripted changes: jump straight to the target instead of fading.
     public void Snap() { snapped = false; }
 
+    AudioSource rainSound, thunderSound;
+    AudioClip[] thunderClips;
+    float thunderDelay = -1f;
+
     ParticleSystem rain;
     ParticleSystem.EmissionModule rainEmission;
     ParticleSystem.VelocityOverLifetimeModule rainVelocity;
@@ -54,7 +58,7 @@ public class WeatherSystem : MonoBehaviour
         }
     }
 
-    void Awake() { Instance = this; BuildRain(); }
+    void Awake() { Instance = this; BuildRain(); BuildSound(); }
     void OnDestroy() { if (Instance == this) Instance = null; }
 
     public static WeatherType Roll(int seed, int slot)
@@ -92,6 +96,7 @@ public class WeatherSystem : MonoBehaviour
             Rain = 0f; Cloud = 0f; Fog = 0f; Flash = 0f;
             snapped = false;
             SetRainEmission(0f);
+            if (rainSound != null) rainSound.volume = 0f;
             return;
         }
         float dt = Time.deltaTime;
@@ -109,6 +114,74 @@ public class WeatherSystem : MonoBehaviour
 
         UpdateLightning(dt);
         UpdateRain();
+        UpdateSound(game, dt);
+    }
+
+    // Rain bed: looped filtered noise, louder with the rain, muffled indoors and mute while paused.
+    void BuildSound()
+    {
+        int rate = 22050, n = rate * 4;
+        var data = new float[n];
+        var rng = new System.Random(11);
+        float lp = 0f, lp2 = 0f;
+        for (int i = 0; i < n; i++)
+        {
+            float white = (float)(rng.NextDouble() * 2 - 1);
+            lp += (white - lp) * 0.55f;      // soft hiss
+            lp2 += (white - lp2) * 0.05f;    // low patter
+            data[i] = lp * 0.35f + lp2 * 0.5f;
+        }
+        // Cross-fade the tail into the head so the loop has no click.
+        int fade = rate / 4;
+        for (int i = 0; i < fade; i++)
+        {
+            float k = i / (float)fade;
+            data[i] = Mathf.Lerp(data[n - fade + i], data[i], k);
+        }
+        var clip = AudioClip.Create("Rain", n - fade, 1, rate, false);
+        var trimmed = new float[n - fade];
+        System.Array.Copy(data, trimmed, trimmed.Length);
+        clip.SetData(trimmed, 0);
+        rainSound = gameObject.AddComponent<AudioSource>();
+        rainSound.clip = clip; rainSound.loop = true; rainSound.spatialBlend = 0f; rainSound.volume = 0f;
+        rainSound.playOnAwake = false;
+        rainSound.Play();
+
+        // Thunder: a few low rumbles of different length.
+        thunderClips = new AudioClip[3];
+        for (int c = 0; c < 3; c++)
+        {
+            float len = 2.2f + c * 0.9f;
+            int tn = (int)(len * rate);
+            var td = new float[tn];
+            float l1 = 0f, l2 = 0f;
+            for (int i = 0; i < tn; i++)
+            {
+                float t = i / (float)rate;
+                float w = (float)(rng.NextDouble() * 2 - 1);
+                l1 += (w - l1) * 0.02f; l2 += (l1 - l2) * 0.05f;
+                float env = Mathf.Clamp01(t / 0.08f) * Mathf.Exp(-t * (1.6f - c * 0.3f)) * (0.7f + 0.3f * Mathf.Sin(t * 14f + c));
+                td[i] = l2 * 9f * env;
+            }
+            thunderClips[c] = AudioClip.Create("Thunder" + c, tn, 1, rate, false);
+            thunderClips[c].SetData(td, 0);
+        }
+        thunderSound = gameObject.AddComponent<AudioSource>();
+        thunderSound.spatialBlend = 0f; thunderSound.playOnAwake = false;
+    }
+
+    void UpdateSound(GameManager game, float dt)
+    {
+        var cycle = DayNightCycle.Instance;
+        float indoor = cycle != null ? Mathf.Lerp(1f, 0.3f, cycle.IndoorFade) : 1f;
+        float target = game.IsPaused ? 0f : Mathf.Clamp01(Rain) * 0.5f * indoor * Sfx.MasterVolume;
+        rainSound.volume = Mathf.MoveTowards(rainSound.volume, target, dt * 0.5f);
+        if (thunderDelay >= 0f)
+        {
+            thunderDelay -= dt;
+            if (thunderDelay < 0f && !game.IsPaused)
+                thunderSound.PlayOneShot(thunderClips[Random.Range(0, thunderClips.Length)], 0.9f * indoor * Sfx.MasterVolume);
+        }
     }
 
     void UpdateLightning(float dt)
@@ -119,6 +192,7 @@ public class WeatherSystem : MonoBehaviour
             if (lightningTimer <= 0f)
             {
                 flashClock = 0f;
+                thunderDelay = Random.Range(0.3f, 2.5f);
                 lightningTimer = Random.Range(5f, 16f);
             }
         }

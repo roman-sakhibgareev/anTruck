@@ -32,6 +32,11 @@ public class DayNightCycle : MonoBehaviour
     public float Night { get; private set; }
     public bool IsNight => Night > 0.5f;
 
+    public enum HeadlightMode { Auto, On, Off }
+    // H cycles Auto -> On -> Off. Auto: on from dusk and in heavy rain.
+    public HeadlightMode Headlights { get; set; }
+    public static string HeadlightLabel(HeadlightMode m) => m == HeadlightMode.On ? "вкл" : m == HeadlightMode.Off ? "выкл" : "авто";
+
     Light sun;
     Quaternion origRotation;
     float origIntensity;
@@ -99,10 +104,10 @@ public class DayNightCycle : MonoBehaviour
         float a = (Hour - 6f) / 24f * Mathf.PI * 2f;
         float elev = Mathf.Sin(a);
         Vector3 toSun = new Vector3(Mathf.Cos(a), elev * Mathf.Sin(maxSunElevation * Mathf.Deg2Rad), 0.35f).normalized;
-        float day = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.18f, 0.30f, toSun.y));
-        Night = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.40f, 0.0f, toSun.y));
+        float day = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.34f, 0.30f, toSun.y));
+        Night = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.60f, -0.05f, toSun.y));
         // Twilight: the sun keeps lighting from just above the horizon until it is well below it.
-        bool sunUp = toSun.y >= -0.15f;
+        bool sunUp = toSun.y >= -0.30f;
 
         float dim = 1f - 0.72f * cloud - 0.1f * rain;
         float indoor = 1f - Mathf.Clamp01(IndoorFade);
@@ -119,14 +124,16 @@ public class DayNightCycle : MonoBehaviour
         else
         {
             sun.color = moonColor;
-            float moonUp = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.15f, 0.45f, -toSun.y));
+            float moonUp = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.30f, 0.60f, -toSun.y));
             sun.intensity = moonIntensity * moonUp * (1f - 0.7f * cloud) * indoor;
         }
         sun.intensity += flash * 1.5f * indoor;
         sun.shadows = (sun.intensity > 0.02f) ? origShadows : LightShadows.None;
 
         // Ambient: dim at night and under cloud, warm at the horizon, lightning punches it up.
-        Color amb = Color.Lerp(ambientNight, ambientDay, day);
+        // Sky glow outlasts direct sun: ambient and sky follow sqrt(day), so twilight stays readable.
+        float glow = Mathf.Sqrt(day);
+        Color amb = Color.Lerp(ambientNight, ambientDay, glow);
         amb = Color.Lerp(amb, amb * new Color(1.15f, 0.85f, 0.7f), horizon * day * 0.5f);
         amb *= 1f - 0.35f * cloud;
         amb += new Color(0.6f, 0.65f, 0.8f) * flash;
@@ -135,7 +142,7 @@ public class DayNightCycle : MonoBehaviour
 
         if (skybox != null)
         {
-            skybox.SetFloat(Exposure, Mathf.Lerp(0.04f, 1.25f, day) * (1f - 0.55f * cloud) + flash * 0.6f);
+            skybox.SetFloat(Exposure, Mathf.Lerp(0.04f, 1.25f, glow) * (1f - 0.55f * cloud) + flash * 0.6f);
             skybox.SetColor(SkyTint, Color.Lerp(new Color(0.5f, 0.5f, 0.5f), new Color(0.38f, 0.38f, 0.4f), cloud));
         }
 
@@ -180,7 +187,14 @@ public class DayNightCycle : MonoBehaviour
                 headlights[i] = l;
             }
         }
-        float want = Mathf.Clamp01(Night * 1.4f + rain * 0.25f);
+        var kb = UnityEngine.InputSystem.Keyboard.current;
+        if (kb != null && kb.hKey.wasPressedThisFrame && !game.IsPaused)
+        {
+            Headlights = (HeadlightMode)(((int)Headlights + 1) % 3);
+            Sfx.Play2D(Sfx.Id.Click);
+        }
+        float want = Headlights == HeadlightMode.On ? 1f : Headlights == HeadlightMode.Off ? 0f
+            : Mathf.Clamp01(Night * 1.4f + rain * 0.25f);
         foreach (var l in headlights)
         {
             l.intensity = Mathf.MoveTowards(l.intensity, want * 9f, Time.deltaTime * 20f);
