@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 // Current values of a weapon's stats (a truck applies its cards, a base tower might not).
 public interface IWeaponStats
@@ -106,9 +107,15 @@ public class WeaponController : MonoBehaviour
         var ants = AntManager.Instance;
         float range = Stats.Range;
 
-        ValidateTargets(range);
+        bool manual = truckWeapon && TruckWeapons.ManualAim;
+        if (manual)
+        {
+            antTarget = null;
+            hillTarget = null;
+        }
+        else ValidateTargets(range);
         retargetTimer -= dt;
-        if (retargetTimer <= 0f)
+        if (!manual && retargetTimer <= 0f)
         {
             retargetTimer = retargetInterval;
             // Keep the current ant while it's valid (unless priorities decide).
@@ -119,7 +126,22 @@ public class WeaponController : MonoBehaviour
         float turn = Stats.TurnSpeed;
         cooldown = Mathf.Max(0f, cooldown - dt);
 
-        if (HasTarget)
+        if (manual)
+        {
+            idleTime = 0f;
+            Vector3 point = ManualAimPoint(range);
+            AimPoint = point;
+            AngleTo(point, out float wantYaw, out float wantElevation);
+            TurnTowards(wantYaw, wantElevation, turn, dt);
+
+            float error = Vector3.Angle(pitchPivot.forward, point - PivotPosition);
+            if (cooldown <= 0f && TriggerHeld && error <= Mathf.Max(aimTolerance, Stats.Spread * 0.5f))
+            {
+                Fire(range);
+                cooldown += 1f / Mathf.Max(0.01f, Stats.FireRate);
+            }
+        }
+        else if (HasTarget)
         {
             idleTime = 0f;
             Vector3 point = antTarget != null ? LeadPoint() : HillPoint(hillTarget);
@@ -146,6 +168,64 @@ public class WeaponController : MonoBehaviour
     }
 
     bool Ignoring => truckWeapon && DebugOptions.TurretIgnoresAnts;
+
+    // Left mouse button, only while the mouse steers the camera (no menu / garage / pause under the cursor).
+    static bool TriggerHeld
+    {
+        get
+        {
+            var mouse = Mouse.current;
+            return mouse != null && mouse.leftButton.isPressed && Cursor.lockState == CursorLockMode.Locked;
+        }
+    }
+
+    // Manual mode: the point under the crosshair (screen centre). An ant or anthill close to where
+    // the ray meets the ground is aimed at (ants led); in the sky the barrel just follows the ray.
+    Vector3 ManualAimPoint(float range)
+    {
+        var cam = Camera.main;
+        if (cam == null) return PivotPosition + Mount.forward * range;
+        Ray ray = cam.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
+        var ants = AntManager.Instance;
+        float maxDist = range + Vector3.Distance(cam.transform.position, PivotPosition) + 10f;
+        if (ants == null) return ray.origin + ray.direction * range;
+
+        // March along the ray until it dips under the ground, then bisect.
+        const float step = 1f;
+        float lo = 0f, hi = -1f;
+        for (float d = 0f; d <= maxDist; d += step)
+        {
+            Vector3 p = ray.origin + ray.direction * d;
+            if (p.y <= ants.GroundHeight(p)) { hi = d; break; }
+            lo = d;
+        }
+        if (hi < 0f) return ray.origin + ray.direction * maxDist;
+        for (int i = 0; i < 6; i++)
+        {
+            float mid = (lo + hi) * 0.5f;
+            Vector3 p = ray.origin + ray.direction * mid;
+            if (p.y <= ants.GroundHeight(p)) hi = mid; else lo = mid;
+        }
+        Vector3 ground = ray.origin + ray.direction * hi;
+
+        var ant = ants.FindNearest(ground, 3f);
+        if (ant != null)
+        {
+            Vector3 p = ant.AimPoint;
+            float t = Vector3.Distance(PivotPosition, p) / Mathf.Max(1f, weapon.projectileSpeed);
+            return p + ant.velocity * t;
+        }
+        var system = AnthillSystem.Instance;
+        if (system != null)
+            foreach (var h in system.Anthills)
+            {
+                if (h.IsRuins || h.removed || h.view == null) continue;
+                Vector3 d = ground - h.position;
+                d.y = 0f;
+                if (d.magnitude <= h.radius) return HillPoint(h);
+            }
+        return ground;
+    }
 
     void ValidateTargets(float range)
     {

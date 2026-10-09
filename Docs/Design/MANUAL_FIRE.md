@@ -1,0 +1,36 @@
+# Manual fire (T)
+
+**Status:** built and compiles; not yet play-tested in the editor (see Known gaps).
+
+Truck weapons normally pick targets themselves. **T** switches them to manual: they aim at the
+camera crosshair (screen centre) and fire while the left mouse button is held. T again returns to auto.
+
+## Where the code is
+- `Assets/Scripts/Game/Weapons/WeaponController.cs` — `manual` branch in `Update`, `ManualAimPoint`, `TriggerHeld`.
+- `Assets/Scripts/Game/Weapons/TruckWeapons.cs` — static `ManualAim` flag (PlayerPrefs `weapons.manualAim`).
+- `Assets/Scripts/Game/LocalTruckInput.cs` — the T key.
+- `Assets/Scripts/Game/GameUI.cs` — crosshair "+", "РУЧНОЙ ОГОНЬ" label, help line.
+
+## Decisions and deviations
+| Choice | Why |
+|---|---|
+| Aim at the screen centre, not the cursor | The cursor is locked for mouse-look during play (`CameraFollow`), so the crosshair is the only pointer. |
+| Aim point = where the camera ray meets the ground (march 1 m + bisect on `AntManager.GroundHeight`) | Ants have no physics colliders; the terrain height function is what the sim uses. |
+| Snap to an ant within 3 m of that ground point (led by its velocity), or to an anthill dome if the point is inside its radius | Hitting a moving ant from a raw ground point would be very fiddly; the weapon still has to turn and be inside the spread cone to fire. |
+| Fire only while `Cursor.lockState == Locked` | Same condition as the camera's mouse control, so clicking in menus/garage/pause/level-up/debug overlay never shoots. |
+| Applies to `truckWeapon` controllers only | Base towers stay automatic. |
+| Manual mode ignores `CanEngage`/range for aiming | The barrel clamps itself to the elevation limits; projectiles already die at range. |
+| Flag is saved in PlayerPrefs | The choice survives restarts. Not part of the save slot. |
+| Key T | Free; F/E/R/M/Space/WASD are taken. |
+
+## Known gaps
+- Not play-tested: aim feel, the 3 m snap radius, and whether projectiles hit ants when aimed at the ground are unchecked.
+- Aiming at the sky just follows the ray (barrel clamps to max elevation).
+- Several mounts all aim at the same point (parallax between mounts is not compensated).
+- No gamepad support; no rebind UI.
+
+## Process notes
+- No scene rebuild needed (code and runtime-built HUD only).
+
+## Implementation log
+- 2026-10-09: added manual-fire toggle (T), crosshair HUD, doc.

@@ -28,6 +28,7 @@ public class GameUI : MonoBehaviour
     Image cargoFillImage;
     Text hpText, xpText, cargoText, storageText, timeText, infoText, hintText, toastText, deathText;
     Image damageFlash;
+    Text crosshair, aimModeText;
     GameObject levelUpPanel, deathPanel, defeatPanel;
     RectTransform hqFill;
     Text hqText, defeatText, alertText;
@@ -105,6 +106,10 @@ public class GameUI : MonoBehaviour
         else if (Truck.InGarage) hintText.text = "<b>E</b> — открыть гараж";
         else if (Truck.AtBase) hintText.text = health.Current < health.Max ? "На базе — ремонт" : "На базе";
         else hintText.text = "";
+
+        bool manualAim = TruckWeapons.ManualAim;
+        crosshair.enabled = manualAim;
+        aimModeText.text = manualAim ? "<color=#ffd060><b>РУЧНОЙ ОГОНЬ</b></color>  ЛКМ — стрелять,  T — автоприцел" : "";
 
         gauges.Update(Truck.Car);
         UpdateBase(defense);
@@ -361,8 +366,15 @@ public class GameUI : MonoBehaviour
         toastText = UIFactory.Text("Toast", h, 32, TextAnchor.MiddleCenter);
         UIFactory.Place(toastText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-400f, 210f), new Vector2(400f, 260f));
 
+        crosshair = UIFactory.Text("Crosshair", h, 40, TextAnchor.MiddleCenter);
+        crosshair.text = "+";
+        UIFactory.Place(crosshair.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-30f, -30f), new Vector2(30f, 30f));
+
+        aimModeText = UIFactory.Text("AimMode", h, 24, TextAnchor.MiddleCenter);
+        UIFactory.Place(aimModeText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-300f, 100f), new Vector2(300f, 140f));
+
         var help = UIFactory.Text("Help", h, 20, TextAnchor.LowerLeft);
-        help.text = "WASD — езда    Space — ручник    F — на колёса    Мышь — камера (Alt — курсор)    Колесо — зум    M — карта    Esc — пауза    F1 — отладка    F2 — скорость    F3 — настройка езды";
+        help.text = "WASD — езда    Space — ручник    F — на колёса    T — ручной огонь    Мышь — камера (Alt — курсор)    Колесо — зум    M — карта    Esc — пауза    F1 — отладка    F2 — скорость    F3 — настройка езды";
         UIFactory.Place(help.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(20f, 16f), new Vector2(-20f, 60f));
 
         gauges = new DriveGauges(h);

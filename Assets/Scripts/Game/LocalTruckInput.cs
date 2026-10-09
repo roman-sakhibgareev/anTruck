@@ -27,6 +27,7 @@ public class LocalTruckInput : MonoBehaviour
             if (kb.fKey.wasPressedThisFrame) truck.QueueAction(TruckActions.Flip);
             if (kb.enterKey.wasPressedThisFrame || kb.rKey.wasPressedThisFrame) truck.QueueAction(TruckActions.Respawn);
             if (kb.eKey.wasPressedThisFrame) truck.QueueAction(TruckActions.Interact);
+            if (kb.tKey.wasPressedThisFrame) TruckWeapons.ManualAim = !TruckWeapons.ManualAim;
         }
         if (DebugOptions.TryGetAutopilot(truck.transform, out float autoThrottle, out float autoSteer))
         {

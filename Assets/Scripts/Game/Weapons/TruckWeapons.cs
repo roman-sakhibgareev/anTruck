@@ -54,6 +54,24 @@ public class TruckWeapons : MonoBehaviour
         public float TurnSpeed => stats.GetWeapon(weapon, StatType.TurnSpeed);
     }
 
+    // Manual mode (T): truck weapons aim at the crosshair and fire while the left mouse button is held.
+    // Saved between runs; the dummy truck's weapons are silent anyway.
+    const string ManualKey = "weapons.manualAim";
+    static int manualAim = -1;
+    public static bool ManualAim
+    {
+        get
+        {
+            if (manualAim < 0) manualAim = PlayerPrefs.GetInt(ManualKey, 0);
+            return manualAim == 1;
+        }
+        set
+        {
+            manualAim = value ? 1 : 0;
+            PlayerPrefs.SetInt(ManualKey, manualAim);
+        }
+    }
+
     Slot[] slots;
     TruckEntity entity;
     bool firing = true;
