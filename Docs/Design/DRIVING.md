@@ -55,7 +55,7 @@ Figures are from memory of factory data (approximate, not re-checked against a s
 ## Known gaps
 - Per-truck feel only smoke-tested (all eight accelerate, shift and top out at their own numbers); the KrAZ/Ural launch on grass is slow and spins the wheels, tyres/wheel size are the same for all trucks.
 - Feel not judged by a human yet; all defaults (engine torque 380, 5 gear speeds, grips) are first guesses. Use F3.
-- Tracks are **not saved** with the game and not shown on roads; cap 150 000 quads, then the cell farthest from the camera is dropped. Transparent quads sit 5 cm above the terrain: far terrain LOD may clip them slightly (not checked at distance).
+- Tracks are **not saved** with the game; cap 150 000 quads, then the cell farthest from the camera is dropped. Transparent quads sit 5 cm above the terrain: far terrain LOD may clip them slightly (not checked at distance).
 - Only the four collider wheels leave marks (6-wheel trucks: the extra axle shares the rear marks).
 - No limited-slip differential: torque is split equally between the rear wheels.
 - Handbrake slide with full steer at speed was only checked for the stopping distance (it stops fast), not for the exact drift character.
@@ -69,4 +69,5 @@ Figures are from memory of factory data (approximate, not re-checked against a s
 - Files deliberately not committed: Chunk/Solid scenery assets and other pre-existing modifications.
 
 ## Implementation log
+- 2026-10-09: road marks added (faint dark trace, darker when skidding; 8 mark kinds now).
 - 2026-10-09: gearbox, gauges, F3 panel, surface grip, handbrake, tyre tracks, quick start.

@@ -383,13 +383,13 @@ public class CarController : MonoBehaviour
         rb.AddForce(-v / speed * resistance);
     }
 
-    // Lays a segment of track behind a wheel that is pressed into soft ground.
+    // Lays a segment of track behind a wheel (dark ruts in soft ground, a faint trace on the road).
     void StampTrack(int i, DriveTuning t)
     {
         var tracks = TyreTracks.Instance;
         if (tracks == null) return;
         var wheel = Wheels[i];
-        if (!grounded[i] || !Surfaces.IsSoft(surfaces[i]) || Mathf.Abs(ForwardSpeed) < 0.4f || !wheel.GetGroundHit(out WheelHit hit))
+        if (!grounded[i] || Mathf.Abs(ForwardSpeed) < 0.4f || !wheel.GetGroundHit(out WheelHit hit))
         {
             hasMark[i] = false;
             return;

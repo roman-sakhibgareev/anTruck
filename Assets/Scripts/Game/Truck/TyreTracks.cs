@@ -1,7 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Tyre marks on soft ground (dirt, grass, fields) that stay for good. Every mark is one flat
+// Tyre marks on the ground (dirt, grass, fields: dark ruts; road: a faint, lighter trace) that stay for good. Every mark is one flat
 // quad laid on the terrain, kept as a matrix in 64 m map cells and drawn with GPU instancing —
 // no GameObjects, no colliders, nothing per frame but the draw calls of the cells near the camera.
 // Memory is the only cost: 64 bytes per quad (about 8 quads per metre of four-wheel driving), and
@@ -22,7 +22,7 @@ public class TyreTracks : MonoBehaviour
     const float MinSegment = 0.55f;
     const float Lift = 0.05f;
     const int Batch = 1023;
-    const int Kinds = 6;   // dirt / grass / field × normal / heavy
+    const int Kinds = 8;   // dirt / grass / field / road × normal / heavy
 
     class Cell
     {
@@ -74,6 +74,10 @@ public class TyreTracks : MonoBehaviour
         materials[3] = MakeMaterial(tex, grass, 0.8f);
         materials[4] = MakeMaterial(tex, field, 0.5f);
         materials[5] = MakeMaterial(tex, field, 0.8f);
+        // Road: faint dust / rubber, a skid shows darker.
+        var road = new Color(0.1f, 0.1f, 0.1f);
+        materials[6] = MakeMaterial(tex, road, 0.16f);
+        materials[7] = MakeMaterial(tex, road, 0.5f);
     }
 
     void OnDestroy()
@@ -141,8 +145,8 @@ public class TyreTracks : MonoBehaviour
         if (length < MinSegment) return false;
         if (length > 4f) return true;   // teleport or a long hop: no track across it
 
-        int kind = (surface == Surface.Dirt ? 0 : surface == Surface.Grass ? 1 : 2) * 2 + (heavy ? 1 : 0);
-        float width = heavy ? 0.5f : 0.4f;
+        int kind = (surface == Surface.Dirt ? 0 : surface == Surface.Grass ? 1 : surface == Surface.Field ? 2 : 3) * 2 + (heavy ? 1 : 0);
+        float width = heavy ? 0.5f : surface == Surface.Road ? 0.34f : 0.4f;
         Vector3 mid = (from + to) * 0.5f + normal * Lift;
         var rot = Quaternion.LookRotation(d / length, normal);
         var m = Matrix4x4.TRS(mid, rot, new Vector3(width, 1f, length * 1.12f));
