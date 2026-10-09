@@ -80,6 +80,8 @@ public class MenuUI : MonoBehaviour
         Menu("Settings", frame.transform, "Настройки", () => ShowSettings(true), -250f);
         Menu("Quit", frame.transform, "Выйти из игры", () => game.QuitGame(), -350f);
 
+        VersionLabel(frame.transform);
+
         saveNote = SovietUI.Label("Note", frame.transform, 20, TextAnchor.MiddleLeft, false);
         UIFactory.PlaceCentered(saveNote.rectTransform, new Vector2(0f, 0.5f), new Vector2(PanelX, -440f), new Vector2(ButtonW, 70f));
 
@@ -88,6 +90,15 @@ public class MenuUI : MonoBehaviour
         antArea.SetParent(frame.transform, false);
         UIFactory.Place(antArea, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(0f, 0f), new Vector2(660f, 0f));
         SovietUI.Ants(antArea, 9);
+    }
+
+    // Build/version stamp in the bottom-right corner (see BuildInfo).
+    static void VersionLabel(Transform parent)
+    {
+        var v = SovietUI.Label("Version", parent, 20, TextAnchor.LowerRight, false);
+        v.text = BuildInfo.Label;
+        v.raycastTarget = false;
+        UIFactory.Place(v.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-520f, 12f), new Vector2(-16f, 44f));
     }
 
     // ---------- Confirm dialog ----------
@@ -230,6 +241,7 @@ public class MenuUI : MonoBehaviour
         var dim = UIFactory.Image("PauseMenu", root, SovietUI.Dim);
         UIFactory.Stretch(dim.rectTransform);
         pauseMenu = dim.gameObject;
+        VersionLabel(dim.transform);
 
         // Central metal plate with the buttons; the ants live on it.
         var plate = SovietUI.Panel("Plate", dim.transform);
