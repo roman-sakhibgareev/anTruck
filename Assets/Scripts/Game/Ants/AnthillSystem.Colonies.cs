@@ -77,8 +77,11 @@ public partial class AnthillSystem
         for (int i = 0; i < total; i++)
         {
             bool isNear = i < near;
-            Vector3 best = default;
+            Vector3 best = default, firstHill = default;
             bool found = false;
+            // Some far towns are founded in the map's abandoned villages.
+            if (!isNear && i < near + settings.villageStartTowns && TryVillageStartTown(sectors[i], 360f / total, rng, out best, out firstHill))
+                found = true;
             for (int k = 0; k < 90 && !found; k++)
             {
                 // The first tries keep the sector, later ones may pick any bearing.
@@ -97,6 +100,7 @@ public partial class AnthillSystem
                 for (int c = 0; c < colonies.Count; c++) room = Mathf.Min(room, FlatDistance(pos, colonies[c].center));
                 if (room < settings.colonySpacing) continue;
                 best = pos;
+                firstHill = pos;
                 found = true;
             }
             if (!found)
@@ -109,7 +113,7 @@ public partial class AnthillSystem
             int hills = rng.Next(range.x, range.y + 1);
             for (int n = 0; n < hills; n++)
             {
-                Vector3 spot = best;
+                Vector3 spot = firstHill;
                 if (n > 0 && !FindTownSpot(colony, out spot)) break;
                 var h = CreateAnthill(spot, 1);
                 h.colonyId = colony.id;
@@ -259,7 +263,13 @@ public partial class AnthillSystem
             colonyId = front.id;
             return true;
         }
-        if (FindFrontSpot(c != null ? c.center : h.position, out spot))
+        Vector3 from = c != null ? c.center : h.position;
+        if (Range(0f, 1f) < settings.villageSettleChance && FindVillageFrontSpot(from, out spot, out Vector3 villageCenter))
+        {
+            colonyId = CreateColony(villageCenter).id;
+            return true;
+        }
+        if (FindFrontSpot(from, out spot))
         {
             // The town exists from now on, so others keep their distance from it.
             colonyId = CreateColony(spot).id;
@@ -498,7 +508,7 @@ public partial class AnthillSystem
         foreach (var c in sorted)
         {
             float bearing = Mathf.Atan2(c.center.x - BaseCenter.x, c.center.z - BaseCenter.z) * Mathf.Rad2Deg;
-            sb.Append($"\n  #{c.id} {c.baseDistance:0} m @{bearing:0}°: hills {c.hills}+{c.sites} shields {c.shields}" +
+            sb.Append($"\n  #{c.id} {c.baseDistance:0} m @{bearing:0}°: hills {c.hills}+{c.sites} shields {c.shields}" + (VillageAt(c.center) >= 0 ? " VILLAGE" : "") +
                       (c.hive != null ? $" HIVE hp {c.hive.health:0} giants {c.hive.TotalSoldiers}" : c.hiveBuilding ? " hive building" : ""));
         }
         return sb.ToString();

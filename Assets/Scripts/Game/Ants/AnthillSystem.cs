@@ -145,6 +145,7 @@ public partial class AnthillSystem : MonoBehaviour
     {
         for (int i = groups.Count - 1; i >= 0; i--) RemoveGroup(groups[i]);
         colonies.Clear();
+        ResetVillages();
         hunterTimer = settings != null ? Range(settings.hunterRespawn.x, settings.hunterRespawn.y) * 0.3f : 30f;
         AnthillsBuilt = AnthillsDestroyed = ExpansionsCancelled = RaidsLaunched = SuppliesDelivered = HivesBuilt = 0;
         GraceSkipped = false;
@@ -176,6 +177,7 @@ public partial class AnthillSystem : MonoBehaviour
             Anthill h = anthills[i];
             if (h.IsRuins)
             {
+                SyncMounds(h);
                 h.ruinsTimer -= t;
                 if (h.ruinsTimer <= 0f)
                 {
@@ -187,6 +189,7 @@ public partial class AnthillSystem : MonoBehaviour
             }
             UpdateQueen(h, t);
             Produce(h, t);
+            UpdateMounds(h, t);
             if (!TryExpedition(h, t))
             {
                 TryLaunchRaid(h);
@@ -466,6 +469,8 @@ public partial class AnthillSystem : MonoBehaviour
     // neighbours never overlap, and together they cover the whole map).
     bool PickForageSpot(Anthill h, out Vector3 spot)
     {
+        // Now and then: an abandoned village (rich loot, see AnthillSystem.Villages).
+        if (HasVillages && Range(0f, 1f) < settings.villageForageChance && PickVillageForageSpot(h, out spot)) return true;
         for (int k = 0; k < 24; k++)
         {
             float a = Range(0f, Mathf.PI * 2f);
@@ -565,7 +570,7 @@ public partial class AnthillSystem : MonoBehaviour
     // Home: the ants rejoin the anthill and the supplies fill its bars.
     void DeliverForager(Forager f, Anthill h)
     {
-        float supplies = f.carrying ? f.Workers * settings.carryPerWorker : 0f;
+        float supplies = f.carrying ? f.Workers * settings.carryPerWorker * LootMultAt(f.target) : 0f;
         h.counts[(int)AntRoleType.Worker] += f.Workers;
         h.counts[(int)AntRoleType.Soldier] += f.Soldiers;
         f.counts[0] = f.counts[1] = 0;
@@ -1004,6 +1009,7 @@ public partial class AnthillSystem : MonoBehaviour
     void SetAnthillLevel(Anthill h, int level)
     {
         var stats = LevelOf(h, level);
+        if (!h.abomination && h.level != level) RemapMounds(h, h.level, level);
         float oldMax = h.maxHealth, oldQueenMax = h.queenMaxHealth;
         h.level = level;
         // A level-up adds the extra health on top of what is left.
@@ -1226,7 +1232,7 @@ public partial class AnthillSystem : MonoBehaviour
                 ruinsTimer = h.ruinsTimer, productionTimer = h.productionTimer, expeditionTimer = h.expeditionTimer,
                 health = h.health, tier = h.tier, destroyed = h.IsRuins, levelProgress = h.levelProgress, queenProgress = h.queenProgress,
                 queenReady = h.queenReady, forageTimer = h.forageTimer, totalSupplies = h.totalSupplies,
-                colonyId = h.colonyId, abomination = h.abomination,
+                colonyId = h.colonyId, abomination = h.abomination, moundMask = h.moundMask, moundProgress = h.moundProgress,
             });
         }
         foreach (var c in colonies) save.colonies.Add(new ColonySave { id = c.id, center = c.center });
@@ -1261,6 +1267,8 @@ public partial class AnthillSystem : MonoBehaviour
             h.queenReady = hs.queenReady;
             h.forageTimer = hs.forageTimer;
             h.totalSupplies = hs.totalSupplies;
+            h.moundMask = hs.moundMask;
+            h.moundProgress = hs.moundProgress;
             // Saves from before the anthill had its own health: alive ones are at full health,
             // the destroyed ones had no queen.
             bool destroyed = hs.destroyed || (!hs.hasQueen && hs.health <= 0f && hs.ruinsTimer > 0f);
@@ -1454,6 +1462,7 @@ public partial class AnthillSystem : MonoBehaviour
             if (FlatDistance(point, h.position) <= h.radius + radius && point.y - h.position.y <= h.view.Height + radius)
                 DamageAnthill(h, damage, sourceId);
         }
+        SplashMounds(point, radius, damage);
     }
 
     // ---------- Materialization ----------

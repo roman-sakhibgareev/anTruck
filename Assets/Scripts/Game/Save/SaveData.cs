@@ -113,6 +113,8 @@ public class AnthillSave
     public int tier;
     public int colonyId;
     public bool abomination;
+    public int moundMask;
+    public float moundProgress;
 }
 
 [Serializable]

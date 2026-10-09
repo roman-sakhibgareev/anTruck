@@ -19,6 +19,11 @@ public static class MapLayers
             int z = Mathf.Clamp(Mathf.RoundToInt(local.z / data.size.z * (data.alphamapHeight - 1)), 0, data.alphamapHeight - 1);
             if (data.GetAlphamaps(x, z, 1, 1)[0, 0, RoadLayer] > 0.15f) return false;
         }
-        return !Physics.CheckSphere(pos + Vector3.up * (radius + 1f), radius, 1 << Scenery, QueryTriggerInteraction.Ignore);
+        // (the dirt heaps ants pile up around their hills do not count)
+        int n = Physics.OverlapSphereNonAlloc(pos + Vector3.up * (radius + 1f), radius, overlap, 1 << Scenery, QueryTriggerInteraction.Ignore);
+        for (int i = 0; i < n; i++) if (overlap[i].GetComponentInParent<AntMound>() == null) return false;
+        return n < overlap.Length;
     }
+
+    static readonly Collider[] overlap = new Collider[64];
 }

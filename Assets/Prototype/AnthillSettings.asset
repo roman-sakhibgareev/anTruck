@@ -16,6 +16,230 @@ MonoBehaviour:
   mapV2Migrated: 1
   mapV3Migrated: 1
   levelsV2: 1
+  antsV4Migrated: 1
+  villages:
+  - center: {x: -2582.8262, y: -2791.3606}
+    radius: 134
+    houses: 23
+  - center: {x: -2037.3021, y: -2630.3672}
+    radius: 110
+    houses: 15
+  - center: {x: -304.39633, y: -2555.377}
+    radius: 95
+    houses: 10
+  - center: {x: 211.96916, y: -2628.909}
+    radius: 92
+    houses: 9
+  - center: {x: 920.6564, y: -2497.678}
+    radius: 137
+    houses: 24
+  - center: {x: 1477.5044, y: -2746.2876}
+    radius: 116
+    houses: 17
+  - center: {x: 1901.6825, y: -2652.2869}
+    radius: 128
+    houses: 21
+  - center: {x: 2820.847, y: -2482.861}
+    radius: 104
+    houses: 13
+  - center: {x: -2645.6848, y: -2022.9376}
+    radius: 110
+    houses: 15
+  - center: {x: -2211.3435, y: -1889.412}
+    radius: 134
+    houses: 23
+  - center: {x: -1476.7184, y: -2138.9644}
+    radius: 125
+    houses: 20
+  - center: {x: -1052.4242, y: -2192.4102}
+    radius: 119
+    houses: 18
+  - center: {x: -289.16803, y: -2079.6677}
+    radius: 89
+    houses: 8
+  - center: {x: 268.84467, y: -2215.8757}
+    radius: 113
+    houses: 16
+  - center: {x: 912.8301, y: -1997.0087}
+    radius: 125
+    houses: 20
+  - center: {x: 1620.6506, y: -2146.8384}
+    radius: 110
+    houses: 15
+  - center: {x: 2155.3652, y: -2067.5825}
+    radius: 137
+    houses: 24
+  - center: {x: 2690.8037, y: -2120.633}
+    radius: 101
+    houses: 12
+  - center: {x: -2150.3306, y: -1424.9775}
+    radius: 107
+    houses: 14
+  - center: {x: -1515.4487, y: -1355.5134}
+    radius: 104
+    houses: 13
+  - center: {x: -850.1205, y: -1503.5535}
+    radius: 125
+    houses: 20
+  - center: {x: -324.23312, y: -1576.2906}
+    radius: 125
+    houses: 20
+  - center: {x: 286.5494, y: -1496.7792}
+    radius: 116
+    houses: 17
+  - center: {x: 868.91565, y: -1308.1332}
+    radius: 110
+    houses: 15
+  - center: {x: 1601.5287, y: -1354.9918}
+    radius: 95
+    houses: 10
+  - center: {x: 2070.2544, y: -1298.7754}
+    radius: 104
+    houses: 13
+  - center: {x: 2495.969, y: -1466.5983}
+    radius: 125
+    houses: 20
+  - center: {x: -2682.4358, y: -924.2815}
+    radius: 104
+    houses: 13
+  - center: {x: -2201.3625, y: -748.23553}
+    radius: 119
+    houses: 18
+  - center: {x: -1608.6327, y: -1038.6947}
+    radius: 92
+    houses: 9
+  - center: {x: -745.9208, y: -937.0286}
+    radius: 101
+    houses: 12
+  - center: {x: 1945.7405, y: -815.4021}
+    radius: 107
+    houses: 14
+  - center: {x: 2620.3853, y: -1056.3434}
+    radius: 122
+    houses: 19
+  - center: {x: -2711.722, y: -441.89767}
+    radius: 128
+    houses: 21
+  - center: {x: -842.9346, y: -190.8288}
+    radius: 137
+    houses: 24
+  - center: {x: -225.69446, y: -318.50433}
+    radius: 110
+    houses: 15
+  - center: {x: 145.06268, y: -382.88812}
+    radius: 110
+    houses: 15
+  - center: {x: 899.8307, y: -392.6462}
+    radius: 122
+    houses: 19
+  - center: {x: 1892.6425, y: -398.50827}
+    radius: 104
+    houses: 13
+  - center: {x: 2706.5999, y: -274.3325}
+    radius: 128
+    houses: 21
+  - center: {x: -1909.1486, y: 287.5409}
+    radius: 131
+    houses: 22
+  - center: {x: -1517.7238, y: 368.0798}
+    radius: 110
+    houses: 15
+  - center: {x: -132.75487, y: 351.31906}
+    radius: 101
+    houses: 12
+  - center: {x: 809.27594, y: 383.99887}
+    radius: 92
+    houses: 9
+  - center: {x: 1512.423, y: 325.67944}
+    radius: 122
+    houses: 19
+  - center: {x: 2542.828, y: 419.4624}
+    radius: 113
+    houses: 16
+  - center: {x: -2647.2842, y: 730.2898}
+    radius: 116
+    houses: 17
+  - center: {x: -2111.2964, y: 1052.8553}
+    radius: 119
+    houses: 18
+  - center: {x: -1568.7516, y: 804.584}
+    radius: 137
+    houses: 24
+  - center: {x: -965.44635, y: 884.4195}
+    radius: 134
+    houses: 23
+  - center: {x: -320.96103, y: 1018.23944}
+    radius: 128
+    houses: 21
+  - center: {x: 360.77164, y: 717.7974}
+    radius: 122
+    houses: 19
+  - center: {x: 722.45886, y: 750.7809}
+    radius: 113
+    houses: 16
+  - center: {x: 2149.3267, y: 760.1118}
+    radius: 128
+    houses: 21
+  - center: {x: 2644.4998, y: 997.06726}
+    radius: 98
+    houses: 11
+  - center: {x: -2703.9575, y: 1427.198}
+    radius: 119
+    houses: 18
+  - center: {x: -2119.4868, y: 1621.1381}
+    radius: 89
+    houses: 8
+  - center: {x: -1012.05676, y: 1514.1398}
+    radius: 107
+    houses: 14
+  - center: {x: -250.03793, y: 1386.5715}
+    radius: 92
+    houses: 9
+  - center: {x: 119.93801, y: 1599.7198}
+    radius: 92
+    houses: 9
+  - center: {x: 1020.25757, y: 1567.0928}
+    radius: 89
+    houses: 8
+  - center: {x: 1908.0507, y: 1450.4589}
+    radius: 104
+    houses: 13
+  - center: {x: -2197.2815, y: 2044.0933}
+    radius: 89
+    houses: 8
+  - center: {x: -1539.5985, y: 2099.3835}
+    radius: 116
+    houses: 17
+  - center: {x: -388.03656, y: 1953.101}
+    radius: 113
+    houses: 16
+  - center: {x: 398.0942, y: 2157.0503}
+    radius: 122
+    houses: 19
+  - center: {x: 1345.1211, y: 2115.4358}
+    radius: 101
+    houses: 12
+  - center: {x: 2128.3066, y: 2133.3025}
+    radius: 113
+    houses: 16
+  - center: {x: 2496.9512, y: 2208.8247}
+    radius: 107
+    houses: 14
+  - center: {x: -2184.2905, y: 2532.2307}
+    radius: 116
+    houses: 17
+  - center: {x: -1586.1887, y: 2827.8804}
+    radius: 89
+    houses: 8
+  - center: {x: 230.2567, y: 2792.2402}
+    radius: 101
+    houses: 12
+  - center: {x: 1023.7776, y: 2716.9658}
+    radius: 101
+    houses: 12
+  - center: {x: 1615.3595, y: 2718.4275}
+    radius: 125
+    houses: 20
   useFixedSeed: 0
   seed: 12345
   simTickInterval: 0.5
@@ -38,6 +262,8 @@ MonoBehaviour:
   moraleBreak: 0.55
   surroundSoldiers: 8
   hurtLeashFactor: 1.4
+  huntLeash: 300
+  huntMemory: 20
   levels:
   - prefab: {fileID: 3688458334777989502, guid: b88a6e0585430e648ba681d7f1b95cfb, type: 3}
     diameter: 13
@@ -45,7 +271,7 @@ MonoBehaviour:
     modelScale: 1
     health: 1500
     workerCap: 35
-    soldierCap: 25
+    soldierCap: 32
     levelUpSupplies: 250
     queenSupplies: 500
     productionInterval: 12
@@ -54,7 +280,7 @@ MonoBehaviour:
     raiderCap: 0
     queenHealth: 300
     queenOnTop: 0
-    raidSoldiers: 14
+    raidSoldiers: 18
     raidWorkers: 0
     color: {r: 0.8, g: 0.55, b: 0.3, a: 1}
   - prefab: {fileID: 2940922678144947473, guid: 211e4260cb8171840973f47c12e3357b, type: 3}
@@ -63,7 +289,7 @@ MonoBehaviour:
     modelScale: 1
     health: 3000
     workerCap: 55
-    soldierCap: 40
+    soldierCap: 50
     levelUpSupplies: 700
     queenSupplies: 600
     productionInterval: 9
@@ -72,7 +298,7 @@ MonoBehaviour:
     raiderCap: 0
     queenHealth: 400
     queenOnTop: 1
-    raidSoldiers: 20
+    raidSoldiers: 25
     raidWorkers: 0
     color: {r: 0.85, g: 0.35, b: 0.2, a: 1}
   - prefab: {fileID: 4679490172575280019, guid: f4436d25335d0394194f5aededb1cfbc, type: 3}
@@ -81,7 +307,7 @@ MonoBehaviour:
     modelScale: 1
     health: 5200
     workerCap: 80
-    soldierCap: 60
+    soldierCap: 75
     levelUpSupplies: 1400
     queenSupplies: 700
     productionInterval: 6
@@ -90,7 +316,7 @@ MonoBehaviour:
     raiderCap: 0
     queenHealth: 500
     queenOnTop: 1
-    raidSoldiers: 28
+    raidSoldiers: 35
     raidWorkers: 0
     color: {r: 0.75, g: 0.12, b: 0.1, a: 1}
   - prefab: {fileID: 4007359797049330174, guid: 24cb00f1229e105458c912bc7ecb1363, type: 3}
@@ -99,7 +325,7 @@ MonoBehaviour:
     modelScale: 1
     health: 8500
     workerCap: 110
-    soldierCap: 85
+    soldierCap: 105
     levelUpSupplies: 0
     queenSupplies: 800
     productionInterval: 4
@@ -108,7 +334,7 @@ MonoBehaviour:
     raiderCap: 0
     queenHealth: 640
     queenOnTop: 1
-    raidSoldiers: 40
+    raidSoldiers: 50
     raidWorkers: 0
     color: {r: 0.5, g: 0.1, b: 0.55, a: 1}
   damagedThreshold: 0.5
@@ -117,7 +343,7 @@ MonoBehaviour:
   queenSpawnCapMultiplier: 1.5
   queenReturnDelay: 8
   ruinsLifetime: 90
-  maxAnthills: 90
+  maxAnthills: 150
   raidSpeed: 4.2
   raidChaseSpeed: 12.599999
   raidStep: {x: 40, y: 90}
@@ -136,17 +362,17 @@ MonoBehaviour:
   carryPerWorker: 3
   squadWorkers: 8
   squadMinWorkers: 4
-  workersPerEscort: 4
+  workersPerEscort: 2
   forageRest: 6
   hopperShare:
   - 0.12
   - 0.2
   - 0.3
   - 0.4
-  startWorkers: {x: 15, y: 25}
-  startSoldiers: {x: 10, y: 20}
+  startWorkers: {x: 20, y: 30}
+  startSoldiers: {x: 16, y: 26}
   expeditionMinLevel: 1
-  escortSoldiers: 5
+  escortSoldiers: 9
   escortWorkers: 10
   expeditionDistance: {x: 110, y: 260}
   expeditionMinBaseDistance: 220
@@ -167,8 +393,8 @@ MonoBehaviour:
   - 0.12
   eliteMinAffixes: 01000000010000000100000002000000i
   eliteMaxAffixes: 01000000020000000300000004000000i
-  raidEliteFactor: 2
-  maxElites: 14
+  raidEliteFactor: 2.5
+  maxElites: 20
   eliteHealthMult: 1.5
   eliteSizeMult: 1.2
   eliteRewardPerAffix: 0.75
@@ -241,15 +467,15 @@ MonoBehaviour:
   spitPuddle: 3.5
   spitPuddleSeconds: 4
   spitPuddleDamage: 0.5
-  hunterMax: 02000000030000000400000006000000i
+  hunterMax: 03000000040000000600000008000000i
   hunterRespawn: {x: 90, y: 180}
   hunterMinPlayerDistance: 450
   hunterBaseKeepOut: 500
-  initialColonies: 11
-  nearColonies: 2
+  initialColonies: 18
+  nearColonies: 3
   colonyNearDistance: {x: 520, y: 1100}
-  nearColonyHills: {x: 1, y: 2}
-  initialHillsPerColony: {x: 2, y: 3}
+  nearColonyHills: {x: 1, y: 3}
+  initialHillsPerColony: {x: 3, y: 4}
   colonyStartDistance: 1700
   townMaxHills: 6
   townRadius: 140
@@ -282,6 +508,24 @@ MonoBehaviour:
     raidSoldiers: 3
     raidWorkers: 0
     color: {r: 0.25, g: 0.9, b: 0.35, a: 1}
+  villageStartTowns: 5
+  villageSettleChance: 0.6
+  villageReach: 0.9
+  villageForageChance: 0.4
+  villageForageRadius: 1100
+  villageLootMult: 2
+  villageLootCooldown: 240
+  moundSlots: 05000000080000000b0000000e000000i
+  moundBuildSeconds: 55
+  moundMinWorkers: 4
+  moundHealth: 260
+  moundGap: 10
+  moundHeight: 2.6
+  moundThickness: 4.5
+  moundArcShare: 0.72
+  moundViewRadius: 450
+  moundColor: {r: 0.45, g: 0.31, b: 0.2, a: 1}
+  moundModels: []
   hiveModels:
   - prefab: {fileID: 1777224944662432099, guid: a8ac9a5b39ea1ec41b92e545722de067, type: 3}
     diameter: 190.4

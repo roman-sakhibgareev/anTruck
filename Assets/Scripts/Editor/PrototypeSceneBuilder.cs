@@ -82,6 +82,30 @@ public static class PrototypeSceneBuilder
             anthillSettings.maxAnthills = 90;
             EditorUtility.SetDirty(anthillSettings);
         }
+        if (!anthillSettings.antsV4Migrated)
+        {
+            // More ants on the map, bigger and tougher roaming groups (Docs/Design/RUINED_TOWNS_AND_MOUNDS.md).
+            anthillSettings.antsV4Migrated = true;
+            anthillSettings.initialColonies = 18;
+            anthillSettings.nearColonies = 3;
+            anthillSettings.initialHillsPerColony = new Vector2Int(3, 4);
+            anthillSettings.nearColonyHills = new Vector2Int(1, 3);
+            anthillSettings.maxAnthills = 150;
+            anthillSettings.startWorkers = new Vector2Int(20, 30);
+            anthillSettings.startSoldiers = new Vector2Int(16, 26);
+            int[] soldierCap = { 32, 50, 75, 105 }, raidSoldiers = { 18, 25, 35, 50 };
+            for (int i = 0; i < anthillSettings.levels.Length && i < 4; i++)
+            {
+                anthillSettings.levels[i].soldierCap = soldierCap[i];
+                anthillSettings.levels[i].raidSoldiers = raidSoldiers[i];
+            }
+            anthillSettings.workersPerEscort = 2;
+            anthillSettings.escortSoldiers = 9;
+            anthillSettings.hunterMax = new[] { 3, 4, 6, 8 };
+            anthillSettings.maxElites = 20;
+            anthillSettings.raidEliteFactor = 2.5f;
+            EditorUtility.SetDirty(anthillSettings);
+        }
         var truckDefinition = LoadOrCreate<TruckDefinition>("TruckDefinition");
         var economy = LoadOrCreate<EconomySettings>("EconomySettings");
         var spacerCatalog = BuildSpacerCatalog();
@@ -98,6 +122,12 @@ public static class PrototypeSceneBuilder
         var baseController = BuildBase(padMat, defenseSettings, wallMat, gateMat, hqMat, rubbleMat);
         BuildMapBounds(boundsMat);
         HiddenTruckBuilder.Build(terrain, CountrysideBuilder.LastLayout);
+        // Where the villages are: the ants loot them and settle in them.
+        var villageSites = new System.Collections.Generic.List<AnthillSettings.VillageSite>();
+        foreach (var v in CountrysideBuilder.LastLayout.villages)
+            villageSites.Add(new AnthillSettings.VillageSite { center = v.center, radius = v.length * 0.5f + 40f, houses = v.houses });
+        anthillSettings.villages = villageSites.ToArray();
+        EditorUtility.SetDirty(anthillSettings);
 
         // Truck: start on the hangar turntable facing the door.
         var hangarSpot = baseController.hangar.transform.TransformPoint(baseController.hangar.spotLocal);

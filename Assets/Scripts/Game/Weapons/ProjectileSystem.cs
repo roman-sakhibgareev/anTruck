@@ -169,6 +169,7 @@ public class ProjectileSystem : MonoBehaviour
                     if (hitScenery && hitStructure != null && FriendlyFire) WorldActions.ApplyDamage(hitStructure.id, damage, p.ownerId);
                     if (hitScenery)
                         ImpactFx.Hit(impact, sceneryHit.normal, p.velocity.normalized, ImpactFx.Surface.Hill, 1f);
+                    // (the blast itself already reached the heaps: SplashHills)
                     else if (hitGround || hitHill != null)
                         ImpactFx.Hit(impact, Vector3.up, p.velocity.normalized, hitHill != null ? ImpactFx.Surface.Hill : ImpactFx.Surface.Ground, 1f);
                 }
@@ -187,6 +188,8 @@ public class ProjectileSystem : MonoBehaviour
                 }
                 else if (hitScenery)
                 {
+                    var mound = hitStructure == null ? sceneryHit.collider.GetComponentInParent<AntMound>() : null;
+                    if (mound != null) mound.Damage(damage);
                     if (hitStructure != null && FriendlyFire) WorldActions.ApplyDamage(hitStructure.id, damage, p.ownerId);
                     Vector3 dir = p.velocity.normalized;
                     ImpactFx.Hit(impact, sceneryHit.normal, dir, ImpactFx.Surface.Hill, Mathf.Clamp01(damage / 40f));

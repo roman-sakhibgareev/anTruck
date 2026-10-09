@@ -88,6 +88,9 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Муравейник до 20% HP (ближайший)", options.HurtNearestAnthill);
         AddButton(() => "Мерзость у ближайшего города", options.BuildHiveNearest);
         AddButton(() => "→ к мерзости", options.TeleportToHive);
+        AddButton(() => "Насыпи вокруг ближайшего муравейника", () => options.BuildMounds(false));
+        AddButton(() => "Насыпи вокруг ВСЕХ муравейников", () => options.BuildMounds(true));
+        AddButton(() => "→ к ближайшей деревне", options.TeleportToVillage);
         AddStepper(() => $"Аффикс: {Elites.Title(Elites.All[debugAffix])}", () => debugAffix = (debugAffix + Elites.All.Length - 1) % Elites.All.Length, () => debugAffix = (debugAffix + 1) % Elites.All.Length);
         AddButton(() => "+ элита с этим аффиксом", () => options.SpawnElite(1, Elites.All[debugAffix]));
         AddButton(() => "+ 3 случайных элиты", () => options.SpawnElite(3));

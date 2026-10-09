@@ -52,6 +52,18 @@ public class AnthillSettings : ScriptableObject
     [HideInInspector] public bool mapV2Migrated;
     [HideInInspector] public bool mapV3Migrated;
     [HideInInspector] public bool levelsV2;
+    [HideInInspector] public bool antsV4Migrated;
+
+    [System.Serializable]
+    public struct VillageSite
+    {
+        public Vector2 center;      // world x, z
+        public float radius;        // the built-up area, m
+        public int houses;
+    }
+
+    [Tooltip("Villages of the map (written by the scene builder): foraging loot and places for ant towns.")]
+    public VillageSite[] villages;
 
     [Header("World")]
     [Tooltip("Use 'seed' for every new game instead of a random one (to reproduce a layout).")]
@@ -362,6 +374,42 @@ public class AnthillSettings : ScriptableObject
         queenSupplies = 0f, color = new Color(0.25f, 0.9f, 0.35f),
     };
 
+    [Header("Ruined towns (the map's abandoned villages)")]
+    [Tooltip("Of the far starting towns this many are founded in a village.")]
+    public int villageStartTowns = 5;
+    [Tooltip("Chance that a young queen who would found a new front town takes a village instead (if one is in reach).")]
+    [Range(0f, 1f)] public float villageSettleChance = 0.6f;
+    [Tooltip("A village is a candidate for a new front town when it is within frontStep x this of the ideal spot.")]
+    public float villageReach = 0.9f;
+    [Tooltip("Chance that a forager column goes to a village (when one is in range and not looted lately).")]
+    [Range(0f, 1f)] public float villageForageChance = 0.4f;
+    [Tooltip("Villages up to this far from the anthill are looted.")]
+    public float villageForageRadius = 1100f;
+    [Tooltip("Supplies a worker brings from a village x this.")]
+    public float villageLootMult = 2f;
+    [Tooltip("A looted village yields nothing for this many game seconds.")]
+    public float villageLootCooldown = 240f;
+
+    [Header("Dirt mounds (walls around the hills)")]
+    [Tooltip("Heaps a hill of level 1..4 can have around it (at most 16).")]
+    public int[] moundSlots = { 5, 8, 11, 14 };
+    [Tooltip("Seconds for 10 workers to pile up one heap.")]
+    public float moundBuildSeconds = 55f;
+    [Tooltip("A hill with fewer workers at home builds nothing.")]
+    public int moundMinWorkers = 4;
+    [Tooltip("Hit points of one heap (shots and blasts wear it down; the workers pile it up again).")]
+    public float moundHealth = 260f;
+    [Tooltip("Gap between the foot of the dome and the heaps, m; and size: height, thickness, share of the slot's arc a heap covers.")]
+    public float moundGap = 10f;
+    public float moundHeight = 2.6f;
+    public float moundThickness = 4.5f;
+    [Range(0.3f, 0.85f)] public float moundArcShare = 0.72f;
+    [Tooltip("Heaps are only made real (model + collider) when a truck is this near.")]
+    public float moundViewRadius = 450f;
+    public Color moundColor = new Color(0.45f, 0.31f, 0.2f);
+    [Tooltip("Optional heap models (Blender W01_Mound_*): a length-1 m, depth-1 m, height-1 m unit model each, scaled per heap.")]
+    public GameObject[] moundModels;
+
     [System.Serializable]
     public struct HiveModel
     {
@@ -385,6 +433,7 @@ public class AnthillSettings : ScriptableObject
     public float SpitterShare(int tier) => spitterShare == null || spitterShare.Length == 0 ? 0f : spitterShare[Mathf.Clamp(tier, 0, spitterShare.Length - 1)];
     public float ExploderShare(int tier) => exploderShare == null || exploderShare.Length == 0 ? 0f : exploderShare[Mathf.Clamp(tier, 0, exploderShare.Length - 1)];
 
+    public int MoundSlots(int level) => moundSlots == null || moundSlots.Length == 0 ? 0 : Mathf.Clamp(moundSlots[Mathf.Clamp(level, 1, moundSlots.Length) - 1], 0, 16);
     public AnthillLevel GetLevel(int level) => levels[Mathf.Clamp(level, 1, levels.Length) - 1];
     public int HiveVariants => hiveModels != null && hiveModels.Length > 0 ? hiveModels.Length : 1;
 

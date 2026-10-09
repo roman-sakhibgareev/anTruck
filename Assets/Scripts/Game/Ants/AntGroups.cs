@@ -189,6 +189,11 @@ public class Anthill : AntGroup, IDamageable
     public int queenSpawned;
     public float lastHillHit = -100f;  // Time.time the dome was last hit by a truck
     public AnthillView view;
+    // Dirt heaps around the hill (AnthillSystem.Mounds): bit i = slot i is built.
+    public int moundMask;
+    public float moundProgress;        // 0..1 towards the next heap
+    public readonly List<AntMound> mounds = new List<AntMound>();   // the real heaps (a truck is near)
+    public int moundShownLevel;
 
     public override GroupKind Kind => GroupKind.Anthill;
     public override bool QueenShown => queenOut || queenReturning;

@@ -476,6 +476,24 @@ public class DebugOptions : MonoBehaviour
         truckBody.transform.rotation = truckBody.rotation = Quaternion.LookRotation(-side);
     }
 
+    // Finishes the dirt heaps around the nearest hill (or all hills).
+    public void BuildMounds(bool all)
+    {
+        var a = AnthillSystem.Instance;
+        if (a != null) a.DebugBuildMounds(all ? null : NearestAnthill());
+    }
+
+    // Next to the nearest village (the closest one that is a town, if any).
+    public void TeleportToVillage()
+    {
+        var a = AnthillSystem.Instance;
+        if (a == null || truckBody == null) return;
+        if (a.NearestVillage(truckBody.position, out Vector3 spot)) TeleportTruck(spot);
+    }
+
+    public static string MoundReport() => AnthillSystem.Instance != null ? AnthillSystem.Instance.MoundReport() : "no anthills";
+    public static string VillageReport() => AnthillSystem.Instance != null ? AnthillSystem.Instance.VillageReport() : "no anthills";
+
     public static string ColonyReport() => AnthillSystem.Instance != null ? AnthillSystem.Instance.ColonyReport() : "no anthills";
 
     // Nearest living anthill to the local truck.
