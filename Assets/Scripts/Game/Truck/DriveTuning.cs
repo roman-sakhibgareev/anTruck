@@ -116,6 +116,11 @@ public class DriveTuning : ScriptableObject
 
     public float GripOf(Surface s)
     {
+        return BaseGripOf(s) * WeatherSystem.GripMultiplier;
+    }
+
+    float BaseGripOf(Surface s)
+    {
         switch (s)
         {
             case Surface.Road: return gripRoad;

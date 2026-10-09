@@ -1,0 +1,249 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+
+// Time of day. The hour is derived from GameManager.GameTime (already saved), so loading a game
+// restores it with no extra save data. Drives the scene's directional light (sun by day, moon by
+// night), flat ambient, procedural skybox exposure, fog colour and the truck's headlights.
+// Weather (WeatherSystem) feeds in the cloud / rain / fog amounts that dim and grey all of it.
+public class DayNightCycle : MonoBehaviour
+{
+    public static DayNightCycle Instance { get; private set; }
+
+    [Tooltip("Real minutes (at game speed 1) for one 24 h day.")]
+    public float dayLengthMinutes = 20f;
+    [Tooltip("Hour of day when a new game starts.")]
+    public float startHour = 9f;
+    [Tooltip("Debug: shifts the clock (hours). Not saved.")]
+    public float debugOffsetHours;
+
+    [Header("Look")]
+    public float sunIntensityDay = 1.15f;
+    public float moonIntensity = 0.24f;
+    public Color moonColor = new Color(0.55f, 0.65f, 1f);
+    public Color ambientDay = new Color(0.40f, 0.44f, 0.50f);
+    public Color ambientNight = new Color(0.05f, 0.06f, 0.11f);
+    [Range(0f, 90f)] public float maxSunElevation = 68f;
+
+    // Set by the Hangar: 0 outside, 1 when the sun is faded out for the interior.
+    public float IndoorFade { get; set; }
+
+    public float Hour { get; private set; }
+    // 0 = full day, 1 = full night (smooth around dusk and dawn).
+    public float Night { get; private set; }
+    public bool IsNight => Night > 0.5f;
+
+    Light sun;
+    Quaternion origRotation;
+    float origIntensity;
+    Color origColor;
+    LightShadows origShadows;
+    AmbientMode origAmbientMode;
+    Color origAmbient;
+    Material origSkybox, skybox;
+    bool origFog;
+    Color origFogColor;
+    FogMode origFogMode;
+    float origFogDensity;
+    bool applied;
+
+    Light[] headlights;
+    Transform headlightsOwner;
+    static readonly int Exposure = Shader.PropertyToID("_Exposure");
+    static readonly int SkyTint = Shader.PropertyToID("_SkyTint");
+
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Create()
+    {
+        if (Object.FindFirstObjectByType<GameManager>() == null) return;
+        var go = new GameObject("Environment");
+        go.AddComponent<DayNightCycle>();
+        go.AddComponent<WeatherSystem>();
+    }
+
+    void Awake() { Instance = this; }
+    void OnDestroy() { if (Instance == this) Instance = null; }
+
+    public static string Clock(float hour)
+    {
+        int h = Mathf.FloorToInt(hour) % 24;
+        int m = Mathf.FloorToInt((hour - Mathf.Floor(hour)) * 60f);
+        return $"{h:00}:{m:00}";
+    }
+
+    public void SetHour(float hour)
+    {
+        var game = GameManager.Instance;
+        float baseHour = ComputeBaseHour(game != null ? game.GameTime : 0f);
+        debugOffsetHours = Mathf.Repeat(hour - baseHour, 24f);
+    }
+
+    float ComputeBaseHour(float gameTime)
+    {
+        return startHour + gameTime / Mathf.Max(1f, dayLengthMinutes * 60f) * 24f;
+    }
+
+    void LateUpdate()
+    {
+        var game = GameManager.Instance;
+        if (game == null || !game.IsStarted) { Restore(); return; }
+        if (!FindSun()) return;
+        if (!applied) Capture();
+
+        Hour = Mathf.Repeat(ComputeBaseHour(game.GameTime) + debugOffsetHours, 24f);
+        var weather = WeatherSystem.Instance;
+        float cloud = weather != null ? weather.Cloud : 0f;
+        float rain = weather != null ? weather.Rain : 0f;
+        float flash = weather != null ? weather.Flash : 0f;
+
+        // Sun path: east at 06:00, overhead at 12:00 (tilted to the south), west at 18:00.
+        float a = (Hour - 6f) / 24f * Mathf.PI * 2f;
+        float elev = Mathf.Sin(a);
+        Vector3 toSun = new Vector3(Mathf.Cos(a), elev * Mathf.Sin(maxSunElevation * Mathf.Deg2Rad), 0.35f).normalized;
+        float day = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.18f, 0.30f, toSun.y));
+        Night = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.40f, 0.0f, toSun.y));
+        // Twilight: the sun keeps lighting from just above the horizon until it is well below it.
+        bool sunUp = toSun.y >= -0.15f;
+
+        float dim = 1f - 0.72f * cloud - 0.1f * rain;
+        float indoor = 1f - Mathf.Clamp01(IndoorFade);
+        Vector3 toLight = sunUp ? new Vector3(toSun.x, Mathf.Max(toSun.y, 0.06f), toSun.z).normalized : -toSun;
+        sun.transform.rotation = Quaternion.LookRotation(-toLight, Vector3.up);
+        float horizon = 1f - Mathf.Clamp01(toSun.y * 3f);
+        Color sunCol = Color.Lerp(new Color(1f, 0.96f, 0.88f), new Color(1f, 0.52f, 0.28f), horizon * horizon);
+        sunCol = Color.Lerp(sunCol, new Color(0.82f, 0.86f, 0.92f), cloud * 0.6f);
+        if (sunUp)
+        {
+            sun.color = sunCol;
+            sun.intensity = sunIntensityDay * day * dim * indoor;
+        }
+        else
+        {
+            sun.color = moonColor;
+            float moonUp = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.15f, 0.45f, -toSun.y));
+            sun.intensity = moonIntensity * moonUp * (1f - 0.7f * cloud) * indoor;
+        }
+        sun.intensity += flash * 1.5f * indoor;
+        sun.shadows = (sun.intensity > 0.02f) ? origShadows : LightShadows.None;
+
+        // Ambient: dim at night and under cloud, warm at the horizon, lightning punches it up.
+        Color amb = Color.Lerp(ambientNight, ambientDay, day);
+        amb = Color.Lerp(amb, amb * new Color(1.15f, 0.85f, 0.7f), horizon * day * 0.5f);
+        amb *= 1f - 0.35f * cloud;
+        amb += new Color(0.6f, 0.65f, 0.8f) * flash;
+        RenderSettings.ambientMode = AmbientMode.Flat;
+        RenderSettings.ambientLight = amb;
+
+        if (skybox != null)
+        {
+            skybox.SetFloat(Exposure, Mathf.Lerp(0.04f, 1.25f, day) * (1f - 0.55f * cloud) + flash * 0.6f);
+            skybox.SetColor(SkyTint, Color.Lerp(new Color(0.5f, 0.5f, 0.5f), new Color(0.38f, 0.38f, 0.4f), cloud));
+        }
+
+        ApplyFog(day, cloud, rain, weather != null ? weather.Fog : 0f);
+        UpdateHeadlights(game, rain);
+    }
+
+    void ApplyFog(float day, float cloud, float rain, float fog)
+    {
+        // Haze rises with cloud and rain; thick fog is its own weather. Clear days keep the scene's fog setting.
+        float density = fog * 0.03f + rain * 0.003f + cloud * 0.0006f;
+        if (density < 0.0003f) { RenderSettings.fog = origFog; RenderSettings.fogColor = origFogColor; RenderSettings.fogMode = origFogMode; RenderSettings.fogDensity = origFogDensity; return; }
+        Color dayFog = Color.Lerp(new Color(0.66f, 0.72f, 0.80f), new Color(0.55f, 0.57f, 0.60f), Mathf.Max(cloud, rain));
+        RenderSettings.fog = true;
+        RenderSettings.fogMode = FogMode.ExponentialSquared;
+        RenderSettings.fogColor = Color.Lerp(new Color(0.02f, 0.025f, 0.045f), dayFog, day);
+        RenderSettings.fogDensity = density;
+    }
+
+    // Two spotlights on the local truck, on from dusk (earlier in storms).
+    void UpdateHeadlights(GameManager game, float rain)
+    {
+        var truck = game.LocalTruck;
+        if (truck == null) return;
+        if (headlights == null || headlightsOwner != truck.transform || headlights[0] == null)
+        {
+            headlightsOwner = truck.transform;
+            headlights = new Light[2];
+            for (int i = 0; i < 2; i++)
+            {
+                var go = new GameObject(i == 0 ? "HeadlightL" : "HeadlightR");
+                go.transform.SetParent(truck.transform, false);
+                go.transform.localPosition = new Vector3(i == 0 ? -0.9f : 0.9f, 1.0f, 2.8f);
+                go.transform.localRotation = Quaternion.Euler(6f, i == 0 ? -2f : 2f, 0f);
+                var l = go.AddComponent<Light>();
+                l.type = LightType.Spot;
+                l.range = 55f;
+                l.spotAngle = 62f;
+                l.innerSpotAngle = 25f;
+                l.color = new Color(1f, 0.93f, 0.78f);
+                l.shadows = LightShadows.None;
+                headlights[i] = l;
+            }
+        }
+        float want = Mathf.Clamp01(Night * 1.4f + rain * 0.25f);
+        foreach (var l in headlights)
+        {
+            l.intensity = Mathf.MoveTowards(l.intensity, want * 9f, Time.deltaTime * 20f);
+            l.enabled = l.intensity > 0.02f;
+        }
+    }
+
+    bool FindSun()
+    {
+        if (sun != null) return true;
+        sun = RenderSettings.sun;
+        if (sun == null)
+        {
+            foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+                if (l.type == LightType.Directional && l.enabled && (sun == null || l.intensity > sun.intensity)) sun = l;
+        }
+        return sun != null;
+    }
+
+    void Capture()
+    {
+        applied = true;
+        origRotation = sun.transform.rotation;
+        origIntensity = sun.intensity;
+        origColor = sun.color;
+        origShadows = sun.shadows;
+        origAmbientMode = RenderSettings.ambientMode;
+        origAmbient = RenderSettings.ambientLight;
+        origFog = RenderSettings.fog;
+        origFogColor = RenderSettings.fogColor;
+        origFogMode = RenderSettings.fogMode;
+        origFogDensity = RenderSettings.fogDensity;
+        origSkybox = RenderSettings.skybox;
+        if (origSkybox != null && origSkybox.HasProperty(Exposure))
+        {
+            skybox = new Material(origSkybox);
+            RenderSettings.skybox = skybox;
+        }
+        RenderSettings.sun = sun;
+        if (sunIntensityDay <= 0f) sunIntensityDay = origIntensity;
+    }
+
+    // Back at the main menu: hand the scene lighting back to its authored state.
+    void Restore()
+    {
+        if (!applied) return;
+        applied = false;
+        if (sun != null)
+        {
+            sun.transform.rotation = origRotation;
+            sun.intensity = origIntensity;
+            sun.color = origColor;
+            sun.shadows = origShadows;
+        }
+        RenderSettings.ambientMode = origAmbientMode;
+        RenderSettings.ambientLight = origAmbient;
+        RenderSettings.fog = origFog;
+        RenderSettings.fogColor = origFogColor;
+        RenderSettings.fogMode = origFogMode;
+        RenderSettings.fogDensity = origFogDensity;
+        if (origSkybox != null) RenderSettings.skybox = origSkybox;
+        if (skybox != null) { Destroy(skybox); skybox = null; }
+        if (headlights != null) foreach (var l in headlights) if (l != null) l.enabled = false;
+        Night = 0f;
+    }
+}

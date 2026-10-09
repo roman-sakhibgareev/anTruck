@@ -316,6 +316,8 @@ public class Hangar : MonoBehaviour
         var local = game != null ? game.LocalTruck : null;
         bool inside = IsInside(cam.transform.position) || (local != null && IsInside(local.transform.position));
         sunFade = Mathf.MoveTowards(sunFade, inside ? 1f : 0f, dt / 0.4f);
+        // With the day-night cycle running, it owns the sun's intensity and applies this fade itself.
+        if (DayNightCycle.Instance != null) { DayNightCycle.Instance.IndoorFade = sunFade; return; }
         if (sunFade > 0f || sunFaded)
         {
             sun.intensity = Mathf.Lerp(sunBaseIntensity, 0f, sunFade);

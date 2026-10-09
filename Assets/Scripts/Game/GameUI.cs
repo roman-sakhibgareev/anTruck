@@ -98,7 +98,9 @@ public class GameUI : MonoBehaviour
             $"Разброс: {stats.Spread:0.#}°\n" +
             $"Поворот: {stats.TurnSpeed:0}°/с\n" +
             $"Макс. скорость: {stats.Speed * 3.6f:0} км/ч\n" +
-            $"Сцепление: x{stats.Grip:0.##}";
+            $"Сцепление: x{stats.Grip:0.##}" +
+            (DayNightCycle.Instance != null && WeatherSystem.Instance != null
+                ? $"\n\n{DayNightCycle.Clock(DayNightCycle.Instance.Hour)}  {WeatherSystem.Label(WeatherSystem.Instance.Current)}" : "");
 
         var defense = baseController.defense;
         bool inBaseArea = baseController.IsInside(Truck.transform.position);

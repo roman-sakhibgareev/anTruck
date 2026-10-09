@@ -568,6 +568,20 @@ public class DebugOptions : MonoBehaviour
         if (AnthillSystem.Instance != null) AnthillSystem.Instance.GraceSkipped = true;
     }
 
+    // Day-night / weather testing: DebugOptions.SetHour(22), SetWeather("Storm"), SetWeather("") to release.
+    public void SetHour(float hour)
+    {
+        if (DayNightCycle.Instance != null) DayNightCycle.Instance.SetHour(hour);
+    }
+
+    public void SetWeather(string type)
+    {
+        if (WeatherSystem.Instance == null) return;
+        if (System.Enum.TryParse(type, true, out WeatherType t)) WeatherSystem.Instance.forced = t;
+        else WeatherSystem.Instance.forced = null;
+        WeatherSystem.Instance.Snap();
+    }
+
     public void FillAnthills()
     {
         if (AnthillSystem.Instance != null) AnthillSystem.Instance.DebugFillAnthills();
@@ -585,6 +599,11 @@ public class DebugOptions : MonoBehaviour
             var t = game.LocalTruck;
             s += $" started={game.IsStarted} hp={t.Health.Current:0}/{t.Health.Max:0} dead={game.IsTruckDead} lvl={t.Experience.Level} kills={game.Kills} paused={game.IsPaused}"
                + $" cargo={t.Cargo.Amount}/{t.Cargo.Capacity} storage={game.baseController.Storage} inBase={t.AtBase} gate={game.baseController.GateOpen:0.00} trucks={TruckEntity.All.Count}";
+        }
+        if (DayNightCycle.Instance != null && WeatherSystem.Instance != null)
+        {
+            var w = WeatherSystem.Instance;
+            s += $" clock={DayNightCycle.Clock(DayNightCycle.Instance.Hour)} night={DayNightCycle.Instance.Night:0.00} weather={w.Current} cloud={w.Cloud:0.00} rain={w.Rain:0.00} fog={w.Fog:0.00} grip={WeatherSystem.GripMultiplier:0.00}";
         }
         if (ants != null) s += $" onScene={ants.AliveCount} feral={ants.FeralCount}";
         if (anthills != null && anthills.Active)
