@@ -59,9 +59,14 @@ public class DebugOverlay : MonoBehaviour
         panel.SetActive(false);
     }
 
+    // Buttons are filed into tabs: call Group("name") and every Add* after it goes under that tab.
+    // To add an option, put one line under the right Group(...) (or start a new one).
     void BuildButtons()
     {
         if (options == null) return;
+        DebugPresets.Init(options, settings);
+
+        Group("Настройки");
         AddToggle(() => options.noLevelUps, v => options.noLevelUps = v, "Без повышения уровня");
         AddToggle(() => options.antsIgnorePlayer, v => options.antsIgnorePlayer = v, "Муравьи игнорируют грузовик");
         AddToggle(() => options.turretIgnoresAnts, v => options.turretIgnoresAnts = v, "Пушка не бьёт муравьёв");
@@ -72,40 +77,55 @@ public class DebugOverlay : MonoBehaviour
         AddToggle(() => options.towersHoldFire, v => options.towersHoldFire = v, "Башни не стреляют");
         AddToggle(() => options.infiniteFuel, v => options.infiniteFuel = v, "Бесконечное топливо");
         AddToggle(() => options.infiniteAmmo, v => options.infiniteAmmo = v, "Бесконечные патроны");
-        AddButton(() => "Патроны: 4 пакета (по типу)", () => options.GiveAmmoPacks());
-        AddButton(() => "Патроны: 10%", () => options.SetAmmo(0.1f));
-        AddButton(() => "Патроны: пусто", () => options.SetAmmo(0f));
+        AddToggle(() => options.showIntents, v => options.showIntents = v, "Намерения групп");
         AddToggle(() => NightMods.Enabled, v => NightMods.Enabled = v, "Ночное поведение муравьёв");
-        AddButton(() => "Время: 22:00 (ночь)", () => options.SetHour(22f));
-        AddButton(() => "Время: 09:00 (день)", () => options.SetHour(9f));
+        AddToggle(() => Blood.Enabled, v => Blood.Enabled = v, "Кровь");
+        AddStepper(() => $"Колонн x{AnthillSystem.ForageSplit:0.#}", () => AnthillSystem.ForageSplit = Mathf.Max(1f, AnthillSystem.ForageSplit - 0.5f), () => AnthillSystem.ForageSplit = Mathf.Min(12f, AnthillSystem.ForageSplit + 0.5f));
+        AddStepper(() => $"Видимость {settings.materializeRadius:0} м", () => settings.materializeRadius = Mathf.Max(80f, settings.materializeRadius - 40f), () => settings.materializeRadius = Mathf.Min(600f, settings.materializeRadius + 40f));
+        AddStepper(() => $"Макс. ант: {settings.maxMaterializedAnts}", () => settings.maxMaterializedAnts = Mathf.Max(100, settings.maxMaterializedAnts - 100), () => settings.maxMaterializedAnts += 100);
+        AddStepper(() => $"Эвол: {(Evolution.forcedTier >= 0 ? "фикс " : "")}{Evolution.Name(Evolution.Tier)}", () => Evolution.forcedTier = Mathf.Max(-1, Evolution.forcedTier - 1), () => Evolution.forcedTier = Mathf.Min(Evolution.MaxTier, Evolution.forcedTier + 1));
+        AddStepper(() => $"Убийств: {Evolution.Kills}", () => Evolution.Kills -= 50, () => Evolution.Kills += 50);
+        AddStepper(() => $"Крови: x{Blood.Amount:0.#}", () => Blood.Amount = Mathf.Max(0.25f, Blood.Amount - 0.25f), () => Blood.Amount = Mathf.Min(4f, Blood.Amount + 0.25f));
+        AddStepper(() => $"Брызги: x{Blood.SizeScale:0.##}", () => Blood.SizeScale = Mathf.Max(0.25f, Blood.SizeScale - 0.25f), () => Blood.SizeScale = Mathf.Min(4f, Blood.SizeScale + 0.25f));
+        AddStepper(() => $"Пятен: {Blood.DecalCount} / {Blood.MaxDecals}", () => Blood.MaxDecals = Blood.MaxDecals / 2, () => Blood.MaxDecals = Mathf.Max(1000, Blood.MaxDecals * 2));
+        AddButton(() => "Смыть кровь", Blood.Clear);
+        AddStepper(() => $"Громкость: {Sfx.MasterVolume * 100f:0}%", () => Sfx.MasterVolume = Mathf.Max(0f, Sfx.MasterVolume - 0.1f), () => Sfx.MasterVolume = Mathf.Min(1.5f, Sfx.MasterVolume + 0.1f));
+        AddButton(() => "Сбросить отладку", () => { DebugPresets.ResetToDefaults(); Toast("Отладка: настройки сброшены"); });
+        for (int i = 1; i <= DebugPresets.SlotCount; i++)
+        {
+            int slot = i;
+            AddButton(() => $"Слот {slot}: сохранить" + (DebugPresets.HasSlot(slot) ? " (занят)" : ""), () => { DebugPresets.Save(slot); Toast($"Отладка: сохранено в слот {slot}"); });
+            AddButton(() => $"Слот {slot}: загрузить" + (DebugPresets.HasSlot(slot) ? "" : " (пусто)"), () => Toast(DebugPresets.Load(slot) ? $"Отладка: загружен слот {slot}" : $"Слот {slot} пуст"));
+        }
+        AddButton(() => "Сохранить игру сейчас", options.SaveNow);
+        AddButton(() => "Загрузить сохранение", options.LoadNow);
+
+        Group("Грузовик");
         AddButton(() => "Топливо: 10%", () => options.SetFuel(0.1f));
         AddButton(() => "Топливо: пусто", () => options.SetFuel(0f));
         AddButton(() => "Топливо: полный бак", () => options.SetFuel(1f));
-        AddToggle(() => options.showIntents, v => options.showIntents = v, "Намерения групп");
+        AddButton(() => "Патроны: 4 пакета (по типу)", () => options.GiveAmmoPacks());
+        AddButton(() => "Патроны: 10%", () => options.SetAmmo(0.1f));
+        AddButton(() => "Патроны: пусто", () => options.SetAmmo(0f));
         AddButton(() => "Оружие: пулемёт 12,7", () => options.GiveWeapon("weapon_hmg127"));
         AddButton(() => "Оружие: SPAS-12", () => options.GiveWeapon("weapon_spas12"));
         AddButton(() => "Оружие: пушка 20 мм", () => options.GiveWeapon("weapon_cannon20"));
         AddButton(() => "Оружие: пушка 30 мм", () => options.GiveWeapon("weapon_cannon30"));
         AddButton(() => "+ Болванка грузовика", () => options.SpawnDummyTruck());
         AddButton(() => "Убрать болванки", options.RemoveDummyTrucks);
-        AddButton(() => "→ к ближайшему муравейнику", options.TeleportToNearestAnthill);
+        AddButton(() => "Склад +100 / кузов +10", () => { options.AddStorage(100); options.AddCargo(10); });
+        AddButton(() => "Склад −100 / кузов −10", () => { options.AddStorage(-100); options.AddCargo(-10); });
+        AddButton(() => "Все карточки +1", () => options.AddCards(null));
+        AddStepper(() => $"Карточка: {UpgradeSystem.Title(debugCard)}",
+            () => debugCard = (UpgradeType)(((int)debugCard + 8) % 9), () => debugCard = (UpgradeType)(((int)debugCard + 1) % 9));
+        AddButton(() => $"{UpgradeSystem.Title(debugCard)} +1", () => options.AddCards(debugCard));
+        AddButton(() => "Сбросить карточки", options.ResetCards);
         AddButton(() => "→ на базу", options.TeleportToBase);
-        AddButton(() => "→ полигон (плоская сетка)", () => TestPolygon.TeleportTruck(options));
         AddButton(() => "→ в ангар + гараж", options.OpenGarage);
-        AddButton(() => "+ 6 муравейников ур.3", () => options.SpawnAnthillsAroundTruck());
-        AddButton(() => "Заполнить муравейники", options.FillAnthills);
-        AddButton(() => "Припасы +100 всем муравейникам", () => options.AddSupplies(100f));
-        AddButton(() => "Королева родилась (ближайший)", options.ForceQueenBirth);
-        AddButton(() => "Уровень +1 (ближайший)", options.LevelUpNearestAnthill);
-        AddButton(() => "Муравейник до 20% HP (ближайший)", options.HurtNearestAnthill);
-        AddButton(() => "Мерзость у ближайшего города", options.BuildHiveNearest);
-        AddButton(() => "→ к мерзости", options.TeleportToHive);
-        AddButton(() => "Насыпи вокруг ближайшего муравейника", () => options.BuildMounds(false));
-        AddButton(() => "Насыпи вокруг ВСЕХ муравейников", () => options.BuildMounds(true));
-        AddButton(() => "→ к ближайшей деревне", options.TeleportToVillage);
-        AddButton(() => "Щитоносцы: стена 3 (ближайший холм)", () => options.ShieldWallNearest(3));
-        AddButton(() => "Щитоносцы: пирамида 6 (ближайший холм)", () => options.ShieldWallNearest(6));
-        AddButton(() => "Щитоносцы: пирамида 10 (ближайший холм)", () => options.ShieldWallNearest(10));
+        AddButton(() => "→ полигон (плоская сетка)", () => TestPolygon.TeleportTruck(options));
+        AddButton(() => "Убить грузовик", options.KillTruck);
+
+        Group("Муравьи");
         AddStepper(() => $"Аффикс: {Elites.Title(Elites.All[debugAffix])}", () => debugAffix = (debugAffix + Elites.All.Length - 1) % Elites.All.Length, () => debugAffix = (debugAffix + 1) % Elites.All.Length);
         AddButton(() => "+ элита с этим аффиксом", () => options.SpawnElite(1, Elites.All[debugAffix]));
         AddButton(() => "+ 3 случайных элиты", () => options.SpawnElite(3));
@@ -125,38 +145,97 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Муравьям рядом: −левая средняя", () => options.MaimNearbyAnts("Leg_L2"));
         AddButton(() => "Муравьям рядом: −передние", () => options.MaimNearbyAnts("Leg_L1", "Leg_R1"));
         AddButton(() => "Муравьям рядом: −задние", () => options.MaimNearbyAnts("Leg_L3", "Leg_R3"));
+
+        Group("Муравейники");
+        AddButton(() => "→ к ближайшему муравейнику", options.TeleportToNearestAnthill);
+        AddButton(() => "+ 6 муравейников ур.3", () => options.SpawnAnthillsAroundTruck());
+        AddButton(() => "Заполнить муравейники", options.FillAnthills);
+        AddButton(() => "Припасы +100 всем муравейникам", () => options.AddSupplies(100f));
+        AddButton(() => "Королева родилась (ближайший)", options.ForceQueenBirth);
+        AddButton(() => "Уровень +1 (ближайший)", options.LevelUpNearestAnthill);
+        AddButton(() => "Муравейник до 20% HP (ближайший)", options.HurtNearestAnthill);
+        AddButton(() => "Мерзость у ближайшего города", options.BuildHiveNearest);
+        AddButton(() => "→ к мерзости", options.TeleportToHive);
+        AddButton(() => "Насыпи вокруг ближайшего муравейника", () => options.BuildMounds(false));
+        AddButton(() => "Насыпи вокруг ВСЕХ муравейников", () => options.BuildMounds(true));
+        AddButton(() => "→ к ближайшей деревне", options.TeleportToVillage);
+        AddButton(() => "Щитоносцы: стена 3 (ближайший холм)", () => options.ShieldWallNearest(3));
+        AddButton(() => "Щитоносцы: пирамида 6 (ближайший холм)", () => options.ShieldWallNearest(6));
+        AddButton(() => "Щитоносцы: пирамида 10 (ближайший холм)", () => options.ShieldWallNearest(10));
         AddButton(() => "Колонны за припасами сейчас", options.ForceForagers);
         AddButton(() => "+ Рейд впереди (10+4)", () => options.SpawnRaidAhead());
         AddButton(() => "+ Экспедиция впереди", () => options.SpawnExpeditionAhead());
         AddButton(() => "Штурм сейчас", options.SiegeNow);
         AddButton(() => "Пропустить льготный период", options.SkipGrace);
+
+        Group("База");
         AddButton(() => "Повредить стены (−40%)", options.DamageWalls);
         AddButton(() => "Починить базу", options.RepairBase);
         AddButton(() => $"Башни: ур. {(BaseDefense.Instance != null && BaseDefense.Instance.Towers != null ? BaseDefense.Instance.Towers.Level : 0)} → +1", options.TowersLevelUp);
-        AddButton(() => "Склад +100 / кузов +10", () => { options.AddStorage(100); options.AddCargo(10); });
-        AddButton(() => "Склад −100 / кузов −10", () => { options.AddStorage(-100); options.AddCargo(-10); });
-        AddButton(() => "Все карточки +1", () => options.AddCards(null));
-        AddStepper(() => $"Карточка: {UpgradeSystem.Title(debugCard)}",
-            () => debugCard = (UpgradeType)(((int)debugCard + 8) % 9), () => debugCard = (UpgradeType)(((int)debugCard + 1) % 9));
-        AddButton(() => $"{UpgradeSystem.Title(debugCard)} +1", () => options.AddCards(debugCard));
-        AddButton(() => "Сбросить карточки", options.ResetCards);
-        AddButton(() => "Убить грузовик", options.KillTruck);
+
+        Group("Мир");
+        AddButton(() => "Время: 22:00 (ночь)", () => options.SetHour(22f));
+        AddButton(() => "Время: 09:00 (день)", () => options.SetHour(9f));
         AddButton(() => perf != null && perf.Running ? "Замер идёт…" : "Замер производительности", () => { if (perf != null) perf.Begin(); });
-        // Tuning (steppers: − / +)
-        AddStepper(() => $"Колонн x{AnthillSystem.ForageSplit:0.#}", () => AnthillSystem.ForageSplit = Mathf.Max(1f, AnthillSystem.ForageSplit - 0.5f), () => AnthillSystem.ForageSplit = Mathf.Min(12f, AnthillSystem.ForageSplit + 0.5f));
-        AddStepper(() => $"Видимость {settings.materializeRadius:0} м", () => settings.materializeRadius = Mathf.Max(80f, settings.materializeRadius - 40f), () => settings.materializeRadius = Mathf.Min(600f, settings.materializeRadius + 40f));
-        AddStepper(() => $"Макс. ант: {settings.maxMaterializedAnts}", () => settings.maxMaterializedAnts = Mathf.Max(100, settings.maxMaterializedAnts - 100), () => settings.maxMaterializedAnts += 100);
-        AddStepper(() => $"Эвол: {(Evolution.forcedTier >= 0 ? "фикс " : "")}{Evolution.Name(Evolution.Tier)}", () => Evolution.forcedTier = Mathf.Max(-1, Evolution.forcedTier - 1), () => Evolution.forcedTier = Mathf.Min(Evolution.MaxTier, Evolution.forcedTier + 1));
-        AddStepper(() => $"Убийств: {Evolution.Kills}", () => Evolution.Kills -= 50, () => Evolution.Kills += 50);
-        AddToggle(() => Blood.Enabled, v => Blood.Enabled = v, "Кровь");
-        AddStepper(() => $"Крови: x{Blood.Amount:0.#}", () => Blood.Amount = Mathf.Max(0.25f, Blood.Amount - 0.25f), () => Blood.Amount = Mathf.Min(4f, Blood.Amount + 0.25f));
-        AddStepper(() => $"Брызги: x{Blood.SizeScale:0.##}", () => Blood.SizeScale = Mathf.Max(0.25f, Blood.SizeScale - 0.25f), () => Blood.SizeScale = Mathf.Min(4f, Blood.SizeScale + 0.25f));
-        AddStepper(() => $"Пятен: {Blood.DecalCount} / {Blood.MaxDecals}", () => Blood.MaxDecals = Blood.MaxDecals / 2, () => Blood.MaxDecals = Mathf.Max(1000, Blood.MaxDecals * 2));
-        AddButton(() => "Смыть кровь", Blood.Clear);
-        AddStepper(() => $"Громкость: {Sfx.MasterVolume * 100f:0}%", () => Sfx.MasterVolume = Mathf.Max(0f, Sfx.MasterVolume - 0.1f), () => Sfx.MasterVolume = Mathf.Min(1.5f, Sfx.MasterVolume + 0.1f));
-        AddButton(() => "Сохранить сейчас", options.SaveNow);
-        AddButton(() => "Загрузить сохранение", options.LoadNow);
+
+        BuildTabs();
+        SetTab(0);
     }
+
+    void Toast(string message)
+    {
+        if (game != null && game.ui != null) game.ui.ShowToast(message);
+    }
+
+    // ---------- Tabs ----------
+
+    readonly List<string> groupNames = new List<string>();
+    readonly List<List<GameObject>> groupObjects = new List<List<GameObject>>();
+    readonly List<int> groupCounts = new List<int>();
+    readonly List<Image> tabImages = new List<Image>();
+    int tab;
+
+    void Group(string title)
+    {
+        groupNames.Add(title);
+        groupObjects.Add(new List<GameObject>());
+        groupCounts.Add(0);
+    }
+
+    void BuildTabs()
+    {
+        float width = 140f;
+        for (int i = 0; i < groupNames.Count; i++)
+        {
+            int index = i;
+            var go = new GameObject("DebugTab", typeof(RectTransform), typeof(Image), typeof(Button));
+            go.transform.SetParent(panel.transform, false);
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
+            float left = 20f + i * (width + 6f);
+            rt.offsetMin = new Vector2(left, TabTop - 38f);
+            rt.offsetMax = new Vector2(left + width, TabTop);
+            tabImages.Add(go.GetComponent<Image>());
+            go.GetComponent<Button>().onClick.AddListener(() => SetTab(index));
+            var label = NewText(go.transform, font, 20, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, true);
+            label.rectTransform.anchorMin = Vector2.zero;
+            label.rectTransform.anchorMax = Vector2.one;
+            label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
+            label.text = groupNames[i];
+        }
+    }
+
+    void SetTab(int index)
+    {
+        tab = Mathf.Clamp(index, 0, groupNames.Count - 1);
+        for (int g = 0; g < groupObjects.Count; g++)
+            foreach (var go in groupObjects[g]) go.SetActive(g == tab);
+        for (int i = 0; i < tabImages.Count; i++)
+            tabImages[i].color = i == tab ? new Color(0.75f, 0.55f, 0.15f, 0.95f) : new Color(0.15f, 0.18f, 0.24f, 0.9f);
+    }
+
+    const float TabTop = -600f;
+    const float GridTop = -646f;
 
     void AddToggle(Func<bool> get, Action<bool> set, string title)
     {
@@ -166,8 +245,9 @@ public class DebugOverlay : MonoBehaviour
     // A cell with a label and − / + buttons.
     void AddStepper(Func<string> caption, Action dec, Action inc)
     {
-        float top = -620f - (buttons.Count / 4) * 38f;
-        float left = 20f + (buttons.Count % 4) * 290f;
+        int cell = groupCounts[groupCounts.Count - 1];
+        float top = GridTop - (cell / 4) * 38f;
+        float left = 20f + (cell % 4) * 290f;
         var label = AddButton(caption, () => { });
         // Narrow the label cell and put the two buttons on its right.
         var rt = (RectTransform)label.transform.parent;
@@ -176,6 +256,7 @@ public class DebugOverlay : MonoBehaviour
         {
             var go = new GameObject("DebugStep", typeof(RectTransform), typeof(Image), typeof(Button));
             go.transform.SetParent(panel.transform, false);
+            groupObjects[groupObjects.Count - 1].Add(go);
             var r = (RectTransform)go.transform;
             r.anchorMin = r.anchorMax = new Vector2(0f, 1f);
             r.offsetMin = new Vector2(left + x, top - 34f);
@@ -193,11 +274,14 @@ public class DebugOverlay : MonoBehaviour
 
     Text AddButton(Func<string> caption, Action onClick)
     {
-        // Four columns under the statistics text.
-        float top = -620f - (buttons.Count / 4) * 38f;
-        float left = 20f + (buttons.Count % 4) * 290f;
+        // Four columns per tab under the tab bar.
+        int g = groupCounts.Count - 1;
+        int cell = groupCounts[g]++;
+        float top = GridTop - (cell / 4) * 38f;
+        float left = 20f + (cell % 4) * 290f;
         var go = new GameObject("DebugButton", typeof(RectTransform), typeof(Image), typeof(Button));
         go.transform.SetParent(panel.transform, false);
+        groupObjects[g].Add(go);
         var rt = (RectTransform)go.transform;
         rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
         rt.offsetMin = new Vector2(left, top - 34f);

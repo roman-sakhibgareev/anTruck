@@ -266,6 +266,7 @@ public class GameManager : MonoBehaviour
         }
         else
         {
+            DebugPresets.ResetToDefaults();
             Seed = anthillSettings.useFixedSeed ? anthillSettings.seed : new System.Random().Next(1, int.MaxValue);
             GameTime = 0f;
             baseController.SetState(new BaseState());
