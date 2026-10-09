@@ -316,27 +316,23 @@ public class EliteMarkers
         m.root.anchorMin = m.root.anchorMax = new Vector2(0.5f, 0.5f);
         m.root.pivot = new Vector2(0.5f, 0f);
         m.root.sizeDelta = Vector2.zero;
-        var bg = UIFactory.Image("Bg", m.root, new Color(0f, 0f, 0f, 0.7f));
-        UIFactory.PlaceCentered(bg.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(BarWidth + 4f, 13f));
-        bg.raycastTarget = false;
-        var fill = UIFactory.Image("Fill", bg.transform, new Color(0.95f, 0.35f, 0.25f));
-        fill.raycastTarget = false;
-        m.hpFill = fill.rectTransform;
-        m.hpFill.anchorMin = new Vector2(0f, 0.5f);
-        m.hpFill.anchorMax = new Vector2(0f, 0.5f);
-        m.hpFill.pivot = new Vector2(0f, 0.5f);
-        m.hpFill.anchoredPosition = new Vector2(2f, 0f);
-        m.hpFill.sizeDelta = new Vector2(BarWidth, 9f);
-        var shell = UIFactory.Image("Shell", bg.transform, new Color(0.4f, 0.7f, 1f));
+        // Same riveted bar as the HUD; the label is not used, the name floats above.
+        var fill = SovietUI.Bar("Bar", m.root, new Color(0.95f, 0.35f, 0.25f), out var unused, out _);
+        unused.gameObject.SetActive(false);
+        var bar = (RectTransform)fill.parent.parent;
+        UIFactory.PlaceCentered(bar, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(BarWidth + 10f, 20f));
+        m.hpFill = fill;
+        // Shell (armour) strip along the top of the track.
+        var shell = UIFactory.Image("Shell", fill.parent, new Color(0.4f, 0.7f, 1f));
         shell.raycastTarget = false;
         m.shellFill = shell.rectTransform;
-        m.shellFill.anchorMin = m.shellFill.anchorMax = new Vector2(0f, 1f);
+        m.shellFill.anchorMin = new Vector2(0f, 1f);
+        m.shellFill.anchorMax = new Vector2(1f, 1f);
         m.shellFill.pivot = new Vector2(0f, 1f);
-        m.shellFill.anchoredPosition = new Vector2(2f, -1f);
-        m.shellFill.sizeDelta = new Vector2(BarWidth, 4f);
-        m.name = UIFactory.Text("Name", m.root, 21, TextAnchor.LowerCenter);
-        m.name.color = new Color(1f, 0.92f, 0.6f);
-        m.name.font = SovietUI.HeadFont;
+        m.shellFill.offsetMin = new Vector2(0f, -3f);
+        m.shellFill.offsetMax = Vector2.zero;
+        m.name = SovietUI.Label("Name", m.root, 22, TextAnchor.LowerCenter);
+        m.name.color = SovietUI.Amber;
         return m;
     }
 
@@ -348,10 +344,10 @@ public class EliteMarkers
 
         int n = Elites.Count(a.affixes);
         int rows = (n + PerRow - 1) / PerRow;
-        m.hpFill.sizeDelta = new Vector2(BarWidth * Mathf.Clamp01(a.health / Mathf.Max(1f, a.maxHealth)), 9f);
+        m.hpFill.anchorMax = new Vector2(Mathf.Clamp01(a.health / Mathf.Max(1f, a.maxHealth)), 1f);
         bool shelled = a.shellHp > 0f;
         if (m.shellFill.gameObject.activeSelf != shelled) m.shellFill.gameObject.SetActive(shelled);
-        if (shelled) m.shellFill.sizeDelta = new Vector2(BarWidth * Mathf.Clamp01(a.shellHp / Mathf.Max(1f, a.shellMax)), 4f);
+        if (shelled) m.shellFill.anchorMax = new Vector2(Mathf.Clamp01(a.shellHp / Mathf.Max(1f, a.shellMax)), 1f);
         UIFactory.PlaceCentered(m.name.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 12f + rows * Cell + 14f), new Vector2(320f, 28f));
         string title = string.IsNullOrEmpty(a.eliteName) ? a.role.displayName : a.eliteName;
         m.name.text = a.stolen > 0 ? $"{title}  (несёт {a.stolen})" : title;
@@ -380,6 +376,9 @@ public class EliteMarkers
         var disc = UIFactory.Image("Icon", m.root, Color.white);
         disc.sprite = Elites.Disc;
         disc.raycastTarget = false;
+        var rim = disc.gameObject.AddComponent<Outline>();
+        rim.effectColor = new Color(0.05f, 0.04f, 0.02f, 0.95f);
+        rim.effectDistance = new Vector2(2f, -2f);
         var glyph = UIFactory.Text("Glyph", disc.transform, 23, TextAnchor.MiddleCenter);
         glyph.fontStyle = FontStyle.Bold;
         glyph.color = new Color(0.08f, 0.08f, 0.1f);

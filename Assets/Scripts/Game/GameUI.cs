@@ -226,7 +226,7 @@ public class GameUI : MonoBehaviour
         if (mode == appliedStats) return;
         appliedStats = mode;
         infoRect.gameObject.SetActive(mode != 0);
-        float w = mode == 2 ? 430f : 350f, h = mode == 2 ? 290f : 104f;
+        float w = mode == 2 ? 430f : 350f, h = mode == 2 ? 345f : 104f;
         UIFactory.Place(infoRect, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-20f - w, -60f - h), new Vector2(-20f, -60f));
         infoText.fontSize = mode == 2 ? 21 : 19;
         float top = mode == 0 ? -60f : -70f - h;
@@ -466,22 +466,24 @@ public class GameUI : MonoBehaviour
         var infoPlate = SovietUI.Slab("InfoPlate", h);
         infoPlate.raycastTarget = false;
         infoRect = infoPlate.rectTransform;
+        infoPlate.color = new Color(1f, 1f, 1f, 0.5f);   // 50% see-through; the text stays solid
         UIFactory.Place(infoPlate.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-450f, -350f), new Vector2(-20f, -60f));
-        var infoBack = UIFactory.Image("Back", infoPlate.transform, new Color(0.03f, 0.04f, 0.02f, 0.62f));
+        var infoBack = UIFactory.Image("Back", infoPlate.transform, new Color(0.03f, 0.04f, 0.02f, 0.38f));
         infoBack.raycastTarget = false;
         UIFactory.Place(infoBack.rectTransform, Vector2.zero, Vector2.one, new Vector2(10f, 10f), new Vector2(-10f, -10f));
-        infoText = SovietUI.Label("Info", infoPlate.transform, 21, TextAnchor.UpperLeft, false, null, false);
+        infoText = SovietUI.Label("Info", infoPlate.transform, 21, TextAnchor.UpperLeft, false, null, true);
         UIFactory.Place(infoText.rectTransform, Vector2.zero, Vector2.one, new Vector2(20f, 14f), new Vector2(-14f, -14f));
 
         // Ammo strip: only shown once the truck carries special ammo packs.
         var ammoPlate = SovietUI.Slab("AmmoPlate", h);
         ammoPlate.raycastTarget = false;
         ammoRect = ammoPlate.rectTransform;
+        ammoPlate.color = new Color(1f, 1f, 1f, 0.5f);
         UIFactory.Place(ammoPlate.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-450f, -480f), new Vector2(-20f, -360f));
-        var ammoBack = UIFactory.Image("Back", ammoPlate.transform, new Color(0.03f, 0.04f, 0.02f, 0.62f));
+        var ammoBack = UIFactory.Image("Back", ammoPlate.transform, new Color(0.03f, 0.04f, 0.02f, 0.38f));
         ammoBack.raycastTarget = false;
         UIFactory.Place(ammoBack.rectTransform, Vector2.zero, Vector2.one, new Vector2(10f, 10f), new Vector2(-10f, -10f));
-        ammoText = SovietUI.Label("Ammo", ammoPlate.transform, 20, TextAnchor.UpperLeft, false, null, false);
+        ammoText = SovietUI.Label("Ammo", ammoPlate.transform, 20, TextAnchor.UpperLeft, false, null, true);
         UIFactory.Place(ammoText.rectTransform, Vector2.zero, Vector2.one, new Vector2(20f, 12f), new Vector2(-14f, -12f));
 
         hintText = SovietUI.Label("Hint", h, 32, TextAnchor.MiddleCenter);
