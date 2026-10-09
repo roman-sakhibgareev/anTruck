@@ -21,16 +21,20 @@ camera crosshair (screen centre) and fire while the left mouse button is held. T
 | Applies to `truckWeapon` controllers only | Base towers stay automatic. |
 | Manual mode ignores `CanEngage`/range for aiming | The barrel clamps itself to the elevation limits; projectiles already die at range. |
 | Flag is saved in PlayerPrefs | The choice survives restarts. Not part of the save slot. |
+| Manual mode changes the camera (`CameraFollow`): orbit pivot 2.4 m above the truck, view direction = orbit direction, pitch floor -35° instead of 5° | The normal camera looks down at the truck, so the crosshair could only ever hit the ground near it. Now the player can aim at the horizon and above. |
+| Vertical mouse inversion setting (`GameSettings.InvertVertical`, default ON, row in Settings) | Requested: the old direction (mouse up = look up) is the "off" state. Default flipped for everyone, including existing installs. |
 | Key T | Free; F/E/R/M/Space/WASD are taken. |
 
 ## Known gaps
 - Not play-tested: aim feel, the 3 m snap radius, and whether projectiles hit ants when aimed at the ground are unchecked.
 - Aiming at the sky just follows the ray (barrel clamps to max elevation).
 - Several mounts all aim at the same point (parallax between mounts is not compensated).
+- Camera change in manual mode untested: pivot height / pitch floor / the swing when toggling are guesses.
 - No gamepad support; no rebind UI.
 
 ## Process notes
 - No scene rebuild needed (code and runtime-built HUD only).
 
 ## Implementation log
+- 2026-10-09: manual-mode camera + vertical invert option (Settings).
 - 2026-10-09: added manual-fire toggle (T), crosshair HUD, doc.

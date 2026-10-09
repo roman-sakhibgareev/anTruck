@@ -12,6 +12,9 @@ public class CameraFollow : MonoBehaviour
     public float pitch = 23f;
     public float minPitch = 5f;
     public float maxPitch = 80f;
+    [Header("Manual fire (T): over-the-shoulder view that looks along the aim")]
+    public float manualMinPitch = -35f;
+    public float manualPivotHeight = 2.4f;
     // Degrees per pixel of mouse movement, times GameSettings.MouseSensitivity.
     public float degreesPerPixel = 0.4f;
     // Caps a single frame's mouse delta so hitches / cursor capture don't snap the camera around.
@@ -109,10 +112,13 @@ public class CameraFollow : MonoBehaviour
             {
                 float k = degreesPerPixel * GameSettings.MouseSensitivity;
                 yaw += delta.x * k;
-                pitch = Mathf.Clamp(pitch - delta.y * k, minPitch, maxPitch);
+                float dir = GameSettings.InvertVertical ? 1f : -1f;
+                pitch = pitch + dir * delta.y * k;
                 idleTime = 0f;
             }
         }
+        // Manual fire lets the view tilt up past the horizon, so the crosshair can reach above the ground.
+        pitch = Mathf.Clamp(pitch, TruckWeapons.ManualAim ? manualMinPitch : minPitch, maxPitch);
         hadControl = control;
 
         if (control)
@@ -171,13 +177,17 @@ public class CameraFollow : MonoBehaviour
             initialized = true;
         }
 
+        // Manual fire: orbit around a point above the roof and look along the view direction itself
+        // (the crosshair is the screen centre), instead of looking down at the truck.
+        bool manual = TruckWeapons.ManualAim;
         Quaternion orbitRotation = Quaternion.Euler(pitch, yaw, 0f);
-        Vector3 desiredPosition = target.position + orbitRotation * new Vector3(0f, 0f, -distance);
+        Vector3 orbitPivot = target.position + (manual ? Vector3.up * manualPivotHeight : Vector3.zero);
+        Vector3 desiredPosition = orbitPivot + orbitRotation * new Vector3(0f, 0f, -distance);
         smoothedPosition = Vector3.SmoothDamp(smoothedPosition, desiredPosition, ref velocity, positionSmoothTime);
         shake = Mathf.MoveTowards(shake, 0f, shakeDecay * Time.unscaledDeltaTime);
         transform.position = smoothedPosition + Random.insideUnitSphere * (shake * shake * shakeAmplitude);
 
-        Vector3 targetLookDir = (target.position + Vector3.up * 0.5f) - smoothedPosition;
+        Vector3 targetLookDir = manual ? orbitRotation * Vector3.forward : (target.position + Vector3.up * 0.5f) - smoothedPosition;
         currentLookDir = Vector3.Slerp(currentLookDir.sqrMagnitude > 0.0001f ? currentLookDir : targetLookDir, targetLookDir, lookSmoothSpeed * Time.deltaTime);
         transform.rotation = Quaternion.LookRotation(currentLookDir, Vector3.up);
     }

@@ -19,7 +19,7 @@ public class MenuUI : MonoBehaviour
     readonly Button[] slotCards = new Button[SaveSystem.SlotCount];
     readonly Text[] slotLabels = new Text[SaveSystem.SlotCount];
     readonly Button[] slotDeletes = new Button[SaveSystem.SlotCount];
-    Text sensitivityValue, zoomValue, followLabel, volumeValue, fullscreenLabel;
+    Text sensitivityValue, zoomValue, followLabel, volumeValue, fullscreenLabel, invertLabel;
     MenuBackdrop backdrop;
 
     const float PanelX = 340f;          // centre of the left column
@@ -259,15 +259,17 @@ public class MenuUI : MonoBehaviour
 
         ToggleRow(bg.transform, "Камера следует за грузовиком\n<size=20>(через 10 с без движения мыши)</size>", -80f,
             () => GameSettings.CameraFollow = !GameSettings.CameraFollow, out followLabel);
-        ToggleRow(bg.transform, "Полный экран", -170f, () => Screen.fullScreen = !Screen.fullScreen, out fullscreenLabel);
+        ToggleRow(bg.transform, "Инвертировать камеру по вертикали", -170f,
+            () => GameSettings.InvertVertical = !GameSettings.InvertVertical, out invertLabel);
+        ToggleRow(bg.transform, "Полный экран", -260f, () => Screen.fullScreen = !Screen.fullScreen, out fullscreenLabel);
 
         var hint = UIFactory.Text("Hint", bg.transform, 20, TextAnchor.MiddleCenter);
         hint.text = "Камера крутится движением мыши. Зажми Alt, чтобы освободить курсор.";
-        UIFactory.PlaceCentered(hint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -250f), new Vector2(1000f, 40f));
+        UIFactory.PlaceCentered(hint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -325f), new Vector2(1000f, 40f));
 
         var back = UIFactory.Button("Back", bg.transform, () => ShowSettings(false), out var bLabel, 32);
         bLabel.text = "Назад";
-        UIFactory.PlaceCentered((RectTransform)back.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -340f), new Vector2(420f, 76f));
+        UIFactory.PlaceCentered((RectTransform)back.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -410f), new Vector2(420f, 76f));
     }
 
     void ToggleRow(Transform parent, string name, float y, Action toggle, out Text valueLabel)
@@ -305,6 +307,7 @@ public class MenuUI : MonoBehaviour
         zoomValue.text = $"x{GameSettings.ZoomSpeed:0.##}";
         volumeValue.text = $"{Mathf.RoundToInt(GameSettings.MasterVolume * 100f)}%";
         followLabel.text = GameSettings.CameraFollow ? "Вкл" : "Выкл";
+        invertLabel.text = GameSettings.InvertVertical ? "Вкл" : "Выкл";
         fullscreenLabel.text = Screen.fullScreen ? "Вкл" : "Выкл";
     }
 

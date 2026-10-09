@@ -40,6 +40,14 @@ public static class GameSettings
         set { PlayerPrefs.SetFloat("audio.volume", Mathf.Clamp01(value)); PlayerPrefs.Save(); }
     }
 
+    // Flips the camera's vertical mouse direction. On by default: mouse up raises the camera pitch
+    // (looks down at the truck); off is the original behaviour (mouse up looks up).
+    public static bool InvertVertical
+    {
+        get { return PlayerPrefs.GetInt("cam.invertY", 1) != 0; }
+        set { PlayerPrefs.SetInt("cam.invertY", value ? 1 : 0); PlayerPrefs.Save(); }
+    }
+
     // Camera swings back behind the truck after the player stops moving the mouse for a while.
     public static bool CameraFollow
     {
