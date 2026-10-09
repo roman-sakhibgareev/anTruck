@@ -147,6 +147,16 @@ public class DriveTuning : ScriptableObject
         catch (System.Exception) { return false; }
     }
 
+    // The factory values, shipped as a read-only text file (Resources/DriveTuningDefaults.json). Nothing in
+    // the game writes it: lock-in, export and import only touch the live values and their own files.
+    public bool ResetToDefaults()
+    {
+        var file = Resources.Load<TextAsset>("DriveTuningDefaults");
+        if (file == null) return false;
+        JsonUtility.FromJsonOverwrite(file.text, this);
+        return true;
+    }
+
     public void Revert()
     {
         if (!string.IsNullOrEmpty(lockedJson)) JsonUtility.FromJsonOverwrite(lockedJson, this);

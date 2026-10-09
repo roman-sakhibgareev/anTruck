@@ -72,6 +72,7 @@ Figures are from memory of factory data (approximate, not re-checked against a s
 - F3 → **ЭКСПОРТ (в буфер)** copies the current values (a short JSON with the truck name and time) to the clipboard and writes `drive_tuning_export.json` in the game's persistent data folder (Windows: `%USERPROFILE%\AppData\LocalLow\DefaultCompany\My project\`). The tester pastes it into a message.
 - **ИМПОРТ (из буфера)** loads such text back (updates the sliders): that is how the developer tries a tester's values.
 - In a built game **ЗАФИКСИРОВАТЬ** writes `drive_tuning.json` there; it is read at startup and overrides the shipped defaults. In the editor it writes `Assets/Resources/DriveTuning.asset` instead.
+- **СБРОС К УМОЛЧАНИЯМ** loads `Assets/Resources/DriveTuningDefaults.json`, the factory values (the code defaults, generated once). It is marked read-only on disk and no game code writes it; to change the factory values deliberately, clear the read-only flag, edit/regenerate it, and tell the user. Git does not keep the read-only flag across checkouts, so that is a guard against accidents, not protection.
 - Not tried in a player build (only the editor path was run); the Import reads whatever JSON follows the first `{` in the text.
 
 ## Implementation log

@@ -181,6 +181,12 @@ public class TuningPanel : MonoBehaviour
             Refresh();
             status.text = ok ? "Настройки загружены из буфера (ползунки обновлены)" : "В буфере нет настроек";
         }, 270f);
+        Button2("СБРОС К УМОЛЧАНИЯМ", () =>
+        {
+            bool ok = DriveTuning.Instance.ResetToDefaults();
+            Refresh();
+            status.text = ok ? "Заводские настройки (файл только для чтения). «Зафиксировать» их не меняет, пока вы сами не зафиксируете" : "Файл умолчаний не найден";
+        }, 290f);
         status = UIFactory.Text("Status", panel.transform, 18, TextAnchor.LowerLeft);
         status.horizontalOverflow = HorizontalWrapMode.Wrap;
         UIFactory.Place(status.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(500f, 118f), new Vector2(-16f, 190f));
