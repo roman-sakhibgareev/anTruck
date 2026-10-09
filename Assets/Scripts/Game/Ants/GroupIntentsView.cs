@@ -135,7 +135,7 @@ public class GroupIntentsView : MonoBehaviour
         line.widthMultiplier = 0.6f;
         line.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         line.receiveShadows = false;
-        var label = UIFactory.Text("Label", canvas, 18, TextAnchor.LowerCenter);
+        var label = SovietUI.Body("Label", canvas, 18, TextAnchor.LowerCenter);
         var rt = label.rectTransform;
         rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
         rt.sizeDelta = new Vector2(360f, 60f);

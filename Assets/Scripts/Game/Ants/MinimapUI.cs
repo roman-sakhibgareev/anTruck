@@ -245,8 +245,8 @@ public class MinimapUI : MonoBehaviour
 
         if (fullMap)
         {
-            legend = UIFactory.Text("Legend", frameImage.transform, 20, TextAnchor.UpperLeft);
-            legend.text = "<b>Карта</b> (M)\n<color=#d98c4d>●</color> муравейник  <color=#737373>●</color> руины\n" +
+            legend = SovietUI.Body("Legend", frameImage.transform, 20, TextAnchor.UpperLeft);
+            legend.text = "Карта (M)\n<color=#d98c4d>●</color> муравейник  <color=#737373>●</color> руины\n" +
                           "<color=#d959ff>◎</color> молодая королева  <color=#ffd933>○</color> стройка\n" +
                           "<color=#ff8c1a>●</color> рейд  <color=#ff1a1a>●</color> штурм базы\n<color=#d9d9d9>■</color> база";
             UIFactory.Place(legend.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(12f, -170f), new Vector2(330f, 0f));

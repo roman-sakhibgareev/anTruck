@@ -102,15 +102,15 @@ public class GarageUI : MonoBehaviour
         if (defense == null) return;
         bool invaded = defense.Invaded;
         int storage = baseController.Storage;
-        baseHeader.text = $"<b>БАЗА</b>     Склад: <b>{storage}</b> био";
-        baseWarning.text = invaded ? "<color=#ff6050><b>Муравьи на базе — ремонт недоступен</b></color>" : "Ремонт — за биомассу со склада";
+        baseHeader.text = $"БАЗА     Склад: {storage} био";
+        baseWarning.text = invaded ? "<color=#" + SovietUI.Hex(SovietUI.Danger) + ">Муравьи на базе — ремонт недоступен</color>" : "Ремонт — за биомассу со склада";
         foreach (var row in baseRows)
         {
             int hp = defense.TotalHealth(row.kind, out float max);
             int repairCost = defense.RepairCost(row.kind, out float missing, out int damaged);
             int rebuildCost = defense.RebuildCost(row.kind, out int destroyed);
-            row.status.text = $"<b>{KindName(row.kind)}</b>\n<size=18>прочность {hp} / {Mathf.RoundToInt(max)}" +
-                              (destroyed > 0 ? $", <color=#ff8070>разрушено: {destroyed}</color>" : "") + "</size>";
+            row.status.text = $"{KindName(row.kind)}\n<size=18>прочность {hp} / {Mathf.RoundToInt(max)}" +
+                              (destroyed > 0 ? ", <color=#" + SovietUI.Hex(SovietUI.Danger) + $">разрушено: {destroyed}</color>" : "") + "</size>";
             row.repair.interactable = !invaded && damaged > 0 && storage >= repairCost;
             row.repairLabel.text = damaged > 0 ? $"Починить {Mathf.RoundToInt(missing)} HP — {repairCost} био" : "Целы";
             row.rebuild.interactable = !invaded && destroyed > 0 && storage >= rebuildCost;
@@ -121,7 +121,7 @@ public class GarageUI : MonoBehaviour
         if (towers == null) return;
         int lvl = towers.Level;
         sb.Clear();
-        sb.Append($"<b>Башни: уровень {lvl} / {towers.MaxLevel}</b>  (общий для всех четырёх)\n");
+        sb.Append($"Башни: уровень {lvl} / {towers.MaxLevel}  (общий для всех четырёх)\n");
         StatType[] stats = { StatType.Damage, StatType.FireRate, StatType.Range, StatType.TurnSpeed, StatType.Spread };
         bool maxed = lvl >= towers.MaxLevel;
         foreach (var stat in stats)
@@ -159,14 +159,14 @@ public class GarageUI : MonoBehaviour
         UIFactory.PlaceCentered(panel.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1500f, 700f));
         baseWindow = panel.gameObject;
 
-        baseHeader = UIFactory.Text("Header", panel.transform, 36, TextAnchor.MiddleLeft);
+        baseHeader = SovietUI.Label("Header", panel.transform, 36, TextAnchor.MiddleLeft);
         UIFactory.Place(baseHeader.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(30f, -70f), new Vector2(-300f, -10f));
         var close = UIFactory.Button("Close", panel.transform, () => baseWindow.SetActive(false), out var closeLabel, 24);
         closeLabel.text = "← К грузовику";
         UIFactory.Place((RectTransform)close.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-280f, -64f), new Vector2(-20f, -16f));
 
         var tab = panel.transform;
-        baseWarning = UIFactory.Text("Warning", tab, 24, TextAnchor.MiddleLeft);
+        baseWarning = SovietUI.Body("Warning", tab, 24, TextAnchor.MiddleLeft);
         UIFactory.Place(baseWarning.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(30f, -126f), new Vector2(-30f, -80f));
         StructureKind[] kinds = { StructureKind.Wall, StructureKind.Gate, StructureKind.Tower, StructureKind.Headquarters };
         float y = -134f;
@@ -175,7 +175,7 @@ public class GarageUI : MonoBehaviour
             var bg = UIFactory.Image("Row_" + kind, tab, UIFactory.PanelColor);
             UIFactory.Place(bg.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, y - 80f), new Vector2(1470f, y));
             var row = new BaseRow { kind = kind };
-            row.status = UIFactory.Text("Status", bg.transform, 24, TextAnchor.MiddleLeft);
+            row.status = SovietUI.Body("Status", bg.transform, 24, TextAnchor.MiddleLeft);
             UIFactory.Place(row.status.rectTransform, Vector2.zero, new Vector2(0f, 1f), new Vector2(16f, 0f), new Vector2(560f, 0f));
             var k = kind;
             row.repair = UIFactory.Button("Repair", bg.transform, () => RepairBase(k, false), out row.repairLabel, 20);
@@ -188,7 +188,7 @@ public class GarageUI : MonoBehaviour
 
         var towerBg = UIFactory.Image("TowerUpgrade", tab, UIFactory.PanelColor);
         UIFactory.Place(towerBg.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, y - 190f), new Vector2(1470f, y - 6f));
-        towerText = UIFactory.Text("Stats", towerBg.transform, 22, TextAnchor.UpperLeft);
+        towerText = SovietUI.Body("Stats", towerBg.transform, 22, TextAnchor.UpperLeft);
         UIFactory.Place(towerText.rectTransform, Vector2.zero, Vector2.one, new Vector2(16f, 8f), new Vector2(-460f, -8f));
         upgradeButton = UIFactory.Button("Upgrade", towerBg.transform, UpgradeTowers, out upgradeLabel, 22);
         UIFactory.Place((RectTransform)upgradeButton.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-440f, 20f), new Vector2(-20f, 90f));

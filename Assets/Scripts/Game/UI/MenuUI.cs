@@ -162,7 +162,7 @@ public class MenuUI : MonoBehaviour
         {
             int slot = i + 1;
             var state = SaveSystem.GetState(slot);
-            string mark = slot == SaveSystem.CurrentSlot && game.IsStarted ? "  <color=#ffc040>● текущий</color>" : "";
+            string mark = slot == SaveSystem.CurrentSlot && game.IsStarted ? "  " + SovietUI.Rich.Hi("● текущий") : "";
             string detail;
             if (state == SaveSystem.SlotState.Valid && SaveSystem.TryGetInfo(slot, out var info))
             {
@@ -171,7 +171,7 @@ public class MenuUI : MonoBehaviour
                 string level = info.level > 0 ? $"Ур. {info.level} · " : "";
                 detail = $"{level}в игре {(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}{when}";
             }
-            else if (state == SaveSystem.SlotState.Incompatible) detail = "<color=#ffc040>сохранение от другой версии игры</color>";
+            else if (state == SaveSystem.SlotState.Incompatible) detail = SovietUI.Rich.Hi("сохранение от другой версии игры");
             else detail = "пусто";
             slotLabels[i].text = $"Слот {slot}{mark}\n<size=22>{detail}</size>";
             // Loading needs a valid save; new game / save can use any slot.
@@ -232,7 +232,7 @@ public class MenuUI : MonoBehaviour
         pauseMenu = dim.gameObject;
 
         // Central metal plate with the buttons; the ants live on it.
-        var plate = SovietUI.SidePanel("Plate", dim.transform);
+        var plate = SovietUI.Panel("Plate", dim.transform);
         UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 15f), new Vector2(610f, 730f));
         var banner = SovietUI.RedPlate("Banner", plate.transform);
         UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 285f), new Vector2(470f, 92f));
@@ -258,7 +258,7 @@ public class MenuUI : MonoBehaviour
 
         // Below it: bullets damaging the player's own base walls, gate and towers.
         var ff = SovietUI.Button("FriendlyFire", dim.transform, () => { }, out var ffLabel, 24);
-        void SetFf() => ffLabel.text = $"Огонь по своей базе:  {(ProjectileSystem.FriendlyFire ? "<color=#ffc040>ВКЛ</color>" : "выкл")}";
+        void SetFf() => ffLabel.text = $"Огонь по своей базе:  {(ProjectileSystem.FriendlyFire ? SovietUI.Rich.Hi("ВКЛ") : "выкл")}";
         ff.onClick.AddListener(() => { ProjectileSystem.FriendlyFire = !ProjectileSystem.FriendlyFire; SetFf(); });
         SetFf();
         UIFactory.PlaceCentered((RectTransform)ff.transform, new Vector2(1f, 1f), new Vector2(-250f, -380f), new Vector2(460f, 56f));
@@ -285,7 +285,7 @@ public class MenuUI : MonoBehaviour
             void Set()
             {
                 bool on = TruckWeapons.IsManualMount(mount);
-                label.text = $"{mount + 1}. {name}:  {(on ? "<color=#ffc040>РУЧНОЙ</color>" : "авто")}";
+                label.text = $"{mount + 1}. {name}:  {(on ? SovietUI.Rich.Hi("РУЧНОЙ") : "авто")}";
             }
             b.onClick.AddListener(() => { TruckWeapons.SetManualMount(mount, !TruckWeapons.IsManualMount(mount)); Set(); });
             Set();
@@ -423,7 +423,7 @@ public class MenuUI : MonoBehaviour
     {
         RefreshMainButtons();
         saveNote.text = incompatibleSave
-            ? "<color=#ffb060>Сохранение от старой версии игры несовместимо — начните новую игру.</color>"
+            ? SovietUI.Rich.Hi("Сохранение от старой версии игры несовместимо — начните новую игру.")
             : "";
         if (backdrop == null && game.ants != null && game.anthillSettings != null)
             backdrop = MenuBackdrop.Create(transform, game.ants, game.anthillSettings);

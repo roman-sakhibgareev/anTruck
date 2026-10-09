@@ -13,6 +13,23 @@ public static class SovietUI
     public static readonly Color StampRed = new Color(0.62f, 0.09f, 0.06f);
     public static readonly Color Dim = new Color(0.04f, 0.05f, 0.03f, 0.74f);
 
+    public static readonly Color Amber = new Color(0.91f, 0.69f, 0.29f);
+    public static readonly Color Danger = new Color(0.78f, 0.25f, 0.18f);
+    public static readonly Color Good = new Color(0.81f, 0.88f, 0.63f);
+    public static readonly Color Muted = new Color(0.66f, 0.62f, 0.50f);
+
+    public static string Hex(Color c) => ColorUtility.ToHtmlStringRGB(c);
+
+    // Palette-bound rich text: use these instead of raw <color=#...> / <b> in player-facing strings.
+    public static class Rich
+    {
+        public static string Hi(string s) => "<color=#" + Hex(Amber) + ">" + s + "</color>";
+        public static string Bad(string s) => "<color=#" + Hex(Danger) + ">" + s + "</color>";
+        public static string Ok(string s) => "<color=#" + Hex(Good) + ">" + s + "</color>";
+        public static string Mute(string s) => "<color=#" + Hex(Muted) + ">" + s + "</color>";
+        public static string Small(string s, int size = 20) => "<size=" + size + ">" + s + "</size>";
+    }
+
     static Font headFont, bodyFont;
 
     // Impact for posters and plates, Courier New for typed text; both have Cyrillic. Windows
@@ -70,6 +87,8 @@ public static class SovietUI
         var text = UIFactory.Text(name, parent, size, anchor);
         UnityEngine.Object.Destroy(text.GetComponent<Outline>());
         text.font = head ? HeadFont : BodyFont;
+        text.fontStyle = head ? FontStyle.Normal : FontStyle.Bold; // Impact is already heavy; Courier needs weight to read
+        text.verticalOverflow = VerticalWrapMode.Truncate;
         text.color = color ?? Cream;
         if (shadow)
         {
@@ -79,6 +98,10 @@ public static class SovietUI
         }
         return text;
     }
+
+    // Typed (Courier bold) label; replaces plain UIFactory.Text in player-facing screens.
+    public static Text Body(string name, Transform parent, int size, TextAnchor anchor, Color? color = null) =>
+        Label(name, parent, size, anchor, false, color);
 
     // Plate button: pressed look, a few droppings near its edges (decided by the name) and
     // sometimes a chewed corner. Place it with UIFactory.Place / PlaceCentered afterwards.

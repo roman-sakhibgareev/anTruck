@@ -441,7 +441,7 @@ public class GarageView : MonoBehaviour
 
     void Refresh()
     {
-        header.text = $"<b>ГАРАЖ</b>     Склад: <b>{Storage}</b> био";
+        header.text = $"ГАРАЖ     Склад: {Storage} био";
         for (int i = 0; i < placeButtons.Count; i++)
         {
             var p = (Place)i;
@@ -459,9 +459,9 @@ public class GarageView : MonoBehaviour
             bool committed = IsCommitted(o);
             bool shown = SameOption(o, previewing);
             var deal = DealFor(o);
-            row.name.text = (o.chassis != null && !game.baseController.IsTruckUnlocked(o.chassis.id) ? "<color=#909090>" + OptionName(o) + "</color>" : "<b>" + OptionName(o) + "</b>")
+            row.name.text = (o.chassis != null && !game.baseController.IsTruckUnlocked(o.chassis.id) ? "<color=#" + SovietUI.Hex(SovietUI.Muted) + ">" + OptionName(o) + "</color>" : "" + OptionName(o) + "")
                             + "\n<size=16>" + Summary(o) + "</size>";
-            row.tag.text = committed ? "установлено" : shown ? "<color=#ffd060>просмотр</color>" : PriceTag(o, deal);
+            row.tag.text = committed ? "установлено" : shown ? "<color=#" + SovietUI.Hex(SovietUI.Amber) + ">просмотр</color>" : PriceTag(o, deal);
             row.bg.color = committed ? Installed : shown ? Previewed : UIFactory.PanelColor;
         }
 
@@ -519,30 +519,30 @@ public class GarageView : MonoBehaviour
     {
         switch (place)
         {
-            case Place.Mount: return $"<b>Крепление {mount + 1}</b>  <size=18>— оружие</size>";
-            case Place.Platform: return "<b>Платформа</b>  <size=18>— сколько креплений под оружие</size>";
-            case Place.Wheels: return "<b>Колёса</b>";
-            case Place.Armor: return "<b>Броня</b>";
-            case Place.Cargo: return "<b>Кузов</b>  <size=18>— сколько биомассы везти</size>";
-            case Place.Fuel: return "<b>Топливный бак</b>  <size=18>— дальность поездки, заправка на базе</size>";
-            case Place.Ammo: return $"<b>Пакет боеприпасов {ammoSlot + 1}</b>  <size=18>— {AmmoInfo.PackRounds} патронов, пополняется на базе</size>";
-            default: return "<b>Шасси</b>  <size=18>— грузовики, привезённые на базу</size>";
+            case Place.Mount: return $"Крепление {mount + 1}  <size=18>— оружие</size>";
+            case Place.Platform: return "Платформа  <size=18>— сколько креплений под оружие</size>";
+            case Place.Wheels: return "Колёса";
+            case Place.Armor: return "Броня";
+            case Place.Cargo: return "Кузов  <size=18>— сколько биомассы везти</size>";
+            case Place.Fuel: return "Топливный бак  <size=18>— дальность поездки, заправка на базе</size>";
+            case Place.Ammo: return $"Пакет боеприпасов {ammoSlot + 1}  <size=18>— {AmmoInfo.PackRounds} патронов, пополняется на базе</size>";
+            default: return "Шасси  <size=18>— грузовики, привезённые на базу</size>";
         }
     }
 
     string PriceTag(Option o, Deal deal)
     {
-        if (o.chassis != null) return game.baseController.IsTruckUnlocked(o.chassis.id) ? "есть" : "<color=#909090>не найден</color>";
+        if (o.chassis != null) return game.baseController.IsTruckUnlocked(o.chassis.id) ? "есть" : "<color=#" + SovietUI.Hex(SovietUI.Muted) + ">не найден</color>";
         if (o.isAmmo)
         {
             int cost = AmmoInfo.Price(o.ammo);
             if (cost <= 0) return "";
-            return (Storage >= cost ? "" : "<color=#ff8070>") + cost + " био" + (Storage >= cost ? "" : "</color>");
+            return (Storage >= cost ? "" : "<color=#" + SovietUI.Hex(SovietUI.Danger) + ">") + cost + " био" + (Storage >= cost ? "" : "</color>");
         }
         if (o.set >= 0 && Loadout.OwnsMountSet(o.set)) return "куплена";
         int price = o.set >= 0 ? Truck.Weapons.mountSets[o.set].price : o.part.price;
         if (price <= 0) return "бесплатно";
-        return (Storage >= price ? "" : "<color=#ff8070>") + price + " био" + (Storage >= price ? "" : "</color>");
+        return (Storage >= price ? "" : "<color=#" + SovietUI.Hex(SovietUI.Danger) + ">") + price + " био" + (Storage >= price ? "" : "</color>");
     }
 
     string Summary(Option o)
@@ -597,7 +597,7 @@ public class GarageView : MonoBehaviour
         {
             var after = Loadout.GetWeapon(mount);
             var now = previewing != null ? beforeWeapon : after;
-            sb.Append(previewing != null ? "<b>Сравнение</b>\n" : "<b>Сейчас на креплении</b>\n");
+            sb.Append(previewing != null ? "Сравнение\n" : "Сейчас на креплении\n");
             if (now == null && after == null) return sb.Append("<size=18>пусто</size>").ToString();
             foreach (var stat in WeaponStatList)
             {
@@ -610,12 +610,12 @@ public class GarageView : MonoBehaviour
             if (w.falloffMinFactor < 1f) sb.Append($"<size=18>Урон {w.falloffMinFactor * 100f:0}% на {w.falloffEnd:0} м</size>\n");
             return sb.ToString();
         }
-        sb.Append(previewing != null ? "<b>Сравнение</b>\n" : "<b>Грузовик</b>\n");
+        sb.Append(previewing != null ? "Сравнение\n" : "Грузовик\n");
         foreach (var stat in TruckStatList)
             Line(stat, previewing != null ? before[(int)stat] : stats.Get(stat), stats.Get(stat), previewing != null);
         if (place == Place.Platform || place == Place.Chassis)
             sb.Append($"<size=18>Креплений под оружие: {Truck.Weapons.MountCount}</size>\n");
-        if (previewing == null) sb.Append("\n<size=17><color=#a0a0a0>Выбери вариант в списке — он встанет на грузовик для просмотра.</color></size>");
+        if (previewing == null) sb.Append("\n<size=17><color=#" + SovietUI.Hex(SovietUI.Muted) + ">Выбери вариант в списке — он встанет на грузовик для просмотра.</color></size>");
         return sb.ToString();
     }
 
@@ -623,15 +623,15 @@ public class GarageView : MonoBehaviour
     string AmmoDetails()
     {
         var ammo = Truck.Ammo;
-        sb.Append("<b>Пакеты на грузовике</b>\n");
+        sb.Append("Пакеты на грузовике\n");
         for (int s = 0; s < AmmoInfo.Slots; s++)
         {
             var type = ammo.PackType(s);
             string line = type == AmmoType.Standard ? "пусто" : $"{AmmoInfo.Name(type)}  {ammo.PackRounds(s)}/{AmmoInfo.PackRounds}";
-            if (ammo.IsPreviewing(s) && ammo.DisplayType(s) != type) line += "  → <color=#ffd060>" + (ammo.DisplayType(s) == AmmoType.Standard ? "пусто" : AmmoInfo.Name(ammo.DisplayType(s))) + "</color>";
-            sb.Append(s == ammoSlot ? "<size=19><b>" : "<size=19>").Append(s + 1).Append(": ").Append(line).Append(s == ammoSlot ? "</b></size>\n" : "</size>\n");
+            if (ammo.IsPreviewing(s) && ammo.DisplayType(s) != type) line += "  → <color=#" + SovietUI.Hex(SovietUI.Amber) + ">" + (ammo.DisplayType(s) == AmmoType.Standard ? "пусто" : AmmoInfo.Name(ammo.DisplayType(s))) + "</color>";
+            sb.Append(s == ammoSlot ? "<size=19>" : "<size=19>").Append(s + 1).Append(": ").Append(line).Append(s == ammoSlot ? "</size>\n" : "</size>\n");
         }
-        sb.Append("<size=17><color=#a0a0a0>Обычные патроны бесконечны. Типы можно смешивать: 4 пакета — это 400 патронов одного типа, 200+200 или по 100 каждого. Пополнение — на базе, бесплатно. Тип для каждого орудия — клавиша Q.</color></size>");
+        sb.Append("<size=17><color=#" + SovietUI.Hex(SovietUI.Muted) + ">Обычные патроны бесконечны. Типы можно смешивать: 4 пакета — это 400 патронов одного типа, 200+200 или по 100 каждого. Пополнение — на базе, бесплатно. Тип для каждого орудия — клавиша Q.</color></size>");
         return sb.ToString();
     }
 
@@ -668,7 +668,7 @@ public class GarageView : MonoBehaviour
 
         var top = UIFactory.Image("Top", rootRt, new Color(0.06f, 0.07f, 0.09f, 0.88f));
         UIFactory.Place(top.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -76f), Vector2.zero);
-        header = UIFactory.Text("Header", top.transform, 34, TextAnchor.MiddleLeft);
+        header = SovietUI.Label("Header", top.transform, 34, TextAnchor.MiddleLeft);
         UIFactory.Place(header.rectTransform, Vector2.zero, Vector2.one, new Vector2(30f, 0f), new Vector2(-600f, 0f));
         var exit = UIFactory.Button("Exit", top.transform, () => CloseRequested?.Invoke(), out var exitLabel, 22);
         exitLabel.text = "Выехать (E / Esc)";
@@ -677,7 +677,7 @@ public class GarageView : MonoBehaviour
         baseLabel.text = "База: ремонт, башни";
         UIFactory.Place((RectTransform)baseButton.transform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-540f, 12f), new Vector2(-280f, -12f));
 
-        hint = UIFactory.Text("Hint", rootRt, 20, TextAnchor.LowerCenter);
+        hint = SovietUI.Body("Hint", rootRt, 20, TextAnchor.LowerCenter);
         hint.text = "Мышь с зажатой кнопкой — вращать, колесо — масштаб. Метки на грузовике — что можно поменять. Клик по варианту — примерить, покупка — отдельной кнопкой";
         UIFactory.Place(hint.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(400f, 16f), new Vector2(-660f, 70f));
 
@@ -713,7 +713,7 @@ public class GarageView : MonoBehaviour
         // Right: options of the selected place, comparison and the buy button.
         var right = UIFactory.Image("Right", rootRt, new Color(0.06f, 0.07f, 0.09f, 0.9f));
         UIFactory.Place(right.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-640f, 20f), new Vector2(-20f, -96f));
-        placeTitle = UIFactory.Text("Title", right.transform, 26, TextAnchor.MiddleLeft);
+        placeTitle = SovietUI.Label("Title", right.transform, 26, TextAnchor.MiddleLeft);
         UIFactory.Place(placeTitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(14f, -52f), new Vector2(-14f, -6f));
         float ry = -58f;
         for (int i = 0; i < 9; i++)
@@ -724,9 +724,9 @@ public class GarageView : MonoBehaviour
             dummy.text = "";
             row.bg = row.button.GetComponent<Image>();
             UIFactory.Place((RectTransform)row.button.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, ry - 58f), new Vector2(-10f, ry));
-            row.name = UIFactory.Text("Name", row.button.transform, 20, TextAnchor.MiddleLeft);
+            row.name = SovietUI.Body("Name", row.button.transform, 20, TextAnchor.MiddleLeft);
             UIFactory.Place(row.name.rectTransform, Vector2.zero, Vector2.one, new Vector2(12f, 2f), new Vector2(-150f, -2f));
-            row.tag = UIFactory.Text("Tag", row.button.transform, 18, TextAnchor.MiddleRight);
+            row.tag = SovietUI.Body("Tag", row.button.transform, 18, TextAnchor.MiddleRight);
             UIFactory.Place(row.tag.rectTransform, Vector2.zero, Vector2.one, new Vector2(-150f, 0f), new Vector2(-12f, 0f));
             row.tag.rectTransform.anchorMin = new Vector2(1f, 0f);
             rows.Add(row);
@@ -735,7 +735,7 @@ public class GarageView : MonoBehaviour
 
         var detailBg = UIFactory.Image("Details", right.transform, UIFactory.PanelColor);
         UIFactory.Place(detailBg.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(10f, 70f), new Vector2(-10f, 300f));
-        details = UIFactory.Text("Text", detailBg.transform, 19, TextAnchor.UpperLeft);
+        details = SovietUI.Body("Text", detailBg.transform, 19, TextAnchor.UpperLeft);
         UIFactory.Place(details.rectTransform, Vector2.zero, Vector2.one, new Vector2(12f, 8f), new Vector2(-12f, -8f));
 
         buyButton = UIFactory.Button("Buy", right.transform, Buy, out buyLabel, 20);

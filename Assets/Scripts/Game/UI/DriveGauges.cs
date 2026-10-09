@@ -211,10 +211,10 @@ public class DriveGauges
         surfaceText.text = SurfaceName(surface);
         float slide = Mathf.Max(Mathf.Abs(car.SlipSide(2)), Mathf.Abs(car.SlipSide(3)), Mathf.Abs(car.SlipSide(0)));
         float spin = Mathf.Max(Mathf.Abs(car.SlipForward(2)), Mathf.Abs(car.SlipForward(3)));
-        if (car.OutOfFuel) statusText.text = "<color=#a01810>НЕТ ТОПЛИВА</color>";
-        else if (car.Handbrake) statusText.text = "<color=#a01810>РУЧНИК</color>";
-        else if (slide > 0.45f && car.SpeedKmh > 8f) statusText.text = "<color=#b05a00>ЗАНОС</color>";
-        else if (spin > 0.6f && car.Throttle > 0.3f) statusText.text = "<color=#b05a00>БУКСУЕТ</color>";
+        if (car.OutOfFuel) statusText.text = SovietUI.Rich.Bad("НЕТ ТОПЛИВА");
+        else if (car.Handbrake) statusText.text = SovietUI.Rich.Bad("РУЧНИК");
+        else if (slide > 0.45f && car.SpeedKmh > 8f) statusText.text = SovietUI.Rich.Bad("ЗАНОС");
+        else if (spin > 0.6f && car.Throttle > 0.3f) statusText.text = SovietUI.Rich.Bad("БУКСУЕТ");
         else statusText.text = "";
     }
 }

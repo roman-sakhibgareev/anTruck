@@ -14,6 +14,11 @@ All in `Assets/Scripts/Game/UI/`:
 - `SovietTextures` also draws the HUD bar frame/fill, the dashboard `DialFace`, the needle hub, splat and drip sprites.
 - Used in `DriveGauges` (dials, dash plate), `GameUI.Build` (bars, timer plate, info slab, labels), `MenuUI.BuildMainMenu` (side plate, title banner, buttons, ants) and in `MenuUI.BuildPauseMenu` / `PauseButton` / `RefreshManualPanel` and `GameUI.BuildLevelUpPanel` / `ShowLevelUp`.
 
+## Typography (2026-10-10)
+- Impact (`head: true`) for titles/numbers, **never bold**; Courier New **Bold** for body (`SovietUI.Body` / `Label(head:false)`). No `<b>` in game strings.
+- Colours only from `SovietUI`: `Cream` (text), `Ink` (on paper/dials), `Amber` (highlight), `Danger` (bad), `Good` (pale sage, replaces neon green), `Muted`. Strings use `SovietUI.Rich.Hi/Bad/Ok/Mute/Small`. Ammo-type tints and map-legend dots keep their own colours on purpose.
+- Applied to: HUD, death/defeat panels (now Soviet label + button), menus, gauges, garage text, minimap legend, group-intent labels.
+
 ## UI size setting
 `GameSettings.UiScale` (PlayerPrefs `ui.scale`, 0.6-1.2, default 0.8, "Размер интерфейса" row in Settings, 10% steps). `UIFactory.Canvas` registers every non-debug canvas; `UIFactory.ApplyUiScale()` sets `referenceResolution = 1920x1080 / scale`, so changes apply live. `UIFactory.Canvas(..., debug: true)` opts out (TuningPanel). The small minimap registers via `UIFactory.RegisterScaler`; the full-screen map does not.
 
@@ -40,6 +45,7 @@ All in `Assets/Scripts/Game/UI/`:
 | Dial colours (needle, gear, status) switched to dark ink/red | Yellow/white on the cream dial face had no contrast. |
 
 ## Known gaps
+- Typography rework (2026-10-10): compiled, **not seen in game**. Bold Courier is wider, so fixed rects (HUD info plate, garage details, slot cards) may wrap. Centring was NOT specifically fixed (no OS-font offset compensation, settings rows not re-aligned): still needs screenshots and tuning. The named size scale was not built; sizes are still ints. `Elites.cs` glyph/name and death/defeat backgrounds untouched. Garage backgrounds still plain.
 - Only viewed in editor screenshots at 1280x720 (pause menu, and level-up with fake options). Not played through at full resolution, not mouse-tested: hover/press feel, click-through of cards, 1/2/3 keys after the restyle, ants fleeing the cursor.
 - Level-up screenshot was taken with the main-menu canvas drawn over it (menu is sorted above the HUD), not in a real game session.
 - Long card titles (e.g. "ПОВОРОТНЫЙ МЕХАНИЗМ") wrap to two small lines in the header; looked acceptable, not tuned.
@@ -60,3 +66,4 @@ All in `Assets/Scripts/Game/UI/`:
 - 2026-10-09 (3): UI scale setting (default 80%), settings/slots/confirm restyled. Seen: main menu, settings, load screen, HUD at 80% and 60% (live change). Slot 1 save backed up/restored again; `ui.scale` PlayerPrefs reset to 0.8 after the test.
 - 2026-10-09 (2): HUD, gauges, main menu, ant popping. Tested with Play Mode screenshots (main menu, HUD from "Continue" on slot 1). Slot 1 save was backed up and restored byte-for-byte afterwards; its `.marks` file may have been touched.
 - 2026-10-09: kit + pause menu + level-up cards. Verified compile and visuals via Play Mode screenshots (no console errors). The test did not start a game, to avoid overwriting save slot 1.
+- 2026-10-10: typography pass (palette, Rich helpers, bold Courier body, no `<b>`/hex in GameUI, MenuUI, DriveGauges, Garage*, Minimap legend). Compiled only.

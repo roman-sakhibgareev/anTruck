@@ -76,7 +76,7 @@ public class GameUI : MonoBehaviour
         if (!game.IsStarted || garage) return;
 
         hpFill.anchorMax = new Vector2(health.Max > 0f ? health.Current / health.Max : 0f, 1f);
-        string status = Truck != null ? (Truck.Venomed ? "  <color=#a6f25a>ЯД</color>" : "") + (Truck.Slowed ? "  <color=#7fd0ff>ЗАМЕДЛЕН</color>" : "") : "";
+        string status = Truck != null ? (Truck.Venomed ? "  " + SovietUI.Rich.Ok("ЯД") : "") + (Truck.Slowed ? "  " + SovietUI.Rich.Hi("ЗАМЕДЛЕН") : "") : "";
         hpText.text = $"Прочность  {Mathf.CeilToInt(health.Current)} / {Mathf.CeilToInt(health.Max)}{status}";
 
         xpFill.anchorMax = new Vector2((float)experience.Xp / experience.XpToNext, 1f);
@@ -108,15 +108,15 @@ public class GameUI : MonoBehaviour
         bool inBaseArea = baseController.IsInside(Truck.transform.position);
         if (!string.IsNullOrEmpty(HiddenTruckSystem.Hint)) hintText.text = HiddenTruckSystem.Hint;
         else if (baseController.Invaded && inBaseArea)
-            hintText.text = "<color=#ff6050><b>Муравьи на базе!</b> Разгрузка и ремонт недоступны</color>";
+            hintText.text = SovietUI.Rich.Bad("Муравьи на базе! Разгрузка и ремонт недоступны");
         else if (Truck.Fuel != null && Truck.Fuel.Refueling) hintText.text = $"Заправка…  {Truck.Fuel.Amount:0} / {Truck.Fuel.Capacity:0} л";
-        else if (Truck.InGarage) hintText.text = "<b>E</b> — открыть гараж";
+        else if (Truck.InGarage) hintText.text = SovietUI.Rich.Hi("E") + " — открыть гараж";
         else if (Truck.AtBase) hintText.text = health.Current < health.Max ? "На базе — ремонт" : "На базе";
         else hintText.text = "";
 
         bool manualAim = TruckWeapons.ManualAim;
         crosshair.enabled = manualAim;
-        aimModeText.text = manualAim ? "<color=#ffd060><b>РУЧНОЙ ОГОНЬ</b></color>  ЛКМ — стрелять,  ПКМ — прицел,  T — автоприцел" : "";
+        aimModeText.text = manualAim ? SovietUI.Rich.Hi("РУЧНОЙ ОГОНЬ") + "  ЛКМ — стрелять,  ПКМ — прицел,  T — автоприцел" : "";
 
         gauges.Update(Truck.Car, Truck.Fuel);
         WatchFuel();
@@ -151,7 +151,7 @@ public class GameUI : MonoBehaviour
         if (fuel == null || !Truck.IsAlive) return;
         int level = fuel.IsEmpty ? 2 : fuel.IsLow ? 1 : 0;
         if (level > fuelWarning)
-            ShowToast(level == 2 ? "<color=#ff6050><b>Бак пуст!</b></color> Двигатель встал" : "<color=#ffb040><b>Мало топлива</b></color> — пора на заправку");
+            ShowToast(level == 2 ? SovietUI.Rich.Bad("Бак пуст!") + " Двигатель встал" : SovietUI.Rich.Hi("Мало топлива") + " — пора на заправку");
         fuelWarning = level;
     }
 
@@ -165,7 +165,7 @@ public class GameUI : MonoBehaviour
         if (ammo.SelectedMount >= mounts) ammo.SelectedMount = 0;
         var sb = ammoBuilder;
         sb.Clear();
-        sb.Append("<b>БОЕЗАПАС</b>  <size=16>Q — тип").Append(mounts > 1 ? ", Tab — орудие" : "").Append("</size>\n");
+        sb.Append(SovietUI.Rich.Hi("БОЕЗАПАС")).Append("  <size=16>Q — тип").Append(mounts > 1 ? ", Tab — орудие" : "").Append("</size>\n");
         for (int m = 0; m < mounts; m++)
         {
             var slot = weapons.GetSlot(m);
@@ -176,19 +176,19 @@ public class GameUI : MonoBehaviour
             sb.Append(mark).Append(m + 1).Append(". <color=#").Append(ColorUtility.ToHtmlStringRGB(AmmoInfo.Tint(type))).Append('>')
               .Append(AmmoInfo.Name(type)).Append("</color>  ").Append(count).Append('\n');
         }
-        if (Time.time - ammo.LastFallback < 2.5f) sb.Append("<color=#ff6050>Патроны кончились — обычные</color>\n");
+        if (Time.time - ammo.LastFallback < 2.5f) sb.Append(SovietUI.Rich.Bad("Патроны кончились — обычные")).Append('\n');
         ammoText.text = sb.ToString().TrimEnd('\n');
         ammoText.transform.parent.gameObject.SetActive(ammo.PacksInstalled() > 0 || ammo.Selected(0) != AmmoType.Standard);
 
         if (ammo.LastFallback != shownFallback)
         {
             shownFallback = ammo.LastFallback;
-            ShowToast("<color=#ff6050><b>Патроны кончились</b></color> — переключено на обычные");
+            ShowToast(SovietUI.Rich.Bad("Патроны кончились") + " — переключено на обычные");
         }
         else if (ammo.LastRefill != shownRefill)
         {
             shownRefill = ammo.LastRefill;
-            ShowToast("<color=#a6f25a><b>Боезапас пополнен</b></color>");
+            ShowToast(SovietUI.Rich.Ok("Боезапас пополнен"));
         }
     }
 
@@ -224,14 +224,14 @@ public class GameUI : MonoBehaviour
         string cards = r.cards.Count > 0 ? string.Join(", ", r.cards) : "нет";
         string parts = r.parts.Count > 0 ? string.Join(", ", r.parts) : "только стартовые";
         deathText.text =
-            "<size=60><b>ГРУЗОВИК УНИЧТОЖЕН</b></size>\n" +
+            "<size=60>ГРУЗОВИК УНИЧТОЖЕН</size>\n" +
             $"<size=24>прожил {(int)time.TotalMinutes:00}:{time.Seconds:00}, убил муравьёв: {r.kills}</size>\n\n" +
-            "<color=#ff8080><b>Потеряно:</b></color>\n" +
+            SovietUI.Rich.Bad("Потеряно:") + "\n" +
             $"Уровень {r.level}\n" +
             $"Карточки: {cards}\n" +
             $"Детали: {parts}\n" +
             $"Биомасса в кузове: {r.cargo}\n\n" +
-            "<color=#80ff90><b>Осталось:</b></color>\n" +
+            SovietUI.Rich.Ok("Осталось:") + "\n" +
             $"Биомасса на складе: {r.storage}";
         deathPanel.SetActive(true);
     }
@@ -351,9 +351,9 @@ public class GameUI : MonoBehaviour
         {
             Vector3 to = defense.Center - Truck.transform.position;
             to.y = 0f;
-            alertText.text = $"<b>БАЗА АТАКОВАНА!</b>  {Arrow(to)} {to.magnitude:0} м";
+            alertText.text = $"БАЗА АТАКОВАНА!  {Arrow(to)} {to.magnitude:0} м";
             float pulse = 0.65f + 0.35f * Mathf.Sin(Time.unscaledTime * 6f);
-            alertText.color = new Color(1f, 0.3f, 0.25f, underAttack ? pulse : 0f);
+            alertText.color = new Color(SovietUI.Danger.r, SovietUI.Danger.g, SovietUI.Danger.b, underAttack ? pulse : 0f);
         }
         else
         {
@@ -374,7 +374,7 @@ public class GameUI : MonoBehaviour
 
     public void ShowDefeat(string stats)
     {
-        defeatText.text = "<size=72><b>БАЗА ПОТЕРЯНА</b></size>\n<size=26>Муравьи разрушили штаб</size>\n\n" + stats;
+        defeatText.text = "<size=72>БАЗА ПОТЕРЯНА</size>\n<size=26>Муравьи разрушили штаб</size>\n\n" + stats;
         levelUpPanel.SetActive(false);
         deathPanel.SetActive(false);
         defeatPanel.SetActive(true);
@@ -444,7 +444,7 @@ public class GameUI : MonoBehaviour
         toastText = SovietUI.Label("Toast", h, 34, TextAnchor.MiddleCenter);
         UIFactory.Place(toastText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-400f, 210f), new Vector2(400f, 260f));
 
-        crosshair = UIFactory.Text("Crosshair", h, 40, TextAnchor.MiddleCenter);
+        crosshair = SovietUI.Label("Crosshair", h, 40, TextAnchor.MiddleCenter);
         crosshair.text = "+";
         UIFactory.Place(crosshair.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-30f, -30f), new Vector2(30f, 30f));
 
@@ -503,12 +503,12 @@ public class GameUI : MonoBehaviour
         var dim = UIFactory.Image("DefeatPanel", root, new Color(0.08f, 0.02f, 0f, 0.92f));
         UIFactory.Stretch(dim.rectTransform);
         defeatPanel = dim.gameObject;
-        defeatText = UIFactory.Text("Text", dim.transform, 30, TextAnchor.MiddleCenter);
+        defeatText = SovietUI.Label("Text", dim.transform, 30, TextAnchor.MiddleCenter, false);
         UIFactory.Place(defeatText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-700f, -80f), new Vector2(700f, 380f));
-        var button = UIFactory.Button("NewGame", dim.transform, () => game.RestartAfterDefeat(), out var label, 34);
-        label.text = "<b>Новая игра</b>";
+        var button = SovietUI.Button("NewGame", dim.transform, () => game.RestartAfterDefeat(), out var label, 34);
+        label.text = "Новая игра";
         UIFactory.Place((RectTransform)button.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-230f, -240f), new Vector2(230f, -150f));
-        var note = UIFactory.Text("Note", dim.transform, 20, TextAnchor.MiddleCenter);
+        var note = SovietUI.Label("Note", dim.transform, 20, TextAnchor.MiddleCenter, false, SovietUI.Muted);
         note.text = "Сохранение этой игры удалено";
         UIFactory.Place(note.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-400f, -300f), new Vector2(400f, -250f));
         defeatPanel.SetActive(false);
@@ -520,11 +520,11 @@ public class GameUI : MonoBehaviour
         UIFactory.Stretch(dim.rectTransform);
         deathPanel = dim.gameObject;
 
-        deathText = UIFactory.Text("Text", dim.transform, 30, TextAnchor.MiddleCenter);
+        deathText = SovietUI.Label("Text", dim.transform, 30, TextAnchor.MiddleCenter, false);
         UIFactory.Place(deathText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-700f, -60f), new Vector2(700f, 400f));
 
-        var button = UIFactory.Button("NewTruck", dim.transform, () => game.RespawnTruck(), out var label, 34);
-        label.text = "<b>Новый грузовик</b>  (Enter)";
+        var button = SovietUI.Button("NewTruck", dim.transform, () => game.RespawnTruck(), out var label, 34);
+        label.text = "Новый грузовик  (Enter)";
         UIFactory.Place((RectTransform)button.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-230f, -220f), new Vector2(230f, -130f));
         deathPanel.SetActive(false);
     }
