@@ -40,8 +40,6 @@ public class Hangar : MonoBehaviour
     Transform spot;
     readonly List<Renderer> cutaway = new List<Renderer>();
     readonly HashSet<Renderer> hidden = new HashSet<Renderer>();
-    float sunBaseIntensity = -1f, sunFade;
-    bool sunFaded;
 
     public Transform Spot => spot;
     public float DoorOpen => doorOpen;
@@ -300,30 +298,6 @@ public class Hangar : MonoBehaviour
         float dt = Time.deltaTime;
         if (dt > 0f) UpdateDoor(dt);
         UpdateCutaway();
-        UpdateSun(dt);
-    }
-
-    // The roof shadows the whole hall from the sun, but the shadow map shimmers there (stripy light
-    // patches popping in while the camera moves). Inside, the sun fades out and the hall lamps light it.
-    void UpdateSun(float dt)
-    {
-        var sun = RenderSettings.sun;
-        var cam = Camera.main;
-        if (sun == null || cam == null) return;
-        if (sunBaseIntensity < 0f) sunBaseIntensity = sun.intensity;
-        bool inside = IsInside(cam.transform.position);
-        sunFade = Mathf.MoveTowards(sunFade, inside ? 1f : 0f, dt / 0.4f);
-        if (sunFade > 0f || sunFaded)
-        {
-            sun.intensity = Mathf.Lerp(sunBaseIntensity, 0f, sunFade);
-            sunFaded = sunFade > 0f;
-        }
-        else sunBaseIntensity = sun.intensity;
-    }
-
-    void OnDisable()
-    {
-        if (sunFaded && RenderSettings.sun != null) RenderSettings.sun.intensity = sunBaseIntensity;
     }
 
     void UpdateDoor(float dt)
