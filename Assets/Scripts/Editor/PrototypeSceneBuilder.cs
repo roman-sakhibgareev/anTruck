@@ -106,6 +106,18 @@ public static class PrototypeSceneBuilder
             anthillSettings.raidEliteFactor = 2.5f;
             EditorUtility.SetDirty(anthillSettings);
         }
+        // Dirt heap models of the ants' walls (Blender W01_Mound_*), if they are in the project.
+        {
+            var mounds = new System.Collections.Generic.List<GameObject>();
+            foreach (var n in new[] { "A", "B", "C" })
+            {
+                var m = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Models/Props/Mounds/W01_Mound_{n}.fbx");
+                if (m != null) mounds.Add(m);
+            }
+            anthillSettings.moundModels = mounds.ToArray();
+            anthillSettings.moundWornModel = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/Props/Mounds/W01_Mound_Worn.fbx");
+            EditorUtility.SetDirty(anthillSettings);
+        }
         var truckDefinition = LoadOrCreate<TruckDefinition>("TruckDefinition");
         var economy = LoadOrCreate<EconomySettings>("EconomySettings");
         var spacerCatalog = BuildSpacerCatalog();

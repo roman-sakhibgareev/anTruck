@@ -13,6 +13,8 @@ public class AntMound : MonoBehaviour
     public float length, depth, height;
 
     Transform visual;
+    GameObject wornModel;
+    bool worn;
     BoxCollider box;
     float rise = 1f;
     const float RiseSeconds = 3f;
@@ -44,7 +46,7 @@ public class AntMound : MonoBehaviour
 
     // 'rising': a heap just finished in front of the player grows out of the ground.
     public static AntMound Create(Anthill hill, int slot, Vector3 position, Vector3 radial, float length, float depth, float height,
-        float maxHealth, Color color, GameObject model, bool rising)
+        float maxHealth, Color color, GameObject model, GameObject wornModel, bool rising)
     {
         var go = new GameObject($"Mound_{slot}");
         go.layer = MapLayers.Scenery;
@@ -57,6 +59,7 @@ public class AntMound : MonoBehaviour
         m.depth = depth;
         m.height = height;
         m.maxHealth = m.health = maxHealth;
+        m.wornModel = wornModel;
 
         m.box = go.AddComponent<BoxCollider>();
         m.box.size = new Vector3(length * 0.92f, height, depth * 0.9f);
@@ -112,6 +115,17 @@ public class AntMound : MonoBehaviour
         health -= amount;
         // Worn heaps sag.
         float f = Mathf.Clamp01(health / maxHealth);
+        // A badly hurt heap swaps to the worn model (half as high, cracked) when there is one.
+        if (!worn && f < 0.5f && wornModel != null && visual != null && visual.GetComponent<MeshFilter>() == null)
+        {
+            worn = true;
+            foreach (Transform c in visual) Destroy(c.gameObject);
+            Instantiate(wornModel, visual, false);
+            box.size = new Vector3(box.size.x, height * 0.5f, box.size.z);
+            box.center = Vector3.up * (height * 0.25f);
+            visual.localScale = new Vector3(length, height, depth);
+        }
+        if (worn) return;
         if (rise >= 1f && visual != null)
         {
             bool ball = visual.GetComponent<MeshFilter>() != null;

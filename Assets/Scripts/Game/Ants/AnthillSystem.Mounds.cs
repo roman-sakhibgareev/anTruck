@@ -119,7 +119,7 @@ public partial class AnthillSystem
         GameObject model = null;
         if (settings.moundModels != null && settings.moundModels.Length > 0)
             model = settings.moundModels[Mathf.Abs(slot + h.id) % settings.moundModels.Length];
-        return AntMound.Create(h, slot, pos, radial, length, settings.moundThickness, height, settings.moundHealth * Evolution.HpMult(h.tier), settings.moundColor, model, rising);
+        return AntMound.Create(h, slot, pos, radial, length, settings.moundThickness, height, settings.moundHealth * Evolution.HpMult(h.tier), settings.moundColor, model, settings.moundWornModel, rising);
     }
 
     // A heap worn down: gone, a puff of dirt, the workers will pile it up again.

@@ -1,6 +1,6 @@
 # More ants, ruined villages and dirt mounds
 
-**Status:** built, compiled, scene rebuilt and checked in Play Mode (town placement, village looting, mound build/damage/rise, sim cost). Balance not played through; placeholder heap look (needs Blender models).
+**Status:** built, compiled, scene rebuilt and checked in Play Mode (town placement, village looting, mound build/damage/rise, sim cost). Blender heap models integrated (2026-10-09). Balance not played through.
 
 ## What the user asked for (2026-10-09)
 1. More ants on the map so more of them roam.
@@ -41,7 +41,7 @@
 | Mounds are numbers + on-demand objects, not scene objects for every hill | 150 hills x up to 14 heaps = ~2000 colliders otherwise |
 | Mound ring on the scenery layer | that is the layer shots and `IsFreeGround` already use; trucks collide with it by the default matrix. `IsFreeGround` skips heaps so a new town's hills are not blocked by old walls |
 | Ants are not blocked by the walls | ant movement has no physics at all; real blocking would need pathing around the ring. The ring's gaps look like gates |
-| Placeholder heap = squashed sphere in dirt colour | Blender models requested (see below); `AnthillSettings.moundModels` takes them with no code change |
+| Placeholder heap = squashed sphere in dirt colour | used only when `moundModels` is empty; the Blender models (`W01_Mound_A/B/C`, `_Worn`) arrived the same day and are wired by the scene builder (`moundModels`, `moundWornModel`); the worn model replaces the heap below 50% health |
 | Hives (abominations) get no mounds | they have their own huge models |
 | Looting rate (0.4 chance, x2 supplies, 240 s cooldown) was lowered after the first test | with 0.55 / x2.2 / 150 s, 59 of 74 villages were "looted" at the same time after 13 minutes |
 
@@ -60,7 +60,8 @@
 - Test recipe: new game, `timeScale 30`, then `DebugOptions.VillageReport()`, `MoundReport()`, `ColonyReport()`; F1 mound buttons for a visual check.
 
 ## Blender
-Request row 5 in `Docs/Blender/REQUESTS.md`, brief `Docs/Blender/MOUND_BRIEF.md`: dirt heap models (3 variants + worn), optional village loot-pile prop. Nothing else is needed: village towns reuse the anthill models; ruined/infested house models already exist.
+Delivered and integrated (see log). Request row 5 in `Docs/Blender/REQUESTS.md`, brief `Docs/Blender/MOUND_BRIEF.md`: dirt heap models (3 variants + worn), optional village loot-pile prop. Nothing else is needed: village towns reuse the anthill models; ruined/infested house models already exist.
 
 ## Implementation log
+- 2026-10-09 (later): Blender models integrated: copied to `Assets/Models/Props/Mounds`, `AntMound` swaps to `W01_Mound_Worn` below half health, builder wires `moundModels`/`moundWornModel`; seen in Play Mode. `P_Loot_Pile` still unused (no village marker yet).
 - 2026-10-09: village export, loot and town founding; `AnthillSystem.Mounds` + `AntMound`; ants/escort/raid numbers (`antsV4Migrated`); debug buttons; scene rebuilt; Play Mode checks (18 towns, 5 in villages, 153 heaps built after 13 min, heap hit/blast/clear verified, SimTick 0.31 ms with 1300 groups); loot rate lowered after the test.

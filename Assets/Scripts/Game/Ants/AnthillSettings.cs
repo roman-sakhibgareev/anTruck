@@ -409,6 +409,8 @@ public class AnthillSettings : ScriptableObject
     public Color moundColor = new Color(0.45f, 0.31f, 0.2f);
     [Tooltip("Optional heap models (Blender W01_Mound_*): a length-1 m, depth-1 m, height-1 m unit model each, scaled per heap.")]
     public GameObject[] moundModels;
+    [Tooltip("Worn heap model (W01_Mound_Worn, half as high): shown below half health.")]
+    public GameObject moundWornModel;
 
     [System.Serializable]
     public struct HiveModel
