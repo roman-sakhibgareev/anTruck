@@ -1142,6 +1142,8 @@ public partial class AnthillSystem : MonoBehaviour
             h.counts[0] = h.counts[1] = 0;
             h.guardSoldiers = 0;
             MoveExcess(h, r);
+            // The hill's shield ants on the map go with it as shield ants (tough fighters), and stay so when they respawn.
+            r.shields = MaterializedShields(r);
             var killer = TruckEntity.Find(sourceId);
             if (killer != null && !killer.IgnoredByAnts)
             {
