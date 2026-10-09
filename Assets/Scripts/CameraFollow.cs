@@ -86,6 +86,7 @@ public class CameraFollow : MonoBehaviour
         if (game.garage != null && game.garage.IsOpen) return false;
         if (debugOverlay == null) debugOverlay = FindAnyObjectByType<DebugOverlay>();
         if (debugOverlay != null && debugOverlay.IsVisible) return false;
+        if (TuningPanel.Visible) return false;
         var kb = Keyboard.current;
         if (kb != null && (kb.leftAltKey.isPressed || kb.rightAltKey.isPressed)) return false;
         return Application.isFocused;

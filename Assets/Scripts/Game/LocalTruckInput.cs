@@ -34,6 +34,7 @@ public class LocalTruckInput : MonoBehaviour
             commands.steer = autoSteer;
             commands.brake = false;
         }
+        if (DebugOptions.TryGetManual(out var scripted)) commands = scripted;
         truck.Commands = commands;
     }
 }

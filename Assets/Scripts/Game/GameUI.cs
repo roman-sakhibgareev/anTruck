@@ -23,6 +23,7 @@ public class GameUI : MonoBehaviour
     static readonly Color CargoFullColor = new Color(1f, 0.55f, 0.1f);
 
     GameObject hud;
+    DriveGauges gauges;
     RectTransform hpFill, xpFill, cargoFill;
     Image cargoFillImage;
     Text hpText, xpText, cargoText, storageText, timeText, infoText, hintText, toastText, deathText;
@@ -93,7 +94,7 @@ public class GameUI : MonoBehaviour
             $"Выстрелов/с: {stats.FireRate:0.#}\n" +
             $"Разброс: {stats.Spread:0.#}°\n" +
             $"Поворот: {stats.TurnSpeed:0}°/с\n" +
-            $"Скорость: {stats.Speed * 3.6f:0} км/ч\n" +
+            $"Макс. скорость: {stats.Speed * 3.6f:0} км/ч\n" +
             $"Сцепление: x{stats.Grip:0.##}";
 
         var defense = baseController.defense;
@@ -105,6 +106,7 @@ public class GameUI : MonoBehaviour
         else if (Truck.AtBase) hintText.text = health.Current < health.Max ? "На базе — ремонт" : "На базе";
         else hintText.text = "";
 
+        gauges.Update(Truck.Car);
         UpdateBase(defense);
         UpdateQueenBars();
         UpdateHillBars();
@@ -360,9 +362,10 @@ public class GameUI : MonoBehaviour
         UIFactory.Place(toastText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-400f, 210f), new Vector2(400f, 260f));
 
         var help = UIFactory.Text("Help", h, 20, TextAnchor.LowerLeft);
-        help.text = "WASD — езда    Space — тормоз    F — на колёса    Мышь — камера (Alt — курсор)    Колесо — зум    M — карта    Esc — пауза    F1 — отладка    F2 — скорость";
+        help.text = "WASD — езда    Space — ручник    F — на колёса    Мышь — камера (Alt — курсор)    Колесо — зум    M — карта    Esc — пауза    F1 — отладка    F2 — скорость    F3 — настройка езды";
         UIFactory.Place(help.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(20f, 16f), new Vector2(-20f, 60f));
 
+        gauges = new DriveGauges(h);
         BuildLevelUpPanel(h);
         BuildDeathPanel(h);
         BuildBaseHud(h);

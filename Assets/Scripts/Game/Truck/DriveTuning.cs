@@ -1,0 +1,149 @@
+using UnityEngine;
+
+// Everything about how the truck drives that is meant to be tuned by hand: engine, gearbox,
+// steering, weight, tyre grip per surface. One asset (Resources/DriveTuning) read live by
+// CarController; the F3 tuning panel edits it while driving and "Lock in" saves the asset.
+[CreateAssetMenu(menuName = "Truck Prototype/Drive Tuning", fileName = "DriveTuning")]
+public class DriveTuning : ScriptableObject
+{
+    const string ResourceName = "DriveTuning";
+
+    [Header("Engine and gearbox")]
+    [Tooltip("Speed at the redline in the top gear before speed upgrades, km/h.")]
+    public float topSpeedKmh = 79.2f;
+    [Tooltip("Peak engine torque. The gear ratios are derived from the speeds, so this is a relative number, not a real flywheel torque.")]
+    public float engineTorque = 380f;
+    public float idleRpm = 900f;
+    public float redlineRpm = 3800f;
+    [Tooltip("The clutch slips up to this rpm when pulling away in first / reverse.")]
+    public float launchRpm = 1800f;
+    [Tooltip("Automatic upshift rpm with a light throttle.")]
+    public float upshiftRpmLight = 2200f;
+    [Tooltip("Automatic upshift rpm with the pedal on the floor.")]
+    public float upshiftRpmFull = 3400f;
+    public float downshiftRpm = 1200f;
+    [Tooltip("Torque is cut for this long during a gear change, s.")]
+    public float shiftTime = 0.3f;
+    [Tooltip("Speed reached at the redline in each gear, as a fraction of the top speed.")]
+    public float[] gearSpeedFractions = { 0.22f, 0.4f, 0.6f, 0.8f, 1f };
+    [Tooltip("Reverse gear: speed at the redline as a fraction of the top speed.")]
+    public float reverseSpeedFraction = 0.3f;
+    [Tooltip("Engine braking per driven wheel in the top gear (lower gears brake harder), Nm.")]
+    public float engineBrake = 160f;
+    [Tooltip("Air drag, N per (m/s)^2.")]
+    public float airDrag = 2f;
+
+    [Header("Steering")]
+    public float maxSteerAngle = 30f;
+    [Tooltip("Steering speed toward the target angle, deg/s.")]
+    public float steerRate = 60f;
+    [Tooltip("Steering speed when the wheel is released, deg/s.")]
+    public float steerReturnRate = 100f;
+    [Tooltip("Fraction of max steer angle still available at top speed.")]
+    [Range(0.1f, 1f)] public float highSpeedSteerFraction = 0.3f;
+
+    [Header("Weight")]
+    [Tooltip("Mass of the bare truck, kg (upgrades and cargo are added on top).")]
+    public float truckMass = 3500f;
+    [Tooltip("Height of the centre of mass, truck-local m (lower = harder to flip).")]
+    public float centerOfMassY = -0.7f;
+
+    [Header("Tyres")]
+    [Tooltip("Multiplies the forward (traction / braking) grip of every wheel.")]
+    public float gripForward = 0.65f;
+    [Tooltip("Multiplies the sideways (cornering) grip of every wheel.")]
+    public float gripSideways = 0.55f;
+    [Tooltip("Rear sideways grip relative to the front: below 1 the tail steps out first.")]
+    public float rearSideGripBias = 0.92f;
+    [Tooltip("Rear sideways grip while the handbrake is held (a drift).")]
+    public float handbrakeRearGrip = 0.45f;
+    [Tooltip("Cuts the engine when the driven wheels spin (0 = off, 1 = full). Off lets you burn rubber.")]
+    [Range(0f, 1f)] public float tractionControl = 0.6f;
+    [Tooltip("Service brake, per wheel Nm.")]
+    public float brakeTorque = 3000f;
+    [Tooltip("Handbrake, per rear wheel Nm.")]
+    public float handbrakeTorque = 6000f;
+    [Tooltip("Holds the truck on slopes with no throttle, per wheel Nm.")]
+    public float holdBrakeTorque = 700f;
+
+    [Header("Surfaces (grip multiplier, rolling resistance)")]
+    public float gripRoad = 1f;
+    public float gripDirt = 0.78f;
+    public float gripGrass = 0.62f;
+    public float gripField = 0.52f;
+    [Tooltip("Rolling resistance of the road, fraction of the weight.")]
+    public float rollRoad = 0.012f;
+    public float rollDirt = 0.03f;
+    public float rollGrass = 0.045f;
+    public float rollField = 0.065f;
+
+    [Header("Chassis")]
+    public float antiRollForce = 9000f;
+    [Tooltip("Extra downward force per m/s of speed.")]
+    public float downforcePerSpeed = 40f;
+
+    static DriveTuning instance;
+    // Values as last locked in (what Revert goes back to).
+    string lockedJson;
+
+    public static DriveTuning Instance
+    {
+        get
+        {
+            if (instance != null) return instance;
+            instance = Resources.Load<DriveTuning>(ResourceName);
+            if (instance == null) instance = CreateInstance<DriveTuning>();
+            instance.lockedJson = JsonUtility.ToJson(instance);
+            return instance;
+        }
+    }
+
+    public float TopSpeed => topSpeedKmh / 3.6f;
+
+    public float GripOf(Surface s)
+    {
+        switch (s)
+        {
+            case Surface.Road: return gripRoad;
+            case Surface.Dirt: return gripDirt;
+            case Surface.Grass: return gripGrass;
+            default: return gripField;
+        }
+    }
+
+    public float RollOf(Surface s)
+    {
+        switch (s)
+        {
+            case Surface.Road: return rollRoad;
+            case Surface.Dirt: return rollDirt;
+            case Surface.Grass: return rollGrass;
+            default: return rollField;
+        }
+    }
+
+    public void Revert()
+    {
+        if (!string.IsNullOrEmpty(lockedJson)) JsonUtility.FromJsonOverwrite(lockedJson, this);
+    }
+
+    // Remembers the current values as the locked ones; in the editor also writes the asset, so
+    // they survive and ride along with the commit.
+    public string LockIn()
+    {
+        lockedJson = JsonUtility.ToJson(this);
+#if UNITY_EDITOR
+        if (!UnityEditor.AssetDatabase.Contains(this))
+        {
+            const string folder = "Assets/Resources";
+            if (!UnityEditor.AssetDatabase.IsValidFolder(folder)) UnityEditor.AssetDatabase.CreateFolder("Assets", "Resources");
+            UnityEditor.AssetDatabase.CreateAsset(this, folder + "/" + ResourceName + ".asset");
+        }
+        UnityEditor.EditorUtility.SetDirty(this);
+        UnityEditor.AssetDatabase.SaveAssets();
+        return "Saved Assets/Resources/" + ResourceName + ".asset";
+#else
+        return "Locked for this session only (the asset can only be written in the editor)";
+#endif
+    }
+}

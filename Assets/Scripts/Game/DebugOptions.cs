@@ -35,6 +35,11 @@ public class DebugOptions : MonoBehaviour
     public Vector3 autopilotTarget;
     public float autopilotStopDistance = 3f;
 
+    [Header("Scripted pedals (tests: set from CLI eval; replaces the keyboard while on)")]
+    public bool manualOverride;
+    public float manualThrottle, manualSteer;
+    public bool manualBrake;
+
     bool appliedFreeze;
 
     public static bool NoLevelUps => instance != null && instance.noLevelUps;
@@ -59,6 +64,16 @@ public class DebugOptions : MonoBehaviour
             appliedFreeze = freezeTruck;
             if (!game.IsTruckDead) truckBody.isKinematic = freezeTruck;
         }
+    }
+
+    public static bool TryGetManual(out TruckCommands commands)
+    {
+        commands = default;
+        if (instance == null || !instance.manualOverride) return false;
+        commands.throttle = instance.manualThrottle;
+        commands.steer = instance.manualSteer;
+        commands.brake = instance.manualBrake;
+        return true;
     }
 
     public void DriveTo(Vector3 target)

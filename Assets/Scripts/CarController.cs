@@ -2,6 +2,8 @@ using UnityEngine;
 
 // Drives the wheel colliders from the truck's TruckCommands (filled by its input source —
 // the local keyboard, the debug autopilot, later the network). Never reads input devices.
+// Engine / gearbox: Drivetrain. Handling numbers: DriveTuning (F3 panel). Grip: per wheel from
+// the surface under it (Surfaces). Soft-ground marks: TyreTracks.
 public class CarController : MonoBehaviour
 {
     public WheelCollider frontLeft;
@@ -32,26 +34,6 @@ public class CarController : MonoBehaviour
     // meshes whose axle doesn't already lie along local X at identity rotation.
     public Vector3 meshAxisCorrectionEuler = Vector3.zero;
 
-    public float maxMotorTorque = 1500f;
-    public float maxSteerAngle = 30f;
-    public float brakeTorque = 3000f;
-    [Tooltip("Engine braking with no throttle: keeps the truck from rolling down slopes.")]
-    public float idleBrakeTorque = 700f;
-    [Tooltip("Top speed in m/s before speed upgrades.")]
-    public float maxSpeed = 22f;
-
-    [Header("Handling")]
-    [Tooltip("Steering speed toward the target angle, deg/s.")]
-    public float steerRate = 60f;
-    [Tooltip("Steering speed when the wheel is released, deg/s.")]
-    public float steerReturnRate = 100f;
-    [Tooltip("Fraction of max steer angle still available at top speed.")]
-    [Range(0.1f, 1f)] public float highSpeedSteerFraction = 0.3f;
-    [Tooltip("Anti-roll bar stiffness (N per unit of normalised suspension travel difference).")]
-    public float antiRollForce = 9000f;
-    [Tooltip("Extra downward force per m/s of speed.")]
-    public float downforcePerSpeed = 40f;
-
     float currentSteer;
 
     // Scales both motor torque and top speed; driven by the truck's Speed stat.
@@ -67,26 +49,77 @@ public class CarController : MonoBehaviour
     [Tooltip("How far the payload pulls the centre of mass toward itself (1 = physical). The stock centre of mass is held artificially low for stability, so a real-sized shift makes a loaded truck flip too easily.")]
     [Range(0f, 1f)] public float payloadComInfluence = 0.5f;
 
+    // The springs in the scene were authored for a truck of this mass; a heavier / lighter bare truck scales them.
+    const float SpringReferenceMass = 3500f;
+    const float WheelMass = 120f;
+
     public float PayloadMass { get; private set; }
-    float baseMass;
-    Vector3 baseCenterOfMass;
+    Vector3 payloadCenter;
     JointSpring[] baseSprings;
+    float appliedMass = -1f, appliedComY = float.NaN;
 
     Rigidbody rb;
     TruckEntity entity;
     WheelFrictionCurve baseForwardFriction;
     WheelFrictionCurve baseSidewaysFriction;
     bool frictionCaptured;
+    float gripStat = 1f;
+
+    readonly Drivetrain drivetrain = new Drivetrain();
+    DriveTuning tuning;
+
+    // Per wheel (FL, FR, RL, RR) state read back from the colliders.
+    readonly Surface[] surfaces = { Surface.Grass, Surface.Grass, Surface.Grass, Surface.Grass };
+    readonly float[] surfaceGrip = { 1f, 1f, 1f, 1f };
+    readonly float[] slipForward = new float[4];
+    readonly float[] slipSide = new float[4];
+    readonly bool[] grounded = new bool[4];
+    readonly Vector3[] lastMark = new Vector3[4];
+    readonly bool[] hasMark = new bool[4];
+    float handbrakeBlend, pedalPosition, wheelOmega;
+    float throttleNow, brakeNow;
+    bool handbrakeNow;
+
+    // ----- Telemetry (HUD, tuning panel, tests) -----
+    public float ForwardSpeed { get; private set; }
+    public float SpeedKmh => Mathf.Abs(ForwardSpeed) * 3.6f;
+    public float Rpm => drivetrain.Rpm;
+    public int Gear => drivetrain.Gear;
+    public bool IsNeutral => drivetrain.IsNeutral;
+    public bool Shifting => drivetrain.Shifting;
+    public bool RevLimiter => drivetrain.Limiting;
+    public float Throttle => throttleNow;
+    public float Brake => brakeNow;
+    public bool Handbrake => handbrakeNow;
+    public float RedlineRpm => Tuning.redlineRpm;
+    public float TopSpeedKmh => Tuning.topSpeedKmh * Mathf.Max(0.05f, powerMultiplier * (entity != null ? entity.SlowFactor : 1f));
+    public Surface SurfaceUnder(int wheel) => surfaces[wheel];
+    public float SlipForward(int wheel) => slipForward[wheel];
+    public float SlipSide(int wheel) => slipSide[wheel];
+    public float GripOn(int wheel) => surfaceGrip[wheel];
+    public bool Grounded(int wheel) => grounded[wheel];
+    public DriveTuning Tuning => tuning != null ? tuning : tuning = DriveTuning.Instance;
+
+    public string GearLabel => drivetrain.IsNeutral ? "N" : drivetrain.Gear < 0 ? "R" : drivetrain.Gear.ToString();
 
     void Awake()
     {
         rb = GetComponent<Rigidbody>();
         entity = GetComponent<TruckEntity>();
-        rb.centerOfMass = new Vector3(0f, -0.7f, 0f);
+        tuning = DriveTuning.Instance;
+        // A heavier wheel (tyre + rim + brake) spins up less abruptly under torque: calmer wheelspin.
+        foreach (var w in Wheels) w.mass = Mathf.Max(w.mass, WheelMass);
         rb.angularDamping = Mathf.Max(rb.angularDamping, 0.6f);
         rb.interpolation = RigidbodyInterpolation.Interpolate;
         CaptureFriction();
         CapturePayloadBase();
+        ApplyPayload(0f, Vector3.zero);
+    }
+
+    void Start()
+    {
+        var terrain = FindAnyObjectByType<Terrain>();
+        if (terrain != null) StartCoroutine(Surfaces.Build(terrain));
     }
 
     WheelCollider[] Wheels => new[] { frontLeft, frontRight, rearLeft, rearRight };
@@ -94,8 +127,6 @@ public class CarController : MonoBehaviour
     void CapturePayloadBase()
     {
         if (baseSprings != null) return;
-        baseMass = rb.mass;
-        baseCenterOfMass = rb.centerOfMass;
         var wheels = Wheels;
         baseSprings = new JointSpring[wheels.Length];
         for (int i = 0; i < wheels.Length; i++) baseSprings[i] = wheels[i].suspensionSpring;
@@ -128,13 +159,21 @@ public class CarController : MonoBehaviour
     {
         if (rb == null) rb = GetComponent<Rigidbody>();
         CapturePayloadBase();
+        var t = Tuning;
         PayloadMass = mass;
+        payloadCenter = center;
+        appliedMass = t.truckMass;
+        appliedComY = t.centerOfMassY;
+
+        float baseMass = t.truckMass;
         float total = baseMass + mass;
         rb.mass = total;
-        Vector3 physical = (baseCenterOfMass * baseMass + center * mass) / total;
-        rb.centerOfMass = Vector3.Lerp(baseCenterOfMass, physical, payloadComInfluence);
+        Vector3 baseCom = new Vector3(0f, t.centerOfMassY, 0f);
+        Vector3 physical = (baseCom * baseMass + center * mass) / total;
+        rb.centerOfMass = Vector3.Lerp(baseCom, physical, payloadComInfluence);
 
         var wheels = Wheels;
+        float massRatio = baseMass / SpringReferenceMass;
         float frontZ = (frontLeft.transform.localPosition.z + frontRight.transform.localPosition.z) * 0.5f;
         float rearZ = (rearLeft.transform.localPosition.z + rearRight.transform.localPosition.z) * 0.5f;
         float rearShare = Mathf.Abs(frontZ - rearZ) > 0.1f ? Mathf.Clamp01((frontZ - center.z) / (frontZ - rearZ)) : 0.5f;
@@ -147,7 +186,10 @@ public class CarController : MonoBehaviour
             float load = mass * (front ? 1f - rearShare : rearShare) * (right ? rightShare : 1f - rightShare);
             float sag = Mathf.Min(maxSag, load * sagPerKg);
 
+            // A heavier bare truck gets stiffer springs so it keeps its ride height.
             var spring = baseSprings[i];
+            spring.spring *= massRatio;
+            spring.damper *= massRatio;
             spring.targetPosition = Mathf.Clamp(spring.targetPosition + sag / Mathf.Max(0.01f, w.suspensionDistance), 0f, 0.95f);
             // Same spring on a heavier body: damp it in proportion so it doesn't bounce forever.
             spring.damper *= Mathf.Sqrt(total / baseMass);
@@ -163,57 +205,144 @@ public class CarController : MonoBehaviour
         baseSidewaysFriction = frontLeft.sidewaysFriction;
     }
 
-    // Grip stat: scales tyre friction stiffness of all wheels.
+    // Grip stat: scales tyre friction stiffness of all wheels (applied every step with the surface).
     public void SetGrip(float grip)
     {
         CaptureFriction();
-        var forward = baseForwardFriction;
-        forward.stiffness *= grip;
-        var sideways = baseSidewaysFriction;
-        sideways.stiffness *= grip;
-        foreach (var wheel in new[] { frontLeft, frontRight, rearLeft, rearRight })
+        gripStat = grip;
+    }
+
+    // Tyre friction of every wheel: the Grip stat, the tuning, the surface under the wheel, and the
+    // handbrake (rear wheels lose side grip, so the tail slides).
+    void ApplyFriction(DriveTuning t, float dt)
+    {
+        var wheels = Wheels;
+        for (int i = 0; i < 4; i++)
         {
-            wheel.forwardFriction = forward;
-            wheel.sidewaysFriction = sideways;
+            var w = wheels[i];
+            if (w.GetGroundHit(out WheelHit hit))
+            {
+                grounded[i] = true;
+                surfaces[i] = Surfaces.At(hit.point);
+                slipForward[i] = hit.forwardSlip;
+                slipSide[i] = hit.sidewaysSlip;
+            }
+            else
+            {
+                grounded[i] = false;
+                slipForward[i] = slipSide[i] = 0f;
+            }
+            surfaceGrip[i] = Mathf.MoveTowards(surfaceGrip[i], t.GripOf(surfaces[i]), dt * 4f);
+
+            var forward = baseForwardFriction;
+            forward.stiffness = Mathf.Max(0.05f, forward.stiffness * gripStat * t.gripForward * surfaceGrip[i]);
+            var sideways = baseSidewaysFriction;
+            float axle = i >= 2 ? Mathf.Lerp(t.rearSideGripBias, t.handbrakeRearGrip, handbrakeBlend) : 1f;
+            sideways.stiffness = Mathf.Max(0.05f, sideways.stiffness * gripStat * t.gripSideways * surfaceGrip[i] * axle);
+            w.forwardFriction = forward;
+            w.sidewaysFriction = sideways;
         }
     }
 
     void FixedUpdate()
     {
+        var t = Tuning;
+        float dt = Time.fixedDeltaTime;
+        if (!Mathf.Approximately(appliedMass, t.truckMass) || !Mathf.Approximately(appliedComY, t.centerOfMassY))
+            ApplyPayload(PayloadMass, payloadCenter);
+
         var commands = entity != null && inputEnabled ? entity.Commands : default;
-        float vertical = Mathf.Clamp(commands.throttle, -1f, 1f);
+        float pedal = Mathf.Clamp(commands.throttle, -1f, 1f);
         float horizontal = Mathf.Clamp(commands.steer, -1f, 1f);
-        bool brake = commands.brake;
+        handbrakeNow = commands.brake && inputEnabled;
 
         float power = powerMultiplier * (entity != null ? entity.SlowFactor : 1f);
-        float motor = vertical * maxMotorTorque * power;
         float forwardSpeed = Vector3.Dot(rb.linearVelocity, transform.forward);
-        if (Mathf.Abs(forwardSpeed) > maxSpeed * power && Mathf.Sign(forwardSpeed) == Mathf.Sign(vertical))
-            motor = 0f;
+        ForwardSpeed = forwardSpeed;
+
+        // Pedals: pushing against the direction of travel brakes; from a standstill it drives.
+        float throttle = 0f, service = 0f;
+        bool reverse = drivetrain.Gear < 0 && pedal == 0f;
+        if (pedal > 0.01f)
+        {
+            if (forwardSpeed < -1f) service = pedal;
+            else throttle = pedal;
+            reverse = false;
+        }
+        else if (pedal < -0.01f)
+        {
+            if (forwardSpeed > 1f) service = -pedal;
+            else
+            {
+                throttle = -pedal;
+                reverse = true;
+            }
+        }
+        if (!inputEnabled) throttle = 0f;
+        // The pedal is not instant: rises over ~0.3 s, lifts faster.
+        throttle = Mathf.MoveTowards(pedalPosition, throttle, (throttle > pedalPosition ? 3.5f : 7f) * dt);
+        pedalPosition = throttle;
+        throttleNow = throttle;
+        brakeNow = service;
+
+        // The wheels' own speed drives the engine; a stalled / airborne axle just reads what it has.
+        // Wheel speed, low-passed (the tyre model rings a little); never below what the road speed implies,
+        // so wheelspin flares the revs but a hopping wheel does not confuse the gearbox.
+        float radius = rearLeft.radius;
+        float wheelNow = (Mathf.Abs(rearLeft.rpm) + Mathf.Abs(rearRight.rpm)) * 0.5f * Mathf.PI / 30f;
+        wheelOmega = Mathf.Lerp(wheelOmega, wheelNow, 1f - Mathf.Exp(-dt / 0.15f));
+        float groundOmega = Mathf.Abs(forwardSpeed) / radius;
+        float drivenOmega = Mathf.Max(groundOmega, wheelOmega);
+        var drive = drivetrain.Step(dt, t, power, radius, throttle, reverse, forwardSpeed, drivenOmega, groundOmega);
+
+        float motor = drive.wheelTorque * 0.5f;
+        // Traction control: the more the driven wheels spin past the grip, the more the engine is cut.
+        float spin = Mathf.Max(Mathf.Abs(slipForward[2]), Mathf.Abs(slipForward[3]));
+        motor *= Mathf.Lerp(1f, Mathf.Clamp01(1f - (spin - 0.45f) * 2.5f) * 0.65f + 0.35f * Mathf.Clamp01(1f - (spin - 0.45f)), t.tractionControl);
+        float cap = t.TopSpeed * power * 1.03f;
+        if (Mathf.Abs(forwardSpeed) > cap && Mathf.Sign(forwardSpeed) == Mathf.Sign(motor)) motor = 0f;
+
         // Steering: the angle chases the target at a limited rate, and the reachable lock
         // shrinks with speed so full-lock turns at speed don't flick the truck over.
-        float speedFactor = Mathf.Clamp01(Mathf.Abs(forwardSpeed) / Mathf.Max(1f, maxSpeed * power));
-        float lockAtSpeed = Mathf.Lerp(maxSteerAngle, maxSteerAngle * highSpeedSteerFraction, speedFactor);
+        float speedFactor = Mathf.Clamp01(Mathf.Abs(forwardSpeed) / Mathf.Max(1f, t.TopSpeed * power));
+        float lockAtSpeed = Mathf.Lerp(t.maxSteerAngle, t.maxSteerAngle * t.highSpeedSteerFraction, speedFactor);
         float targetSteer = horizontal * lockAtSpeed;
-        float rate = Mathf.Approximately(horizontal, 0f) ? steerReturnRate : steerRate;
-        currentSteer = Mathf.MoveTowards(currentSteer, targetSteer, rate * Time.fixedDeltaTime);
-        float steer = currentSteer;
-        float brakeForce = brake || !inputEnabled ? brakeTorque : vertical == 0f ? idleBrakeTorque : 0f;
+        float rate = Mathf.Approximately(horizontal, 0f) ? t.steerReturnRate : t.steerRate;
+        currentSteer = Mathf.MoveTowards(currentSteer, targetSteer, rate * dt);
+        frontLeft.steerAngle = currentSteer;
+        frontRight.steerAngle = currentSteer;
 
-        frontLeft.steerAngle = steer;
-        frontRight.steerAngle = steer;
+        handbrakeBlend = Mathf.MoveTowards(handbrakeBlend, handbrakeNow ? 1f : 0f, dt * 8f);
+        ApplyFriction(t, dt);
 
         rearLeft.motorTorque = motor;
         rearRight.motorTorque = motor;
+        frontLeft.motorTorque = 0f;
+        frontRight.motorTorque = 0f;
 
-        frontLeft.brakeTorque = brakeForce;
-        frontRight.brakeTorque = brakeForce;
-        rearLeft.brakeTorque = brakeForce;
-        rearRight.brakeTorque = brakeForce;
+        // Brakes: service on all wheels, handbrake on the rear, engine braking on the driven axle,
+        // and a light hold so a parked truck does not roll down a slope.
+        float brakeAll = !inputEnabled ? t.brakeTorque : service * t.brakeTorque;
+        float hold = throttle <= 0.01f && service <= 0.01f && !handbrakeNow ? t.holdBrakeTorque * Mathf.Clamp01(1.5f - Mathf.Abs(forwardSpeed)) : 0f;
+        // Space also bites with the front axle a little, so it still stops the truck, not only slides it.
+        float front = brakeAll + hold + (handbrakeNow ? t.brakeTorque * 0.5f : 0f);
+        float rear = brakeAll + hold + (handbrakeNow ? t.handbrakeTorque : 0f) + drive.engineBrake;
+        frontLeft.brakeTorque = front;
+        frontRight.brakeTorque = front;
+        rearLeft.brakeTorque = rear;
+        rearRight.brakeTorque = rear;
 
-        ApplyAntiRoll(frontLeft, frontRight);
-        ApplyAntiRoll(rearLeft, rearRight);
-        rb.AddForce(-transform.up * (downforcePerSpeed * Mathf.Abs(forwardSpeed)));
+        ApplyAntiRoll(t, frontLeft, frontRight);
+        ApplyAntiRoll(t, rearLeft, rearRight);
+        rb.AddForce(-transform.up * (t.downforcePerSpeed * Mathf.Abs(forwardSpeed)));
+        ApplyResistance(t);
+
+        for (int i = 0; i < 4; i++) StampTrack(i, t);
+        if (LogDrive && ++logStep % 5 == 0)
+        {
+            driveLog.Add($"{Time.time:0.0}s {SpeedKmh:0.0}km/h g{GearLabel} rpm{Rpm:0} thr{throttle:0.0} motor{motor:0} brk{front:0}/{rear:0} slipF{slipForward[2]:0.00} slipS{slipSide[2]:0.00} {(Shifting ? "S" : "")}{(RevLimiter ? "L" : "")}");
+            if (driveLog.Count > 400) driveLog.RemoveAt(0);
+        }
 
         UpdateWheelVisual(frontLeft, frontLeftMesh);
         UpdateWheelVisual(frontRight, frontRightMesh);
@@ -228,15 +357,55 @@ public class CarController : MonoBehaviour
         }
     }
 
+    // Air drag and the rolling resistance of the ground (soft ground drags: fields most).
+    void ApplyResistance(DriveTuning t)
+    {
+        Vector3 v = rb.linearVelocity;
+        float speed = v.magnitude;
+        if (speed < 0.05f) return;
+        float roll = 0f;
+        int n = 0;
+        for (int i = 0; i < 4; i++)
+        {
+            if (!grounded[i]) continue;
+            roll += t.RollOf(surfaces[i]);
+            n++;
+        }
+        float resistance = t.airDrag * speed * speed;
+        if (n > 0) resistance += rb.mass * 9.81f * (roll / n) * Mathf.Clamp01(speed);
+        rb.AddForce(-v / speed * resistance);
+    }
+
+    // Lays a segment of track behind a wheel that is pressed into soft ground.
+    void StampTrack(int i, DriveTuning t)
+    {
+        var tracks = TyreTracks.Instance;
+        if (tracks == null) return;
+        var wheel = Wheels[i];
+        if (!grounded[i] || !Surfaces.IsSoft(surfaces[i]) || Mathf.Abs(ForwardSpeed) < 0.4f || !wheel.GetGroundHit(out WheelHit hit))
+        {
+            hasMark[i] = false;
+            return;
+        }
+        bool heavy = Mathf.Abs(hit.forwardSlip) > 0.45f || Mathf.Abs(hit.sidewaysSlip) > 0.4f;
+        if (!hasMark[i])
+        {
+            lastMark[i] = hit.point;
+            hasMark[i] = true;
+            return;
+        }
+        if (tracks.AddSegment(lastMark[i], hit.point, hit.normal, surfaces[i], heavy)) lastMark[i] = hit.point;
+    }
+
     // Anti-roll bar: the more one wheel of an axle is compressed relative to the other,
     // push the compressed side down / the extended side up.
-    void ApplyAntiRoll(WheelCollider left, WheelCollider right)
+    void ApplyAntiRoll(DriveTuning t, WheelCollider left, WheelCollider right)
     {
         float travelL = 1f, travelR = 1f;
         bool groundedL = left.GetGroundHit(out _), groundedR = right.GetGroundHit(out _);
         if (groundedL) travelL = (-left.transform.InverseTransformPoint(GroundPoint(left)).y - left.radius) / left.suspensionDistance;
         if (groundedR) travelR = (-right.transform.InverseTransformPoint(GroundPoint(right)).y - right.radius) / right.suspensionDistance;
-        float force = (travelL - travelR) * antiRollForce;
+        float force = (travelL - travelR) * t.antiRollForce * (t.truckMass / SpringReferenceMass);
         if (groundedL) rb.AddForceAtPosition(left.transform.up * -force, left.transform.position);
         if (groundedR) rb.AddForceAtPosition(right.transform.up * force, right.transform.position);
     }
@@ -253,5 +422,17 @@ public class CarController : MonoBehaviour
         col.GetWorldPose(out Vector3 pos, out Quaternion rot);
         mesh.position = pos;
         mesh.rotation = rot * Quaternion.Euler(meshAxisCorrectionEuler);
+    }
+
+    // Test aid: with LogDrive on, every 5th physics step is written to driveLog (CLI eval reads it).
+    public static bool LogDrive;
+    public readonly System.Collections.Generic.List<string> driveLog = new System.Collections.Generic.List<string>();
+    int logStep;
+
+    // One line for tests and the tuning panel.
+    public string Report()
+    {
+        return $"{SpeedKmh:0} km/h gear {GearLabel} rpm {Rpm:0} thr {throttleNow:0.0} brk {brakeNow:0.0}{(handbrakeNow ? " HB" : "")}{(Shifting ? " shift" : "")}{(RevLimiter ? " LIM" : "")}"
+             + $" surf {surfaces[2]}/{surfaces[3]} slipF {slipForward[2]:0.00}/{slipForward[3]:0.00} slipS {slipSide[0]:0.00}/{slipSide[2]:0.00} mass {rb.mass:0}";
     }
 }

@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 01cb6e61473a2b947b83c25bc78e2a34, type: 3}
+  m_Name: DriveTuning
+  m_EditorClassIdentifier: Assembly-CSharp::DriveTuning
+  topSpeedKmh: 79.2
+  engineTorque: 380
+  idleRpm: 900
+  redlineRpm: 3800
+  launchRpm: 1800
+  upshiftRpmLight: 2200
+  upshiftRpmFull: 3400
+  downshiftRpm: 1200
+  shiftTime: 0.3
+  gearSpeedFractions:
+  - 0.22
+  - 0.4
+  - 0.6
+  - 0.8
+  - 1
+  reverseSpeedFraction: 0.3
+  engineBrake: 160
+  airDrag: 2
+  maxSteerAngle: 30
+  steerRate: 60
+  steerReturnRate: 100
+  highSpeedSteerFraction: 0.3
+  truckMass: 3500
+  centerOfMassY: -0.7
+  gripForward: 0.65
+  gripSideways: 0.55
+  rearSideGripBias: 0.92
+  handbrakeRearGrip: 0.45
+  tractionControl: 0.6
+  brakeTorque: 3000
+  handbrakeTorque: 6000
+  holdBrakeTorque: 700
+  gripRoad: 1
+  gripDirt: 0.78
+  gripGrass: 0.62
+  gripField: 0.52
+  rollRoad: 0.012
+  rollDirt: 0.03
+  rollGrass: 0.045
+  rollField: 0.065
+  antiRollForce: 9000
+  downforcePerSpeed: 40

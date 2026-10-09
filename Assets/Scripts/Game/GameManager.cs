@@ -114,9 +114,26 @@ public class GameManager : MonoBehaviour
         Watch(localTruck);
         var mode = GameSession.NextStart;
         GameSession.NextStart = GameSession.StartMode.Menu;
+        // Debug quick start (Tools > Truck Prototype > Quick start, or -quickstart / -quickcontinue): no menu.
+        if (mode == GameSession.StartMode.Menu) mode = DebugQuickStart();
         if (mode == GameSession.StartMode.Continue && SaveSystem.Exists) StartGame(true);
         else if (mode == GameSession.StartMode.NewGame) NewGame();
         else menu.ShowMainMenu(SaveSystem.AnyExists, SaveSystem.IncompatibleSave);
+    }
+
+    static GameSession.StartMode DebugQuickStart()
+    {
+        foreach (var arg in System.Environment.GetCommandLineArgs())
+        {
+            if (arg == "-quickstart") return GameSession.StartMode.NewGame;
+            if (arg == "-quickcontinue") return GameSession.StartMode.Continue;
+        }
+#if UNITY_EDITOR
+        int pref = UnityEditor.EditorPrefs.GetInt("TruckPrototype.QuickStart", 0);
+        if (pref == 1) return GameSession.StartMode.NewGame;
+        if (pref == 2) return GameSession.StartMode.Continue;
+#endif
+        return GameSession.StartMode.Menu;
     }
 
     // Death / damage events of a truck (players' trucks and debug dummies).
