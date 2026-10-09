@@ -449,7 +449,7 @@ public class GameUI : MonoBehaviour
         UIFactory.Place(crosshair.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-30f, -30f), new Vector2(30f, 30f));
 
         aimModeText = SovietUI.Label("AimMode", h, 26, TextAnchor.MiddleCenter);
-        UIFactory.Place(aimModeText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-300f, 100f), new Vector2(300f, 140f));
+        UIFactory.Place(aimModeText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-520f, 100f), new Vector2(520f, 140f));
 
         var help = SovietUI.Label("Help", h, 15, TextAnchor.LowerLeft, false);
         help.text = "WASD — езда    Space — ручник    F — на колёса    T — ручной огонь    Q — тип патронов    Tab — орудие    H — фары    Мышь — камера (Alt — курсор)    Колесо — зум    M — карта    Esc — пауза    F1 — отладка    F2 — скорость    F3 — настройка езды";

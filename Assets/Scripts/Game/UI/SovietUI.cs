@@ -88,7 +88,7 @@ public static class SovietUI
         UnityEngine.Object.Destroy(text.GetComponent<Outline>());
         text.font = head ? HeadFont : BodyFont;
         text.fontStyle = head ? FontStyle.Normal : FontStyle.Bold; // Impact is already heavy; Courier needs weight to read
-        text.verticalOverflow = VerticalWrapMode.Truncate;
+        text.verticalOverflow = VerticalWrapMode.Overflow; // Truncate hid the 2nd line of labels with <size> tags
         text.color = color ?? Cream;
         if (shadow)
         {
