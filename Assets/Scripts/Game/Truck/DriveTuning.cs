@@ -9,10 +9,10 @@ public class DriveTuning : ScriptableObject
     const string ResourceName = "DriveTuning";
 
     [Header("Engine and gearbox")]
-    [Tooltip("Speed at the redline in the top gear before speed upgrades, km/h.")]
-    public float topSpeedKmh = 79.2f;
-    [Tooltip("Peak engine torque. The gear ratios are derived from the speeds, so this is a relative number, not a real flywheel torque.")]
-    public float engineTorque = 380f;
+    [Tooltip("Multiplies the real top speed of the current truck (its factory data: TruckSpecs).")]
+    public float topSpeedScale = 1f;
+    [Tooltip("Multiplies the engine power of the current truck.")]
+    public float enginePowerScale = 1f;
     public float idleRpm = 900f;
     public float redlineRpm = 3800f;
     [Tooltip("The clutch slips up to this rpm when pulling away in first / reverse.")]
@@ -24,8 +24,6 @@ public class DriveTuning : ScriptableObject
     public float downshiftRpm = 1200f;
     [Tooltip("Torque is cut for this long during a gear change, s.")]
     public float shiftTime = 0.3f;
-    [Tooltip("Speed reached at the redline in each gear, as a fraction of the top speed.")]
-    public float[] gearSpeedFractions = { 0.22f, 0.4f, 0.6f, 0.8f, 1f };
     [Tooltip("Reverse gear: speed at the redline as a fraction of the top speed.")]
     public float reverseSpeedFraction = 0.3f;
     [Tooltip("Engine braking per driven wheel in the top gear (lower gears brake harder), Nm.")]
@@ -43,8 +41,8 @@ public class DriveTuning : ScriptableObject
     [Range(0.1f, 1f)] public float highSpeedSteerFraction = 0.3f;
 
     [Header("Weight")]
-    [Tooltip("Mass of the bare truck, kg (upgrades and cargo are added on top).")]
-    public float truckMass = 3500f;
+    [Tooltip("Multiplies the real curb weight of the current truck (upgrades and cargo are added on top).")]
+    public float massScale = 1f;
     [Tooltip("Height of the centre of mass, truck-local m (lower = harder to flip).")]
     public float centerOfMassY = -0.7f;
 
@@ -97,8 +95,6 @@ public class DriveTuning : ScriptableObject
             return instance;
         }
     }
-
-    public float TopSpeed => topSpeedKmh / 3.6f;
 
     public float GripOf(Surface s)
     {

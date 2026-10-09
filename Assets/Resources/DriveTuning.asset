@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 01cb6e61473a2b947b83c25bc78e2a34, type: 3}
   m_Name: DriveTuning
   m_EditorClassIdentifier: Assembly-CSharp::DriveTuning
-  topSpeedKmh: 79.2
-  engineTorque: 380
+  topSpeedScale: 1
+  enginePowerScale: 1
   idleRpm: 900
   redlineRpm: 3800
   launchRpm: 1800
@@ -21,12 +21,6 @@ MonoBehaviour:
   upshiftRpmFull: 3400
   downshiftRpm: 1200
   shiftTime: 0.3
-  gearSpeedFractions:
-  - 0.22
-  - 0.4
-  - 0.6
-  - 0.8
-  - 1
   reverseSpeedFraction: 0.3
   engineBrake: 160
   airDrag: 2
@@ -34,7 +28,7 @@ MonoBehaviour:
   steerRate: 60
   steerReturnRate: 100
   highSpeedSteerFraction: 0.3
-  truckMass: 3500
+  massScale: 1
   centerOfMassY: -0.7
   gripForward: 0.65
   gripSideways: 0.55

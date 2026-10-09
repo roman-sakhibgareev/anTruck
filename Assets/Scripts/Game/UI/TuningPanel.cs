@@ -109,8 +109,8 @@ public class TuningPanel : MonoBehaviour
         }
 
         Header("Двигатель и коробка");
-        Add("Макс. скорость, км/ч", () => t.topSpeedKmh, v => t.topSpeedKmh = v, 30f, 200f, "{0:0}");
-        Add("Момент двигателя", () => t.engineTorque, v => t.engineTorque = v, 60f, 800f, "{0:0}");
+        Add("Макс. скорость ×", () => t.topSpeedScale, v => t.topSpeedScale = v, 0.4f, 2.5f);
+        Add("Мощность двигателя ×", () => t.enginePowerScale, v => t.enginePowerScale = v, 0.3f, 3f);
         Add("Обороты отсечки", () => t.redlineRpm, v => t.redlineRpm = v, 2500f, 6500f, "{0:0}");
         Add("Вверх: лёгкий газ, об/мин", () => t.upshiftRpmLight, v => t.upshiftRpmLight = v, 1500f, 4500f, "{0:0}");
         Add("Вверх: газ в пол, об/мин", () => t.upshiftRpmFull, v => t.upshiftRpmFull = v, 2000f, 6000f, "{0:0}");
@@ -124,7 +124,7 @@ public class TuningPanel : MonoBehaviour
         Add("Возврат руля, °/с", () => t.steerReturnRate, v => t.steerReturnRate = v, 30f, 300f, "{0:0}");
         Add("Руль на макс. скорости", () => t.highSpeedSteerFraction, v => t.highSpeedSteerFraction = v, 0.1f, 1f);
         Header("Вес");
-        Add("Масса грузовика, кг", () => t.truckMass, v => t.truckMass = v, 1500f, 9000f, "{0:0}");
+        Add("Масса грузовика ×", () => t.massScale, v => t.massScale = v, 0.4f, 2.5f);
         Add("Центр масс, высота", () => t.centerOfMassY, v => t.centerOfMassY = v, -1.6f, 0f);
 
         NextColumn();

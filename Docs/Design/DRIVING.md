@@ -24,6 +24,22 @@ No scene rebuild needed: gauges, panel and tracks create themselves at runtime; 
 - Grip = tuning × surface multiplier (road / dirt / grass / field) × Grip stat, per wheel, eased over ~0.25 s. Soft ground also has more rolling resistance.
 - Tracks: one flat instanced quad per ~0.6 m per wheel on soft ground, kept in 64 m cells, drawn within 170 m of the camera. Slipping wheels leave a darker, wider mark.
 
+## Per-truck factory data (added 2026-10-09)
+Each chassis in `TruckSpecs` carries real numbers; `Drivetrain.Profile` turns them into the drivetrain. Engine torque = real hp converted at the redline × `ArcadePower` (2.2, real trucks are too sluggish for fun). The F3 sliders are now **multipliers** (top speed ×, power ×, mass ×) on the current truck.
+
+| Truck | Curb kg | Top km/h | hp | Gears |
+|---|---|---|---|---|
+| ГАЗ-АА | 1810 | 70 | 40 | 4 |
+| ГАЗ-53 | 3250 | 85 | 115 | 4 |
+| ГАЗ-66 | 3440 | 95 | 115 | 4 |
+| ЗИЛ-130 | 4300 | 90 | 150 | 5 |
+| ЗИЛ-131 | 6135 | 80 | 150 | 5 |
+| Урал-4320 | 8400 | 85 | 180 | 5 |
+| КамАЗ-5320 | 7080 | 80 | 210 | 5 |
+| КрАЗ-255 | 11000 | 71 | 240 | 5 |
+
+Figures are from memory of factory data (approximate, not re-checked against a source). The chassis `speedBonus` was dropped (the real top speed replaces it); health/capacity/grip bonuses stay. The tuning asset's old absolute fields (top speed, torque, mass) were replaced by the scales, so any previously locked values were reset.
+
 ## Decisions and deviations
 | Decision | Why |
 |---|---|
@@ -37,6 +53,7 @@ No scene rebuild needed: gauges, panel and tracks create themselves at runtime; 
 | Quick start is an EditorPref (default off) | So it never surprises a normal play session. |
 
 ## Known gaps
+- Per-truck feel only smoke-tested (all eight accelerate, shift and top out at their own numbers); the KrAZ/Ural launch on grass is slow and spins the wheels, tyres/wheel size are the same for all trucks.
 - Feel not judged by a human yet; all defaults (engine torque 380, 5 gear speeds, grips) are first guesses. Use F3.
 - Tracks are **not saved** with the game and not shown on roads; cap 150 000 quads, then the cell farthest from the camera is dropped. Transparent quads sit 5 cm above the terrain: far terrain LOD may clip them slightly (not checked at distance).
 - Only the four collider wheels leave marks (6-wheel trucks: the extra axle shares the rear marks).

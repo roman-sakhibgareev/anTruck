@@ -60,6 +60,7 @@ public class CarController : MonoBehaviour
 
     Rigidbody rb;
     TruckEntity entity;
+    TruckChassis chassis;
     WheelFrictionCurve baseForwardFriction;
     WheelFrictionCurve baseSidewaysFriction;
     bool frictionCaptured;
@@ -92,7 +93,7 @@ public class CarController : MonoBehaviour
     public float Brake => brakeNow;
     public bool Handbrake => handbrakeNow;
     public float RedlineRpm => Tuning.redlineRpm;
-    public float TopSpeedKmh => Tuning.topSpeedKmh * Mathf.Max(0.05f, powerMultiplier * (entity != null ? entity.SlowFactor : 1f));
+    public float TopSpeedKmh => Profile.topSpeed * 3.6f * Mathf.Max(0.05f, powerMultiplier * (entity != null ? entity.SlowFactor : 1f));
     public Surface SurfaceUnder(int wheel) => surfaces[wheel];
     public float SlipForward(int wheel) => slipForward[wheel];
     public float SlipSide(int wheel) => slipSide[wheel];
@@ -100,12 +101,17 @@ public class CarController : MonoBehaviour
     public bool Grounded(int wheel) => grounded[wheel];
     public DriveTuning Tuning => tuning != null ? tuning : tuning = DriveTuning.Instance;
 
+    // Factory data of the truck model currently on the chassis, with the tuning scales applied.
+    public Drivetrain.Profile Profile => Drivetrain.Profile.Of(TruckSpecs.Get(chassis != null ? chassis.Current : null), Tuning);
+    public string ModelName => TruckSpecs.Get(chassis != null ? chassis.Current : null).name;
+
     public string GearLabel => drivetrain.IsNeutral ? "N" : drivetrain.Gear < 0 ? "R" : drivetrain.Gear.ToString();
 
     void Awake()
     {
         rb = GetComponent<Rigidbody>();
         entity = GetComponent<TruckEntity>();
+        chassis = GetComponent<TruckChassis>();
         tuning = DriveTuning.Instance;
         // A heavier wheel (tyre + rim + brake) spins up less abruptly under torque: calmer wheelspin.
         foreach (var w in Wheels) w.mass = Mathf.Max(w.mass, WheelMass);
@@ -162,10 +168,10 @@ public class CarController : MonoBehaviour
         var t = Tuning;
         PayloadMass = mass;
         payloadCenter = center;
-        appliedMass = t.truckMass;
+        float baseMass = Profile.mass;
+        appliedMass = baseMass;
         appliedComY = t.centerOfMassY;
 
-        float baseMass = t.truckMass;
         float total = baseMass + mass;
         rb.mass = total;
         Vector3 baseCom = new Vector3(0f, t.centerOfMassY, 0f);
@@ -248,7 +254,8 @@ public class CarController : MonoBehaviour
     {
         var t = Tuning;
         float dt = Time.fixedDeltaTime;
-        if (!Mathf.Approximately(appliedMass, t.truckMass) || !Mathf.Approximately(appliedComY, t.centerOfMassY))
+        var profile = Profile;
+        if (!Mathf.Approximately(appliedMass, profile.mass) || !Mathf.Approximately(appliedComY, t.centerOfMassY))
             ApplyPayload(PayloadMass, payloadCenter);
 
         var commands = entity != null && inputEnabled ? entity.Commands : default;
@@ -293,18 +300,18 @@ public class CarController : MonoBehaviour
         wheelOmega = Mathf.Lerp(wheelOmega, wheelNow, 1f - Mathf.Exp(-dt / 0.15f));
         float groundOmega = Mathf.Abs(forwardSpeed) / radius;
         float drivenOmega = Mathf.Max(groundOmega, wheelOmega);
-        var drive = drivetrain.Step(dt, t, power, radius, throttle, reverse, forwardSpeed, drivenOmega, groundOmega);
+        var drive = drivetrain.Step(dt, t, profile, power, radius, throttle, reverse, forwardSpeed, drivenOmega, groundOmega);
 
         float motor = drive.wheelTorque * 0.5f;
         // Traction control: the more the driven wheels spin past the grip, the more the engine is cut.
         float spin = Mathf.Max(Mathf.Abs(slipForward[2]), Mathf.Abs(slipForward[3]));
         motor *= Mathf.Lerp(1f, Mathf.Clamp01(1f - (spin - 0.45f) * 2.5f) * 0.65f + 0.35f * Mathf.Clamp01(1f - (spin - 0.45f)), t.tractionControl);
-        float cap = t.TopSpeed * power * 1.03f;
+        float cap = profile.topSpeed * power * 1.03f;
         if (Mathf.Abs(forwardSpeed) > cap && Mathf.Sign(forwardSpeed) == Mathf.Sign(motor)) motor = 0f;
 
         // Steering: the angle chases the target at a limited rate, and the reachable lock
         // shrinks with speed so full-lock turns at speed don't flick the truck over.
-        float speedFactor = Mathf.Clamp01(Mathf.Abs(forwardSpeed) / Mathf.Max(1f, t.TopSpeed * power));
+        float speedFactor = Mathf.Clamp01(Mathf.Abs(forwardSpeed) / Mathf.Max(1f, profile.topSpeed * power));
         float lockAtSpeed = Mathf.Lerp(t.maxSteerAngle, t.maxSteerAngle * t.highSpeedSteerFraction, speedFactor);
         float targetSteer = horizontal * lockAtSpeed;
         float rate = Mathf.Approximately(horizontal, 0f) ? t.steerReturnRate : t.steerRate;
@@ -405,7 +412,7 @@ public class CarController : MonoBehaviour
         bool groundedL = left.GetGroundHit(out _), groundedR = right.GetGroundHit(out _);
         if (groundedL) travelL = (-left.transform.InverseTransformPoint(GroundPoint(left)).y - left.radius) / left.suspensionDistance;
         if (groundedR) travelR = (-right.transform.InverseTransformPoint(GroundPoint(right)).y - right.radius) / right.suspensionDistance;
-        float force = (travelL - travelR) * t.antiRollForce * (t.truckMass / SpringReferenceMass);
+        float force = (travelL - travelR) * t.antiRollForce * (rb.mass - PayloadMass) / SpringReferenceMass;
         if (groundedL) rb.AddForceAtPosition(left.transform.up * -force, left.transform.position);
         if (groundedR) rb.AddForceAtPosition(right.transform.up * force, right.transform.position);
     }
@@ -432,7 +439,7 @@ public class CarController : MonoBehaviour
     // One line for tests and the tuning panel.
     public string Report()
     {
-        return $"{SpeedKmh:0} km/h gear {GearLabel} rpm {Rpm:0} thr {throttleNow:0.0} brk {brakeNow:0.0}{(handbrakeNow ? " HB" : "")}{(Shifting ? " shift" : "")}{(RevLimiter ? " LIM" : "")}"
+        return $"{ModelName} {SpeedKmh:0}/{TopSpeedKmh:0} km/h gear {GearLabel} rpm {Rpm:0} thr {throttleNow:0.0} brk {brakeNow:0.0}{(handbrakeNow ? " HB" : "")}{(Shifting ? " shift" : "")}{(RevLimiter ? " LIM" : "")}"
              + $" surf {surfaces[2]}/{surfaces[3]} slipF {slipForward[2]:0.00}/{slipForward[3]:0.00} slipS {slipSide[0]:0.00}/{slipSide[2]:0.00} mass {rb.mass:0}";
     }
 }
