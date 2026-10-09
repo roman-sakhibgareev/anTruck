@@ -109,16 +109,6 @@ public static class SovietUI
     public static UnityEngine.UI.Button FlatButton(string name, Transform parent, Action onClick, out Text label, int fontSize = 24) =>
         Button(name, parent, onClick, out label, fontSize, true, 1, 0.6f);
 
-    // Small flat tag (garage hotspots floating over the 3D truck), typed font.
-    public static UnityEngine.UI.Button TagButton(string name, Transform parent, Action onClick, out Text label, int fontSize = 24)
-    {
-        var b = UIFactory.Button(name, parent, onClick, out label, fontSize);
-        label.font = BodyFont;
-        label.fontStyle = FontStyle.Bold;
-        label.color = Cream;
-        return b;
-    }
-
     // Dark translucent field inset into a plate (text on busy metal stays readable).
     public static Image Inset(string name, Transform parent)
     {

@@ -90,7 +90,6 @@ public class GarageView : MonoBehaviour
     static readonly Color Installed = new Color(0.62f, 0.95f, 0.62f, 1f);
     static readonly Color Previewed = new Color(1f, 0.82f, 0.45f, 1f);
     static readonly Color Selected = Color.white;
-    static readonly Color HotspotOn = new Color(0.2f, 0.35f, 0.25f, 1f);
     static readonly Color MarkerIdle = new Color(1f, 0.8f, 0.2f, 0.8f);
     static readonly Color MarkerSelected = new Color(0.3f, 1f, 0.45f, 0.95f);
     static readonly StatType[] TruckStatList = { StatType.MaxHealth, StatType.Speed, StatType.Grip, StatType.Capacity, StatType.FuelCapacity };
@@ -336,7 +335,7 @@ public class GarageView : MonoBehaviour
     void AddHotspot(Place p, int m = 0)
     {
         var h = new Hotspot { place = p, mount = m };
-        h.button = SovietUI.TagButton("Hotspot_" + p + m, hotspotLayer, () => Select(p, m), out h.label, 18);
+        h.button = SovietUI.Button("Hotspot_" + p + m, hotspotLayer, () => Select(p, m), out h.label, 18, true, 1, 0.5f);
         h.rect = (RectTransform)h.button.transform;
         h.rect.anchorMin = h.rect.anchorMax = Vector2.zero;
         h.rect.pivot = new Vector2(0.5f, 0f);
@@ -382,7 +381,7 @@ public class GarageView : MonoBehaviour
             h.marker.transform.localScale = Vector3.one * (selected ? 0.42f : 0.3f) * pulse;
             h.marker.GetComponent<Renderer>().material.color = selected ? MarkerSelected : MarkerIdle;
             h.label.text = HotspotName(h);
-            h.button.GetComponent<Image>().color = selected ? HotspotOn : new Color(0.1f, 0.12f, 0.15f, 0.85f);
+            h.button.GetComponent<Image>().color = selected ? Installed : Color.white;
 
             Vector3 screen = cam != null ? cam.WorldToScreenPoint(world + Vector3.up * 0.35f) : Vector3.back;
             bool visible = screen.z > 0f;

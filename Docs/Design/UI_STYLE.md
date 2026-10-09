@@ -1,6 +1,6 @@
 # UI style: Soviet 1970s-80s
 
-**Status:** Style kit built (procedural placeholder art). Applied to every player-facing screen: pause, level-up, main menu, HUD, settings, save slots, confirm, death/defeat, garage (incl. the base window), minimap and big map with legend. Player UI size is a setting (default 80%); the top-right stats panel has three modes (hidden / compact / full). Elite markers (name, riveted bar, outlined affix icons) and the queen/anthill bars use the style too. Still plain: the garage's floating hotspot tags. Debug menus (F1/F3, `TuningPanel`) stay plain and unscaled on purpose.
+**Status:** Style kit built (procedural placeholder art). Applied to every player-facing screen: pause, level-up, main menu, HUD, settings, save slots, confirm, death/defeat, garage (incl. the base window), minimap and big map with legend. Player UI size is a setting (default 80%); the top-right stats panel has three modes (hidden / compact / full). Elite markers (name, riveted bar, outlined affix icons) and the queen/anthill bars use the style too. Everything player-facing is now styled; only the debug menus stay plain. Debug menus (F1/F3, `TuningPanel`) stay plain and unscaled on purpose.
 
 ## Look
 Olive-drab scuffed metal plates, yellowed poster paper with a red header band, Impact headings, Courier New typed body text, cream-on-olive text. Ant mess: droppings and acid stains on the buttons, chewed button corners, small ants wandering over the panels that scatter from the mouse cursor.
@@ -42,7 +42,7 @@ All in `Assets/Scripts/Game/UI/`:
 | UI scale default 0.8 and max 1.2 | The user found the first HUD too big. The settings screen layout is ~860 px tall, so at 1.2 (900 px canvas height) it still fits at 16:9; larger scales would overflow. |
 | Scaling by canvas reference resolution, not per-element sizes | One place, applies live to every canvas incl. garage and world-marker canvas, no layout code touched. |
 | Settings/slots/confirm reuse `SovietUI` with `LargePanel` (512x384) | Same stretched-texture reason as `SidePanel`. Slot cards and the Continue button use `fit=false` because their labels carry `<size>` tags. |
-| Garage buttons became plate buttons (`SovietUI.FlatButton` now builds a plate with 0-1 small droppings); the floating hotspot tags keep a flat style (`TagButton`) | Droppings on 58 px list rows hid the price tags. Selection tints (`Installed`, `Previewed`) were flat colours before; they are now multipliers on the khaki plate sprite, so the numbers are much brighter. |
+| Garage buttons became plate buttons (`SovietUI.FlatButton` now builds a plate with 0-1 small droppings); the floating hotspot tags are small plate buttons too (0-1 tiny dropping; `TagButton` removed) | Droppings on 58 px list rows hid the price tags. Selection tints (`Installed`, `Previewed`) were flat colours before; they are now multipliers on the khaki plate sprite, so the numbers are much brighter. |
 | Death/defeat/base-window backdrops: `LargePanel` + red banner + dark `Inset` behind long text | Same language as the other menus; the death report is long and unreadable on grainy metal. Six ants walk on the death and defeat panels. |
 | Map markers are white sprites with a black outline (tinted by `Image.color`), the base is a star on top of its footprint square, the truck is an arrow instead of dot + bar | Reads like an inked map on any terrain colour. The legend uses the very same sprites and colours, so they cannot drift apart. |
 | Big map terrain tinted sepia and framed with `MapFrameSprite`; the minimap gets a "С" (north) on its frame | Paper-map look without new art. |
@@ -68,9 +68,10 @@ All in `Assets/Scripts/Game/UI/`:
 
 ## Process notes
 - No scene rebuild needed: everything is created at runtime.
-- Next slices: world markers over queens/hills/elites, floating garage hotspot tags, hand-painted textures.
+- Next: hand-painted textures to replace the procedural ones; the 3D hotspot spheres in the garage are still plain yellow/green balls.
 
 ## Implementation log
+- 2026-10-10 (7): garage floating tags are plate buttons (selected = green tint, others plain khaki). Seen in a garage screenshot; tags still overlap each other from the top view (existing behaviour, tags of mounts/packs sit close together).
 - 2026-10-10 (6): elite markers over enemies (`EliteMarkers` in `Elites.cs`): HUD `SovietUI.Bar` frame, amber Impact name, shell strip inside the track, black outline on the affix discs (glyph font unchanged: it carries symbols). Queen/anthill bars already used `SovietUI.Bar`. Top-right stats plate: background 50% transparent (plate colour alpha 0.5, dark inset 0.38), text shadowed, full-mode plate 345 px tall because the clock/weather/headlight lines (added by the day-night feature) touched the bottom edge. Seen with elites spawned in view (4 workers, random affixes); queen/hill bars not seen. Test spawns: `DebugOptions.SpawnElite` placed ants off-screen from this camera, so I raycast screen points and used `AntManager.DebugSpawnElite`.
 - 2026-10-10 (5): garage + base window, death/defeat, minimap/big map with legend, compact/hide stats panel (key I, setting). Seen in screenshots after "Continue" on slot 1 (restored afterwards); the first `cont` eval returned a 400 (5 s main-thread timeout while loading) but the game started anyway.
 - 2026-10-09 (3): UI scale setting (default 80%), settings/slots/confirm restyled. Seen: main menu, settings, load screen, HUD at 80% and 60% (live change). Slot 1 save backed up/restored again; `ui.scale` PlayerPrefs reset to 0.8 after the test.
