@@ -105,8 +105,12 @@ public static class SovietUI
     public static Text Body(string name, Transform parent, int size, TextAnchor anchor, Color? color = null) =>
         Label(name, parent, size, anchor, false, color);
 
-    // Flat dark button (garage etc.) with the typed body font, for screens that keep plain backgrounds.
-    public static UnityEngine.UI.Button FlatButton(string name, Transform parent, Action onClick, out Text label, int fontSize = 24)
+    // Plate button for the garage screens: fewer, smaller droppings so list-row labels stay readable.
+    public static UnityEngine.UI.Button FlatButton(string name, Transform parent, Action onClick, out Text label, int fontSize = 24) =>
+        Button(name, parent, onClick, out label, fontSize, true, 1, 0.6f);
+
+    // Small flat tag (garage hotspots floating over the 3D truck), typed font.
+    public static UnityEngine.UI.Button TagButton(string name, Transform parent, Action onClick, out Text label, int fontSize = 24)
     {
         var b = UIFactory.Button(name, parent, onClick, out label, fontSize);
         label.font = BodyFont;
@@ -115,9 +119,19 @@ public static class SovietUI
         return b;
     }
 
+    // Dark translucent field inset into a plate (text on busy metal stays readable).
+    public static Image Inset(string name, Transform parent)
+    {
+        var image = UIFactory.Image(name, parent, new Color(0.03f, 0.04f, 0.02f, 0.62f));
+        image.raycastTarget = false;
+        return image;
+    }
+
+    public static Sprite MapFrameSprite => SovietTextures.Metal("mapframe", 128, 128, 41, new Color(0.16f, 0.18f, 0.12f), new Color(0.26f, 0.29f, 0.19f), 14, true, 0.6f, 0);
+
     // Plate button: pressed look, a few droppings near its edges (decided by the name) and
     // sometimes a chewed corner. Place it with UIFactory.Place / PlaceCentered afterwards.
-    public static UnityEngine.UI.Button Button(string name, Transform parent, Action onClick, out Text label, int fontSize = 30, bool fit = true)
+    public static UnityEngine.UI.Button Button(string name, Transform parent, Action onClick, out Text label, int fontSize = 30, bool fit = true, int maxSmear = 3, float smearScale = 1f)
     {
         int hash = StableHash(name);
         var image = Sliced(name, parent, PlateSprite(hash), Color.white);
@@ -143,7 +157,7 @@ public static class SovietUI
             label.resizeTextMaxSize = fontSize;
         }
         UIFactory.Place(label.rectTransform, Vector2.zero, Vector2.one, new Vector2(12f, 6f), new Vector2(-12f, -6f));
-        Smear(image.transform, hash, new System.Random(hash).Next(0, 4));
+        Smear(image.transform, hash, new System.Random(hash).Next(0, maxSmear + 1), 32f * smearScale, 46f * smearScale);
 
         var feel = image.gameObject.AddComponent<SovietButton>();
         feel.label = label.rectTransform;

@@ -32,6 +32,7 @@ public class MinimapUI : MonoBehaviour
     // Town outlines on the big map by how covered they are: 0, 1, 2+ shields.
     static readonly Color[] TownColors = { new Color(1f, 1f, 1f, 0.25f), new Color(1f, 0.8f, 0.2f, 0.4f), new Color(1f, 0.2f, 0.15f, 0.55f) };
     static readonly Color BaseColor = new Color(0.85f, 0.85f, 0.85f);
+    static readonly Color StarColor = new Color(0.85f, 0.12f, 0.08f);
     static readonly Color PlayerColor = new Color(0.3f, 0.9f, 1f);
     static readonly Color OtherTruckColor = new Color(0.95f, 0.95f, 0.95f);
 
@@ -42,10 +43,9 @@ public class MinimapUI : MonoBehaviour
     RectTransform playerMarker;
     RectTransform baseArrow;
     Image baseArrowImage;
-    Text legend;
     readonly List<Image> markers = new List<Image>();
     int usedMarkers;
-    Sprite dot, ring, triangle, square;
+    Sprite dot, ring, triangle, square, star;
     bool open;
     float scale;                       // pixels per metre
 
@@ -54,6 +54,8 @@ public class MinimapUI : MonoBehaviour
         dot = CircleSprite(false);
         ring = CircleSprite(true);
         triangle = TriangleSprite();
+        square = SquareSprite();
+        star = StarSprite();
         Build();
     }
 
@@ -91,6 +93,7 @@ public class MinimapUI : MonoBehaviour
         Vector3 basePos = defense != null ? defense.Center : settings != null ? settings.baseCenter : Vector3.zero;
         float baseSize = Mathf.Max(8f, (defense != null ? defense.OuterHalf * 2f : 60f) * scale);
         Marker(basePos, baseSize, baseAttacked ? new Color(1f, 0.15f, 0.1f, pulse) : BaseColor, square);
+        Marker(basePos, fullMap ? 26f : 19f, baseAttacked ? new Color(1f, 0.2f, 0.12f, 0.6f + 0.4f * pulse) : StarColor, star);
 
         if (anthills != null && anthills.Active)
         {
@@ -194,7 +197,9 @@ public class MinimapUI : MonoBehaviour
         if (!fullMap) UIFactory.RegisterScaler(scaler);
         scaler.matchWidthOrHeight = 0.5f;
 
-        var frameImage = NewImage(fullMap ? "BigMap" : "Minimap", canvasGo.transform, new Color(0f, 0f, 0f, 0.8f));
+        var frameImage = NewImage(fullMap ? "BigMap" : "Minimap", canvasGo.transform, Color.white);
+        frameImage.sprite = SovietUI.MapFrameSprite;
+        frameImage.type = Image.Type.Sliced;
         frame = frameImage.gameObject;
         var frameRt = frameImage.rectTransform;
         if (fullMap)
@@ -208,7 +213,7 @@ public class MinimapUI : MonoBehaviour
             frameRt.pivot = new Vector2(1f, 0f);
             frameRt.anchoredPosition = new Vector2(-16f, 70f);
         }
-        frameRt.sizeDelta = new Vector2(size + 8f, size + 8f);
+        frameRt.sizeDelta = new Vector2(size + 28f, size + 28f);
 
         var mapImage = NewImage("Map", frameImage.transform, new Color(0.35f, 0.38f, 0.25f, 0.9f));
         if (fullMap && terrain != null)
@@ -217,7 +222,7 @@ public class MinimapUI : MonoBehaviour
             if (terrainSprite != null)
             {
                 mapImage.sprite = terrainSprite;
-                mapImage.color = Color.white;
+                mapImage.color = new Color(0.95f, 0.88f, 0.72f);
             }
         }
         map = mapImage.rectTransform;
@@ -225,17 +230,12 @@ public class MinimapUI : MonoBehaviour
         map.sizeDelta = new Vector2(size, size);
         mapImage.gameObject.AddComponent<RectMask2D>();
 
-        square = SquareSprite();
-
-        // Truck: a dot with a short bar pointing where it faces.
+        // Truck: an arrow pointing where it faces.
         var marker = NewImage("Player", map, PlayerColor);
-        marker.sprite = dot;
+        marker.sprite = triangle;
         playerMarker = marker.rectTransform;
         playerMarker.anchorMin = playerMarker.anchorMax = Vector2.zero;
-        playerMarker.sizeDelta = new Vector2(9f, 9f) * (fullMap ? 1.4f : 1f);
-        var nose = NewImage("Heading", playerMarker, PlayerColor);
-        nose.rectTransform.sizeDelta = new Vector2(2.5f, 9f);
-        nose.rectTransform.anchoredPosition = new Vector2(0f, 7f);
+        playerMarker.sizeDelta = new Vector2(14f, 17f) * (fullMap ? 1.4f : 1f);
 
         baseArrowImage = NewImage("BaseArrow", map, new Color(0.95f, 0.95f, 0.95f));
         baseArrowImage.sprite = triangle;
@@ -243,13 +243,54 @@ public class MinimapUI : MonoBehaviour
         baseArrow.anchorMin = baseArrow.anchorMax = Vector2.zero;
         baseArrow.sizeDelta = new Vector2(18f, 18f);
 
-        if (fullMap)
+        if (fullMap) BuildLegend(frameImage.transform);
+        else
         {
-            legend = SovietUI.Body("Legend", frameImage.transform, 20, TextAnchor.UpperLeft);
-            legend.text = "Карта (M)\n<color=#d98c4d>●</color> муравейник  <color=#737373>●</color> руины\n" +
-                          "<color=#d959ff>◎</color> молодая королева  <color=#ffd933>○</color> стройка\n" +
-                          "<color=#ff8c1a>●</color> рейд  <color=#ff1a1a>●</color> штурм базы\n<color=#d9d9d9>■</color> база";
-            UIFactory.Place(legend.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(12f, -170f), new Vector2(330f, 0f));
+            var north = SovietUI.Label("North", frameImage.transform, 20, TextAnchor.MiddleCenter);
+            north.text = "С";
+            UIFactory.PlaceCentered(north.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -7f), new Vector2(30f, 22f));
+        }
+    }
+
+    // Symbol key beside the big map: the same sprites and colours the markers use.
+    void BuildLegend(Transform frameTransform)
+    {
+        var plate = SovietUI.SidePanel("Legend", frameTransform);
+        UIFactory.Place(plate.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(14f, -500f), new Vector2(364f, 0f));
+        var banner = SovietUI.RedPlate("Banner", plate.transform);
+        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -50f), new Vector2(270f, 60f));
+        var title = SovietUI.Label("Title", banner.transform, 32, TextAnchor.MiddleCenter);
+        title.text = "КАРТА (M)";
+        UIFactory.Stretch(title.rectTransform);
+
+        var hill = new Color(0.9f, 0.55f, 0.3f);
+        (Sprite sprite, Color color, string text)[] entries =
+        {
+            (dot, hill, "муравейник"),
+            (dot, RuinsColor, "руины"),
+            (dot, HiveColor, "улей-мерзость"),
+            (ring, QueenColor, "молодая королева"),
+            (ring, SiteColor, "стройка"),
+            (dot, ForagerColor, "сборщики"),
+            (dot, RaidColor, "рейд"),
+            (dot, SiegeColor, "штурм базы"),
+            (ring, TownColors[1] * 2f, "город (контур — щиты)"),
+            (star, StarColor, "база"),
+            (triangle, PlayerColor, "ваш грузовик"),
+            (triangle, OtherTruckColor, "другие грузовики"),
+        };
+        float y = -112f;
+        foreach (var e in entries)
+        {
+            var icon = NewImage("Icon", plate.transform, e.color);
+            icon.sprite = e.sprite;
+            icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(0f, 1f);
+            icon.rectTransform.sizeDelta = new Vector2(24f, 24f);
+            icon.rectTransform.anchoredPosition = new Vector2(44f, y);
+            var label = SovietUI.Label("Text", plate.transform, 20, TextAnchor.MiddleLeft, false);
+            label.text = e.text;
+            UIFactory.Place(label.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(70f, y - 15f), new Vector2(-16f, y + 15f));
+            y -= 32f;
         }
     }
 
@@ -291,6 +332,7 @@ public class MinimapUI : MonoBehaviour
         return Sprite.Create(tex, new Rect(0, 0, res, res), new Vector2(0.5f, 0.5f));
     }
 
+    // Marker sprites are white with a black outline, so Image.color tints the fill only.
     static Sprite SquareSprite()
     {
         const int res = 16;
@@ -299,8 +341,8 @@ public class MinimapUI : MonoBehaviour
         for (int i = 0; i < pixels.Length; i++)
         {
             int x = i % res, y = i / res;
-            bool edge = x < 2 || y < 2 || x >= res - 2 || y >= res - 2;
-            pixels[i] = new Color(1f, 1f, 1f, edge ? 1f : 0.35f);
+            int d = Mathf.Min(Mathf.Min(x, y), Mathf.Min(res - 1 - x, res - 1 - y));
+            pixels[i] = d == 0 ? new Color(0f, 0f, 0f, 0.9f) : d < 3 ? new Color(1f, 1f, 1f, 1f) : new Color(1f, 1f, 1f, 0.3f);
         }
         tex.SetPixels(pixels);
         tex.Apply();
@@ -310,15 +352,52 @@ public class MinimapUI : MonoBehaviour
     static Sprite TriangleSprite()
     {
         const int res = 64;
-        var tex = new Texture2D(res, res, TextureFormat.RGBA32, false);
+        var tex = new Texture2D(res, res, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
         var pixels = new Color[res * res];
         for (int y = 0; y < res; y++)
         for (int x = 0; x < res; x++)
         {
             // Pointing up: width shrinks linearly towards the top.
             float halfWidth = (1f - y / (float)(res - 1)) * res * 0.5f;
-            bool inside = Mathf.Abs(x - (res - 1) * 0.5f) <= halfWidth;
-            pixels[y * res + x] = new Color(1f, 1f, 1f, inside ? 1f : 0f);
+            float dx = Mathf.Abs(x - (res - 1) * 0.5f);
+            bool inside = dx <= halfWidth;
+            bool inner = dx <= halfWidth - 9f && y > 8;
+            pixels[y * res + x] = !inside ? new Color(0f, 0f, 0f, 0f) : inner ? Color.white : new Color(0f, 0f, 0f, 1f);
+        }
+        tex.SetPixels(pixels);
+        tex.Apply();
+        return Sprite.Create(tex, new Rect(0, 0, res, res), new Vector2(0.5f, 0.5f));
+    }
+
+    // Five-point star (the base marker).
+    static Sprite StarSprite()
+    {
+        const int res = 64;
+        var tex = new Texture2D(res, res, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+        var pixels = new Color[res * res];
+        var pts = new Vector2[10];
+        float c = (res - 1) * 0.5f;
+        for (int i = 0; i < 10; i++)
+        {
+            float ang = Mathf.PI * 0.5f + i * Mathf.PI / 5f;
+            float r = (i % 2 == 0 ? 0.48f : 0.2f) * res;
+            pts[i] = new Vector2(c + Mathf.Cos(ang) * r, c + Mathf.Sin(ang) * r);
+        }
+        for (int y = 0; y < res; y++)
+        for (int x = 0; x < res; x++)
+        {
+            var p = new Vector2(x, y);
+            bool inside = false;
+            float edge = 99f;
+            for (int i = 0, j = 9; i < 10; j = i++)
+            {
+                if ((pts[i].y > p.y) != (pts[j].y > p.y) && p.x < (pts[j].x - pts[i].x) * (p.y - pts[i].y) / (pts[j].y - pts[i].y) + pts[i].x) inside = !inside;
+                var ab = pts[j] - pts[i];
+                float t = Mathf.Clamp01(Vector2.Dot(p - pts[i], ab) / ab.sqrMagnitude);
+                edge = Mathf.Min(edge, Vector2.Distance(p, pts[i] + ab * t));
+            }
+            float a = inside ? 1f : Mathf.Clamp01(1.5f - edge);
+            pixels[y * res + x] = a <= 0f ? new Color(0f, 0f, 0f, 0f) : (inside && edge > 4f) ? new Color(1f, 1f, 1f, 1f) : new Color(0f, 0f, 0f, a);
         }
         tex.SetPixels(pixels);
         tex.Apply();
@@ -346,8 +425,14 @@ public class MinimapUI : MonoBehaviour
         {
             float d = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c)) / c;
             float a = Mathf.Clamp01((1f - d) * res * 0.5f);
-            if (hollow) a *= Mathf.Clamp01((d - 0.85f) * res * 0.5f);
-            pixels[y * res + x] = new Color(1f, 1f, 1f, a);
+            float fill;
+            if (hollow)
+            {
+                a *= Mathf.Clamp01((d - 0.6f) * res * 0.5f);
+                fill = Mathf.Clamp01((0.12f - Mathf.Abs(d - 0.8f)) * res * 0.4f);
+            }
+            else fill = Mathf.Clamp01((0.78f - d) * res * 0.4f);
+            pixels[y * res + x] = new Color(fill, fill, fill, a);
         }
         tex.SetPixels(pixels);
         tex.Apply();

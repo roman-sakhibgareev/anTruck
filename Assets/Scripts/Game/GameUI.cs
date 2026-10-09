@@ -47,6 +47,8 @@ public class GameUI : MonoBehaviour
     readonly List<Text> hillTexts = new List<Text>();
     public float hillBarDistance = 120f;
     float alertTimer;
+    RectTransform infoRect, ammoRect;
+    int appliedStats = -1;
     readonly List<Text> choiceTexts = new List<Text>();
     readonly List<Text> choiceTitles = new List<Text>();
     readonly List<Text> choiceStamps = new List<Text>();
@@ -91,18 +93,36 @@ public class GameUI : MonoBehaviour
         var time = TimeSpan.FromSeconds(game.GameTime);
         timeText.text = $"{(int)time.TotalMinutes:00}:{time.Seconds:00}";
 
-        infoText.text =
-            $"Убито муравьёв: {game.Kills}\n\n" +
-            $"{(stats.PrimaryWeapon != null ? stats.PrimaryWeapon.displayName : "Без оружия")}\n" +
-            $"Радиус: {stats.Range:0.#} м\n" +
-            $"Урон: {stats.Damage:0.#}{(stats.PrimaryWeapon != null && stats.PrimaryWeapon.pellets > 1 ? $" ×{stats.PrimaryWeapon.pellets}" : "")}\n" +
-            $"Выстрелов/с: {stats.FireRate:0.#}\n" +
-            $"Разброс: {stats.Spread:0.#}°\n" +
-            $"Поворот: {stats.TurnSpeed:0}°/с\n" +
-            $"Макс. скорость: {stats.Speed * 3.6f:0} км/ч\n" +
-            $"Сцепление: x{stats.Grip:0.##}" +
-            (DayNightCycle.Instance != null && WeatherSystem.Instance != null
-                ? $"\n\n{DayNightCycle.Clock(DayNightCycle.Instance.Hour)}  {WeatherSystem.Label(WeatherSystem.Instance.Current)}\nФары (H): {DayNightCycle.HeadlightLabel(DayNightCycle.Instance.Headlights)}" : "");
+        ApplyStatsLayout();
+        int statsMode = GameSettings.StatsPanel;
+        if (statsMode != 0)
+        {
+            string clock = DayNightCycle.Instance != null && WeatherSystem.Instance != null
+                ? $"{DayNightCycle.Clock(DayNightCycle.Instance.Hour)}  {WeatherSystem.Label(WeatherSystem.Instance.Current)}" : "";
+            string weapon = stats.PrimaryWeapon != null ? stats.PrimaryWeapon.displayName : "Без оружия";
+            string damage = $"{stats.Damage:0.#}{(stats.PrimaryWeapon != null && stats.PrimaryWeapon.pellets > 1 ? $" ×{stats.PrimaryWeapon.pellets}" : "")}";
+            if (statsMode == 1)
+            {
+                infoText.text =
+                    $"Убито: {game.Kills}" + (clock.Length > 0 ? $"   {clock}" : "") + "\n" +
+                    $"{weapon}\n" +
+                    $"{stats.Range:0.#} м · урон {damage} · {stats.FireRate:0.#}/с";
+            }
+            else
+            {
+                infoText.text =
+                    $"Убито муравьёв: {game.Kills}\n\n" +
+                    $"{weapon}\n" +
+                    $"Радиус: {stats.Range:0.#} м\n" +
+                    $"Урон: {damage}\n" +
+                    $"Выстрелов/с: {stats.FireRate:0.#}\n" +
+                    $"Разброс: {stats.Spread:0.#}°\n" +
+                    $"Поворот: {stats.TurnSpeed:0}°/с\n" +
+                    $"Макс. скорость: {stats.Speed * 3.6f:0} км/ч\n" +
+                    $"Сцепление: x{stats.Grip:0.##}" +
+                    (clock.Length > 0 ? $"\n\n{clock}\nФары (H): {DayNightCycle.HeadlightLabel(DayNightCycle.Instance.Headlights)}" : "");
+            }
+        }
 
         var defense = baseController.defense;
         bool inBaseArea = baseController.IsInside(Truck.transform.position);
@@ -135,6 +155,11 @@ public class GameUI : MonoBehaviour
         damageFlash.color = new Color(0.8f, 0f, 0f, flashAlpha);
 
         var kb = Keyboard.current;
+        if (kb != null && kb.iKey.wasPressedThisFrame && !levelUpPanel.activeSelf)
+        {
+            GameSettings.StatsPanel = (GameSettings.StatsPanel + 1) % 3;
+            ShowToast("Статистика: " + StatsModeName(GameSettings.StatsPanel));
+        }
         if (kb != null && levelUpPanel.activeSelf)
         {
             if (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame) Choose(0);
@@ -190,6 +215,22 @@ public class GameUI : MonoBehaviour
             shownRefill = ammo.LastRefill;
             ShowToast(SovietUI.Rich.Ok("Боезапас пополнен"));
         }
+    }
+
+    public static string StatsModeName(int mode) => mode == 0 ? "скрыта" : mode == 1 ? "кратко" : "полная";
+
+    // Size/visibility of the top-right stats plate for the chosen mode; the ammo strip sits under it.
+    void ApplyStatsLayout()
+    {
+        int mode = GameSettings.StatsPanel;
+        if (mode == appliedStats) return;
+        appliedStats = mode;
+        infoRect.gameObject.SetActive(mode != 0);
+        float w = mode == 2 ? 430f : 350f, h = mode == 2 ? 290f : 104f;
+        UIFactory.Place(infoRect, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-20f - w, -60f - h), new Vector2(-20f, -60f));
+        infoText.fontSize = mode == 2 ? 21 : 19;
+        float top = mode == 0 ? -60f : -70f - h;
+        UIFactory.Place(ammoRect, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-450f, top - 120f), new Vector2(-20f, top));
     }
 
     public void ShowToast(string message)
@@ -424,6 +465,7 @@ public class GameUI : MonoBehaviour
 
         var infoPlate = SovietUI.Slab("InfoPlate", h);
         infoPlate.raycastTarget = false;
+        infoRect = infoPlate.rectTransform;
         UIFactory.Place(infoPlate.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-450f, -350f), new Vector2(-20f, -60f));
         var infoBack = UIFactory.Image("Back", infoPlate.transform, new Color(0.03f, 0.04f, 0.02f, 0.62f));
         infoBack.raycastTarget = false;
@@ -434,6 +476,7 @@ public class GameUI : MonoBehaviour
         // Ammo strip: only shown once the truck carries special ammo packs.
         var ammoPlate = SovietUI.Slab("AmmoPlate", h);
         ammoPlate.raycastTarget = false;
+        ammoRect = ammoPlate.rectTransform;
         UIFactory.Place(ammoPlate.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-450f, -480f), new Vector2(-20f, -360f));
         var ammoBack = UIFactory.Image("Back", ammoPlate.transform, new Color(0.03f, 0.04f, 0.02f, 0.62f));
         ammoBack.raycastTarget = false;
@@ -503,38 +546,50 @@ public class GameUI : MonoBehaviour
 
     void BuildDefeatPanel(Transform root)
     {
-        var dim = UIFactory.Image("DefeatPanel", root, new Color(0.08f, 0.02f, 0f, 0.92f));
+        var dim = UIFactory.Image("DefeatPanel", root, new Color(0.10f, 0.02f, 0.01f, 0.88f));
         UIFactory.Stretch(dim.rectTransform);
         defeatPanel = dim.gameObject;
-        defeatText = SovietUI.Label("Text", dim.transform, 30, TextAnchor.MiddleCenter, false);
-        UIFactory.Place(defeatText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-700f, -80f), new Vector2(700f, 300f));
-        defeatTitle = SovietUI.Label("Title", dim.transform, 72, TextAnchor.MiddleCenter);
+        var plate = SovietUI.LargePanel("Plate", dim.transform);
+        UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1240f, 760f));
+        var banner = SovietUI.RedPlate("Banner", plate.transform);
+        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 290f), new Vector2(980f, 120f));
+        defeatTitle = SovietUI.Label("Title", banner.transform, 72, TextAnchor.MiddleCenter);
         defeatTitle.text = "БАЗА ПОТЕРЯНА";
-        UIFactory.Place(defeatTitle.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-700f, 300f), new Vector2(700f, 400f));
-        var button = SovietUI.Button("NewGame", dim.transform, () => game.RestartAfterDefeat(), out var label, 34);
+        UIFactory.Stretch(defeatTitle.rectTransform);
+        defeatText = SovietUI.Label("Text", plate.transform, 30, TextAnchor.MiddleCenter, false);
+        UIFactory.Place(defeatText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-560f, -130f), new Vector2(560f, 210f));
+        var button = SovietUI.Button("NewGame", plate.transform, () => game.RestartAfterDefeat(), out var label, 34);
         label.text = "Новая игра";
-        UIFactory.Place((RectTransform)button.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-230f, -240f), new Vector2(230f, -150f));
-        var note = SovietUI.Label("Note", dim.transform, 20, TextAnchor.MiddleCenter, false, SovietUI.Muted);
+        UIFactory.PlaceCentered((RectTransform)button.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -215f), new Vector2(460f, 84f));
+        var note = SovietUI.Label("Note", plate.transform, 20, TextAnchor.MiddleCenter, false, SovietUI.Muted);
         note.text = "Сохранение этой игры удалено";
-        UIFactory.Place(note.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-400f, -300f), new Vector2(400f, -250f));
+        UIFactory.PlaceCentered(note.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -300f), new Vector2(800f, 40f));
+        SovietUI.Ants(plate.transform, 6);
         defeatPanel.SetActive(false);
     }
 
     void BuildDeathPanel(Transform root)
     {
-        var dim = UIFactory.Image("DeathPanel", root, new Color(0.1f, 0f, 0f, 0.8f));
+        var dim = UIFactory.Image("DeathPanel", root, new Color(0.10f, 0.02f, 0.01f, 0.8f));
         UIFactory.Stretch(dim.rectTransform);
         deathPanel = dim.gameObject;
-
-        deathText = SovietUI.Label("Text", dim.transform, 30, TextAnchor.MiddleCenter, false);
-        UIFactory.Place(deathText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-700f, -60f), new Vector2(700f, 320f));
-        deathTitle = SovietUI.Label("Title", dim.transform, 60, TextAnchor.MiddleCenter);
+        var plate = SovietUI.LargePanel("Plate", dim.transform);
+        UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1240f, 800f));
+        var banner = SovietUI.RedPlate("Banner", plate.transform);
+        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 320f), new Vector2(980f, 110f));
+        deathTitle = SovietUI.Label("Title", banner.transform, 62, TextAnchor.MiddleCenter);
         deathTitle.text = "ГРУЗОВИК УНИЧТОЖЕН";
-        UIFactory.Place(deathTitle.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-700f, 320f), new Vector2(700f, 400f));
+        UIFactory.Stretch(deathTitle.rectTransform);
 
-        var button = SovietUI.Button("NewTruck", dim.transform, () => game.RespawnTruck(), out var label, 34);
+        var back = SovietUI.Inset("TextBack", plate.transform);
+        UIFactory.Place(back.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-520f, -170f), new Vector2(520f, 240f));
+        deathText = SovietUI.Label("Text", plate.transform, 28, TextAnchor.MiddleCenter, false);
+        UIFactory.Place(deathText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-500f, -165f), new Vector2(500f, 235f));
+
+        var button = SovietUI.Button("NewTruck", plate.transform, () => game.RespawnTruck(), out var label, 34);
         label.text = "Новый грузовик  (Enter)";
-        UIFactory.Place((RectTransform)button.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-230f, -220f), new Vector2(230f, -130f));
+        UIFactory.PlaceCentered((RectTransform)button.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -290f), new Vector2(520f, 84f));
+        SovietUI.Ants(plate.transform, 6);
         deathPanel.SetActive(false);
     }
 }

@@ -46,6 +46,13 @@ public static class GameSettings
         }
     }
 
+    // Top-right stats panel: 0 hidden, 1 compact (default), 2 full. Cycled with I.
+    public static int StatsPanel
+    {
+        get { return Mathf.Clamp(PlayerPrefs.GetInt("ui.stats", 1), 0, 2); }
+        set { PlayerPrefs.SetInt("ui.stats", Mathf.Clamp(value, 0, 2)); PlayerPrefs.Save(); }
+    }
+
     // Master volume of the sound effects, 0..1.
     public static float MasterVolume
     {

@@ -20,7 +20,7 @@ public class MenuUI : MonoBehaviour
     readonly Button[] slotCards = new Button[SaveSystem.SlotCount];
     readonly Text[] slotLabels = new Text[SaveSystem.SlotCount];
     readonly Button[] slotDeletes = new Button[SaveSystem.SlotCount];
-    Text uiScaleValue, sensitivityValue, zoomValue, followLabel, volumeValue, fullscreenLabel, invertLabel, invertManualLabel, sensitivityManualValue;
+    Text statsLabel, uiScaleValue, sensitivityValue, zoomValue, followLabel, volumeValue, fullscreenLabel, invertLabel, invertManualLabel, sensitivityManualValue;
     MenuBackdrop backdrop;
 
     const float PanelX = 340f;          // centre of the left column
@@ -319,7 +319,7 @@ public class MenuUI : MonoBehaviour
         UIFactory.Stretch(title.rectTransform);
         var t = plate.transform;
 
-        const float pitch = 62f;
+        const float pitch = 58f;
         float y = 270f;
         sensitivityValue = StepperRow(t, "Чувствительность (обзор)", y,
             d => GameSettings.MouseSensitivity = StepMultiplier(GameSettings.MouseSensitivity, d));
@@ -335,6 +335,8 @@ public class MenuUI : MonoBehaviour
         uiScaleValue = StepperRow(t, "Размер интерфейса", y -= pitch,
             d => GameSettings.UiScale = Mathf.Round((GameSettings.UiScale + d * 0.1f) * 10f) / 10f);
 
+        ToggleRow(t, "Статистика (верх справа, клавиша I)", y -= pitch,
+            () => GameSettings.StatsPanel = (GameSettings.StatsPanel + 1) % 3, out statsLabel);
         ToggleRow(t, "Камера следует за грузовиком\n<size=20>(через 10 с без движения мыши)</size>", y -= pitch,
             () => GameSettings.CameraFollow = !GameSettings.CameraFollow, out followLabel);
         ToggleRow(t, "Инвертировать вертикаль (обзор)", y -= pitch,
@@ -384,6 +386,7 @@ public class MenuUI : MonoBehaviour
 
     void RefreshSettings()
     {
+        statsLabel.text = GameUI.StatsModeName(GameSettings.StatsPanel);
         uiScaleValue.text = $"{Mathf.RoundToInt(GameSettings.UiScale * 100f)}%";
         sensitivityValue.text = $"x{GameSettings.MouseSensitivity:0.##}";
         zoomValue.text = $"x{GameSettings.ZoomSpeed:0.##}";

@@ -86,9 +86,11 @@ public class GarageView : MonoBehaviour
     Vector2 pressPosition;
     bool dragging;
 
-    static readonly Color Installed = new Color(0.2f, 0.35f, 0.25f, 1f);
-    static readonly Color Previewed = new Color(0.42f, 0.36f, 0.16f, 1f);
-    static readonly Color Selected = new Color(0.28f, 0.32f, 0.4f, 1f);
+    // Tints multiplied onto the khaki button plates (not flat colours).
+    static readonly Color Installed = new Color(0.62f, 0.95f, 0.62f, 1f);
+    static readonly Color Previewed = new Color(1f, 0.82f, 0.45f, 1f);
+    static readonly Color Selected = Color.white;
+    static readonly Color HotspotOn = new Color(0.2f, 0.35f, 0.25f, 1f);
     static readonly Color MarkerIdle = new Color(1f, 0.8f, 0.2f, 0.8f);
     static readonly Color MarkerSelected = new Color(0.3f, 1f, 0.45f, 0.95f);
     static readonly StatType[] TruckStatList = { StatType.MaxHealth, StatType.Speed, StatType.Grip, StatType.Capacity, StatType.FuelCapacity };
@@ -334,7 +336,7 @@ public class GarageView : MonoBehaviour
     void AddHotspot(Place p, int m = 0)
     {
         var h = new Hotspot { place = p, mount = m };
-        h.button = SovietUI.FlatButton("Hotspot_" + p + m, hotspotLayer, () => Select(p, m), out h.label, 18);
+        h.button = SovietUI.TagButton("Hotspot_" + p + m, hotspotLayer, () => Select(p, m), out h.label, 18);
         h.rect = (RectTransform)h.button.transform;
         h.rect.anchorMin = h.rect.anchorMax = Vector2.zero;
         h.rect.pivot = new Vector2(0.5f, 0f);
@@ -380,7 +382,7 @@ public class GarageView : MonoBehaviour
             h.marker.transform.localScale = Vector3.one * (selected ? 0.42f : 0.3f) * pulse;
             h.marker.GetComponent<Renderer>().material.color = selected ? MarkerSelected : MarkerIdle;
             h.label.text = HotspotName(h);
-            h.button.GetComponent<Image>().color = selected ? Installed : new Color(0.1f, 0.12f, 0.15f, 0.85f);
+            h.button.GetComponent<Image>().color = selected ? HotspotOn : new Color(0.1f, 0.12f, 0.15f, 0.85f);
 
             Vector3 screen = cam != null ? cam.WorldToScreenPoint(world + Vector3.up * 0.35f) : Vector3.back;
             bool visible = screen.z > 0f;
@@ -462,7 +464,7 @@ public class GarageView : MonoBehaviour
             row.name.text = (o.chassis != null && !game.baseController.IsTruckUnlocked(o.chassis.id) ? "<color=#" + SovietUI.Hex(SovietUI.Muted) + ">" + OptionName(o) + "</color>" : "" + OptionName(o) + "")
                             + "\n<size=16>" + Summary(o) + "</size>";
             row.tag.text = committed ? "установлено" : shown ? "<color=#" + SovietUI.Hex(SovietUI.Amber) + ">просмотр</color>" : PriceTag(o, deal);
-            row.bg.color = committed ? Installed : shown ? Previewed : UIFactory.PanelColor;
+            row.bg.color = committed ? Installed : shown ? Previewed : Color.white;
         }
 
         details.text = Details();
@@ -666,7 +668,7 @@ public class GarageView : MonoBehaviour
         hotspotLayer.SetParent(rootRt, false);
         UIFactory.Stretch(hotspotLayer);
 
-        var top = UIFactory.Image("Top", rootRt, new Color(0.06f, 0.07f, 0.09f, 0.88f));
+        var top = SovietUI.Slab("Top", rootRt);
         UIFactory.Place(top.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -76f), Vector2.zero);
         header = SovietUI.Label("Header", top.transform, 34, TextAnchor.MiddleLeft);
         UIFactory.Place(header.rectTransform, Vector2.zero, Vector2.one, new Vector2(30f, 0f), new Vector2(-600f, 0f));
@@ -682,7 +684,8 @@ public class GarageView : MonoBehaviour
         UIFactory.Place(hint.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(400f, 16f), new Vector2(-660f, 70f));
 
         // Left: places on the truck.
-        var left = UIFactory.Image("Left", rootRt, new Color(0.06f, 0.07f, 0.09f, 0.9f));
+        var left = SovietUI.SidePanel("Left", rootRt);
+        left.color = new Color(1f, 1f, 1f, 0.97f);
         UIFactory.Place(left.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(20f, 90f), new Vector2(380f, -96f));
         float y = -12f;
         foreach (Place p in Enum.GetValues(typeof(Place)))
@@ -711,7 +714,8 @@ public class GarageView : MonoBehaviour
         }
 
         // Right: options of the selected place, comparison and the buy button.
-        var right = UIFactory.Image("Right", rootRt, new Color(0.06f, 0.07f, 0.09f, 0.9f));
+        var right = SovietUI.SidePanel("Right", rootRt);
+        right.color = new Color(1f, 1f, 1f, 0.97f);
         UIFactory.Place(right.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-640f, 20f), new Vector2(-20f, -96f));
         placeTitle = SovietUI.Label("Title", right.transform, 26, TextAnchor.MiddleLeft);
         UIFactory.Place(placeTitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(14f, -52f), new Vector2(-14f, -6f));
@@ -733,13 +737,13 @@ public class GarageView : MonoBehaviour
             ry -= 62f;
         }
 
-        var detailBg = UIFactory.Image("Details", right.transform, UIFactory.PanelColor);
+        var detailBg = SovietUI.Inset("Details", right.transform);
         UIFactory.Place(detailBg.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(10f, 70f), new Vector2(-10f, 300f));
         details = SovietUI.Body("Text", detailBg.transform, 19, TextAnchor.UpperLeft);
         UIFactory.Place(details.rectTransform, Vector2.zero, Vector2.one, new Vector2(12f, 8f), new Vector2(-12f, -8f));
 
         buyButton = SovietUI.FlatButton("Buy", right.transform, Buy, out buyLabel, 20);
-        buyButton.GetComponent<Image>().color = new Color(0.25f, 0.45f, 0.28f, 1f);
+        buyButton.GetComponent<Image>().color = new Color(0.7f, 1f, 0.7f, 1f);
         UIFactory.Place((RectTransform)buyButton.transform, new Vector2(0f, 0f), new Vector2(0.62f, 0f), new Vector2(10f, 12f), new Vector2(-5f, 60f));
         cancelButton = SovietUI.FlatButton("Cancel", right.transform, () => { CancelPreview(); Refresh(); }, out var cancelLabel, 20);
         cancelLabel.text = "Отмена";

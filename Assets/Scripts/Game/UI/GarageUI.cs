@@ -155,7 +155,7 @@ public class GarageUI : MonoBehaviour
     void BuildBaseWindow()
     {
         var root = UIFactory.Canvas("GarageBaseCanvas", transform, 7);
-        var panel = UIFactory.Image("Base", root, new Color(0.06f, 0.07f, 0.09f, 0.96f));
+        var panel = SovietUI.LargePanel("Base", root);
         UIFactory.PlaceCentered(panel.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1500f, 700f));
         baseWindow = panel.gameObject;
 
@@ -172,7 +172,7 @@ public class GarageUI : MonoBehaviour
         float y = -134f;
         foreach (var kind in kinds)
         {
-            var bg = UIFactory.Image("Row_" + kind, tab, UIFactory.PanelColor);
+            var bg = SovietUI.Inset("Row_" + kind, tab);
             UIFactory.Place(bg.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, y - 80f), new Vector2(1470f, y));
             var row = new BaseRow { kind = kind };
             row.status = SovietUI.Body("Status", bg.transform, 24, TextAnchor.MiddleLeft);
@@ -186,7 +186,7 @@ public class GarageUI : MonoBehaviour
             y -= 90f;
         }
 
-        var towerBg = UIFactory.Image("TowerUpgrade", tab, UIFactory.PanelColor);
+        var towerBg = SovietUI.Inset("TowerUpgrade", tab);
         UIFactory.Place(towerBg.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, y - 190f), new Vector2(1470f, y - 6f));
         towerText = SovietUI.Body("Stats", towerBg.transform, 22, TextAnchor.UpperLeft);
         UIFactory.Place(towerText.rectTransform, Vector2.zero, Vector2.one, new Vector2(16f, 8f), new Vector2(-460f, -8f));
