@@ -1,6 +1,6 @@
 # UI style: Soviet 1970s-80s
 
-**Status:** Style kit built (procedural placeholder art). Applied to the pause menu, level-up screen, main menu, in-game HUD, settings, save-slot (new/load/save) and confirm screens. Player UI size is a setting (default 80%). Still plain: death/defeat panels, garage, world markers over queens/hills/elites (only the elite name font changed). The minimap follows the UI scale but keeps its old look. Debug menus (F1/F3, `TuningPanel`) stay plain and unscaled on purpose.
+**Status:** Style kit built (procedural placeholder art). Applied to every player-facing screen: pause, level-up, main menu, HUD, settings, save slots, confirm, death/defeat, garage (incl. the base window), minimap and big map with legend. Player UI size is a setting (default 80%); the top-right stats panel has three modes (hidden / compact / full). Still plain: world markers over queens/hills/elites (only the elite name font changed), the garage's floating hotspot tags. Debug menus (F1/F3, `TuningPanel`) stay plain and unscaled on purpose.
 
 ## Look
 Olive-drab scuffed metal plates, yellowed poster paper with a red header band, Impact headings, Courier New typed body text, cream-on-olive text. Ant mess: droppings and acid stains on the buttons, chewed button corners, small ants wandering over the panels that scatter from the mouse cursor.
@@ -18,6 +18,9 @@ All in `Assets/Scripts/Game/UI/`:
 - Impact (`head: true`) for titles/numbers, **never bold**; Courier New **Bold** for body (`SovietUI.Body` / `Label(head:false)`). No `<b>` in game strings.
 - Colours only from `SovietUI`: `Cream` (text), `Ink` (on paper/dials), `Amber` (highlight), `Danger` (bad), `Good` (pale sage, replaces neon green), `Muted`. Strings use `SovietUI.Rich.Hi/Bad/Ok/Mute/Small`. Ammo-type tints and map-legend dots keep their own colours on purpose.
 - Applied to: HUD, death/defeat panels (now Soviet label + button), menus, gauges, garage text, minimap legend, group-intent labels.
+
+## Stats panel (top right)
+`GameSettings.StatsPanel` (PlayerPrefs `ui.stats`): 0 hidden, 1 compact (default: kills, clock and weather, weapon, range / damage / rate in three lines, 350x104 px), 2 full (the old 430x290 list with clock and headlight line). Key `I` cycles the modes (a toast names the mode); Settings has a row "Статистика". The ammo strip sits under the plate and moves up when it shrinks or hides (`GameUI.ApplyStatsLayout`).
 
 ## UI size setting
 `GameSettings.UiScale` (PlayerPrefs `ui.scale`, 0.6-1.2, default 0.8, "Размер интерфейса" row in Settings, 10% steps). `UIFactory.Canvas` registers every non-debug canvas; `UIFactory.ApplyUiScale()` sets `referenceResolution = 1920x1080 / scale`, so changes apply live. `UIFactory.Canvas(..., debug: true)` opts out (TuningPanel). The small minimap registers via `UIFactory.RegisterScaler`; the full-screen map does not.
@@ -39,7 +42,11 @@ All in `Assets/Scripts/Game/UI/`:
 | UI scale default 0.8 and max 1.2 | The user found the first HUD too big. The settings screen layout is ~860 px tall, so at 1.2 (900 px canvas height) it still fits at 16:9; larger scales would overflow. |
 | Scaling by canvas reference resolution, not per-element sizes | One place, applies live to every canvas incl. garage and world-marker canvas, no layout code touched. |
 | Settings/slots/confirm reuse `SovietUI` with `LargePanel` (512x384) | Same stretched-texture reason as `SidePanel`. Slot cards and the Continue button use `fit=false` because their labels carry `<size>` tags. |
-| Main-menu buttons use `fit=false' | The Continue label uses `<size>` tags, which best-fit text ignores. |
+| Garage buttons became plate buttons (`SovietUI.FlatButton` now builds a plate with 0-1 small droppings); the floating hotspot tags keep a flat style (`TagButton`) | Droppings on 58 px list rows hid the price tags. Selection tints (`Installed`, `Previewed`) were flat colours before; they are now multipliers on the khaki plate sprite, so the numbers are much brighter. |
+| Death/defeat/base-window backdrops: `LargePanel` + red banner + dark `Inset` behind long text | Same language as the other menus; the death report is long and unreadable on grainy metal. Six ants walk on the death and defeat panels. |
+| Map markers are white sprites with a black outline (tinted by `Image.color`), the base is a star on top of its footprint square, the truck is an arrow instead of dot + bar | Reads like an inked map on any terrain colour. The legend uses the very same sprites and colours, so they cannot drift apart. |
+| Big map terrain tinted sepia and framed with `MapFrameSprite`; the minimap gets a "С" (north) on its frame | Paper-map look without new art. |
+| Main-menu buttons use `fit=false` | The Continue label uses `<size>` tags, which best-fit text ignores. |
 | Own textures for big surfaces (`sidepanel` 384x512, `dashplate` 504x268) | The generic 160 px panel stretched over a screen-tall plate made paint chips look like camouflage blobs. |
 | HUD info text sits on a dark inset over the slab | Courier on the grainy stretched slab was unreadable. |
 | Dial colours (needle, gear, status) switched to dark ink/red | Yellow/white on the cream dial face had no contrast. |
@@ -52,6 +59,7 @@ All in `Assets/Scripts/Game/UI/`:
 - Metal still reads slightly mint/green; colours, chip/rust amounts and scratch alpha are first guesses.
 - Ant popping tested via simulated click events (splat and drips seen in screenshots), not with a real mouse; hit area is the square 40 px ant rect. No dedicated squish sound (reuses `Sfx.Id.Squash`).
 - HUD checked once in a loaded save (idle on the pad); not seen while driving, with a full cargo bar, status effects, the aim-mode line, toasts or the base-attack alert. Bars over queens/hills use the new style but were not seen in game.
+- Garage, base window, death/defeat, both maps and the compact stats panel were seen once in screenshots at 1280x720. Not exercised: garage preview/buy flow, the legend at other UI scales, the compact panel with the ammo strip showing. Small rings (queen target, construction sites) are thin on the minimap (ring stroke thickened afterwards, not re-checked).
 - Help line at the bottom is small Courier and wraps to a second line at 1280 wide; the minimap (bottom right) still looks old next to the new HUD.
 - Settings, slot screen and confirm dialog were restyled and seen in screenshots (settings, load screen); not mouse-tested, the new-game/save modes and the confirm dialog were not looked at. Settings rows are tight (62 px pitch); the two-line camera-follow label nearly touches its neighbours.
 - Garage canvases are scaled by the UI setting but their layouts were not checked at other scales; at 0.6 text is small, at 1.2 anything sized for 1080p may overflow.
@@ -60,9 +68,10 @@ All in `Assets/Scripts/Game/UI/`:
 
 ## Process notes
 - No scene rebuild needed: everything is created at runtime.
-- Next slices: death/defeat panels, garage, minimap look, world markers.
+- Next slices: world markers over queens/hills/elites, floating garage hotspot tags, hand-painted textures.
 
 ## Implementation log
+- 2026-10-10 (5): garage + base window, death/defeat, minimap/big map with legend, compact/hide stats panel (key I, setting). Seen in screenshots after "Continue" on slot 1 (restored afterwards); the first `cont` eval returned a 400 (5 s main-thread timeout while loading) but the game started anyway.
 - 2026-10-09 (3): UI scale setting (default 80%), settings/slots/confirm restyled. Seen: main menu, settings, load screen, HUD at 80% and 60% (live change). Slot 1 save backed up/restored again; `ui.scale` PlayerPrefs reset to 0.8 after the test.
 - 2026-10-09 (2): HUD, gauges, main menu, ant popping. Tested with Play Mode screenshots (main menu, HUD from "Continue" on slot 1). Slot 1 save was backed up and restored byte-for-byte afterwards; its `.marks` file may have been touched.
 - 2026-10-09: kit + pause menu + level-up cards. Verified compile and visuals via Play Mode screenshots (no console errors). The test did not start a game, to avoid overwriting save slot 1.
