@@ -57,21 +57,21 @@ public class DriveGauges
         fuelLamp.raycastTarget = false;
         UIFactory.PlaceCentered(fuelLamp.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -14f), new Vector2(20f, 20f));
 
-        gearText = SovietUI.Label("Gear", tach.root, 64, TextAnchor.MiddleCenter, true, SovietUI.Ink, false);
-        UIFactory.PlaceCentered(gearText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -4f), new Vector2(120f, 80f));
+        gearText = SovietUI.Label("Gear", tach.root, 52, TextAnchor.MiddleCenter, true, SovietUI.Ink, false);
+        UIFactory.PlaceCentered(gearText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -40f), new Vector2(120f, 64f));
         rpmText = SovietUI.Label("Rpm", tach.root, 17, TextAnchor.MiddleCenter, false, SovietUI.Ink, false);
         rpmText.fontStyle = FontStyle.Bold;
-        UIFactory.PlaceCentered(rpmText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -62f), new Vector2(150f, 24f));
+        UIFactory.PlaceCentered(rpmText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -86f), new Vector2(150f, 24f));
 
-        speedText = SovietUI.Label("Kmh", speedo.root, 52, TextAnchor.MiddleCenter, true, SovietUI.Ink, false);
-        UIFactory.PlaceCentered(speedText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -4f), new Vector2(150f, 70f));
+        speedText = SovietUI.Label("Kmh", speedo.root, 44, TextAnchor.MiddleCenter, true, SovietUI.Ink, false);
+        UIFactory.PlaceCentered(speedText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -36f), new Vector2(150f, 56f));
         var unit = SovietUI.Label("Unit", speedo.root, 17, TextAnchor.MiddleCenter, false, SovietUI.Ink, false);
         unit.fontStyle = FontStyle.Bold;
         unit.text = "км/ч";
-        UIFactory.PlaceCentered(unit.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -50f), new Vector2(100f, 24f));
+        UIFactory.PlaceCentered(unit.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -70f), new Vector2(100f, 22f));
         surfaceText = SovietUI.Label("Surface", speedo.root, 17, TextAnchor.MiddleCenter, false, SovietUI.Ink, false);
         surfaceText.fontStyle = FontStyle.Bold;
-        UIFactory.PlaceCentered(surfaceText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -74f), new Vector2(150f, 24f));
+        UIFactory.PlaceCentered(surfaceText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -92f), new Vector2(150f, 22f));
         statusText = SovietUI.Label("Status", speedo.root, 22, TextAnchor.MiddleCenter, true, SovietUI.Ink, false);
         UIFactory.PlaceCentered(statusText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 38f), new Vector2(150f, 26f));
     }
