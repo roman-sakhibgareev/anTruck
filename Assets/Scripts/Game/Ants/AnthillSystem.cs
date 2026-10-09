@@ -993,7 +993,17 @@ public partial class AnthillSystem : MonoBehaviour
             // The hive's model and its giants: fixed by the spot.
             giantKind = hive ? settings.HiveVariantAt(pos) : 0,
         };
-        h.view = AnthillView.Create(viewRoot, pos, Range(0f, 360f));
+        // On a slope the downslope edge would hang in the air: sink the model to the lowest ground under its footprint.
+        // Only the view moves; the logic position stays at the centre height.
+        float footprint = hive ? 22f : 5f * Mathf.Pow(1.8f, Mathf.Clamp(level - 1, 0, 3));
+        Vector3 viewPos = pos;
+        for (int i = 0; i < 8; i++)
+        {
+            float a = i * Mathf.PI * 0.25f;
+            var q = pos + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * footprint;
+            viewPos.y = Mathf.Min(viewPos.y, ants.GroundHeight(q));
+        }
+        h.view = AnthillView.Create(viewRoot, viewPos, Range(0f, 360f));
         if (hive) h.view.SetAbomination(true);
         anthills.Add(h);
         AddGroup(h, id);

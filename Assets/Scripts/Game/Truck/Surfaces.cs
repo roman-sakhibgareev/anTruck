@@ -50,6 +50,7 @@ public static class Surfaces
 
     public static Surface At(Vector3 world)
     {
+        if (TestPolygon.Contains(world)) return Surface.Road;
         var game = GameManager.Instance;
         if (game != null && game.baseController != null && game.baseController.IsInside(world)) return Surface.Road;
         if (cells == null || terrain == null) return Surface.Grass;

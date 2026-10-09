@@ -1,0 +1,29 @@
+# Test polygon, camera yaw, anthill footing
+
+**Status:** code written, NOT compiled or play-tested (2026-10-09).
+
+## Where the code is
+- `Assets/Scripts/Game/TestPolygon.cs`: 800x800 m flat grid slab at y=600 (1 m lines, bold 10 m lines), built on first use; counts as Road for grip (`Surfaces.At`). F1 overlay button "→ полигон (плоская сетка)". `DebugOptions.TeleportTruck(pos, exactHeight)`.
+- `CameraFollow.cs`: yaw wrapped with `Mathf.Repeat`.
+- `Drivetrain.Step`: rev limiter judged on road-speed revs.
+- `AnthillSystem.CreateAnthill`: view sunk to the lowest ground on an 8-point ring.
+
+## Decisions and deviations
+| Choice | Why |
+|---|---|
+| Polygon is a raised slab teleported to, not a new start mode/terrain | No scene/start-flow changes; ants, GroundHeight, saves stay untouched. Plan said runtime Terrain + menu mode; simplified. |
+| Polygon at y=600 | Above all terrain so the terrain never pokes through. |
+| Anthill: only the view sinks, logic position unchanged | Holes/spawn logic use the centre height. |
+| Footprint radius = 5*1.8^(level-1) m (hive 22) | Estimate from manifest sizes; level indexing assumed 1-based. |
+
+## Known gaps
+- Camera 360° bug: no yaw clamp exists in the code, so the wrap is likely NOT the real fix. Suspects: `HasMouseControl` dropping, `WeaponClearance` raising the barrel, ground clamp. Needs a repro with a readout; unresolved.
+- Speed stall fix is unverified; heavy-truck hp/t (KrAZ, Ural, GAZ-AA) is still low and the friction curve is unchanged.
+- Polygon ignores map-bounds/out-of-world checks (unchecked); no per-truck automated speed test yet.
+- Real anthill fix needs the Blender skirt (REQUESTS.md row 8).
+
+## Process notes
+No scene rebuild needed. Blender MCP failed to connect this session.
+
+## Implementation log
+- 2026-10-09: first pass of all four items.

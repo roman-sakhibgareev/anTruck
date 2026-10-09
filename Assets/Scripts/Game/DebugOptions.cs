@@ -105,11 +105,12 @@ public class DebugOptions : MonoBehaviour
         return true;
     }
 
-    public void TeleportTruck(Vector3 position)
+    public void TeleportTruck(Vector3 position, bool exactHeight = false)
     {
         if (truckBody == null) return;
         var ants = AntManager.Instance;
-        if (ants != null) position.y = ants.GroundHeight(position) + 1f;
+        if (exactHeight) position.y += 1.5f;
+        else if (ants != null) position.y = ants.GroundHeight(position) + 1f;
         truckBody.transform.SetPositionAndRotation(position, Quaternion.Euler(0f, truckBody.transform.eulerAngles.y, 0f));
         truckBody.position = truckBody.transform.position;
         truckBody.rotation = truckBody.transform.rotation;

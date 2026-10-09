@@ -81,3 +81,4 @@ Figures are from memory of factory data (approximate, not re-checked against a s
 - 2026-10-09: tracks and blood saved with each slot (`WorldMarks`); round trip checked: 556 quads + 4 splats → 7.6 KB, identical counts after a reload.
 - 2026-10-09: road marks added (faint dark trace, darker when skidding; 8 mark kinds now).
 - 2026-10-09: gearbox, gauges, F3 panel, surface grip, handbrake, tyre tracks, quick start.
+- 2026-10-09: KrAZ stalled near 22 km/h: wheelspin inflated engine revs and tripped the rev limiter while the gearbox (road-speed based) never upshifted. The limiter now uses road-speed revs +15% +150 rpm (`Drivetrain.Step`). **Not play-tested**; test on the polygon (`TEST_POLYGON_AND_FIXES.md`).

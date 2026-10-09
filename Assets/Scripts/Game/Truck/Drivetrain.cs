@@ -124,8 +124,11 @@ public class Drivetrain
         Rpm = Mathf.Clamp(Rpm, t.idleRpm * 0.7f, t.redlineRpm * 1.08f);
 
         // Rev limiter with a little hysteresis.
-        if (Rpm >= t.redlineRpm) limiterCut = true;
-        else if (Rpm < t.redlineRpm - 250f) limiterCut = false;
+        // Judged on the road-speed revs plus a little spin allowance: wheelspin flares the displayed revs but must not
+        // trip the limiter (heavy trucks hunted at the limiter in 2nd gear while the tyres slipped).
+        float limiterRpm = Mathf.Min(Rpm, Mathf.Max(groundRpm * 1.15f + 150f, t.idleRpm));
+        if (limiterRpm >= t.redlineRpm) limiterCut = true;
+        else if (limiterRpm < t.redlineRpm - 250f) limiterCut = false;
         Limiting = limiterCut;
 
         if (Gear > 0 && !reverse) AutoShift(t, p, power, wheelRadius, throttle, groundRpm);

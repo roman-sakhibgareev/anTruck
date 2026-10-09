@@ -134,7 +134,7 @@ public class CameraFollow : MonoBehaviour
                 bool aiming = TruckWeapons.ManualAim;
                 float k = degreesPerPixel * (aiming ? GameSettings.MouseSensitivityManual : GameSettings.MouseSensitivity);
                 if (Scoped && cam != null && baseFov > 0f) k *= cam.fieldOfView / baseFov;   // slower when zoomed in
-                yaw += delta.x * k;
+                yaw = Mathf.Repeat(yaw + delta.x * k, 360f);
                 float dir = (aiming ? GameSettings.InvertVerticalManual : GameSettings.InvertVertical) ? 1f : -1f;
                 pitch = pitch + dir * delta.y * k;
                 idleTime = 0f;

@@ -86,6 +86,7 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Убрать болванки", options.RemoveDummyTrucks);
         AddButton(() => "→ к ближайшему муравейнику", options.TeleportToNearestAnthill);
         AddButton(() => "→ на базу", options.TeleportToBase);
+        AddButton(() => "→ полигон (плоская сетка)", () => TestPolygon.TeleportTruck(options));
         AddButton(() => "→ в ангар + гараж", options.OpenGarage);
         AddButton(() => "+ 6 муравейников ур.3", () => options.SpawnAnthillsAroundTruck());
         AddButton(() => "Заполнить муравейники", options.FillAnthills);
