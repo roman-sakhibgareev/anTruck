@@ -681,6 +681,7 @@ public partial class AntManager : MonoBehaviour
         // Hurt ants crawl (limp on the legs they have left), dying ones drag themselves.
         if (a.condition > 0) targetSpeed = Mathf.Min(targetSpeed, CrawlSpeed(a));
         if (a.affixes != EliteAffix.None || a.buff != 1f) targetSpeed *= EliteSpeedMult(a);
+        if (a.group is Raid) targetSpeed *= NightMods.Speed(settings);
         // Ants stop almost at once (turning in place needs zero speed), accelerate gently.
         float accel = targetSpeed < a.moveSpeed ? acceleration * 3f : acceleration;
         a.moveSpeed = Mathf.MoveTowards(a.moveSpeed, targetSpeed, accel * dt);
@@ -706,7 +707,7 @@ public partial class AntManager : MonoBehaviour
     Intent GroupIntent(Ant a, float dt, TruckEntity nearest, float nearestDistSq)
     {
         AntGroup g = a.group;
-        float aggro = settings.aggroRadius;
+        float aggro = NightMods.Sight(settings, false);
         if (!g.aggro && g.tactic != AntTactic.Retreat && nearest != null && nearestDistSq < aggro * aggro
             && g.system.InLeash(g, nearest.transform.position))
         {
@@ -1313,7 +1314,7 @@ public partial class AntManager : MonoBehaviour
         }
         if (!g.AlwaysElite && EliteCount >= settings.maxElites) return;
         int tier = Mathf.Clamp(g.tier, 0, Evolution.MaxTier);
-        float chance = g.AlwaysElite ? 1f : settings.EliteChance(tier) * (g is Raid ? settings.raidEliteFactor : 1f);
+        float chance = g.AlwaysElite ? 1f : NightMods.EliteChance(settings, settings.EliteChance(tier)) * (g is Raid ? settings.raidEliteFactor : 1f);
         if (Range(0f, 1f) >= chance) return;
         int n = rng.Next(settings.EliteMin(tier), settings.EliteMax(tier) + 1);
         if (g.hunter) n = Mathf.Max(n, 2);

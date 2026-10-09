@@ -272,7 +272,7 @@ public class Raid : AntGroup
 
     public override GroupKind Kind => GroupKind.Raid;
     public override bool IsTraveling => true;
-    public override float TravelSpeed => system == null ? 3f : tactic == AntTactic.Retreat ? system.settings.retreatSpeed : system.settings.raidSpeed;
+    public override float TravelSpeed => system == null ? 3f : tactic == AntTactic.Retreat ? system.settings.retreatSpeed : system.settings.raidSpeed * NightMods.Speed(system.settings);
     public override bool Enraged => enraged;
     public bool Storming => state == RaidState.Siege;
 }

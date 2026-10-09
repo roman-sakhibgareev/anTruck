@@ -119,6 +119,22 @@ public class AnthillSettings : ScriptableObject
     public float huntLeash = 300f;
     public float huntMemory = 20f;
 
+    [Header("Night (see NightMods; every multiplier is blended in by DayNightCycle.Night 0..1)")]
+    [Tooltip("Sight and leash radius of the ants at full night.")]
+    public float nightAggroMul = 1.25f;
+    [Tooltip("Speed of raids and hunters at full night.")]
+    public float nightSpeedMul = 1.15f;
+    [Tooltip("Foraging columns leave their hill only while Night is below this (columns already out go on and come home).")]
+    [Range(0f, 1f)] public float nightForageStop = 0.6f;
+    [Tooltip("Soldiers a raid needs to leave at full night, as a share of the daytime number (smaller raids, sooner).")]
+    [Range(0.2f, 1f)] public float nightRaidSizeMul = 0.7f;
+    [Tooltip("Hunters alive at once at full night, times the daytime maximum.")]
+    public float nightHunterMaxMul = 1.5f;
+    [Tooltip("Time between hunters at full night, times the daytime time (< 1 = sooner).")]
+    public float nightHunterRespawnMul = 0.6f;
+    [Tooltip("Elite chance at full night, times the daytime chance.")]
+    public float nightEliteChanceMul = 1.3f;
+
     [Header("Anthills")]
     public AnthillLevel[] levels =
     {

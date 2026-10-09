@@ -77,7 +77,7 @@ public partial class AnthillSystem
             }
             Disengage(g);
         }
-        float sight = g.Enraged ? settings.enragedRadius : settings.aggroRadius;
+        float sight = NightMods.Sight(settings, g.Enraged);
         var nearest = TruckEntity.Nearest(g.position, t => !t.IgnoredByAnts, out float d);
         if (nearest != null && d < sight && InLeash(g, nearest.transform.position))
         {
@@ -133,6 +133,7 @@ public partial class AnthillSystem
             if (g.engaged) center = g.engagePoint;
         }
         else r = settings.escortLeash;
+        r *= NightMods.Leash(settings);
         float sinceHurt = Time.time - g.lastHurt;
         if (sinceHurt < HurtMemory) r *= settings.hurtLeashFactor;
         // A hill that is being shot from afar (manual fire reaches 700 m) hunts the shooter, up to huntLeash.

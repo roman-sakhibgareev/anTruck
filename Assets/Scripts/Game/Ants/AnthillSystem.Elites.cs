@@ -24,7 +24,7 @@ public partial class AnthillSystem
         if (GraceActive) return;
         hunterTimer -= t;
         if (hunterTimer > 0f) return;
-        if (HunterCount >= settings.HunterMax(Evolution.Tier))
+        if (HunterCount >= NightMods.HunterMax(settings, Evolution.Tier))
         {
             hunterTimer = 10f;
             return;
@@ -35,7 +35,7 @@ public partial class AnthillSystem
             return;
         }
         SpawnHunter(spot);
-        hunterTimer = Range(settings.hunterRespawn.x, settings.hunterRespawn.y);
+        hunterTimer = NightMods.HunterRespawn(settings, Range(settings.hunterRespawn.x, settings.hunterRespawn.y));
     }
 
     // Anywhere on the map that is free ground, away from the base and out of every truck's sight.

@@ -433,6 +433,7 @@ public partial class AnthillSystem : MonoBehaviour
         h.forageTimer -= t;
         // A waiting young queen keeps everybody at home until her escort is complete.
         if (h.forageTimer > 0f || h.queenReady) return;
+        if (!NightMods.ForagingAllowed(settings)) return;   // night: the columns stay home (those already out come back)
         float split = Mathf.Max(1f, ForageSplit);
         int workers = Mathf.Min(h.Workers, Mathf.Max(2, Mathf.RoundToInt(settings.squadWorkers / split)));
         int spare = SpareSoldiers(h);
@@ -627,14 +628,15 @@ public partial class AnthillSystem : MonoBehaviour
     void TryLaunchRaid(Anthill h)
     {
         var level = LevelOf(h);
-        if (SpareSoldiers(h) < level.raidSoldiers || h.Workers < level.raidWorkers) return;
-        var r = CreateRaid(h.position + RandomOffset(h.radius + 10f), level.raidSoldiers, level.raidWorkers, h.id);
-        h.counts[(int)AntRoleType.Soldier] -= level.raidSoldiers;
+        int raidSoldiers = NightMods.RaidSoldiers(settings, level.raidSoldiers);   // night: smaller raids, sooner
+        if (SpareSoldiers(h) < raidSoldiers || h.Workers < level.raidWorkers) return;
+        var r = CreateRaid(h.position + RandomOffset(h.radius + 10f), raidSoldiers, level.raidWorkers, h.id);
+        h.counts[(int)AntRoleType.Soldier] -= raidSoldiers;
         h.counts[(int)AntRoleType.Worker] -= level.raidWorkers;
         MoveExcess(h, r);
         // Now and then one or two of the hill's shield ants march with the raid.
         if (ShieldQuota(h) > 0 && Range(0f, 1f) < settings.raidShieldChance)
-            r.shields = Mathf.Min(level.raidSoldiers, rng.Next(1, Mathf.Max(1, settings.raidShieldMax) + 1));
+            r.shields = Mathf.Min(raidSoldiers, rng.Next(1, Mathf.Max(1, settings.raidShieldMax) + 1));
         RaidsLaunched++;
     }
 

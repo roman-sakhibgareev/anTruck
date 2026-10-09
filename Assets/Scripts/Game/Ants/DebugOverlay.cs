@@ -71,6 +71,9 @@ public class DebugOverlay : MonoBehaviour
         AddToggle(() => options.antsAsCubes, v => options.antsAsCubes = v, "Муравьи кубами");
         AddToggle(() => options.towersHoldFire, v => options.towersHoldFire = v, "Башни не стреляют");
         AddToggle(() => options.infiniteFuel, v => options.infiniteFuel = v, "Бесконечное топливо");
+        AddToggle(() => NightMods.Enabled, v => NightMods.Enabled = v, "Ночное поведение муравьёв");
+        AddButton(() => "Время: 22:00 (ночь)", () => options.SetHour(22f));
+        AddButton(() => "Время: 09:00 (день)", () => options.SetHour(9f));
         AddButton(() => "Топливо: 10%", () => options.SetFuel(0.1f));
         AddButton(() => "Топливо: пусто", () => options.SetFuel(0f));
         AddButton(() => "Топливо: полный бак", () => options.SetFuel(1f));

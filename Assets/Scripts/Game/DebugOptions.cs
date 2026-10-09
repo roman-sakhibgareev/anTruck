@@ -582,6 +582,9 @@ public class DebugOptions : MonoBehaviour
         WeatherSystem.Instance.Snap();
     }
 
+    // What night currently does to the ants (CLI eval: DebugOptions.NightReport()).
+    public static string NightReport() => NightMods.Report(AnthillSystem.Instance != null ? AnthillSystem.Instance.settings : null);
+
     public void FillAnthills()
     {
         if (AnthillSystem.Instance != null) AnthillSystem.Instance.DebugFillAnthills();
