@@ -1,9 +1,12 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 // Blood: on a hit red sprites fly out of the wound, mostly on along the bullet's path (the
 // Counter-Strike 1.6 headshot spray) and some back, then fall and stay on the ground as flat
-// splats for good (until the cap of decals is reached — the oldest ones are reused). All drawn
-// with GPU instancing, no GameObjects. Self-installing; call Blood.Hit / Blood.Pool from anywhere.
+// splats for good. Splats are kept in 3 m cells; when a cell collects 8 of them they are merged
+// into one bigger stain (up to 5 m), so a fight in one place costs a handful of quads instead of
+// hundreds and the ground never "forgets". Only the global cap (MaxDecals) drops the cell farthest
+// from the camera. All drawn with GPU instancing, no GameObjects. Self-installing; call Blood.Hit / Blood.Pool from anywhere.
 public class Blood : MonoBehaviour
 {
     struct Particle
@@ -22,10 +25,10 @@ public class Blood : MonoBehaviour
         set
         {
             maxDecals = Mathf.Clamp(value, 0, 40000);
-            if (instance != null) instance.ResizeDecals();
+            if (instance != null) instance.Trim();
         }
     }
-    public static int DecalCount => instance != null ? instance.decalCount : 0;
+    public static int DecalCount => instance != null ? instance.decalTotal : 0;
     public static int ParticleCount => instance != null ? instance.particleCount : 0;
 
     static Blood instance;
@@ -38,8 +41,24 @@ public class Blood : MonoBehaviour
     Material material, decalMaterial;
     Particle[] particles = new Particle[MaxParticles];
     int particleCount;
-    Matrix4x4[] decals;
-    int decalCount, decalNext;
+    struct Decal
+    {
+        public Matrix4x4 matrix;
+        public Vector3 position, normal;
+        public float size;
+    }
+
+    class Cell
+    {
+        public readonly List<Decal> decals = new List<Decal>();
+        public Vector3 center;
+        public bool capped;
+    }
+
+    const float CellSize = 3f, MaxStain = 5f, DrawRadius = 220f;
+    const int MergeAt = 8;
+    readonly Dictionary<long, Cell> cells = new Dictionary<long, Cell>();
+    int decalTotal;
     readonly Matrix4x4[] batch = new Matrix4x4[BatchSize];
     System.Random rng = new System.Random(11);
     float decalLift;
@@ -69,8 +88,8 @@ public class Blood : MonoBehaviour
     {
         if (instance == null) return;
         instance.particleCount = 0;
-        instance.decalCount = 0;
-        instance.decalNext = 0;
+        instance.cells.Clear();
+        instance.decalTotal = 0;
     }
 
     void Awake()
@@ -85,7 +104,6 @@ public class Blood : MonoBehaviour
         if (shader == null) shader = Shader.Find("Unlit/Transparent Cutout");
         material = MakeMaterial(shader, new Color(0.6f, 0.78f, 0.1f), MakeSplat(1));
         decalMaterial = MakeMaterial(shader, new Color(0.4f, 0.54f, 0.07f), MakeSplat(2));
-        ResizeDecals();
     }
 
     Material MakeMaterial(Shader shader, Color color, Texture2D tex)
@@ -143,15 +161,6 @@ public class Blood : MonoBehaviour
         tex.SetPixels(pixels);
         tex.Apply();
         return tex;
-    }
-
-    void ResizeDecals()
-    {
-        var old = decals;
-        int oldCount = decalCount;
-        decals = new Matrix4x4[Mathf.Max(1, maxDecals)];
-        decalCount = decalNext = 0;
-        if (old != null) for (int i = 0; i < oldCount && i < decals.Length; i++) AddDecal(old[i]);
     }
 
     float Rand() => (float)rng.NextDouble();
@@ -215,15 +224,74 @@ public class Blood : MonoBehaviour
         decalLift = decalLift > 0.045f ? 0.012f : decalLift + 0.0025f;
         Vector3 pos = ground + normal * (0.03f + decalLift);
         Quaternion rot = Quaternion.FromToRotation(Vector3.back, normal) * Quaternion.Euler(0f, 0f, Range(0f, 360f));
-        AddDecal(Matrix4x4.TRS(pos, rot, new Vector3(size, size, 1f)));
+        AddDecal(new Decal { matrix = Matrix4x4.TRS(pos, rot, new Vector3(size, size, 1f)), position = pos, normal = normal, size = size });
     }
 
-    void AddDecal(Matrix4x4 m)
+    static long Key(Vector3 p) => ((long)Mathf.FloorToInt(p.x / CellSize) << 32) ^ (uint)Mathf.FloorToInt(p.z / CellSize);
+
+    void AddDecal(Decal d)
     {
-        if (decals.Length == 0) return;
-        decals[decalNext] = m;
-        decalNext = (decalNext + 1) % decals.Length;
-        if (decalCount < decals.Length) decalCount++;
+        if (maxDecals <= 0) return;
+        long key = Key(d.position);
+        if (!cells.TryGetValue(key, out var cell))
+        {
+            while (decalTotal >= maxDecals && cells.Count > 0) EvictFarthest();
+            cell = new Cell { center = d.position };
+            cells[key] = cell;
+        }
+        // A cell already covered by a full-size stain swallows small drops that land on it.
+        if (cell.capped && d.size < MaxStain * 0.6f)
+        {
+            var stain = cell.decals[0];
+            if ((stain.position - d.position).sqrMagnitude < stain.size * stain.size * 0.2f) return;
+        }
+        cell.decals.Add(d);
+        decalTotal++;
+        if (cell.decals.Count >= MergeAt) Merge(cell);
+    }
+
+    // Many splats in one cell become one stain covering the same area (area-weighted centre).
+    void Merge(Cell cell)
+    {
+        float area = 0f;
+        Vector3 pos = Vector3.zero, normal = Vector3.zero;
+        foreach (var d in cell.decals)
+        {
+            float a = d.size * d.size;
+            area += a;
+            pos += d.position * a;
+            normal += d.normal * a;
+        }
+        pos /= area;
+        normal = normal.sqrMagnitude > 1e-4f ? normal.normalized : Vector3.up;
+        float size = Mathf.Min(MaxStain, Mathf.Sqrt(area) * 0.75f);
+        Quaternion rot = Quaternion.FromToRotation(Vector3.back, normal) * Quaternion.Euler(0f, 0f, Range(0f, 360f));
+        pos += normal * 0.045f;
+        decalTotal -= cell.decals.Count - 1;
+        cell.decals.Clear();
+        cell.decals.Add(new Decal { matrix = Matrix4x4.TRS(pos, rot, new Vector3(size, size, 1f)), position = pos, normal = normal, size = size });
+        cell.capped = size >= MaxStain - 0.01f;
+    }
+
+    void EvictFarthest()
+    {
+        var cam = Camera.main;
+        Vector3 at = cam != null ? cam.transform.position : Vector3.zero;
+        long worst = 0;
+        float far = -1f;
+        foreach (var pair in cells)
+        {
+            float d = (pair.Value.center - at).sqrMagnitude;
+            if (d > far) { far = d; worst = pair.Key; }
+        }
+        if (far < 0f) return;
+        decalTotal -= cells[worst].decals.Count;
+        cells.Remove(worst);
+    }
+
+    void Trim()
+    {
+        while (decalTotal > maxDecals && cells.Count > 0) EvictFarthest();
     }
 
     void Update()
@@ -269,13 +337,24 @@ public class Blood : MonoBehaviour
         }
         if (n > 0) Graphics.DrawMeshInstanced(quad, 0, material, batch, n, null, UnityEngine.Rendering.ShadowCastingMode.Off, false);
 
-        // Splats on the ground (only those near the camera's neighbourhood are worth drawing, but
-        // the whole ring is cheap: a few thousand quads).
-        for (int start = 0; start < decalCount; start += BatchSize)
+        // Splats on the ground: only the cells near the camera.
+        Vector3 camPos = cam.transform.position;
+        n = 0;
+        foreach (var cell in cells.Values)
         {
-            int count = Mathf.Min(BatchSize, decalCount - start);
-            System.Array.Copy(decals, start, batch, 0, count);
-            Graphics.DrawMeshInstanced(quad, 0, decalMaterial, batch, count, null, UnityEngine.Rendering.ShadowCastingMode.Off, false);
+            Vector3 off = cell.center - camPos;
+            off.y = 0f;
+            if (off.sqrMagnitude > DrawRadius * DrawRadius) continue;
+            foreach (var d in cell.decals)
+            {
+                batch[n++] = d.matrix;
+                if (n == BatchSize)
+                {
+                    Graphics.DrawMeshInstanced(quad, 0, decalMaterial, batch, n, null, UnityEngine.Rendering.ShadowCastingMode.Off, false);
+                    n = 0;
+                }
+            }
         }
+        if (n > 0) Graphics.DrawMeshInstanced(quad, 0, decalMaterial, batch, n, null, UnityEngine.Rendering.ShadowCastingMode.Off, false);
     }
 }
