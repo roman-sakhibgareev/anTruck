@@ -72,6 +72,14 @@ public class TruckWeapons : MonoBehaviour
         }
     }
 
+    // Which mounts switch to manual fire when manual mode is on (default: all). Saved per mount index.
+    public static bool IsManualMount(int mount) => PlayerPrefs.GetInt("weapons.manualMount" + mount, 1) != 0;
+    public static void SetManualMount(int mount, bool on)
+    {
+        PlayerPrefs.SetInt("weapons.manualMount" + mount, on ? 1 : 0);
+        PlayerPrefs.Save();
+    }
+
     Slot[] slots;
     TruckEntity entity;
     bool firing = true;
@@ -263,6 +271,7 @@ public class TruckWeapons : MonoBehaviour
 
         var controller = model.AddComponent<WeaponController>();
         controller.truckWeapon = true;
+        controller.mountIndex = slot.mountIndex;
         controller.Stats = new SlotStats(stats, slot.weapon);
         var clearance = slot.clearance;
         controller.MinElevationAt = yawAngle => clearance.MinElevationAt(yawAngle);

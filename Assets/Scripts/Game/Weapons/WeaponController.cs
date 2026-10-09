@@ -39,6 +39,8 @@ public class WeaponController : MonoBehaviour
     public int ownerId;
     [Tooltip("A truck's weapon: obeys the debug switch \"truck weapons don't shoot ants\" (towers don't).")]
     public bool truckWeapon;
+    [Tooltip("Index of the truck mount (which weapons obey manual mode is chosen per mount in the pause menu).")]
+    public int mountIndex;
 
     public float retargetInterval = 0.15f;
     [Tooltip("Fires when the barrel is within max(this, spread/2) degrees of the aim point.")]
@@ -107,7 +109,7 @@ public class WeaponController : MonoBehaviour
         var ants = AntManager.Instance;
         float range = Stats.Range;
 
-        bool manual = truckWeapon && TruckWeapons.ManualAim;
+        bool manual = truckWeapon && TruckWeapons.ManualAim && TruckWeapons.IsManualMount(mountIndex);
         if (manual)
         {
             antTarget = null;

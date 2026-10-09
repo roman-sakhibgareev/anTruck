@@ -28,6 +28,7 @@ camera crosshair (screen centre) and fire while the left mouse button is held. T
 | Aim camera sits closer (default 3.5 m, range 1.5–12) and zoom is remembered per camera (PlayerPrefs `cam.distanceOrbit` / `cam.distanceManual`, saved on scroll) | Orbit and aim views want very different distances; the wheel changes whichever camera is active. |
 | Scope = right mouse button toggles it while in manual mode (`CameraFollow.Scoped`): camera 5 cm behind the pivot above the cab, FOV 22° (wheel 8–40°, not remembered), mouse sensitivity scaled by FOV/base FOV | A true first-person scope needs no new weapon code: `ManualAimPoint` already uses the screen-centre ray. Leaving manual mode, opening a menu/pause/garage, or losing focus drops the scope. |
 | Orbit "follow" auto-swing is off in manual mode | It would drag the aim away from where the player points. |
+| Which weapons go manual is chosen per mount in a small panel at the top right of the pause menu (`MenuUI.RefreshManualPanel`, `TruckWeapons.IsManualMount`, PlayerPrefs `weapons.manualMount<i>`, default all manual) | Requested. Mounts left on "авто" keep auto-targeting while the others follow the crosshair. Keyed by mount index, not weapon, so it holds when a weapon is swapped. The panel is rebuilt each time the pause menu opens. |
 | Key T | Free; F/E/R/M/Space/WASD are taken. |
 
 ## Known gaps
@@ -36,12 +37,14 @@ camera crosshair (screen centre) and fire while the left mouse button is held. T
 - Several mounts all aim at the same point (parallax between mounts is not compensated).
 - Camera change in manual mode untested: pivot height / pitch floor / the swing when toggling are guesses.
 - Scope has no overlay (plain crosshair); the cab/weapon may clip into the view at 5 cm from the pivot; untested.
+- Per-mount panel untested; the garage only offers mount 1 today, so only one row shows in practice. If every mount is "авто", T only changes the camera.
 - No gamepad support; no rebind UI.
 
 ## Process notes
 - No scene rebuild needed (code and runtime-built HUD only).
 
 ## Implementation log
+- 2026-10-09: per-mount manual switches in the pause menu (top right).
 - 2026-10-09: aim camera zoom closer + remembered zoom per camera, scope on RMB.
 - 2026-10-09: separate manual camera invert + sensitivity, camera kept above terrain.
 - 2026-10-09: manual-mode camera + vertical invert option (Settings).

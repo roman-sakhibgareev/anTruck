@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -225,6 +226,44 @@ public class MenuUI : MonoBehaviour
         PauseButton(dim.transform, "Настройки", () => ShowSettings(true), -80f);
         PauseButton(dim.transform, "Выйти в меню", () => game.QuitToMenu(), -170f);
         PauseButton(dim.transform, "Выйти из игры", () => game.QuitGame(), -260f);
+
+        // Small panel, top right: which mounted weapons go manual when T is pressed.
+        var panel = UIFactory.Image("ManualWeapons", dim.transform, new Color(0.05f, 0.06f, 0.08f, 0.9f));
+        manualPanel = panel.rectTransform;
+        UIFactory.PlaceCentered(manualPanel, new Vector2(1f, 1f), new Vector2(-250f, -150f), new Vector2(460f, 260f));
+        var head = UIFactory.Text("Title", panel.transform, 24, TextAnchor.MiddleCenter);
+        head.text = "<b>Ручной огонь (T): оружие</b>";
+        UIFactory.PlaceCentered(head.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -28f), new Vector2(440f, 44f));
+    }
+
+    RectTransform manualPanel;
+    readonly List<GameObject> manualRows = new List<GameObject>();
+
+    // One switch per mount of the local truck; rebuilt each time the pause menu opens.
+    void RefreshManualPanel()
+    {
+        foreach (var row in manualRows) Destroy(row);
+        manualRows.Clear();
+        var weapons = game != null && game.LocalTruck != null ? game.LocalTruck.Weapons : null;
+        int count = weapons != null ? weapons.MountCount : 0;
+        manualPanel.sizeDelta = new Vector2(460f, 66f + Mathf.Max(1, count) * 60f);
+        if (count == 0) return;
+        for (int i = 0; i < count; i++)
+        {
+            int mount = i;
+            var def = weapons.GetSlot(i).weapon;
+            string name = def != null ? def.displayName : "пусто";
+            var b = UIFactory.Button("Mount" + i, manualPanel, () => { }, out var label, 22);
+            void Set()
+            {
+                bool on = TruckWeapons.IsManualMount(mount);
+                label.text = $"{mount + 1}. {name}:  {(on ? "<color=#ffd060>РУЧНОЙ</color>" : "авто")}";
+            }
+            b.onClick.AddListener(() => { TruckWeapons.SetManualMount(mount, !TruckWeapons.IsManualMount(mount)); Set(); });
+            Set();
+            UIFactory.PlaceCentered((RectTransform)b.transform, new Vector2(0.5f, 1f), new Vector2(0f, -78f - i * 60f), new Vector2(420f, 52f));
+            manualRows.Add(b.gameObject);
+        }
     }
 
     void PauseButton(Transform parent, string text, Action onClick, float y)
@@ -380,6 +419,7 @@ public class MenuUI : MonoBehaviour
     public void SetPauseMenuVisible(bool visible)
     {
         if (pauseMenu != null) pauseMenu.SetActive(visible);
+        if (visible && manualPanel != null) RefreshManualPanel();
         if (!visible && settingsMenu != null) settingsMenu.SetActive(false);
         if (!visible && slotMenu != null) slotMenu.SetActive(false);
         if (!visible && confirmDialog != null) confirmDialog.SetActive(false);
