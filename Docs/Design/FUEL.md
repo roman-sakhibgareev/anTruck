@@ -1,6 +1,6 @@
 # Fuel, fuel tanks and the base fuel station
 
-**Status:** built and checked in Play Mode (burn, empty tank, refuel, tank purchase/preview, save/load). Tank *models* and the station model are placeholders until the Blender work in `Docs/Blender/FUEL_BRIEF.md` arrives. Balance (burn rate, tier sizes, prices) is a first guess, not played through.
+**Status:** built and checked in Play Mode (burn, empty tank, refuel, tank purchase/preview, save/load). The 24 Blender tank models and the station model are imported and wired (2026-10-09); the primitive placeholders stay as a fallback. Balance (burn rate, tier sizes, prices) is a first guess, not played through.
 
 ## What it does
 - Every truck has a fuel tank (litres). The engine burns fuel only while the truck is alive and driving (input enabled); an empty tank cuts the throttle in `CarController` (truck coasts, brakes and handbrake still work). HUD: fuel gauge (E, 1/2, F, red reserve zone, blinking lamp below the reserve), "НЕТ ТОПЛИВА" in the speedometer, toasts at the reserve and at empty.
@@ -40,7 +40,7 @@
 | Fixed an old bug found while testing: `GameManager.RestoreTruck` read the saved loadout *after* `Chassis.Select` had overwritten it with an empty one, so loading a save at scene start (`ReloadFromSave`) wiped parts/weapons and the next autosave kept the loss | Arrays are now read before `Chassis.Select`. Not fuel-specific, but fuel state rides on the same path. |
 
 ## Known gaps
-- Tank and station are **primitive placeholders**; the under-frame saddle tanks were only checked numerically (positions between the axles, inside the wheel track on ZIL-131) and in a few garage screenshots, not visually on all 8 chassis. Jerrycans and the cross tank on T3 look blocky.
+- The Blender tank models were only looked at in a few distant garage shots (ZIL-131 T3) and confirmed to load by name (KrAZ-255 T3); not inspected on every chassis/tier. The Blender report itself says ZIL-130/131 tanks overlap stock-tank and frame geometry, and the saddle tanks are mostly hidden under the deck from the top-down camera.
 - Burn rate, tier sizes and prices are untuned; T3 on big trucks may make fuel irrelevant.
 - Dummy trucks have no `TruckFuel` (`TruckEntity.Fuel` is null-checked).
 - Old saves have `fuel = -1`, read as a full tank; old saves without a fuel part get the stock tank.
@@ -49,10 +49,11 @@
 
 ## Process notes
 - Scene rebuild required (new parts, `TruckFuel`, `FuelTankVisuals`, `FuelStation`): `Tools/Truck Prototype/Build Scene`. Changing part prices/multipliers in the builder only affects new assets; delete the `fuel_t*.asset` files first (assets keep inspector-tuned values).
-- Blender models go to `Assets/Models/Trucks/FuelTanks/` (`FT_*`) and `Assets/Models/Base/FuelStation/` (`FuelStation*`), then rebuild the scene.
+- Models live in `Assets/Models/Trucks/FuelTanks/` (`FT_*`, import settings via `PropModelPostprocessor`) and `Assets/Models/Base/FuelStation/`; a scene rebuild assigns them. "Left" in the tank models = driver side = Unity -X (Blender agent note, opposite of the old "L" naming).
 - `Assets/Prototype/Ants/AntAnimator.controller` was touched by the scene rebuild and is deliberately not in this commit.
 - Testing overwrote save slot 1 (New Game in Play Mode).
 
 ## Implementation log
 - 2026-10-09: fuel component, stat/part slot/state, HUD gauge, garage tab, station, tank visuals, debug tools; verified in Play Mode (burn 0.06 L/s on GAZ-AA, empty tank cuts throttle, refuel to full in 8 s, T2 purchase 40 to 76 L and persists, preview not saved, reload restores fuel and loadout).
 - 2026-10-09: removed the metal dashboard plate behind the gauges (user request); the three dials now float over the view.
+- 2026-10-09: imported the 24 `FT_*` tank models and `FuelStation.fbx`; station zone moved to the model layout (lane x -5.2..-1.2, pumps at x 0, tank at x 4.6): `zoneCenter (-3.2,0,0)`, half size 3.2 x 8. Verified: refuel at the modelled station, KrAZ T3 model loads. The Blender extras `FuelStation_TruckSpot` / `PumpPoint_*` are unused.

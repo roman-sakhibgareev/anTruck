@@ -8,8 +8,8 @@ using UnityEngine;
 public class FuelStation : MonoBehaviour
 {
     [Header("Service zone (station-local, metres)")]
-    public Vector3 zoneCenter = new Vector3(0.5f, 0f, 0f);
-    public Vector2 zoneHalfSize = new Vector2(3.5f, 8f);
+    public Vector3 zoneCenter = new Vector3(-3.2f, 0f, 0f);
+    public Vector2 zoneHalfSize = new Vector2(3.2f, 8f);
     [Tooltip("Faster than this (m/s) and the pump does not engage.")]
     public float maxSpeed = 5f;
 

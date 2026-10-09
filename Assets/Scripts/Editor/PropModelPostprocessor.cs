@@ -7,7 +7,7 @@ using UnityEngine;
 // no cameras / lights; Loot stays readable so the carry meshes can be combined.
 public class PropModelPostprocessor : AssetPostprocessor
 {
-    bool Match => assetPath.StartsWith("Assets/Models/Props/") || assetPath.StartsWith("Assets/Models/Loot/") || assetPath.StartsWith("Assets/Models/Base/") || assetPath.StartsWith("Assets/Models/Projectiles/");
+    bool Match => assetPath.StartsWith("Assets/Models/Props/") || assetPath.StartsWith("Assets/Models/Loot/") || assetPath.StartsWith("Assets/Models/Base/") || assetPath.StartsWith("Assets/Models/Projectiles/") || assetPath.StartsWith("Assets/Models/Trucks/FuelTanks/");
 
     void OnPreprocessModel()
     {
