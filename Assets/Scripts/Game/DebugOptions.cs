@@ -23,6 +23,8 @@ public class DebugOptions : MonoBehaviour
     public bool towersHoldFire;
     [Tooltip("Arrows and labels: where every ant group is going and what it is doing.")]
     public bool showIntents;
+    [Tooltip("The engine burns no fuel.")]
+    public bool infiniteFuel;
 
     public GameManager game;
 
@@ -49,6 +51,7 @@ public class DebugOptions : MonoBehaviour
     public static bool ShowWeaponDebug => instance != null && instance.showWeaponDebug;
     public static bool AntsAsCubes => instance != null && instance.antsAsCubes;
     public static bool TowersHoldFire => instance != null && instance.towersHoldFire;
+    public static bool InfiniteFuel => instance != null && instance.infiniteFuel;
     public static bool ShowIntents => instance != null && instance.showIntents;
 
     void Awake()
@@ -180,6 +183,13 @@ public class DebugOptions : MonoBehaviour
         TeleportTruck(game.baseController.SpawnPosition);
         truckBody.transform.rotation = game.baseController.SpawnRotation;
         truckBody.rotation = game.baseController.SpawnRotation;
+    }
+
+    // Debug: tank to a fraction of its capacity.
+    public void SetFuel(float fraction)
+    {
+        var fuel = Truck != null ? Truck.Fuel : null;
+        if (fuel != null) Truck.State.fuel = fuel.Capacity * Mathf.Clamp01(fraction);
     }
 
     // Debug: teleports into the hangar and opens the garage view.

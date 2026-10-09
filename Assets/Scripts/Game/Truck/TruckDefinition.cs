@@ -11,6 +11,8 @@ public class TruckDefinition : ScriptableObject
     [Tooltip("Tyre friction multiplier.")]
     public float grip = 1f;
     public float capacity = 50f;
+    [Tooltip("Fuel tank of the starting truck, litres. Other chassis scale it (TruckSpec.fuelLiters), tank parts multiply it.")]
+    public float fuelCapacity = 40f;
 
     [Header("Weapon mounting (fromBlender/weapons_mounts_spec.json)")]
     [Tooltip("spec: cab_roof_height")]
@@ -26,6 +28,7 @@ public class TruckDefinition : ScriptableObject
             case StatType.Speed: return speed;
             case StatType.Grip: return grip;
             case StatType.Capacity: return capacity;
+            case StatType.FuelCapacity: return fuelCapacity;
             default: return 0f;
         }
     }

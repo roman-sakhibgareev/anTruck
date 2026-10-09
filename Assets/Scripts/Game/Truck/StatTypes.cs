@@ -1,6 +1,6 @@
 using System;
 
-public enum StatType { MaxHealth, Speed, Grip, Damage, FireRate, Range, Capacity, TurnSpeed, Spread }
+public enum StatType { MaxHealth, Speed, Grip, Damage, FireRate, Range, Capacity, TurnSpeed, Spread, FuelCapacity }
 
 public enum ModifierKind
 {
@@ -26,7 +26,7 @@ public struct StatModifier
 
 public static class StatInfo
 {
-    public const int Count = 9;
+    public const int Count = 10;
 
     // Stats whose base value comes from the installed weapon, not from TruckDefinition.
     public static bool IsWeaponStat(StatType stat) =>
@@ -45,6 +45,7 @@ public static class StatInfo
             case StatType.Capacity: return "Кузов";
             case StatType.TurnSpeed: return "Поворот";
             case StatType.Spread: return "Разброс";
+            case StatType.FuelCapacity: return "Бак";
             default: return stat.ToString();
         }
     }
@@ -62,6 +63,7 @@ public static class StatInfo
             case StatType.FireRate: return $"{value:0.#}";
             case StatType.TurnSpeed: return $"{value:0}°/с";
             case StatType.Spread: return $"{value:0.#}°";
+            case StatType.FuelCapacity: return $"{value:0} л";
             default: return $"{value:0.#}";
         }
     }

@@ -29,6 +29,7 @@ public class TruckState
     public int ownedMountSets = 1;          // bit mask of bought platforms (bit 0 = the starting one)
     public int kills;
     public float lifetime;
+    public float fuel = -1f;                // litres in the tank; negative = not set yet (full)
     public string modelId;                  // TruckSpecs id of the chassis (empty = the starting truck)
 }
 

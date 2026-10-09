@@ -92,6 +92,8 @@ public class CarController : MonoBehaviour
     public float Throttle => throttleNow;
     public float Brake => brakeNow;
     public bool Handbrake => handbrakeNow;
+    // Empty tank: the engine gets no throttle (the truck coasts and brakes normally).
+    public bool OutOfFuel => entity != null && entity.Fuel != null && entity.Fuel.IsEmpty;
     public float RedlineRpm => Tuning.redlineRpm;
     public float TopSpeedKmh => Profile.topSpeed * 3.6f * Mathf.Max(0.05f, powerMultiplier * (entity != null ? entity.SlowFactor : 1f));
     public Surface SurfaceUnder(int wheel) => surfaces[wheel];
@@ -285,7 +287,7 @@ public class CarController : MonoBehaviour
                 reverse = true;
             }
         }
-        if (!inputEnabled) throttle = 0f;
+        if (!inputEnabled || OutOfFuel) throttle = 0f;
         // Pedals and the wheel are not instant (DriveTuning pedal feel).
         throttle = Mathf.MoveTowards(pedalPosition, throttle, (throttle > pedalPosition ? t.throttleRise : t.throttleFall) * dt);
         pedalPosition = throttle;

@@ -51,6 +51,13 @@ public static class WorldActions
         if (truck != null && amount > 0f) truck.Health.Heal(amount);
     }
 
+    // Pours fuel into a truck, returns the litres that fitted (the fuel station at the base).
+    public static float Refuel(int truckId, float litres)
+    {
+        var truck = TruckEntity.Find(truckId);
+        return truck != null && truck.Fuel != null && litres > 0f ? truck.Fuel.Add(litres) : 0f;
+    }
+
     // Base repairs from the garage ("База" tab), paid from the shared storage. Not while ants
     // are inside the walls. rebuild: put destroyed ones back instead of fixing damaged ones.
     public static bool TryRepairBase(int playerId, StructureKind kind, bool rebuild)

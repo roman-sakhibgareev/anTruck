@@ -1,8 +1,8 @@
 using UnityEngine;
 
-public enum PartSlot { Wheels, Weapon, Armor, Cargo }
+public enum PartSlot { Wheels, Weapon, Armor, Cargo, Fuel }
 
-public enum PartVisual { None, Cannon, MachineGun, LightArmor, HeavyArmor }
+public enum PartVisual { None, Cannon, MachineGun, LightArmor, HeavyArmor, FuelTank1, FuelTank2, FuelTank3 }
 
 // A garage part. Exactly one part per slot is installed on the truck; the slot's default
 // part (isDefault) is what a new truck starts with.
@@ -30,6 +30,7 @@ public class TruckPart : ScriptableObject
             case PartSlot.Weapon: return "Оружие";
             case PartSlot.Armor: return "Броня";
             case PartSlot.Cargo: return "Кузов";
+            case PartSlot.Fuel: return "Топливный бак";
             default: return slot.ToString();
         }
     }

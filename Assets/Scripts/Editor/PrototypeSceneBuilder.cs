@@ -15,6 +15,8 @@ public static class PrototypeSceneBuilder
     const float FlatRadius = 52f;     // terrain is flat inside this (square) distance from the base
     // Hangar (the garage) in the south-west of the base, door facing north into the yard.
     static readonly Vector3 HangarCenter = new Vector3(-22f, 0f, -22f);
+    // Fuel station on the east side of the yard; local +X holds the pumps and the tank.
+    static readonly Vector3 FuelStationCenter = new Vector3(24f, 0f, -8f);
 
     [MenuItem("Tools/Truck Prototype/Build Scene")]
     public static void Build()
@@ -159,6 +161,7 @@ public static class PrototypeSceneBuilder
         health.stats = stats;
         var cargo = GetOrAdd<TruckCargo>(car);
         cargo.stats = stats;
+        GetOrAdd<TruckFuel>(car);
         var visuals = GetOrAdd<TruckVisuals>(car);
         var weapons = GetOrAdd<TruckWeapons>(car);
         weapons.stats = stats;
@@ -180,6 +183,9 @@ public static class PrototypeSceneBuilder
         upgradeVisuals.material = Mat("UpgradePlaceholder", Color.white);
         upgradeVisuals.pieceModels = LoadUpgradeModels();
         BuildArmor(car.transform, visuals, armorMat, chassis);
+        var tankVisuals = GetOrAdd<FuelTankVisuals>(car);
+        tankVisuals.material = upgradeVisuals.material;
+        tankVisuals.models = LoadModels("Assets/Models/Trucks/FuelTanks", "FT_");
 
         var systems = new GameObject("GameSystems");
         var ants = systems.AddComponent<AntManager>();
@@ -541,6 +547,16 @@ public static class PrototypeSceneBuilder
                 new StatModifier(StatType.MaxHealth, ModifierKind.Percent, 1f),
                 new StatModifier(StatType.Speed, ModifierKind.Percent, -0.1f)),
 
+            // Fuel tanks: the multiplier is on the chassis' own tank (TruckSpec.fuelLiters), so a tier
+            // is bigger on every truck. Steel tanks add weight in the fuel itself (TruckFuel payload).
+            Part("fuel_stock", PartSlot.Fuel, "Штатный бак", 0, true, PartVisual.None),
+            Part("fuel_t1", PartSlot.Fuel, "Бак увеличенный", 50, false, PartVisual.FuelTank1,
+                new StatModifier(StatType.FuelCapacity, ModifierKind.Multiply, 1.4f)),
+            Part("fuel_t2", PartSlot.Fuel, "Два боковых бака", 130, false, PartVisual.FuelTank2,
+                new StatModifier(StatType.FuelCapacity, ModifierKind.Multiply, 1.9f)),
+            Part("fuel_t3", PartSlot.Fuel, "Баки дальнего рейса", 280, false, PartVisual.FuelTank3,
+                new StatModifier(StatType.FuelCapacity, ModifierKind.Multiply, 2.5f)),
+
             Part("cargo_basic", PartSlot.Cargo, "Стартовый кузов", 0, true, PartVisual.None),
             Part("cargo_large", PartSlot.Cargo, "Увеличенный кузов", 60, false, PartVisual.None,
                 new StatModifier(StatType.Capacity, ModifierKind.Flat, 50f)),
@@ -727,6 +743,20 @@ public static class PrototypeSceneBuilder
         controller.spawnPoint = spawn;
         controller.hangar = hangar;
         controller.innerHalfSize = new Vector2(half, half);
+
+        // Fuel station on the east side of the yard; pumps face the lane (+X side of the station).
+        var stationGo = new GameObject("FuelStation");
+        stationGo.transform.SetParent(root, false);
+        stationGo.transform.localPosition = FuelStationCenter;
+        var station = stationGo.AddComponent<FuelStation>();
+        station.baseController = controller;
+        station.models = LoadModels("Assets/Models/Base/FuelStation", "FuelStation");
+        station.concreteMaterial = Mat("FuelConcrete", new Color(0.5f, 0.5f, 0.48f));
+        station.steelMaterial = Mat("FuelSteel", new Color(0.3f, 0.33f, 0.3f));
+        station.canopyMaterial = Mat("FuelCanopy", new Color(0.62f, 0.14f, 0.1f));
+        station.accentMaterial = Mat("FuelAccent", new Color(0.88f, 0.7f, 0.12f));
+        station.pumpMaterial = Mat("FuelPump", new Color(0.7f, 0.68f, 0.6f));
+        station.glassMaterial = Mat("FuelGlass", new Color(0.1f, 0.25f, 0.2f), new Color(0.1f, 0.5f, 0.3f));
 
         var towers = root.gameObject.AddComponent<BaseTowers>();
         towers.settings = defenseSettings;

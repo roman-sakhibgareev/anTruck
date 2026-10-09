@@ -384,8 +384,13 @@ public class GameManager : MonoBehaviour
     {
         truck.SetId(state.truckId != 0 ? state.truckId : EntityIds.Next());
         truck.SetState(state);
+        // Selecting the chassis refits the mounts and syncs the (still empty, right after a scene
+        // load) loadout into the state: take what was saved first.
+        var parts = state.parts;
+        var weaponIds = state.weapons;
+        int mountSet = state.mountSet, ownedSets = state.ownedMountSets;
         if (truck.Chassis != null) truck.Chassis.Select(state.modelId);
-        truck.Loadout.Restore(state.parts, state.weapons, state.mountSet, state.ownedMountSets);
+        truck.Loadout.Restore(parts, weaponIds, mountSet, ownedSets);
         truck.Stats.RefreshCards();
         truck.Health.Restore(state.health);
     }
@@ -480,6 +485,7 @@ public class GameManager : MonoBehaviour
         truck.Loadout.ResetToDefaults();
         truck.Experience.ResetProgress();
         truck.Cargo.Set(0);
+        if (truck.Fuel != null) truck.Fuel.Fill();
         if (!truck.Health.IsDead) truck.Health.Revive();
     }
 

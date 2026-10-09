@@ -464,7 +464,7 @@ static class SovietTextures
 
     // Instrument dial like a truck dashboard: black bezel, aged cream face with stains, ink ticks
     // and a red zone from redFrom to max. Angles: 0 = up, clockwise positive.
-    public static Texture2D DialFace(int size, float max, float redFrom, float major, float minor, float startAngle, float sweep, Texture2D reuse)
+    public static Texture2D DialFace(int size, float max, float redFrom, float major, float minor, float startAngle, float sweep, Texture2D reuse, float redBelow = -1f)
     {
         var tex = reuse != null ? reuse : new Texture2D(size, size, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, hideFlags = HideFlags.HideAndDontSave };
         var px = new Color[size * size];
@@ -505,9 +505,9 @@ static class SovietTextures
                         if (t >= -0.002f && t <= 1.002f)
                         {
                             float value = t * max;
-                            if (r > 0.83f && r < 0.9f) col = value >= redFrom ? red : Color.Lerp(col, ink, 0.35f);
-                            if (IsTick(value, major, degPerUnit, 1.2f) && r > 0.66f && r <= 0.9f) col = value >= redFrom ? red : ink;
-                            else if (minor > 0f && IsTick(value, minor, degPerUnit, 0.75f) && r > 0.77f && r <= 0.9f) col = value >= redFrom ? red : ink;
+                            if (r > 0.83f && r < 0.9f) col = value >= redFrom || value < redBelow ? red : Color.Lerp(col, ink, 0.35f);
+                            if (IsTick(value, major, degPerUnit, 1.2f) && r > 0.66f && r <= 0.9f) col = value >= redFrom || value < redBelow ? red : ink;
+                            else if (minor > 0f && IsTick(value, minor, degPerUnit, 0.75f) && r > 0.77f && r <= 0.9f) col = value >= redFrom || value < redBelow ? red : ink;
                         }
                     }
                 }

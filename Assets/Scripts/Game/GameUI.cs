@@ -105,6 +105,7 @@ public class GameUI : MonoBehaviour
         if (!string.IsNullOrEmpty(HiddenTruckSystem.Hint)) hintText.text = HiddenTruckSystem.Hint;
         else if (baseController.Invaded && inBaseArea)
             hintText.text = "<color=#ff6050><b>Муравьи на базе!</b> Разгрузка и ремонт недоступны</color>";
+        else if (Truck.Fuel != null && Truck.Fuel.Refueling) hintText.text = $"Заправка…  {Truck.Fuel.Amount:0} / {Truck.Fuel.Capacity:0} л";
         else if (Truck.InGarage) hintText.text = "<b>E</b> — открыть гараж";
         else if (Truck.AtBase) hintText.text = health.Current < health.Max ? "На базе — ремонт" : "На базе";
         else hintText.text = "";
@@ -113,7 +114,8 @@ public class GameUI : MonoBehaviour
         crosshair.enabled = manualAim;
         aimModeText.text = manualAim ? "<color=#ffd060><b>РУЧНОЙ ОГОНЬ</b></color>  ЛКМ — стрелять,  ПКМ — прицел,  T — автоприцел" : "";
 
-        gauges.Update(Truck.Car);
+        gauges.Update(Truck.Car, Truck.Fuel);
+        WatchFuel();
         UpdateBase(defense);
         UpdateQueenBars();
         UpdateHillBars();
@@ -134,6 +136,18 @@ public class GameUI : MonoBehaviour
             else if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame) Choose(1);
             else if (kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame) Choose(2);
         }
+    }
+
+    // Toasts when the tank drops into the reserve and when it runs dry (once per fill-up).
+    int fuelWarning;
+    void WatchFuel()
+    {
+        var fuel = Truck.Fuel;
+        if (fuel == null || !Truck.IsAlive) return;
+        int level = fuel.IsEmpty ? 2 : fuel.IsLow ? 1 : 0;
+        if (level > fuelWarning)
+            ShowToast(level == 2 ? "<color=#ff6050><b>Бак пуст!</b></color> Двигатель встал" : "<color=#ffb040><b>Мало топлива</b></color> — пора на заправку");
+        fuelWarning = level;
     }
 
     public void ShowToast(string message)

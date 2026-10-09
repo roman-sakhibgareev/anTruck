@@ -70,6 +70,10 @@ public class DebugOverlay : MonoBehaviour
         AddToggle(() => options.showWeaponDebug, v => options.showWeaponDebug = v, "Показать наводку");
         AddToggle(() => options.antsAsCubes, v => options.antsAsCubes = v, "Муравьи кубами");
         AddToggle(() => options.towersHoldFire, v => options.towersHoldFire = v, "Башни не стреляют");
+        AddToggle(() => options.infiniteFuel, v => options.infiniteFuel = v, "Бесконечное топливо");
+        AddButton(() => "Топливо: 10%", () => options.SetFuel(0.1f));
+        AddButton(() => "Топливо: пусто", () => options.SetFuel(0f));
+        AddButton(() => "Топливо: полный бак", () => options.SetFuel(1f));
         AddToggle(() => options.showIntents, v => options.showIntents = v, "Намерения групп");
         AddButton(() => "Оружие: пулемёт 12,7", () => options.GiveWeapon("weapon_hmg127"));
         AddButton(() => "Оружие: SPAS-12", () => options.GiveWeapon("weapon_spas12"));

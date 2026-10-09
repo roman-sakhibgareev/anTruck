@@ -20,7 +20,7 @@ public class GarageView : MonoBehaviour
     public CameraFollow cameraFollow;
     public Action BaseRequested, CloseRequested;
 
-    enum Place { Mount, Platform, Wheels, Armor, Cargo, Chassis }
+    enum Place { Mount, Platform, Wheels, Armor, Cargo, Fuel, Chassis }
 
     class Option
     {
@@ -88,7 +88,7 @@ public class GarageView : MonoBehaviour
     static readonly Color Selected = new Color(0.28f, 0.32f, 0.4f, 1f);
     static readonly Color MarkerIdle = new Color(1f, 0.8f, 0.2f, 0.8f);
     static readonly Color MarkerSelected = new Color(0.3f, 1f, 0.45f, 0.95f);
-    static readonly StatType[] TruckStatList = { StatType.MaxHealth, StatType.Speed, StatType.Grip, StatType.Capacity };
+    static readonly StatType[] TruckStatList = { StatType.MaxHealth, StatType.Speed, StatType.Grip, StatType.Capacity, StatType.FuelCapacity };
     static readonly StatType[] WeaponStatList = { StatType.Damage, StatType.FireRate, StatType.Range, StatType.Spread, StatType.TurnSpeed };
 
     public bool IsOpen => root != null && root.activeSelf;
@@ -158,6 +158,7 @@ public class GarageView : MonoBehaviour
             case Place.Wheels: AddSlot(PartSlot.Wheels); break;
             case Place.Armor: AddSlot(PartSlot.Armor); break;
             case Place.Cargo: AddSlot(PartSlot.Cargo); break;
+            case Place.Fuel: AddSlot(PartSlot.Fuel); break;
             case Place.Chassis:
                 foreach (var spec in TruckSpecs.All) options.Add(new Option { chassis = spec });
                 break;
@@ -335,6 +336,7 @@ public class GarageView : MonoBehaviour
             AddHotspot(Place.Wheels);
             AddHotspot(Place.Armor);
             AddHotspot(Place.Cargo);
+            AddHotspot(Place.Fuel);
             AddHotspot(Place.Chassis);
         }
 
@@ -370,6 +372,7 @@ public class GarageView : MonoBehaviour
             case Place.Wheels: return "Колёса";
             case Place.Armor: return "Броня";
             case Place.Cargo: return "Кузов";
+            case Place.Fuel: return "Бак";
             default: return "Шасси";
         }
     }
@@ -396,6 +399,7 @@ public class GarageView : MonoBehaviour
                 return wheel + t.right * -0.6f + Vector3.up * 0.2f;
             case Place.Armor: return t.TransformPoint(new Vector3(spec.halfWidth + 0.4f, spec.cabRoof * 0.6f, (spec.cabRear + spec.windshield) * 0.5f));
             case Place.Cargo: return t.TransformPoint(new Vector3(spec.halfWidth + 0.4f, spec.platformHeight + 0.4f, spec.zRear + 0.8f));
+            case Place.Fuel: return t.TransformPoint(new Vector3(-spec.halfWidth - 0.3f, 0.75f, (spec.cabRear + spec.rearAxleZ) * 0.5f));
             default: return t.TransformPoint(new Vector3(0f, spec.height * 0.55f, spec.zFront + 0.6f));
         }
     }
@@ -487,6 +491,7 @@ public class GarageView : MonoBehaviour
             case Place.Wheels: return "<b>Колёса</b>";
             case Place.Armor: return "<b>Броня</b>";
             case Place.Cargo: return "<b>Кузов</b>  <size=18>— сколько биомассы везти</size>";
+            case Place.Fuel: return "<b>Топливный бак</b>  <size=18>— дальность поездки, заправка на базе</size>";
             default: return "<b>Шасси</b>  <size=18>— грузовики, привезённые на базу</size>";
         }
     }
@@ -512,6 +517,8 @@ public class GarageView : MonoBehaviour
             string dmg = StatInfo.Format(StatType.Damage, stats.GetWeapon(w, StatType.Damage)) + (w.pellets > 1 ? " ×" + w.pellets : "");
             return $"урон {dmg}, темп {StatInfo.Format(StatType.FireRate, stats.GetWeapon(w, StatType.FireRate))}, дальность {StatInfo.Format(StatType.Range, stats.GetWeapon(w, StatType.Range))}";
         }
+        if (p.slot == PartSlot.Fuel)
+            return $"бак {Truck.Stats.Preview(StatType.FuelCapacity, TruckLoadout.SourceKey(PartSlot.Fuel), p.modifiers):0} л";
         sb.Clear();
         foreach (var mod in p.modifiers)
         {
@@ -624,7 +631,7 @@ public class GarageView : MonoBehaviour
         {
             var pp = p;
             var b = UIFactory.Button("Place_" + p, left.transform, () => Select(pp, pp == Place.Mount ? mount : 0), out var label, 22);
-            label.text = p == Place.Platform ? "Платформа" : p == Place.Wheels ? "Колёса" : p == Place.Armor ? "Броня" : p == Place.Cargo ? "Кузов" : p == Place.Chassis ? "Шасси" : "Оружие";
+            label.text = p == Place.Platform ? "Платформа" : p == Place.Wheels ? "Колёса" : p == Place.Armor ? "Броня" : p == Place.Cargo ? "Кузов" : p == Place.Fuel ? "Топливный бак" : p == Place.Chassis ? "Шасси" : "Оружие";
             UIFactory.Place((RectTransform)b.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, y - 50f), new Vector2(-10f, y));
             placeButtons.Add(b);
             placeLabels.Add(label);

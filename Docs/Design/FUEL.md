@@ -1,0 +1,57 @@
+# Fuel, fuel tanks and the base fuel station
+
+**Status:** built and checked in Play Mode (burn, empty tank, refuel, tank purchase/preview, save/load). Tank *models* and the station model are placeholders until the Blender work in `Docs/Blender/FUEL_BRIEF.md` arrives. Balance (burn rate, tier sizes, prices) is a first guess, not played through.
+
+## What it does
+- Every truck has a fuel tank (litres). The engine burns fuel only while the truck is alive and driving (input enabled); an empty tank cuts the throttle in `CarController` (truck coasts, brakes and handbrake still work). HUD: fuel gauge (E, 1/2, F, red reserve zone, blinking lamp below the reserve), "НЕТ ТОПЛИВА" in the speedometer, toasts at the reserve and at empty.
+- Refuelling: the **fuel station** in the base (east side of the yard). A truck standing in its lane (< 5 m/s) is filled in 8 s whatever the tank size. Free by default (see decisions).
+- **Fuel tanks as a garage part** (slot `Fuel`, left-panel tab "Топливный бак" + a "Бак" hotspot on the truck): stock tank + 3 tiers, for **each of the 8 trucks**. A tank part is a multiplier on the chassis' own tank, so a tier is bigger on every truck.
+
+## Numbers
+| | |
+|---|---|
+| Stock tank per chassis (L) | GAZ-AA 40, GAZ-53 90, GAZ-66 210, ZIL-130 170, ZIL-131 340, Ural-4320 300, KamAZ-5320 210, KrAZ-255 250 (`TruckSpec.fuelLiters`) |
+| Tiers (x stock tank) | T1 "Бак увеличенный" x1.4 (50 био) / T2 "Два боковых бака" x1.9 (130) / T3 "Баки дальнего рейса" x2.5 (280) |
+| Burn at full throttle | powerHp x 0.27 L/hp-h / 3600 x `timeScale` 20, so a stock tank lasts about 9-12 min at full throttle for every truck (GAZ-AA 0.06 L/s) |
+| Idle / coast | 8 % / 2 % of full burn; throttle scales it, rpm adds +-30 % |
+| Reserve warning | below 15 % of the tank |
+| Fuel weight | 0.75 kg/L as a payload (`SetPayload("fuel")`, quantized to 5 kg) |
+
+## Where the code is
+- `Game/Truck/TruckFuel.cs`: amount, capacity, burn, payload; tuning fields on the component.
+- `Game/Base/FuelStation.cs`: zone, refuel rate, optional price, placeholder geometry + Blender model hook; built by `PrototypeSceneBuilder.BuildBase` (`FuelStationCenter`).
+- `Game/Truck/FuelTankVisuals.cs`: tank models on the truck per chassis and tier (Blender `FT_<TruckId>_T<n>` or placeholders from the TruckSpec).
+- `StatType.FuelCapacity`, `TruckDefinition.fuelCapacity`, `TruckSpec.fuelLiters` (+ chassis % bonus in `Modifiers()`), `PartSlot.Fuel`, `PartVisual.FuelTank1..3`, `TruckState.fuel`, `WorldActions.Refuel`.
+- `CarController.OutOfFuel`; HUD in `UI/DriveGauges.cs` (third dial, `DialFace(... redBelow)`), `GameUI.WatchFuel`; garage in `UI/GarageView.cs` (`Place.Fuel`).
+- Debug (F1): infinite fuel toggle, fuel 10 % / empty / full (`DebugOptions.SetFuel`).
+- Parts are created by the scene builder (`fuel_stock`, `fuel_t1..3`).
+
+## Decisions and deviations
+| Decision | Why |
+|---|---|
+| Tank part = `Multiply` modifier on `FuelCapacity`; chassis tank = `Percent` bonus relative to the GAZ-AA's 40 L | The stats formula `(base+flat)*(1+sum%)*prod x` makes tiers scale with the truck without a table per chassis x tier. |
+| Real factory tank volumes, burn from real horsepower, sped up x20 | Keeps trucks comparable (a bigger truck burns more but carries more); one knob (`timeScale`) tunes everything. |
+| Refuelling is **free** (`FuelStation.pricePerLitre = 0`) | A player with an empty storage and an empty tank would be stuck at the base. The price hook exists (draws from base storage) if fuel should become a biomass sink. |
+| No limp mode at empty | The stranded-in-the-field risk is the point of fuel; death resets the truck anyway. Revisit if it feels cruel. |
+| Fuel kept in absolute litres across chassis / tank swaps, clamped to the new capacity (not while previewing) | Simple and exploit-free; a bigger tank is bought nearly empty and filled at the station. |
+| Burn stops while input is disabled (garage open, dead) and during a garage preview | A previewed tank must not eat real fuel. |
+| Canopy covers only the pump island, not the lane | The camera is top-down; a roof over the lane hid the truck. |
+| Tier multipliers lowered from the first draft x1.5/2.25/3.2 to x1.4/1.9/2.5 | ZIL-131 with T3 held 1,088 L (~80 min), far too much. |
+| Fixed an old bug found while testing: `GameManager.RestoreTruck` read the saved loadout *after* `Chassis.Select` had overwritten it with an empty one, so loading a save at scene start (`ReloadFromSave`) wiped parts/weapons and the next autosave kept the loss | Arrays are now read before `Chassis.Select`. Not fuel-specific, but fuel state rides on the same path. |
+
+## Known gaps
+- Tank and station are **primitive placeholders**; the under-frame saddle tanks were only checked numerically (positions between the axles, inside the wheel track on ZIL-131) and in a few garage screenshots, not visually on all 8 chassis. Jerrycans and the cross tank on T3 look blocky.
+- Burn rate, tier sizes and prices are untuned; T3 on big trucks may make fuel irrelevant.
+- Dummy trucks have no `TruckFuel` (`TruckEntity.Fuel` is null-checked).
+- Old saves have `fuel = -1`, read as a full tank; old saves without a fuel part get the stock tank.
+- The tank hardware itself adds no weight, only the fuel does.
+- The minimap does not show the station.
+
+## Process notes
+- Scene rebuild required (new parts, `TruckFuel`, `FuelTankVisuals`, `FuelStation`): `Tools/Truck Prototype/Build Scene`. Changing part prices/multipliers in the builder only affects new assets; delete the `fuel_t*.asset` files first (assets keep inspector-tuned values).
+- Blender models go to `Assets/Models/Trucks/FuelTanks/` (`FT_*`) and `Assets/Models/Base/FuelStation/` (`FuelStation*`), then rebuild the scene.
+- `Assets/Prototype/Ants/AntAnimator.controller` was touched by the scene rebuild and is deliberately not in this commit.
+- Testing overwrote save slot 1 (New Game in Play Mode).
+
+## Implementation log
+- 2026-10-09: fuel component, stat/part slot/state, HUD gauge, garage tab, station, tank visuals, debug tools; verified in Play Mode (burn 0.06 L/s on GAZ-AA, empty tank cuts throttle, refuel to full in 8 s, T2 purchase 40 to 76 L and persists, preview not saved, reload restores fuel and loadout).
