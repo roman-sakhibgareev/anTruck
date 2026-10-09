@@ -49,5 +49,8 @@
 - Left out as before: `AntAnimator.controller`, `.mcp.json`, `fromBlender/`.
 - New serialized fields only reach the existing `AnthillSettings.asset` through the `mapV3Migrated` block (rebuild runs it once).
 
+## Generated files policy (decided 2026-10-09)
+`Assets/Prototype/Scenery/Chunk_*` / `Solid_*` (1.4 GB) and `Terrain/MapTerrain.asset` (52 MB) are in `.gitignore` and were removed from the index (files stay on disk). `SampleScene.unity` (3.4 MB) is tracked and now holds the 6400 m map. **After checkout run Tools > Truck Prototype > Build Scene** (about 1.5 min) to regenerate the ignored files. Old commits still contain the 3200 m chunks (`.git` stays ~556 MB; shrinking it needs a history rewrite, not done).
+
 ## Implementation log
 - 2026-10-09: map 6400 m; village grid + road tree with trunk/branch/track kinds; `AddTracks`; `PropTracks`; `GenerateColonies` rewritten (sectors, near/far); settings migration; hidden truck distances; docs. Verified: compile clean, scene build 1m27 without errors, 74 villages / 219 roads / 229 fields / 70 tracks / 27 trail ends, 7 hidden trucks placed (470-2695 m), start towns over 6 seeds.
