@@ -2,7 +2,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 // Round tachometer (with the gear in the middle) and speedometer in the lower left corner of the
-// HUD, styled as truck dashboard instruments on a metal plate (see SovietUI). Dial faces are drawn
+// HUD, styled as truck dashboard instruments (no backing plate: the dials float over the view). Dial faces are drawn
 // into textures at startup and redrawn when the scale changes (top speed, redline); only the
 // needles move. Built from code like the rest of the HUD.
 public class DriveGauges
@@ -45,11 +45,6 @@ public class DriveGauges
         root.transform.SetParent(parent, false);
         UIFactory.Stretch((RectTransform)root.transform);
 
-        // Dashboard plate behind both dials.
-        var plate = SovietUI.DashPlate("Plate", root.transform);
-        plate.color = new Color(1f, 1f, 1f, 0.96f);
-        plate.raycastTarget = false;
-        UIFactory.PlaceCentered(plate.rectTransform, Vector2.zero, new Vector2(334f, 186f), new Vector2(668f, 268f));
 
         BuildDial(tach, "Tachometer", new Vector2(20f + DialSize * 0.5f, 70f + DialSize * 0.5f), 1);
         BuildDial(speedo, "Speedometer", new Vector2(20f + DialSize * 1.5f + 10f, 70f + DialSize * 0.5f), 2);

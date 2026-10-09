@@ -55,3 +55,4 @@
 
 ## Implementation log
 - 2026-10-09: fuel component, stat/part slot/state, HUD gauge, garage tab, station, tank visuals, debug tools; verified in Play Mode (burn 0.06 L/s on GAZ-AA, empty tank cuts throttle, refuel to full in 8 s, T2 purchase 40 to 76 L and persists, preview not saved, reload restores fuel and loadout).
+- 2026-10-09: removed the metal dashboard plate behind the gauges (user request); the three dials now float over the view.
