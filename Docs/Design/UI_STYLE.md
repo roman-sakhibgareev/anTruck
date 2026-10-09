@@ -27,6 +27,7 @@ All in `Assets/Scripts/Game/UI/`:
 | Level-up card shows title (red header), body (typed), a tilted red stamp `УР. n → n+1`, key hint `[1]` | Replaces one rich-text blob. `GameUI` now keeps `choiceTitles` / `choiceTexts` / `choiceStamps`. |
 
 | Ants are click targets (raycast on), flee radius 80 px and boost x2.2 | Fleeing ants at x3.2 were impossible to catch; now they are fast but catchable. A click on an ant is consumed by the ant (the button under it does not fire). Popped ants respawn at an edge after 9 s so the panels never empty. |
+| Goo drips are drawn under the puddle and fade from transparent at their top (`Drip` sprite, slice border top 8) | First version drew opaque drips on top of the splat, so the start of each drip was visibly pasted on. |
 | Main-menu buttons use `fit=false` | The Continue label uses `<size>` tags, which best-fit text ignores. |
 | Own textures for big surfaces (`sidepanel` 384x512, `dashplate` 504x268) | The generic 160 px panel stretched over a screen-tall plate made paint chips look like camouflage blobs. |
 | HUD info text sits on a dark inset over the slab | Courier on the grainy stretched slab was unreadable. |

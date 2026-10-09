@@ -385,7 +385,7 @@ static class SovietTextures
         return sprite;
     }
 
-    // Vertical drip with a rounded tip; slice with border (0, 5, 0, 1) and stretch the height.
+    // Vertical drip: rounded tip at the bottom, transparent fade at the top; sliced (0, 5, 0, 8), stretch the height.
     public static Sprite Drip()
     {
         if (cache.TryGetValue("drip", out var cached)) return cached;
@@ -414,11 +414,13 @@ static class SovietTextures
                 float lit = Mathf.Clamp01(0.5f - fx * 0.25f);
                 var col = Color.Lerp(GooDark, GooLight, lit);
                 if (Mathf.Abs(fx + 1.2f) < 0.6f) col = Color.Lerp(col, new Color(0.95f, 1f, 0.7f), 0.5f);
+                // Top 8 px fade in from transparent so the drip melts into the puddle it runs from.
+                cover *= Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((h - 1 - y) / 7f));
                 col.a = cover;
                 px[y * w + x] = col;
             }
         }
-        var sprite = ToSprite(tex, px, new Vector4(0f, 5f, 0f, 1f));
+        var sprite = ToSprite(tex, px, new Vector4(0f, 5f, 0f, 8f));
         cache["drip"] = sprite;
         return sprite;
     }

@@ -149,12 +149,6 @@ public class CrawlingAnts : MonoBehaviour
         splat.group.blocksRaycasts = false;
         splat.group.interactable = false;
 
-        var puddle = UIFactory.Image("Puddle", splat.root, Color.white);
-        puddle.sprite = SovietTextures.Splat(splatCounter++);
-        puddle.raycastTarget = false;
-        puddle.rectTransform.sizeDelta = new Vector2(antSize * 2.8f, antSize * 2.8f);
-        puddle.rectTransform.localEulerAngles = new Vector3(0f, 0f, UnityEngine.Random.Range(0f, 360f));
-
         // Drips start inside the puddle and creep downward, slowing down as they go.
         int drips = UnityEngine.Random.Range(3, 6);
         for (int i = 0; i < drips; i++)
@@ -168,15 +162,22 @@ public class CrawlingAnts : MonoBehaviour
             rt.pivot = new Vector2(0.5f, 1f);
             rt.anchoredPosition = new Vector2(UnityEngine.Random.Range(-antSize * 0.45f, antSize * 0.45f), UnityEngine.Random.Range(-4f, 6f));
             float width = UnityEngine.Random.Range(4f, 8f);
-            rt.sizeDelta = new Vector2(width, 8f);
+            rt.sizeDelta = new Vector2(width, 14f);
             splat.drips.Add(new Drip
             {
                 rect = rt,
-                length = 8f,
+                length = 14f,
                 maxLength = UnityEngine.Random.Range(50f, 160f),
                 speed = UnityEngine.Random.Range(18f, 45f),
             });
         }
+        // Puddle drawn last: it covers where the drips begin.
+        var puddle = UIFactory.Image("Puddle", splat.root, Color.white);
+        puddle.sprite = SovietTextures.Splat(splatCounter++);
+        puddle.raycastTarget = false;
+        puddle.rectTransform.sizeDelta = new Vector2(antSize * 2.8f, antSize * 2.8f);
+        puddle.rectTransform.localEulerAngles = new Vector3(0f, 0f, UnityEngine.Random.Range(0f, 360f));
+
         splat.root.localScale = Vector3.one * 0.35f;
         splats.Add(splat);
     }
