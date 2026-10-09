@@ -133,7 +133,10 @@ public partial class AnthillSystem
             if (g.engaged) center = g.engagePoint;
         }
         else r = settings.escortLeash;
-        if (Time.time - g.lastHurt < HurtMemory) r *= settings.hurtLeashFactor;
+        float sinceHurt = Time.time - g.lastHurt;
+        if (sinceHurt < HurtMemory) r *= settings.hurtLeashFactor;
+        // A hill that is being shot from afar (manual fire reaches 700 m) hunts the shooter, up to huntLeash.
+        if (g is Anthill && sinceHurt < settings.huntMemory) r = Mathf.Max(r, settings.huntLeash);
         return FlatDistance(center, pos) <= r;
     }
 

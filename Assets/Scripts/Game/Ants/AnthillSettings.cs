@@ -103,6 +103,9 @@ public class AnthillSettings : ScriptableObject
     public int surroundSoldiers = 8;
     [Tooltip("Being shot extends a group's leash this many times (it goes after the shooter).")]
     public float hurtLeashFactor = 1.4f;
+    [Tooltip("An anthill hit (its ants or its dome) within huntMemory s hunts a shooter up to huntLeash m from the hill, however far the leash normally is.")]
+    public float huntLeash = 300f;
+    public float huntMemory = 20f;
 
     [Header("Anthills")]
     public AnthillLevel[] levels =
