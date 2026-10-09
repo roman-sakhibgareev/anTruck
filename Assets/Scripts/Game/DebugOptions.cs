@@ -491,6 +491,17 @@ public class DebugOptions : MonoBehaviour
         if (a.NearestVillage(truckBody.position, out Vector3 spot)) TeleportTruck(spot);
     }
 
+    // The nearest hill gets shield ants (pyramid of 'count') and is "shot" from the truck's side.
+    public void ShieldWallNearest(int count)
+    {
+        var a = AnthillSystem.Instance;
+        if (a == null || truckBody == null) return;
+        var truck = TruckEntity.Nearest(truckBody.position, t => !t.IgnoredByAnts, out float _);
+        a.DebugShieldWall(truckBody.position, count, truck);
+    }
+
+    public static string ShieldReport() => AnthillSystem.Instance != null ? AnthillSystem.Instance.ShieldReport() : "no anthills";
+
     public static string MoundReport() => AnthillSystem.Instance != null ? AnthillSystem.Instance.MoundReport() : "no anthills";
     public static string VillageReport() => AnthillSystem.Instance != null ? AnthillSystem.Instance.VillageReport() : "no anthills";
 

@@ -91,6 +91,9 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Насыпи вокруг ближайшего муравейника", () => options.BuildMounds(false));
         AddButton(() => "Насыпи вокруг ВСЕХ муравейников", () => options.BuildMounds(true));
         AddButton(() => "→ к ближайшей деревне", options.TeleportToVillage);
+        AddButton(() => "Щитоносцы: стена 3 (ближайший холм)", () => options.ShieldWallNearest(3));
+        AddButton(() => "Щитоносцы: пирамида 6 (ближайший холм)", () => options.ShieldWallNearest(6));
+        AddButton(() => "Щитоносцы: пирамида 10 (ближайший холм)", () => options.ShieldWallNearest(10));
         AddStepper(() => $"Аффикс: {Elites.Title(Elites.All[debugAffix])}", () => debugAffix = (debugAffix + Elites.All.Length - 1) % Elites.All.Length, () => debugAffix = (debugAffix + 1) % Elites.All.Length);
         AddButton(() => "+ элита с этим аффиксом", () => options.SpawnElite(1, Elites.All[debugAffix]));
         AddButton(() => "+ 3 случайных элиты", () => options.SpawnElite(3));

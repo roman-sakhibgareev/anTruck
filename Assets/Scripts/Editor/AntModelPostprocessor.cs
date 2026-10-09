@@ -13,7 +13,8 @@ public class AntModelPostprocessor : AssetPostprocessor
     const string Folder = "Assets/Models/Ants/";
     static readonly string[] LoopingClips = { "Idle", "Walk", "Run", "Turn_L", "Turn_R",
         "Idle_Hurt", "Crawl_Hurt", "Idle_Dying", "Crawl_Dying", "Carry_Idle", "Carry_Walk", "Carry_Run", "Jump_Air",
-        "Sprint", "Carry_Sprint", "Crawl_NoLeg_L", "Crawl_NoLeg_R", "Crawl_NoFront", "Crawl_NoHind" };
+        "Sprint", "Carry_Sprint", "Crawl_NoLeg_L", "Crawl_NoLeg_R", "Crawl_NoFront", "Crawl_NoHind",
+        "Shield_Hold_Low", "Shield_Hold_High" };
 
     bool IsAnt => assetPath.StartsWith(Folder) && System.IO.Path.GetFileName(assetPath).StartsWith("A0") && !IsLimbs;
     // *_Limbs.fbx: one static mesh per limb (flying gibs), no skeleton.

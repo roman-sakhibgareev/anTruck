@@ -24,6 +24,8 @@ public static class AntAssetBuilder
     public static readonly string[] RoleModels = { "A01_Worker", "A02_Soldier", "A03_Queen", "A05_Hopper",
         "A06_Giant_Brute", "A07_Giant_Titan", "A08_Giant_Horror" };
     public static readonly string[] RoleNames = { "Worker", "Soldier", "Queen", "Hopper", "Giant", "GiantTitan", "GiantHorror" };
+    // The shield ant (door-head wall defender) has its own model; role index AntRoleType.Shield.
+    public const string ShieldModel = "A09_Shield", ShieldName = "Shield";
     public static readonly string[] AnthillModels = { "H01_Anthill_L1", "H02_Anthill_L2", "H03_Anthill_L3", "H04_Anthill_L4" };
     // Abomination hives A / B / C (their giants: Brute / Titan / Horror); size from abominations_manifest.json.
     public static readonly string[] HiveModels = { "H05_Abomination_A", "H05_Abomination_B", "H05_Abomination_C" };
@@ -49,6 +51,17 @@ public static class AntAssetBuilder
             else if (System.IO.File.GetLastWriteTimeUtc(src) > System.IO.File.GetLastWriteTimeUtc(dst)) System.IO.File.Copy(src, dst, true);
             AssetDatabase.ImportAsset(dst, ImportAssetOptions.ForceUpdate);
             BuildAntPrefab(rigModel, RoleNames[i] + "_Rig", overrides, RoleModels[i]);
+        }
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(ModelFolder + ShieldModel + ".fbx") != null)
+        {
+            var overrides = BuildOverride(controller, ShieldModel, ShieldName);
+            BuildAntPrefab(ShieldModel, ShieldName, overrides, ShieldModel);
+            string rigModel = ShieldModel + "_Rig";
+            string src = ModelFolder + ShieldModel + ".fbx", dst = ModelFolder + rigModel + ".fbx";
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(dst) == null) AssetDatabase.CopyAsset(src, dst);
+            else if (System.IO.File.GetLastWriteTimeUtc(src) > System.IO.File.GetLastWriteTimeUtc(dst)) System.IO.File.Copy(src, dst, true);
+            AssetDatabase.ImportAsset(dst, ImportAssetOptions.ForceUpdate);
+            BuildAntPrefab(rigModel, ShieldName + "_Rig", overrides, ShieldModel);
         }
         for (int i = 0; i < AnthillModels.Length; i++) BuildAnthillPrefab(AnthillModels[i], "Anthill_L" + (i + 1));
         for (int i = 0; i < HiveModels.Length; i++) BuildAnthillPrefab(HiveModels[i], HivePrefabName(i));
@@ -238,6 +251,7 @@ public static class AntAssetBuilder
         all[(int)AntRoleType.Leafcutter] = BuildLeafcutterRole(roles[(int)AntRoleType.Soldier]);
         all[(int)AntRoleType.Burrower] = BuildBurrowerRole(roles[(int)AntRoleType.Soldier]);
         all[(int)AntRoleType.Spitter] = BuildSpitterRole(roles[(int)AntRoleType.Worker]);
+        all[(int)AntRoleType.Shield] = BuildShieldRole();
         return all;
     }
 
@@ -306,6 +320,51 @@ public static class AntAssetBuilder
         BuildVariantRole("Burrower", AntRoleType.Burrower, "Землерой", soldier, new Color(0.7f, 0.5f, 0.3f),
             120f, 9f, 4f, 1.1f, 0.7f, 3.2f, 7f, 4, 3);
 
+    // Shield ant (A09_Shield): a soldier with a 3.5 m flat disc for a head. Sizes from shield_manifest.json
+    // (Idle bbox 3.44 x 3.83 x 4.61 m, hold 1.6 m disc centre); balance values only on creation.
+    static AntRole BuildShieldRole()
+    {
+        string path = $"{Folder}/Role_{ShieldName}.asset";
+        var role = AssetDatabase.LoadAssetAtPath<AntRole>(path);
+        if (role == null)
+        {
+            role = ScriptableObject.CreateInstance<AntRole>();
+            role.scale = 1f;
+            role.health = 140f;
+            role.damageToUnits = 4f;
+            role.damageToStructures = 3f;
+            role.biteInterval = 1.5f;
+            role.attackReach = 0.5f;
+            role.walkSpeed = 1.5f;
+            role.runSpeed = 3.4f;
+            role.xp = 5;
+            role.biomass = 4;
+            role.cubeColor = new Color(0.6f, 0.55f, 0.45f);
+            AssetDatabase.CreateAsset(role, path);
+        }
+        role.type = AntRoleType.Shield;
+        role.displayName = "Щитоносец";
+        role.modelV2 = true;
+        role.prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{Folder}/Ant_{ShieldName}.prefab");
+        role.limbsPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{ModelFolder}{ShieldModel}_Limbs.fbx");
+        role.rigPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{Folder}/Ant_{ShieldName}_Rig.prefab");
+        role.modelSize = new Vector3(3.5f, 3.83f, 4.6f);
+        role.bodyCenterHeight = 1.4f;
+        role.hitRadius = 1f;
+        role.hitHalfLength = 1.7f;
+        role.collisionRadius = 1.5f;
+        role.nativeWalkSpeed = 1.14f;
+        role.nativeRunSpeed = 2.33f;
+        role.nativeSprintSpeed = 8f;
+        role.nativeCrippleSpeed = 0.68f;
+        role.nativeTurnSpeed = 45f;
+        role.deathRestHeight = 0.05f;
+        var alert = Clip(ShieldModel, "Alert", false);
+        role.alertLength = alert != null ? alert.length : 0f;
+        EditorUtility.SetDirty(role);
+        return role;
+    }
+
     static GameObject LimbsModel(int role) => AssetDatabase.LoadAssetAtPath<GameObject>($"{ModelFolder}{RoleModels[role]}_Limbs.fbx");
 
     // The 18 loot models L01..L18 (the last three are the fun items), in name order.
@@ -332,7 +391,8 @@ public static class AntAssetBuilder
 
     // Every default clip comes from the worker, the hopper leaps from the hopper; the other
     // roles override what their own model has (the soldier never carries, the worker never leaps).
-    static AnimationClip DefaultClip(string name) => Clip(name.StartsWith("Jump_") || name == "Leap_Attack" ? "A05_Hopper" : "A01_Worker", name);
+    static AnimationClip DefaultClip(string name) => Clip(name.StartsWith("Jump_") || name == "Leap_Attack" ? "A05_Hopper"
+        : name.StartsWith("Shield_") || name.StartsWith("Climb_") ? ShieldModel : "A01_Worker", name);
 
     static AnimatorController BuildController()
     {
@@ -406,6 +466,14 @@ public static class AntAssetBuilder
         Single("Jump_Air", null);
         Single("Jump_Land", loco);
         Single("Leap_Attack", loco);
+        // Shield ant: raise the disc into the wall (Hold_Low / Hold_High loop until code lowers it again).
+        var holdLow = Single("Shield_Hold_Low", null);
+        var holdHigh = Single("Shield_Hold_High", null);
+        Single("Shield_Raise", holdLow);
+        Single("Shield_Lower", loco);
+        Single("Climb_Up", holdHigh);
+        Single("Climb_Down", loco);
+        Single("Shield_Break", loco);
         EditorUtility.SetDirty(ctrl);
         return ctrl;
     }

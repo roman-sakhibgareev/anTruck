@@ -18,7 +18,7 @@ using UnityEngine;
 // from this manager's seeded System.Random. Where ants come from: AnthillSystem simulates
 // anthills and their groups as numbers and asks this manager to materialize some of their
 // ants near the players' trucks (Ant.group points at the owner).
-public class AntManager : MonoBehaviour
+public partial class AntManager : MonoBehaviour
 {
     public class Ant : IDamageable
     {
@@ -100,6 +100,12 @@ public class AntManager : MonoBehaviour
         public int stolen;                       // Thief: biomass taken from a truck, being carried off
         public GameObject thiefLoot;             // …shown in the jaws
         public bool suicide;                     // burst on a truck: no kill credit, no reward
+        // Shield ant (AntManager.Shield / AnthillSystem.Shield): its place in the wall and what it is doing there
+        public ShieldSlot shieldSlot;
+        public int shieldPhase;                  // ShieldPhase: 0 free
+        public float shieldTimer, shieldDuration;
+        public Vector3 shieldFrom, shieldTo;     // climb path (pivot positions)
+        public bool discCracked;
 
         public int Id => id;
         // Underground: not in the grid, not a target, takes no damage.
@@ -226,12 +232,20 @@ public class AntManager : MonoBehaviour
     static readonly int JumpWindupHash = Animator.StringToHash("Jump_Windup");
     static readonly int JumpAirHash = Animator.StringToHash("Jump_Air");
     static readonly int JumpLandHash = Animator.StringToHash("Jump_Land");
+    static readonly int ShieldRaiseHash = Animator.StringToHash("Shield_Raise");
+    static readonly int HoldLowHash = Animator.StringToHash("Shield_Hold_Low");
+    static readonly int HoldHighHash = Animator.StringToHash("Shield_Hold_High");
+    static readonly int ShieldLowerHash = Animator.StringToHash("Shield_Lower");
+    static readonly int ClimbUpHash = Animator.StringToHash("Climb_Up");
+    static readonly int ClimbDownHash = Animator.StringToHash("Climb_Down");
+    static readonly int ShieldBreakHash = Animator.StringToHash("Shield_Break");
     static readonly int GaitParam = Animator.StringToHash("Gait");
     static readonly int MoveSpeedParam = Animator.StringToHash("MoveSpeed");
     static readonly int TurnSpeedParam = Animator.StringToHash("TurnSpeed");
     static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
     const int StateLoco = 0, StateTurnL = 1, StateTurnR = 2, StateAttack = 3, StateDeath = 4,
-        StateGrab = 5, StateDrop = 6, StateJumpWindup = 7, StateJumpAir = 8, StateJumpLand = 9, StateAlert = 10;
+        StateGrab = 5, StateDrop = 6, StateJumpWindup = 7, StateJumpAir = 8, StateJumpLand = 9, StateAlert = 10,
+        StateShieldRaise = 11, StateHoldLow = 12, StateHoldHigh = 13, StateShieldLower = 14, StateClimbUp = 15, StateClimbDown = 16, StateShieldBreak = 17;
     const float AttackClipLength = 1f;
     const float HurtAttackClipLength = 1.67f;
     const float GrabLength = 1.2f, GrabAttachAt = 0.6f, DropLength = 1f, DropReleaseAt = 0.27f;
@@ -458,6 +472,7 @@ public class AntManager : MonoBehaviour
             UpdateJump(a, dt);
             return;
         }
+        if (a.shieldPhase != 0 && UpdateShieldPose(a, dt)) return;
         // The anthill queen reached her hill: inside again (health is kept in the group).
         if (a.Role == AntRoleType.Queen && a.group is Anthill home && home.queenReturning
             && FlatDistanceSq(a.position, home.position) < Sq(home.radius + a.Radius * 1.5f + 2.5f))
@@ -701,6 +716,7 @@ public class AntManager : MonoBehaviour
         if (!g.aggro) g.aggroSince = -1f;
         else if (g.aggroSince < 0f) g.aggroSince = Time.time;
         if (a.Role == AntRoleType.Queen && g is Anthill hill) return QueenIntent(a, hill, dt, nearest);
+        if (a.role.type == AntRoleType.Shield && g is Anthill shieldHill && ShieldIntent(a, shieldHill, dt, nearest, out Intent shield)) return shield;
         // Storming: the assault comes first. Workers keep gnawing walls / the HQ; a soldier only
         // turns on a truck that comes close to it (then back to towers / HQ).
         if (g is Raid raid && raid.Storming && defense != null && !defense.HeadquartersLost)
@@ -1173,6 +1189,13 @@ public class AntManager : MonoBehaviour
             case StateJumpAir: hash = JumpAirHash; break;
             case StateJumpLand: hash = JumpLandHash; break;
             case StateAlert: hash = AlertHash; break;
+            case StateShieldRaise: hash = ShieldRaiseHash; break;
+            case StateHoldLow: hash = HoldLowHash; break;
+            case StateHoldHigh: hash = HoldHighHash; break;
+            case StateShieldLower: hash = ShieldLowerHash; break;
+            case StateClimbUp: hash = ClimbUpHash; break;
+            case StateClimbDown: hash = ClimbDownHash; break;
+            case StateShieldBreak: hash = ShieldBreakHash; break;
             default: hash = kind == 0 ? LocomotionHash : kind == 1 ? HurtHash : kind == 2 ? DyingHash : kind == 3 ? CarryHash : CrippleHashes[kind - 4]; break;
         }
         a.animator.CrossFadeInFixedTime(hash, crossFade, 0);
@@ -1280,7 +1303,7 @@ public class AntManager : MonoBehaviour
     // one is not rolled again).
     void ApplyElite(Ant a, AntGroup g)
     {
-        if (settings == null || a.Role != AntRoleType.Soldier || a.role.type == AntRoleType.Exploder || a.role.type == AntRoleType.Leafcutter) return;
+        if (settings == null || a.Role != AntRoleType.Soldier || a.role.type == AntRoleType.Exploder || a.role.type == AntRoleType.Leafcutter || a.role.type == AntRoleType.Shield) return;
         int kind = g.TakeStored(out EliteData data);
         if (kind == 2) return;
         if (kind == 1)
@@ -2210,6 +2233,7 @@ public class AntManager : MonoBehaviour
         if (!a.alive) return;
         if (a.burrow >= 1 && a.burrow <= 3) return;
         if (a.role.type == AntRoleType.Leafcutter) amount *= settings.leafcutterArmor;
+        if (a.role.type == AntRoleType.Shield) amount *= settings.shieldDamageTaken;
         if (a.affixes != EliteAffix.None) amount = EliteDamageTaken(a, amount);
         a.lastDamaged = Time.time;
         if (a.shellHp > 0f && amount > 0f)
@@ -2339,6 +2363,7 @@ public class AntManager : MonoBehaviour
             a.thiefLoot.transform.localPosition = Vector3.zero;
             a.thiefLoot.transform.localRotation = Quaternion.identity;
         }
+        if (a.role.type == AntRoleType.Shield) SetDisc(a, a.discCracked);
         ApplyTint(a);
     }
 
@@ -2390,7 +2415,7 @@ public class AntManager : MonoBehaviour
         {
             var special = variant == AntVariant.Hopper ? AntRoleType.Hopper : variant == AntVariant.Exploder ? AntRoleType.Exploder
                 : variant == AntVariant.Leafcutter ? AntRoleType.Leafcutter : variant == AntVariant.Burrower ? AntRoleType.Burrower
-                : AntRoleType.Spitter;
+                : variant == AntVariant.Shield ? AntRoleType.Shield : AntRoleType.Spitter;
             if ((int)special < roles.Length && roles[(int)special] != null) role = special;
         }
         Ant a = Spawn(pos, roles[(int)role]);
@@ -2430,6 +2455,7 @@ public class AntManager : MonoBehaviour
     public void MakeFeral(Ant a)
     {
         if (!a.alive || a.feral) return;
+        ShieldRelease(a);
         if (a.group != null) a.group.ants.Remove(a);
         a.group = null;
         a.feral = true;
@@ -2445,6 +2471,9 @@ public class AntManager : MonoBehaviour
     {
         Ant a = pool.Count > 0 ? pool.Pop() : new Ant { owner = this };
         a.role = role;
+        a.discCracked = false;
+        a.shieldSlot = null;
+        a.shieldPhase = 0;
         AttachVisual(a);
         pos.y = GroundHeight(pos);
         a.id = EntityIds.Next();
@@ -2533,6 +2562,8 @@ public class AntManager : MonoBehaviour
     {
         if (!a.alive) return;
         a.alive = false;
+        a.shieldPhase = 0;
+        a.shieldSlot = null;
         WorldActions.Unregister(a.id);
 
         int last = alive.Count - 1;
@@ -2555,6 +2586,8 @@ public class AntManager : MonoBehaviour
             else if (killed)
             {
                 g.OnKilled(a.Role);
+                if (a.role.type == AntRoleType.Shield && g is Anthill shieldHome) shieldHome.shieldLost++;
+                else if (a.role.type == AntRoleType.Shield && g is Raid shieldRaid && shieldRaid.shields > 0) shieldRaid.shields--;
             }
             else
             {
@@ -2605,6 +2638,7 @@ public class AntManager : MonoBehaviour
         a.animPending = 0f;
         a.renderers = cube ? new[] { go.GetComponentInChildren<Renderer>() } : go.GetComponentsInChildren<Renderer>(true);
         if (cube) a.renderers[0].sharedMaterial = cubeMaterials[(int)a.Role];
+        else if (a.role.type == AntRoleType.Shield) SetDisc(a, a.discCracked);
     }
 
     void ReleaseVisual(Ant a)

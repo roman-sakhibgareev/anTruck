@@ -508,6 +508,27 @@ MonoBehaviour:
     raidSoldiers: 3
     raidWorkers: 0
     color: {r: 0.25, g: 0.9, b: 0.35, a: 1}
+  shieldQuota: 00000000060000000f0000001c000000i
+  shieldFrontMult: 1.5
+  shieldReplaceSeconds: 75
+  senseTime: {x: 1, y: 2}
+  senseError: 8
+  reformAngle: 25
+  reformHysteresis: 4
+  wallStandoff: 2.5
+  wallLinger: 12
+  discRadius: 1.75
+  discHp: 160
+  poolSynergy: 0.1
+  wallRegen: 0.05
+  flankAngle: 70
+  shieldDamageTaken: 0.005
+  wallMoveSpeed: 1.3
+  shieldV2Migrated: 1
+  stunTime: 2.5
+  wallPitch: 3
+  rowRise: 2.4
+  climbTime: 1.2
   villageStartTowns: 5
   villageSettleChance: 0.6
   villageReach: 0.9

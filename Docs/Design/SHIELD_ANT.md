@@ -1,6 +1,8 @@
 # Shield ant ("Щитоносец") and the sniper response
 
-**Status (2026-10-09):** DESIGN only for the shield ant (nothing coded, Blender brief written: `Docs/Blender/SHIELD_ANT_BRIEF.md`). The "hill hunts a distant shooter" fix (section 1) IS coded but not play-tested.
+**Status (2026-10-09, later):** BUILT with the Blender model `A09_Shield`: role, wall (form / hold / follow the shooter / lower / break), cover and pool in `ProjectileSystem`, hill quotas, raid shield ants. Checked in Play Mode with debug spawns (pyramids of 6 and 15, the wall following a truck round the hill, cover and damage numbers by script). NOT checked with real shooting, over a full session, or with the hill's own fights. The "hill hunts a distant shooter" fix (section 1) is coded but still not play-tested.
+
+**Overruled by the build (read this first):** one pyramid of any size instead of several of 6; the wall walks round the hill with the shooter instead of coming down to re-form; shield ants and the pool take 0.5% damage (user request); quota 0/6/15/28 instead of 0/3/6/10; disc 3.5 m. See "Build log" at the bottom.
 Builds on: `AnthillSystem.Tactics.cs`, `AntManager` (damage, variants), `ProjectileSystem`, `Docs/Design/ENEMIES_ELITES_AND_NEW_TYPES.md` (variant roll, conflicts), `Docs/Design/MANUAL_FIRE.md`.
 
 ## 1. Why the ants were passive against manual fire
@@ -122,6 +124,40 @@ Ants have no physics colliders, so cover is geometric in `ProjectileSystem` (and
 - Adding the role later needs `AntRole.Count` bumped, a `Build*Role` call in `AntAssetBuilder` and a scene rebuild (Tools > Truck Prototype > Build Scene), see the Elites doc section 7.3.
 - Hand the Blender brief (`Docs/Blender/SHIELD_ANT_BRIEF.md`) to the Blender agent; the wall dimensions in it are the contract with the slot math here.
 
+## Build log (2026-10-09, after the Blender delivery)
+
+**Where the code is:** `AntRole.cs` (`AntRoleType.Shield` = 11, `AntVariant.Shield`, `AntRole.Count` 12), `AntAssetBuilder.cs` (`BuildShieldRole`, controller states `Shield_Raise/Hold_Low/Hold_High/Lower`, `Climb_Up/Down`, `Shield_Break`; override, prefabs and `_Rig` copy), `AntModelPostprocessor.cs` (Hold clips loop), `AntManager.Shield.cs` (pose, intent, phases, disc swap), `AnthillSystem.Shield.cs` (`ShieldWall`, `ShieldSlot`, quota, wall state machine, `SweepWalls` / `WallHit`, debug, report), `AnthillSettings` header "Shield ants", `ProjectileSystem.cs` (disc cover), `AnthillSystem.cs` (`UpdateWalls`, `RollVariant`, `SpareSoldiers`, raid shields), `DebugOverlay` / `DebugOptions` (3 F1 buttons "Щитоносцы: ...", `ShieldReport()`). Assets: `Assets/Models/Ants/A09_Shield*.fbx`, `Assets/Prototype/Ants/Role_Shield.asset`, `Ant_Shield(_Rig).prefab`.
+
+**How it ended up working**
+- Quota per hill level 0/6/15/28 (triangular numbers; x1.5 for towns covered by other towns, rounded down to a triangular number; never above half the hill's soldiers). Rolled when a soldier materializes (`RollVariant`); a killed shield ant is replaced after `shieldReplaceSeconds` (75 s). Hunters and columns never roll them; raids only by the rule below.
+- Trigger: the hill's dome or one of its ants hurt by a truck within 0.8 s. `Sense` 1-2 s with a bearing error that fades, then `Form`: one pyramid, base = smallest triangle that holds all the shield ants on the map, centre-out filling, bottom row nearest ants first. The bottom row walks to its slots and plays Raise; upper rows wait behind the wall until the ants below hold, then climb (smoothstep over `row x climbTime`, along a path that passes through the row below). After 4 s of waiting they climb from wherever they stand (the dome and the bottom row crowd the staging spot).
+- Hold: the wall **follows the shooter round the hill** at `wallMoveSpeed` (1.3 m/s): its bearing is pushed towards the last known shooter position, slots are re-placed every frame, the bottom row plays Walk, the others ride along. It comes down only after `wallLinger` (12 s) without a hit, when a member is lost or leaves the map (`Lowering`, then `Form` again), or breaks when the pool is empty (stun 2.5 s).
+- Cover: a shot crossing a disc (centre = pivot + 2.3 m forward + 1.6 m up, radius 1.75, flank limit 70 deg) is stopped and costs the pool. Splash weapons explode in front of the wall as usual (the discs do not shield the blast).
+- Damage: shield ants and their pool take `shieldDamageTaken` = **0.5%** of the damage (user request, 2026-10-09). A pyramid of 15 has a pool of 5760, about 1.15 million raw damage. Tunable; probably far too tough for the real weapons, nobody has played it.
+- Shield ants stay home: `SpareSoldiers` (what raids, column escorts and expedition escorts may take) no longer counts the quota. Without that the hill's other soldiers left in raids until only shield ants remained and the wall dissolved by its own "nobody else left" rule.
+- **Raid shield ants (user request):** a raid leaving a hill that has a quota takes 1-2 shield ants with chance `raidShieldChance` (30%); they fight as ordinary soldiers (no wall; slow: walk 1.5, run 3.4 m/s). `Raid.shields` is not saved (a loaded raid has none).
+
+**Deviations from the design above**
+| Planned | Built | Why |
+|---|---|---|
+| Disc 3.2 m | 3.5 m (Blender); cover radius 1.75 | 3.2 m leaves a 0.24 m hole between three discs; the discs overlap |
+| Several pyramids of 6 for 12+ ants | one pyramid of any height | user: stack as high as there are ants in the hill |
+| Wall comes down and re-forms (4-5 s window) when the shooter moves 25 deg | the wall walks round the hill and keeps covering | user: able to move around to protect the hill; the flank window now exists only for a truck faster than 1.3 m/s |
+| Pool 160 per disc, full damage | same pool, 0.5% of the damage | user request |
+| Quota 0/3/6/10 | 0/6/15/28 | the wall height follows the numbers |
+| Shield_Hit clip as a reaction | not used | flash only; the clip is additive-friendly and needs a second animator layer |
+| Cracked discs at half pool | built (`Shield_Disc_Cracked_*` swap) | as designed; not looked at |
+| Placeholder (soldier + cylinder) | not needed | the Blender model arrived first |
+
+**Known gaps (new)**
+- Not tested: real manual or turret fire at a wall, the Break path (empty pool), cracked discs, quota by hill level and the front-line multiplier in a real game, several hills or trucks, L2-L4 hills (only L1 with 6 and 15 debug ants), saving with a wall up (the wall is rebuilt from the next hit; `shieldLost` and raid shields are not saved).
+- Climbers pass through the ants below (no collision between posed ants); a wall of 28 is 7 rows = about 17 m tall. Nothing checks terrain slope or houses/trees on the wall's footprint.
+- Minimap / intent label "СТЕНА" not added.
+- Hills with a quota have fewer soldiers available for raids and escorts, so raiding and expansion from high-level hills slow down; not measured.
+- Debug traps: `ShieldWallNearest` despawns the hill's ants and raises its soldier count; test with `invulnerable` on, not "ants ignore player" (the wall then never triggers: `IgnoredByAnts`).
+- `Docs/Blender/REQUESTS.md` #4: delivered and integrated (real sizes in `shield_manifest.json`).
+
 ## Implementation log
+- 2026-10-09 (later): shield ant built and tested as above; quota raised, one big moving pyramid, 0.5% damage, raid shield ants, `SpareSoldiers`.
 
 - 2026-10-09: design written; hunt-leash fix coded (`AnthillSystem.Tactics.cs` `InLeash`, `AnthillSettings.huntLeash/huntMemory`); Blender brief and request #4 added.

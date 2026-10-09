@@ -192,6 +192,12 @@ public class Anthill : AntGroup, IDamageable
     // Dirt heaps around the hill (AnthillSystem.Mounds): bit i = slot i is built.
     public int moundMask;
     public float moundProgress;        // 0..1 towards the next heap
+    // Shield ants (AnthillSystem.Shield): the wall (made when it is needed), shield ants lost and not yet replaced.
+    public ShieldWall wall;
+    public int shieldLost;
+    public float shieldReplace;
+    public int shieldDebug;            // debug: this many shield ants whatever the level…
+    public float shieldDebugUntil;     // …and the hill counts as shot at until this Time.time
     public readonly List<AntMound> mounds = new List<AntMound>();   // the real heaps (a truck is near)
     public int moundShownLevel;
 
@@ -259,6 +265,7 @@ public class Raid : AntGroup
     public int sourceId;               // anthill it came from (0 = none)
     public AntGroup destination;       // reinforcement: walks to this group and joins it
     public bool enraged;               // leftovers of a destroyed anthill: attack everything
+    public int shields;                // of its soldiers this many are shield ants (1-2, rolled at the launch; they fight as soldiers)
     public bool insideBase;            // storming: got through the walls
     public int siegeTarget = -1;       // abstract storming: structure being attacked (-1 = none)
     public float siegeDamage;          // abstract storming: tower damage not yet turned into dead ants

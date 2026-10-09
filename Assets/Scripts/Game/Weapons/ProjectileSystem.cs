@@ -123,8 +123,24 @@ public class ProjectileSystem : MonoBehaviour
                 if (antDistance <= hillT * stepLength) hitHill = null;
                 else hitAnt = null;
             }
+            // A shield ant wall in front of the hill covers what is behind its discs.
+            Anthill hitWall = null;
+            AntManager.Ant hitDisc = null;
+            float wallT = 1f;
+            if (anthills != null)
+            {
+                hitWall = anthills.SweepWalls(from, to, out wallT, out hitDisc);
+                if (hitWall != null)
+                {
+                    float wallDist = wallT * stepLength;
+                    float antDist = hitAnt != null ? Vector3.Distance(from, ClosestOnSegment(from, to, hitAnt.AimPoint)) : float.MaxValue;
+                    float hillDist = hitHill != null ? hillT * stepLength : float.MaxValue;
+                    if (wallDist <= antDist && wallDist <= hillDist) { hitAnt = null; hitHill = null; }
+                    else hitWall = null;
+                }
+            }
             float ground = ants.GroundHeight(to);
-            bool hitGround = hitAnt == null && hitHill == null && to.y < ground;
+            bool hitGround = hitAnt == null && hitHill == null && hitWall == null && to.y < ground;
 
             // Solid scenery (houses, trunks) stops a shot that reaches it before anything else.
             RaycastHit sceneryHit = default;
@@ -149,16 +165,17 @@ public class ProjectileSystem : MonoBehaviour
             {
                 float sceneryDist = sceneryHit.distance;
                 float otherDist = hitAnt != null ? Vector3.Distance(from, ClosestOnSegment(from, to, hitAnt.AimPoint))
-                    : hitHill != null ? hillT * stepLength : hitGround ? stepLength : float.MaxValue;
+                    : hitHill != null ? hillT * stepLength : hitWall != null ? wallT * stepLength : hitGround ? stepLength : float.MaxValue;
                 hitScenery = sceneryDist < otherDist;
-                if (hitScenery) { hitAnt = null; hitHill = null; hitGround = false; }
+                if (hitScenery) { hitAnt = null; hitHill = null; hitWall = null; hitGround = false; }
             }
 
-            if (hitAnt != null || hitHill != null || hitGround || hitScenery || expired)
+            if (hitAnt != null || hitHill != null || hitWall != null || hitGround || hitScenery || expired)
             {
                 Vector3 impact = hitScenery ? sceneryHit.point
                     : hitAnt != null ? ClosestOnSegment(from, to, hitAnt.AimPoint)
                     : hitHill != null ? Vector3.Lerp(from, to, hillT)
+                    : hitWall != null ? Vector3.Lerp(from, to, wallT)
                     : hitGround ? new Vector3(to.x, ground, to.z) : to;
                 float distance = p.traveled + Vector3.Distance(from, impact);
                 float damage = p.damage * p.weapon.Falloff(distance);
@@ -172,6 +189,13 @@ public class ProjectileSystem : MonoBehaviour
                     // (the blast itself already reached the heaps: SplashHills)
                     else if (hitGround || hitHill != null)
                         ImpactFx.Hit(impact, Vector3.up, p.velocity.normalized, hitHill != null ? ImpactFx.Surface.Hill : ImpactFx.Surface.Ground, 1f);
+                }
+                else if (hitWall != null)
+                {
+                    anthills.WallHit(hitWall, hitDisc, damage, p.ownerId);
+                    Sfx.Play(Sfx.Id.Hit, impact, 0.8f, 0.55f);
+                    Vector3 dir = p.velocity.normalized;
+                    ImpactFx.Hit(impact, -dir, dir, ImpactFx.Surface.Hill, Mathf.Clamp01(damage / 40f));
                 }
                 else if (hitAnt != null)
                 {

@@ -374,6 +374,44 @@ public class AnthillSettings : ScriptableObject
         queenSupplies = 0f, color = new Color(0.25f, 0.9f, 0.35f),
     };
 
+    [Header("Shield ants (door-head wall, Docs/Design/SHIELD_ANT.md)")]
+    [Tooltip("Shield ants an anthill of level 1..4 keeps (rounded down to a pyramid size 1, 3, 6, 10, 15, 21, 28...). They all stack into ONE pyramid, as high as they are many.")]
+    public int[] shieldQuota = { 0, 6, 15, 28 };
+    [Tooltip("Hills of a town shielded by other towns keep this many times more (rounded down to a pyramid size).")]
+    public float shieldFrontMult = 1.5f;
+    [Tooltip("Chance that a raid takes shield ants along (1 to raidShieldMax of its soldiers; they fight like soldiers, no wall).")]
+    [Range(0f, 1f)] public float raidShieldChance = 0.3f;
+    public int raidShieldMax = 2;
+    [Tooltip("A killed shield ant is replaced by the hill after this many seconds.")]
+    public float shieldReplaceSeconds = 75f;
+    [Tooltip("They size up the shooter this long (random between) before the wall forms, with up to senseError degrees of error that fades away.")]
+    public Vector2 senseTime = new Vector2(1f, 2f);
+    public float senseError = 8f;
+    [Tooltip("The shooter moves this many degrees round the hill for this long: the wall comes down and re-forms.")]
+    public float reformAngle = 25f;
+    public float reformHysteresis = 4f;
+    [Tooltip("The wall stands this far from the dome's foot; no hit for wallLinger s and it comes down.")]
+    public float wallStandoff = 2.5f;
+    public float wallLinger = 12f;
+    [Tooltip("Disc radius (cover), hit points of one disc, extra pool per further member, share of the pool that regenerates per second at rest.")]
+    public float discRadius = 1.75f;
+    public float discHp = 160f;
+    [Range(0f, 1f)] public float poolSynergy = 0.1f;
+    public float wallRegen = 0.05f;
+    [Tooltip("Shots from further off the wall's facing than this (degrees) get round the disc.")]
+    public float flankAngle = 70f;
+    [Tooltip("Share of the damage that shield ants (and their wall's pool) actually take.")]
+    [Range(0f, 1f)] public float shieldDamageTaken = 0.005f;
+    [Tooltip("The wall follows the shooter round the hill: its speed, m/s (the bottom row walks, the rest ride on it).")]
+    public float wallMoveSpeed = 1.3f;
+    [HideInInspector] public bool shieldV2Migrated;
+    [Tooltip("A broken wall's ants are stunned this long.")]
+    public float stunTime = 2.5f;
+    [Tooltip("Spacing of the bottom row, rise per row (a Climb clip's rise) and time of one climb, s.")]
+    public float wallPitch = 3f;
+    public float rowRise = 2.4f;
+    public float climbTime = 1.2f;
+
     [Header("Ruined towns (the map's abandoned villages)")]
     [Tooltip("Of the far starting towns this many are founded in a village.")]
     public int villageStartTowns = 5;
@@ -436,6 +474,16 @@ public class AnthillSettings : ScriptableObject
     public float ExploderShare(int tier) => exploderShare == null || exploderShare.Length == 0 ? 0f : exploderShare[Mathf.Clamp(tier, 0, exploderShare.Length - 1)];
 
     public int MoundSlots(int level) => moundSlots == null || moundSlots.Length == 0 ? 0 : Mathf.Clamp(moundSlots[Mathf.Clamp(level, 1, moundSlots.Length) - 1], 0, 16);
+    // Shield ants of a hill of this level (a front-line town keeps more); triangular numbers 0, 1, 3, 6, 10, 15 only.
+    public int ShieldQuotaFor(int level, bool front)
+    {
+        if (shieldQuota == null || shieldQuota.Length == 0) return 0;
+        float q = shieldQuota[Mathf.Clamp(level, 1, shieldQuota.Length) - 1] * (front ? shieldFrontMult : 1f);
+        int best = 0;
+        for (int b = 1; b * (b + 1) / 2 <= q; b++) best = b * (b + 1) / 2;
+        return best;
+    }
+
     public AnthillLevel GetLevel(int level) => levels[Mathf.Clamp(level, 1, levels.Length) - 1];
     public int HiveVariants => hiveModels != null && hiveModels.Length > 0 ? hiveModels.Length : 1;
 

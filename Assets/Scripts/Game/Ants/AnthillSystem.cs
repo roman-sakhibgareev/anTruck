@@ -116,6 +116,7 @@ public partial class AnthillSystem : MonoBehaviour
         if (dt <= 0f) return;
 
         UpdateTactics(dt);
+        UpdateWalls(dt);
         MoveGroups(dt);
 
         simTimer += dt;
@@ -190,6 +191,7 @@ public partial class AnthillSystem : MonoBehaviour
             UpdateQueen(h, t);
             Produce(h, t);
             UpdateMounds(h, t);
+            UpdateShieldReplace(h, t);
             if (!TryExpedition(h, t))
             {
                 TryLaunchRaid(h);
@@ -215,7 +217,7 @@ public partial class AnthillSystem : MonoBehaviour
         }
         h.expeditionTimer -= t;
         if (h.expeditionTimer > 0f) return false;
-        if (h.Soldiers - h.guardSoldiers < settings.escortSoldiers || h.Workers < settings.escortWorkers) return false;
+        if (SpareSoldiers(h) < settings.escortSoldiers || h.Workers < settings.escortWorkers) return false;
         if (!PlanExpedition(h, out Vector3 spot, out int colonyId, out bool hive))
         {
             h.expeditionTimer = settings.expeditionRetry;
@@ -433,7 +435,7 @@ public partial class AnthillSystem : MonoBehaviour
         if (h.forageTimer > 0f || h.queenReady) return;
         float split = Mathf.Max(1f, ForageSplit);
         int workers = Mathf.Min(h.Workers, Mathf.Max(2, Mathf.RoundToInt(settings.squadWorkers / split)));
-        int spare = h.Soldiers - h.guardSoldiers;
+        int spare = SpareSoldiers(h);
         if (workers < Mathf.Max(2, Mathf.RoundToInt(settings.squadMinWorkers / split)) || spare < 1) return;
         int escorts = Mathf.Min(spare, Mathf.Max(1, Mathf.CeilToInt(workers / (float)Mathf.Max(1, settings.workersPerEscort))));
         h.forageTimer = settings.forageRest / split;
@@ -625,11 +627,14 @@ public partial class AnthillSystem : MonoBehaviour
     void TryLaunchRaid(Anthill h)
     {
         var level = LevelOf(h);
-        if (h.Soldiers - h.guardSoldiers < level.raidSoldiers || h.Workers < level.raidWorkers) return;
+        if (SpareSoldiers(h) < level.raidSoldiers || h.Workers < level.raidWorkers) return;
         var r = CreateRaid(h.position + RandomOffset(h.radius + 10f), level.raidSoldiers, level.raidWorkers, h.id);
         h.counts[(int)AntRoleType.Soldier] -= level.raidSoldiers;
         h.counts[(int)AntRoleType.Worker] -= level.raidWorkers;
         MoveExcess(h, r);
+        // Now and then one or two of the hill's shield ants march with the raid.
+        if (ShieldQuota(h) > 0 && Range(0f, 1f) < settings.raidShieldChance)
+            r.shields = Mathf.Min(level.raidSoldiers, rng.Next(1, Mathf.Max(1, settings.raidShieldMax) + 1));
         RaidsLaunched++;
     }
 
@@ -912,6 +917,7 @@ public partial class AnthillSystem : MonoBehaviour
             from.counts[r] = 0;
         }
         into.enraged |= from.enraged;
+        into.shields += from.shields;
         for (int i = from.ants.Count - 1; i >= 0; i--) ants.AssignGroup(from.ants[i], into, RandomOffset(settings.formationRadius));
         RemoveGroup(from);
     }
@@ -1575,6 +1581,13 @@ public partial class AnthillSystem : MonoBehaviour
     AntVariant RollVariant(AntGroup g, AntRoleType role)
     {
         if (role != AntRoleType.Soldier || g.giants) return AntVariant.None;
+        // A hill keeps its quota of shield ants (only hills, never raids / columns / hunters).
+        if (g is Anthill home && !home.abomination)
+        {
+            int quota = ShieldQuota(home);
+            if (quota > 0 && MaterializedShields(home) < quota) return AntVariant.Shield;
+        }
+        if (g is Raid shielded && shielded.shields > 0 && MaterializedShields(shielded) < shielded.shields) return AntVariant.Shield;
         float r = Range(0f, 1f);
         float acc = HopperShare(g.tier);
         if (r < acc) return AntVariant.Hopper;

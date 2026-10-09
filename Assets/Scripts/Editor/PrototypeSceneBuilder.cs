@@ -118,6 +118,13 @@ public static class PrototypeSceneBuilder
             anthillSettings.moundWornModel = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/Models/Props/Mounds/W01_Mound_Worn.fbx");
             EditorUtility.SetDirty(anthillSettings);
         }
+        if (!anthillSettings.shieldV2Migrated)
+        {
+            // Shield ants: one big pyramid, a bigger quota per level.
+            anthillSettings.shieldV2Migrated = true;
+            anthillSettings.shieldQuota = new[] { 0, 6, 15, 28 };
+            EditorUtility.SetDirty(anthillSettings);
+        }
         var truckDefinition = LoadOrCreate<TruckDefinition>("TruckDefinition");
         var economy = LoadOrCreate<EconomySettings>("EconomySettings");
         var spacerCatalog = BuildSpacerCatalog();
