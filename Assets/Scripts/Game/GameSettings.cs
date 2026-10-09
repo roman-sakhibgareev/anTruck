@@ -40,6 +40,19 @@ public static class GameSettings
         set { PlayerPrefs.SetFloat("audio.volume", Mathf.Clamp01(value)); PlayerPrefs.Save(); }
     }
 
+    // Camera distance the player last zoomed to, per camera (0 = never set, use the camera's default).
+    public static float OrbitDistance
+    {
+        get { return PlayerPrefs.GetFloat("cam.distanceOrbit", 0f); }
+        set { PlayerPrefs.SetFloat("cam.distanceOrbit", value); }
+    }
+
+    public static float ManualDistance
+    {
+        get { return PlayerPrefs.GetFloat("cam.distanceManual", 0f); }
+        set { PlayerPrefs.SetFloat("cam.distanceManual", value); }
+    }
+
     // Separate sensitivity of the manual-fire (aim) camera; multiplier, 1 = default.
     public static float MouseSensitivityManual
     {

@@ -25,6 +25,9 @@ camera crosshair (screen centre) and fire while the left mouse button is held. T
 | Vertical mouse inversion setting (`GameSettings.InvertVertical`, default ON, row in Settings) | Requested: the old direction (mouse up = look up) is the "off" state. Default flipped for everyone, including existing installs. |
 | Manual camera has its own invert (`InvertVerticalManual`, default OFF = mouse up looks up) and its own sensitivity (`MouseSensitivityManual`); the orbit ones keep their names and defaults | The orbit camera direction felt right, the aim view felt backwards with the same flag: they are different cameras. Four rows in Settings (two steppers, two toggles) and the layout was re-spaced. |
 | Camera position is clamped to terrain height + 0.6 m, in both modes (`CameraFollow.minHeightAboveGround`) | The aim view with negative pitch swung the camera under the ground. Only the position is lifted; the view direction is untouched, so the crosshair still aims where the player points. |
+| Aim camera sits closer (default 3.5 m, range 1.5–12) and zoom is remembered per camera (PlayerPrefs `cam.distanceOrbit` / `cam.distanceManual`, saved on scroll) | Orbit and aim views want very different distances; the wheel changes whichever camera is active. |
+| Scope = right mouse button toggles it while in manual mode (`CameraFollow.Scoped`): camera 5 cm behind the pivot above the cab, FOV 22° (wheel 8–40°, not remembered), mouse sensitivity scaled by FOV/base FOV | A true first-person scope needs no new weapon code: `ManualAimPoint` already uses the screen-centre ray. Leaving manual mode, opening a menu/pause/garage, or losing focus drops the scope. |
+| Orbit "follow" auto-swing is off in manual mode | It would drag the aim away from where the player points. |
 | Key T | Free; F/E/R/M/Space/WASD are taken. |
 
 ## Known gaps
@@ -32,12 +35,14 @@ camera crosshair (screen centre) and fire while the left mouse button is held. T
 - Aiming at the sky just follows the ray (barrel clamps to max elevation).
 - Several mounts all aim at the same point (parallax between mounts is not compensated).
 - Camera change in manual mode untested: pivot height / pitch floor / the swing when toggling are guesses.
+- Scope has no overlay (plain crosshair); the cab/weapon may clip into the view at 5 cm from the pivot; untested.
 - No gamepad support; no rebind UI.
 
 ## Process notes
 - No scene rebuild needed (code and runtime-built HUD only).
 
 ## Implementation log
+- 2026-10-09: aim camera zoom closer + remembered zoom per camera, scope on RMB.
 - 2026-10-09: separate manual camera invert + sensitivity, camera kept above terrain.
 - 2026-10-09: manual-mode camera + vertical invert option (Settings).
 - 2026-10-09: added manual-fire toggle (T), crosshair HUD, doc.

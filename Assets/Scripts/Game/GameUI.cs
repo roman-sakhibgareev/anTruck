@@ -109,7 +109,7 @@ public class GameUI : MonoBehaviour
 
         bool manualAim = TruckWeapons.ManualAim;
         crosshair.enabled = manualAim;
-        aimModeText.text = manualAim ? "<color=#ffd060><b>РУЧНОЙ ОГОНЬ</b></color>  ЛКМ — стрелять,  T — автоприцел" : "";
+        aimModeText.text = manualAim ? "<color=#ffd060><b>РУЧНОЙ ОГОНЬ</b></color>  ЛКМ — стрелять,  ПКМ — прицел,  T — автоприцел" : "";
 
         gauges.Update(Truck.Car);
         UpdateBase(defense);

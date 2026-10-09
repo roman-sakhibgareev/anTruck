@@ -4,7 +4,7 @@ using UnityEngine.InputSystem;
 public class CameraFollow : MonoBehaviour
 {
     public Transform target;
-    public float distance = 8f;
+    public float distance = 8f;     // orbit camera (the last zoom is remembered)
     public float positionSmoothTime = 0.15f;
     public float lookSmoothSpeed = 8f;
 
@@ -13,6 +13,12 @@ public class CameraFollow : MonoBehaviour
     public float minPitch = 5f;
     public float maxPitch = 80f;
     [Header("Manual fire (T): over-the-shoulder view that looks along the aim")]
+    public float manualDistance = 3.5f;   // aim camera: closer to the truck (the last zoom is remembered)
+    public float manualMinDistance = 1.5f, manualMaxDistance = 12f;
+    [Header("Scope (right mouse button in manual mode)")]
+    public float scopeFov = 22f;
+    public float minScopeFov = 8f, maxScopeFov = 40f;
+    public float fovSmooth = 10f;
     public float minHeightAboveGround = 0.6f;
     public float manualMinPitch = -35f;
     public float manualPivotHeight = 2.4f;
@@ -37,6 +43,11 @@ public class CameraFollow : MonoBehaviour
     public float shakeAmplitude = 0.6f;
     public float shakeDecay = 3f;
 
+    // Scope view: first-person from above the cab, narrow field of view. Only in manual mode.
+    public static bool Scoped { get; private set; }
+
+    Camera cam;
+    float baseFov;
     float yaw;
     bool initialized;
     float idleTime;
@@ -96,10 +107,19 @@ public class CameraFollow : MonoBehaviour
         return Application.isFocused;
     }
 
+    void Awake()
+    {
+        cam = GetComponent<Camera>();
+        if (cam != null) baseFov = cam.fieldOfView;
+        if (GameSettings.OrbitDistance > 0f) distance = Mathf.Clamp(GameSettings.OrbitDistance, minDistance, maxDistance);
+        if (GameSettings.ManualDistance > 0f) manualDistance = Mathf.Clamp(GameSettings.ManualDistance, manualMinDistance, manualMaxDistance);
+    }
+
     void Update()
     {
         var mouse = Mouse.current;
         if (mouse == null) return;
+        if (!TruckWeapons.ManualAim) Scoped = false;
 
         bool control = HasMouseControl();
         Cursor.lockState = control ? CursorLockMode.Locked : CursorLockMode.None;
@@ -113,6 +133,7 @@ public class CameraFollow : MonoBehaviour
             {
                 bool aiming = TruckWeapons.ManualAim;
                 float k = degreesPerPixel * (aiming ? GameSettings.MouseSensitivityManual : GameSettings.MouseSensitivity);
+                if (Scoped && cam != null && baseFov > 0f) k *= cam.fieldOfView / baseFov;   // slower when zoomed in
                 yaw += delta.x * k;
                 float dir = (aiming ? GameSettings.InvertVerticalManual : GameSettings.InvertVertical) ? 1f : -1f;
                 pitch = pitch + dir * delta.y * k;
@@ -126,17 +147,34 @@ public class CameraFollow : MonoBehaviour
         if (control)
         {
             float scroll = mouse.scroll.ReadValue().y;
+            if (TruckWeapons.ManualAim && mouse.rightButton.wasPressedThisFrame) Scoped = !Scoped;
             if (Mathf.Abs(scroll) > 0.01f)
-                distance = Mathf.Clamp(distance - scroll * zoomPerScroll * GameSettings.ZoomSpeed, minDistance, maxDistance);
+            {
+                float step = scroll * zoomPerScroll * GameSettings.ZoomSpeed;
+                if (Scoped) scopeFov = Mathf.Clamp(scopeFov - step * 4f, minScopeFov, maxScopeFov);
+                else if (TruckWeapons.ManualAim)
+                {
+                    manualDistance = Mathf.Clamp(manualDistance - step, manualMinDistance, manualMaxDistance);
+                    GameSettings.ManualDistance = manualDistance;
+                }
+                else
+                {
+                    distance = Mathf.Clamp(distance - step, minDistance, maxDistance);
+                    GameSettings.OrbitDistance = distance;
+                }
+            }
         }
+        else Scoped = false;
 
         idleTime += Time.unscaledDeltaTime;
-        if (target != null && initialized && GameSettings.CameraFollow && idleTime >= followDelay)
+        if (target != null && initialized && GameSettings.CameraFollow && !TruckWeapons.ManualAim && idleTime >= followDelay)
             yaw = Mathf.MoveTowardsAngle(yaw, TargetHeading, followTurnSpeed * Time.deltaTime);
     }
 
     void OnDisable()
     {
+        Scoped = false;
+        PlayerPrefs.Save();
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
     }
@@ -147,6 +185,7 @@ public class CameraFollow : MonoBehaviour
 
         if (GarageOrbit)
         {
+            if (cam != null && baseFov > 0f) cam.fieldOfView = baseFov;
             Vector3 pivot = target.position + Vector3.up * 2.1f;
             garageLook = Vector3.Lerp(garageLook == Vector3.zero ? pivot : garageLook, pivot, 10f * Time.unscaledDeltaTime);
             Vector3 want = garageLook + Quaternion.Euler(garagePitch, garageYaw, 0f) * new Vector3(0f, 0f, -garageDistance);
@@ -184,7 +223,7 @@ public class CameraFollow : MonoBehaviour
         bool manual = TruckWeapons.ManualAim;
         Quaternion orbitRotation = Quaternion.Euler(pitch, yaw, 0f);
         Vector3 orbitPivot = target.position + (manual ? Vector3.up * manualPivotHeight : Vector3.zero);
-        Vector3 desiredPosition = orbitPivot + orbitRotation * new Vector3(0f, 0f, -distance);
+        Vector3 desiredPosition = orbitPivot + orbitRotation * new Vector3(0f, 0f, -(Scoped ? 0.05f : manual ? manualDistance : distance));
         smoothedPosition = Vector3.SmoothDamp(smoothedPosition, desiredPosition, ref velocity, positionSmoothTime);
         shake = Mathf.MoveTowards(shake, 0f, shakeDecay * Time.unscaledDeltaTime);
         Vector3 camPos = smoothedPosition + Random.insideUnitSphere * (shake * shake * shakeAmplitude);
@@ -192,6 +231,8 @@ public class CameraFollow : MonoBehaviour
         var antManager = AntManager.Instance;
         if (antManager != null) camPos.y = Mathf.Max(camPos.y, antManager.GroundHeight(camPos) + minHeightAboveGround);
         transform.position = camPos;
+        if (cam != null && baseFov > 0f)
+            cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, Scoped ? scopeFov : baseFov, 1f - Mathf.Exp(-fovSmooth * Time.unscaledDeltaTime));
 
         Vector3 targetLookDir = manual ? orbitRotation * Vector3.forward : (target.position + Vector3.up * 0.5f) - smoothedPosition;
         currentLookDir = Vector3.Slerp(currentLookDir.sqrMagnitude > 0.0001f ? currentLookDir : targetLookDir, targetLookDir, lookSmoothSpeed * Time.deltaTime);
