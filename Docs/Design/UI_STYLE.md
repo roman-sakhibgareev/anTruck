@@ -14,6 +14,9 @@ All in `Assets/Scripts/Game/UI/`:
 - `SovietTextures` also draws the HUD bar frame/fill, the dashboard `DialFace`, the needle hub, splat and drip sprites.
 - Used in `DriveGauges` (dials, dash plate), `GameUI.Build` (bars, timer plate, info slab, labels), `MenuUI.BuildMainMenu` (side plate, title banner, buttons, ants) and in `MenuUI.BuildPauseMenu` / `PauseButton` / `RefreshManualPanel` and `GameUI.BuildLevelUpPanel` / `ShowLevelUp`.
 
+## Help page (2026-10-10)
+All key bindings live on the pause menu's Помощь page (`MenuUI.BuildHelp`). The always-on HUD line at the bottom was removed (it wrapped at 1280 wide). Contextual hints (`hintText`, e.g. "E — открыть гараж") stay on the HUD. **Rule:** any new key binding must be added to the Help page text (also in CLAUDE.md). Esc / Назад close it via `CloseTopScreen`. Pause plate grew 730 -> 820 for the seventh button.
+
 ## Typography (2026-10-10)
 - Impact (`head: true`) for titles/numbers, **never bold**; Courier New **Bold** for body (`SovietUI.Body` / `Label(head:false)`). No `<b>` in game strings.
 - Colours only from `SovietUI`: `Cream` (text), `Ink` (on paper/dials), `Amber` (highlight), `Danger` (bad), `Good` (pale sage, replaces neon green), `Muted`. Strings use `SovietUI.Rich.Hi/Bad/Ok/Mute/Small`. Ammo-type tints and map-legend dots keep their own colours on purpose.
@@ -60,7 +63,8 @@ All in `Assets/Scripts/Game/UI/`:
 - Ant popping tested via simulated click events (splat and drips seen in screenshots), not with a real mouse; hit area is the square 40 px ant rect. No dedicated squish sound (reuses `Sfx.Id.Squash`).
 - HUD checked once in a loaded save (idle on the pad); not seen while driving, with a full cargo bar, status effects, the aim-mode line, toasts or the base-attack alert. Bars over queens/hills use the new style but were not seen in game.
 - Garage, base window, death/defeat, both maps and the compact stats panel were seen once in screenshots at 1280x720. Not exercised: garage preview/buy flow, the legend at other UI scales, the compact panel with the ammo strip showing. Small rings (queen target, construction sites) are thin on the minimap (ring stroke thickened afterwards, not re-checked).
-- Help line at the bottom is small Courier and wraps to a second line at 1280 wide; the minimap (bottom right) still looks old next to the new HUD.
+- The minimap (bottom right) still looks old next to the new HUD.
+- Help page (pause menu > Помощь) is hand-maintained text in `MenuUI.HelpDriving/HelpCombat/HelpInterface`, not generated from the input code; compiled only, layout (column fit at 1280x720 and larger UI scale) not seen in game.
 - Settings, slot screen and confirm dialog were restyled and seen in screenshots (settings, load screen); not mouse-tested, the new-game/save modes and the confirm dialog were not looked at. Settings rows are tight (62 px pitch); the two-line camera-follow label nearly touches its neighbours.
 - Garage canvases are scaled by the UI setting but their layouts were not checked at other scales; at 0.6 text is small, at 1.2 anything sized for 1080p may overflow.
 - Ant sprite is a simple 2-frame placeholder; `Docs/Blender/REQUESTS.md` row 3 asks for rendered replacements.
@@ -81,3 +85,4 @@ All in `Assets/Scripts/Game/UI/`:
 - 2026-10-10 (2): garage buttons on typed font (`SovietUI.FlatButton`); HQ bar in the HUD is hidden while the HQ is at full health (user request: player does not need it all the time). Seen in screenshots.
 - 2026-10-10 (3): text was visibly low in its plates (I had wrongly called it centred from full-size screenshots). Added `TextNudge`; checked with zoomed crops.
 - 2026-10-10 (4): gear and speed numbers moved below the needle hub (-40/-36) and shrunk (52/44) so the needle no longer covers them; unit/surface/rpm lines moved down. Seen in a zoomed screenshot at idle only, not while driving.
+- 2026-10-10 (6): Help page in the pause menu, HUD tips line removed, pause plate re-spaced. Compiled/visuals not yet checked.

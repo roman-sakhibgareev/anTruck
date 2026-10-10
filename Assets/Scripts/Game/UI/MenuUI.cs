@@ -11,7 +11,7 @@ public class MenuUI : MonoBehaviour
 {
     public GameManager game;
 
-    GameObject mainMenu, pauseMenu, settingsMenu, graphicsMenu, confirmDialog, slotMenu;
+    GameObject mainMenu, pauseMenu, settingsMenu, graphicsMenu, helpMenu, confirmDialog, slotMenu;
     Button continueButton, loadButton;
     Text continueLabel, saveNote, confirmText, confirmYesLabel, slotTitle;
     Action confirmAction;
@@ -35,6 +35,7 @@ public class MenuUI : MonoBehaviour
         BuildPauseMenu(root);
         BuildSettings(root);
         BuildGraphics(root);
+        BuildHelp(root);
         BuildSlots(root);
         BuildConfirm(root);
 
@@ -42,6 +43,7 @@ public class MenuUI : MonoBehaviour
         pauseMenu.SetActive(false);
         settingsMenu.SetActive(false);
         graphicsMenu.SetActive(false);
+        helpMenu.SetActive(false);
         slotMenu.SetActive(false);
         confirmDialog.SetActive(false);
     }
@@ -248,19 +250,20 @@ public class MenuUI : MonoBehaviour
 
         // Central metal plate with the buttons; the ants live on it.
         var plate = SovietUI.Panel("Plate", dim.transform);
-        UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 15f), new Vector2(610f, 730f));
+        UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 15f), new Vector2(610f, 820f));
         var banner = SovietUI.RedPlate("Banner", plate.transform);
-        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 285f), new Vector2(470f, 92f));
+        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 330f), new Vector2(470f, 92f));
         var pTitle = SovietUI.Label("Title", banner.transform, 58, TextAnchor.MiddleCenter);
         pTitle.text = "ПАУЗА";
         UIFactory.Stretch(pTitle.rectTransform);
 
-        PauseButton(plate.transform, "Продолжить (Esc)", () => game.SetPause(PauseReason.Escape, false), 175f);
-        PauseButton(plate.transform, "Сохранить игру", () => ShowSlots(SlotMode.Save), 85f);
-        PauseButton(plate.transform, "Загрузить игру", () => ShowSlots(SlotMode.Load), -5f);
-        PauseButton(plate.transform, "Настройки", () => ShowSettings(true), -95f);
-        PauseButton(plate.transform, "Выйти в меню", () => game.QuitToMenu(), -185f);
-        PauseButton(plate.transform, "Выйти из игры", () => game.QuitGame(), -275f);
+        PauseButton(plate.transform, "Продолжить (Esc)", () => game.SetPause(PauseReason.Escape, false), 220f);
+        PauseButton(plate.transform, "Сохранить игру", () => ShowSlots(SlotMode.Save), 130f);
+        PauseButton(plate.transform, "Загрузить игру", () => ShowSlots(SlotMode.Load), 40f);
+        PauseButton(plate.transform, "Настройки", () => ShowSettings(true), -50f);
+        PauseButton(plate.transform, "Помощь", () => helpMenu.SetActive(true), -140f);
+        PauseButton(plate.transform, "Выйти в меню", () => game.QuitToMenu(), -230f);
+        PauseButton(plate.transform, "Выйти из игры", () => game.QuitGame(), -320f);
         SovietUI.Ants(plate.transform, 7);
 
         // Small panel, top right: which mounted weapons go manual when T is pressed.
@@ -370,6 +373,52 @@ public class MenuUI : MonoBehaviour
         var back = SovietUI.Button("Back", t, () => ShowSettings(false), out var bLabel, 32);
         bLabel.text = "Назад";
         UIFactory.PlaceCentered((RectTransform)back.transform, new Vector2(0.5f, 0.5f), new Vector2(230f, y - 124f), new Vector2(420f, 70f));
+        SovietUI.Ants(t, 6);
+    }
+
+    // ---------- Help page: every key binding (moved here from the old always-on HUD line) ----------
+
+    static readonly string HelpDriving =
+        SovietUI.Rich.Hi("Езда") + "\n" +
+        "WASD / стрелки — езда\nSpace — ручник\nF — поставить на колёса\nR / Enter — возрождение\n" +
+        "H — фары\nE — действие (гараж, заправка, отцепить)\nМышь — камера (Alt — курсор)\nКолесо — зум\n";
+    static readonly string HelpCombat =
+        SovietUI.Rich.Hi("Бой") + "\n" +
+        "T — ручной огонь (ЛКМ — выстрел)\nQ — тип патронов\nTab — выбор орудия\n1 / 2 / 3 — выбор карты при повышении уровня";
+    static readonly string HelpInterface =
+        SovietUI.Rich.Hi("Интерфейс") + "\n" +
+        "M — карта\nI — панель статистики\nEsc — пауза\n" +
+        SovietUI.Rich.Hi("Отладка") + "\n" +
+        "F1 — меню отладки\nF2 — скорость времени\nF3 — настройка езды";
+
+    void BuildHelp(Transform root)
+    {
+        var bg = UIFactory.Image("HelpMenu", root, SovietUI.Dim);
+        UIFactory.Stretch(bg.rectTransform);
+        helpMenu = bg.gameObject;
+        var plate = SovietUI.LargePanel("Plate", bg.transform);
+        UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1160f, 860f));
+        var banner = SovietUI.RedPlate("Banner", plate.transform);
+        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 366f), new Vector2(620f, 84f));
+        var title = SovietUI.Label("Title", banner.transform, 54, TextAnchor.MiddleCenter);
+        title.text = "ПОМОЩЬ";
+        UIFactory.Stretch(title.rectTransform);
+        var t = plate.transform;
+
+        void Column(string name, string text, float x, float y, float h)
+        {
+            var l = SovietUI.Label(name, t, 26, TextAnchor.UpperLeft, false);
+            l.text = text;
+            l.horizontalOverflow = HorizontalWrapMode.Wrap;
+            UIFactory.PlaceCentered(l.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, y), new Vector2(520f, h));
+        }
+        Column("Driving", HelpDriving, -290f, 90f, 520f);
+        Column("Combat", HelpCombat, 290f, 160f, 380f);
+        Column("Interface", HelpInterface, 290f, -150f, 280f);
+
+        var back = SovietUI.Button("Back", t, () => helpMenu.SetActive(false), out var bLabel, 32);
+        bLabel.text = "Назад";
+        UIFactory.PlaceCentered((RectTransform)back.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -360f), new Vector2(420f, 70f));
         SovietUI.Ants(t, 6);
     }
 
@@ -490,6 +539,7 @@ public class MenuUI : MonoBehaviour
     {
         if (confirmDialog.activeSelf) confirmDialog.SetActive(false);
         else if (slotMenu.activeSelf) slotMenu.SetActive(false);
+        else if (helpMenu.activeSelf) helpMenu.SetActive(false);
         else if (graphicsMenu.activeSelf) graphicsMenu.SetActive(false);
         else if (settingsMenu.activeSelf) settingsMenu.SetActive(false);
         else return false;
@@ -541,6 +591,7 @@ public class MenuUI : MonoBehaviour
         if (pauseMenu != null) pauseMenu.SetActive(visible);
         if (visible && manualPanel != null) RefreshManualPanel();
         if (!visible && settingsMenu != null) { settingsMenu.SetActive(false); graphicsMenu.SetActive(false); }
+        if (!visible && helpMenu != null) helpMenu.SetActive(false);
         if (!visible && slotMenu != null) slotMenu.SetActive(false);
         if (!visible && confirmDialog != null) confirmDialog.SetActive(false);
     }

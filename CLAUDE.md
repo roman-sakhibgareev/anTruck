@@ -20,3 +20,7 @@ Every feature, enemy, affix or system change leaves its reasoning in the repo, n
 When a requested feature needs new models/assets made in Blender (or an existing one changed), add a row to `Docs/Blender/REQUESTS.md` in the same piece of work: feature + design doc link, asset, naming/sockets/size notes, what placeholder Unity uses meanwhile, status, date. Put long briefs in `Docs/Blender/<NAME>_BRIEF.md` and link them. Build the feature with a placeholder so it isn't blocked, and mention the new request in the final summary. Update the status when the asset arrives or is integrated.
 
 The Blender agent can only see `blenderAgentDirectory/`, so every new or changed row in `REQUESTS.md` must also be mirrored in `blenderAgentDirectory/REQUESTS_FROM_UNITY.md` (summary row + link to the brief). Put the agent's copy of a long brief in `blenderAgentDirectory/<category>/BRIEF_FROM_UNITY_<NAME>.md`, self-contained (no links outside that folder), and keep both lists' statuses in step.
+
+## Keep the Help page current
+
+When adding or changing a key/mouse binding, add it to the pause menu's Help page in the same piece of work (`MenuUI.HelpDriving` / `HelpCombat` / `HelpInterface`). Do not add new always-on tip lines to the HUD.
