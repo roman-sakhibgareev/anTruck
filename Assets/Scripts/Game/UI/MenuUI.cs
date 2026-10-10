@@ -363,7 +363,7 @@ public class MenuUI : MonoBehaviour
         ToggleRow(t, "Инвертировать вертикаль (ручной огонь)", y -= pitch,
             () => GameSettings.InvertVerticalManual = !GameSettings.InvertVerticalManual, out invertManualLabel);
         ToggleRow(t, "Полный экран", y -= pitch, ScreenSetup.ToggleFullscreen, out fullscreenLabel);
-        ToggleRow(t, "Разрешение экрана", y -= pitch, ScreenSetup.NextResolution, out resolutionLabel);
+        ResolutionDropdown(t, "Разрешение экрана", y -= pitch);
 
         var hint = SovietUI.Label("Hint", t, 20, TextAnchor.MiddleCenter, false);
         hint.text = "Камера крутится движением мыши. Зажми Alt, чтобы освободить курсор.";
@@ -483,6 +483,42 @@ public class MenuUI : MonoBehaviour
         UIFactory.PlaceCentered((RectTransform)button.transform, new Vector2(0.5f, 0.5f), new Vector2(290f, y), new Vector2(260f, 54f));
     }
 
+    GameObject resolutionList;
+
+    // "Name   [current v]" row; the button opens a list of monitor resolutions above it.
+    void ResolutionDropdown(Transform parent, string name, float y)
+    {
+        var label = SovietUI.Label("Name", parent, 28, TextAnchor.MiddleLeft);
+        label.text = name;
+        UIFactory.PlaceCentered(label.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-170f, y), new Vector2(560f, 60f));
+        var button = SovietUI.Button("Resolution", parent, () => ToggleResolutionList(parent, y), out resolutionLabel, 28);
+        UIFactory.PlaceCentered((RectTransform)button.transform, new Vector2(0.5f, 0.5f), new Vector2(290f, y), new Vector2(260f, 54f));
+    }
+
+    void ToggleResolutionList(Transform parent, float rowY)
+    {
+        if (resolutionList != null) { Destroy(resolutionList); resolutionList = null; return; }
+        var list = ScreenSetup.Resolutions();
+        list.Reverse();
+        const float item = 42f;
+        var box = SovietUI.Panel("ResolutionList", parent);
+        resolutionList = box.gameObject;
+        float h = list.Count * item + 16f;
+        UIFactory.PlaceCentered(box.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(290f, rowY + 27f + h * 0.5f), new Vector2(260f, h));
+        for (int i = 0; i < list.Count; i++)
+        {
+            var r = list[i];
+            var b = SovietUI.Button("Res", box.transform, () =>
+            {
+                Screen.SetResolution(r.x, r.y, Screen.fullScreenMode);
+                Destroy(resolutionList); resolutionList = null;
+                RefreshSettings();
+            }, out var l, 26);
+            l.text = $"{r.x}x{r.y}";
+            UIFactory.PlaceCentered((RectTransform)b.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, h * 0.5f - 8f - item * (i + 0.5f)), new Vector2(240f, item - 4f));
+        }
+    }
+
     // "Name   [-] value [+]" row; returns the value label.
     Text StepperRow(Transform parent, string name, float y, Action<int> step)
     {
@@ -597,6 +633,7 @@ public class MenuUI : MonoBehaviour
 
     void ShowSettings(bool show)
     {
+        if (resolutionList != null) resolutionList.SetActive(false);
         if (show) RefreshSettings();
         settingsMenu.SetActive(show);
     }
