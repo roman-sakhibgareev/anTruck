@@ -922,6 +922,7 @@ public partial class AntManager : MonoBehaviour
             PlayAttack(a);
             WorldActions.ApplyDamage(s.id, a.role.damageToStructures * Evolution.DamageMult(a.tier) * EliteDamageMult(a), a.id);
             Sfx.Play(Sfx.Id.Bite, a.position, 0.6f);
+            BiteFx(a, s.ClosestPoint(a.position), ImpactFx.Surface.Wall);
         }
     }
 
@@ -1025,8 +1026,21 @@ public partial class AntManager : MonoBehaviour
             WorldActions.ApplyDamage(truck.Id, a.role.damageToUnits * Evolution.DamageMult(a.tier) * EliteDamageMult(a), a.id);
             if ((a.affixes & EliteAffix.Venom) != 0) truck.ApplyVenom(settings.venomDps, settings.venomSeconds);
             Sfx.Play(Sfx.Id.Bite, a.position);
+            BiteFx(a, closest, ImpactFx.Surface.Metal);
         }
         return false;
+    }
+
+    // Small impact puff where a biting ant meets a wall or the truck; skipped when far from the camera.
+    void BiteFx(Ant a, Vector3 point, ImpactFx.Surface surface)
+    {
+        var cam = Camera.main;
+        if (cam == null || (cam.transform.position - point).sqrMagnitude > 120f * 120f) return;
+        Vector3 normal = Flat(a.position - point);
+        normal = normal.sqrMagnitude > 0.0001f ? normal.normalized : Vector3.up;
+        point.y = a.position.y + 0.4f * a.role.scale;
+        float strength = Mathf.Clamp01(a.role.scale * 0.25f);
+        ImpactFx.Hit(point, normal, -normal, surface, strength);
     }
 
     // Near a circular obstacle, the part of the wanted move that points into it is turned

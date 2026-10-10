@@ -6,7 +6,8 @@ public class ImpactFx : MonoBehaviour
 {
     public static bool Enabled = true;
 
-    public enum Surface { Ground, Hill }
+    // Wall: base structures (stone dust, a few chips). Metal: truck hull (sparks, no dirt).
+    public enum Surface { Ground, Hill, Wall, Metal }
 
     static ImpactFx instance;
     ParticleSystem dust, chips, sparks;
@@ -100,14 +101,18 @@ public class ImpactFx : MonoBehaviour
     void Emit(Vector3 point, Vector3 normal, Vector3 dir, Surface surface, float strength)
     {
         strength = Mathf.Clamp01(strength);
-        Color earth = surface == Surface.Hill ? new Color(0.36f, 0.24f, 0.14f) : new Color(0.62f, 0.52f, 0.36f);
+        Color earth = surface == Surface.Hill ? new Color(0.36f, 0.24f, 0.14f)
+            : surface == Surface.Wall ? new Color(0.58f, 0.56f, 0.52f)
+            : surface == Surface.Metal ? new Color(0.45f, 0.45f, 0.47f)
+            : new Color(0.62f, 0.52f, 0.36f);
+        bool metal = surface == Surface.Metal;
         Vector3 lift = point + normal * 0.05f;
         // Grow with camera distance so far impacts still read on screen.
         var cam = Camera.main;
         float far = cam != null ? Mathf.Clamp(Vector3.Distance(cam.transform.position, point) / 20f, 1f, 30f) : 1f;
 
         // Dust puff: slow soft billboards drifting up.
-        int dustCount = 3 + Mathf.RoundToInt(strength * 5f);
+        int dustCount = (metal ? 1 : 3) + Mathf.RoundToInt(strength * (metal ? 2f : 5f));
         for (int i = 0; i < dustCount; i++)
         {
             var p = new ParticleSystem.EmitParams();
@@ -121,7 +126,7 @@ public class ImpactFx : MonoBehaviour
         }
 
         // Dirt chips thrown back along the surface normal, biased against the bullet.
-        int chipCount = 4 + Mathf.RoundToInt(strength * 8f);
+        int chipCount = metal ? 0 : 4 + Mathf.RoundToInt(strength * 8f);
         Vector3 back = Vector3.Reflect(dir, normal);
         for (int i = 0; i < chipCount; i++)
         {
@@ -145,7 +150,7 @@ public class ImpactFx : MonoBehaviour
         }
 
         // A few bright sparks.
-        int sparkCount = 2 + Mathf.RoundToInt(strength * 4f);
+        int sparkCount = (metal ? 4 : 2) + Mathf.RoundToInt(strength * (metal ? 6f : 4f));
         for (int i = 0; i < sparkCount; i++)
         {
             var p = new ParticleSystem.EmitParams();

@@ -1,6 +1,6 @@
 # Bullet impacts
 
-**Status:** Implemented. Compiles; now also emits Blender mesh debris (stone/dirt); seen emitting (particle counts) in Play Mode, not eyeballed visually.
+**Status:** Implemented; ant bites on base walls and the truck now also emit impacts (2026-10-10, uncompiled/unseen). Compiles; now also emits Blender mesh debris (stone/dirt); seen emitting (particle counts) in Play Mode, not eyeballed visually.
 
 ## Where the code is
 - `Assets/Scripts/Game/Weapons/ImpactFx.cs` — self-installing (like `Blood`) shared particle systems: dust puff, dirt chips, sparks. API: `ImpactFx.Hit(point, normal, dir, Surface, strength)`; `ImpactFx.Enabled` toggle.
@@ -24,7 +24,11 @@
 | Hangar hit via `Physics.RaycastNonAlloc` on all layers, keeping hits whose collider has a `Hangar` parent | Its colliders are default-layer; trucks share that layer so a plain linecast would hit trucks. Hangar has no health: effect only. |
 | Friendly fire: bullets damage base walls/gate/towers/HQ (`ProjectileSystem.FriendlyFire`, default on, saved in PlayerPrefs `weapons.friendlyFire`; button in the pause menu under the manual-weapons panel, `MenuUI.cs`) | Requested. Shell splash does NOT yet damage structures (only direct hits). |
 
+| Ant bites reuse `ImpactFx` with new surfaces `Wall` (grey stone dust + chips) and `Metal` (truck hull: sparks, little dust, no dirt) | Requested: ants hitting walls/truck showed nothing. Hooked in `AntManager.BiteStructure` / truck bite via `BiteFx`. |
+| `BiteFx` skips bites farther than 120 m from the camera; strength = role scale / 4 | Many ants bite at once; far puffs are invisible anyway. |
+
 ## Known gaps
+- Ant-bite effects not compiled/seen in-game; abstract (off-screen) raid sieges in `AnthillSystem` and ant spit/jump/spike damage emit nothing.
 - Not seen in-game: sizes, colours and counts are untuned.
 - No persistent bullet-hole / scorch decals; no impact sound variety per surface (reuses `Sfx.Id.Hit`).
 - Timed-out shots (max range) make no effect.
@@ -35,6 +39,7 @@
 - No scene rebuild needed.
 
 ## Implementation log
+- 2026-10-10 (2): ant bite impacts on base structures (Wall) and truck (Metal).
 - 2026-10-09 (5): pause-menu friendly-fire toggle (layout position untested on screen).
 - 2026-10-09 (4): hangar impacts, friendly fire on base structures.
 - 2026-10-09 (3): manual mode reaches 700 m.
