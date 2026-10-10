@@ -28,6 +28,7 @@ public class GameUI : MonoBehaviour
     Image cargoFillImage;
     Text hpText, xpText, cargoText, storageText, timeText, infoText, hintText, toastText, deathText, deathTitle, ammoText;
     float shownRefill, shownFallback;
+    TruckAmmo shownAmmoOwner;
     readonly System.Text.StringBuilder ammoBuilder = new System.Text.StringBuilder();
     Image damageFlash;
     Text crosshair, aimModeText;
@@ -186,6 +187,8 @@ public class GameUI : MonoBehaviour
         var ammo = Truck.Ammo;
         var weapons = Truck.Weapons;
         if (ammo == null || weapons == null) return;
+        // A new truck (new game, respawn) starts with its own timestamps: sync silently, no toast.
+        if (shownAmmoOwner != ammo) { shownAmmoOwner = ammo; shownRefill = ammo.LastRefill; shownFallback = ammo.LastFallback; }
         int mounts = weapons.MountCount;
         if (ammo.SelectedMount >= mounts) ammo.SelectedMount = 0;
         var sb = ammoBuilder;
