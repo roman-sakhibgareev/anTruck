@@ -85,6 +85,13 @@ public partial class AnthillSystem
                 return;
             }
             Disengage(g);
+            // The truck is gone (dead, hidden, out of the leash) near the base: storm or back off.
+            if (g is Raid lost && lost.destination == null && !lost.Storming && !lost.Enraged
+                && FlatDistance(lost.position, BaseCenter) < settings.siegeRadius)
+            {
+                ApplyBaseVerdict(lost, BaseVerdict(lost, true));
+                return;
+            }
         }
         float sight = NightMods.Sight(settings, g.Enraged);
         var nearest = TruckEntity.Nearest(g.position, t => !t.IgnoredByAnts, out float d);
@@ -255,6 +262,18 @@ public partial class AnthillSystem
                     g.tactic = AntTactic.Assault;
                     return;
                 }
+                // Chasing into the guns: judge the base before running under it.
+                if (!r.Enraged && Defense != null && InTowerRange(r.position))
+                {
+                    if (r.judgeStart == 0) r.judgeStart = Mathf.Max(1, r.Population);
+                    var verdict = BaseVerdict(r, false);
+                    if (verdict != BaseCall.Stay)
+                    {
+                        ApplyBaseVerdict(r, verdict);
+                        return;
+                    }
+                }
+                else r.judgeStart = 0;
                 // Giants don't run.
                 if (!r.Enraged && !r.giants && !r.hunter)
                 {
@@ -267,6 +286,62 @@ public partial class AnthillSystem
                 }
                 g.tactic = r.Soldiers >= settings.surroundSoldiers ? AntTactic.Surround : AntTactic.Assault;
                 return;
+        }
+    }
+
+    enum BaseCall { Stay, Storm, BreakOff }
+
+    bool InTowerRange(Vector3 pos)
+    {
+        var towers = Defense != null ? Defense.Towers : null;
+        if (towers == null) return false;
+        float range = towers.Stats.Range + settings.formationRadius;
+        foreach (var tw in towers.Towers)
+            if (!tw.structure.destroyed && FlatDistance(tw.structure.center, pos) <= range) return true;
+        return false;
+    }
+
+    // A raid sizing up the base. lostTarget: the truck is gone, so there is nothing to chase —
+    // strong raids storm, the others leave. While chasing, only a raid that is too weak or is
+    // losing ants to the towers breaks off; the rest keeps chasing.
+    BaseCall BaseVerdict(Raid r, bool lostTarget)
+    {
+        var bd = Defense;
+        if (bd == null || bd.HeadquartersLost) return BaseCall.Stay;
+        int live = 0;
+        if (bd.Towers != null)
+            foreach (var tw in bd.Towers.Towers) if (!tw.structure.destroyed) live++;
+        bool strong = r.giants || r.hunter || live == 0
+            || Strength(r) + AlliedStrength(r) * 0.5f >= live * settings.baseJudgeStrengthPerTower;
+        bool bleeding = r.judgeStart > 0 && r.Population <= r.judgeStart * (1f - settings.baseJudgeLossFrac);
+        if (strong && !bleeding) return lostTarget && !GraceActive ? BaseCall.Storm : BaseCall.Stay;
+        // Giants and hunters don't run (as everywhere else).
+        if (r.giants || r.hunter) return BaseCall.Stay;
+        return BaseCall.BreakOff;
+    }
+
+    void ApplyBaseVerdict(Raid r, BaseCall call)
+    {
+        r.judgeStart = 0;
+        if (call == BaseCall.Storm)
+        {
+            r.state = RaidState.Siege;
+            r.tactic = AntTactic.Assault;
+        }
+        else if (call == BaseCall.BreakOff)
+        {
+            StartRetreat(r);
+            if (r.destination == null && r.tactic == AntTactic.Retreat && r.retreatUntil <= Time.time)
+            {
+                // No refuge to run to: just get away from the base for a while.
+                Vector3 away = r.position - BaseCenter;
+                away.y = 0f;
+                if (away.sqrMagnitude < 1f) away = Vector3.forward;
+                Vector3 wp = r.position + away.normalized * settings.raidStep.y;
+                wp.y = ants.GroundHeight(wp);
+                r.waypoint = wp;
+                r.retreatUntil = Time.time + LoneRetreatTime;
+            }
         }
     }
 

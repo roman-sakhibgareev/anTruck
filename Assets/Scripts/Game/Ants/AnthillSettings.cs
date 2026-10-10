@@ -117,6 +117,10 @@ public class AnthillSettings : ScriptableObject
     public float retreatStrength = 5f;
     [Tooltip("A group that has lost this share of its numbers since the fight began breaks and retreats (unless helped).")]
     [Range(0f, 1f)] public float moraleBreak = 0.55f;
+    [Tooltip("Base judgment: fighting strength a raid needs per live tower to storm the base (when the truck dies or hides near it) instead of backing off.")]
+    public float baseJudgeStrengthPerTower = 4f;
+    [Tooltip("Base judgment: a raid that lost this share of its ants since coming into tower range breaks off the chase.")]
+    [Range(0f, 1f)] public float baseJudgeLossFrac = 0.3f;
     [Tooltip("Soldiers needed for a pack to surround the truck instead of charging straight at it.")]
     public int surroundSoldiers = 8;
     [Tooltip("Being shot extends a group's leash this many times (it goes after the shooter).")]

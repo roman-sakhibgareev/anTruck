@@ -287,6 +287,7 @@ public class Raid : AntGroup
     public bool insideBase;            // storming: got through the walls
     public int siegeTarget = -1;       // abstract storming: structure being attacked (-1 = none)
     public float siegeDamage;          // abstract storming: tower damage not yet turned into dead ants
+    public int judgeStart;             // ants it had when it came into tower range (0 = not in range); not saved
 
     public override GroupKind Kind => GroupKind.Raid;
     public override bool IsTraveling => true;
