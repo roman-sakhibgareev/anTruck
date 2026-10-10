@@ -82,7 +82,7 @@ A diorama 4000 m above the map (the real world is never in view), seen by its ow
 
 ## Version label (2026-10-10)
 
-Bottom-right of the main and pause menus: `v<Application.version> · <build date> · <git hash>` (`BuildInfo.Label`, `MenuUI.VersionLabel`). Files: `Assets/Scripts/Game/BuildInfo.cs`, `Assets/Editor/BuildStamp.cs` (`IPreprocessBuildWithReport` writes `Assets/Resources/BuildInfo.txt` before every player build). In the Editor, or if the file is missing, the tail reads `editor`. The version number is `bundleVersion` in Project Settings > Player (currently 0.1.0): bump it by hand when you send a new build.
+Bottom-right of the main and pause menus: `v<Application.version> · <build date> · <git hash>` (`BuildInfo.Label`, `MenuUI.VersionLabel`). Files: `Assets/Scripts/Game/BuildInfo.cs`, `Assets/Editor/BuildStamp.cs` (`IPreprocessBuildWithReport` writes `Assets/Resources/BuildInfo.txt` before every player build). In the Editor, or if the file is missing, the tail reads `editor`. The version number is `bundleVersion` in Project Settings > Player (currently 0.1.2): bump it by hand when you send a new build.
 
 - Decision: stamp by date + git hash, not a hand-kept build number, so a tester's screenshot identifies the exact commit. The hash is only meaningful if the build is made from a committed state.
 - Known gap: not verified in a standalone build; the git call assumes `git` is on PATH (falls back to `nogit`). `Assets/Resources/BuildInfo.txt` is regenerated per build; add it to `.gitignore` if you do not want it in commits.
