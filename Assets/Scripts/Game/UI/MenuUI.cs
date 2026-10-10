@@ -442,8 +442,8 @@ public class MenuUI : MonoBehaviour
         UIFactory.Stretch(title.rectTransform);
         var t = plate.transform;
 
-        const float pitch = 58f;
-        float y = 270f;
+        const float pitch = 54f;
+        float y = 280f;
         ToggleRow(t, "Улучшенная графика (общий выключатель)", y, () => GameSettings.GfxEnhanced = !GameSettings.GfxEnhanced, out gfxMasterLabel);
         ToggleRow(t, "Тени (дальность)", y -= pitch, () => GameSettings.ShadowQuality = (GameSettings.ShadowQuality + 1) % (GameSettings.MaxShadowQuality + 1), out gfxShadowsLabel);
         ToggleRow(t, "Сглаживание", y -= pitch, () => GameSettings.AntiAliasing = (GameSettings.AntiAliasing + 1) % (GameSettings.MaxAntiAliasing + 1), out gfxAaLabel);
@@ -454,6 +454,8 @@ public class MenuUI : MonoBehaviour
         ToggleRow(t, "Размытие движения", y -= pitch, () => GameSettings.MotionBlur = !GameSettings.MotionBlur, out gfxBlurLabel);
         ToggleRow(t, "Виньетка", y -= pitch, () => GameSettings.Vignette = !GameSettings.Vignette, out gfxVignetteLabel);
         gfxFogValue = StepperRow(t, "Туман и дымка", y -= pitch, d => GameSettings.FogHalves += d);
+        SliderRow(t, "Дальность видимости врагов", y -= pitch, GameSettings.MinAntView, GameSettings.MaxAntView, 1f,
+            () => GameSettings.AntViewRaw, v => GameSettings.AntViewRaw = Mathf.RoundToInt(v), v => $"x{Mathf.RoundToInt(v)}");
 
         var hint = SovietUI.Label("Hint", t, 20, TextAnchor.MiddleCenter, false);
         hint.text = "Общий выключатель «Выкл» возвращает прежний вид. Тени и STP могут снижать частоту кадров.";
@@ -512,6 +514,9 @@ public class MenuUI : MonoBehaviour
         var go = new GameObject("Slider", typeof(RectTransform), typeof(Slider));
         go.transform.SetParent(parent, false);
         UIFactory.PlaceCentered((RectTransform)go.transform, new Vector2(0.5f, 0.5f), new Vector2(215f, y), new Vector2(250f, 30f));
+        // Invisible hit area over the whole row so a click anywhere on it jumps the handle there.
+        var hit = UIFactory.Image("Hit", go.transform, new Color(0f, 0f, 0f, 0f));
+        UIFactory.Place(hit.rectTransform, Vector2.zero, Vector2.one, new Vector2(-4f, -12f), new Vector2(4f, 12f));
         var track = UIFactory.Image("Track", go.transform, SovietUI.Ink);
         UIFactory.Place(track.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, -5f), new Vector2(0f, 5f));
         var fillArea = new GameObject("Fill Area", typeof(RectTransform));

@@ -387,6 +387,7 @@ public partial class AntManager : MonoBehaviour
 
         if (cubesMode != DebugOptions.AntsAsCubes) SwapVisuals(DebugOptions.AntsAsCubes);
         frame++;
+        RefreshViewDistance();
         viewCamera = Camera.main;
         if (viewCamera != null) screenHeightFactor = QualitySettings.lodBias / (2f * Mathf.Tan(viewCamera.fieldOfView * 0.5f * Mathf.Deg2Rad));
         RebuildGrid();
@@ -2959,9 +2960,23 @@ public partial class AntManager : MonoBehaviour
         var lods = group.GetLODs();
         for (int i = 0; i < lods.Length && i < lodTransitions.Length; i++) lods[i].screenRelativeTransitionHeight = lodTransitions[i];
         // Transitions must decrease.
+        // The last transition is where the ant stops being drawn: scaled by the view distance setting.
+        if (lods.Length > 0) lods[lods.Length - 1].screenRelativeTransitionHeight /= lodViewScale;
         for (int i = 1; i < lods.Length; i++)
             lods[i].screenRelativeTransitionHeight = Mathf.Min(lods[i].screenRelativeTransitionHeight, lods[i - 1].screenRelativeTransitionHeight * 0.99f);
         group.SetLODs(lods);
+    }
+
+    float lodViewScale = 1f;
+
+    // Re-applies the cull distance to every ant model (pooled ones included) when the setting changes.
+    void RefreshViewDistance()
+    {
+        float s = GameSettings.AntViewScale;
+        if (Mathf.Approximately(s, lodViewScale)) return;
+        lodViewScale = s;
+        if (antRoot == null) return;
+        foreach (var g in antRoot.GetComponentsInChildren<LODGroup>(true)) ApplyLodTransitions(g);
     }
 
     GameObject CreateCube(AntRole role)

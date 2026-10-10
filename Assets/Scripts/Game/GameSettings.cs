@@ -133,4 +133,10 @@ public static class GameSettings
     // Weather fog / haze density multiplier in halves (0 = no weather fog, 2 = original, 4 = double).
     public static int FogHalves { get => GfxInt("gfx.fog", 2, 0, 4); set => SetGfxInt("gfx.fog", value, 0, 4); }
     public static float FogScale => GfxEnhanced ? FogHalves * 0.5f : 1f;
+
+    // Enemy view distance multiplier (1..10): how much farther than the original ants stay drawn
+    // (the LOD "culled" screen-height threshold is divided by it). Master switch off = 1.
+    public const int MinAntView = 1, MaxAntView = 10;
+    public static int AntViewRaw { get => GfxInt("gfx.antview", 4, MinAntView, MaxAntView); set => SetGfxInt("gfx.antview", value, MinAntView, MaxAntView); }
+    public static float AntViewScale => GfxEnhanced ? AntViewRaw : 1f;
 }

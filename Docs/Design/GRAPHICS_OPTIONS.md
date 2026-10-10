@@ -52,6 +52,9 @@ Reading: the frame is CPU-bound in the editor (fps 84-118), so compare GPU ms. S
 - No Mobile-specific limits; Mobile asset untouched.
 - Tooltips in the menu are one-line only; `ENABLE_UPSCALER_FRAMEWORK` path untested.
 
+- Enemy view distance slider (x1..x10, default x4, untested in play): `GameSettings.AntViewRaw`; `AntManager.RefreshViewDistance` divides the last LOD (cull) screen-height threshold by it on all ant LODGroups. Not for hives/props. Cost: more ants drawn at range (CPU/GPU not measured). Fog may still hide far ants.
+- Sliders (menu + F3 tuning panel) got an invisible full-row hit image so a click anywhere on the row jumps the handle (before only the thin track band and handle were clickable). Untested in play.
+
 ## Process notes
 - No scene rebuild needed (everything is runtime). Preferences persist in PlayerPrefs.
 - `Assets/Prototype/Ants/AntAnimator.controller` was already modified before this work and is deliberately not part of the commit.

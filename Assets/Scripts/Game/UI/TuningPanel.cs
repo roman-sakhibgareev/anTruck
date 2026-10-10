@@ -209,6 +209,8 @@ public class TuningPanel : MonoBehaviour
         var rt = (RectTransform)go.transform;
         UIFactory.Place(rt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(topLeft.x, topLeft.y), new Vector2(topLeft.x + width, topLeft.y + 18f));
 
+        var hit = UIFactory.Image("Hit", go.transform, new Color(0f, 0f, 0f, 0f));
+        UIFactory.Place(hit.rectTransform, Vector2.zero, Vector2.one, new Vector2(-4f, -6f), new Vector2(4f, 6f));
         var bg = UIFactory.Image("Background", go.transform, new Color(0.18f, 0.2f, 0.25f, 1f));
         UIFactory.Place(bg.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, -4f), new Vector2(0f, 4f));
 
