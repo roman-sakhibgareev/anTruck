@@ -330,6 +330,7 @@ public class DebugOverlay : MonoBehaviour
         sb.Append("<b>ОТЛАДКА (F1)</b>   F2 — скорость времени\n");
         sb.Append($"FPS: {fps:0}\n");
         sb.Append($"Муравьёв на сцене: {ants.AliveCount} / {settings.maxMaterializedAnts}   (одичавших {ants.FeralCount}, трупов {ants.CorpseCount})\n");
+        sb.Append(ants.BlockReport()).Append('\n');
 
         if (anthills != null && anthills.Active)
         {

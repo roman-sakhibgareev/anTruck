@@ -87,6 +87,9 @@ public partial class AntManager : MonoBehaviour
         public MaterialPropertyBlock eliteBlock;
         public float eliteScale = 1f;
         public float lastDamaged = -100f;
+        public int blockSlot = -1;         // truck blocking: slot in the arc ahead of blockTruck (-1 none)
+        public TruckEntity blockTruck, chaseTruck;
+        public float blockUntil, lastChase;
         public float nextDodgeCheck;
         public float dodgeUntil;           // dodging a round until this time, towards…
         public Vector3 dodgeDir;           // …this flat direction
@@ -393,6 +396,8 @@ public partial class AntManager : MonoBehaviour
             contacts.Add(truck);
             if (!truck.IgnoredByAnts) targets.Add(truck);
         }
+
+        UpdateBlocking();
 
         commanders.Clear();
         for (int i = 0; i < alive.Count; i++)
@@ -1069,6 +1074,12 @@ public partial class AntManager : MonoBehaviour
         float dist = to.magnitude;
         var intent = new Intent { attack = truck };
         float reach = a.role.AttackRange;
+        NoteChase(a, truck);
+        if (a.blockSlot >= 0 && BlockIntent(a, truck, closest, out Vector3 blockMove))
+        {
+            intent.move = blockMove;
+            return intent;
+        }
         if (dist > reach * 0.9f)
         {
             float speed = dist > reach * 2f ? a.role.RunSpeed : a.role.WalkSpeed;
@@ -2729,6 +2740,8 @@ public partial class AntManager : MonoBehaviour
         a.eliteBlock = null;
         a.eliteScale = 1f;
         a.lastDamaged = -100f;
+        a.blockSlot = -1;
+        a.blockTruck = a.chaseTruck = null;
         a.regenTick = 0f;
         a.poisonStacks = a.fireStacks = 0;
         a.poisonUntil = a.fireUntil = a.dotTick = 0f;

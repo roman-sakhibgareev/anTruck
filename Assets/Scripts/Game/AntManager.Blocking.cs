@@ -1,0 +1,222 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// Truck blocking: when several ants are chasing a truck, a share of them run round to an arc in
+// front of it and stand in its way (slowing it through TruckEntity.ApplySlow). The planner works
+// per truck a few times a second over the ants near it only; per ant per frame it costs one slot
+// lookup for the few that block. Design: Docs/Design/ANT_BLOCKING.md.
+public partial class AntManager
+{
+    [Header("Truck blocking (see AntManager.Blocking)")]
+    public bool blockEnabled = true;
+    [Tooltip("Fewer chasers than this near a truck: nobody blocks.")]
+    public int blockMinPack = 3;
+    [Tooltip("Share of the chasers that go and block (at least 1 once the pack is big enough).")]
+    [Range(0f, 1f)] public float blockShare = 0.35f;
+    public int blockMaxBlockers = 24;
+    [Tooltip("Chasers further than this from the truck (m) do not take part.")]
+    public float blockSearchRadius = 45f;
+    [Tooltip("At most this many chasers are looked at per plan.")]
+    public int blockMaxScan = 160;
+    public float blockPlanInterval = 0.4f;
+    [Tooltip("A blocker keeps its job at least this long (s).")]
+    public float blockHold = 1.5f;
+    [Tooltip("Blockers run this much faster than their normal run.")]
+    public float blockSprint = 1.1f;
+    [Tooltip("Each blocker standing in the truck's way takes this share off its engine / top speed...")]
+    public float blockSlowPerAnt = 0.05f;
+    [Tooltip("...down to this factor at most.")]
+    public float blockFloor = 0.45f;
+
+    const int BlockRowSize = 11;
+    const float BlockStepDeg = 13f;
+
+    class BlockPlan
+    {
+        public float next;
+        public int blockers;
+        public int chasers;
+        public int inWay;
+    }
+
+    readonly Dictionary<TruckEntity, BlockPlan> blockPlans = new Dictionary<TruckEntity, BlockPlan>();
+    readonly List<Ant> blockCand = new List<Ant>(192);
+    readonly List<Ant> blockFree = new List<Ant>(192);
+
+    // For the F1 overlay.
+    public string BlockReport()
+    {
+        int b = 0, c = 0, w = 0;
+        foreach (var kv in blockPlans) { b += kv.Value.blockers; c += kv.Value.chasers; w += kv.Value.inWay; }
+        return $"Blocking: {b} blockers ({w} in the way) of {c} chasers";
+    }
+
+    static bool CanBlock(Ant a)
+    {
+        AntRoleType r = a.role.type;
+        return (r == AntRoleType.Worker || r == AntRoleType.Soldier) && !IsExploder(a)
+            && a.alive && !a.Hidden && a.jumpPhase == 0 && !a.carrying;
+    }
+
+    // Called from Chase for every chasing ant: remembers whom it chases (the planner reads it).
+    void NoteChase(Ant a, TruckEntity truck)
+    {
+        a.chaseTruck = truck;
+        a.lastChase = Time.time;
+    }
+
+    void UpdateBlocking()
+    {
+        if (!blockEnabled || DebugOptions.AntsIgnorePlayer)
+        {
+            if (blockPlans.Count > 0) ClearBlocking();
+            return;
+        }
+        foreach (var truck in targets)
+        {
+            if (!blockPlans.TryGetValue(truck, out BlockPlan plan))
+            {
+                plan = new BlockPlan { next = Time.time + (truck.Id % 4) * 0.1f };
+                blockPlans[truck] = plan;
+            }
+            if (Time.time < plan.next) continue;
+            plan.next = Time.time + blockPlanInterval;
+            PlanBlocking(truck, plan);
+        }
+    }
+
+    void ClearBlocking()
+    {
+        for (int i = 0; i < alive.Count; i++) { alive[i].blockSlot = -1; alive[i].chaseTruck = null; }
+        blockPlans.Clear();
+    }
+
+    void PlanBlocking(TruckEntity truck, BlockPlan plan)
+    {
+        Vector3 tp = truck.transform.position;
+        float now = Time.time;
+        float r = blockSearchRadius;
+        float rSq = r * r;
+        blockCand.Clear();
+        int total = 0;
+        int x0 = Cell(tp.x - r), x1 = Cell(tp.x + r), z0 = Cell(tp.z - r), z1 = Cell(tp.z + r);
+        for (int x = x0; x <= x1; x++)
+        for (int z = z0; z <= z1; z++)
+        {
+            if (!grid.TryGetValue(Key(x, z), out var list)) continue;
+            for (int i = 0; i < list.Count; i++)
+            {
+                Ant a = list[i];
+                // Stopped chasing (or dead / left): drop the job.
+                if (a.blockSlot >= 0 && a.blockTruck == truck && (!a.alive || a.chaseTruck != truck || now - a.lastChase > 0.3f))
+                    a.blockSlot = -1;
+                if (a.chaseTruck != truck || now - a.lastChase > 0.3f || !CanBlock(a)) continue;
+                Vector3 d = a.position - tp;
+                if (d.x * d.x + d.z * d.z > rSq) continue;
+                total++;
+                if (blockCand.Count < blockMaxScan) blockCand.Add(a);
+            }
+        }
+        plan.chasers = total;
+
+        int quota = total < blockMinPack ? 0 : Mathf.Clamp(Mathf.RoundToInt(total * blockShare), 1, blockMaxBlockers);
+        quota = Mathf.Min(quota, blockCand.Count);
+
+        // Keep sitting blockers (hold time, slot inside the quota), free the rest.
+        uint used = 0;
+        int kept = 0;
+        blockFree.Clear();
+        for (int i = 0; i < blockCand.Count; i++)
+        {
+            Ant a = blockCand[i];
+            if (a.blockSlot >= 0 && a.blockTruck == truck)
+            {
+                bool keep = a.blockSlot < quota && (used & (1u << a.blockSlot)) == 0;
+                if (!keep && now < a.blockUntil && a.blockSlot < 32 && (used & (1u << a.blockSlot)) == 0 && kept < quota) keep = true;
+                if (keep) { used |= 1u << a.blockSlot; kept++; continue; }
+                a.blockSlot = -1;
+            }
+            blockFree.Add(a);
+        }
+
+        // Fill the free slots with the nearest free chasers.
+        for (int s = 0; s < quota && kept < quota && blockFree.Count > 0; s++)
+        {
+            if ((used & (1u << s)) != 0) continue;
+            Vector3 sp = BlockSlotPos(truck, s);
+            int best = -1;
+            float bestSq = float.MaxValue;
+            for (int i = 0; i < blockFree.Count; i++)
+            {
+                Vector3 d = Flat(blockFree[i].position - sp);
+                float sq = d.sqrMagnitude;
+                if (sq < bestSq) { bestSq = sq; best = i; }
+            }
+            Ant a = blockFree[best];
+            blockFree[best] = blockFree[blockFree.Count - 1];
+            blockFree.RemoveAt(blockFree.Count - 1);
+            a.blockSlot = s;
+            a.blockTruck = truck;
+            a.blockUntil = now + blockHold;
+            used |= 1u << s;
+            kept++;
+        }
+        plan.blockers = kept;
+
+        // How many of them actually stand in the truck's way.
+        Vector3 f = BlockForward(truck);
+        Vector3 right = new Vector3(f.z, 0f, -f.x);
+        float halfW = truck.hullSize.x * 0.5f + 2.5f;
+        int inWay = 0;
+        for (int i = 0; i < blockCand.Count; i++)
+        {
+            Ant a = blockCand[i];
+            if (a.blockSlot < 0 || a.blockTruck != truck) continue;
+            Vector3 rel = Flat(a.position - tp);
+            float along = Vector3.Dot(rel, f);
+            if (along > 0f && along < 9f && Mathf.Abs(Vector3.Dot(rel, right)) < halfW) inWay++;
+        }
+        plan.inWay = inWay;
+        if (inWay > 0)
+            truck.ApplySlow(Mathf.Max(blockFloor, 1f - blockSlowPerAnt * inWay), blockPlanInterval * 1.5f);
+    }
+
+    // Flat direction the truck is heading (hull forward when it is hardly moving).
+    static Vector3 BlockForward(TruckEntity truck)
+    {
+        Vector3 v = Flat(truck.Velocity);
+        if (v.sqrMagnitude < 4f) v = Flat(truck.transform.forward);
+        return v.sqrMagnitude > 0.0001f ? v.normalized : Vector3.forward;
+    }
+
+    // Slot s of the arc in front of the truck: 0 straight ahead, then alternating right / left in
+    // steps; a new row (further out) after BlockRowSize slots. The index alone fixes the angle, so
+    // a changing quota never shuffles the others.
+    Vector3 BlockSlotPos(TruckEntity truck, int s)
+    {
+        int row = s / BlockRowSize, k = s % BlockRowSize;
+        float angle = ((k + 1) / 2) * BlockStepDeg * ((k & 1) == 1 ? 1f : -1f);
+        float d = Mathf.Clamp(truck.Speed * 0.8f, 6f, 14f) + row * 1.6f;
+        Vector3 dir = Quaternion.Euler(0f, angle, 0f) * BlockForward(truck);
+        Vector3 p = truck.transform.position + dir * d;
+        p.y = truck.transform.position.y;
+        return p;
+    }
+
+    // Chase intent of a blocker: run a wide way round the hull to its slot, then hold it.
+    bool BlockIntent(Ant a, TruckEntity truck, Vector3 closest, out Vector3 move)
+    {
+        move = Vector3.zero;
+        if (a.blockSlot < 0 || a.blockTruck != truck) return false;
+        Vector3 to = Flat(BlockSlotPos(truck, a.blockSlot) - a.position);
+        float d = to.magnitude;
+        if (d < 0.8f) return true;             // in place: stand (bites if the hull is in reach)
+        Vector3 dir = to / d;
+        Vector3 away = Flat(a.position - closest);
+        float hd = away.magnitude;
+        const float Clear = 4f;
+        if (hd < Clear && hd > 0.01f) dir = (dir + away / hd * (1f - hd / Clear) * 1.5f).normalized;
+        move = dir * (a.role.RunSpeed * blockSprint);
+        return true;
+    }
+}
