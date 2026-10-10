@@ -7,7 +7,7 @@ public enum AntRoleType { Worker = 0, Soldier = 1, Queen = 2, Hopper = 3, Giant 
 public enum AntVariant { None, Hopper, Exploder, Leafcutter, Burrower, Spitter, Shield }
 
 // One kind of ant: model, size, movement and combat values. Sizes and native animation
-// speeds are given for the model as built (scale 1, see fromBlender/Ants/ANTS_README.md);
+// speeds are given for the model as built (scale 1, see blenderAgentDirectory/Ants/ANTS_README.md);
 // everything physical is multiplied by 'scale' at runtime, so changing the scale keeps the
 // feet planted (native speeds and the body grow together).
 [CreateAssetMenu(menuName = "Truck Prototype/Ant Role", fileName = "AntRole")]

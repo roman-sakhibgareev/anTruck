@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// Static facts about the Blender trucks (fromBlender/Props/trucks_dims.json, Tow/tow_geometry.json
+// Static facts about the Blender trucks (blenderAgentDirectory/Props/trucks_dims.json, Tow/tow_geometry.json
 // and weapons_mounts_spec.json; Blender -Y = Unity +Z): body box, cab, towing eyes and rear hitch
 // (pintle), plus what the chassis adds to the truck's stats once it is unlocked. The list goes
 // from the smallest truck to the biggest: the biggest hides the farthest on the map.

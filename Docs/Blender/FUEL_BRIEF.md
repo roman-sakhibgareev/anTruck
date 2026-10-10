@@ -13,7 +13,7 @@ Feature: `Docs/Design/FUEL.md`. Unity already draws placeholder boxes/cylinders,
   - **T3 "Баки дальнего рейса"**: the T2 saddle tanks plus a **cross-mounted cylindrical tank** under the rear of the bed on brackets (filler on the right) and **two jerrycans** strapped to the left side of the bed behind the cab; optionally a siphon hose coiled on a hook.
 - Palette: dull olive/grey steel (shared `P_*` palette), dark straps, brass caps, olive jerrycans; a bit of rust/dirt colour is welcome. Low poly, flat shading, readable from a ~30 m top-down camera. Under 800 tris per model.
 - Wheel clearance matters most on the 6x6 trucks (GAZ-66, ZIL-131, Ural, KamAZ, KrAZ): the tank must not sit inside the rear bogie's wheel travel.
-- Deliver to `fromBlender/` (or `blenderAgentDirectory/Trucks/FuelTanks/`); Unity moves them to `Assets/Models/Trucks/FuelTanks/`.
+- Deliver to `blenderAgentDirectory/Trucks/FuelTanks/`; Unity moves them to `Assets/Models/Trucks/FuelTanks/`.
 
 ## 2. Fuel station: `FuelStation*.fbx` (one model or several, names must start with `FuelStation`)
 Placed in the base yard at a fixed spot. Local axes: **truck lane along Z, pumps and the tank on +X**. Footprint about 15 x 18 m; the truck parks in a lane ~4 m wide next to the pump island.

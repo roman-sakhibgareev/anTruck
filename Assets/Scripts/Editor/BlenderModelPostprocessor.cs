@@ -2,11 +2,11 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
-// Fixes the fromBlender truck / weapon / spacer FBX files on import. Their top-level objects
+// Fixes the blenderAgentDirectory truck / weapon / spacer FBX files on import. Their top-level objects
 // arrive with the Blender→Unity axis conversion applied, but nested objects (mount points,
 // Wxx_Pitch, Wxx_Muzzle_N) keep it unapplied: the whole nested subtree is rotated +90° about X
 // around the model origin. Rotating those subtrees back by −90° puts every node where
-// fromBlender/weapons_mounts_spec.json says it is (e.g. GAZ_AA_WeaponMount at y=1.04, z=−1.32).
+// blenderAgentDirectory/weapons_mounts_spec.json says it is (e.g. GAZ_AA_WeaponMount at y=1.04, z=−1.32).
 public class BlenderModelPostprocessor : AssetPostprocessor
 {
     static readonly string[] Folders = { "Assets/Models/Trucks/", "Assets/Models/Weapons/", "Assets/Models/Spacers/" };

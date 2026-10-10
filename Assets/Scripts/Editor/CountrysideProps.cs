@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEditor;
 using UnityEngine;
 
-// The Blender props (fromBlender/Props, imported to Assets/Models/Props) for the countryside:
+// The Blender props (blenderAgentDirectory/Props, imported to Assets/Models/Props) for the countryside:
 // houses with fenced yards and outbuildings, Soviet cars, trees, bushes, rocks, road furniture
 // and ant-infested variants (the same dirt as the anthills). Every prop is baked into the chunk
 // meshes of CountrysideBuilder (one submesh per material, material = the prop's colour).

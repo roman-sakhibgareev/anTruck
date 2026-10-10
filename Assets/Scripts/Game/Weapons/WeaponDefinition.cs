@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// A turret weapon: model + mounting data (from fromBlender/weapons_mounts_spec.json) +
+// A turret weapon: model + mounting data (from blenderAgentDirectory/weapons_mounts_spec.json) +
 // base combat values. Truck stats and upgrade cards modify these per truck (TruckStats).
 [CreateAssetMenu(menuName = "Truck Prototype/Weapon", fileName = "Weapon")]
 public class WeaponDefinition : ScriptableObject
@@ -9,7 +9,7 @@ public class WeaponDefinition : ScriptableObject
     public string id;
     public string displayName;
 
-    [Header("Model (fromBlender)")]
+    [Header("Model (blenderAgentDirectory)")]
     [Tooltip("FBX with <prefix>_Yaw / <prefix>_Pitch / <prefix>_Muzzle_N objects.")]
     public GameObject model;
     [Tooltip("spec: spacer_class")]

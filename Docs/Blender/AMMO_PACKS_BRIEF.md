@@ -37,6 +37,6 @@ From `TruckSpec` (`AmmoPackVisuals.SlotPosition`):
 Check the real positions against `truck_sockets.json` in `blenderAgentDirectory/Upgrades/` (the bed corners `BedFrontL/R`, `BedRearL/R` there match these slots). Keep other bed upgrades (`UP_Util_AmmoCrateStack` etc.) in mind: they share the bed corners, so keep packs low (< 0.6 m).
 
 ## Naming and delivery
-- Put the files in `fromBlender/Trucks/AmmoPacks/` (or tell Unity where). Unity moves them to `Assets/Models/Trucks/AmmoPacks/`.
+- Put the files in `blenderAgentDirectory/Trucks/AmmoPacks/`. Unity moves them to `Assets/Models/Trucks/AmmoPacks/`.
 - Names exactly as in the tables (`AP_` prefix).
 - Update `Docs/Blender/REQUESTS.md` row #9 when delivered; delete the copy of this brief in `blenderAgentDirectory/Trucks/` when done.

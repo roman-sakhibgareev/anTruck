@@ -10,7 +10,7 @@ Ants pile low dirt ridges in a ring around their hills. Each heap is one object,
 - **Variants:** A plain ridge; B ridge with sticks/pebbles; C ridge with a small hollow or a leaf fragment on top. Unity picks one per slot.
 - **`W01_Mound_Worn`** (optional): same ridge, half as high, cracked and crumbling (used when a heap is shot to under ~half health; until it exists Unity just squashes the model).
 - **Collider:** none needed, Unity adds a box.
-- Deliver as FBX in `fromBlender/` with the usual naming; Unity assigns them to `AnthillSettings.moundModels` (array, any count).
+- Deliver as FBX in `blenderAgentDirectory/Props/Mounds/` with the usual naming; Unity assigns them to `AnthillSettings.moundModels` (array, any count).
 
 ## 2. Village loot pile `P_Loot_Pile` (optional)
 Ants loot abandoned villages; a marker would show where. A small heap of village junk (a few crates / sacks / planks / a rolled carpet) that ant columns pick from, about 2 x 2 x 1 m, origin on the ground at the centre. Lower priority: Unity currently shows no marker, only the columns of ants.

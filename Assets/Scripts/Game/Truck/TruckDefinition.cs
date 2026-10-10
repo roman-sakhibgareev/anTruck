@@ -14,7 +14,7 @@ public class TruckDefinition : ScriptableObject
     [Tooltip("Fuel tank of the starting truck, litres. Other chassis scale it (TruckSpec.fuelLiters), tank parts multiply it.")]
     public float fuelCapacity = 40f;
 
-    [Header("Weapon mounting (fromBlender/weapons_mounts_spec.json)")]
+    [Header("Weapon mounting (blenderAgentDirectory/weapons_mounts_spec.json)")]
     [Tooltip("spec: cab_roof_height")]
     public float cabRoofHeight = 1.953f;
     [Tooltip("Spacer choice: the barrel must be able to dip at least this many degrees over the cab.")]

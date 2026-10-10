@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-// Spacer models (fromBlender/Spacers): a weapon stands on a stack of 0..N spacers of its
+// Spacer models (blenderAgentDirectory/Spacers): a weapon stands on a stack of 0..N spacers of its
 // spacer class; each next spacer goes onto the <name>_Top point of the previous one.
 [CreateAssetMenu(menuName = "Truck Prototype/Spacer Catalog", fileName = "SpacerCatalog")]
 public class SpacerCatalog : ScriptableObject

@@ -1,7 +1,7 @@
 using UnityEditor;
 using UnityEngine;
 
-// Import settings for the static fromBlender models: Assets/Models/Props (village, nature,
+// Import settings for the static blenderAgentDirectory models: Assets/Models/Props (village, nature,
 // vehicles, road kit), Assets/Models/Base (hangar, walls, gate; flat FBX files) and
 // Assets/Models/Loot (small items the workers carry). No animation,
 // no cameras / lights; Loot stays readable so the carry meshes can be combined.

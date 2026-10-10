@@ -344,7 +344,7 @@ public static class PrototypeSceneBuilder
 
     // ---------- Garage parts ----------
 
-    // ---------- Weapons (fromBlender/weapons_mounts_spec.json + balance from the design doc) ----------
+    // ---------- Weapons (blenderAgentDirectory/weapons_mounts_spec.json + balance from the design doc) ----------
 
     struct WeaponSpec
     {
@@ -508,7 +508,7 @@ public static class PrototypeSceneBuilder
 
     static PartCatalog BuildPartCatalog(WeaponDefinition[] weapons)
     {
-        // The old placeholder cannon / machine gun are replaced by the fromBlender weapons.
+        // The old placeholder cannon / machine gun are replaced by the blenderAgentDirectory weapons.
         AssetDatabase.DeleteAsset($"{Root}/Parts/weapon_cannon.asset");
         AssetDatabase.DeleteAsset($"{Root}/Parts/weapon_machinegun.asset");
         var weaponParts = new[]
@@ -818,7 +818,7 @@ public static class PrototypeSceneBuilder
         Box("Bound_W", root, new Vector3(-edge, 0f, 0f), new Vector3(thickness, height, MapSize), mat);
     }
 
-    // ---------- Truck models (fromBlender trucks, one chassis variant each) ----------
+    // ---------- Truck models (blenderAgentDirectory trucks, one chassis variant each) ----------
 
     // Chassis variants of every Blender truck under CarRoot (TruckChassisBuilder); the GAZ-AA is
     // active. Rigidbody, suspension, friction and CarController tuning are left as they were.

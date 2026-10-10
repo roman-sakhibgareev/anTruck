@@ -2,7 +2,7 @@ using UnityEditor;
 using UnityEditor.Animations;
 using UnityEngine;
 
-// Builds the ant / anthill assets from the fromBlender models (Assets/Models/Ants):
+// Builds the ant / anthill assets from the blenderAgentDirectory models (Assets/Models/Ants):
 //  * AntAnimator.controller: one controller for every ant. Locomotion blend trees on "Gait"
 //    (healthy Idle 0 > Walk 1 > Run 2 > Sprint 3; Locomotion_Hurt / _Dying Idle 0 > Crawl 1;
 //    Carry Carry_Idle > Carry_Walk > Carry_Run > Carry_Sprint), Turn_L, Turn_R, Attack /

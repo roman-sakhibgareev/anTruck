@@ -1,7 +1,7 @@
 using UnityEditor;
 using UnityEngine;
 
-// Import settings for fromBlender/Ants (copied to Assets/Models/Ants). Ants: Generic rig, no
+// Import settings for blenderAgentDirectory/Ants (copied to Assets/Models/Ants). Ants: Generic rig, no
 // root node, clips Idle / Walk / Run / Sprint / Turn_L / Turn_R loop, Attack / Alert / Death play once.
 // Cripple walks (Crawl_NoLeg_L/R, Crawl_NoFront, Crawl_NoHind) loop too. Giants (A06..A08)
 // are ants like the others. Anthills and the abomination hives (H05_*): static meshes
