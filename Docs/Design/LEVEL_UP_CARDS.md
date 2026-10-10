@@ -37,7 +37,7 @@ Tiers (value range / drop chance): Common white 1–3 % / 80.5 %, Uncommon green
 | Level-up card stamp now says "УЖЕ: n" (owned of this kind) instead of "УР. a → b" | Levels no longer map to one fixed value. |
 | Card pieces no longer add truck mass (`TruckUpgradeVisuals.CardsAddMass = false`); the "+N кг" line is gone from card text | User: the mass debuff is bad. Pieces stay cosmetic; the flag restores the old behaviour. `MassAtLevel` is left in as unused helper. |
 | New card `UpgradeType.XpGain` "Бонус к опыту" (Defence = the survival category), `+p% к получаемому опыту`, summed like other % cards, applied in `Experience.Add` with a carried fractional remainder | Small rolls (1-3 %) would otherwise round to nothing on 1-XP kills. |
-| XP curve 5+4(L-1) -> 3+2(L-1) (scene values changed too) | Levelling felt too slow. Untuned guess. |
+| XP curve 5+4(L-1) -> 3+2(L-1) -> `round(2 + 0.7·(L-1)^1.3)` (min 2; fields `baseXp/growth/exponent`, scene values changed too) | Levelling felt too slow; user wanted faster first 20-30 levels. Costs old->new: L5 11->6, L10 21->14, L20 41->34, L30 61->58, L50 101->112; ~20 % fewer XP to reach L30, crossover ~L35. Untuned. |
 
 ## Known gaps
 - XP bonus card, new XP curve and the mass removal compile but were not play-tested.
@@ -57,4 +57,5 @@ Tiers (value range / drop chance): Common white 1–3 % / 80.5 %, Uncommon green
 ## Implementation log
 - 2026-10-09: replaced flat +50% test bonuses with a common-tier table (2–5 %).
 - 2026-10-10: XP bonus card, faster XP curve, card mass removed.
+- 2026-10-11: XP curve changed to a power curve (see decisions); not compiled/play-tested.
 - 2026-10-10: categories, 5 tiers with rolled values, one offer per category, 11 new kinds, viewer panel, death-screen list, debug tier selector; this doc rewritten.

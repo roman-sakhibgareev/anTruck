@@ -4,15 +4,16 @@ using UnityEngine;
 // Level and XP of a truck (TruckState.level / xp).
 public class Experience : MonoBehaviour
 {
-    public int baseXpToLevel = 3;
-    public int xpGrowthPerLevel = 2;
+    public float baseXp = 2f;
+    public float growth = 0.7f;
+    public float exponent = 1.3f;
 
     TruckEntity entity;
     TruckState State => (entity != null ? entity : entity = GetComponent<TruckEntity>()).State;
 
     public int Level => State.level;
     public int Xp => State.xp;
-    public int XpToNext => baseXpToLevel + xpGrowthPerLevel * (Level - 1);
+    public int XpToNext => Mathf.Max(2, Mathf.RoundToInt(baseXp + growth * Mathf.Pow(Level - 1, exponent)));
 
     public event Action LeveledUp;
 
