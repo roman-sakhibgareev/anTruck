@@ -11,7 +11,7 @@ public class MenuUI : MonoBehaviour
 {
     public GameManager game;
 
-    GameObject mainMenu, pauseMenu, settingsMenu, confirmDialog, slotMenu;
+    GameObject mainMenu, pauseMenu, settingsMenu, graphicsMenu, confirmDialog, slotMenu;
     Button continueButton, loadButton;
     Text continueLabel, saveNote, confirmText, confirmYesLabel, slotTitle;
     Action confirmAction;
@@ -21,6 +21,7 @@ public class MenuUI : MonoBehaviour
     readonly Text[] slotLabels = new Text[SaveSystem.SlotCount];
     readonly Button[] slotDeletes = new Button[SaveSystem.SlotCount];
     Text statsLabel, uiScaleValue, sensitivityValue, zoomValue, followLabel, volumeValue, fullscreenLabel, invertLabel, invertManualLabel, sensitivityManualValue;
+    Text gfxMasterLabel, gfxShadowsLabel, gfxAaLabel, gfxStpLabel, gfxScaleValue, gfxSsaoLabel, gfxBloomLabel, gfxBlurLabel, gfxVignetteLabel, gfxFogValue;
     MenuBackdrop backdrop;
 
     const float PanelX = 340f;          // centre of the left column
@@ -33,12 +34,14 @@ public class MenuUI : MonoBehaviour
         BuildMainMenu(root);
         BuildPauseMenu(root);
         BuildSettings(root);
+        BuildGraphics(root);
         BuildSlots(root);
         BuildConfirm(root);
 
         mainMenu.SetActive(false);
         pauseMenu.SetActive(false);
         settingsMenu.SetActive(false);
+        graphicsMenu.SetActive(false);
         slotMenu.SetActive(false);
         confirmDialog.SetActive(false);
     }
@@ -361,10 +364,60 @@ public class MenuUI : MonoBehaviour
         hint.text = "Камера крутится движением мыши. Зажми Alt, чтобы освободить курсор.";
         UIFactory.PlaceCentered(hint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, y - 56f), new Vector2(1000f, 36f));
 
+        var gfx = SovietUI.Button("Graphics", t, () => ShowGraphics(true), out var gLabel, 32);
+        gLabel.text = "Графика";
+        UIFactory.PlaceCentered((RectTransform)gfx.transform, new Vector2(0.5f, 0.5f), new Vector2(-230f, y - 124f), new Vector2(420f, 70f));
         var back = SovietUI.Button("Back", t, () => ShowSettings(false), out var bLabel, 32);
         bLabel.text = "Назад";
-        UIFactory.PlaceCentered((RectTransform)back.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, y - 124f), new Vector2(420f, 70f));
+        UIFactory.PlaceCentered((RectTransform)back.transform, new Vector2(0.5f, 0.5f), new Vector2(230f, y - 124f), new Vector2(420f, 70f));
         SovietUI.Ants(t, 6);
+    }
+
+    // ---------- Graphics page (see GraphicsApplier / Docs/Design/GRAPHICS_OPTIONS.md) ----------
+
+    static readonly string[] ShadowNames = { "Низкие", "Средние", "Высокие" };
+    static readonly string[] AaNames = { "Выкл", "SMAA", "TAA" };
+
+    void BuildGraphics(Transform root)
+    {
+        var bg = UIFactory.Image("GraphicsMenu", root, SovietUI.Dim);
+        UIFactory.Stretch(bg.rectTransform);
+        graphicsMenu = bg.gameObject;
+        var plate = SovietUI.LargePanel("Plate", bg.transform);
+        UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1160f, 860f));
+        var banner = SovietUI.RedPlate("Banner", plate.transform);
+        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 366f), new Vector2(620f, 84f));
+        var title = SovietUI.Label("Title", banner.transform, 54, TextAnchor.MiddleCenter);
+        title.text = "ГРАФИКА";
+        UIFactory.Stretch(title.rectTransform);
+        var t = plate.transform;
+
+        const float pitch = 58f;
+        float y = 270f;
+        ToggleRow(t, "Улучшенная графика (общий выключатель)", y, () => GameSettings.GfxEnhanced = !GameSettings.GfxEnhanced, out gfxMasterLabel);
+        ToggleRow(t, "Тени (дальность)", y -= pitch, () => GameSettings.ShadowQuality = (GameSettings.ShadowQuality + 1) % (GameSettings.MaxShadowQuality + 1), out gfxShadowsLabel);
+        ToggleRow(t, "Сглаживание", y -= pitch, () => GameSettings.AntiAliasing = (GameSettings.AntiAliasing + 1) % (GameSettings.MaxAntiAliasing + 1), out gfxAaLabel);
+        ToggleRow(t, "Апскейлер STP", y -= pitch, () => GameSettings.UpscalerStp = !GameSettings.UpscalerStp, out gfxStpLabel);
+        gfxScaleValue = StepperRow(t, "Масштаб рендера", y -= pitch, d => GameSettings.RenderScaleTenths += d);
+        ToggleRow(t, "Затенение углов (SSAO)", y -= pitch, () => GameSettings.Ssao = !GameSettings.Ssao, out gfxSsaoLabel);
+        ToggleRow(t, "Свечение (Bloom)", y -= pitch, () => GameSettings.Bloom = !GameSettings.Bloom, out gfxBloomLabel);
+        ToggleRow(t, "Размытие движения", y -= pitch, () => GameSettings.MotionBlur = !GameSettings.MotionBlur, out gfxBlurLabel);
+        ToggleRow(t, "Виньетка", y -= pitch, () => GameSettings.Vignette = !GameSettings.Vignette, out gfxVignetteLabel);
+        gfxFogValue = StepperRow(t, "Туман и дымка", y -= pitch, d => GameSettings.FogHalves += d);
+
+        var hint = SovietUI.Label("Hint", t, 20, TextAnchor.MiddleCenter, false);
+        hint.text = "Общий выключатель «Выкл» возвращает прежний вид. Тени и STP могут снижать частоту кадров.";
+        UIFactory.PlaceCentered(hint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, y - 56f), new Vector2(1060f, 36f));
+
+        var back = SovietUI.Button("Back", t, () => ShowGraphics(false), out var bLabel, 32);
+        bLabel.text = "Назад";
+        UIFactory.PlaceCentered((RectTransform)back.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, y - 124f), new Vector2(420f, 70f));
+    }
+
+    void ShowGraphics(bool show)
+    {
+        if (show) RefreshSettings();
+        graphicsMenu.SetActive(show);
     }
 
     void ToggleRow(Transform parent, string name, float y, Action toggle, out Text valueLabel)
@@ -408,6 +461,18 @@ public class MenuUI : MonoBehaviour
         invertManualLabel.text = GameSettings.InvertVerticalManual ? "Вкл" : "Выкл";
         invertLabel.text = GameSettings.InvertVertical ? "Вкл" : "Выкл";
         fullscreenLabel.text = Screen.fullScreen ? "Вкл" : "Выкл";
+
+        string OnOff(bool v) => v ? "Вкл" : "Выкл";
+        gfxMasterLabel.text = OnOff(GameSettings.GfxEnhanced);
+        gfxShadowsLabel.text = ShadowNames[GameSettings.ShadowQuality];
+        gfxAaLabel.text = AaNames[GameSettings.AntiAliasing];
+        gfxStpLabel.text = OnOff(GameSettings.UpscalerStp);
+        gfxScaleValue.text = $"{GameSettings.RenderScaleTenths * 10}%";
+        gfxSsaoLabel.text = OnOff(GameSettings.Ssao);
+        gfxBloomLabel.text = OnOff(GameSettings.Bloom);
+        gfxBlurLabel.text = OnOff(GameSettings.MotionBlur);
+        gfxVignetteLabel.text = OnOff(GameSettings.Vignette);
+        gfxFogValue.text = GameSettings.FogHalves == 0 ? "нет" : $"x{GameSettings.FogHalves * 0.5f:0.#}";
     }
 
     void ShowSettings(bool show)
@@ -416,15 +481,16 @@ public class MenuUI : MonoBehaviour
         settingsMenu.SetActive(show);
     }
 
-    public bool SettingsOpen => settingsMenu != null && settingsMenu.activeSelf;
+    public bool SettingsOpen => (settingsMenu != null && settingsMenu.activeSelf) || (graphicsMenu != null && graphicsMenu.activeSelf);
 
-    public void CloseSettings() => ShowSettings(false);
+    public void CloseSettings() { graphicsMenu.SetActive(false); ShowSettings(false); }
 
     // Esc: closes the topmost sub-screen; false if none was open.
     public bool CloseTopScreen()
     {
         if (confirmDialog.activeSelf) confirmDialog.SetActive(false);
         else if (slotMenu.activeSelf) slotMenu.SetActive(false);
+        else if (graphicsMenu.activeSelf) graphicsMenu.SetActive(false);
         else if (settingsMenu.activeSelf) settingsMenu.SetActive(false);
         else return false;
         return true;
@@ -474,7 +540,7 @@ public class MenuUI : MonoBehaviour
     {
         if (pauseMenu != null) pauseMenu.SetActive(visible);
         if (visible && manualPanel != null) RefreshManualPanel();
-        if (!visible && settingsMenu != null) settingsMenu.SetActive(false);
+        if (!visible && settingsMenu != null) { settingsMenu.SetActive(false); graphicsMenu.SetActive(false); }
         if (!visible && slotMenu != null) slotMenu.SetActive(false);
         if (!visible && confirmDialog != null) confirmDialog.SetActive(false);
     }

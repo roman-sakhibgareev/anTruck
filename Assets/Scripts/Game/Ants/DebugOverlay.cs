@@ -80,6 +80,11 @@ public class DebugOverlay : MonoBehaviour
         AddToggle(() => options.showIntents, v => options.showIntents = v, "Намерения групп");
         AddToggle(() => NightMods.Enabled, v => NightMods.Enabled = v, "Ночное поведение муравьёв");
         AddToggle(() => Blood.Enabled, v => Blood.Enabled = v, "Кровь");
+        AddToggle(() => GameSettings.GfxEnhanced, v => GameSettings.GfxEnhanced = v, "Улучшенная графика");
+        AddStepper(() => $"Тени: {GameSettings.ShadowQuality}", () => GameSettings.ShadowQuality--, () => GameSettings.ShadowQuality++);
+        AddStepper(() => $"Сглаж.: {GameSettings.AntiAliasing}", () => GameSettings.AntiAliasing--, () => GameSettings.AntiAliasing++);
+        AddToggle(() => GameSettings.UpscalerStp, v => GameSettings.UpscalerStp = v, "STP апскейлер");
+        AddToggle(() => GameSettings.Ssao, v => GameSettings.Ssao = v, "SSAO");
         AddStepper(() => $"Колонн x{AnthillSystem.ForageSplit:0.#}", () => AnthillSystem.ForageSplit = Mathf.Max(1f, AnthillSystem.ForageSplit - 0.5f), () => AnthillSystem.ForageSplit = Mathf.Min(12f, AnthillSystem.ForageSplit + 0.5f));
         AddStepper(() => $"Видимость {settings.materializeRadius:0} м", () => settings.materializeRadius = Mathf.Max(80f, settings.materializeRadius - 40f), () => settings.materializeRadius = Mathf.Min(600f, settings.materializeRadius + 40f));
         AddStepper(() => $"Макс. ант: {settings.maxMaterializedAnts}", () => settings.maxMaterializedAnts = Mathf.Max(100, settings.maxMaterializedAnts - 100), () => settings.maxMaterializedAnts += 100);

@@ -102,4 +102,35 @@ public static class GameSettings
         get { Load(); return follow; }
         set { Load(); follow = value; PlayerPrefs.SetInt(FollowKey, value ? 1 : 0); PlayerPrefs.Save(); }
     }
+
+    // ---------- Graphics (applied by GraphicsApplier; defaults reproduce the original look) ----------
+
+    static bool GfxBool(string key, bool def) => PlayerPrefs.GetInt(key, def ? 1 : 0) != 0;
+    static void SetGfxBool(string key, bool v) { PlayerPrefs.SetInt(key, v ? 1 : 0); PlayerPrefs.Save(); GraphicsApplier.Apply(); }
+    static int GfxInt(string key, int def, int min, int max) => Mathf.Clamp(PlayerPrefs.GetInt(key, def), min, max);
+    static void SetGfxInt(string key, int v, int min, int max) { PlayerPrefs.SetInt(key, Mathf.Clamp(v, min, max)); PlayerPrefs.Save(); GraphicsApplier.Apply(); }
+
+    // Master switch: off = every graphics option below is ignored and the original look is used.
+    public static bool GfxEnhanced { get => GfxBool("gfx.on", true); set => SetGfxBool("gfx.on", value); }
+
+    // Shadow quality: 0 low (50 m, 2048 map = original), 1 medium (100 m), 2 high (150 m, 4096 map).
+    public const int MaxShadowQuality = 2;
+    public static int ShadowQuality { get => GfxInt("gfx.shadows", 0, 0, MaxShadowQuality); set => SetGfxInt("gfx.shadows", value, 0, MaxShadowQuality); }
+
+    // Anti-aliasing: 0 off, 1 SMAA, 2 TAA.
+    public const int MaxAntiAliasing = 2;
+    public static int AntiAliasing { get => GfxInt("gfx.aa", 0, 0, MaxAntiAliasing); set => SetGfxInt("gfx.aa", value, 0, MaxAntiAliasing); }
+
+    // Render scale in tenths (5..10); STP upscaler on = the lower resolution is reconstructed instead of stretched.
+    public static int RenderScaleTenths { get => GfxInt("gfx.scale", 10, 5, 10); set => SetGfxInt("gfx.scale", value, 5, 10); }
+    public static bool UpscalerStp { get => GfxBool("gfx.stp", false); set => SetGfxBool("gfx.stp", value); }
+
+    public static bool Ssao { get => GfxBool("gfx.ssao", true); set => SetGfxBool("gfx.ssao", value); }
+    public static bool Bloom { get => GfxBool("gfx.bloom", true); set => SetGfxBool("gfx.bloom", value); }
+    public static bool MotionBlur { get => GfxBool("gfx.motionblur", true); set => SetGfxBool("gfx.motionblur", value); }
+    public static bool Vignette { get => GfxBool("gfx.vignette", true); set => SetGfxBool("gfx.vignette", value); }
+
+    // Weather fog / haze density multiplier in halves (0 = no weather fog, 2 = original, 4 = double).
+    public static int FogHalves { get => GfxInt("gfx.fog", 2, 0, 4); set => SetGfxInt("gfx.fog", value, 0, 4); }
+    public static float FogScale => GfxEnhanced ? FogHalves * 0.5f : 1f;
 }

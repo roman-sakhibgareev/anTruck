@@ -153,7 +153,7 @@ public class DayNightCycle : MonoBehaviour
     void ApplyFog(float day, float cloud, float rain, float fog)
     {
         // Haze rises with cloud and rain; thick fog is its own weather. Clear days keep the scene's fog setting.
-        float density = fog * 0.03f + rain * 0.003f + cloud * 0.0006f;
+        float density = (fog * 0.03f + rain * 0.003f + cloud * 0.0006f) * GameSettings.FogScale;
         if (density < 0.0003f) { RenderSettings.fog = origFog; RenderSettings.fogColor = origFogColor; RenderSettings.fogMode = origFogMode; RenderSettings.fogDensity = origFogDensity; return; }
         Color dayFog = Color.Lerp(new Color(0.66f, 0.72f, 0.80f), new Color(0.55f, 0.57f, 0.60f), Mathf.Max(cloud, rain));
         RenderSettings.fog = true;
