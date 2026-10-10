@@ -30,6 +30,15 @@ public class CameraFollow : MonoBehaviour
     [Header("Scroll wheel zoom")]
     // Distance per scroll unit, times GameSettings.ZoomSpeed.
     public float zoomPerScroll = 0.08f;
+
+    [Header("Speed feel (physics-neutral)")]
+    [Tooltip("Extra orbit distance at 100 km/h, m (the camera drops back as the truck speeds up).")]
+    public float speedPullBack = 2.5f;
+    [Tooltip("Extra field of view at 100 km/h, degrees.")]
+    public float speedFov = 7f;
+    public float speedFeelSmooth = 3f;
+    float speedFeel;
+    Rigidbody targetBody;
     public float minDistance = 3f;
     public float maxDistance = 30f;
 
@@ -236,9 +245,13 @@ public class CameraFollow : MonoBehaviour
         // Manual fire: orbit around a point above the roof and look along the view direction itself
         // (the crosshair is the screen centre), instead of looking down at the truck.
         bool manual = TruckWeapons.ManualAim;
+        if (targetBody == null || targetBody.transform != target) targetBody = target.GetComponent<Rigidbody>();
+        float kmh = targetBody != null && !targetBody.isKinematic ? targetBody.linearVelocity.magnitude * 3.6f : 0f;
+        float feelWanted = Scoped || manual ? 0f : Mathf.Clamp01(kmh / 100f);
+        speedFeel = Mathf.Lerp(speedFeel, feelWanted, 1f - Mathf.Exp(-speedFeelSmooth * Time.unscaledDeltaTime));
         Quaternion orbitRotation = Quaternion.Euler(pitch, yaw, 0f);
         Vector3 orbitPivot = target.position + (manual ? Vector3.up * manualPivotHeight : Vector3.zero);
-        Vector3 desiredPosition = orbitPivot + orbitRotation * new Vector3(0f, 0f, -(Scoped ? 0.05f : manual ? manualDistance : distance));
+        Vector3 desiredPosition = orbitPivot + orbitRotation * new Vector3(0f, 0f, -(Scoped ? 0.05f : manual ? manualDistance : distance + speedPullBack * speedFeel));
         smoothedPosition = Vector3.SmoothDamp(smoothedPosition, desiredPosition, ref velocity, positionSmoothTime);
         shake = Mathf.MoveTowards(shake, 0f, shakeDecay * Time.unscaledDeltaTime);
         Vector3 camPos = smoothedPosition + Random.insideUnitSphere * (shake * shake * shakeAmplitude);
@@ -247,7 +260,7 @@ public class CameraFollow : MonoBehaviour
         if (antManager != null) camPos.y = Mathf.Max(camPos.y, antManager.GroundHeight(camPos) + minHeightAboveGround);
         transform.position = camPos;
         if (cam != null && baseFov > 0f)
-            cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, Scoped ? scopeFov : baseFov, 1f - Mathf.Exp(-fovSmooth * Time.unscaledDeltaTime));
+            cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, Scoped ? scopeFov : baseFov + speedFov * speedFeel, 1f - Mathf.Exp(-fovSmooth * Time.unscaledDeltaTime));
 
         Vector3 targetLookDir = manual ? orbitRotation * Vector3.forward : (target.position + Vector3.up * 0.5f) - smoothedPosition;
         currentLookDir = Vector3.Slerp(currentLookDir.sqrMagnitude > 0.0001f ? currentLookDir : targetLookDir, targetLookDir, lookSmoothSpeed * Time.deltaTime);

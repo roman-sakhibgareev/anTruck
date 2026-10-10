@@ -398,13 +398,13 @@ public class CarController : MonoBehaviour
     }
 
     // The steering lock the front tyres can actually hold at this speed: tan(angle) = wheelbase * lateral accel / v^2.
-    // Never below 12% of the full lock, so the truck still turns at speed.
+    // Never below minLockFraction of the full lock, so the truck still turns at speed.
     float GripLimitedLock(DriveTuning t, float speed)
     {
         float grip = (surfaceGrip[0] + surfaceGrip[1]) * 0.5f * gripStat;
         float lateral = Mathf.Max(0.5f, t.steerLateralG * 9.81f * grip);
         float limit = Mathf.Atan(Wheelbase() * lateral / Mathf.Max(1f, speed * speed)) * Mathf.Rad2Deg;
-        return Mathf.Max(limit, t.maxSteerAngle * 0.12f);
+        return Mathf.Max(limit, t.maxSteerAngle * t.minLockFraction);
     }
 
     // ESC-like layer. Yaw that outruns what the steering asks for, a body that slides sideways past the
@@ -435,7 +435,7 @@ public class CarController : MonoBehaviour
             // Expected turning rate from the steering angle (bicycle model); extra rotation is damped.
             float expected = forwardSpeed * Mathf.Tan(currentSteer * Mathf.Deg2Rad) / Wheelbase();
             float excess = yaw - expected;
-            float tolerance = 0.35f;
+            float tolerance = 0.6f;
             if (Mathf.Abs(excess) > tolerance && Mathf.Sign(excess) == Mathf.Sign(yaw))
                 accel -= Mathf.Sign(excess) * (Mathf.Abs(excess) - tolerance) * 6f;
 

@@ -132,6 +132,7 @@ public class TuningPanel : MonoBehaviour
         Add("Руль на макс. скорости", () => t.highSpeedSteerFraction, v => t.highSpeedSteerFraction = v, 0.1f, 1f);
         Header("Устойчивость");
         Add("Руль по сцеплению (боковое g)", () => t.steerLateralG, v => t.steerLateralG = v, 0.3f, 1.5f);
+        Add("Мин. угол руля, доля", () => t.minLockFraction, v => t.minLockFraction = v, 0.1f, 1f);
         Add("Стабилизатор, сила", () => t.stabilityStrength, v => t.stabilityStrength = v, 0f, 3f);
         Add("Угол сноса, °", () => t.slipAngleLimitDeg, v => t.slipAngleLimitDeg = v, 4f, 35f, "{0:0}");
         Add("Макс. скорость вращения, рад/с", () => t.maxYawRate, v => t.maxYawRate = v, 1f, 5f);

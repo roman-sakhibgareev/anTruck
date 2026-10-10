@@ -54,12 +54,17 @@ Figures are from memory of factory data (approximate, not re-checked against a s
 
 ## Anti spin-out stability layer (2026-10-11)
 Problem: a fast, hard turn could spin the truck round several times (steering lock only shrank linearly with speed, nothing limited yaw once the tail stepped out).
-- **Grip-limited steer lock** (`CarController.GripLimitedLock`): lock <= atan(wheelbase * lateralG * g * grip / v^2), never below 12% of full lock. `steerLateralG` 1.1 by default.
+- **Grip-limited steer lock** (`CarController.GripLimitedLock`): lock <= atan(wheelbase * lateralG * g * grip / v^2), never below 12% of full lock. `steerLateralG` 1.8 by default (was 1.1, which made turning heavy), and the lock never drops below `minLockFraction` 0.35 of full lock.
 - **Stabiliser** (`ApplyStability`): a counter-torque against yaw above the bicycle-model rate for the steering angle, a torque turning the nose toward the velocity when the body slip angle passes `slipAngleLimitDeg` (12 deg), and +25% rear side grip while it acts. Faded out by the handbrake and below ~4-8 m/s, and off with fewer than 2 wheels on the ground.
-- **Yaw cap** `maxYawRate` 2.4 rad/s (soft above 85%, 1.5x with the handbrake).
+- **Yaw cap** `maxYawRate` 3 rad/s (soft above 85%, 1.5x with the handbrake).
 - F3 "Устойчивость" sliders; `Report()` shows yaw and `esc`.
-- Tested: GAZ-AA full lock at ~60 km/h on the polygon holds a steady turn (yaw ~0.5 rad/s, stabiliser idle). **Not tested:** hard flicks at top speed with fast trucks on field/rain, handbrake drifts, reverse. The lock is now smaller at mid speed than before, so turns are wider: raise `steerLateralG` if it feels sluggish.
+- Retune 2026-10-11 after "turning is too hard": full lock at 30-90 km/h on the flat polygon (GAZ-AA, `gripRoad` set to 1.0 and 0.52 to imitate road / field). Layer off: spins from ~50 km/h on field (body slip 47-55 deg) and 60 km/h on road. First defaults (1.1 g): turns sustained only 0.5-0.6 g on field at 50 km/h, radius ~2x too wide. New defaults: 0.7-0.9 g on field, 0.8-1.1 g on road, body slip stays under ~15 deg, no spin; stabiliser rarely acts (tolerance raised to 0.6 rad/s). Test is a velocity-injected full-lock transient, noisy (some runs briefly stall); the human feel is not yet judged.
+- Tested earlier: GAZ-AA full lock at ~60 km/h on the polygon holds a steady turn (yaw ~0.5 rad/s, stabiliser idle). **Not tested:** hard flicks at top speed with fast trucks on field/rain, handbrake drifts, reverse. The lock is now smaller at mid speed than before, so turns are wider: raise `steerLateralG` if it feels sluggish.
 - `DriveTuningDefaults.json` (read-only) was not regenerated, so "СБРОС К УМОЛЧАНИЯМ" leaves the new fields as they are.
+
+## Speed check (2026-10-11)
+User: the speedometer shows 40 km/h but the truck feels faster. The gauge is `|dot(rb.linearVelocity, forward)| * 3.6` (`CarController.SpeedKmh`). Measured on the polygon (GAZ-AA, two samples 3.3 s apart): distance travelled / time = 18.4 km/h vs the gauge average 18.3 km/h, and 12.3 vs 10.7 km/h while accelerating nonlinearly (so within sampling error); `rb.linearVelocity.magnitude` equals the gauge. The truck model is real size (GAZ-AA 5.2 m), `timeScale` 1: the gauge tells the truth, 40 km/h = 11 m/s ~ 2 truck lengths per second.
+Likely reason it feels fast: the orbit camera is 8 m behind with 60 deg FOV and the map has few near landmarks. Added a physics-neutral camera effect (`CameraFollow.speedPullBack` 2.5 m and `speedFov` 7 deg at 100 km/h, smoothed, off when scoped or aiming). Judge by feel; set both to 0 to switch it off. If it still feels too fast, options are lowering `topSpeedScale` or scaling the gauge (not done).
 
 ## Known gaps
 - Per-truck feel only smoke-tested (all eight accelerate, shift and top out at their own numbers); the KrAZ/Ural launch on grass is slow and spins the wheels, tyres/wheel size are the same for all trucks.
@@ -92,3 +97,4 @@ Problem: a fast, hard turn could spin the truck round several times (steering lo
 - 2026-10-09: gearbox, gauges, F3 panel, surface grip, handbrake, tyre tracks, quick start.
 - 2026-10-09: KrAZ stalled near 22 km/h: wheelspin inflated engine revs and tripped the rev limiter while the gearbox (road-speed based) never upshifted. The limiter now uses road-speed revs +15% +150 rpm (`Drivetrain.Step`). **Not play-tested**; test on the polygon (`TEST_POLYGON_AND_FIXES.md`).
 - 2026-10-11: anti spin-out layer (grip-limited steer lock, yaw stabiliser, yaw cap); tires: see `TIRES.md`.
+- 2026-10-11: stability layer retuned (turning was heavy: `steerLateralG` 1.8, `minLockFraction`, yaw tolerance 0.6, cap 3); speed check + speed-based camera.

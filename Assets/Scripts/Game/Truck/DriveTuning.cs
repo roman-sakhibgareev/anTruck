@@ -57,13 +57,15 @@ public class DriveTuning : ScriptableObject
     [Tooltip("Limits the steering lock to what the tyres can hold at the current speed.")]
     public bool gripLimitedSteer = true;
     [Tooltip("Lateral acceleration (in g) the steering lock is sized for on grip 1.0.")]
-    public float steerLateralG = 1.1f;
+    public float steerLateralG = 1.8f;
+    [Tooltip("The steering lock never drops below this share of the full lock, so the truck always turns.")]
+    [Range(0.1f, 1f)] public float minLockFraction = 0.35f;
     [Tooltip("Counter-torque against yaw that outruns the steering (0 = off).")]
     public float stabilityStrength = 1f;
     [Tooltip("Body slip angle (velocity vs heading) where the stabiliser starts to act, degrees.")]
     public float slipAngleLimitDeg = 12f;
     [Tooltip("Hard cap of the turning rate, rad/s (soft above 85%).")]
-    public float maxYawRate = 2.4f;
+    public float maxYawRate = 3f;
 
     [Header("Weight")]
     [Tooltip("Multiplies the real curb weight of the current truck (upgrades and cargo are added on top).")]
