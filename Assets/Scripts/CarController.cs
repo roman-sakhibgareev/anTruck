@@ -38,6 +38,8 @@ public class CarController : MonoBehaviour
 
     // Scales both motor torque and top speed; driven by the truck's Speed stat.
     [HideInInspector] public float powerMultiplier = 1f;
+    // Level-up cards: engine torque (horsepower), top speed, gearbox shift speed. 1 = no cards.
+    [HideInInspector] public float cardTorque = 1f, cardTopSpeed = 1f, cardShift = 1f;
     // Off while the truck is dead or the garage window is open: no throttle, brakes on.
     [HideInInspector] public bool inputEnabled = true;
 
@@ -95,7 +97,7 @@ public class CarController : MonoBehaviour
     // Empty tank: the engine gets no throttle (the truck coasts and brakes normally).
     public bool OutOfFuel => entity != null && entity.Fuel != null && entity.Fuel.IsEmpty;
     public float RedlineRpm => Tuning.redlineRpm;
-    public float TopSpeedKmh => Profile.topSpeed * 3.6f * Mathf.Max(0.05f, powerMultiplier * (entity != null ? entity.SlowFactor : 1f));
+    public float TopSpeedKmh => Profile.topSpeed * 3.6f * Mathf.Max(0.05f, powerMultiplier * cardTopSpeed * (entity != null ? entity.SlowFactor : 1f));
     public Surface SurfaceUnder(int wheel) => surfaces[wheel];
     public float SlipForward(int wheel) => slipForward[wheel];
     public float SlipSide(int wheel) => slipSide[wheel];
@@ -265,7 +267,8 @@ public class CarController : MonoBehaviour
         float horizontal = Mathf.Clamp(commands.steer, -1f, 1f);
         handbrakeNow = commands.brake && inputEnabled;
 
-        float power = powerMultiplier * (entity != null ? entity.SlowFactor : 1f);
+        // 'power' sets the gearing's top speed (and the torque curve); the cards scale the top speed and the torque on top.
+        float power = powerMultiplier * cardTopSpeed * (entity != null ? entity.SlowFactor : 1f);
         float forwardSpeed = Vector3.Dot(rb.linearVelocity, transform.forward);
         ForwardSpeed = forwardSpeed;
 
@@ -306,7 +309,7 @@ public class CarController : MonoBehaviour
         wheelOmega = Mathf.Lerp(wheelOmega, wheelNow, 1f - Mathf.Exp(-dt / 0.15f));
         float groundOmega = Mathf.Abs(forwardSpeed) / radius;
         float drivenOmega = Mathf.Max(groundOmega, wheelOmega);
-        var drive = drivetrain.Step(dt, t, profile, power, radius, throttle, reverse, forwardSpeed, drivenOmega, groundOmega);
+        var drive = drivetrain.Step(dt, t, profile, power, radius, throttle, reverse, forwardSpeed, drivenOmega, groundOmega, cardTorque, cardShift);
 
         float motor = drive.wheelTorque * 0.5f;
         // Traction control: the more the driven wheels spin past the grip, the more the engine is cut.

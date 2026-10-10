@@ -1,25 +1,55 @@
 # Level-up cards
 
-**Status:** Common tier only. Each card adds 2–5% per level (was a flat +50% test value). No other tiers yet.
+**Status:** Built and compiled; stats, panels and rolls checked in Play Mode via debug. Not play-tested for feel or balance. 20 card kinds in 3 categories, 5 rarity tiers with rolled values, a card viewer (C / pause menu / death screen).
 
 ## Where the code is
-- `Assets/Scripts/Game/TruckStats.cs` — `CardPercents` table / `CardPercent(type)`; used by `RebuildCards` and `PickupRadiusMultiplier`.
-- `Assets/Scripts/Game/UpgradeSystem.cs` — card catalog and text; the "+N%" line is generated from the same table.
-- `TruckDefinition.cardBonus` / `accuracyCardFactor` removed (old values stay as orphan data in `TruckDefinition.asset`, harmless).
+- `Assets/Scripts/Game/Cards/CardDefs.cs` — `CardCategory`, `CardTier`, `CardPick`, static `Cards` (category lists, tier odds/ranges/colours, rolling, titles, description text).
+- `Assets/Scripts/Game/TruckStats.cs` — `UpgradeType` enum (kinds are only appended), `ApplyPick`, `Picks`, migration, per-kind sums and aggregates (`CritChance`, `DoubleShotChance`, `RegenPerSecond`, `DamageTakenMultiplier`, `TorqueCardMult`, …).
+- `Assets/Scripts/Game/UpgradeSystem.cs` — offer: one card per category, each rolled for tier and value.
+- `Assets/Scripts/Game/UI/CardsPanel.cs` — viewer; `GameUI.cs` (level-up cards, death button), `MenuUI.cs` (pause button, Help page).
+- Effects: `Weapons/WeaponController.cs` (crit, double shot), `CarController.cs` + `Truck/Drivetrain.cs` (torque, top speed, shift speed), `TruckHealth.cs` (regen, plating), `AntManager.cs` (ram), `Truck/TruckFuel.cs` (fuel efficiency).
+- Save: `TruckState.cards` (`CardPick[]`) next to the old `cardLevels` (per-kind counts).
+
+## Cards
+| Category (colour) | Kinds |
+|---|---|
+| Firepower (red) | Range, Damage, FireRate, TurnSpeed, Accuracy, Double shot, Crit chance, Crit damage |
+| Mobility (green) | Grip, Horsepower, Transmission, Max speed, Bio capacity, Bio magnet, XP magnet, Fuel efficiency |
+| Defence (blue) | Max HP (old "Броня"), Regen, Plating (damage reduction), Ram |
+
+Tiers (value range / drop chance): Common white 1–3 % / 80.5 %, Uncommon green 3–5 % / 12 %, Rare blue 5–10 % / 5 %, Epic violet 10–15 % / 2 %, Legendary gold 15–25 % / 0.5 %. Value is uniform in the range, rounded to 0.1 %. Verified on 100 000 rolls: 80.3 / 12.1 / 5.0 / 2.05 / 0.51 %.
 
 ## Decisions and deviations
 | Choice | Why |
 |---|---|
-| Fixed value per stat, not a random 1–5% roll | Card levels are saved as ints per type; a roll would need new save data. Fixed values keep saves compatible and the numbers readable. A roll is the natural way to add tiers later. |
-| Range/Damage/FireRate 3%, Health/Turn/Bio/Xp 5%, Speed 2%, Accuracy −4% spread (multiplicative) | Speed also scales motor torque, so it gets the lowest value; damage-type stats sit in the middle; utility stats (turn, pickup radius) can be higher. Untuned. |
-| Table lives in code, not on `TruckDefinition` | One value per card type is needed, the single field could not express it. Per-truck overrides can come back if trucks should differ. |
+| Every offer = exactly one card per category (keys 1/2/3 = red/green/blue) | Reading of "always 3 categories to select from". Each category has ≥ 4 kinds so no duplicates inside an offer. |
+| `UpgradeType` extended by appending; `Health` reused as Max HP, `Speed` as Max speed | Saved `cardLevels` are indexed by this enum, and the truck-armour/engine visual pieces key on these levels. |
+| New `TruckState.cards` with tier + value per pick; `cardLevels` kept as counts | Rolled values need per-pick storage; visuals/mass still use counts. |
+| Old saves: missing picks are turned into Common picks at the old fixed percent (`Cards.LegacyValue`) | Loaded trucks keep their strength. Checked with `SetCardLevels`. |
+| Percent cards add up (Σ); Accuracy, Plating, Fuel efficiency multiply (Π(1−v)); Plating floor ×0.4 damage taken, Fuel floor ×0.3 burn; double shot / crit chance capped at 100 % | Stops stacking from reaching immunity / free fuel / certainty. Caps are untuned guesses. |
+| Max speed card no longer scales the whole `Speed` stat. Horsepower = torque only; Max speed = gearing top + speed cap (so it also adds torque, as the old Speed card did); Transmission = shorter shift time | The three cards are separate in the request. `Drivetrain.Step` got optional `torqueScale` / `shiftScale`. |
+| Regen: first card unlocks 0.5 HP / 30 s, later cards add their % to that rate (the first card's roll is not counted) | Literal reading, confirmed by the user. Very weak until high tiers: 20 Epic regen cards ≈ ×3.7. |
+| Crit rolled per projectile (each shotgun pellet separately), base crit ×1.5, "Crit damage" multiplies that (1.5 × (1+Σ)) | Smoother results for pellets. |
+| Double shot repeats the whole volley, free (no extra ammo) | Simple; ammo packs would otherwise drain twice. |
+| Crit / double shot only for truck weapons, not base towers | Cards belong to the truck. |
+| Extra cards added on request: Plating, Ram, Fuel efficiency | Defence had only Max HP + Regen. |
+| The viewer is its own canvas (sort 20), C pauses the game (`PauseReason.Cards`); death screen opens it read-only from a snapshot taken before the truck is reset | Must draw above the pause menu; the truck is already reset when the death screen shows. |
+| Level-up card stamp now says "УЖЕ: n" (owned of this kind) instead of "УР. a → b" | Levels no longer map to one fixed value. |
 
 ## Known gaps
-- Not play-tested; values are a first guess. Existing saves keep their card levels, so a loaded truck with many cards becomes weaker than before.
-- Mass added by card visuals (`+N кг`) is unchanged.
+- Balance is untuned (especially Legendary 25 % stacking, Plating, Horsepower/Max speed interplay).
+- No crit feedback (no number/colour/sound); crits are invisible except in kill speed.
+- The garage stat view and `DebugOverlay` text for max speed read the `Speed` stat; only the HUD stats panel shows `TopSpeed` with cards.
+- Max speed cards also raise the engine-torque curve (power²), so they accelerate too.
+- The tier line on the level-up cards is small (20 px); the "■" markers in the viewer render as dashes in the Courier font.
+- Not done: save/load round trip of new picks was not run (JsonUtility handles `[Serializable]` struct arrays, checked only in memory).
+- No Blender assets: the new cards have no truck visuals.
+- Card ideas not built: pierce chance, explosion radius, ammo-pack capacity, XP gain, bio-drop bonus, thorns, overheal/shield, revive once, magnet pull speed, headlight range.
 
 ## Process notes
-- No scene rebuild needed.
+- No scene rebuild needed (UI is built at runtime). Reset cards via F1 → "Сбросить карточки"; the F1 menu has a tier selector for added cards.
+- The test run used `NewGame()` and overwrote save slot 1 (see the work summary).
 
 ## Implementation log
-- 2026-10-09: replaced flat +50% test bonuses with the common-tier table above.
+- 2026-10-09: replaced flat +50% test bonuses with a common-tier table (2–5 %).
+- 2026-10-10: categories, 5 tiers with rolled values, one offer per category, 11 new kinds, viewer panel, death-screen list, debug tier selector; this doc rewritten.

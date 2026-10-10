@@ -2,13 +2,20 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum UpgradeType { Range, Damage, FireRate, Health, Speed, TurnSpeed, Accuracy, BioRadius, XpRadius }
+// New kinds are only ever appended: saved card levels are indexed by this enum. Health is the
+// "max HP" card, Speed the "max speed" card (see Cards for titles and categories).
+public enum UpgradeType
+{
+    Range, Damage, FireRate, Health, Speed, TurnSpeed, Accuracy, BioRadius, XpRadius,
+    DoubleShot, CritChance, CritDamage, Grip, Horsepower, Transmission, BioCapacity, Regen, Plating, Ram, FuelEfficiency,
+}
 
 // Final truck characteristics. Each stat is
 //     (base + Σ Flat) × (1 + Σ Percent) × Π Multiply
 // over all modifier sources: one source per installed part slot plus one for upgrade cards
-// (a card level is a Percent modifier of CardPercent(type); Accuracy multiplies the
-// spread by 1 - CardPercent per level). Truck stats take their base from TruckDefinition,
+// (every picked card carries its own rolled value, see CardPick; stats add the values up as a
+// Percent modifier, Accuracy multiplies the spread by 1 - value per card; the other card
+// effects are aggregates below). Truck stats take their base from TruckDefinition,
 // weapon stats from a WeaponDefinition: Get() uses the primary weapon (mount 0), GetWeapon()
 // any weapon — every mounted weapon gets the same cards. Changed fires after a recalculation.
 public class TruckStats : MonoBehaviour
@@ -111,52 +118,115 @@ public class TruckStats : MonoBehaviour
 
     public int[] CardLevels => (int[])cardLevels.Clone();
 
-    public void ApplyUpgrade(UpgradeType type)
+    // Every card picked so far, in pick order (the source of truth; cardLevels are the per-type counts).
+    public CardPick[] Picks
     {
-        cardLevels[(int)type]++;
-        RebuildCards();
-        Upgraded?.Invoke(type);
+        get
+        {
+            EnsureInitialized();
+            return (CardPick[])PickArray.Clone();
+        }
     }
 
+    CardPick[] PickArray
+    {
+        get
+        {
+            if (entity == null) entity = GetComponent<TruckEntity>();
+            var state = entity.State;
+            if (state.cards == null) state.cards = new CardPick[0];
+            return state.cards;
+        }
+    }
+
+    public void ApplyPick(CardPick pick)
+    {
+        var state = (entity != null ? entity : entity = GetComponent<TruckEntity>()).State;
+        var list = new List<CardPick>(PickArray) { pick };
+        state.cards = list.ToArray();
+        cardLevels[pick.type]++;
+        RebuildCards();
+        Upgraded?.Invoke(pick.Type);
+    }
+
+    // Debug / old callers: a Common card of this kind.
+    public void ApplyUpgrade(UpgradeType type) => ApplyPick(new CardPick(type, CardTier.Common, Cards.LegacyValue(type)));
+
+    // Sets the per-type counts (null = no cards). Picks are dropped; counts without picks are
+    // turned into Common picks by RebuildCards.
     public void SetCardLevels(int[] levels)
     {
         var current = cardLevels;
         Array.Clear(current, 0, current.Length);
         if (levels != null) Array.Copy(levels, current, Mathf.Min(levels.Length, current.Length));
+        entity.State.cards = new CardPick[0];
         RebuildCards();
     }
 
-    // Re-applies the card levels already stored in the truck state (after loading).
+    // Re-applies the cards already stored in the truck state (after loading).
     public void RefreshCards() => RebuildCards();
 
-    static bool IsPickupCard(UpgradeType type) => type == UpgradeType.BioRadius || type == UpgradeType.XpRadius;
-
-    // Common-tier card: how much one level adds (fraction of the stat; for Accuracy the spread
-    // shrinks by this fraction per level, multiplicatively). Kept small on purpose: a card is a
-    // nudge, not a power spike. Index = UpgradeType.
-    static readonly float[] CardPercents =
+    // Old saves stored only a level per type: give each missing pick a Common card of the old fixed value.
+    void MigrateCards()
     {
-        0.03f, // Range
-        0.03f, // Damage
-        0.03f, // FireRate
-        0.05f, // Health
-        0.02f, // Speed
-        0.05f, // TurnSpeed
-        0.04f, // Accuracy
-        0.05f, // BioRadius
-        0.05f, // XpRadius
-    };
-
-    public static float CardPercent(UpgradeType type) => CardPercents[(int)type];
-
-    // Pickup radius factor from the BioRadius / XpRadius cards.
-    public float PickupRadiusMultiplier(bool xp)
-    {
-        var type = xp ? UpgradeType.XpRadius : UpgradeType.BioRadius;
-        return 1f + CardPercent(type) * GetLevel(type);
+        var levels = cardLevels;
+        var counts = new int[UpgradeCount];
+        var list = new List<CardPick>();
+        foreach (var p in PickArray)
+        {
+            if (p.type < 0 || p.type >= UpgradeCount) continue;
+            counts[p.type]++;
+            list.Add(p);
+        }
+        bool changed = list.Count != PickArray.Length;
+        for (int i = 0; i < UpgradeCount; i++)
+        {
+            for (int n = counts[i]; n < levels[i]; n++)
+            {
+                list.Add(new CardPick((UpgradeType)i, CardTier.Common, Cards.LegacyValue((UpgradeType)i)));
+                changed = true;
+            }
+            levels[i] = Mathf.Max(levels[i], counts[i]);
+        }
+        if (changed) entity.State.cards = list.ToArray();
     }
 
-    public static StatType CardStat(UpgradeType type)
+    // ---------- Card aggregates ----------
+
+    readonly float[] cardSums = new float[UpgradeCount];
+    readonly float[] cardKeep = Ones(UpgradeCount);        // Π(1 − value)
+    static float[] Ones(int n)
+    {
+        var a = new float[n];
+        for (int i = 0; i < n; i++) a[i] = 1f;
+        return a;
+    }
+    float regenFirstValue;
+    int regenCount;
+
+    public float CardSum(UpgradeType t) => cardSums[(int)t];
+
+    // Pickup radius factor from the BioRadius / XpRadius cards.
+    public float PickupRadiusMultiplier(bool xp) => 1f + CardSum(xp ? UpgradeType.XpRadius : UpgradeType.BioRadius);
+
+    public float CritChance => Mathf.Clamp01(CardSum(UpgradeType.CritChance));
+    public float CritMultiplier => 1.5f * (1f + CardSum(UpgradeType.CritDamage));
+    public float DoubleShotChance => Mathf.Clamp01(CardSum(UpgradeType.DoubleShot));
+    public float DamageTakenMultiplier => Mathf.Max(0.4f, cardKeep[(int)UpgradeType.Plating]);
+    public float FuelBurnMultiplier => Mathf.Max(0.3f, cardKeep[(int)UpgradeType.FuelEfficiency]);
+    public float RamMultiplier => 1f + CardSum(UpgradeType.Ram);
+    public float TorqueCardMult => 1f + CardSum(UpgradeType.Horsepower);
+    public float TopSpeedCardMult => 1f + CardSum(UpgradeType.Speed);
+    public float ShiftCardMult => 1f + CardSum(UpgradeType.Transmission);
+    // Max speed as the HUD shows it: the Speed stat (chassis, parts) with the max-speed cards.
+    public float TopSpeed => Speed * TopSpeedCardMult;
+
+    public const float RegenBasePerSecond = 0.5f / 30f;
+    public bool HasRegen => regenCount > 0;
+    // The first Regen card unlocks the base rate; every further one raises it by its value.
+    public float RegenPerSecond => regenCount > 0 ? RegenBasePerSecond * (1f + CardSum(UpgradeType.Regen) - regenFirstValue) : 0f;
+
+    static StatType? CardStat(UpgradeType type)
     {
         switch (type)
         {
@@ -165,23 +235,37 @@ public class TruckStats : MonoBehaviour
             case UpgradeType.FireRate: return StatType.FireRate;
             case UpgradeType.Health: return StatType.MaxHealth;
             case UpgradeType.TurnSpeed: return StatType.TurnSpeed;
-            case UpgradeType.Accuracy: return StatType.Spread;
-            default: return StatType.Speed;
+            case UpgradeType.Grip: return StatType.Grip;
+            case UpgradeType.BioCapacity: return StatType.Capacity;
+            default: return null;
         }
     }
 
     void RebuildCards()
     {
-        var mods = new List<StatModifier>();
-        var levels = cardLevels;
-        for (int i = 0; i < levels.Length; i++)
+        MigrateCards();
+        Array.Clear(cardSums, 0, cardSums.Length);
+        for (int i = 0; i < cardKeep.Length; i++) cardKeep[i] = 1f;
+        regenCount = 0;
+        regenFirstValue = 0f;
+        foreach (var p in PickArray)
         {
-            if (levels[i] <= 0) continue;
-            if (IsPickupCard((UpgradeType)i)) continue; // not a stat: read via PickupRadiusMultiplier
-            if ((UpgradeType)i == UpgradeType.Accuracy)
-                mods.Add(new StatModifier(StatType.Spread, ModifierKind.Multiply, Mathf.Pow(1f - CardPercent(UpgradeType.Accuracy), levels[i])));
-            else
-                mods.Add(new StatModifier(CardStat((UpgradeType)i), ModifierKind.Percent, CardPercent((UpgradeType)i) * levels[i]));
+            cardSums[p.type] += p.value;
+            cardKeep[p.type] *= 1f - Mathf.Clamp(p.value, 0f, 0.95f);
+            if (p.Type == UpgradeType.Regen && regenCount++ == 0) regenFirstValue = p.value;
+        }
+
+        var mods = new List<StatModifier>();
+        for (int i = 0; i < UpgradeCount; i++)
+        {
+            var type = (UpgradeType)i;
+            if (type == UpgradeType.Accuracy)
+            {
+                if (cardKeep[i] < 1f) mods.Add(new StatModifier(StatType.Spread, ModifierKind.Multiply, cardKeep[i]));
+                continue;
+            }
+            var stat = CardStat(type);
+            if (stat != null && cardSums[i] != 0f) mods.Add(new StatModifier(stat.Value, ModifierKind.Percent, cardSums[i]));
         }
         SetModifiers(CardsSource, mods.ToArray());
     }
@@ -195,6 +279,9 @@ public class TruckStats : MonoBehaviour
         {
             car.powerMultiplier = SpeedMultiplier;
             car.SetGrip(Grip);
+            car.cardTorque = TorqueCardMult;
+            car.cardTopSpeed = TopSpeedCardMult;
+            car.cardShift = ShiftCardMult;
         }
         Changed?.Invoke();
     }

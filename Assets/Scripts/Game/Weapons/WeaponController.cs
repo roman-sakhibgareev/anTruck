@@ -331,15 +331,23 @@ public class WeaponController : MonoBehaviour
         int pellets = Mathf.Max(1, weapon.pellets);
         // Truck weapons fire the kind picked for this mount (one round per trigger pull); towers always standard.
         AmmoType ammo = AmmoType.Standard;
+        TruckStats cards = null;
         if (truckWeapon)
         {
             var truck = TruckEntity.Find(ownerId);
             if (truck != null && truck.Ammo != null) ammo = truck.Ammo.Resolve(mountIndex);
+            if (truck != null) cards = truck.Stats;
         }
         float damage = Stats.Damage;
         if (ammo == AmmoType.Explosive && pellets > 1) damage *= AmmoInfo.ExplosivePelletFactor;
-        for (int i = 0; i < pellets; i++)
-            projectiles.Fire(weapon, ownerId, muzzle.position, SpreadDirection(forward, Stats.Spread), damage, range, ammo);
+        // Level-up cards: a double shot repeats the volley for free; every projectile rolls a crit on its own.
+        int volleys = cards != null && cards.DoubleShotChance > 0f && rng.NextDouble() < cards.DoubleShotChance ? 2 : 1;
+        for (int v = 0; v < volleys; v++)
+            for (int i = 0; i < pellets; i++)
+            {
+                float shotDamage = cards != null && cards.CritChance > 0f && rng.NextDouble() < cards.CritChance ? damage * cards.CritMultiplier : damage;
+                projectiles.Fire(weapon, ownerId, muzzle.position, SpreadDirection(forward, Stats.Spread), shotDamage, range, ammo);
+            }
         if (truckWeapon) ProjectileSystem.NoteShot(ownerId * 32 + mountIndex,muzzle.position, forward, range);
         projectiles.MuzzleFlash(muzzle.position, forward, weapon.muzzleFlashSize * flashScale);
         recoil = 1f;

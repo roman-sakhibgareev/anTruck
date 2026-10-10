@@ -22,7 +22,8 @@ public class TruckState
     public int cargo;
     public int level = 1;
     public int xp;
-    public int[] cardLevels = new int[0];   // index = UpgradeType
+    public int[] cardLevels = new int[0];   // index = UpgradeType (count of picks per kind)
+    public CardPick[] cards = new CardPick[0];// every picked card with its tier and rolled value
     public string[] parts = new string[0];  // TruckPart.id per PartSlot
     public string[] weapons = new string[0];// weapon TruckPart.id per mount point
     public int mountSet;                    // active TruckWeapons.mountSets index

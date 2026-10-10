@@ -21,6 +21,8 @@ public class DebugOverlay : MonoBehaviour
     Text speedText;
     bool visible;
     UpgradeType debugCard = UpgradeType.Damage;
+    int debugTier = -1; // -1 = natural odds
+    CardTier? DebugTier => debugTier < 0 ? (CardTier?)null : (CardTier)debugTier;
     int debugAffix;
 
     public bool IsVisible => visible;
@@ -121,10 +123,13 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Убрать болванки", options.RemoveDummyTrucks);
         AddButton(() => "Склад +100 / кузов +10", () => { options.AddStorage(100); options.AddCargo(10); });
         AddButton(() => "Склад −100 / кузов −10", () => { options.AddStorage(-100); options.AddCargo(-10); });
-        AddButton(() => "Все карточки +1", () => options.AddCards(null));
+        int cardKinds = System.Enum.GetValues(typeof(UpgradeType)).Length;
+        AddStepper(() => debugTier < 0 ? "Тир карточки: как выпадет" : $"Тир карточки: {Cards.TierName((CardTier)debugTier)}",
+            () => debugTier = debugTier < 0 ? Cards.TierCount - 1 : debugTier - 1, () => debugTier = debugTier >= Cards.TierCount - 1 ? -1 : debugTier + 1);
+        AddButton(() => "Все карточки +1", () => options.AddCards(null, 1, DebugTier));
         AddStepper(() => $"Карточка: {UpgradeSystem.Title(debugCard)}",
-            () => debugCard = (UpgradeType)(((int)debugCard + 8) % 9), () => debugCard = (UpgradeType)(((int)debugCard + 1) % 9));
-        AddButton(() => $"{UpgradeSystem.Title(debugCard)} +1", () => options.AddCards(debugCard));
+            () => debugCard = (UpgradeType)(((int)debugCard + cardKinds - 1) % cardKinds), () => debugCard = (UpgradeType)(((int)debugCard + 1) % cardKinds));
+        AddButton(() => $"{UpgradeSystem.Title(debugCard)} +1", () => options.AddCards(debugCard, 1, DebugTier));
         AddButton(() => "Сбросить карточки", options.ResetCards);
         AddButton(() => "→ на базу", options.TeleportToBase);
         AddButton(() => "→ в ангар + гараж", options.OpenGarage);

@@ -96,11 +96,11 @@ public class Drivetrain
     // throttle: 0..1 in the wanted direction. reverse: the driver wants to go backwards.
     // speedAlong: signed forward speed, m/s. drivenOmega: driven wheel speed, rad/s (>= 0; above groundOmega when
     // the tyres spin). groundOmega: the wheel speed the road speed implies — the gearbox decides on this one.
-    public Output Step(float dt, DriveTuning t, Profile profile, float power, float wheelRadius, float throttle, bool reverse, float speedAlong, float drivenOmega, float groundOmega)
+    public Output Step(float dt, DriveTuning t, Profile profile, float power, float wheelRadius, float throttle, bool reverse, float speedAlong, float drivenOmega, float groundOmega, float torqueScale = 1f, float shiftScale = 1f)
     {
         GearCount = Mathf.Clamp(profile.gears, 1, 5);
         var p = profile;
-        shiftDuration = t.shiftTime;
+        shiftDuration = t.shiftTime / Mathf.Max(0.2f, shiftScale);
         sinceShift += dt;
         shiftTimer = Mathf.Max(0f, shiftTimer - dt);
 
@@ -143,7 +143,7 @@ public class Drivetrain
             float fraction = TorqueFraction(Rpm / t.redlineRpm);
             // A slipping clutch passes a bit less.
             float clutch = launching ? Mathf.Lerp(0.55f, 1f, Mathf.Clamp01(mechRpm / Mathf.Max(1f, slipRpm))) : 1f;
-            torque = p.torque * power * power * fraction * throttle * clutch * Mathf.Lerp(0.3f, 1f, comeback);
+            torque = p.torque * power * power * torqueScale * fraction * throttle * clutch * Mathf.Lerp(0.3f, 1f, comeback);
         }
 
         var o = new Output();

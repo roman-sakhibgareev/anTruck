@@ -56,7 +56,12 @@ public class GameUI : MonoBehaviour
     readonly List<GameObject> choiceButtons = new List<GameObject>();
 
     IReadOnlyList<UpgradeSystem.Option> options;
-    Action<UpgradeType> onChoose;
+    Action<int> onChoose;
+    readonly List<Image> choiceImages = new List<Image>();
+    readonly List<Outline> choiceOutlines = new List<Outline>();
+    readonly List<Text> choiceTiers = new List<Text>();
+    CardPick[] deathCards = new CardPick[0];
+    Text deathCardsLabel;
     float lastHealth;
     float flashAlpha;
     float toastTimer;
@@ -64,6 +69,9 @@ public class GameUI : MonoBehaviour
     void Awake()
     {
         Build();
+        var cards = new GameObject("CardsPanel");
+        cards.transform.SetParent(transform, false);
+        cards.AddComponent<CardsPanel>();
     }
 
     void Start()
@@ -119,7 +127,7 @@ public class GameUI : MonoBehaviour
                     $"Выстрелов/с: {stats.FireRate:0.#}\n" +
                     $"Разброс: {stats.Spread:0.#}°\n" +
                     $"Поворот: {stats.TurnSpeed:0}°/с\n" +
-                    $"Макс. скорость: {stats.Speed * 3.6f:0} км/ч\n" +
+                    $"Макс. скорость: {stats.TopSpeed * 3.6f:0} км/ч\n" +
                     $"Сцепление: x{stats.Grip:0.##}" +
                     (clock.Length > 0 ? $"\n\n{clock}\nФары (H): {DayNightCycle.HeadlightLabel(DayNightCycle.Instance.Headlights)}" : "");
             }
@@ -242,7 +250,7 @@ public class GameUI : MonoBehaviour
         toastTimer = 3f;
     }
 
-    public void ShowLevelUp(IReadOnlyList<UpgradeSystem.Option> choices, Action<UpgradeType> callback)
+    public void ShowLevelUp(IReadOnlyList<UpgradeSystem.Option> choices, Action<int> callback)
     {
         options = new List<UpgradeSystem.Option>(choices);
         onChoose = callback;
@@ -252,10 +260,16 @@ public class GameUI : MonoBehaviour
             choiceButtons[i].SetActive(used);
             if (!used) continue;
             var o = options[i];
-            int level = stats.GetLevel(o.type);
+            var tierColor = Cards.TierColor(o.tier);
+            // Paper tinted by category; a coloured frame and tier name for anything above Common.
+            choiceImages[i].color = Color.Lerp(Color.white, Cards.CategoryColor(o.category), 0.5f);
+            choiceOutlines[i].enabled = o.tier != CardTier.Common;
+            choiceOutlines[i].effectColor = tierColor;
+            choiceTiers[i].text = $"{Cards.CategoryName(o.category)} · {Cards.TierName(o.tier).ToUpperInvariant()}";
+            choiceTiers[i].color = tierColor;
             choiceTitles[i].text = o.title.ToUpperInvariant();
             choiceTexts[i].text = o.description;
-            choiceStamps[i].text = $"УР. {level} → {level + 1}";
+            choiceStamps[i].text = $"УЖЕ: {stats.GetLevel(o.type)}";
         }
         levelUpPanel.SetActive(true);
     }
@@ -265,7 +279,9 @@ public class GameUI : MonoBehaviour
     public void ShowDeath(GameManager.DeathReport r)
     {
         var time = TimeSpan.FromSeconds(r.lifetime);
-        string cards = r.cards.Count > 0 ? string.Join(", ", r.cards) : "нет";
+        deathCards = r.cards;
+        deathCardsLabel.text = r.cards.Length > 0 ? $"Карточки ({r.cards.Length})" : "Карточки: нет";
+        string cards = r.cards.Length > 0 ? r.cards.Length.ToString() : "нет";
         string parts = r.parts.Count > 0 ? string.Join(", ", r.parts) : "только стартовые";
         deathText.text =
             $"<size=24>прожил {(int)time.TotalMinutes:00}:{time.Seconds:00}, убил муравьёв: {r.kills}</size>\n\n" +
@@ -279,7 +295,11 @@ public class GameUI : MonoBehaviour
         deathPanel.SetActive(true);
     }
 
-    public void HideDeath() => deathPanel.SetActive(false);
+    public void HideDeath()
+    {
+        if (CardsPanel.Instance != null) CardsPanel.Instance.Close();
+        deathPanel.SetActive(false);
+    }
 
     void UpdateQueenBars()
     {
@@ -430,7 +450,7 @@ public class GameUI : MonoBehaviour
     void Choose(int index)
     {
         if (options == null || index >= options.Count) return;
-        onChoose?.Invoke(options[index].type);
+        onChoose?.Invoke(index);
     }
 
     // ---------- Construction ----------
@@ -527,6 +547,19 @@ public class GameUI : MonoBehaviour
             float x = (i - 1) * 420f;
             var button = SovietUI.Card($"Choice{i + 1}", dim.transform, () => Choose(index), out var cTitle, out var cBody, out var cStamp, out var cKey);
             UIFactory.Place((RectTransform)button.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x - 190f, -170f), new Vector2(x + 190f, 150f));
+            var cardImage = button.GetComponent<Image>();
+            choiceImages.Add(cardImage);
+            var outline = cardImage.gameObject.AddComponent<Outline>();
+            outline.effectDistance = new Vector2(5f, -5f);
+            outline.enabled = false;
+            choiceOutlines.Add(outline);
+            // Category · tier line on a dark strip under the title (readable on every tint).
+            var strip = SovietUI.Inset("TierStrip", button.transform);
+            UIFactory.Place(strip.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(14f, -90f), new Vector2(-14f, -60f));
+            var tier = SovietUI.Label("Tier", strip.transform, 20, TextAnchor.MiddleCenter, false);
+            UIFactory.Stretch(tier.rectTransform);
+            choiceTiers.Add(tier);
+            cBody.rectTransform.offsetMax = new Vector2(-22f, -98f);
             choiceButtons.Add(button.gameObject);
             choiceTitles.Add(cTitle);
             choiceTexts.Add(cBody);
@@ -590,6 +623,9 @@ public class GameUI : MonoBehaviour
         var button = SovietUI.Button("NewTruck", plate.transform, () => game.RespawnTruck(), out var label, 34);
         label.text = "Новый грузовик  (Enter)";
         UIFactory.PlaceCentered((RectTransform)button.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -290f), new Vector2(520f, 84f));
+
+        var cardsButton = SovietUI.Button("DeathCards", plate.transform, () => CardsPanel.Instance?.Show(deathCards, "КАРТОЧКИ УТРАЧЕНЫ", false), out deathCardsLabel, 28);
+        UIFactory.PlaceCentered((RectTransform)cardsButton.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -208f), new Vector2(420f, 60f));
         SovietUI.Ants(plate.transform, 6);
         deathPanel.SetActive(false);
     }

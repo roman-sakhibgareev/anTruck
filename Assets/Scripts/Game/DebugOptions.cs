@@ -315,13 +315,16 @@ public class DebugOptions : MonoBehaviour
     }
 
     // Upgrade cards without the level-up panel (null = every card).
-    public void AddCards(UpgradeType? type, int count = 1)
+    // 'tier' fixes the rolled tier (null = the normal odds).
+    public void AddCards(UpgradeType? type, int count = 1, CardTier? tier = null)
     {
         if (Truck == null) return;
         for (int n = 0; n < count; n++)
             foreach (UpgradeType t in System.Enum.GetValues(typeof(UpgradeType)))
-                if (type == null || type == t) Truck.Stats.ApplyUpgrade(t);
+                if (type == null || type == t) Truck.Stats.ApplyPick(Cards.Roll(debugRng, t, tier));
     }
+
+    readonly System.Random debugRng = new System.Random();
 
     public void ResetCards()
     {

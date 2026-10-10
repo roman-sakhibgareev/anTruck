@@ -1,0 +1,149 @@
+using System.Text;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+// Overview of the level-up cards a truck holds: three category columns, one row per card kind with
+// a coloured square per pick (tier colour). C opens it in play (pausing the game), the pause menu
+// and the death screen open it too (read-only snapshot, the truck is gone by then). Esc / C close it.
+public class CardsPanel : MonoBehaviour
+{
+    public static CardsPanel Instance { get; private set; }
+
+    GameObject root;
+    Text title, footer;
+    readonly Text[] columns = new Text[3];
+    bool pausedByMe;
+
+    public bool IsOpen => root != null && root.activeSelf;
+
+    void Awake()
+    {
+        Instance = this;
+        Build(UIFactory.Canvas("CardsCanvas", transform, 20));
+        root.SetActive(false);
+    }
+
+    void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+    }
+
+    void Build(Transform canvas)
+    {
+        var dim = UIFactory.Image("CardsPanel", canvas, SovietUI.Dim);
+        UIFactory.Stretch(dim.rectTransform);
+        root = dim.gameObject;
+        var plate = SovietUI.LargePanel("Plate", dim.transform);
+        UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1600f, 860f));
+        var banner = SovietUI.RedPlate("Banner", plate.transform);
+        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 366f), new Vector2(760f, 84f));
+        title = SovietUI.Label("Title", banner.transform, 50, TextAnchor.MiddleCenter);
+        UIFactory.Stretch(title.rectTransform);
+
+        for (int c = 0; c < 3; c++)
+        {
+            var cat = (CardCategory)c;
+            float x = (c - 1) * 520f;
+            var head = UIFactory.Image("Head" + c, plate.transform, Cards.CategoryColor(cat) * 0.8f);
+            head.raycastTarget = false;
+            UIFactory.PlaceCentered(head.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, 290f), new Vector2(490f, 54f));
+            var headText = SovietUI.Label("HeadText", head.transform, 34, TextAnchor.MiddleCenter);
+            headText.text = Cards.CategoryName(cat);
+            UIFactory.Stretch(headText.rectTransform);
+
+            var back = SovietUI.Inset("Back" + c, plate.transform);
+            UIFactory.PlaceCentered(back.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, -22f), new Vector2(490f, 530f));
+            columns[c] = SovietUI.Label("Rows" + c, plate.transform, 26, TextAnchor.UpperLeft, false);
+            columns[c].supportRichText = true;
+            columns[c].horizontalOverflow = HorizontalWrapMode.Wrap;
+            UIFactory.PlaceCentered(columns[c].rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, -22f), new Vector2(466f, 510f));
+        }
+
+        footer = SovietUI.Label("Footer", plate.transform, 24, TextAnchor.MiddleCenter, false);
+        footer.supportRichText = true;
+        UIFactory.PlaceCentered(footer.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -322f), new Vector2(1500f, 40f));
+
+        var close = SovietUI.Button("Close", plate.transform, () => Close(), out var label, 30);
+        label.text = "Закрыть  (C / Esc)";
+        UIFactory.PlaceCentered((RectTransform)close.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -385f), new Vector2(460f, 62f));
+    }
+
+    void Update()
+    {
+        var kb = Keyboard.current;
+        if (kb == null || !kb.cKey.wasPressedThisFrame) return;
+        if (IsOpen)
+        {
+            Close();
+            return;
+        }
+        var g = GameManager.Instance;
+        if (g == null || !g.IsStarted || g.IsPaused || g.IsTruckDead || (g.garage != null && g.garage.IsOpen) || g.LocalTruck == null) return;
+        Show(g.LocalTruck.Stats.Picks, "КАРТОЧКИ ГРУЗОВИКА", true);
+    }
+
+    // pauseGame: stop the game while open (C in play). Menus and the death screen already have it stopped.
+    public void Show(CardPick[] picks, string heading, bool pauseGame)
+    {
+        title.text = heading;
+        for (int c = 0; c < 3; c++) columns[c].text = ColumnText((CardCategory)c, picks);
+        footer.text = Tally(picks);
+        root.SetActive(true);
+        if (pauseGame && GameManager.Instance != null && !pausedByMe)
+        {
+            pausedByMe = true;
+            GameManager.Instance.SetPause(PauseReason.Cards, true);
+        }
+    }
+
+    // Returns true if the panel was open.
+    public bool Close()
+    {
+        if (!IsOpen) return false;
+        root.SetActive(false);
+        if (pausedByMe && GameManager.Instance != null) GameManager.Instance.SetPause(PauseReason.Cards, false);
+        pausedByMe = false;
+        return true;
+    }
+
+    static string Hex(Color c) => ColorUtility.ToHtmlStringRGB(c);
+
+    static string ColumnText(CardCategory cat, CardPick[] picks)
+    {
+        var sb = new StringBuilder();
+        foreach (var type in Cards.Of(cat))
+        {
+            int n = 0;
+            float sum = 0f, first = 0f;
+            var best = CardTier.Common;
+            var dots = new StringBuilder();
+            foreach (var p in picks)
+            {
+                if (p.type != (int)type) continue;
+                if (n++ == 0) first = p.value;
+                sum += p.value;
+                if (p.tier > (int)best) best = p.Tier;
+                dots.Append("<color=#").Append(Hex(Cards.TierColor(p.Tier))).Append(">■</color>");
+            }
+            if (n == 0) continue;
+            sb.Append("<color=#").Append(Hex(Cards.TierColor(best))).Append('>').Append(Cards.Title(type)).Append("</color>  ×").Append(n)
+              .Append("  <size=18>").Append(dots).Append("</size>\n");
+            string effect = type == UpgradeType.Regen
+                ? (n == 1 ? "0,5 HP за 30 с" : "0,5 HP за 30 с, " + Cards.Describe(type, sum - first))
+                : Cards.Describe(type, sum);
+            sb.Append(SovietUI.Rich.Mute(SovietUI.Rich.Small(effect))).Append('\n');
+        }
+        return sb.Length == 0 ? SovietUI.Rich.Mute("— пока нет карточек —") : sb.ToString().TrimEnd('\n');
+    }
+
+    static string Tally(CardPick[] picks)
+    {
+        var counts = new int[Cards.TierCount];
+        foreach (var p in picks) counts[p.tier]++;
+        var sb = new StringBuilder($"Всего карточек: {picks.Length}");
+        for (int t = 0; t < Cards.TierCount; t++)
+            sb.Append("     <color=#").Append(Hex(Cards.TierColor((CardTier)t))).Append('>').Append(Cards.TierName((CardTier)t)).Append(": ").Append(counts[t]).Append("</color>");
+        return sb.ToString();
+    }
+}

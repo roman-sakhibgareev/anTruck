@@ -257,13 +257,14 @@ public class MenuUI : MonoBehaviour
         pTitle.text = "ПАУЗА";
         UIFactory.Stretch(pTitle.rectTransform);
 
-        PauseButton(plate.transform, "Продолжить (Esc)", () => game.SetPause(PauseReason.Escape, false), 220f);
-        PauseButton(plate.transform, "Сохранить игру", () => ShowSlots(SlotMode.Save), 130f);
-        PauseButton(plate.transform, "Загрузить игру", () => ShowSlots(SlotMode.Load), 40f);
-        PauseButton(plate.transform, "Настройки", () => ShowSettings(true), -50f);
-        PauseButton(plate.transform, "Помощь", () => helpMenu.SetActive(true), -140f);
-        PauseButton(plate.transform, "Выйти в меню", () => game.QuitToMenu(), -230f);
-        PauseButton(plate.transform, "Выйти из игры", () => game.QuitGame(), -320f);
+        PauseButton(plate.transform, "Продолжить (Esc)", () => game.SetPause(PauseReason.Escape, false), 230f);
+        PauseButton(plate.transform, "Сохранить игру", () => ShowSlots(SlotMode.Save), 150f);
+        PauseButton(plate.transform, "Загрузить игру", () => ShowSlots(SlotMode.Load), 70f);
+        PauseButton(plate.transform, "Карточки (C)", () => CardsPanel.Instance?.Show(game.LocalTruck.Stats.Picks, "КАРТОЧКИ ГРУЗОВИКА", false), -10f);
+        PauseButton(plate.transform, "Настройки", () => ShowSettings(true), -90f);
+        PauseButton(plate.transform, "Помощь", () => helpMenu.SetActive(true), -170f);
+        PauseButton(plate.transform, "Выйти в меню", () => game.QuitToMenu(), -250f);
+        PauseButton(plate.transform, "Выйти из игры", () => game.QuitGame(), -330f);
         SovietUI.Ants(plate.transform, 7);
 
         // Small panel, top right: which mounted weapons go manual when T is pressed.
@@ -384,10 +385,10 @@ public class MenuUI : MonoBehaviour
         "H — фары\nE — действие (гараж, заправка, отцепить)\nМышь — камера (Alt — курсор)\nКолесо — зум\n";
     static readonly string HelpCombat =
         SovietUI.Rich.Hi("Бой") + "\n" +
-        "T — ручной огонь (ЛКМ — выстрел)\nQ — тип патронов\nTab — выбор орудия\n1 / 2 / 3 — выбор карты при повышении уровня";
+        "T — ручной огонь (ЛКМ — выстрел)\nQ — тип патронов\nTab — выбор орудия\n1 / 2 / 3 — выбор карты при повышении уровня\n(красная — огонь, зелёная — мобильность, синяя — защита)";
     static readonly string HelpInterface =
         SovietUI.Rich.Hi("Интерфейс") + "\n" +
-        "M — карта\nI — панель статистики\nEsc — пауза\n" +
+        "M — карта\nI — панель статистики\nC — мои карточки\nEsc — пауза\n" +
         SovietUI.Rich.Hi("Отладка") + "\n" +
         "F1 — меню отладки\nF2 — скорость времени\nF3 — настройка езды";
 
@@ -413,8 +414,8 @@ public class MenuUI : MonoBehaviour
             UIFactory.PlaceCentered(l.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, y), new Vector2(520f, h));
         }
         Column("Driving", HelpDriving, -290f, 90f, 520f);
-        Column("Combat", HelpCombat, 290f, 160f, 380f);
-        Column("Interface", HelpInterface, 290f, -150f, 280f);
+        Column("Combat", HelpCombat, 290f, 150f, 400f);
+        Column("Interface", HelpInterface, 290f, -190f, 300f);
 
         var back = SovietUI.Button("Back", t, () => helpMenu.SetActive(false), out var bLabel, 32);
         bLabel.text = "Назад";

@@ -1173,7 +1173,7 @@ public partial class AntManager : MonoBehaviour
                 }
                 Blood.Hit(a.AimPoint, truck.transform.forward + Vector3.up * 0.3f, roadkillDamage, false);
                 Sfx.Play(Sfx.Id.Squash, a.position);
-                WorldActions.ApplyDamage(a.id, roadkillDamage * truck.Speed / roadkillSpeed, truck.Id);
+                WorldActions.ApplyDamage(a.id, roadkillDamage * truck.Speed / roadkillSpeed * (truck.Stats != null ? truck.Stats.RamMultiplier : 1f), truck.Id);
                 if (!a.alive) return true;
             }
             Vector3 normal = dist > 0.001f ? delta / dist : t.right * (Vector3.Dot(a.position - t.position, t.right) >= 0f ? 1f : -1f);

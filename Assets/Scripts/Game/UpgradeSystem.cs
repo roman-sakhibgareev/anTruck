@@ -1,40 +1,25 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Turns the local truck's level-ups into "pick 1 of 3" choices. Several level-ups gained at
-// once are queued and offered one after another while the game stays paused.
+// Turns the local truck's level-ups into "pick 1 of 3" choices: one card from each category
+// (firepower / mobility / defence), each rolled for a tier and a value. Several level-ups gained
+// at once are queued and offered one after another while the game stays paused.
 public class UpgradeSystem : MonoBehaviour
 {
     public struct Option
     {
         public UpgradeType type;
+        public CardCategory category;
+        public CardTier tier;
+        public float value;
         public string title;
         public string description;
-    }
 
-    static readonly Option[] Catalog =
-    {
-        new Option { type = UpgradeType.Range, title = "Дальнобойность", description = "к радиусу стрельбы" },
-        new Option { type = UpgradeType.Damage, title = "Калибр", description = "к урону" },
-        new Option { type = UpgradeType.FireRate, title = "Скорострельность", description = "к скорострельности" },
-        new Option { type = UpgradeType.Health, title = "Броня", description = "к здоровью грузовика" },
-        new Option { type = UpgradeType.Speed, title = "Мотор", description = "к скорости грузовика" },
-        new Option { type = UpgradeType.TurnSpeed, title = "Поворотный механизм", description = "к скорости поворота пушки" },
-        new Option { type = UpgradeType.Accuracy, title = "Точность", description = "разброс" },
-        new Option { type = UpgradeType.BioRadius, title = "Биомагнит", description = "к радиусу подбора биомассы" },
-        new Option { type = UpgradeType.XpRadius, title = "Магнит опыта", description = "к радиусу подбора опыта" },
-    };
-
-    // "+3% к урону" / "−4% разброс", from the same table the stats use.
-    static string Describe(Option o)
-    {
-        int pct = Mathf.RoundToInt(TruckStats.CardPercent(o.type) * 100f);
-        return o.type == UpgradeType.Accuracy ? $"−{pct}% {o.description}" : $"+{pct}% {o.description}";
+        public CardPick Pick => new CardPick(type, tier, value);
     }
 
     public GameManager game;
     public GameUI ui;
-    public int choicesCount = 3;
 
     int pending;
     bool showing;
@@ -60,12 +45,7 @@ public class UpgradeSystem : MonoBehaviour
         if (!showing) ShowNext();
     }
 
-    public static string Title(UpgradeType type)
-    {
-        foreach (var o in Catalog)
-            if (o.type == type) return o.title;
-        return type.ToString();
-    }
+    public static string Title(UpgradeType type) => Cards.Title(type);
 
     // Truck died: drop queued level-ups and close the panel.
     public void ResetPending()
@@ -76,32 +56,52 @@ public class UpgradeSystem : MonoBehaviour
         GameManager.Instance.SetPause(PauseReason.LevelUp, false);
     }
 
+    // One random card of the category, rolled for tier and value. 'forced' fixes the tier (debug).
+    public Option Roll(CardCategory category, CardTier? forced = null)
+    {
+        var pool = Cards.Of(category);
+        var type = pool[rng.Next(0, pool.Length)];
+        return Describe(Cards.Roll(rng, type, forced), Truck.Stats);
+    }
+
+    public static Option Describe(CardPick pick, TruckStats stats)
+    {
+        var o = new Option
+        {
+            type = pick.Type,
+            category = Cards.CategoryOf(pick.Type),
+            tier = pick.Tier,
+            value = pick.value,
+            title = Cards.Title(pick.Type),
+        };
+        // The first auto-repair card switches the repair on; its roll only counts from the second one.
+        o.description = pick.Type == UpgradeType.Regen && stats != null && !stats.HasRegen
+            ? "Включает ремонт на ходу:\n0,5 HP за 30 с"
+            : Cards.Describe(pick.Type, pick.value);
+        // Bolted-on pieces weigh the truck down: say how much this level adds.
+        if (stats != null)
+        {
+            int level = stats.GetLevel(pick.Type);
+            float kg = TruckUpgradeVisuals.MassAtLevel(pick.Type, level + 1) - TruckUpgradeVisuals.MassAtLevel(pick.Type, level);
+            if (kg >= 1f) o.description += $"\n+{kg:0} кг";
+        }
+        return o;
+    }
+
     void ShowNext()
     {
         showing = true;
         GameManager.Instance.SetPause(PauseReason.LevelUp, true);
 
-        var pool = new List<Option>(Catalog);
         choices.Clear();
-        for (int i = 0; i < choicesCount && pool.Count > 0; i++)
-        {
-            int index = rng.Next(0, pool.Count);
-            var option = pool[index];
-            option.description = Describe(option);
-            // Bolted-on pieces weigh the truck down: say how much this level adds.
-            int level = Truck.Stats.GetLevel(option.type);
-            float kg = TruckUpgradeVisuals.MassAtLevel(option.type, level + 1) - TruckUpgradeVisuals.MassAtLevel(option.type, level);
-            if (kg >= 1f) option.description += $"\n+{kg:0} кг";
-            choices.Add(option);
-            pool.RemoveAt(index);
-        }
+        for (int c = 0; c < 3; c++) choices.Add(Roll((CardCategory)c));
         ui.ShowLevelUp(choices, Choose);
     }
 
-    void Choose(UpgradeType type)
+    void Choose(int index)
     {
-        if (!showing || GameManager.Instance.IsTruckDead) return;
-        Truck.Stats.ApplyUpgrade(type);
+        if (!showing || GameManager.Instance.IsTruckDead || index < 0 || index >= choices.Count) return;
+        Truck.Stats.ApplyPick(choices[index].Pick);
         pending--;
         if (pending > 0)
         {

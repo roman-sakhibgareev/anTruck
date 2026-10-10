@@ -90,7 +90,7 @@ public class TruckFuel : MonoBehaviour
         }
         else demand = e.Car.SpeedKmh > 5f ? coastFraction : idleFraction;
         if (State.fuel < 0f) State.fuel = cap;
-        State.fuel = Mathf.Max(0f, State.fuel - FullBurn * demand * dt);
+        State.fuel = Mathf.Max(0f, State.fuel - FullBurn * demand * Stats.FuelBurnMultiplier * dt);
     }
 
     // The fuel in the tank is a payload (quantized so the suspension is not redone every frame).

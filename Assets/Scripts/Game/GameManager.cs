@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 [Flags]
-public enum PauseReason { None = 0, LevelUp = 1, Menu = 2, Escape = 4, Defeat = 8 }
+public enum PauseReason { None = 0, LevelUp = 1, Menu = 2, Escape = 4, Defeat = 8, Cards = 16 }
 
 // Game flow: main menu → start (new or loaded) → play → truck death → new truck at the base.
 // The world (anthills, base storage, game time) is shared and keeps going across truck deaths;
@@ -19,7 +19,7 @@ public class GameManager : MonoBehaviour
     public class DeathReport
     {
         public int level;
-        public List<string> cards = new List<string>();
+        public CardPick[] cards = new CardPick[0];
         public List<string> parts = new List<string>();
         public int cargo;
         public int storage;
@@ -159,7 +159,8 @@ public class GameManager : MonoBehaviour
         if (IsDefeated) return;
         if (kb != null && kb.escapeKey.wasPressedThisFrame)
         {
-            if (garage.IsOpen) garage.Back();
+            if (CardsPanel.Instance != null && CardsPanel.Instance.Close()) { }
+            else if (garage.IsOpen) garage.Back();
             else if (menu.CloseTopScreen()) { }
             else if ((pause & PauseReason.LevelUp) == 0) SetPause(PauseReason.Escape, (pause & PauseReason.Escape) == 0);
         }
@@ -433,12 +434,8 @@ public class GameManager : MonoBehaviour
             cargo = truck.Cargo.Amount,
             lifetime = truck.State.lifetime,
             kills = truck.State.kills,
+            cards = truck.Stats.Picks,
         };
-        foreach (UpgradeType type in Enum.GetValues(typeof(UpgradeType)))
-        {
-            int lvl = truck.Stats.GetLevel(type);
-            if (lvl > 0) report.cards.Add($"{UpgradeSystem.Title(type)} x{lvl}");
-        }
         foreach (PartSlot slot in Enum.GetValues(typeof(PartSlot)))
         {
             var part = truck.Loadout.Get(slot);

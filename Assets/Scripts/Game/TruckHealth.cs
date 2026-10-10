@@ -33,6 +33,13 @@ public class TruckHealth : MonoBehaviour, IDamageable
         if (stats != null) stats.Changed -= OnStatsChanged;
     }
 
+    // Auto-repair from the Regen cards (game time: stops while paused).
+    void Update()
+    {
+        if (IsDead || Time.deltaTime <= 0f || !stats.HasRegen || State.health >= Max) return;
+        Heal(stats.RegenPerSecond * Time.deltaTime);
+    }
+
     void OnStatsChanged()
     {
         float newMax = stats.MaxHealth;
@@ -44,6 +51,7 @@ public class TruckHealth : MonoBehaviour, IDamageable
     public void TakeDamage(float amount, int sourceId)
     {
         if (IsDead || DebugOptions.Invulnerable) return;
+        amount *= stats.DamageTakenMultiplier; // plating cards
         State.health -= amount;
         Damaged?.Invoke(amount, sourceId);
         if (State.health <= 0f) Kill(sourceId);

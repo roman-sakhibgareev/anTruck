@@ -1,0 +1,172 @@
+using System;
+using UnityEngine;
+
+public enum CardCategory { Firepower, Mobility, Defence }
+
+public enum CardTier { Common, Uncommon, Rare, Epic, Legendary }
+
+// One picked level-up card: which kind, the tier it dropped at and the rolled value (fraction: 0.05 = 5%).
+[Serializable]
+public struct CardPick
+{
+    public int type;   // UpgradeType
+    public int tier;   // CardTier
+    public float value;
+
+    public CardPick(UpgradeType type, CardTier tier, float value)
+    {
+        this.type = (int)type;
+        this.tier = (int)tier;
+        this.value = value;
+    }
+
+    public UpgradeType Type => (UpgradeType)type;
+    public CardTier Tier => (CardTier)tier;
+}
+
+// Catalog and rules of the level-up cards: categories, tiers (odds, value ranges, colours), titles.
+public static class Cards
+{
+    public static readonly UpgradeType[] Firepower =
+    {
+        UpgradeType.Range, UpgradeType.Damage, UpgradeType.FireRate, UpgradeType.TurnSpeed, UpgradeType.Accuracy,
+        UpgradeType.DoubleShot, UpgradeType.CritChance, UpgradeType.CritDamage,
+    };
+    public static readonly UpgradeType[] Mobility =
+    {
+        UpgradeType.Grip, UpgradeType.Horsepower, UpgradeType.Transmission, UpgradeType.Speed, UpgradeType.BioCapacity,
+        UpgradeType.BioRadius, UpgradeType.XpRadius, UpgradeType.FuelEfficiency,
+    };
+    public static readonly UpgradeType[] Defence =
+    {
+        UpgradeType.Health, UpgradeType.Regen, UpgradeType.Plating, UpgradeType.Ram,
+    };
+
+    public static UpgradeType[] Of(CardCategory c) => c == CardCategory.Firepower ? Firepower : c == CardCategory.Mobility ? Mobility : Defence;
+
+    public static CardCategory CategoryOf(UpgradeType t)
+    {
+        if (Array.IndexOf(Firepower, t) >= 0) return CardCategory.Firepower;
+        return Array.IndexOf(Mobility, t) >= 0 ? CardCategory.Mobility : CardCategory.Defence;
+    }
+
+    public static string CategoryName(CardCategory c) => c == CardCategory.Firepower ? "ОГНЕВАЯ МОЩЬ" : c == CardCategory.Mobility ? "МОБИЛЬНОСТЬ" : "ЗАЩИТА";
+
+    public static Color CategoryColor(CardCategory c) =>
+        c == CardCategory.Firepower ? new Color(0.88f, 0.3f, 0.25f) : c == CardCategory.Mobility ? new Color(0.35f, 0.75f, 0.35f) : new Color(0.35f, 0.55f, 0.92f);
+
+    // ---------- Tiers ----------
+
+    public const int TierCount = 5;
+    static readonly float[] TierMin = { 0.01f, 0.03f, 0.05f, 0.10f, 0.15f };
+    static readonly float[] TierMax = { 0.03f, 0.05f, 0.10f, 0.15f, 0.25f };
+    // Drop chance in percent, Common takes the rest.
+    static readonly float[] TierChance = { 80.5f, 12f, 5f, 2f, 0.5f };
+    static readonly string[] TierNames = { "Обычная", "Необычная", "Редкая", "Эпическая", "Легендарная" };
+    static readonly Color[] TierColors =
+    {
+        new Color(0.95f, 0.95f, 0.95f), new Color(0.4f, 0.85f, 0.4f), new Color(0.35f, 0.6f, 1f),
+        new Color(0.72f, 0.4f, 0.95f), new Color(1f, 0.68f, 0.12f),
+    };
+
+    public static string TierName(CardTier t) => TierNames[(int)t];
+    public static Color TierColor(CardTier t) => TierColors[(int)t];
+    public static float TierChancePercent(CardTier t) => TierChance[(int)t];
+
+    public static CardTier RollTier(System.Random rng)
+    {
+        float roll = (float)rng.NextDouble() * 100f;
+        for (int i = TierCount - 1; i >= 1; i--)
+        {
+            if (roll < TierChance[i]) return (CardTier)i;
+            roll -= TierChance[i];
+        }
+        return CardTier.Common;
+    }
+
+    public static float RollValue(System.Random rng, CardTier tier)
+    {
+        float v = Mathf.Lerp(TierMin[(int)tier], TierMax[(int)tier], (float)rng.NextDouble());
+        return Mathf.Round(v * 1000f) / 1000f; // 0.1%
+    }
+
+    public static CardPick Roll(System.Random rng, UpgradeType type, CardTier? forced = null)
+    {
+        var tier = forced ?? RollTier(rng);
+        return new CardPick(type, tier, RollValue(rng, tier));
+    }
+
+    // Value of a card picked before tiers existed (old saves only stored a level per type).
+    public static float LegacyValue(UpgradeType t)
+    {
+        switch (t)
+        {
+            case UpgradeType.Range: case UpgradeType.Damage: case UpgradeType.FireRate: return 0.03f;
+            case UpgradeType.Health: case UpgradeType.TurnSpeed: case UpgradeType.BioRadius: case UpgradeType.XpRadius: return 0.05f;
+            case UpgradeType.Accuracy: return 0.04f;
+            default: return 0.02f;
+        }
+    }
+
+    // ---------- Text ----------
+
+    public static string Title(UpgradeType t)
+    {
+        switch (t)
+        {
+            case UpgradeType.Range: return "Дальнобойность";
+            case UpgradeType.Damage: return "Калибр";
+            case UpgradeType.FireRate: return "Скорострельность";
+            case UpgradeType.TurnSpeed: return "Поворотный механизм";
+            case UpgradeType.Accuracy: return "Точность";
+            case UpgradeType.DoubleShot: return "Двойной выстрел";
+            case UpgradeType.CritChance: return "Шанс крита";
+            case UpgradeType.CritDamage: return "Урон крита";
+            case UpgradeType.Grip: return "Сцепление";
+            case UpgradeType.Horsepower: return "Лошадиные силы";
+            case UpgradeType.Transmission: return "Трансмиссия";
+            case UpgradeType.Speed: return "Макс. скорость";
+            case UpgradeType.BioCapacity: return "Ёмкость кузова";
+            case UpgradeType.BioRadius: return "Биомагнит";
+            case UpgradeType.XpRadius: return "Магнит опыта";
+            case UpgradeType.FuelEfficiency: return "Экономия топлива";
+            case UpgradeType.Health: return "Прочность корпуса";
+            case UpgradeType.Regen: return "Авторемонт";
+            case UpgradeType.Plating: return "Бронеплиты";
+            case UpgradeType.Ram: return "Таран";
+            default: return t.ToString();
+        }
+    }
+
+    static string Pct(float v) => (v * 100f).ToString("0.#");
+
+    // "+7.4% к урону" for one rolled value (or the summed value of several picks).
+    public static string Describe(UpgradeType t, float v)
+    {
+        string p = Pct(v);
+        switch (t)
+        {
+            case UpgradeType.Range: return $"+{p}% к радиусу стрельбы";
+            case UpgradeType.Damage: return $"+{p}% к урону";
+            case UpgradeType.FireRate: return $"+{p}% к скорострельности";
+            case UpgradeType.TurnSpeed: return $"+{p}% к скорости поворота пушки";
+            case UpgradeType.Accuracy: return $"−{p}% разброса";
+            case UpgradeType.DoubleShot: return $"+{p}% шанс двойного выстрела";
+            case UpgradeType.CritChance: return $"+{p}% шанс крита (×1,5 урона)";
+            case UpgradeType.CritDamage: return $"+{p}% к урону крита";
+            case UpgradeType.Grip: return $"+{p}% к сцеплению колёс";
+            case UpgradeType.Horsepower: return $"+{p}% к мощности двигателя";
+            case UpgradeType.Transmission: return $"+{p}% к скорости переключения передач";
+            case UpgradeType.Speed: return $"+{p}% к максимальной скорости";
+            case UpgradeType.BioCapacity: return $"+{p}% к ёмкости кузова";
+            case UpgradeType.BioRadius: return $"+{p}% к радиусу подбора биомассы";
+            case UpgradeType.XpRadius: return $"+{p}% к радиусу подбора опыта";
+            case UpgradeType.FuelEfficiency: return $"−{p}% расхода топлива";
+            case UpgradeType.Health: return $"+{p}% к прочности грузовика";
+            case UpgradeType.Regen: return $"+{p}% к скорости ремонта";
+            case UpgradeType.Plating: return $"−{p}% получаемого урона";
+            case UpgradeType.Ram: return $"+{p}% к урону тарана";
+            default: return $"+{p}%";
+        }
+    }
+}
