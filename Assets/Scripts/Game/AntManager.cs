@@ -87,6 +87,8 @@ public partial class AntManager : MonoBehaviour
         public MaterialPropertyBlock eliteBlock;
         public float eliteScale = 1f;
         public float lastDamaged = -100f;
+        public float dodgeUntil;           // dodging a round until this time, towards…
+        public Vector3 dodgeDir;           // …this flat direction
         public float regenTick;
         // Poison / fire ammo: stacks (max AmmoInfo.MaxStacks), when they wear off, who gets the kill
         public int poisonStacks, fireStacks;
@@ -194,12 +196,16 @@ public partial class AntManager : MonoBehaviour
     public float waveFreq = 0.8f;
     [Tooltip("How much each ant's formation slot breathes in and out / wobbles (0 = fixed formation).")]
     public float slotDrift = 0.3f;
-    [Tooltip("Charging ants strafe for this long after their group was hit by a truck.")]
-    public float strafeMemory = 2.5f;
-    [Tooltip("Sideways share of the charge direction while strafing (0 = straight).")]
-    public float strafeMix = 0.8f;
-    [Tooltip("Strafe direction flip speed, rad/s (ants are out of phase).")]
-    public float strafeFreq = 5f;
+    [Tooltip("A charging ant dodges when a round in flight passes within this many metres of it.")]
+    public float dodgeRadius = 2.5f;
+    [Tooltip("Only rounds this close (m) along their line count.")]
+    public float dodgeLookAhead = 60f;
+    [Tooltip("Too late to dodge a round arriving sooner than this (s).")]
+    public float dodgeMinTime = 0.12f;
+    [Tooltip("Degrees off the straight run while dodging (the run is sped up to keep the progress).")]
+    public float dodgeAngle = 35f;
+    [Tooltip("An ant keeps its dodge side this long (s).")]
+    public float dodgeHold = 0.5f;
 
     [Header("Animation")]
     public float crossFade = 0.15f;
@@ -997,15 +1003,19 @@ public partial class AntManager : MonoBehaviour
         float spread = a.group != null && a.group.tactic == AntTactic.Surround ? surroundSpread : flankSpread;
         float k = Mathf.Clamp01((dist - 8f) / 30f);
         dir = Quaternion.Euler(0f, FlankSide(a) * spread * k, 0f) * dir;
-        // Under fire: weave sideways (flipping, out of phase per ant) while still closing in.
-        AntGroup g = a.group;
-        bool shot = g != null && Time.time - g.lastHurt < strafeMemory;
-        bool hit = Time.time - a.lastDamaged < 1f;
-        if ((shot || hit) && dist > a.role.AttackRange * 3f)
+        // Dodge: only an ant that a real round is flying at sidesteps off its line (and keeps that
+        // side for a moment, no flip-flopping). The run is sped up so the diagonal costs no progress.
+        if (Time.time >= a.dodgeUntil && ProjectileSystem.Incoming(a.position, dodgeRadius, dodgeLookAhead, dodgeMinTime, out Vector3 escape))
         {
-            float side = Mathf.Sin(Time.time * strafeFreq + AntPhase(a)) >= 0f ? 1f : -1f;
-            Vector3 perp = new Vector3(-dir.z, 0f, dir.x);
-            dir = (dir + perp * (side * strafeMix * (hit ? 1.3f : 1f))).normalized;
+            // Slip to the escape side, but never turn back from the truck.
+            a.dodgeDir = escape;
+            a.dodgeUntil = Time.time + dodgeHold;
+        }
+        if (Time.time < a.dodgeUntil)
+        {
+            Vector3 mixed = dir + a.dodgeDir * Mathf.Tan(dodgeAngle * Mathf.Deg2Rad);
+            float boost = Mathf.Sqrt(1f + Mathf.Tan(dodgeAngle * Mathf.Deg2Rad) * Mathf.Tan(dodgeAngle * Mathf.Deg2Rad));
+            dir = mixed.normalized * boost;       // longer than 1: Chase scales speed by it
         }
         return dir;
     }
