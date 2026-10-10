@@ -1,6 +1,6 @@
 # Orbs: biomass and XP pickups
 
-**Status:** Unity side built 2026-10-10 (compiles, not play-tested). Blender models requested (row 10), not delivered; procedural placeholder is in use.
+**Status:** Unity side and all 8 Blender models in (2026-10-10). Compiles; models load with correct sizes and emission; not seen in Play Mode.
 
 ## Where the code is
 - `Assets/Scripts/Game/Economy/BiomassSystem.cs`: one `Pickup` class for both kinds (`xp` flag). Models load from `Resources/Orbs/ORB_{Bio|Xp}_{A|B|C|Big}`; missing ones fall back to `BuildFallback`.
@@ -22,13 +22,16 @@
 
 ## Known gaps
 - Not play-tested: trail, burst, fallback look, and pool reuse were not seen running.
-- No Blender models yet; emission boost for `Glow` materials is unverified until a real FBX is imported.
+- Emission is enabled on all `*Glow` materials (checked by script), but how it looks is unseen. Bio models have non-uniform heights (0.33-0.59 m); they sit centred 0.6 m above ground, so the flat ones float a little higher visually.
+- `P_BioGlow` green (0.35,1,0.45) differs from the upgrade jar's `P_BioGlow` (0.25,1,0.12): separate materials, harmless but not unified.
+- Trail/burst colours still hardcoded.
 - Burst/trail colours are hardcoded (green/blue); the ant-side `xpColor` field only drives the fallback material.
 - Perf with many simultaneous pickups (each now has several renderers + a trail) not measured.
 
 ## Process notes
-- When the FBX arrive: copy `Props/Orbs/*.fbx` to `Assets/Resources/Orbs/`, re-import (postprocessor), check scale and glow, set REQUESTS rows to integrated.
+- FBX copied from `blenderAgentDirectory/Props/Orbs/` to `Assets/Resources/Orbs/` (done). Agent left its finished brief + FBX copies in `blenderAgentDirectory/Props/_to_delete/`; safe to delete, left in place.
 - No scene rebuild needed.
 
 ## Implementation log
 - 2026-10-10: `BiomassSystem` visuals reworked (models + fallback + trail + burst), postprocessor extended, briefs and request rows added.
+- 2026-10-10: Blender delivered 8 orbs (64-224 tris); imported, verified load/size/emission, rows set to integrated.
