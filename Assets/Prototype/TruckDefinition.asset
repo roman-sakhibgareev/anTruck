@@ -18,5 +18,5 @@ MonoBehaviour:
   damage: 10
   fireRate: 3
   range: 25
-  capacity: 50
+  capacity: 80
   cardBonus: 0.5

@@ -10,7 +10,7 @@ public class TruckDefinition : ScriptableObject
     public float speed = 22f;
     [Tooltip("Tyre friction multiplier.")]
     public float grip = 1f;
-    public float capacity = 50f;
+    public float capacity = 80f;
     [Tooltip("Fuel tank of the starting truck, litres. Other chassis scale it (TruckSpec.fuelLiters), tank parts multiply it.")]
     public float fuelCapacity = 40f;
 

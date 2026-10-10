@@ -578,9 +578,11 @@ public static class PrototypeSceneBuilder
 
             Part("cargo_basic", PartSlot.Cargo, "Стартовый кузов", 0, true, PartVisual.None),
             Part("cargo_large", PartSlot.Cargo, "Увеличенный кузов", 60, false, PartVisual.None,
-                new StatModifier(StatType.Capacity, ModifierKind.Flat, 50f)),
+                new StatModifier(StatType.Capacity, ModifierKind.Flat, 40f)),   // 80 -> 120
             Part("cargo_huge", PartSlot.Cargo, "Большой кузов", 150, false, PartVisual.None,
-                new StatModifier(StatType.Capacity, ModifierKind.Flat, 150f)),
+                new StatModifier(StatType.Capacity, ModifierKind.Flat, 100f)),  // -> 180
+            Part("cargo_giant", PartSlot.Cargo, "Огромный кузов", 300, false, PartVisual.None,
+                new StatModifier(StatType.Capacity, ModifierKind.Flat, 180f)),  // -> 260
         };
         var catalog = LoadOrCreate<PartCatalog>("PartCatalog");
         catalog.parts = parts;
