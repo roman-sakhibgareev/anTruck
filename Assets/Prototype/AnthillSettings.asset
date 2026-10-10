@@ -264,6 +264,13 @@ MonoBehaviour:
   hurtLeashFactor: 1.4
   huntLeash: 300
   huntMemory: 20
+  nightAggroMul: 1.25
+  nightSpeedMul: 1.15
+  nightForageStop: 0.6
+  nightRaidSizeMul: 0.7
+  nightHunterMaxMul: 1.5
+  nightHunterRespawnMul: 0.6
+  nightEliteChanceMul: 1.3
   levels:
   - prefab: {fileID: 3688458334777989502, guid: b88a6e0585430e648ba681d7f1b95cfb, type: 3}
     diameter: 13
