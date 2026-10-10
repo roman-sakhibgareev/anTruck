@@ -185,7 +185,35 @@ public partial class AnthillSystem
     }
 
     // Fighting strength: soldiers count fully (a giant like a whole squad), workers a little.
-    static float Strength(AntGroup g) => g.Soldiers * (g.giants ? 10f : g.hunter ? 6f : 1f) + g.Workers * 0.3f;
+    float Strength(AntGroup g) => g.Soldiers * (g.giants ? 10f : g.hunter ? 6f : 1f) + g.Workers * settings.workerStrength;
+
+    // Is there a safe place (an anthill, or a group with soldiers) the group reaches before the
+    // truck catches it? Workers only run when it is; a cornered group fights instead.
+    bool TryEscape(AntGroup g, out Anthill hill, out Vector3 dest)
+    {
+        hill = Refuge(g.position);
+        dest = hill != null ? hill.position : g.position;
+        float best = hill != null ? FlatDistance(g.position, hill.position) : float.MaxValue;
+        for (int i = 0; i < groups.Count; i++)
+        {
+            var h = groups[i];
+            if (h == g || h.removed || h.Soldiers <= 0 || h.tactic == AntTactic.Retreat || h is Anthill) continue;
+            if (h is Raid r && (r.Storming || r.destination != null)) continue;
+            float d = FlatDistance(h.position, g.position);
+            if (d >= best || d > settings.helpRadius) continue;
+            best = d;
+            hill = null;
+            dest = h.position;
+        }
+        if (best == float.MaxValue) return false;
+        if (best <= settings.courageSafeDist) return true;
+        var truck = TruckEntity.Find(g.targetTruckId);
+        if (truck == null) return true;
+        float truckDist = FlatDistance(g.position, truck.transform.position);
+        float tAnt = best / Mathf.Max(1f, settings.retreatSpeed);
+        float tTruck = truckDist / Mathf.Max(truck.Speed, settings.courageTruckSpeedFloor);
+        return tAnt < tTruck;
+    }
 
     // Lost too many since the fight began.
     bool Broken(AntGroup g) => g.Population < g.engageStrength * (1f - settings.moraleBreak);
@@ -218,8 +246,8 @@ public partial class AnthillSystem
                 g.tactic = !e.Building ? AntTactic.Escort : e.Soldiers == 0 ? AntTactic.AllHands : AntTactic.Defend;
                 return;
             case Forager f:
-                if (f.Soldiers == 0 || (Broken(f) && AlliedStrength(f) < Strength(f))) StartRetreat(f);
-                else g.tactic = AntTactic.Escort;
+                if ((f.Soldiers == 0 || (Broken(f) && AlliedStrength(f) < Strength(f))) && TryEscape(f, out _, out _)) StartRetreat(f);
+                else g.tactic = f.Soldiers == 0 ? AntTactic.AllHands : AntTactic.Escort; // cornered workers fight
                 return;
             case Raid r:
                 if (r.Storming || r.destination != null)
@@ -231,7 +259,7 @@ public partial class AnthillSystem
                 if (!r.Enraged && !r.giants && !r.hunter)
                 {
                     float own = Strength(r), allies = AlliedStrength(r);
-                    if (own + allies * 0.5f < settings.retreatStrength || (Broken(r) && allies < own))
+                    if ((own + allies * 0.5f < settings.retreatStrength || (Broken(r) && allies < own)) && TryEscape(r, out _, out _))
                     {
                         StartRetreat(r);
                         return;
@@ -256,22 +284,16 @@ public partial class AnthillSystem
         if (g is Raid r)
         {
             r.state = RaidState.Roam;
-            var refuge = Refuge(r.position);
+            if (!TryEscape(r, out var refuge, out var dest)) return;
             if (refuge != null)
             {
                 // Joins the hill's defenders (MoveRaid → JoinGroup).
                 r.destination = refuge;
                 return;
             }
-            // Nowhere to go: away from the truck for a while.
-            Vector3 away = truck != null ? r.position - truck.transform.position : Vector3.zero;
-            away.y = 0f;
-            if (away.sqrMagnitude < 1f) away = Quaternion.Euler(0f, Range(0f, 360f), 0f) * Vector3.forward;
-            Vector3 wp = r.position + away.normalized * 120f;
-            wp.x = Mathf.Clamp(wp.x, mapMin.x, mapMax.x);
-            wp.z = Mathf.Clamp(wp.z, mapMin.y, mapMax.y);
-            wp.y = ants.GroundHeight(wp);
-            r.waypoint = wp;
+            // Runs to the nearest group with soldiers.
+            dest.y = ants.GroundHeight(dest);
+            r.waypoint = dest;
             r.retreatUntil = Time.time + LoneRetreatTime;
         }
     }

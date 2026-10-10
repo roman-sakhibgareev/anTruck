@@ -105,6 +105,12 @@ public class AnthillSettings : ScriptableObject
     public float escortLeash = 60f;
     [Tooltip("Retreating ants run to an anthill at most this far away (else they just run away from the truck).")]
     public float refugeRadius = 450f;
+    [Tooltip("Worker courage: how much a worker counts in a group's fighting strength (a soldier is 1).")]
+    public float workerStrength = 0.6f;
+    [Tooltip("A group this close to its refuge (anthill or soldiers) always runs for it, whatever the truck does.")]
+    public float courageSafeDist = 25f;
+    [Tooltip("Assumed truck speed (m/s) when judging whether a retreat is outrun, if the truck is slower or stopped.")]
+    public float courageTruckSpeedFloor = 12f;
     [Tooltip("Speed of a retreating group, m/s.")]
     public float retreatSpeed = 7f;
     [Tooltip("Fighting strength (soldiers + 0.3 x workers, helpers on the way count half) below which a group retreats.")]
