@@ -20,7 +20,7 @@ public class MenuUI : MonoBehaviour
     readonly Button[] slotCards = new Button[SaveSystem.SlotCount];
     readonly Text[] slotLabels = new Text[SaveSystem.SlotCount];
     readonly Button[] slotDeletes = new Button[SaveSystem.SlotCount];
-    Text statsLabel, followLabel, fullscreenLabel, invertLabel, invertManualLabel;
+    Text statsLabel, followLabel, fullscreenLabel, resolutionLabel, invertLabel, invertManualLabel;
     Text gfxMasterLabel, gfxShadowsLabel, gfxAaLabel, gfxStpLabel, gfxScaleValue, gfxSsaoLabel, gfxBloomLabel, gfxBlurLabel, gfxVignetteLabel, gfxFogValue, gfxDamageNumbersLabel;
     MenuBackdrop backdrop;
 
@@ -338,8 +338,8 @@ public class MenuUI : MonoBehaviour
         UIFactory.Stretch(title.rectTransform);
         var t = plate.transform;
 
-        const float pitch = 58f;
-        float y = 270f;
+        const float pitch = 54f;
+        float y = 276f;
         Func<float, string> mult = v => $"x{v:0.##}";
         Func<float, string> percent = v => $"{Mathf.RoundToInt(v * 100f)}%";
         SliderRow(t, "Чувствительность (обзор)", y, MinMultiplier, MaxMultiplier, MultiplierStep,
@@ -362,7 +362,8 @@ public class MenuUI : MonoBehaviour
             () => GameSettings.InvertVertical = !GameSettings.InvertVertical, out invertLabel);
         ToggleRow(t, "Инвертировать вертикаль (ручной огонь)", y -= pitch,
             () => GameSettings.InvertVerticalManual = !GameSettings.InvertVerticalManual, out invertManualLabel);
-        ToggleRow(t, "Полный экран", y -= pitch, () => Screen.fullScreen = !Screen.fullScreen, out fullscreenLabel);
+        ToggleRow(t, "Полный экран", y -= pitch, ScreenSetup.ToggleFullscreen, out fullscreenLabel);
+        ToggleRow(t, "Разрешение экрана", y -= pitch, ScreenSetup.NextResolution, out resolutionLabel);
 
         var hint = SovietUI.Label("Hint", t, 20, TextAnchor.MiddleCenter, false);
         hint.text = "Камера крутится движением мыши. Зажми Alt, чтобы освободить курсор.";
@@ -577,7 +578,8 @@ public class MenuUI : MonoBehaviour
         followLabel.text = GameSettings.CameraFollow ? "Вкл" : "Выкл";
         invertManualLabel.text = GameSettings.InvertVerticalManual ? "Вкл" : "Выкл";
         invertLabel.text = GameSettings.InvertVertical ? "Вкл" : "Выкл";
-        fullscreenLabel.text = Screen.fullScreen ? "Вкл" : "Выкл";
+        fullscreenLabel.text = Screen.fullScreenMode != FullScreenMode.Windowed ? "Вкл" : "Выкл";
+        resolutionLabel.text = $"{Screen.width}x{Screen.height}";
 
         string OnOff(bool v) => v ? "Вкл" : "Выкл";
         gfxMasterLabel.text = OnOff(GameSettings.GfxEnhanced);

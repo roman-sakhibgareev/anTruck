@@ -89,6 +89,7 @@ Bottom-right of the main and pause menus: `v<Application.version> · <build date
 
 ## Implementation log
 
+- 2026-10-11: Settings gets a resolution row, see DISPLAY_MODE.md.
 - 2026-10-10: version/build label on main and pause menus (`BuildInfo`, `BuildStamp`, `MenuUI.VersionLabel`).
 
 - 2026-10-09: three save slots: `SaveSystem` per-slot paths, `CurrentSlot`, legacy migration; `GameManager.NewGame(slot)/ContinueGame(slot)/ContinueLatest/LoadSlot/SaveToSlot` (`ManualSave` removed); `MenuUI` slot screen, generic confirm dialog, Esc closes the top sub-screen (`CloseTopScreen`), pause menu gets Load. Debug F1 save toast shows the slot.
