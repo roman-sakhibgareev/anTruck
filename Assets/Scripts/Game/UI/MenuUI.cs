@@ -501,22 +501,44 @@ public class MenuUI : MonoBehaviour
         var list = ScreenSetup.Resolutions();
         list.Reverse();
         const float item = 42f;
+        const int maxVisible = 6;
         var box = SovietUI.Panel("ResolutionList", parent);
         resolutionList = box.gameObject;
-        float h = list.Count * item + 16f;
+        float viewH = Mathf.Min(list.Count, maxVisible) * item;
+        float h = viewH + 16f;
         UIFactory.PlaceCentered(box.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(290f, rowY + 27f + h * 0.5f), new Vector2(260f, h));
+
+        var viewGo = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
+        var view = (RectTransform)viewGo.transform;
+        view.SetParent(box.transform, false);
+        UIFactory.PlaceCentered(view, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(250f, viewH));
+        var contentGo = new GameObject("Content", typeof(RectTransform));
+        var content = (RectTransform)contentGo.transform;
+        content.SetParent(view, false);
+        content.anchorMin = new Vector2(0f, 1f); content.anchorMax = new Vector2(1f, 1f); content.pivot = new Vector2(0.5f, 1f);
+        content.anchoredPosition = Vector2.zero;
+        content.sizeDelta = new Vector2(0f, list.Count * item);
+        var scroll = viewGo.AddComponent<ScrollRect>();
+        scroll.viewport = view; scroll.content = content;
+        scroll.horizontal = false; scroll.vertical = true;
+        scroll.movementType = ScrollRect.MovementType.Clamped;
+        scroll.scrollSensitivity = item;
+
         for (int i = 0; i < list.Count; i++)
         {
             var r = list[i];
-            var b = SovietUI.Button("Res", box.transform, () =>
+            var b = SovietUI.Button("Res", content, () =>
             {
                 Screen.SetResolution(r.x, r.y, Screen.fullScreenMode);
                 Destroy(resolutionList); resolutionList = null;
                 RefreshSettings();
             }, out var l, 26);
             l.text = $"{r.x}x{r.y}";
-            UIFactory.PlaceCentered((RectTransform)b.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, h * 0.5f - 8f - item * (i + 0.5f)), new Vector2(240f, item - 4f));
+            UIFactory.PlaceCentered((RectTransform)b.transform, new Vector2(0.5f, 1f), new Vector2(0f, -item * (i + 0.5f)), new Vector2(230f, item - 4f));
         }
+        // Start scrolled to the current resolution.
+        int cur = list.IndexOf(new Vector2Int(Screen.width, Screen.height));
+        if (cur > 0) content.anchoredPosition = new Vector2(0f, Mathf.Clamp(item * cur - viewH * 0.5f, 0f, Mathf.Max(0f, list.Count * item - viewH)));
     }
 
     // "Name   [-] value [+]" row; returns the value label.

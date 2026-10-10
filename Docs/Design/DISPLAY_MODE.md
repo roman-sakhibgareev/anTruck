@@ -20,9 +20,12 @@
 
 - Dropdown list layout was not seen on screen (the editor capture did not show the settings page); compiled and built only. 11-12 entries should fit above the row.
 
+- Dropdown scrolls (6 rows visible, mouse wheel); list is filtered to the monitor aspect ratio (`Display.main.system*`, tolerance 0.02) plus the current size. Scroll and filter not seen working.
+
 ## Process notes
 - Set the version through the editor (`PlayerSettings.bundleVersion`), not by editing the asset file.
 
 ## Implementation log
 - 2026-10-11: added ScreenSetup, resolution row, fullscreen default; v0.1.2 build.
 - 2026-10-11: resolution row turned into a dropdown list.
+- 2026-10-11: dropdown height limited with scroll; resolutions filtered to native aspect.

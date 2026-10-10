@@ -19,9 +19,12 @@ public static class ScreenSetup
     public static List<Vector2Int> Resolutions()
     {
         var list = new List<Vector2Int>();
+        // Only modes with the monitor's own aspect ratio (no stretched/odd modes).
+        float native = (float)Display.main.systemWidth / Display.main.systemHeight;
         foreach (var r in Screen.resolutions)
         {
             if (r.width < 1024 || r.height < 576) continue;
+            if (Mathf.Abs((float)r.width / r.height - native) > 0.02f) continue;
             var v = new Vector2Int(r.width, r.height);
             if (!list.Contains(v)) list.Add(v);
         }
