@@ -119,6 +119,24 @@ public class AnthillSettings : ScriptableObject
     public float huntLeash = 300f;
     public float huntMemory = 20f;
 
+    [Header("Healing at the hill (AntManager.WantsHeal)")]
+    [Tooltip("Hill ants heal inside their anthill; below lastStandFrac of the hill's health they come out and fight to the death.")]
+    public bool healEnabled = true;
+    [Tooltip("A hill ant below this share of its health goes home to heal.")]
+    [Range(0f, 1f)] public float healBelow = 0.6f;
+    [Tooltip("…and comes out again at this share.")]
+    [Range(0f, 1f)] public float healDoneFrac = 0.95f;
+    [Tooltip("Share of max health regained per second inside the hill.")]
+    public float healPerSecond = 0.08f;
+    [Tooltip("Only ants this close to their hill (m) go home to heal; farther ones keep fighting.")]
+    public float healSeekRadius = 150f;
+    [Tooltip("A wounded ant with a truck this close does not run for the hill (it fights on). 0 = always runs.")]
+    public float healSafeRadius = 25f;
+    [Tooltip("Hill health share at or below which nobody heals and everybody fights (last stand).")]
+    [Range(0f, 1f)] public float lastStandFrac = 0.3f;
+    [Tooltip("The last stand ends when the hill is back above this share.")]
+    [Range(0f, 1f)] public float lastStandResume = 0.4f;
+
     [Header("Night (see NightMods; every multiplier is blended in by DayNightCycle.Night 0..1)")]
     [Tooltip("Sight and leash radius of the ants at full night.")]
     public float nightAggroMul = 1.25f;

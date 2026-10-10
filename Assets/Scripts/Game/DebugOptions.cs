@@ -638,6 +638,13 @@ public class DebugOptions : MonoBehaviour
         return s;
     }
 
+    static int InsideCount(AntGroup g)
+    {
+        int n = 0;
+        for (int i = 0; i < g.ants.Count; i++) if (g.ants[i].inside) n++;
+        return n;
+    }
+
     // Groups within 'radius' of the local truck: kind, tactic, target, numbers (CLI eval).
     public static string TacticsReport(float radius = 300f)
     {
@@ -652,7 +659,7 @@ public class DebugOptions : MonoBehaviour
             d.y = 0f;
             if (d.magnitude > radius) continue;
             string extra = g is Raid r ? $" {r.state}{(r.destination != null ? " ->" + r.destination.Kind : "")}"
-                : g is Forager f ? $" {f.state}" : g is Anthill h ? $" L{h.level} hp={h.health:0}" : "";
+                : g is Forager f ? $" {f.state}" : g is Anthill h ? $" L{h.level} hp={h.health:0}/{h.maxHealth:0} lastStand={h.lastStand} inside={InsideCount(h)}" : "";
             sb.AppendLine($"{g.Kind}#{g.id}{extra} d={d.magnitude:0} tactic={g.tactic} aggro={g.aggro} S{g.Soldiers} W{g.Workers} mat={g.Materialized} engaged@{g.engageStrength}");
         }
         return sb.ToString();

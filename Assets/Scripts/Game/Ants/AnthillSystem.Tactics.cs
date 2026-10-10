@@ -31,6 +31,15 @@ public partial class AnthillSystem
 
     float planTimer;
 
+    // Last stand (see AnthillSettings.lastStandFrac): a hill this hurt does not heal its ants any
+    // more, everybody fights. Hysteresis so it doesn't flicker around the threshold.
+    void UpdateLastStand(Anthill h)
+    {
+        float frac = h.maxHealth > 0f ? h.health / h.maxHealth : 1f;
+        if (!h.lastStand && frac <= settings.lastStandFrac) h.lastStand = true;
+        else if (h.lastStand && frac > settings.lastStandResume) h.lastStand = false;
+    }
+
     void UpdateTactics(float dt)
     {
         for (int i = 0; i < groups.Count; i++)

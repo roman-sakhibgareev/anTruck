@@ -188,6 +188,7 @@ public partial class AnthillSystem : MonoBehaviour
                 }
                 continue;
             }
+            UpdateLastStand(h);
             UpdateQueen(h, t);
             Produce(h, t);
             UpdateMounds(h, t);

@@ -204,7 +204,9 @@ public class Anthill : AntGroup, IDamageable
     public float queenCalmTimer;
     public int queenSpawned;
     public float lastHillHit = -100f;  // Time.time the dome was last hit by a truck
-    public AnthillView view;
+    // Last stand: hill health at or below settings.lastStandFrac, until it is back above lastStandResume.
+    // Nobody heals then; ants that are inside come out and fight.
+    public bool lastStand;    public AnthillView view;
     // Dirt heaps around the hill (AnthillSystem.Mounds): bit i = slot i is built.
     public int moundMask;
     public float moundProgress;        // 0..1 towards the next heap

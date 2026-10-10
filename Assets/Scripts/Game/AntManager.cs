@@ -101,6 +101,8 @@ public partial class AntManager : MonoBehaviour
         public bool fuseLit, fuseFlash;
         // Burrower: 0 on the surface, 1 sinking, 2 tunnelling (hidden), 3 the ground heaves (hidden), 4 rising
         public int burrow;
+        public bool inside;                      // healing inside its hill: hidden like a tunnelling burrower
+        public float healTick;
         public float burrowTimer, burrowCooldown, puffTimer;
         public float spitCooldown, spitWindup;   // Spitter
         public Vector3 burrowOffset;             // where it comes up, relative to the truck
@@ -116,7 +118,7 @@ public partial class AntManager : MonoBehaviour
 
         public int Id => id;
         // Underground: not in the grid, not a target, takes no damage.
-        public bool Hidden => burrow == 2 || burrow == 3;
+        public bool Hidden => burrow == 2 || burrow == 3 || inside;
         public bool IsAlive => alive;
         public AntRoleType Role => role.GroupRole;
         public float Radius => role.Radius;
@@ -504,6 +506,11 @@ public partial class AntManager : MonoBehaviour
             return;
         }
         if (a.shieldPhase != 0 && UpdateShieldPose(a, dt)) return;
+        if (a.inside)
+        {
+            UpdateInside(a, dt);
+            return;
+        }
         // The anthill queen reached her hill: inside again (health is kept in the group).
         if (a.Role == AntRoleType.Queen && a.group is Anthill home && home.queenReturning
             && FlatDistanceSq(a.position, home.position) < Sq(home.radius + a.Radius * 1.5f + 2.5f))
@@ -582,6 +589,84 @@ public partial class AntManager : MonoBehaviour
         Animate(a, dt);
         a.rammedTimer -= dt;
         UpdateFlash(a, dt);
+    }
+
+    // ---------- Healing at the hill (AnthillSettings "Healing at the hill") ----------
+
+    bool CanHeal(Ant a)
+    {
+        switch (a.role.type)
+        {
+            case AntRoleType.Worker:
+            case AntRoleType.Soldier:
+            case AntRoleType.Hopper:
+            case AntRoleType.Leafcutter:
+                break;
+            default:
+                return false;   // queen, shield wall, exploder, spitter, burrower, giants
+        }
+        return a.stolen == 0 && a.burrow == 0 && a.jumpPhase == 0 && a.emergeTimer <= 0f && !a.feral
+            && (a.affixes & EliteAffix.Commander) == 0 && !IsExploder(a);
+    }
+
+    // A wounded ant of a hill runs for the hill and goes in, unless a truck is on top of it (it
+    // fights on) or the hill is in its last stand (everybody fights). True = this frame's intent.
+    bool WantsHeal(Ant a, Anthill hill, TruckEntity nearest, float nearestDistSq, out Intent intent)
+    {
+        intent = default;
+        if (!settings.healEnabled || hill.IsRuins || hill.abomination || hill.lastStand || hill.Enraged) return false;
+        if (a.health >= a.maxHealth * settings.healBelow || !CanHeal(a)) return false;
+        float distSq = FlatDistanceSq(a.position, hill.position);
+        if (distSq > settings.healSeekRadius * settings.healSeekRadius) return false;
+        // A truck right here: fight on, don't turn your back on it.
+        if (nearest != null && nearestDistSq < settings.healSafeRadius * settings.healSafeRadius) return false;
+        float door = hill.radius + a.Radius * 1.5f + 2.5f;
+        if (distSq < door * door)
+        {
+            a.inside = true;
+            a.healTick = 0f;
+            a.velocity = Vector3.zero;
+            a.speed = 0f;
+            if (a.visual != null) a.visual.SetActive(false);
+            return true;
+        }
+        Vector3 to = Flat(hill.position - a.position);
+        intent = new Intent { move = to.normalized * a.role.RunSpeed };
+        return true;
+    }
+
+    // Inside the hill: heal; come out healed, or at once in the last stand / when the hill is gone.
+    void UpdateInside(Ant a, float dt)
+    {
+        var hill = a.group as Anthill;
+        a.velocity = Vector3.zero;
+        if (hill == null || hill.IsRuins || hill.lastStand || !settings.healEnabled)
+        {
+            ReleaseInside(a, hill);
+            return;
+        }
+        a.health = Mathf.Min(a.maxHealth, a.health + a.maxHealth * settings.healPerSecond * dt);
+        a.healTick -= dt;
+        if (a.healTick <= 0f)
+        {
+            a.healTick = 0.5f;
+            UpdateCondition(a);
+        }
+        if (a.health >= a.maxHealth * settings.healDoneFrac) ReleaseInside(a, hill);
+    }
+
+    void ReleaseInside(Ant a, Anthill hill)
+    {
+        a.inside = false;
+        if (a.visual != null) a.visual.SetActive(true);
+        if (hill != null && hill.SpawnSpot(a.Role, out Vector3 pos, out Vector3 heading))
+        {
+            Emerge(a, pos, heading, hill.spawnPath);
+            return;
+        }
+        // No free entrance: it simply carries on from where it stood at the door.
+        a.position = new Vector3(a.position.x, GroundHeight(a.position), a.position.z);
+        PlaceVisual(a, 1f);
     }
 
     // The anthill queen stays on her spot (on top of or next to the hill), idle.
@@ -749,6 +834,7 @@ public partial class AntManager : MonoBehaviour
         else if (g.aggroSince < 0f) g.aggroSince = Time.time;
         if (a.Role == AntRoleType.Queen && g is Anthill hill) return QueenIntent(a, hill, dt, nearest);
         if (a.role.type == AntRoleType.Shield && g is Anthill shieldHill && ShieldIntent(a, shieldHill, dt, nearest, out Intent shield)) return shield;
+        if (g is Anthill healHill && WantsHeal(a, healHill, nearest, nearestDistSq, out Intent heal)) return heal;
         // Storming: the assault comes first. Workers keep gnawing walls / the HQ; a soldier only
         // turns on a truck that comes close to it (then back to towers / HQ).
         if (g is Raid raid && raid.Storming && defense != null && !defense.HeadquartersLost)
@@ -2371,7 +2457,7 @@ public partial class AntManager : MonoBehaviour
     public void Damage(Ant a, float amount, int sourceId)
     {
         if (!a.alive) return;
-        if (a.burrow >= 1 && a.burrow <= 3) return;
+        if ((a.burrow >= 1 && a.burrow <= 3) || a.inside) return;
         if (a.role.type == AntRoleType.Leafcutter) amount *= settings.leafcutterArmor;
         if (a.role.type == AntRoleType.Shield) amount *= settings.shieldDamageTaken;
         if (a.affixes != EliteAffix.None) amount = EliteDamageTaken(a, amount);
@@ -2655,6 +2741,8 @@ public partial class AntManager : MonoBehaviour
         a.stolen = 0;
         a.thiefLoot = null;
         a.burrow = 0;
+        a.inside = false;
+        a.healTick = 0f;
         a.burrowTimer = a.puffTimer = 0f;
         a.burrowCooldown = Range(1f, 4f);
         if (role.type == AntRoleType.Burrower) a.eliteBlock = burrowerBlock;
@@ -2817,7 +2905,7 @@ public partial class AntManager : MonoBehaviour
             AttachVisual(a);
             a.animState = -1;
             PlaceVisual(a, 1f);
-            a.visual.SetActive(true);
+            a.visual.SetActive(!a.inside);
             ApplyTint(a);
             if (a.animator != null)
             {

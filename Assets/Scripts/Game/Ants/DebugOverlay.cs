@@ -78,6 +78,7 @@ public class DebugOverlay : MonoBehaviour
         AddToggle(() => options.infiniteFuel, v => options.infiniteFuel = v, "Бесконечное топливо");
         AddToggle(() => options.infiniteAmmo, v => options.infiniteAmmo = v, "Бесконечные патроны");
         AddToggle(() => options.showIntents, v => options.showIntents = v, "Намерения групп");
+        AddToggle(() => settings.healEnabled, v => settings.healEnabled = v, "Муравьи лечатся в холме");
         AddToggle(() => NightMods.Enabled, v => NightMods.Enabled = v, "Ночное поведение муравьёв");
         AddToggle(() => Blood.Enabled, v => Blood.Enabled = v, "Кровь");
         AddToggle(() => GameSettings.GfxEnhanced, v => GameSettings.GfxEnhanced = v, "Улучшенная графика");
