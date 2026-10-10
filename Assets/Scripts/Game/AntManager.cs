@@ -189,6 +189,8 @@ public partial class AntManager : MonoBehaviour
     public float soldierEngageRanges = 4f;
     [Tooltip("Storming soldiers leave the assault only for a truck this close to them.")]
     public float siegeTruckRadius = 20f;
+    [Tooltip("A truck outside the walls this close to a storming ant pulls the whole assault (workers too) off the base.")]
+    public float siegeFocusRadius = 60f;
 
     [Header("Tactics (see AnthillSystem.Tactics)")]
     [Tooltip("Retreating soldiers turn on a truck this close to them (the rear guard); workers only bite what is in reach.")]
@@ -848,6 +850,10 @@ public partial class AntManager : MonoBehaviour
         // turns on a truck that comes close to it (then back to towers / HQ).
         if (g is Raid raid && raid.Storming && defense != null && !defense.HeadquartersLost)
         {
+            // A truck outside the walls and close: the whole assault (workers too) turns on it.
+            if (nearest != null && a.Role != AntRoleType.Queen && nearestDistSq < siegeFocusRadius * siegeFocusRadius
+                && !defense.IsInside(nearest.transform.position) && TryChase(a, nearest, out Intent focus))
+                return focus;
             if (a.Role == AntRoleType.Soldier && nearest != null && nearestDistSq < siegeTruckRadius * siegeTruckRadius
                 && TryChase(a, nearest, out Intent defend))
                 return defend;

@@ -29,7 +29,10 @@ Before: a chasing raid that lost its target (truck dead, hidden, out of the leas
 | Giants/hunters never break off | Matches the existing "giants don't run" rule. |
 | No refuge -> walk 15 s away from base | Otherwise a weak raid with no refuge would fall to `Roam` and drift right back (base bias). |
 
+| Storming ants (all roles, not only soldiers) chase a truck that is outside the walls within `AntManager.siegeFocusRadius` (60 m) | Player standing near the besieged base was ignored by workers and by soldiers beyond 20 m. Stateless check in `GroupIntent`; leaving the radius or entering the base returns them to `SiegeIntent`. The old 20 m soldier rule stays as fallback. |
+
 ## Known gaps
+- Siege focus (60 m) untested; ants may flip between truck and wall at the radius edge; the radius is a guess.
 - Not play-tested; strength-per-tower and loss share are guesses.
 - Grace period: a strong raid with a lost target stays (no storm) rather than leaving, then roams as before.
 - The loss check only runs for raids in `Chase` with a living truck (plan tick); a raid already `Retreat`ing is not re-judged.
@@ -39,4 +42,5 @@ Before: a chasing raid that lost its target (truck dead, hidden, out of the leas
 - No scene rebuild and no Blender assets. New settings fields get the C# defaults only on a freshly created `AnthillSettings` asset; set the two values in the inspector if the existing asset shows 0 (see unity-cli-recipes note on serialized defaults).
 
 ## Implementation log
+- 2026-10-10: storming ants focus a nearby outside truck (`siegeFocusRadius`, AntManager.GroupIntent); not compiled/tested.
 - 2026-10-10: built verdict + hooks + settings; console shows no errors; not play-tested.
