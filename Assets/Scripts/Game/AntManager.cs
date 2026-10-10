@@ -1721,7 +1721,12 @@ public partial class AntManager : MonoBehaviour
             float d = Flat(t.ClosestHullPoint(a.position) - a.position).magnitude;
             if (d > radius) continue;
             WorldActions.ApplyDamage(t.Id, damage * Mathf.Lerp(1f, 0.4f, d / radius), a.id);
+            Vector3 hull = t.ClosestHullPoint(a.position);
+            Vector3 n = Flat(a.position - hull);
+            n = n.sqrMagnitude > 0.0001f ? n.normalized : Vector3.up;
+            ImpactFx.Hit(new Vector3(hull.x, t.transform.position.y + 1f, hull.z), n, -n, ImpactFx.Surface.Metal, 1f);
         }
+        ImpactFx.Hit(a.position, Vector3.up, Vector3.down, ImpactFx.Surface.Ground, 1f);
         BlastFx.Spawn(a.position, radius, new Color(1f, 0.5f, 0.1f));
         Sfx.Play(Sfx.Id.Explosion, a.position, 0.8f);
         if (a.role.type == AntRoleType.Exploder) AcidPools.Spawn(a.position, settings.exploderPuddle, 5f);
