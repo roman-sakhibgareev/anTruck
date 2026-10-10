@@ -997,7 +997,11 @@ public partial class AntManager : MonoBehaviour
             if (truck.Speed >= roadkillSpeed && a.Role != AntRoleType.Queen && !a.role.IsGiant && a.rammedTimer <= 0f)
             {
                 a.rammedTimer = roadkillCooldown;
-                if ((a.affixes & EliteAffix.Spiked) != 0) WorldActions.ApplyDamage(truck.Id, settings.spikeDamage, a.id);
+                if ((a.affixes & EliteAffix.Spiked) != 0)
+                {
+                    WorldActions.ApplyDamage(truck.Id, settings.spikeDamage, a.id);
+                    BiteFx(a, closest, ImpactFx.Surface.Metal);
+                }
                 Blood.Hit(a.AimPoint, truck.transform.forward + Vector3.up * 0.3f, roadkillDamage, false);
                 Sfx.Play(Sfx.Id.Squash, a.position);
                 WorldActions.ApplyDamage(a.id, roadkillDamage * truck.Speed / roadkillSpeed, truck.Id);
@@ -1874,7 +1878,10 @@ public partial class AntManager : MonoBehaviour
             if (truck.IgnoredByAnts) continue;
             Vector3 hull = truck.ClosestHullPoint(a.position);
             if (Flat(hull - a.position).magnitude <= reach)
+            {
                 WorldActions.ApplyDamage(truck.Id, a.role.jumpDamage * Evolution.DamageMult(a.tier), a.id);
+                BiteFx(a, hull, ImpactFx.Surface.Metal);
+            }
         }
     }
 

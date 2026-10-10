@@ -578,6 +578,10 @@ public class AcidShots : MonoBehaviour
             if (off.magnitude > settings.spitRadius) continue;
             WorldActions.ApplyDamage(truck.Id, s.damage, s.owner);
             truck.ApplySlow(settings.acidSlow, 2.5f);
+            Vector3 hit = truck.ClosestHullPoint(s.position);
+            Vector3 n = new Vector3(s.position.x - hit.x, 0f, s.position.z - hit.z);
+            n = n.sqrMagnitude > 0.0001f ? n.normalized : Vector3.up;
+            ImpactFx.Hit(new Vector3(hit.x, truck.transform.position.y + 1f, hit.z), n, -n, ImpactFx.Surface.Metal, 0.8f);
         }
         AcidPools.Spawn(at, settings.spitPuddle, settings.spitPuddleSeconds, settings.spitPuddleDamage);
         BlastFx.Spawn(s.position, 2f, new Color(0.55f, 1f, 0.1f));
