@@ -2475,7 +2475,9 @@ public partial class AntManager : MonoBehaviour
         if (a.dotTick > 0f) return;
         a.dotTick = AmmoInfo.DotTick;
         float dps = a.poisonStacks * AmmoInfo.PoisonDps + a.fireStacks * AmmoInfo.FireDps;
+        DamageNumbersFx.Context = a.fireStacks * AmmoInfo.FireDps >= a.poisonStacks * AmmoInfo.PoisonDps ? DamageNumbersFx.Kind.Fire : DamageNumbersFx.Kind.Poison;
         Damage(a, dps * AmmoInfo.DotTick, a.dotSource);
+        DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;
     }
 
     // Use WorldActions.ApplyDamage(ant.id, ...) from gameplay code.
@@ -2487,6 +2489,8 @@ public partial class AntManager : MonoBehaviour
         if (a.role.type == AntRoleType.Shield) amount *= settings.shieldDamageTaken;
         if (a.affixes != EliteAffix.None) amount = EliteDamageTaken(a, amount);
         a.lastDamaged = Time.time;
+        if (amount > 0f)
+            DamageNumbersFx.Show(a.id, a.AimPoint + Vector3.up * (a.role.Height * 0.5f), amount, DamageNumbersFx.Context, DamageNumbersFx.CritContext);
         if (a.shellHp > 0f && amount > 0f)
         {
             // The shell takes the hit first; a broken shell lets the rest through.

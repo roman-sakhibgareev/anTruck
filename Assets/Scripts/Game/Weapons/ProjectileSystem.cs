@@ -29,7 +29,8 @@ public class ProjectileSystem : MonoBehaviour
         public float maxDistance;
         public float damage;
         public AmmoType ammo;
-        public float splash;                       // burst radius: the weapon's own, or the explosive ammo's
+        public bool crit;                          // rolled a crit (only for the damage number's colour)
+        public float splash;                      // burst radius: the weapon's own, or the explosive ammo's
         public int pierceLeft;                     // ants still to fly through
         public readonly List<int> hitIds = new List<int>();   // ants already passed through
         public Renderer[] renderers;
@@ -95,13 +96,14 @@ public class ProjectileSystem : MonoBehaviour
     }
 
     // One projectile. 'damage' is before distance falloff.
-    public int Fire(WeaponDefinition weapon, int ownerId, Vector3 origin, Vector3 direction, float damage, float range, AmmoType ammo = AmmoType.Standard)
+    public int Fire(WeaponDefinition weapon, int ownerId, Vector3 origin, Vector3 direction, float damage, float range, AmmoType ammo = AmmoType.Standard, bool crit = false)
     {
         GameObject model = weapon.projectileModel;
         Projectile p = null;
         if (projectilePools.TryGetValue(PoolKey(model), out var pool) && pool.Count > 0) p = pool.Pop();
         if (p == null) p = new Projectile { model = model, visual = model != null ? CreateModel(model) : CreateTracer() };
         p.ammo = ammo;
+        p.crit = crit;
         p.splash = ammo == AmmoType.Explosive ? Mathf.Max(weapon.splashRadius, AmmoInfo.ExplosiveRadius) : weapon.splashRadius;
         p.pierceLeft = ammo == AmmoType.Piercing ? AmmoInfo.PierceTargets : 0;
         p.hitIds.Clear();
@@ -281,7 +283,9 @@ public class ProjectileSystem : MonoBehaviour
                 }
                 else if (hitAnt != null)
                 {
+                    DamageNumbersFx.CritContext = p.crit;
                     WorldActions.ApplyDamage(hitAnt.id, damage, p.ownerId);
+                    DamageNumbersFx.CritContext = false;
                     Blood.Hit(impact, p.velocity, damage, !hitAnt.alive);
                     Sfx.Play(Sfx.Id.Hit, impact);
                     if (p.ammo == AmmoType.Poison || p.ammo == AmmoType.Fire) ants.ApplyStatus(hitAnt, p.ammo, p.ownerId);
@@ -299,6 +303,7 @@ public class ProjectileSystem : MonoBehaviour
                 }
                 else if (hitHill != null)
                 {
+                    DamageNumbersFx.Show(hitHill.id, impact + Vector3.up * 1.5f, damage, DamageNumbersFx.Kind.Normal, p.crit);
                     WorldActions.ApplyDamage(hitHill.id, damage, p.ownerId);
                     Sfx.Play(Sfx.Id.Hit, impact, 0.7f, 0.7f);
                     Vector3 dir = p.velocity.normalized;
@@ -335,6 +340,7 @@ public class ProjectileSystem : MonoBehaviour
         splashHits.Clear();
         ants.QueryRadius(point, radius, splashHits);
         AntManager.ExplosiveDamage = true;
+        DamageNumbersFx.Context = DamageNumbersFx.Kind.Explosion;
         foreach (var b in splashHits)
         {
             WorldActions.ApplyDamage(b.id, damage, p.ownerId);
@@ -343,6 +349,7 @@ public class ProjectileSystem : MonoBehaviour
             Blood.Hit(b.AimPoint, away, damage, !b.alive);
         }
         AntManager.ExplosiveDamage = false;
+        DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;
         Sfx.Play(Sfx.Id.Explosion, point, Mathf.Clamp(0.5f + radius * 0.15f, 0.5f, 1.2f));
         if (anthills != null) anthills.SplashHills(point, radius, damage, p.ownerId);
 

@@ -345,8 +345,9 @@ public class WeaponController : MonoBehaviour
         for (int v = 0; v < volleys; v++)
             for (int i = 0; i < pellets; i++)
             {
-                float shotDamage = cards != null && cards.CritChance > 0f && rng.NextDouble() < cards.CritChance ? damage * cards.CritMultiplier : damage;
-                projectiles.Fire(weapon, ownerId, muzzle.position, SpreadDirection(forward, Stats.Spread), shotDamage, range, ammo);
+                bool crit = cards != null && cards.CritChance > 0f && rng.NextDouble() < cards.CritChance;
+                float shotDamage = crit ? damage * cards.CritMultiplier : damage;
+                projectiles.Fire(weapon, ownerId, muzzle.position, SpreadDirection(forward, Stats.Spread), shotDamage, range, ammo, crit);
             }
         if (truckWeapon) ProjectileSystem.NoteShot(ownerId * 32 + mountIndex,muzzle.position, forward, range);
         projectiles.MuzzleFlash(muzzle.position, forward, weapon.muzzleFlashSize * flashScale);

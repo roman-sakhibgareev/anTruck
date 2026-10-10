@@ -130,6 +130,13 @@ public static class GameSettings
     public static bool MotionBlur { get => GfxBool("gfx.motionblur", true); set => SetGfxBool("gfx.motionblur", value); }
     public static bool Vignette { get => GfxBool("gfx.vignette", true); set => SetGfxBool("gfx.vignette", value); }
 
+    // Floating damage numbers over hit ants / hills (Docs/Design/DAMAGE_NUMBERS.md).
+    public static bool DamageNumbers
+    {
+        get => PlayerPrefs.GetInt("ui.damageNumbers", 1) != 0;
+        set { PlayerPrefs.SetInt("ui.damageNumbers", value ? 1 : 0); PlayerPrefs.Save(); DamageNumbersFx.Enabled = value; }
+    }
+
     // Weather fog / haze density multiplier in halves (0 = no weather fog, 2 = original, 4 = double).
     public static int FogHalves { get => GfxInt("gfx.fog", 2, 0, 4); set => SetGfxInt("gfx.fog", value, 0, 4); }
     public static float FogScale => GfxEnhanced ? FogHalves * 0.5f : 1f;

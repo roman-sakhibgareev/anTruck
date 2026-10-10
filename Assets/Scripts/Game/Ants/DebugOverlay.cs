@@ -85,6 +85,7 @@ public class DebugOverlay : MonoBehaviour
         AddToggle(() => settings.healEnabled, v => settings.healEnabled = v, "Муравьи лечатся в холме");
         AddToggle(() => NightMods.Enabled, v => NightMods.Enabled = v, "Ночное поведение муравьёв");
         AddToggle(() => Blood.Enabled, v => Blood.Enabled = v, "Кровь");
+        AddToggle(() => GameSettings.DamageNumbers, v => GameSettings.DamageNumbers = v, "Цифры урона");
         AddToggle(() => GameSettings.GfxEnhanced, v => GameSettings.GfxEnhanced = v, "Улучшенная графика");
         AddStepper(() => $"Тени: {GameSettings.ShadowQuality}", () => GameSettings.ShadowQuality--, () => GameSettings.ShadowQuality++);
         AddStepper(() => $"Сглаж.: {GameSettings.AntiAliasing}", () => GameSettings.AntiAliasing--, () => GameSettings.AntiAliasing++);
