@@ -22,6 +22,8 @@
 
 - Dropdown scrolls (6 rows visible, mouse wheel); list is filtered to the monitor aspect ratio (`Display.main.system*`, tolerance 0.02) plus the current size. Scroll and filter not seen working.
 
+- Windows reports only 2-3 modes per monitor, so `ScreenSetup.Resolutions()` also generates standard heights (576..2160) at the native aspect, up to native height. `Screen.SetResolution` applies a frame later: `MenuUI.RefreshScreenLater` refreshes labels for 4 frames. Not seen on a real monitor.
+
 ## Process notes
 - Set the version through the editor (`PlayerSettings.bundleVersion`), not by editing the asset file.
 
@@ -29,3 +31,4 @@
 - 2026-10-11: added ScreenSetup, resolution row, fullscreen default; v0.1.2 build.
 - 2026-10-11: resolution row turned into a dropdown list.
 - 2026-10-11: dropdown height limited with scroll; resolutions filtered to native aspect.
+- 2026-10-11: generated standard resolutions (monitor listed only 2); label refresh after SetResolution.

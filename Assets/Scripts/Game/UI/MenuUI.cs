@@ -362,7 +362,7 @@ public class MenuUI : MonoBehaviour
             () => GameSettings.InvertVertical = !GameSettings.InvertVertical, out invertLabel);
         ToggleRow(t, "Инвертировать вертикаль (ручной огонь)", y -= pitch,
             () => GameSettings.InvertVerticalManual = !GameSettings.InvertVerticalManual, out invertManualLabel);
-        ToggleRow(t, "Полный экран", y -= pitch, ScreenSetup.ToggleFullscreen, out fullscreenLabel);
+        ToggleRow(t, "Полный экран", y -= pitch, () => { ScreenSetup.ToggleFullscreen(); RefreshScreenLater(); }, out fullscreenLabel);
         ResolutionDropdown(t, "Разрешение экрана", y -= pitch);
 
         var hint = SovietUI.Label("Hint", t, 20, TextAnchor.MiddleCenter, false);
@@ -485,6 +485,13 @@ public class MenuUI : MonoBehaviour
 
     GameObject resolutionList;
 
+    // Screen.SetResolution takes effect a frame or two later; refresh the labels once it has.
+    void RefreshScreenLater() { StartCoroutine(RefreshScreenRoutine()); }
+    System.Collections.IEnumerator RefreshScreenRoutine()
+    {
+        for (int i = 0; i < 4; i++) { yield return null; RefreshSettings(); }
+    }
+
     // "Name   [current v]" row; the button opens a list of monitor resolutions above it.
     void ResolutionDropdown(Transform parent, string name, float y)
     {
@@ -531,7 +538,7 @@ public class MenuUI : MonoBehaviour
             {
                 Screen.SetResolution(r.x, r.y, Screen.fullScreenMode);
                 Destroy(resolutionList); resolutionList = null;
-                RefreshSettings();
+                RefreshScreenLater();
             }, out var l, 26);
             l.text = $"{r.x}x{r.y}";
             UIFactory.PlaceCentered((RectTransform)b.transform, new Vector2(0.5f, 1f), new Vector2(0f, -item * (i + 0.5f)), new Vector2(230f, item - 4f));

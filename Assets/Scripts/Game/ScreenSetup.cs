@@ -28,6 +28,15 @@ public static class ScreenSetup
             var v = new Vector2Int(r.width, r.height);
             if (!list.Contains(v)) list.Add(v);
         }
+        // Windows reports only a few modes; add the usual heights at the same aspect, up to native.
+        int nativeH = Display.main.systemHeight;
+        foreach (int h in new[] { 576, 720, 810, 900, 1080, 1200, 1440, 1600, 1800, 2160 })
+        {
+            int w = Mathf.RoundToInt(h * native / 2f) * 2;
+            if (h > nativeH || w < 1024) continue;
+            var v = new Vector2Int(w, h);
+            if (!list.Contains(v)) list.Add(v);
+        }
         var cur = new Vector2Int(Screen.width, Screen.height);
         if (!list.Contains(cur)) list.Add(cur);
         list.Sort((a, b) => a.x != b.x ? a.x.CompareTo(b.x) : a.y.CompareTo(b.y));
