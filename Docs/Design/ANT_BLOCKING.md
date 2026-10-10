@@ -1,6 +1,6 @@
 # Ant truck blocking
 
-**Status:** BUILT, compiles (0 errors). Not play-tested; balance untested.
+**Status:** BUILT + anti-abuse fix (ants give up on a faster truck), compiles (0 errors). Not play-tested; balance untested.
 A share of the ants chasing a truck run round to an arc in front of it and stand in its way, slowing it.
 
 ## Where the code is
@@ -22,6 +22,10 @@ A share of the ants chasing a truck run round to an arc in front of it and stand
 | Blockers picked by nearest to slot, not "from behind" | A truck faster than the ants cannot be overtaken anyway; rear ants join naturally when it slows or turns. No explicit rear-flank rule. |
 | Candidates found through the existing grid, chasers marked in `Chase` | No extra loop over all ants, no per-ant allocations. |
 | Cap 24 blockers, scan cap 160 | Bounds planner and per-frame cost for hordes. |
+| Feasibility gate: block only if truck speed < 0.85 x ant sprint, or the ant is already ahead (<25 m) | Fix 2026-10-10: blockers jogged alongside a fast truck forever. |
+| Blocker futility: no 1.5 m progress to the slot in 3 s -> quit, banned from blocking 10 s | Same bug; checked on the planner tick. |
+| General futile-chase give-up (`CheckChaseProgress`): >3 reach away and closing < 0.3 m/s for 5 s -> `giveUpUntil` +12 s, `TryChase` false (group ants go home, feral wander) | Ants endlessly trailing a faster truck. Affects all chases, not only blocking. |
+| `Approach` flank fan-out scaled to 0 as truck speed reaches ant run speed | Fast truck gets straight pursuit (a tail), not a parallel line. |
 | Roadkill unchanged | Blocking is a trade-off: plough through and kill them, or slow down. |
 
 ## Known gaps
@@ -30,8 +34,11 @@ A share of the ants chasing a truck run round to an arc in front of it and stand
 - Slowed HUD tag also shows for blocking.
 - Abstract (non-materialized) groups never block.
 
+- Give-up numbers (5 s / 12 s / 0.3 m/s) and the 0.85 catch margin are guesses; ants that quit may re-aggro the same truck later through the group.
+
 ## Process notes
 - No scene rebuild or Blender assets needed. All numbers are public fields on `AntManager` (inspector).
 
 ## Implementation log
 - 2026-10-10: built planner, slots, effect, F1 line; recompiled with 0 errors.
+- 2026-10-10: anti-abuse fix (feasibility gate, blocker futility, futile-chase give-up, no fan-out when outpaced); recompiled with 0 errors, not play-tested.

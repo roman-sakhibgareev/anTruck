@@ -87,6 +87,9 @@ public partial class AntManager : MonoBehaviour
         public MaterialPropertyBlock eliteBlock;
         public float eliteScale = 1f;
         public float lastDamaged = -100f;
+        public float blockBest, blockBestTime, blockBanUntil;   // blocker progress to its slot / no blocking until
+        public float giveUpUntil;          // futile chase: no chasing until this time
+        public float chaseSampleDist, chaseSampleTime, futileTime;
         public int blockSlot = -1;         // truck blocking: slot in the arc ahead of blockTruck (-1 none)
         public TruckEntity blockTruck, chaseTruck;
         public float blockUntil, lastChase;
@@ -541,7 +544,7 @@ public partial class AntManager : MonoBehaviour
                 Kill(a, false, 0);
                 return;
             }
-            intent = target == null ? new Intent { move = Wander(a, dt, a.position, 15f) } : Chase(a, target);
+            intent = target == null || Time.time < a.giveUpUntil ? new Intent { move = Wander(a, dt, a.position, 15f) } : Chase(a, target);
         }
         else
         {
@@ -974,6 +977,7 @@ public partial class AntManager : MonoBehaviour
     bool TryChase(Ant a, TruckEntity truck, out Intent intent)
     {
         intent = default;
+        if (Time.time < a.giveUpUntil) return false;
         if (defense != null)
         {
             Vector3 hull = truck.ClosestHullPoint(a.position);
@@ -1075,6 +1079,7 @@ public partial class AntManager : MonoBehaviour
         var intent = new Intent { attack = truck };
         float reach = a.role.AttackRange;
         NoteChase(a, truck);
+        if (a.blockSlot < 0) CheckChaseProgress(a, dist, reach);
         if (a.blockSlot >= 0 && BlockIntent(a, truck, closest, out Vector3 blockMove))
         {
             intent.move = blockMove;
@@ -1102,6 +1107,8 @@ public partial class AntManager : MonoBehaviour
         dir.Normalize();
         float spread = a.group != null && a.group.tactic == AntTactic.Surround ? surroundSpread : flankSpread;
         float k = Mathf.Clamp01((dist - 8f) / 30f);
+        // A truck as fast as the ant cannot be fanned out on: straight pursuit, no parallel run.
+        k *= Mathf.Clamp01((a.role.RunSpeed - truck.Speed) / Mathf.Max(a.role.RunSpeed, 0.1f) * 2f);
         dir = Quaternion.Euler(0f, FlankSide(a) * spread * k, 0f) * dir;
         // Dodge: only an ant that a real round is flying at sidesteps off its line (and keeps that
         // side for a moment, no flip-flopping). The run is sped up so the diagonal costs no progress.
@@ -2742,6 +2749,8 @@ public partial class AntManager : MonoBehaviour
         a.lastDamaged = -100f;
         a.blockSlot = -1;
         a.blockTruck = a.chaseTruck = null;
+        a.blockBanUntil = a.giveUpUntil = 0f;
+        a.chaseSampleTime = a.futileTime = 0f;
         a.regenTick = 0f;
         a.poisonStacks = a.fireStacks = 0;
         a.poisonUntil = a.fireUntil = a.dotTick = 0f;

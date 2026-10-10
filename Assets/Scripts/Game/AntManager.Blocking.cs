@@ -27,6 +27,17 @@ public partial class AntManager
     public float blockSlowPerAnt = 0.05f;
     [Tooltip("...down to this factor at most.")]
     public float blockFloor = 0.45f;
+    [Tooltip("An ant only blocks if the truck is slower than this share of its sprint, or the ant is already ahead of it.")]
+    public float blockCatchMargin = 0.85f;
+    [Tooltip("A blocker that gets no closer than blockProgress m to its slot in blockGiveUp s quits and may not block for blockBan s.")]
+    public float blockGiveUp = 3f;
+    public float blockProgress = 1.5f;
+    public float blockBan = 10f;
+    [Header("Futile chase")]
+    [Tooltip("A chaser further than 3 attack ranges that closes in by less than chaseProgress m/s for chaseGiveUp s gives up for chaseGiveUpPause s.")]
+    public float chaseProgress = 0.3f;
+    public float chaseGiveUp = 5f;
+    public float chaseGiveUpPause = 12f;
 
     const int BlockRowSize = 11;
     const float BlockStepDeg = 13f;
@@ -63,6 +74,38 @@ public partial class AntManager
     {
         a.chaseTruck = truck;
         a.lastChase = Time.time;
+    }
+
+    // Chasers that stay far away and do not close in (the truck is faster) quit for a while.
+    void CheckChaseProgress(Ant a, float dist, float reach)
+    {
+        float now = Time.time;
+        if (dist <= reach * 3f || now - a.chaseSampleTime > 2.5f)
+        {
+            a.chaseSampleTime = now;
+            a.chaseSampleDist = dist;
+            a.futileTime = 0f;
+            return;
+        }
+        float dt = now - a.chaseSampleTime;
+        if (dt < 1f) return;
+        a.futileTime = dist < a.chaseSampleDist - chaseProgress * dt ? 0f : a.futileTime + dt;
+        a.chaseSampleTime = now;
+        a.chaseSampleDist = dist;
+        if (a.futileTime >= chaseGiveUp)
+        {
+            a.giveUpUntil = now + chaseGiveUpPause;
+            a.futileTime = 0f;
+            a.blockSlot = -1;
+        }
+    }
+
+    bool CanCatch(Ant a, TruckEntity truck, Vector3 f, Vector3 tp, float now)
+    {
+        if (now < a.blockBanUntil || now < a.giveUpUntil) return false;
+        if (truck.Speed < a.role.RunSpeed * blockSprint * blockCatchMargin) return true;
+        Vector3 rel = Flat(a.position - tp);
+        return Vector3.Dot(rel, f) > 0f && rel.sqrMagnitude < 625f;
     }
 
     void UpdateBlocking()
@@ -123,6 +166,7 @@ public partial class AntManager
         quota = Mathf.Min(quota, blockCand.Count);
 
         // Keep sitting blockers (hold time, slot inside the quota), free the rest.
+        Vector3 fwd = BlockForward(truck);
         uint used = 0;
         int kept = 0;
         blockFree.Clear();
@@ -131,12 +175,17 @@ public partial class AntManager
             Ant a = blockCand[i];
             if (a.blockSlot >= 0 && a.blockTruck == truck)
             {
+                // No progress towards the slot: quit and sit out of blocking for a while.
+                float sd = Flat(BlockSlotPos(truck, a.blockSlot) - a.position).magnitude;
+                if (sd < 0.8f || sd < a.blockBest - blockProgress) { a.blockBest = sd; a.blockBestTime = now; }
+                else if (now - a.blockBestTime > blockGiveUp) a.blockBanUntil = now + blockBan;
+                if (!CanCatch(a, truck, fwd, tp, now)) { a.blockSlot = -1; continue; }
                 bool keep = a.blockSlot < quota && (used & (1u << a.blockSlot)) == 0;
                 if (!keep && now < a.blockUntil && a.blockSlot < 32 && (used & (1u << a.blockSlot)) == 0 && kept < quota) keep = true;
                 if (keep) { used |= 1u << a.blockSlot; kept++; continue; }
                 a.blockSlot = -1;
             }
-            blockFree.Add(a);
+            if (CanCatch(a, truck, fwd, tp, now)) blockFree.Add(a);
         }
 
         // Fill the free slots with the nearest free chasers.
@@ -158,6 +207,8 @@ public partial class AntManager
             a.blockSlot = s;
             a.blockTruck = truck;
             a.blockUntil = now + blockHold;
+            a.blockBest = Flat(sp - a.position).magnitude;
+            a.blockBestTime = now;
             used |= 1u << s;
             kept++;
         }
