@@ -123,7 +123,9 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Убрать болванки", options.RemoveDummyTrucks);
         AddButton(() => "Склад +100 / кузов +10", () => { options.AddStorage(100); options.AddCargo(10); });
         AddButton(() => "Склад −100 / кузов −10", () => { options.AddStorage(-100); options.AddCargo(-10); });
-        int cardKinds = System.Enum.GetValues(typeof(UpgradeType)).Length;
+        AddButton(() => "+1 уровень (выбор карточки)", () => options.AddLevels(1));
+        AddButton(() => "+5 уровней", () => options.AddLevels(5));
+        int cardKinds =System.Enum.GetValues(typeof(UpgradeType)).Length;
         AddStepper(() => debugTier < 0 ? "Тир карточки: как выпадет" : $"Тир карточки: {Cards.TierName((CardTier)debugTier)}",
             () => debugTier = debugTier < 0 ? Cards.TierCount - 1 : debugTier - 1, () => debugTier = debugTier >= Cards.TierCount - 1 ? -1 : debugTier + 1);
         AddButton(() => "Все карточки +1", () => options.AddCards(null, 1, DebugTier));

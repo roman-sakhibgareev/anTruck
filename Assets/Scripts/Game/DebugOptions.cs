@@ -326,6 +326,13 @@ public class DebugOptions : MonoBehaviour
 
     readonly System.Random debugRng = new System.Random();
 
+    // Gives exactly the XP the next level needs: the real level-up card choice opens (levels = 1 or more).
+    public void AddLevels(int levels = 1)
+    {
+        if (Truck == null || Truck.Experience == null) return;
+        for (int i = 0; i < levels; i++) Truck.Experience.Add(Truck.Experience.XpToNext - Truck.Experience.Xp);
+    }
+
     public void ResetCards()
     {
         if (Truck != null) Truck.Stats.SetCardLevels(null);
