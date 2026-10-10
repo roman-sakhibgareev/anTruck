@@ -167,7 +167,7 @@ public class AnthillView : MonoBehaviour
         foreach (var l in intactLods) l.gameObject.SetActive(state == AnthillState.Intact);
         if (damaged != null) damaged.gameObject.SetActive(state == AnthillState.Damaged);
         if (ruins != null) ruins.gameObject.SetActive(state == AnthillState.Ruins);
-        if (collider != null) collider.gameObject.SetActive(state != AnthillState.Ruins);
+        if (collider != null) collider.gameObject.SetActive(state != AnthillState.Ruins && rise >= 0.5f);
         if (colliderRuins != null) colliderRuins.gameObject.SetActive(state == AnthillState.Ruins);
         if (spikes != null) spikes.gameObject.SetActive(state != AnthillState.Ruins);
     }
@@ -183,7 +183,16 @@ public class AnthillView : MonoBehaviour
     {
         if (model == null) return;
         model.transform.localPosition = Vector3.down * (height + 0.5f) * (1f - rise);
-        if (collider != null) collider.gameObject.SetActive(rise >= 1f && state != AnthillState.Ruins);
+        // (half up is enough: a truck must not drive through a dome that is already standing there)
+        if (collider != null)
+        {
+            bool on = rise >= 0.5f && state != AnthillState.Ruins;
+            if (collider.gameObject.activeSelf != on)
+            {
+                collider.gameObject.SetActive(on);
+                Physics.SyncTransforms();
+            }
+        }
     }
 
     // Round robin over the entrances, each at most once per 'interval' (game time).

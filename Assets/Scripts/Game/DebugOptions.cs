@@ -27,6 +27,10 @@ public class DebugOptions : MonoBehaviour
     public bool infiniteFuel;
     [Tooltip("Special ammo is not used up.")]
     public bool infiniteAmmo;
+    [Tooltip("Walls, gate, towers and HQ take no damage.")]
+    public bool baseInvincible;
+    [Tooltip("Raids never storm the base (sieging raids go back to roaming).")]
+    public bool antsIgnoreBase;
 
     public GameManager game;
 
@@ -55,6 +59,8 @@ public class DebugOptions : MonoBehaviour
     public static bool TowersHoldFire => instance != null && instance.towersHoldFire;
     public static bool InfiniteFuel => instance != null && instance.infiniteFuel;
     public static bool InfiniteAmmo => instance != null && instance.infiniteAmmo;
+    public static bool BaseInvincible => instance != null && instance.baseInvincible;
+    public static bool AntsIgnoreBase => instance != null && instance.antsIgnoreBase;
     public static bool ShowIntents => instance != null && instance.showIntents;
 
     void Awake()
@@ -541,6 +547,8 @@ public class DebugOptions : MonoBehaviour
 
     public static string ShieldReport() => AnthillSystem.Instance != null ? AnthillSystem.Instance.ShieldReport() : "no anthills";
 
+    public static string EncircleReport() => AnthillSystem.Instance != null ? AnthillSystem.Instance.EncircleReport() : "no anthills";
+    public void TightenRing() { if (AnthillSystem.Instance != null) AnthillSystem.Instance.DebugTightenRing(); }
     public static string MoundReport() => AnthillSystem.Instance != null ? AnthillSystem.Instance.MoundReport() : "no anthills";
     public static string VillageReport() => AnthillSystem.Instance != null ? AnthillSystem.Instance.VillageReport() : "no anthills";
 

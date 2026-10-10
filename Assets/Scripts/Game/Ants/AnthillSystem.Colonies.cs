@@ -8,6 +8,7 @@ public class AntColony
 {
     public int id;
     public Vector3 center;
+    public bool solo;                  // a single standing hill: never grows into a town
     // Refreshed every sim tick (UpdateColonies):
     public int hills;                  // living anthills (the hive not counted)
     public int sites;                  // young queens on their way here / building here
@@ -90,9 +91,8 @@ public partial class AnthillSystem
                 float minD = isNear ? settings.colonyNearDistance.x : settings.colonyStartDistance;
                 float maxD = isNear ? settings.colonyNearDistance.y : DistanceToMapEdge(dir) - 60f;
                 if (maxD <= minD) continue;
-                // Far towns lean outwards (sqrt: even per area, not per distance) so most of them are near the edges.
+                // Far towns: even per distance (the scattered single hills and the ring fill the rest).
                 float t = (float)rng.NextDouble();
-                if (!isNear) t = Mathf.Pow(t, 0.5f);
                 var pos = BaseCenter + dir * Mathf.Lerp(minD, maxD, t);
                 pos.y = 0f;
                 if (!IsFreeSite(pos, settings.MaxDiameter * 0.5f, 0)) continue;
@@ -118,6 +118,36 @@ public partial class AnthillSystem
                 var h = CreateAnthill(spot, 1);
                 h.colonyId = colony.id;
                 SeedStartingHill(h, rng);
+            }
+        }
+        GenerateScatteredHills(rng);
+    }
+
+    // Single standing hills all over the map, from scatterMinDistance (near the middle) out to the edge.
+    // Evenly spread bearings (golden angle), each a one-hill 'solo' colony that never grows into a town.
+    void GenerateScatteredHills(System.Random rng)
+    {
+        float turn = (float)rng.NextDouble() * 360f;
+        for (int i = 0; i < settings.scatteredHills; i++)
+        {
+            for (int k = 0; k < 40; k++)
+            {
+                float bearing = turn + i * 137.508f + (k == 0 ? 0f : (float)rng.NextDouble() * 360f) + ((float)rng.NextDouble() - 0.5f) * 20f;
+                Vector3 dir = Quaternion.Euler(0f, bearing, 0f) * Vector3.forward;
+                float minD = settings.scatterMinDistance, maxD = DistanceToMapEdge(dir) - 60f;
+                if (maxD <= minD) continue;
+                var pos = BaseCenter + dir * Mathf.Lerp(minD, maxD, (float)rng.NextDouble());
+                pos.y = 0f;
+                if (!IsFreeSite(pos, settings.MaxDiameter * 0.5f, 0)) continue;
+                float room = float.MaxValue;
+                for (int c = 0; c < colonies.Count; c++) room = Mathf.Min(room, FlatDistance(pos, colonies[c].center));
+                if (room < settings.colonySpacing * 0.6f) continue;
+                var colony = CreateColony(pos);
+                colony.solo = true;
+                var h = CreateAnthill(pos, 1);
+                h.colonyId = colony.id;
+                SeedStartingHill(h, rng);
+                break;
             }
         }
     }
@@ -251,20 +281,33 @@ public partial class AnthillSystem
             colonyId = c.id;
             return true;
         }
-        if (c != null && c.hills + c.sites < settings.townMaxHills && FindTownSpot(c, out spot))
+        bool solo = c != null && c.solo;
+        // A single hill's queen founds another single hill on the ring; towns grow as before.
+        if (solo && settings.ringEnabled && FindRingSpot(h.position, out spot))
+        {
+            colonyId = CreateSoloColony(spot).id;
+            return true;
+        }
+        if (!solo && c != null && c.hills + c.sites < settings.townMaxHills && FindTownSpot(c, out spot))
         {
             colonyId = c.id;
             return true;
         }
         // Full: help fill the young town in front first, so the front moves in whole towns.
-        var front = c != null ? TownInFront(c) : null;
+        var front = c != null && !solo ? TownInFront(c) : null;
         if (front != null && FindTownSpot(front, out spot))
         {
             colonyId = front.id;
             return true;
         }
         Vector3 from = c != null ? c.center : h.position;
-        if (Range(0f, 1f) < settings.villageSettleChance && FindVillageFrontSpot(from, out spot, out Vector3 villageCenter))
+        // A full town sends its queen to the ring too.
+        if (settings.ringEnabled && FindRingSpot(h.position, out spot))
+        {
+            colonyId = CreateSoloColony(spot).id;
+            return true;
+        }
+        if (!solo && Range(0f, 1f) < settings.villageSettleChance && FindVillageFrontSpot(from, out spot, out Vector3 villageCenter))
         {
             colonyId = CreateColony(villageCenter).id;
             return true;
@@ -276,6 +319,13 @@ public partial class AnthillSystem
             return true;
         }
         return false;
+    }
+
+    AntColony CreateSoloColony(Vector3 center)
+    {
+        var c = CreateColony(center);
+        c.solo = true;
+        return c;
     }
 
     // The nearest unfinished town between 'c' and the base (or beside it), within reach of a step.
@@ -291,7 +341,7 @@ public partial class AnthillSystem
         for (int i = 0; i < colonies.Count; i++)
         {
             var s = colonies[i];
-            if (s == c || s.hills + s.sites >= settings.townMaxHills) continue;
+            if (s == c || s.solo || s.hills + s.sites >= settings.townMaxHills) continue;
             Vector3 w = s.center - BaseCenter;
             w.y = 0f;
             float along = Vector3.Dot(w, dir);

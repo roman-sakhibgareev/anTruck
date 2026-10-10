@@ -53,6 +53,7 @@ public class AnthillSettings : ScriptableObject
     [HideInInspector] public bool mapV3Migrated;
     [HideInInspector] public bool levelsV2;
     [HideInInspector] public bool antsV4Migrated;
+    [HideInInspector] public bool ringV5Migrated;
 
     [System.Serializable]
     public struct VillageSite
@@ -401,6 +402,32 @@ public class AnthillSettings : ScriptableObject
     public float shieldMinGap = 150f;
     [Tooltip("...and at most this far to the side of the line from the base to it.")]
     public float shieldWidth = 420f;
+
+    [Header("Encirclement (Docs/Design/ANT_ENCIRCLEMENT.md)")]
+    [Tooltip("Single hills scattered over the map at the start of a game, anywhere from scatterMinDistance out to the edge. They never grow into towns.")]
+    public int scatteredHills = 24;
+    public float scatterMinDistance = 700f;
+    [Tooltip("The ants surround the base with single hills on a ring that tightens from the map's edge inwards. Off = old behaviour.")]
+    public bool ringEnabled = true;
+    [Tooltip("Radius of the first ring (clamped to the map edge), m.")]
+    public float ringStart = 3000f;
+    [Tooltip("Hills within this much of the ring count as being on it, m.")]
+    public float ringBand = 250f;
+    [Tooltip("The ring moves this much closer when it is covered, m.")]
+    public float ringStep = 350f;
+    [Tooltip("The innermost ring (the siege), m.")]
+    public float ringMin = 450f;
+    [Tooltip("Compass sectors of the ring: a hill on the ring covers its sector.")]
+    public int ringSectors = 16;
+    [Tooltip("Share of the sectors that must be covered before the ring tightens.")]
+    [Range(0.2f, 1f)] public float ringCoverage = 0.7f;
+    [Tooltip("...for this long (s); and the ring tightens anyway after ringPatience s without being covered.")]
+    public float ringHold = 60f;
+    public float ringPatience = 900f;
+    [Tooltip("A young queen walks at most this far to a ring spot, m.")]
+    public float ringMaxTravel = 1400f;
+    [Tooltip("Hills outside the ring (further than its inner edge + this) hold their soldiers and do not raid, m. At the innermost ring everything raids.")]
+    public float raidReach = 0f;
 
     [Header("Abomination (monster hive in the rear)")]
     [Tooltip("Towns shielded by this many towns in front of them build an abomination hive behind them.")]

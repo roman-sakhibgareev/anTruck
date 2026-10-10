@@ -108,6 +108,16 @@ public static class PrototypeSceneBuilder
             anthillSettings.raidEliteFactor = 2.5f;
             EditorUtility.SetDirty(anthillSettings);
         }
+        if (!anthillSettings.ringV5Migrated)
+        {
+            // Encirclement + scattered single hills (Docs/Design/ANT_ENCIRCLEMENT.md): towns also start closer in, room for the extra hills.
+            anthillSettings.ringV5Migrated = true;
+            anthillSettings.colonyStartDistance = 1100f;
+            anthillSettings.maxAnthills = 220;
+            anthillSettings.scatteredHills = 24;
+            anthillSettings.scatterMinDistance = 700f;
+            EditorUtility.SetDirty(anthillSettings);
+        }
         // Dirt heap models of the ants' walls (Blender W01_Mound_*), if they are in the project.
         {
             var mounds = new System.Collections.Generic.List<GameObject>();

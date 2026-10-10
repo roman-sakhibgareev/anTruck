@@ -115,11 +115,22 @@ public partial class AnthillSystem
         float length = arc * settings.moundArcShare * (0.85f + 0.3f * j1);
         float height = settings.moundHeight * (0.8f + 0.4f * j2);
         Vector3 pos = h.position + radial * ring;
-        pos.y = ants.GroundHeight(pos) - 0.1f;
+        // Fit the heap to the ground: it lies along the ring (tangent), so sample both ends and the
+        // sides, tilt it along the slope and sink it to the lowest point, so no end hangs in the air.
+        Vector3 tangent = Vector3.Cross(Vector3.up, radial);
+        float half = length * 0.5f, side = settings.moundThickness * 0.5f;
+        float hA = ants.GroundHeight(pos - tangent * half), hB = ants.GroundHeight(pos + tangent * half);
+        float hC = ants.GroundHeight(pos);
+        float hIn = ants.GroundHeight(pos - radial * side), hOut = ants.GroundHeight(pos + radial * side);
+        float roll = Mathf.Clamp(Mathf.Atan2(hB - hA, length) * Mathf.Rad2Deg, -35f, 35f);
+        pos.y = Mathf.Min(Mathf.Min((hA + hB) * 0.5f, hC), Mathf.Min(hIn, hOut)) - 0.1f;
+        Quaternion tilt = Quaternion.AngleAxis(-roll, radial);
         GameObject model = null;
         if (settings.moundModels != null && settings.moundModels.Length > 0)
             model = settings.moundModels[Mathf.Abs(slot + h.id) % settings.moundModels.Length];
-        return AntMound.Create(h, slot, pos, radial, length, settings.moundThickness, height, settings.moundHealth * Evolution.HpMult(h.tier), settings.moundColor, model, settings.moundWornModel, rising);
+        var mound = AntMound.Create(h, slot, pos, radial, length, settings.moundThickness, height, settings.moundHealth * Evolution.HpMult(h.tier), settings.moundColor, model, settings.moundWornModel, rising);
+        mound.transform.rotation = tilt * mound.transform.rotation;
+        return mound;
     }
 
     // A heap worn down: gone, a puff of dirt, the workers will pile it up again.

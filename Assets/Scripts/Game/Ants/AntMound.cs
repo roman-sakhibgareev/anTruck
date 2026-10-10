@@ -7,7 +7,7 @@ using UnityEngine;
 // they are gone the heap is dust and the workers start over on that slot.
 public class AntMound : MonoBehaviour
 {
-    public Anthill hill;
+    [System.NonSerialized] public Anthill hill;
     public int slot;
     public float health, maxHealth;
     public float length, depth, height;
@@ -106,7 +106,12 @@ public class AntMound : MonoBehaviour
         // The ball is scaled around its centre on the ground: the part below stays hidden.
         bool ball = visual.GetComponent<MeshFilter>() != null;
         visual.localScale = new Vector3(length, height * (ball ? 2f : 1f) * rise, depth);
-        box.enabled = rise > 0.6f;
+        bool solid = rise > 0.3f;
+        if (box.enabled != solid)
+        {
+            box.enabled = solid;
+            Physics.SyncTransforms();
+        }
     }
 
     public void Damage(float amount)

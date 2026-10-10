@@ -151,6 +151,7 @@ public partial class AnthillSystem : MonoBehaviour
         AnthillsBuilt = AnthillsDestroyed = ExpansionsCancelled = RaidsLaunched = SuppliesDelivered = HivesBuilt = 0;
         GraceSkipped = false;
         simTimer = 0f;
+        ResetRing();
     }
 
     float Range(float min, float max) => min + (float)rng.NextDouble() * (max - min);
@@ -167,6 +168,7 @@ public partial class AnthillSystem : MonoBehaviour
     void SimTick(float t)
     {
         UpdateColonies();
+        UpdateRing(t);
         UpdateHunters(t);
         UpdateTotals();
         UpdateRaids();
@@ -265,7 +267,7 @@ public partial class AnthillSystem : MonoBehaviour
         e.state = ExpeditionState.Build;
         e.position = e.target;
         e.progress = 0f;
-        e.view = AnthillView.Create(viewRoot, e.target, Range(0f, 360f));
+        e.view = AnthillView.Create(viewRoot, SunkViewPosition(e.target, e.abomination ? 22f : 5f), Range(0f, 360f));
         e.view.SetLevel(e.abomination ? settings.Hive(settings.HiveVariantAt(e.target)) : settings.GetLevel(1));
         if (e.abomination) e.view.SetAbomination(true);
         e.view.SetRise(0f);
@@ -628,6 +630,7 @@ public partial class AnthillSystem : MonoBehaviour
 
     void TryLaunchRaid(Anthill h)
     {
+        if (!MayRaid(h)) return;
         var level = LevelOf(h);
         int raidSoldiers = NightMods.RaidSoldiers(settings, level.raidSoldiers);   // night: smaller raids, sooner
         if (SpareSoldiers(h) < raidSoldiers || h.Workers < level.raidWorkers) return;
@@ -876,6 +879,16 @@ public partial class AnthillSystem : MonoBehaviour
                 RemoveGroup(r);
                 continue;
             }
+            if (DebugOptions.AntsIgnoreBase)
+            {
+                if (r.state == RaidState.Siege)
+                {
+                    r.state = RaidState.Roam;
+                    r.insideBase = false;
+                    r.waypoint = NextWaypoint(r.position, r.hunter);
+                }
+                continue;
+            }
             // Storm the base: near enough, big enough, grace period over.
             if (r.destination == null && r.state != RaidState.Siege && !GraceActive && (r.Population >= settings.siegeMinSize || r.giants)
                 && FlatDistance(r.position, BaseCenter) < settings.siegeRadius)
@@ -981,6 +994,21 @@ public partial class AnthillSystem : MonoBehaviour
 
     // ---------- Anthills ----------
 
+    // The lowest ground under a footprint (two rings of samples and the centre): a model stood there never hangs in the air.
+    Vector3 SunkViewPosition(Vector3 pos, float footprint)
+    {
+        Vector3 viewPos = pos;
+        viewPos.y = Mathf.Min(pos.y, ants.GroundHeight(pos));
+        for (int ring = 1; ring <= 2; ring++)
+            for (int i = 0; i < 8; i++)
+            {
+                float a = i * Mathf.PI * 0.25f;
+                var q = pos + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * footprint * (ring * 0.5f);
+                viewPos.y = Mathf.Min(viewPos.y, ants.GroundHeight(q));
+            }
+        return viewPos;
+    }
+
     Anthill CreateAnthill(Vector3 pos, int level, int id = 0, float queenHealth = -1f, bool hive = false)
     {
         pos.y = ants.GroundHeight(pos);
@@ -997,14 +1025,7 @@ public partial class AnthillSystem : MonoBehaviour
         // On a slope the downslope edge would hang in the air: sink the model to the lowest ground under its footprint.
         // Only the view moves; the logic position stays at the centre height.
         float footprint = hive ? 22f : 5f * Mathf.Pow(1.8f, Mathf.Clamp(level - 1, 0, 3));
-        Vector3 viewPos = pos;
-        for (int i = 0; i < 8; i++)
-        {
-            float a = i * Mathf.PI * 0.25f;
-            var q = pos + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * footprint;
-            viewPos.y = Mathf.Min(viewPos.y, ants.GroundHeight(q));
-        }
-        h.view = AnthillView.Create(viewRoot, viewPos, Range(0f, 360f));
+        h.view = AnthillView.Create(viewRoot, SunkViewPosition(pos, footprint), Range(0f, 360f));
         if (hive) h.view.SetAbomination(true);
         anthills.Add(h);
         AddGroup(h, id);
@@ -1256,7 +1277,9 @@ public partial class AnthillSystem : MonoBehaviour
                 colonyId = h.colonyId, abomination = h.abomination, moundMask = h.moundMask, moundProgress = h.moundProgress,
             });
         }
-        foreach (var c in colonies) save.colonies.Add(new ColonySave { id = c.id, center = c.center });
+        foreach (var c in colonies) save.colonies.Add(new ColonySave { id = c.id, center = c.center, solo = c.solo });
+        save.ringRadius = RingRadius;
+        save.ringPatienceTimer = ringPatienceTimer;
         return save;
     }
 
@@ -1271,7 +1294,7 @@ public partial class AnthillSystem : MonoBehaviour
         Clear();
 
         if (save.colonies != null)
-            foreach (var cs in save.colonies) CreateColony(cs.center, cs.id);
+            foreach (var cs in save.colonies) CreateColony(cs.center, cs.id).solo = cs.solo;
         foreach (var hs in save.anthills)
         {
             Anthill h = CreateAnthill(hs.position, hs.level, hs.id, hs.queenHealth, hs.abomination);
@@ -1345,6 +1368,8 @@ public partial class AnthillSystem : MonoBehaviour
         AnthillsDestroyed = save.anthillsDestroyed;
         ExpansionsCancelled = save.expansionsCancelled;
         simTimer = save.simTimer;
+        if (save.ringRadius > 0f) RingRadius = save.ringRadius;
+        ringPatienceTimer = save.ringPatienceTimer;
         // Hills of saves from before the towns are grouped into towns here.
         UpdateColonies();
     }

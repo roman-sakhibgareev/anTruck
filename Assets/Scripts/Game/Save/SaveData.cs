@@ -28,6 +28,8 @@ public class AntWorldSave
     public int expansionsCancelled;
     public float simTimer;
     public bool graceSkipped;
+    public float ringRadius;
+    public float ringPatienceTimer;
     public int raidsLaunched;
     public List<AnthillSave> anthills = new List<AnthillSave>();
     public List<RaidSave> raids = new List<RaidSave>();
@@ -122,4 +124,5 @@ public class ColonySave
 {
     public int id;
     public Vector3 center;
+    public bool solo;
 }

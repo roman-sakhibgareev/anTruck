@@ -17,6 +17,7 @@ MonoBehaviour:
   mapV3Migrated: 1
   levelsV2: 1
   antsV4Migrated: 1
+  ringV5Migrated: 1
   villages:
   - center: {x: -2582.8262, y: -2791.3606}
     radius: 134
@@ -257,13 +258,26 @@ MonoBehaviour:
   helpRadius: 160
   escortLeash: 60
   refugeRadius: 450
+  workerStrength: 0.6
+  courageSafeDist: 25
+  courageTruckSpeedFloor: 12
   retreatSpeed: 7
   retreatStrength: 5
   moraleBreak: 0.55
+  baseJudgeStrengthPerTower: 4
+  baseJudgeLossFrac: 0.3
   surroundSoldiers: 8
   hurtLeashFactor: 1.4
   huntLeash: 300
   huntMemory: 20
+  healEnabled: 1
+  healBelow: 0.6
+  healDoneFrac: 0.95
+  healPerSecond: 0.08
+  healSeekRadius: 150
+  healSafeRadius: 25
+  lastStandFrac: 0.3
+  lastStandResume: 0.4
   nightAggroMul: 1.25
   nightSpeedMul: 1.15
   nightForageStop: 0.6
@@ -350,7 +364,7 @@ MonoBehaviour:
   queenSpawnCapMultiplier: 1.5
   queenReturnDelay: 8
   ruinsLifetime: 90
-  maxAnthills: 150
+  maxAnthills: 220
   raidSpeed: 4.2
   raidChaseSpeed: 12.599999
   raidStep: {x: 40, y: 90}
@@ -483,7 +497,7 @@ MonoBehaviour:
   colonyNearDistance: {x: 520, y: 1100}
   nearColonyHills: {x: 1, y: 3}
   initialHillsPerColony: {x: 3, y: 4}
-  colonyStartDistance: 1700
+  colonyStartDistance: 1100
   townMaxHills: 6
   townRadius: 140
   townGap: 12
@@ -492,6 +506,19 @@ MonoBehaviour:
   colonySpacing: 330
   shieldMinGap: 150
   shieldWidth: 420
+  scatteredHills: 24
+  scatterMinDistance: 700
+  ringEnabled: 1
+  ringStart: 3000
+  ringBand: 250
+  ringStep: 350
+  ringMin: 450
+  ringSectors: 16
+  ringCoverage: 0.7
+  ringHold: 60
+  ringPatience: 900
+  ringMaxTravel: 1400
+  raidReach: 0
   abominationShields: 2
   abominationMinHills: 3
   maxAbominations: 4

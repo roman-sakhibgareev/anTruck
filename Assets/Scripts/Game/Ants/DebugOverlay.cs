@@ -74,6 +74,8 @@ public class DebugOverlay : MonoBehaviour
         AddToggle(() => options.turretIgnoresAnts, v => options.turretIgnoresAnts = v, "Пушка не бьёт муравьёв");
         AddToggle(() => options.freezeTruck, v => options.freezeTruck = v, "Заморозить грузовик");
         AddToggle(() => options.invulnerable, v => options.invulnerable = v, "Бессмертие");
+        AddToggle(() => options.baseInvincible, v => options.baseInvincible = v, "База неуязвима");
+        AddToggle(() => options.antsIgnoreBase, v => options.antsIgnoreBase = v, "Муравьи не штурмуют базу");
         AddToggle(() => options.showWeaponDebug, v => options.showWeaponDebug = v, "Показать наводку");
         AddToggle(() => options.antsAsCubes, v => options.antsAsCubes = v, "Муравьи кубами");
         AddToggle(() => options.towersHoldFire, v => options.towersHoldFire = v, "Башни не стреляют");
@@ -171,6 +173,7 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "→ к мерзости", options.TeleportToHive);
         AddButton(() => "Насыпи вокруг ближайшего муравейника", () => options.BuildMounds(false));
         AddButton(() => "Насыпи вокруг ВСЕХ муравейников", () => options.BuildMounds(true));
+        AddButton(() => "Кольцо осады: сузить на шаг", options.TightenRing);
         AddButton(() => "→ к ближайшей деревне", options.TeleportToVillage);
         AddButton(() => "Щитоносцы: стена 3 (ближайший холм)", () => options.ShieldWallNearest(3));
         AddButton(() => "Щитоносцы: пирамида 6 (ближайший холм)", () => options.ShieldWallNearest(6));

@@ -21,7 +21,7 @@ public class TruckEntity : MonoBehaviour
     public int PlayerId { get; set; }
 
     // Filled by the truck's input source every frame; read by CarController.
-    public TruckCommands Commands;
+    [System.NonSerialized] public TruckCommands Commands;
     TruckActions pendingActions;
 
     // Set by BaseController: the truck is inside the walls / on the garage pad.
@@ -94,6 +94,8 @@ public class TruckEntity : MonoBehaviour
     {
         Car = GetComponent<CarController>();
         Body = GetComponent<Rigidbody>();
+        // At x20/x40 game speed a fast truck would pass through a dome or heap in one physics step.
+        if (Body != null && !Body.isKinematic) Body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
         Health = GetComponent<TruckHealth>();
         Stats = GetComponent<TruckStats>();
         Loadout = GetComponent<TruckLoadout>();
