@@ -187,6 +187,19 @@ public partial class AntManager : MonoBehaviour
     [Tooltip("Ants of a surrounding pack fan out up to this many degrees off the straight line, others up to flankSpread.")]
     public float surroundSpread = 70f;
     public float flankSpread = 20f;
+    [Header("Wavy march / strafing")]
+    [Tooltip("Travelling groups snake sideways by up to this many metres (whole group, sine); charges stay straight.")]
+    public float waveAmp = 3.5f;
+    [Tooltip("Snake speed, rad/s (group phases differ).")]
+    public float waveFreq = 0.8f;
+    [Tooltip("How much each ant's formation slot breathes in and out / wobbles (0 = fixed formation).")]
+    public float slotDrift = 0.3f;
+    [Tooltip("Charging ants strafe for this long after their group was hit by a truck.")]
+    public float strafeMemory = 2.5f;
+    [Tooltip("Sideways share of the charge direction while strafing (0 = straight).")]
+    public float strafeMix = 0.8f;
+    [Tooltip("Strafe direction flip speed, rad/s (ants are out of phase).")]
+    public float strafeFreq = 5f;
 
     [Header("Animation")]
     public float crossFade = 0.15f;
@@ -762,6 +775,7 @@ public partial class AntManager : MonoBehaviour
             // Forager columns walk in a line behind the anchor (workers in the middle, soldiers
             // on the flanks); other groups in a loose crowd.
             Vector3 toSlot = g is Forager column ? Flat(ColumnSlot(a, column) - a.position) : toAnchor + a.offset;
+            if (!g.aggro && g.tactic != AntTactic.Retreat) toSlot += WaveOffset(a, g, g is Forager);
             float dist = toSlot.magnitude;
             if (dist < 1f) return default;
             float travelSpeed = g.TravelSpeed;
@@ -926,6 +940,32 @@ public partial class AntManager : MonoBehaviour
         }
     }
 
+    // Wavy march: the whole group snakes across its travel line, and each ant's slot breathes and
+    // wobbles so the formation never stays fixed. Added to the slot, so pathing is untouched.
+    Vector3 WaveOffset(Ant a, AntGroup g, bool column)
+    {
+        g.UpdateTravelDir();
+        Vector3 dir = g.travelDir;
+        Vector3 perp = new Vector3(-dir.z, 0f, dir.x);
+        float t = Time.time;
+        float amp = waveAmp * (column ? 0.5f : 1f);
+        Vector3 wave = perp * (Mathf.Sin(t * waveFreq + g.wavePhase) * amp);
+        float ph = AntPhase(a);
+        float breathe = 1f + Mathf.Sin(t * 0.4f + ph) * slotDrift;
+        Vector3 slot = a.offset * (breathe - 1f);
+        Vector3 wobble = perp * (Mathf.Sin(t * 1.3f + ph * 1.7f) * slotDrift * 3f)
+                       + dir * (Mathf.Sin(t * 0.9f + ph * 2.3f) * slotDrift * 3f);
+        return wave + slot + wobble;
+    }
+
+    // 0..2pi, fixed for the ant.
+    static float AntPhase(Ant a)
+    {
+        uint h = (uint)a.id * 2246822519u;
+        h ^= h >> 15;
+        return (h % 6283u) * 0.001f;
+    }
+
     // Run at the truck; stop and bite when it is within reach.
     Intent Chase(Ant a, TruckEntity truck)
     {
@@ -956,7 +996,18 @@ public partial class AntManager : MonoBehaviour
         dir.Normalize();
         float spread = a.group != null && a.group.tactic == AntTactic.Surround ? surroundSpread : flankSpread;
         float k = Mathf.Clamp01((dist - 8f) / 30f);
-        return Quaternion.Euler(0f, FlankSide(a) * spread * k, 0f) * dir;
+        dir = Quaternion.Euler(0f, FlankSide(a) * spread * k, 0f) * dir;
+        // Under fire: weave sideways (flipping, out of phase per ant) while still closing in.
+        AntGroup g = a.group;
+        bool shot = g != null && Time.time - g.lastHurt < strafeMemory;
+        bool hit = Time.time - a.lastDamaged < 1f;
+        if ((shot || hit) && dist > a.role.AttackRange * 3f)
+        {
+            float side = Mathf.Sin(Time.time * strafeFreq + AntPhase(a)) >= 0f ? 1f : -1f;
+            Vector3 perp = new Vector3(-dir.z, 0f, dir.x);
+            dir = (dir + perp * (side * strafeMix * (hit ? 1.3f : 1f))).normalized;
+        }
+        return dir;
     }
 
     // -1..1, fixed for the ant: which flank it takes.

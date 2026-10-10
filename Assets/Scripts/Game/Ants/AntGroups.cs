@@ -70,6 +70,22 @@ public abstract class AntGroup
     public float lastAlert = -100f;    // Time.time its ants last sounded the alarm (Alert clip)
     public bool alertPending;          // …and will as soon as some of them are on the map
 
+    // Travel direction of the anchor (smoothed, flat) for the wavy march; refreshed lazily once
+    // per frame by the first ant that asks (AntManager.GroupIntent).
+    public Vector3 travelDir = Vector3.forward;
+    public float wavePhase = UnityEngine.Random.value * 6.2832f;
+    Vector3 headingLastPos;
+    int headingFrame = -1;
+    public void UpdateTravelDir()
+    {
+        if (headingFrame == Time.frameCount) return;
+        headingFrame = Time.frameCount;
+        Vector3 d = position - headingLastPos;
+        d.y = 0f;
+        headingLastPos = position;
+        if (d.sqrMagnitude > 1e-6f) travelDir = Vector3.Slerp(travelDir, d.normalized, 0.1f);
+    }
+
     // Scratch values of the materializer, refreshed every frame.
     public float playerDistance;
     public int desired;
