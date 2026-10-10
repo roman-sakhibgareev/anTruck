@@ -15,7 +15,7 @@ public enum AmmoType
 public static class AmmoInfo
 {
     public const int Slots = 4;            // ammo packs on the truck
-    public const int PackRounds = 100;     // rounds in one pack
+    public const int PackRounds = 250;     // rounds in one pack
     public const int MaxStacks = 3;        // poison / fire
     public const float DotTick = 0.5f;     // seconds between damage ticks
 
@@ -56,7 +56,7 @@ public static class AmmoInfo
         }
     }
 
-    // Biomass price of one pack of 100 rounds.
+    // Biomass price of one pack of PackRounds rounds.
     public static int Price(AmmoType t)
     {
         switch (t)

@@ -373,14 +373,14 @@ public static class PrototypeSceneBuilder
         var specs = new[]
         {
             new WeaponSpec { id = "hmg127", name = "Пулемёт 12,7 мм", projectile = "P02_Bullet_HMG", model = "W03_HMG_12_7", spacerClass = "S", reach = 1.27f,
-                damage = 6f, pellets = 1, rate = 6f, range = 30f, spread = 3f, turn = 1.2f, speed = 120f, tracer = 1.6f, width = 0.08f, flash = 0.45f, recoil = 0.06f },
+                damage = 3.6f, pellets = 1, rate = 10f, range = 30f, spread = 3f, turn = 1.2f, speed = 120f, tracer = 1.6f, width = 0.08f, flash = 0.45f, recoil = 0.06f },
             new WeaponSpec { id = "spas12", name = "SPAS-12", projectile = "P01_Pellet", model = "W01_SPAS12", spacerClass = "S", reach = 0.87f,
-                damage = 5f, pellets = 8, rate = 1.2f, range = 15f, spread = 12f, turn = 1.5f, speed = 70f, tracer = 0.5f, width = 0.05f, flash = 0.8f, recoil = 0.15f,
+                damage = 2.4f, pellets = 8, rate = 2.5f, range = 15f, spread = 12f, turn = 1.5f, speed = 70f, tracer = 0.5f, width = 0.05f, flash = 0.8f, recoil = 0.15f,
                 falloffStart = 6f, falloffEnd = 15f, falloffMin = 0.3f },
             new WeaponSpec { id = "cannon20", name = "Пушка 20 мм", projectile = "P04_Shell_20mm", model = "W07_Cannon_20mm", spacerClass = "M", reach = 1.67f,
-                damage = 25f, pellets = 1, rate = 2.5f, range = 35f, spread = 2f, turn = 1f, speed = 110f, tracer = 1.8f, width = 0.16f, flash = 0.7f, recoil = 0.18f },
+                damage = 6.25f, pellets = 1, rate = 10f, range = 35f, spread = 2f, turn = 1f, speed = 110f, tracer = 1.8f, width = 0.16f, flash = 0.7f, recoil = 0.18f },
             new WeaponSpec { id = "cannon30", name = "Пушка 30 мм", projectile = "P05_Shell_30mm", model = "W09_Cannon_30mm", spacerClass = "M", reach = 2f,
-                damage = 60f, pellets = 1, rate = 1f, range = 40f, spread = 1.5f, turn = 0.7f, speed = 90f, tracer = 2f, width = 0.22f, flash = 1.1f, recoil = 0.3f,
+                damage = 12f, pellets = 1, rate = 5f, range = 40f, spread = 1.5f, turn = 0.7f, speed = 90f, tracer = 2f, width = 0.22f, flash = 1.1f, recoil = 0.3f,
                 splash = 2.5f },
         };
         // Twin versions: same mount, two barrels firing alternately, so the fire rate is doubled.

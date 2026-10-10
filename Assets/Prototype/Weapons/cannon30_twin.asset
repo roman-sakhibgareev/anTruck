@@ -18,9 +18,9 @@ MonoBehaviour:
   spacerClass: M
   barrelAxisHeight: 1.65
   barrelReach: 2
-  damage: 60
+  damage: 12
   pellets: 1
-  fireRate: 2
+  fireRate: 10
   range: 40
   spread: 1.7249999
   turnSpeedMultiplier: 0.63

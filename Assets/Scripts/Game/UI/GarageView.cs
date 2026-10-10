@@ -634,7 +634,7 @@ public class GarageView : MonoBehaviour
             if (ammo.IsPreviewing(s) && ammo.DisplayType(s) != type) line += "  → <color=#" + SovietUI.Hex(SovietUI.Amber) + ">" + (ammo.DisplayType(s) == AmmoType.Standard ? "пусто" : AmmoInfo.Name(ammo.DisplayType(s))) + "</color>";
             sb.Append(s == ammoSlot ? "<size=19>" : "<size=19>").Append(s + 1).Append(": ").Append(line).Append(s == ammoSlot ? "</size>\n" : "</size>\n");
         }
-        sb.Append("<size=17><color=#" + SovietUI.Hex(SovietUI.Muted) + ">Обычные патроны бесконечны. Типы можно смешивать: 4 пакета — это 400 патронов одного типа, 200+200 или по 100 каждого. Пополнение — на базе, бесплатно. Тип для каждого орудия — клавиша Q.</color></size>");
+        sb.Append("<size=17><color=#" + SovietUI.Hex(SovietUI.Muted) + ">Обычные патроны бесконечны. Типы можно смешивать: 4 пакета — это 1000 патронов одного типа, 500+500 или по 250 каждого. Пополнение — на базе, бесплатно. Тип для каждого орудия — клавиша Q.</color></size>");
         return sb.ToString();
     }
 
