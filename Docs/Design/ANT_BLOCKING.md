@@ -10,7 +10,7 @@ A share of the ants chasing a truck run round to an arc in front of it and stand
 
 ## How it works
 - `Chase` marks each chasing ant (truck + time). Every 0.4 s per truck the planner scans only the grid cells within 45 m, takes ants that chased in the last 0.3 s (workers/soldiers, not exploders, not jumping/carrying).
-- Quota: 0 below 3 chasers, else `clamp(round(K*0.35), 1, 24)`. 3 chasers: 1 blocker; 20: 7; 100+: 24.
+- Quota: `clamp(round(K*0.35), 0, 24)`, capped at `K - 10`. 10 or fewer chasers: nobody blocks; 11: 1; 20: 7; 100+: 24. The 10 non-blocking chasers nearest the truck are never eligible, so the surplus further out blocks.
 - Slots: arc ahead of the truck (along its velocity, hull forward when slow), distance `clamp(speed*0.8, 6, 14)`, index 0 straight ahead then alternating right/left in 13° steps, 11 per row, further rows 1.6 m out. Slot index alone fixes the angle, so a changing quota does not shuffle the others.
 - Assignment: sitting blockers keep their slot for at least 1.5 s; free slots go to the nearest free chaser. Blockers run at 1.1x run speed and push away from the hull within 4 m so they go round it, not through.
 - Effect: blockers within 9 m ahead and about a truck width to each side count as "in the way"; `ApplySlow(max(0.45, 1 - 0.05*n), 0.6 s)`. Reuses the existing acid-slow path, no physics changes. Blockers can still be run over (roadkill).
@@ -26,6 +26,7 @@ A share of the ants chasing a truck run round to an arc in front of it and stand
 | Blocker futility: no 1.5 m progress to the slot in 3 s -> quit, banned from blocking 10 s | Same bug; checked on the planner tick. |
 | General futile-chase give-up (`CheckChaseProgress`): >3 reach away and closing < 0.3 m/s for 5 s -> `giveUpUntil` +12 s, `TryChase` false (group ants go home, feral wander) | Ants endlessly trailing a faster truck. Affects all chases, not only blocking. |
 | `Approach` flank fan-out scaled to 0 as truck speed reaches ant run speed | Fast truck gets straight pursuit (a tail), not a parallel line. |
+| `blockMinChargers = 10` replaces `blockMinPack`: the nearest 10 always charge, only the 11th+ may block | 2026-10-11: 2-4 ants blocking while they could bite looked stupid. Blockers keep their job even when near the truck (they stand in front of it), the reserve is computed over non-blockers only. |
 | Roadkill unchanged | Blocking is a trade-off: plough through and kill them, or slow down. |
 
 ## Known gaps
@@ -42,3 +43,4 @@ A share of the ants chasing a truck run round to an arc in front of it and stand
 ## Implementation log
 - 2026-10-10: built planner, slots, effect, F1 line; recompiled with 0 errors.
 - 2026-10-10: anti-abuse fix (feasibility gate, blocker futility, futile-chase give-up, no fan-out when outpaced); recompiled with 0 errors, not play-tested.
+- 2026-10-11: min 10 chargers, only the surplus blocks; recompiled, not play-tested.

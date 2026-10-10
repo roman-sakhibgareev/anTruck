@@ -9,8 +9,8 @@ public partial class AntManager
 {
     [Header("Truck blocking (see AntManager.Blocking)")]
     public bool blockEnabled = true;
-    [Tooltip("Fewer chasers than this near a truck: nobody blocks.")]
-    public int blockMinPack = 3;
+    [Tooltip("The nearest this-many chasers always charge; only the surplus beyond them may block.")]
+    public int blockMinChargers = 10;
     [Tooltip("Share of the chasers that go and block (at least 1 once the pack is big enough).")]
     [Range(0f, 1f)] public float blockShare = 0.35f;
     public int blockMaxBlockers = 24;
@@ -53,6 +53,7 @@ public partial class AntManager
     readonly Dictionary<TruckEntity, BlockPlan> blockPlans = new Dictionary<TruckEntity, BlockPlan>();
     readonly List<Ant> blockCand = new List<Ant>(192);
     readonly List<Ant> blockFree = new List<Ant>(192);
+    readonly List<float> blockDist = new List<float>(192);
 
     // For the F1 overlay.
     public string BlockReport()
@@ -162,8 +163,25 @@ public partial class AntManager
         }
         plan.chasers = total;
 
-        int quota = total < blockMinPack ? 0 : Mathf.Clamp(Mathf.RoundToInt(total * blockShare), 1, blockMaxBlockers);
-        quota = Mathf.Min(quota, blockCand.Count);
+        // Only the surplus beyond blockMinChargers blocks: a small pack just charges.
+        int quota = Mathf.Clamp(Mathf.RoundToInt(total * blockShare), 0, blockMaxBlockers);
+        quota = Mathf.Max(0, Mathf.Min(quota, Mathf.Min(blockCand.Count, total - blockMinChargers)));
+
+        // The blockMinChargers non-blockers nearest to the truck always charge (never eligible).
+        blockDist.Clear();
+        for (int i = 0; i < blockCand.Count; i++)
+        {
+            Ant a = blockCand[i];
+            if (a.blockSlot >= 0 && a.blockTruck == truck) continue;
+            Vector3 d = Flat(a.position - tp);
+            blockDist.Add(d.sqrMagnitude);
+        }
+        float chargerSq = float.MaxValue;
+        if (blockDist.Count > blockMinChargers)
+        {
+            blockDist.Sort();
+            chargerSq = blockDist[Mathf.Max(0, blockMinChargers - 1)];
+        }
 
         // Keep sitting blockers (hold time, slot inside the quota), free the rest.
         Vector3 fwd = BlockForward(truck);
@@ -185,7 +203,7 @@ public partial class AntManager
                 if (keep) { used |= 1u << a.blockSlot; kept++; continue; }
                 a.blockSlot = -1;
             }
-            if (CanCatch(a, truck, fwd, tp, now)) blockFree.Add(a);
+            if (Flat(a.position - tp).sqrMagnitude > chargerSq && CanCatch(a, truck, fwd, tp, now)) blockFree.Add(a);
         }
 
         // Fill the free slots with the nearest free chasers.
