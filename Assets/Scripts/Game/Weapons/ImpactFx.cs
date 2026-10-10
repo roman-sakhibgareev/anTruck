@@ -10,6 +10,8 @@ public class ImpactFx : MonoBehaviour
 
     static ImpactFx instance;
     ParticleSystem dust, chips, sparks;
+    // Blender debris chunks (Resources/Debris/Debris_<Kind>_A..C); null when the models are missing.
+    ParticleSystem dirtMesh, stoneMesh;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Install()
@@ -33,6 +35,33 @@ public class ImpactFx : MonoBehaviour
         dust = Build("ImpactDust", shader, soft, 0f, 120);
         chips = Build("ImpactChips", shader, null, 1.8f, 160);
         sparks = Build("ImpactSparks", shader, null, 1.2f, 100);
+        dirtMesh = BuildMesh("Dirt", 120);
+        stoneMesh = BuildMesh("Stone", 80);
+    }
+
+    // Mesh particles from the three variants of one debris material; the FBX's own material is used.
+    ParticleSystem BuildMesh(string kind, int max)
+    {
+        var meshes = new System.Collections.Generic.List<Mesh>();
+        Material mat = null;
+        foreach (var v in new[] { "A", "B", "C" })
+        {
+            var go = Resources.Load<GameObject>($"Debris/Debris_{kind}_{v}");
+            var mf = go != null ? go.GetComponentInChildren<MeshFilter>() : null;
+            if (mf == null || mf.sharedMesh == null) continue;
+            meshes.Add(mf.sharedMesh);
+            if (mat == null) mat = go.GetComponentInChildren<MeshRenderer>().sharedMaterial;
+        }
+        if (meshes.Count == 0 || mat == null) return null;
+        var ps = Build("ImpactMesh" + kind, Shader.Find("Sprites/Default"), null, 2.6f, max);
+        var r = ps.GetComponent<ParticleSystemRenderer>();
+        r.renderMode = ParticleSystemRenderMode.Mesh;
+        r.SetMeshes(meshes.ToArray());
+        r.sharedMaterial = mat;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        var col = ps.colorOverLifetime; col.enabled = false;
+        var rot = ps.rotationOverLifetime; rot.enabled = true; rot.separateAxes = false; rot.z = new ParticleSystem.MinMaxCurve(-540f * Mathf.Deg2Rad, 540f * Mathf.Deg2Rad);
+        return ps;
     }
 
     ParticleSystem Build(string name, Shader shader, Texture2D tex, float gravity, int max)
@@ -103,7 +132,16 @@ public class ImpactFx : MonoBehaviour
             p.startLifetime = Random.Range(0.35f, 0.7f);
             p.startSize = Random.Range(0.04f, 0.09f) * far;
             p.startColor = Color.Lerp(earth, Color.black, Random.Range(0f, 0.4f));
-            chips.Emit(p, 1);
+            // Real chunks when the models are there (stone for hard hits on the ground), else the flat chips.
+            var mesh = strength > 0.6f && surface == Surface.Ground && Random.value < 0.5f ? stoneMesh : dirtMesh;
+            if (mesh != null)
+            {
+                p.startSize = Random.Range(0.8f, 1.5f) * Mathf.Sqrt(far);
+                p.startColor = Color.white;
+                p.rotation3D = Random.insideUnitSphere * 360f;
+                mesh.Emit(p, 1);
+            }
+            else chips.Emit(p, 1);
         }
 
         // A few bright sparks.

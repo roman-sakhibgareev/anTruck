@@ -1,6 +1,6 @@
 # Design: ants at night
 
-**Status (2026-10-09):** built and compiles; NOT play-tested (no balance numbers verified). Builds on [DAY_NIGHT_WEATHER.md](DAY_NIGHT_WEATHER.md), which owns the clock.
+**Status (2026-10-09):** built and compiles; NOT play-tested. Request #7 (glowing eyes): Blender did nothing, Unity-side eye emission not built.
 
 ## Idea
 At night the ants are **bolder near their hills and send smaller raids sooner; foragers stay home; hunters multiply**. Rationale: night is a short phase (20 min day), so it should be a tense, readable change that pushes the player to base or to light up the truck, not a new system to learn. Everything is a multiplier blended by `DayNightCycle.Night` (0 day .. 1 full night, smooth at dusk/dawn), so dusk is a gradual ramp, not a switch.
@@ -43,3 +43,4 @@ At night the ants are **bolder near their hills and send smaller raids sooner; f
 
 ## Implementation log
 - 2026-10-09: first version (settings, `NightMods`, wiring, debug menu, this doc).
+- 2026-10-10: Request #7 checked: the agent left it open; ant eyes have their own material (`A_Eye`, hopper `A_MutEye`), no UVs, so the plan is to enable Emission on that material in Unity (see ANTS_README sect. 13). Not done in this pass.

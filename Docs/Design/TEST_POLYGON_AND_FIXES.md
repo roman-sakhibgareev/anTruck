@@ -1,6 +1,6 @@
 # Test polygon, camera yaw, anthill footing
 
-**Status:** code written, NOT compiled or play-tested (2026-10-09).
+**Status:** code written; compiles (2026-10-10). Anthill roots (Blender request #8) now in use; test polygon and footing not play-tested.
 
 ## Where the code is
 - `Assets/Scripts/Game/TestPolygon.cs`: 800x800 m flat grid slab at y=600 (1 m lines, bold 10 m lines), built on first use; counts as Road for grip (`Surfaces.At`). F1 overlay button "→ полигон (плоская сетка)". `DebugOptions.TeleportTruck(pos, exactHeight)`.
@@ -28,3 +28,4 @@ No scene rebuild needed. Blender MCP failed to connect this session.
 ## Implementation log
 - 2026-10-09: first pass of all four items.
 - 2026-10-09: camera 360 cause found by the user: in the built .exe (also alt+enter full screen) the cursor lock is ignored, the pointer hits the screen edge and the mouse delta dies. Fix: `CameraFollow.Update` warps the cursor to the centre when it enters the outer 20% band (skips that frame's delta). Not tested; the real reason the lock fails is unknown (the yaw wrap earlier was not the fix).
+- 2026-10-10: Anthill roots (request #8): `Assets/Models/Ants/H01-H04_Anthill_L*.fbx` replaced by the agent's versions with a 3-6 m dirt skirt (visual only, markers/colliders unchanged per the agent). Imported and scene rebuilt without errors. NOT checked: appearance on a slope, whether `AnthillSystem.CreateAnthill`'s sink-to-lowest-ground is now too deep (left unchanged on purpose until seen), the AntModelCheck of markers.

@@ -1,6 +1,6 @@
 # Ammo packs and ammo types
 
-**Status:** built and checked in Play Mode (pack purchase/preview in the garage, per-turret selector, consumption, fallback to standard, refill, poison/fire stacking and ticking, packs drawn on the bed). Explosive and piercing rounds are wired but were not seen hitting ants; balance is untested. Models are placeholders; Blender request #9 is open.
+**Status:** built and checked in Play Mode; Blender models AP_Explosive/Piercing/Poison/Fire (request #9) are now in use, textured, in the right slots on the GAZ-AA bed. Explosive and piercing rounds not seen hitting ants; balance untested.
 
 ## What it does
 - **Standard** ammo is infinite and unchanged. Four special kinds: **Explosive** (burst, splash 2 m), **Piercing** (flies through one ant), **Poison** (stacking damage over time, max 3 stacks), **Fire** (the same, hotter and shorter).
@@ -61,3 +61,4 @@ Damage over time ticks every 0.5 s through `AntManager.Damage` (so shields, armo
 
 ## Implementation log
 - 2026-10-09: ammo kinds, packs, garage place, selector, HUD strip, refill, DoT, visuals, debug hooks, doc and Blender request. Play-tested as described in Status.
+- 2026-10-10: Blender ammo packs integrated: FBX + `AP_*_Tex.png` copied to `Assets/Models/Trucks/AmmoPacks/`; `PropModelPostprocessor` (readable, no anim, Point filter, no mips on `*_Tex.png`); `PrototypeSceneBuilder` wires `AmmoPackVisuals.models` (`LoadModels(..., "AP_")`, scene rebuild needed). Shared kit scaled by `halfWidth/0.97`, no per-truck variants (agent made none). Checked: pivot y=0, sizes match manifest, 4 packs on GAZ-AA bed. NOT checked: other chassis (KrAZ etc.), garage preview, stencil facing from the front; placeholders remain as fallback when a model is missing.

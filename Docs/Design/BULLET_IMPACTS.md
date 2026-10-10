@@ -1,6 +1,6 @@
 # Bullet impacts
 
-**Status:** Implemented in Unity (code only, no Blender assets). Compiles; NOT yet looked at in play mode.
+**Status:** Implemented. Compiles; now also emits Blender mesh debris (stone/dirt); seen emitting (particle counts) in Play Mode, not eyeballed visually.
 
 ## Where the code is
 - `Assets/Scripts/Game/Weapons/ImpactFx.cs` — self-installing (like `Blood`) shared particle systems: dust puff, dirt chips, sparks. API: `ImpactFx.Hit(point, normal, dir, Surface, strength)`; `ImpactFx.Enabled` toggle.
@@ -40,3 +40,4 @@
 - 2026-10-09 (3): manual mode reaches 700 m.
 - 2026-10-09 (2): base structures now stop bullets and show impacts; distance scaling.
 - 2026-10-09: added ImpactFx, hooked ground/hill/scenery/shell impacts, scenery collision for bullets.
+- 2026-10-10: Debris chunks (request #1) integrated: 9 FBX moved to `Assets/Resources/Debris/` (Resources so the self-installing `ImpactFx` can load them without a scene reference; importer rule in `PropModelPostprocessor`). `ImpactFx.BuildMesh` makes mesh-particle systems `ImpactMeshDirt`/`ImpactMeshStone` using the FBX material; hard ground hits (strength>0.6) throw stone half the time, else dirt; the old quad chips remain as fallback if models are missing. Wood chunks are delivered but unused (no wood surface yet). Chunk size is 5-10 cm times `sqrt(far)`: sizes untuned.

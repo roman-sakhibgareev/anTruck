@@ -7,7 +7,7 @@ using UnityEngine;
 // no cameras / lights; Loot stays readable so the carry meshes can be combined.
 public class PropModelPostprocessor : AssetPostprocessor
 {
-    bool Match => assetPath.StartsWith("Assets/Models/Props/") || assetPath.StartsWith("Assets/Models/Loot/") || assetPath.StartsWith("Assets/Models/Base/") || assetPath.StartsWith("Assets/Models/Projectiles/") || assetPath.StartsWith("Assets/Models/Trucks/FuelTanks/");
+    bool Match => assetPath.StartsWith("Assets/Models/Props/") || assetPath.StartsWith("Assets/Resources/Debris/") || assetPath.StartsWith("Assets/Models/Loot/") || assetPath.StartsWith("Assets/Models/Base/") || assetPath.StartsWith("Assets/Models/Projectiles/") || assetPath.StartsWith("Assets/Models/Trucks/FuelTanks/") || assetPath.StartsWith("Assets/Models/Trucks/AmmoPacks/");
 
     void OnPreprocessModel()
     {
@@ -28,5 +28,23 @@ public class PropModelPostprocessor : AssetPostprocessor
         material.EnableKeyword("_EMISSION");
         material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
         material.SetColor("_EmissionColor", new Color(c.r, c.g, c.b) * 3f);
+    }
+
+    // Ammo pack textures are a grid of flat 32 px cells: Point filter, no mips, so the cells stay crisp.
+    void OnPreprocessTexture()
+    {
+        if (assetPath.StartsWith("Assets/Models/Trucks/AmmoPacks/") && assetPath.EndsWith("_Tex.png"))
+        {
+            var t = (TextureImporter)assetImporter;
+            t.filterMode = FilterMode.Point;
+            t.mipmapEnabled = false;
+        }
+        else if (assetPath.StartsWith("Assets/Resources/UI/AntSprites/"))
+        {
+            var t = (TextureImporter)assetImporter;
+            t.textureType = TextureImporterType.Sprite;
+            t.filterMode = FilterMode.Point;
+            t.mipmapEnabled = false;
+        }
     }
 }

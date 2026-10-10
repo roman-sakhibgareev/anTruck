@@ -186,6 +186,9 @@ public static class PrototypeSceneBuilder
         var tankVisuals = GetOrAdd<FuelTankVisuals>(car);
         tankVisuals.material = upgradeVisuals.material;
         tankVisuals.models = LoadModels("Assets/Models/Trucks/FuelTanks", "FT_");
+        var ammoVisuals = GetOrAdd<AmmoPackVisuals>(car);
+        ammoVisuals.material = upgradeVisuals.material;
+        ammoVisuals.models = LoadModels("Assets/Models/Trucks/AmmoPacks", "AP_");
 
         var systems = new GameObject("GameSystems");
         var ants = systems.AddComponent<AntManager>();
