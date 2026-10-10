@@ -20,3 +20,4 @@ Single list of every model/asset a feature needs from the Blender agent. Claude 
 - One row per asset (or per kit when it is delivered together). Put anything longer than a cell into a brief file in this folder and link it.
 - When the Blender agent delivers or the asset is wired in, change the status and note the file path in the row or the feature's design doc.
 - The old `fromBlender/` folder was deleted 2026-10-10. The agent delivers inside `blenderAgentDirectory/<category>/`; Unity imports from there into `Assets/Models/`.
+- Agent-side mirror: `blenderAgentDirectory/REQUESTS_FROM_UNITY.md` (the agent cannot see this folder). Update both together.
