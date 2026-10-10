@@ -7,7 +7,7 @@ using UnityEngine;
 // no cameras / lights; Loot stays readable so the carry meshes can be combined.
 public class PropModelPostprocessor : AssetPostprocessor
 {
-    bool Match => assetPath.StartsWith("Assets/Models/Props/") || assetPath.StartsWith("Assets/Resources/Debris/") || assetPath.StartsWith("Assets/Models/Loot/") || assetPath.StartsWith("Assets/Models/Base/") || assetPath.StartsWith("Assets/Models/Projectiles/") || assetPath.StartsWith("Assets/Models/Trucks/FuelTanks/") || assetPath.StartsWith("Assets/Models/Trucks/AmmoPacks/");
+    bool Match => assetPath.StartsWith("Assets/Models/Props/") || assetPath.StartsWith("Assets/Resources/Debris/") || assetPath.StartsWith("Assets/Resources/Orbs/") || assetPath.StartsWith("Assets/Models/Loot/") || assetPath.StartsWith("Assets/Models/Base/") || assetPath.StartsWith("Assets/Models/Projectiles/") || assetPath.StartsWith("Assets/Models/Trucks/FuelTanks/") || assetPath.StartsWith("Assets/Models/Trucks/AmmoPacks/");
 
     void OnPreprocessModel()
     {
@@ -23,11 +23,13 @@ public class PropModelPostprocessor : AssetPostprocessor
     // Projectiles/P_TracerGlow is an emissive orange; the FBX only carries the base colour.
     void OnPostprocessMaterial(Material material)
     {
-        if (!assetPath.StartsWith("Assets/Models/Projectiles/") || !material.name.Contains("TracerGlow")) return;
+        bool tracer = assetPath.StartsWith("Assets/Models/Projectiles/") && material.name.Contains("TracerGlow");
+        bool orb = assetPath.StartsWith("Assets/Resources/Orbs/") && material.name.Contains("Glow");
+        if (!tracer && !orb) return;
         Color c = material.HasProperty("_BaseColor") ? material.GetColor("_BaseColor") : material.color;
         material.EnableKeyword("_EMISSION");
         material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
-        material.SetColor("_EmissionColor", new Color(c.r, c.g, c.b) * 3f);
+        material.SetColor("_EmissionColor", new Color(c.r, c.g, c.b) * (orb ? 2f : 3f));
     }
 
     // Ammo pack textures are a grid of flat 32 px cells: Point filter, no mips, so the cells stay crisp.

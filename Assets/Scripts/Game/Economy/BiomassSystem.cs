@@ -1,8 +1,10 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Glowing biomass pickups on the ground (pooled). Near a truck with room in its bed they fly
+// Glowing biomass / XP pickups on the ground (pooled). Near a truck with room in its bed they fly
 // into it (the nearest such truck); untouched pickups vanish after pickupLifetime.
+// Visuals: Resources/Orbs/ORB_Bio_A..C, ORB_Xp_A..C (+ ORB_Bio_Big / ORB_Xp_Big for big amounts) from
+// Blender; any missing one falls back to a procedural look (see Docs/Design/ORBS.md).
 public class BiomassSystem : MonoBehaviour
 {
     public EconomySettings economy;
@@ -20,11 +22,19 @@ public class BiomassSystem : MonoBehaviour
         public float attractTime;
         public float phase;
         public TruckEntity collector;
+        public int key;             // pool key (kind + variant)
     }
 
+    const int Variants = 3;
+    const int BigVariant = Variants;               // variant slot of the "Big" model
+    const int BigAmount = 4;                       // amount at which the Big model is used
+
     readonly List<Pickup> active = new List<Pickup>();
-    readonly Stack<Transform> pool = new Stack<Transform>();
+    readonly Dictionary<int, Stack<Transform>> pools = new Dictionary<int, Stack<Transform>>();
+    readonly Dictionary<string, GameObject> models = new Dictionary<string, GameObject>();
     Transform root;
+    ParticleSystem bioBurst, xpBurst;
+    Material trailMat;
     System.Random rng = new System.Random(3);
 
     public int ActiveCount => active.Count;
@@ -32,6 +42,8 @@ public class BiomassSystem : MonoBehaviour
     void Awake()
     {
         root = new GameObject("BiomassPickups").transform;
+        bioBurst = CreateBurst("BioBurst", new Color(0.4f, 1f, 0.5f));
+        xpBurst = CreateBurst("XpBurst", new Color(0.4f, 0.8f, 1f));
     }
 
     public void SetSeed(int seed) => rng = new System.Random(seed ^ 0x1B10);
@@ -85,14 +97,19 @@ public class BiomassSystem : MonoBehaviour
 
     void Spawn(Vector3 position, int amount, bool xp)
     {
-        Transform t = pool.Count > 0 ? pool.Pop() : CreateVisual();
-        t.GetComponent<Renderer>().sharedMaterial = xp ? XpMaterial() : material;
+        float size = 0.45f + 0.08f * Mathf.Min(amount, 5);
+        bool big = amount >= BigAmount && GetModel(xp, BigVariant) != null;
+        int variant = big ? BigVariant : rng.Next(Variants);
+        int key = (xp ? 100 : 0) + variant;
+        Transform t = Acquire(key, xp, variant);
         var ants = AntManager.Instance;
         position.y = ants != null ? ants.GroundHeight(position) : position.y;
         t.position = position;
-        t.localScale = Vector3.one * (0.45f + 0.08f * Mathf.Min(amount, 5));
+        t.localScale = Vector3.one * (size / (big ? 0.7f : 0.5f)); // models and fallback are ~0.5 m (Big ~0.7 m)
         t.gameObject.SetActive(true);
-        active.Add(new Pickup { transform = t, ground = position, amount = amount, xp = xp, phase = (float)rng.NextDouble() * 6.28f });
+        var trail = t.GetComponent<TrailRenderer>();
+        if (trail != null) { trail.Clear(); trail.emitting = false; }
+        active.Add(new Pickup { transform = t, ground = position, amount = amount, xp = xp, key = key, phase = (float)rng.NextDouble() * 6.28f });
     }
 
     void Update()
@@ -122,11 +139,17 @@ public class BiomassSystem : MonoBehaviour
             if (p.collector != null)
             {
                 Vector3 toTruck = p.collector.transform.position + Vector3.up * 1.5f - pos;
+                if (p.attractTime == 0f)
+                {
+                    var trail = p.transform.GetComponent<TrailRenderer>();
+                    if (trail != null) { trail.Clear(); trail.emitting = true; }
+                }
                 p.attractTime += dt;
                 float step = economy.attractSpeed * (1f + p.attractTime * 3f) * dt;
                 if (toTruck.magnitude <= step + 1f)
                 {
                     Sfx.Play(Sfx.Id.Pickup, pos);
+                    Burst(p.xp ? xpBurst : bioBurst, pos);
                     if (p.xp)
                     {
                         p.collector.Experience.Add(p.amount);
@@ -155,6 +178,8 @@ public class BiomassSystem : MonoBehaviour
                 if (p.attractTime > 0f)
                 {
                     p.attractTime = 0f;
+                    var trail = p.transform.GetComponent<TrailRenderer>();
+                    if (trail != null) trail.emitting = false;
                     var ants = AntManager.Instance;
                     p.ground = new Vector3(pos.x, ants != null ? ants.GroundHeight(pos) : pos.y, pos.z);
                 }
@@ -163,7 +188,7 @@ public class BiomassSystem : MonoBehaviour
 
             // Blink during the last seconds of life.
             bool blinkOff = p.age > economy.pickupLifetime - 5f && Mathf.Repeat(time * 6f, 1f) < 0.3f;
-            p.transform.rotation = Quaternion.Euler(45f, time * 90f + p.phase * 57f, 45f);
+            p.transform.rotation = Quaternion.Euler(0f, time * 90f + p.phase * 57f, 0f);
             if (p.transform.gameObject.activeSelf == blinkOff) p.transform.gameObject.SetActive(!blinkOff);
         }
     }
@@ -172,7 +197,7 @@ public class BiomassSystem : MonoBehaviour
     {
         Transform t = active[index].transform;
         t.gameObject.SetActive(false);
-        pool.Push(t);
+        pools[active[index].key].Push(t);
         active[index] = active[active.Count - 1];
         active.RemoveAt(active.Count - 1);
     }
@@ -191,15 +216,123 @@ public class BiomassSystem : MonoBehaviour
         return xpMaterial;
     }
 
-    Transform CreateVisual()
+    Transform Acquire(int key, bool xp, int variant)
     {
-        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        go.name = "Biomass";
-        Destroy(go.GetComponent<Collider>());
+        if (!pools.TryGetValue(key, out var stack)) pools[key] = stack = new Stack<Transform>();
+        return stack.Count > 0 ? stack.Pop() : CreateVisual(xp, variant);
+    }
+
+    // Blender model Resources/Orbs/ORB_{Bio|Xp}_{A|B|C|Big}; null while it has not been delivered.
+    GameObject GetModel(bool xp, int variant)
+    {
+        string name = "ORB_" + (xp ? "Xp" : "Bio") + "_" + (variant == BigVariant ? "Big" : ((char)('A' + variant)).ToString());
+        if (!models.TryGetValue(name, out var go)) models[name] = go = Resources.Load<GameObject>("Orbs/" + name);
+        return go;
+    }
+
+    Transform CreateVisual(bool xp, int variant)
+    {
+        var go = new GameObject(xp ? "XpOrb" : "Biomass");
         go.transform.SetParent(root, false);
-        var r = go.GetComponent<Renderer>();
-        r.sharedMaterial = material;
-        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        var model = GetModel(xp, variant);
+        if (model != null)
+        {
+            var m = Instantiate(model, go.transform, false);
+            foreach (var c in m.GetComponentsInChildren<Collider>()) Destroy(c);
+        }
+        else BuildFallback(go.transform, xp, variant);
+        foreach (var r in go.GetComponentsInChildren<Renderer>())
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        AddTrail(go, xp);
         return go.transform;
+    }
+
+    // Placeholder (~0.5 m): biomass = glowing blob cluster, XP = faceted gem with a ring.
+    void BuildFallback(Transform parent, bool xp, int variant)
+    {
+        Material mat = xp ? XpMaterial() : material;
+        if (!xp)
+        {
+            Part(PrimitiveType.Sphere, parent, mat, Vector3.zero, Vector3.zero, Vector3.one * 0.38f);
+            var r = new System.Random(variant * 7 + 1);
+            for (int i = 0; i < 3; i++)
+            {
+                float a = (float)r.NextDouble() * 6.28f, h = (float)r.NextDouble() * 0.2f - 0.1f;
+                Part(PrimitiveType.Sphere, parent, mat, new Vector3(Mathf.Cos(a) * 0.2f, h, Mathf.Sin(a) * 0.2f), Vector3.zero, Vector3.one * (0.18f + (float)r.NextDouble() * 0.1f));
+            }
+        }
+        else
+        {
+            Part(PrimitiveType.Cube, parent, mat, Vector3.zero, new Vector3(45f, 0f, 45f), Vector3.one * 0.3f);
+            Part(PrimitiveType.Cube, parent, mat, Vector3.zero, new Vector3(0f, 45f, 0f), Vector3.one * 0.3f);
+            Part(PrimitiveType.Cylinder, parent, mat, Vector3.zero, Vector3.zero, new Vector3(0.5f, 0.01f, 0.5f));
+        }
+    }
+
+    static void Part(PrimitiveType type, Transform parent, Material mat, Vector3 pos, Vector3 euler, Vector3 scale)
+    {
+        var g = GameObject.CreatePrimitive(type);
+        Destroy(g.GetComponent<Collider>());
+        g.transform.SetParent(parent, false);
+        g.transform.localPosition = pos;
+        g.transform.localEulerAngles = euler;
+        g.transform.localScale = scale;
+        g.GetComponent<Renderer>().sharedMaterial = mat;
+    }
+
+    void AddTrail(GameObject go, bool xp)
+    {
+        if (trailMat == null)
+        {
+            var sh = Shader.Find("Universal Render Pipeline/Unlit");
+            if (sh == null) sh = Shader.Find("Sprites/Default");
+            if (sh == null) return;
+            trailMat = new Material(sh) { name = "OrbTrail" };
+        }
+        var tr = go.AddComponent<TrailRenderer>();
+        tr.sharedMaterial = trailMat;
+        tr.time = 0.25f;
+        tr.startWidth = 0.25f;
+        tr.endWidth = 0f;
+        tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        Color c = xp ? new Color(0.4f, 0.8f, 1f) : new Color(0.4f, 1f, 0.5f);
+        tr.startColor = c;
+        tr.endColor = new Color(c.r, c.g, c.b, 0f);
+        tr.emitting = false;
+    }
+
+    ParticleSystem CreateBurst(string name, Color color)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(root, false);
+        var ps = go.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        var main = ps.main;
+        main.loop = false;
+        main.playOnAwake = false;
+        main.duration = 0.5f;
+        main.startLifetime = 0.45f;
+        main.startSpeed = new ParticleSystem.MinMaxCurve(2f, 5f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.1f, 0.25f);
+        main.startColor = color;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.maxParticles = 400;
+        var em = ps.emission; em.enabled = false;
+        var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = 0.2f;
+        var sz = ps.sizeOverLifetime; sz.enabled = true;
+        sz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 1f, 1f, 0f));
+        var rend = go.GetComponent<ParticleSystemRenderer>();
+        var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+        if (shader == null) shader = Shader.Find("Sprites/Default");
+        if (shader != null) rend.sharedMaterial = new Material(shader) { name = name };
+        rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        return ps;
+    }
+
+    static void Burst(ParticleSystem ps, Vector3 pos)
+    {
+        if (ps == null) return;
+        ps.transform.position = pos;
+        ps.Emit(8);
     }
 }
