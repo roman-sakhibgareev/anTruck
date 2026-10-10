@@ -1,6 +1,6 @@
 # Graphics options
 
-**Status:** built and compiled; applier values verified in Play Mode via eval, menu page checked by screenshot. Visual effect of each option in actual gameplay, FPS cost and swarm ghosting NOT yet tested.
+**Status:** built and compiled; applier values verified in Play Mode via eval, menu page checked by screenshot; GPU cost measured once in the editor (see Measurements). Visual quality in gameplay and swarm ghosting NOT yet checked.
 
 ## Where the code is
 - `Assets/Scripts/Game/GameSettings.cs` - `gfx.*` PlayerPrefs (`GfxEnhanced`, `ShadowQuality`, `AntiAliasing`, `UpscalerStp`, `RenderScaleTenths`, `Ssao`, `Bloom`, `MotionBlur`, `Vignette`, `FogHalves`/`FogScale`). Setters call `GraphicsApplier.Apply()`.
@@ -25,9 +25,29 @@ Every default reproduces the original look (shadows tier 0 = asset's 50 m / 2048
 | Earlier chat claim "add SSAO" corrected | SSAO was already on in `PC_Renderer.asset`; only a toggle was added. |
 | Graphics on its own menu page | Settings plate was full. |
 
+## Measurements (2026-10-10, editor Play Mode, RTX 4080 SUPER / i7-13700F, 1328x747 game view, 300 model ants, single 6 s run each)
+`PerfTest.BeginGraphics()` (or `-gfxperf` in a player) runs each case with `GameSettings` set; results in `perf_gfx.txt`.
+
+| Case | GPU ms | CPU main ms | tris |
+|---|---|---|---|
+| master OFF | 3.35 | 7.06 | 725k |
+| shadows 0 (50 m) | 3.31 | 7.53 | 744k |
+| shadows 1 (100 m) | 3.64 | 8.71 | 1038k |
+| shadows 2 (150 m, 4k) | 4.70 | 9.01 | 1092k |
+| SMAA | 3.61 | 8.20 | 732k |
+| TAA | 4.09 | 8.18 | 793k |
+| STP 100% | 3.11 | 8.19 | 765k |
+| STP 70% | 4.00 | 8.21 | 678k |
+| scale 70% no STP | 2.50 | 8.23 | 604k |
+| shadows 2 + TAA | 5.22 | 9.92 | 1059k |
+| shadows 2 + STP 70% | 5.29 | 10.25 | 1062k |
+
+Reading: the frame is CPU-bound in the editor (fps 84-118), so compare GPU ms. Shadow tier 2 costs about +1.4 ms GPU and +350k tris (more shadow casters, mostly CPU: +2 ms main thread). TAA about +0.8 ms, SMAA about +0.3 ms. STP at 70% is not cheaper than native (about +0.7 ms vs 100%): on this GPU the upscaler pass costs more than the saved pixels; its value is on weak GPUs. Plain 70% scale is cheapest (-0.9 ms).
+
 ## Known gaps
 - Not play-tested visually: shadow range at 150 m, TAA/STP ghosting on ant swarms and fast truck, motion vectors for GPU-instanced ants.
-- FPS cost of High shadows / TAA / STP not measured (use `PerfTest`).
+- Measurements are editor-only, one run per case, noisy (e.g. STP 100% below master OFF), fast GPU, small window. Re-measure on a weaker GPU and at 1080p/1440p before trusting the tier numbers.
+- The standalone Development player run from a shell rendered a blank frame (0 tris, GPU 0.07 ms, ~600 fps), so those numbers were discarded; cause not found (window hidden or camera not active when launched headless-style). `-gfxperf` and `-perftest` need a visible, focused player window.
 - Menu camera gets the same AA mode as the game camera (applied to all Game cameras).
 - No Mobile-specific limits; Mobile asset untouched.
 - Tooltips in the menu are one-line only; `ENABLE_UPSCALER_FRAMEWORK` path untested.
