@@ -1,6 +1,6 @@
 # Level-up cards
 
-**Status:** Built and compiled; stats, panels and rolls checked in Play Mode via debug. Not play-tested for feel or balance. 20 card kinds in 3 categories, 5 rarity tiers with rolled values, a card viewer (C / pause menu / death screen).
+**Status:** Built and compiled; stats, panels and rolls checked in Play Mode via debug. Not play-tested for feel or balance. 21 card kinds in 3 categories, 5 rarity tiers with rolled values, a card viewer (C / pause menu / death screen).
 
 ## Where the code is
 - `Assets/Scripts/Game/Cards/CardDefs.cs` — `CardCategory`, `CardTier`, `CardPick`, static `Cards` (category lists, tier odds/ranges/colours, rolling, titles, description text).
@@ -15,7 +15,7 @@
 |---|---|
 | Firepower (red) | Range, Damage, FireRate, TurnSpeed, Accuracy, Double shot, Crit chance, Crit damage |
 | Mobility (green) | Grip, Horsepower, Transmission, Max speed, Bio capacity, Bio magnet, XP magnet, Fuel efficiency |
-| Defence (blue) | Max HP (old "Броня"), Regen, Plating (damage reduction), Ram |
+| Defence (blue) | Max HP (old "Броня"), Regen, Plating (damage reduction), Ram, XP bonus |
 
 Tiers (value range / drop chance): Common white 1–3 % / 80.5 %, Uncommon green 3–5 % / 12 %, Rare blue 5–10 % / 5 %, Epic violet 10–15 % / 2 %, Legendary gold 15–25 % / 0.5 %. Value is uniform in the range, rounded to 0.1 %. Verified on 100 000 rolls: 80.3 / 12.1 / 5.0 / 2.05 / 0.51 %.
 
@@ -35,8 +35,12 @@ Tiers (value range / drop chance): Common white 1–3 % / 80.5 %, Uncommon green
 | Extra cards added on request: Plating, Ram, Fuel efficiency | Defence had only Max HP + Regen. |
 | The viewer is its own canvas (sort 20), C pauses the game (`PauseReason.Cards`); death screen opens it read-only from a snapshot taken before the truck is reset | Must draw above the pause menu; the truck is already reset when the death screen shows. |
 | Level-up card stamp now says "УЖЕ: n" (owned of this kind) instead of "УР. a → b" | Levels no longer map to one fixed value. |
+| Card pieces no longer add truck mass (`TruckUpgradeVisuals.CardsAddMass = false`); the "+N кг" line is gone from card text | User: the mass debuff is bad. Pieces stay cosmetic; the flag restores the old behaviour. `MassAtLevel` is left in as unused helper. |
+| New card `UpgradeType.XpGain` "Бонус к опыту" (Defence = the survival category), `+p% к получаемому опыту`, summed like other % cards, applied in `Experience.Add` with a carried fractional remainder | Small rolls (1-3 %) would otherwise round to nothing on 1-XP kills. |
+| XP curve 5+4(L-1) -> 3+2(L-1) (scene values changed too) | Levelling felt too slow. Untuned guess. |
 
 ## Known gaps
+- XP bonus card, new XP curve and the mass removal compile but were not play-tested.
 - Balance is untuned (especially Legendary 25 % stacking, Plating, Horsepower/Max speed interplay).
 - No crit feedback (no number/colour/sound); crits are invisible except in kill speed.
 - The garage stat view and `DebugOverlay` text for max speed read the `Speed` stat; only the HUD stats panel shows `TopSpeed` with cards.
@@ -44,7 +48,7 @@ Tiers (value range / drop chance): Common white 1–3 % / 80.5 %, Uncommon green
 - The tier line on the level-up cards is small (20 px); the "■" markers in the viewer render as dashes in the Courier font.
 - Not done: save/load round trip of new picks was not run (JsonUtility handles `[Serializable]` struct arrays, checked only in memory).
 - No Blender assets: the new cards have no truck visuals.
-- Card ideas not built: pierce chance, explosion radius, ammo-pack capacity, XP gain, bio-drop bonus, thorns, overheal/shield, revive once, magnet pull speed, headlight range.
+- Card ideas not built: pierce chance, explosion radius, ammo-pack capacity, bio-drop bonus, thorns, overheal/shield, revive once, magnet pull speed, headlight range.
 
 ## Process notes
 - No scene rebuild needed (UI is built at runtime). Reset cards via F1 → "Сбросить карточки"; the F1 menu has a tier selector for added cards.
@@ -52,4 +56,5 @@ Tiers (value range / drop chance): Common white 1–3 % / 80.5 %, Uncommon green
 
 ## Implementation log
 - 2026-10-09: replaced flat +50% test bonuses with a common-tier table (2–5 %).
+- 2026-10-10: XP bonus card, faster XP curve, card mass removed.
 - 2026-10-10: categories, 5 tiers with rolled values, one offer per category, 11 new kinds, viewer panel, death-screen list, debug tier selector; this doc rewritten.

@@ -4,8 +4,8 @@ using UnityEngine;
 // Level and XP of a truck (TruckState.level / xp).
 public class Experience : MonoBehaviour
 {
-    public int baseXpToLevel = 5;
-    public int xpGrowthPerLevel = 4;
+    public int baseXpToLevel = 3;
+    public int xpGrowthPerLevel = 2;
 
     TruckEntity entity;
     TruckState State => (entity != null ? entity : entity = GetComponent<TruckEntity>()).State;
@@ -24,9 +24,15 @@ public class Experience : MonoBehaviour
         State.xp = Mathf.Max(0, xp);
     }
 
+    float xpRemainder; // fraction left over by the XP-bonus card
+
     public void Add(int amount)
     {
-        State.xp += amount;
+        var stats = entity != null ? entity.Stats : GetComponent<TruckStats>();
+        float gained = amount * (stats != null ? stats.XpGainMultiplier : 1f) + xpRemainder;
+        int whole = Mathf.FloorToInt(gained);
+        xpRemainder = gained - whole;
+        State.xp += whole;
         while (State.xp >= XpToNext)
         {
             State.xp -= XpToNext;

@@ -50,7 +50,8 @@ public class GameManager : MonoBehaviour
     [Tooltip("Truck must be slower than this (m/s) to be put back on its wheels with F.")]
     public float maxFlipSpeed = 3f;
     [Tooltip("Game speeds cycled with F2 (for testing anthill growth and expansion).")]
-    public float[] timeSpeeds = { 1f, 5f, 10f };
+    // Not serialized: a stale scene copy of this array hid the x20/x40 steps.
+    [System.NonSerialized] public float[] timeSpeeds = { 1f, 5f, 10f, 20f, 40f };
     public string localPlayerName = "Игрок 1";
 
     readonly List<PlayerState> players = new List<PlayerState>();
@@ -550,7 +551,7 @@ public class GameManager : MonoBehaviour
         float reward = 1f;
         if (ant.affixes != EliteAffix.None)
             reward += (anthills != null ? anthills.settings.eliteRewardPerAffix : 0.75f) * Elites.Count(ant.affixes);
-        biomass.Drop(ant.position, Mathf.RoundToInt(ant.role.biomass * reward));
+        biomass.Drop(ant.position, Mathf.RoundToInt(ant.role.biomass * reward * biomass.economy.biomassDropMultiplier));
         biomass.DropXp(ant.position, Mathf.RoundToInt(ant.role.xp * reward));
         // A thief killed with its loot: the stolen biomass falls where it died.
         if (ant.stolen > 0) biomass.Drop(ant.position, ant.stolen);

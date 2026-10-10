@@ -9,8 +9,10 @@ public class BiomassSystem : MonoBehaviour
 {
     public EconomySettings economy;
     public Material material;
-    public Color xpColor = new Color(0.3f, 0.75f, 1f);
-    Material xpMaterial;
+    public Color xpColor = new Color(0.25f, 0.55f, 1f);
+    public Color bioColor = new Color(1f, 0.2f, 0.15f); // biomass is red, XP blue
+    Material xpMaterial, bioMaterial;
+    readonly Dictionary<(Material, Color), Material> tinted = new Dictionary<(Material, Color), Material>();
 
     class Pickup
     {
@@ -42,8 +44,8 @@ public class BiomassSystem : MonoBehaviour
     void Awake()
     {
         root = new GameObject("BiomassPickups").transform;
-        bioBurst = CreateBurst("BioBurst", new Color(0.4f, 1f, 0.5f));
-        xpBurst = CreateBurst("XpBurst", new Color(0.4f, 0.8f, 1f));
+        bioBurst = CreateBurst("BioBurst", new Color(1f, 0.35f, 0.25f));
+        xpBurst = CreateBurst("XpBurst", new Color(0.35f, 0.65f, 1f));
     }
 
     public void SetSeed(int seed) => rng = new System.Random(seed ^ 0x1B10);
@@ -202,18 +204,37 @@ public class BiomassSystem : MonoBehaviour
         active.RemoveAt(active.Count - 1);
     }
 
-    Material XpMaterial()
+    Material XpMaterial() => xpMaterial != null ? xpMaterial : xpMaterial = MakeTinted(material, xpColor, "XpOrb");
+    Material BioMaterial() => bioMaterial != null ? bioMaterial : bioMaterial = MakeTinted(material, bioColor, "BioOrb");
+
+    static Material MakeTinted(Material src, Color color, string name)
     {
-        if (xpMaterial != null) return xpMaterial;
-        xpMaterial = new Material(material) { name = "XpOrb" };
-        if (xpMaterial.HasProperty("_BaseColor")) xpMaterial.SetColor("_BaseColor", xpColor);
-        if (xpMaterial.HasProperty("_Color")) xpMaterial.SetColor("_Color", xpColor);
-        if (xpMaterial.HasProperty("_EmissionColor"))
+        var m = new Material(src) { name = name };
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", color);
+        if (m.HasProperty("_Color")) m.SetColor("_Color", color);
+        if (m.HasProperty("_EmissionColor"))
         {
-            xpMaterial.EnableKeyword("_EMISSION");
-            xpMaterial.SetColor("_EmissionColor", xpColor * 1.5f);
+            m.EnableKeyword("_EMISSION");
+            m.SetColor("_EmissionColor", color * 1.5f);
         }
-        return xpMaterial;
+        return m;
+    }
+
+    // Blender orbs come in green/blue: recolour the *Glow materials to the kind's colour (cached copies).
+    void Tint(GameObject go, Color color)
+    {
+        foreach (var r in go.GetComponentsInChildren<Renderer>())
+        {
+            var mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                if (mats[i] == null || !mats[i].name.Contains("Glow")) continue; // only the glowing parts change colour
+                var key = (mats[i], color);
+                if (!tinted.TryGetValue(key, out var copy)) tinted[key] = copy = MakeTinted(mats[i], color, mats[i].name + "_tint");
+                mats[i] = copy;
+            }
+            r.sharedMaterials = mats;
+        }
     }
 
     Transform Acquire(int key, bool xp, int variant)
@@ -239,6 +260,7 @@ public class BiomassSystem : MonoBehaviour
         {
             var m = Instantiate(model, go.transform, false);
             foreach (var c in m.GetComponentsInChildren<Collider>()) Destroy(c);
+            Tint(m, xp ? xpColor : bioColor);
         }
         else BuildFallback(go.transform, xp, variant);
         foreach (var r in go.GetComponentsInChildren<Renderer>())
@@ -250,7 +272,7 @@ public class BiomassSystem : MonoBehaviour
     // Placeholder (~0.5 m): biomass = glowing blob cluster, XP = faceted gem with a ring.
     void BuildFallback(Transform parent, bool xp, int variant)
     {
-        Material mat = xp ? XpMaterial() : material;
+        Material mat = xp ? XpMaterial() : BioMaterial();
         if (!xp)
         {
             Part(PrimitiveType.Sphere, parent, mat, Vector3.zero, Vector3.zero, Vector3.one * 0.38f);
@@ -295,7 +317,7 @@ public class BiomassSystem : MonoBehaviour
         tr.startWidth = 0.25f;
         tr.endWidth = 0f;
         tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        Color c = xp ? new Color(0.4f, 0.8f, 1f) : new Color(0.4f, 1f, 0.5f);
+        Color c = xp ? new Color(0.35f, 0.65f, 1f) : new Color(1f, 0.35f, 0.25f);
         tr.startColor = c;
         tr.endColor = new Color(c.r, c.g, c.b, 0f);
         tr.emitting = false;

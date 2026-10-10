@@ -29,3 +29,4 @@ Pipeline asset (PC_RPAsset): MSAA off, a ScreenSpaceAmbientOcclusion renderer fe
 
 ## Implementation log
 - 2026-10-09: added sun fade inside the hangar.
+- 2026-10-10: floor z-fighting fix. The base `Pad` box (top y = 0.06, PrototypeSceneBuilder) runs under the hangar and `Hangar_Floor` has its top at the same height, so two grey surfaces flickered through each other. `Hangar.Build` now lifts `Hangar_Floor` and `Hangar_Turntable` by 0.02 m (placeholder floor raised the same). Not verified by eye in Play; the truck sits 2 cm higher. If it persists, check for another coplanar mesh inside the FBX.

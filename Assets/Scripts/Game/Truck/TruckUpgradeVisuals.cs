@@ -462,10 +462,13 @@ public class TruckUpgradeVisuals : MonoBehaviour
         }
     }
 
+    // Card pieces are cosmetic: no mass penalty (user request). Set true to weigh the truck down again.
+    const bool CardsAddMass = false;
+
     // The piece's weight at the middle of its meshes.
     void AddPayload(float mass, GameObject go)
     {
-        if (mass <= 0f) return;
+        if (!CardsAddMass || mass <= 0f) return;
         var renderers = go.GetComponentsInChildren<Renderer>();
         Vector3 center = go.transform.position;
         if (renderers.Length > 0)

@@ -78,13 +78,6 @@ public class UpgradeSystem : MonoBehaviour
         o.description = pick.Type == UpgradeType.Regen && stats != null && !stats.HasRegen
             ? "Включает ремонт на ходу:\n0,5 HP за 30 с"
             : Cards.Describe(pick.Type, pick.value);
-        // Bolted-on pieces weigh the truck down: say how much this level adds.
-        if (stats != null)
-        {
-            int level = stats.GetLevel(pick.Type);
-            float kg = TruckUpgradeVisuals.MassAtLevel(pick.Type, level + 1) - TruckUpgradeVisuals.MassAtLevel(pick.Type, level);
-            if (kg >= 1f) o.description += $"\n+{kg:0} кг";
-        }
         return o;
     }
 

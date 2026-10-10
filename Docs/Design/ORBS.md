@@ -20,6 +20,9 @@
 | Collect effect = particle burst (8 particles) instead of the planned scale-pop | Pickup is released the same frame, so a scale-pop would not be seen. |
 | Flight trail via `TrailRenderer` on each pickup (URP Unlit, fades) | Cheap and readable; only emitting while flying. |
 
+| Biomass orbs are red, XP orbs blue (Blender *Glow materials recoloured at runtime via cached copies; fallback, trail and burst too) | Green vs blue were not distinguishable in play. Blender models are unchanged (still green/blue in the FBX). |
+| `pickupLifetime` 60 -> 180 s; biomass dropped per kill x `EconomySettings.biomassDropMultiplier` (2) | Orbs vanished too fast; biomass felt rare (also because a full bed ignores biomass orbs). Untuned. |
+
 ## Known gaps
 - Not play-tested: trail, burst, fallback look, and pool reuse were not seen running.
 - Emission is enabled on all `*Glow` materials (checked by script), but how it looks is unseen. Bio models have non-uniform heights (0.33-0.59 m); they sit centred 0.6 m above ground, so the flat ones float a little higher visually.
@@ -29,9 +32,11 @@
 - Perf with many simultaneous pickups (each now has several renderers + a trail) not measured.
 
 ## Process notes
+- Scene values (`Experience`, `BiomassSystem.xpColor`) edited in SampleScene.unity and live in the editor; if the editor keeps old values, re-set them.
 - FBX copied from `blenderAgentDirectory/Props/Orbs/` to `Assets/Resources/Orbs/` (done). Agent left its finished brief + FBX copies in `blenderAgentDirectory/Props/_to_delete/`; safe to delete, left in place.
 - No scene rebuild needed.
 
 ## Implementation log
+- 2026-10-10: red/blue recolour, 180 s lifetime, biomass x2 (not seen in Play Mode).
 - 2026-10-10: `BiomassSystem` visuals reworked (models + fallback + trail + burst), postprocessor extended, briefs and request rows added.
 - 2026-10-10: Blender delivered 8 orbs (64-224 tris); imported, verified load/size/emission, rows set to integrated.

@@ -7,7 +7,7 @@ using UnityEngine;
 public enum UpgradeType
 {
     Range, Damage, FireRate, Health, Speed, TurnSpeed, Accuracy, BioRadius, XpRadius,
-    DoubleShot, CritChance, CritDamage, Grip, Horsepower, Transmission, BioCapacity, Regen, Plating, Ram, FuelEfficiency,
+    DoubleShot, CritChance, CritDamage, Grip, Horsepower, Transmission, BioCapacity, Regen, Plating, Ram, FuelEfficiency, XpGain,
 }
 
 // Final truck characteristics. Each stat is
@@ -214,6 +214,7 @@ public class TruckStats : MonoBehaviour
     public float DoubleShotChance => Mathf.Clamp01(CardSum(UpgradeType.DoubleShot));
     public float DamageTakenMultiplier => Mathf.Max(0.4f, cardKeep[(int)UpgradeType.Plating]);
     public float FuelBurnMultiplier => Mathf.Max(0.3f, cardKeep[(int)UpgradeType.FuelEfficiency]);
+    public float XpGainMultiplier => 1f + CardSum(UpgradeType.XpGain);
     public float RamMultiplier => 1f + CardSum(UpgradeType.Ram);
     public float TorqueCardMult => 1f + CardSum(UpgradeType.Horsepower);
     public float TopSpeedCardMult => 1f + CardSum(UpgradeType.Speed);

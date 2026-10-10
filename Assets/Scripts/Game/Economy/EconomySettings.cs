@@ -7,12 +7,14 @@ public class EconomySettings : ScriptableObject
     [Header("Biomass drops")]
     [Tooltip("A big drop is split into at most this many pickups.")]
     public int maxPickupsPerDrop = 10;
+    [Tooltip("Biomass dropped per kill = role biomass x this.")]
+    public float biomassDropMultiplier = 2f;
 
     [Header("Pickups")]
     [Tooltip("Pickups closer than this to the truck fly into the cargo bed.")]
     public float pickupRadius = 8f;
     [Tooltip("Seconds a pickup lies on the ground before disappearing.")]
-    public float pickupLifetime = 60f;
+    public float pickupLifetime = 180f;
     public float attractSpeed = 12f;
 
     [Header("Base")]

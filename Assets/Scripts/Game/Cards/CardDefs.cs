@@ -39,7 +39,7 @@ public static class Cards
     };
     public static readonly UpgradeType[] Defence =
     {
-        UpgradeType.Health, UpgradeType.Regen, UpgradeType.Plating, UpgradeType.Ram,
+        UpgradeType.Health, UpgradeType.Regen, UpgradeType.Plating, UpgradeType.Ram, UpgradeType.XpGain,
     };
 
     public static UpgradeType[] Of(CardCategory c) => c == CardCategory.Firepower ? Firepower : c == CardCategory.Mobility ? Mobility : Defence;
@@ -134,6 +134,7 @@ public static class Cards
             case UpgradeType.Regen: return "Авторемонт";
             case UpgradeType.Plating: return "Бронеплиты";
             case UpgradeType.Ram: return "Таран";
+            case UpgradeType.XpGain: return "Бонус к опыту";
             default: return t.ToString();
         }
     }
@@ -166,6 +167,7 @@ public static class Cards
             case UpgradeType.Regen: return $"+{p}% к скорости ремонта";
             case UpgradeType.Plating: return $"−{p}% получаемого урона";
             case UpgradeType.Ram: return $"+{p}% к урону тарана";
+            case UpgradeType.XpGain: return $"+{p}% к получаемому опыту";
             default: return $"+{p}%";
         }
     }
