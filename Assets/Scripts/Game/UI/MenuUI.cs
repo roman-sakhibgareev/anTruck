@@ -20,7 +20,7 @@ public class MenuUI : MonoBehaviour
     readonly Button[] slotCards = new Button[SaveSystem.SlotCount];
     readonly Text[] slotLabels = new Text[SaveSystem.SlotCount];
     readonly Button[] slotDeletes = new Button[SaveSystem.SlotCount];
-    Text statsLabel, uiScaleValue, sensitivityValue, zoomValue, followLabel, volumeValue, fullscreenLabel, invertLabel, invertManualLabel, sensitivityManualValue;
+    Text statsLabel, followLabel, fullscreenLabel, invertLabel, invertManualLabel;
     Text gfxMasterLabel, gfxShadowsLabel, gfxAaLabel, gfxStpLabel, gfxScaleValue, gfxSsaoLabel, gfxBloomLabel, gfxBlurLabel, gfxVignetteLabel, gfxFogValue;
     MenuBackdrop backdrop;
 
@@ -339,19 +339,19 @@ public class MenuUI : MonoBehaviour
 
         const float pitch = 58f;
         float y = 270f;
-        sensitivityValue = StepperRow(t, "Чувствительность (обзор)", y,
-            d => GameSettings.MouseSensitivity = StepMultiplier(GameSettings.MouseSensitivity, d));
-        sensitivityManualValue = StepperRow(t, "Чувствительность (ручной огонь)", y -= pitch,
-            d => GameSettings.MouseSensitivityManual = StepMultiplier(GameSettings.MouseSensitivityManual, d));
-        zoomValue = StepperRow(t, "Скорость зума", y -= pitch,
-            d => GameSettings.ZoomSpeed = StepMultiplier(GameSettings.ZoomSpeed, d));
-        volumeValue = StepperRow(t, "Громкость звука", y -= pitch, d =>
-        {
-            GameSettings.MasterVolume = Mathf.Clamp(Mathf.Round(GameSettings.MasterVolume * 10f + d) / 10f, 0f, 1f);
-            Sfx.MasterVolume = GameSettings.MasterVolume;
-        });
-        uiScaleValue = StepperRow(t, "Размер интерфейса", y -= pitch,
-            d => GameSettings.UiScale = Mathf.Round((GameSettings.UiScale + d * 0.1f) * 10f) / 10f);
+        Func<float, string> mult = v => $"x{v:0.##}";
+        Func<float, string> percent = v => $"{Mathf.RoundToInt(v * 100f)}%";
+        SliderRow(t, "Чувствительность (обзор)", y, MinMultiplier, MaxMultiplier, MultiplierStep,
+            () => GameSettings.MouseSensitivity, v => GameSettings.MouseSensitivity = v, mult);
+        SliderRow(t, "Чувствительность (ручной огонь)", y -= pitch, MinMultiplier, MaxMultiplier, MultiplierStep,
+            () => GameSettings.MouseSensitivityManual, v => GameSettings.MouseSensitivityManual = v, mult);
+        SliderRow(t, "Скорость зума", y -= pitch, MinMultiplier, MaxMultiplier, MultiplierStep,
+            () => GameSettings.ZoomSpeed, v => GameSettings.ZoomSpeed = v, mult);
+        SliderRow(t, "Громкость звука", y -= pitch, 0f, 1f, 0.01f,
+            () => GameSettings.MasterVolume,
+            v => { GameSettings.MasterVolume = v; Sfx.MasterVolume = v; }, percent);
+        SliderRow(t, "Размер интерфейса", y -= pitch, GameSettings.MinUiScale, GameSettings.MaxUiScale, 0.1f,
+            () => GameSettings.UiScale, v => GameSettings.UiScale = v, percent, true);
 
         ToggleRow(t, "Статистика (верх справа, клавиша I)", y -= pitch,
             () => GameSettings.StatsPanel = (GameSettings.StatsPanel + 1) % 3, out statsLabel);
@@ -495,18 +495,79 @@ public class MenuUI : MonoBehaviour
         return value;
     }
 
-    static float StepMultiplier(float value, int dir) =>
-        Mathf.Clamp(Mathf.Round(value / MultiplierStep + dir) * MultiplierStep, MinMultiplier, MaxMultiplier);
+    // "Name   ----o----  value" row. `get` reads the stored setting (used to sync the handle when the
+    // page opens), `set` stores it; `format` makes the value text. step snaps the value (0 = free).
+    // applyOnRelease: the setting is stored when the handle is let go (UI size rescales the very
+    // menu being dragged, so applying live would make the handle run away from the cursor).
+    void SliderRow(Transform parent, string name, float y, float min, float max, float step,
+        Func<float> get, Action<float> set, Func<float, string> format, bool applyOnRelease = false)
+    {
+        var label = SovietUI.Label(name, parent, 28, TextAnchor.MiddleLeft);
+        label.text = name;
+        UIFactory.PlaceCentered(label.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-170f, y), new Vector2(560f, 54f));
+        var value = SovietUI.Label("Value", parent, 28, TextAnchor.MiddleCenter);
+        UIFactory.PlaceCentered(value.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(410f, y), new Vector2(120f, 54f));
+
+        var go = new GameObject("Slider", typeof(RectTransform), typeof(Slider));
+        go.transform.SetParent(parent, false);
+        UIFactory.PlaceCentered((RectTransform)go.transform, new Vector2(0.5f, 0.5f), new Vector2(215f, y), new Vector2(250f, 30f));
+        var track = UIFactory.Image("Track", go.transform, SovietUI.Ink);
+        UIFactory.Place(track.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, -5f), new Vector2(0f, 5f));
+        var fillArea = new GameObject("Fill Area", typeof(RectTransform));
+        fillArea.transform.SetParent(go.transform, false);
+        UIFactory.Place((RectTransform)fillArea.transform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(0f, -5f), new Vector2(0f, 5f));
+        var fill = UIFactory.Image("Fill", fillArea.transform, SovietUI.Amber);
+        fill.rectTransform.anchorMin = Vector2.zero;
+        fill.rectTransform.anchorMax = new Vector2(0f, 1f);
+        fill.rectTransform.offsetMin = fill.rectTransform.offsetMax = Vector2.zero;
+        var handleArea = new GameObject("Handle Slide Area", typeof(RectTransform));
+        handleArea.transform.SetParent(go.transform, false);
+        UIFactory.Place((RectTransform)handleArea.transform, Vector2.zero, Vector2.one, new Vector2(10f, 0f), new Vector2(-10f, 0f));
+        var handle = UIFactory.Image("Handle", handleArea.transform, SovietUI.Cream);
+        handle.rectTransform.anchorMin = Vector2.zero;
+        handle.rectTransform.anchorMax = new Vector2(0f, 1f);
+        handle.rectTransform.sizeDelta = new Vector2(20f, 0f);
+
+        var slider = go.GetComponent<Slider>();
+        slider.fillRect = fill.rectTransform;
+        slider.handleRect = handle.rectTransform;
+        slider.targetGraphic = handle;
+        slider.direction = Slider.Direction.LeftToRight;
+        slider.minValue = min;
+        slider.maxValue = max;
+
+        float Snap(float v) => Mathf.Clamp(step > 0f ? Mathf.Round(v / step) * step : v, min, max);
+        slider.onValueChanged.AddListener(v =>
+        {
+            if (syncingSliders) return;
+            v = Snap(v);
+            value.text = format(v);
+            if (!applyOnRelease) set(v);
+        });
+        if (applyOnRelease)
+        {
+            var trig = go.AddComponent<UnityEngine.EventSystems.EventTrigger>();
+            var up = new UnityEngine.EventSystems.EventTrigger.Entry { eventID = UnityEngine.EventSystems.EventTriggerType.PointerUp };
+            up.callback.AddListener(_ => { set(Snap(slider.value)); RefreshSettings(); });
+            trig.triggers.Add(up);
+        }
+        sliderSyncs.Add(() =>
+        {
+            syncingSliders = true;
+            slider.value = get();
+            syncingSliders = false;
+            value.text = format(get());
+        });
+    }
+
+    bool syncingSliders;
+    readonly List<Action> sliderSyncs = new List<Action>();
 
     void RefreshSettings()
     {
         statsLabel.text = GameUI.StatsModeName(GameSettings.StatsPanel);
-        uiScaleValue.text = $"{Mathf.RoundToInt(GameSettings.UiScale * 100f)}%";
-        sensitivityValue.text = $"x{GameSettings.MouseSensitivity:0.##}";
-        zoomValue.text = $"x{GameSettings.ZoomSpeed:0.##}";
-        volumeValue.text = $"{Mathf.RoundToInt(GameSettings.MasterVolume * 100f)}%";
+        foreach (var sync in sliderSyncs) sync();
         followLabel.text = GameSettings.CameraFollow ? "Вкл" : "Выкл";
-        sensitivityManualValue.text = $"x{GameSettings.MouseSensitivityManual:0.##}";
         invertManualLabel.text = GameSettings.InvertVerticalManual ? "Вкл" : "Выкл";
         invertLabel.text = GameSettings.InvertVertical ? "Вкл" : "Выкл";
         fullscreenLabel.text = Screen.fullScreen ? "Вкл" : "Выкл";
