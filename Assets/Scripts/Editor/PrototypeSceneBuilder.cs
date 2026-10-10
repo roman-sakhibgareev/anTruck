@@ -541,14 +541,20 @@ public static class PrototypeSceneBuilder
             weaponParts[i + 4].upgradeOf = weaponParts[i];
             EditorUtility.SetDirty(weaponParts[i + 4]);
         }
+        // Tire ladder (Docs/Design/TIRES.md): every step removes more of the soft-ground penalty.
+        var wheelsBasic = TirePart("wheels_basic", "Базовые колёса", 0, true, null,
+            new TireProfile { tier = 1 });
+        var wheelsReinforced = TirePart("wheels_reinforced", "Усиленные колёса", 60, false, wheelsBasic,
+            new TireProfile { tier = 2, mastery = 0.25f, slowResist = 0.25f });
+        var wheelsOffroad = TirePart("wheels_offroad", "Внедорожные колёса", 140, false, wheelsReinforced,
+            new TireProfile { tier = 3, mastery = 0.5f, slowResist = 0.25f, easeMul = 1.5f, fuelMul = 1.04f, massAdd = 10f });
+        var wheelsMud = TirePart("wheels_mud", "Грязевые колёса", 260, false, wheelsOffroad,
+            new TireProfile { tier = 4, mastery = 0.75f, slowResist = 0.5f, wetKeep = 0.7f, easeMul = 1.5f, fuelMul = 1.08f, massAdd = 25f });
+        var wheelsChains = TirePart("wheels_chains", "Колёса в цепях", 480, false, wheelsMud,
+            new TireProfile { tier = 5, mastery = 1f, slowResist = 0.8f, wetKeep = 0.9f, easeMul = 2f, fuelMul = 1.12f, roadSpeedMul = 0.9f, massAdd = 45f });
         var parts = new[]
         {
-            Part("wheels_basic", PartSlot.Wheels, "Базовые колёса", 0, true, PartVisual.None),
-            Part("wheels_reinforced", PartSlot.Wheels, "Усиленные колёса", 40, false, PartVisual.None,
-                new StatModifier(StatType.Speed, ModifierKind.Percent, 0.25f)),
-            Part("wheels_offroad", PartSlot.Wheels, "Внедорожные колёса", 120, false, PartVisual.None,
-                new StatModifier(StatType.Speed, ModifierKind.Percent, 0.5f),
-                new StatModifier(StatType.Grip, ModifierKind.Percent, 0.5f)),
+            wheelsBasic, wheelsReinforced, wheelsOffroad, wheelsMud, wheelsChains,
 
             weaponParts[0], weaponParts[1], weaponParts[2], weaponParts[3],
             weaponParts[4], weaponParts[5], weaponParts[6], weaponParts[7],
@@ -580,6 +586,21 @@ public static class PrototypeSceneBuilder
         catalog.parts = parts;
         EditorUtility.SetDirty(catalog);
         return catalog;
+    }
+
+    // Tire parts are re-seeded on every rebuild (name, price, profile, no flat stat modifiers): the ladder is
+    // design data, unlike the inspector-tuned prices of the other parts.
+    static TruckPart TirePart(string id, string displayName, int price, bool isDefault, TruckPart upgradeOf, TireProfile tire)
+    {
+        var part = Part(id, PartSlot.Wheels, displayName, price, isDefault, PartVisual.None);
+        part.displayName = displayName;
+        part.price = price;
+        part.isDefault = isDefault;
+        part.upgradeOf = null; // weapon-only gating in the garage; any tier can be bought directly
+        part.modifiers = new StatModifier[0];
+        part.tire = tire;
+        EditorUtility.SetDirty(part);
+        return part;
     }
 
     static TruckPart WeaponPart(string id, WeaponDefinition weapon, int price, bool isDefault)

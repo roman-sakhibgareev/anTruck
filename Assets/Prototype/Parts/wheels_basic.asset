@@ -18,4 +18,15 @@ MonoBehaviour:
   price: 0
   isDefault: 1
   visual: 0
+  weapon: {fileID: 0}
+  upgradeOf: {fileID: 0}
   modifiers: []
+  tire:
+    tier: 1
+    mastery: 0
+    slowResist: 0
+    wetKeep: 0
+    easeMul: 1
+    fuelMul: 1
+    roadSpeedMul: 1
+    massAdd: 0

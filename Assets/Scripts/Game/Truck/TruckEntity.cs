@@ -65,6 +65,8 @@ public class TruckEntity : MonoBehaviour
 
     public void ApplySlow(float factor, float seconds)
     {
+        // Tires with more tread (and chains) shake off part of the slow.
+        if (Stats != null) factor = Mathf.Lerp(factor, 1f, Stats.Tire.slowResist);
         slowFactor = Time.time < slowUntil ? Mathf.Min(slowFactor, factor) : factor;
         slowUntil = Mathf.Max(slowUntil, Time.time + seconds);
     }

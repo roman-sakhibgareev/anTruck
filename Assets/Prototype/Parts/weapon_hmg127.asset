@@ -21,3 +21,12 @@ MonoBehaviour:
   weapon: {fileID: 11400000, guid: d8f88e04c21612643b07fe97383a490f, type: 2}
   upgradeOf: {fileID: 0}
   modifiers: []
+  tire:
+    tier: 0
+    mastery: 0
+    slowResist: 0
+    wetKeep: 0
+    easeMul: 1
+    fuelMul: 1
+    roadSpeedMul: 1
+    massAdd: 0

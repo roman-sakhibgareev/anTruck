@@ -15,10 +15,18 @@ MonoBehaviour:
   id: wheels_reinforced
   slot: 0
   displayName: "\u0423\u0441\u0438\u043B\u0435\u043D\u043D\u044B\u0435 \u043A\u043E\u043B\u0451\u0441\u0430"
-  price: 40
+  price: 60
   isDefault: 0
   visual: 0
-  modifiers:
-  - stat: 1
-    kind: 1
-    value: 0.25
+  weapon: {fileID: 0}
+  upgradeOf: {fileID: 0}
+  modifiers: []
+  tire:
+    tier: 2
+    mastery: 0.25
+    slowResist: 0.25
+    wetKeep: 0
+    easeMul: 1
+    fuelMul: 1
+    roadSpeedMul: 1
+    massAdd: 0

@@ -130,6 +130,11 @@ public class TuningPanel : MonoBehaviour
         Add("Скорость руля, °/с", () => t.steerRate, v => t.steerRate = v, 20f, 200f, "{0:0}");
         Add("Возврат руля, °/с", () => t.steerReturnRate, v => t.steerReturnRate = v, 30f, 300f, "{0:0}");
         Add("Руль на макс. скорости", () => t.highSpeedSteerFraction, v => t.highSpeedSteerFraction = v, 0.1f, 1f);
+        Header("Устойчивость");
+        Add("Руль по сцеплению (боковое g)", () => t.steerLateralG, v => t.steerLateralG = v, 0.3f, 1.5f);
+        Add("Стабилизатор, сила", () => t.stabilityStrength, v => t.stabilityStrength = v, 0f, 3f);
+        Add("Угол сноса, °", () => t.slipAngleLimitDeg, v => t.slipAngleLimitDeg = v, 4f, 35f, "{0:0}");
+        Add("Макс. скорость вращения, рад/с", () => t.maxYawRate, v => t.maxYawRate = v, 1f, 5f);
         Header("Вес");
         Add("Масса грузовика ×", () => t.massScale, v => t.massScale = v, 0.4f, 2.5f);
         Add("Центр масс, высота", () => t.centerOfMassY, v => t.centerOfMassY = v, -1.6f, 0f);

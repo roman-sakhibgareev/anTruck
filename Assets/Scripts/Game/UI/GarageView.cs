@@ -561,6 +561,7 @@ public class GarageView : MonoBehaviour
         }
         if (p.slot == PartSlot.Fuel)
             return $"бак {Truck.Stats.Preview(StatType.FuelCapacity, TruckLoadout.SourceKey(PartSlot.Fuel), p.modifiers):0} л";
+        if (p.slot == PartSlot.Wheels && p.modifiers.Length == 0) return p.tire.Summary();
         sb.Clear();
         foreach (var mod in p.modifiers)
         {
@@ -614,6 +615,7 @@ public class GarageView : MonoBehaviour
         sb.Append(previewing != null ? "Сравнение\n" : "Грузовик\n");
         foreach (var stat in TruckStatList)
             Line(stat, previewing != null ? before[(int)stat] : stats.Get(stat), stats.Get(stat), previewing != null);
+        if (place == Place.Wheels) sb.Append('\n').Append(stats.Tire.Details());
         if (place == Place.Platform || place == Place.Chassis)
             sb.Append($"<size=18>Креплений под оружие: {Truck.Weapons.MountCount}</size>\n");
         if (previewing == null) sb.Append("\n<size=17><color=#" + SovietUI.Hex(SovietUI.Muted) + ">Выбери вариант в списке — он встанет на грузовик для просмотра.</color></size>");

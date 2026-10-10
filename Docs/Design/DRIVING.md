@@ -52,6 +52,15 @@ Figures are from memory of factory data (approximate, not re-checked against a s
 | Traction control default 0.6 | Full-throttle launch on grass otherwise sat on the rev limiter with 90% wheelspin. Slider to 0 for burnouts. |
 | Quick start is an EditorPref (default off) | So it never surprises a normal play session. |
 
+## Anti spin-out stability layer (2026-10-11)
+Problem: a fast, hard turn could spin the truck round several times (steering lock only shrank linearly with speed, nothing limited yaw once the tail stepped out).
+- **Grip-limited steer lock** (`CarController.GripLimitedLock`): lock <= atan(wheelbase * lateralG * g * grip / v^2), never below 12% of full lock. `steerLateralG` 1.1 by default.
+- **Stabiliser** (`ApplyStability`): a counter-torque against yaw above the bicycle-model rate for the steering angle, a torque turning the nose toward the velocity when the body slip angle passes `slipAngleLimitDeg` (12 deg), and +25% rear side grip while it acts. Faded out by the handbrake and below ~4-8 m/s, and off with fewer than 2 wheels on the ground.
+- **Yaw cap** `maxYawRate` 2.4 rad/s (soft above 85%, 1.5x with the handbrake).
+- F3 "Устойчивость" sliders; `Report()` shows yaw and `esc`.
+- Tested: GAZ-AA full lock at ~60 km/h on the polygon holds a steady turn (yaw ~0.5 rad/s, stabiliser idle). **Not tested:** hard flicks at top speed with fast trucks on field/rain, handbrake drifts, reverse. The lock is now smaller at mid speed than before, so turns are wider: raise `steerLateralG` if it feels sluggish.
+- `DriveTuningDefaults.json` (read-only) was not regenerated, so "СБРОС К УМОЛЧАНИЯМ" leaves the new fields as they are.
+
 ## Known gaps
 - Per-truck feel only smoke-tested (all eight accelerate, shift and top out at their own numbers); the KrAZ/Ural launch on grass is slow and spins the wheels, tyres/wheel size are the same for all trucks.
 - Feel not judged by a human yet; all defaults (engine torque 380, 5 gear speeds, grips) are first guesses. Use F3.
@@ -82,3 +91,4 @@ Figures are from memory of factory data (approximate, not re-checked against a s
 - 2026-10-09: road marks added (faint dark trace, darker when skidding; 8 mark kinds now).
 - 2026-10-09: gearbox, gauges, F3 panel, surface grip, handbrake, tyre tracks, quick start.
 - 2026-10-09: KrAZ stalled near 22 km/h: wheelspin inflated engine revs and tripped the rev limiter while the gearbox (road-speed based) never upshifted. The limiter now uses road-speed revs +15% +150 rpm (`Drivetrain.Step`). **Not play-tested**; test on the polygon (`TEST_POLYGON_AND_FIXES.md`).
+- 2026-10-11: anti spin-out layer (grip-limited steer lock, yaw stabiliser, yaw cap); tires: see `TIRES.md`.

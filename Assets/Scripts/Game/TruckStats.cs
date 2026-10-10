@@ -213,7 +213,16 @@ public class TruckStats : MonoBehaviour
     public float CritMultiplier => 1.5f * (1f + CardSum(UpgradeType.CritDamage));
     public float DoubleShotChance => Mathf.Clamp01(CardSum(UpgradeType.DoubleShot));
     public float DamageTakenMultiplier => Mathf.Max(0.4f, cardKeep[(int)UpgradeType.Plating]);
-    public float FuelBurnMultiplier => Mathf.Max(0.3f, cardKeep[(int)UpgradeType.FuelEfficiency]);
+    public float FuelBurnMultiplier => Mathf.Max(0.3f, cardKeep[(int)UpgradeType.FuelEfficiency]) * Tire.fuelMul;
+
+    // Installed tire (Wheels slot); drives the car's soft-ground grip and the slow resistance.
+    public TireProfile Tire { get; private set; } = TireProfile.None;
+
+    public void SetTire(TireProfile tire)
+    {
+        Tire = tire ?? TireProfile.None;
+        Recalculate();
+    }
     public float XpGainMultiplier => 1f + CardSum(UpgradeType.XpGain);
     public float RamMultiplier => 1f + CardSum(UpgradeType.Ram);
     public float TorqueCardMult => 1f + CardSum(UpgradeType.Horsepower);
@@ -280,6 +289,7 @@ public class TruckStats : MonoBehaviour
         {
             car.powerMultiplier = SpeedMultiplier;
             car.SetGrip(Grip);
+            car.SetTire(Tire);
             car.cardTorque = TorqueCardMult;
             car.cardTopSpeed = TopSpeedCardMult;
             car.cardShift = ShiftCardMult;

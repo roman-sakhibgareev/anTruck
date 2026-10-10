@@ -53,6 +53,18 @@ public class DriveTuning : ScriptableObject
     [Tooltip("Fraction of max steer angle still available at top speed.")]
     [Range(0.1f, 1f)] public float highSpeedSteerFraction = 0.3f;
 
+    [Header("Stability (anti spin-out)")]
+    [Tooltip("Limits the steering lock to what the tyres can hold at the current speed.")]
+    public bool gripLimitedSteer = true;
+    [Tooltip("Lateral acceleration (in g) the steering lock is sized for on grip 1.0.")]
+    public float steerLateralG = 1.1f;
+    [Tooltip("Counter-torque against yaw that outruns the steering (0 = off).")]
+    public float stabilityStrength = 1f;
+    [Tooltip("Body slip angle (velocity vs heading) where the stabiliser starts to act, degrees.")]
+    public float slipAngleLimitDeg = 12f;
+    [Tooltip("Hard cap of the turning rate, rad/s (soft above 85%).")]
+    public float maxYawRate = 2.4f;
+
     [Header("Weight")]
     [Tooltip("Multiplies the real curb weight of the current truck (upgrades and cargo are added on top).")]
     public float massScale = 1f;
@@ -117,6 +129,19 @@ public class DriveTuning : ScriptableObject
     public float GripOf(Surface s)
     {
         return BaseGripOf(s) * WeatherSystem.GripMultiplier;
+    }
+
+    // With a tire: its mastery pulls the surface toward the road's grip, and wetKeep cancels part of the rain loss.
+    public float GripOf(Surface s, TireProfile tire)
+    {
+        if (tire == null) return GripOf(s);
+        float grip = Mathf.Lerp(BaseGripOf(s), gripRoad, tire.mastery);
+        return grip * Mathf.Lerp(WeatherSystem.GripMultiplier, 1f, tire.wetKeep);
+    }
+
+    public float RollOf(Surface s, TireProfile tire)
+    {
+        return tire == null ? RollOf(s) : Mathf.Lerp(RollOf(s), rollRoad, tire.mastery);
     }
 
     float BaseGripOf(Surface s)

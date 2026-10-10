@@ -37,6 +37,7 @@ public class TruckLoadout : MonoBehaviour
         }
         installed[(int)part.slot] = part;
         stats.SetModifiers(SourceKey(part.slot), part.modifiers);
+        if (part.slot == PartSlot.Wheels) stats.SetTire(part.tire);
         if (visuals != null) visuals.Apply(part);
         SyncState();
         Changed?.Invoke();

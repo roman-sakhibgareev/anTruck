@@ -215,6 +215,15 @@ public class CarController : MonoBehaviour
         baseSidewaysFriction = frontLeft.sidewaysFriction;
     }
 
+    // Installed tire (garage Wheels slot): soft-ground mastery, wet grip, slide recovery, mass, road top speed.
+    public TireProfile Tire { get; private set; } = TireProfile.None;
+
+    public void SetTire(TireProfile tire)
+    {
+        Tire = tire ?? TireProfile.None;
+        foreach (var w in Wheels) if (w != null) w.mass = WheelMass + Tire.massAdd;
+    }
+
     // Grip stat: scales tyre friction stiffness of all wheels (applied every step with the surface).
     public void SetGrip(float grip)
     {
@@ -226,6 +235,7 @@ public class CarController : MonoBehaviour
     // handbrake (rear wheels lose side grip, so the tail slides).
     void ApplyFriction(DriveTuning t, float dt)
     {
+        var tire = Tire;
         var wheels = Wheels;
         for (int i = 0; i < 4; i++)
         {
@@ -242,12 +252,12 @@ public class CarController : MonoBehaviour
                 grounded[i] = false;
                 slipForward[i] = slipSide[i] = 0f;
             }
-            surfaceGrip[i] = Mathf.MoveTowards(surfaceGrip[i], t.GripOf(surfaces[i]), dt * 4f);
+            surfaceGrip[i] = Mathf.MoveTowards(surfaceGrip[i], t.GripOf(surfaces[i], tire), dt * 4f * tire.easeMul);
 
             var forward = baseForwardFriction;
             forward.stiffness = Mathf.Max(0.05f, forward.stiffness * gripStat * t.gripForward * surfaceGrip[i]);
             var sideways = baseSidewaysFriction;
-            float axle = i >= 2 ? Mathf.Lerp(t.rearSideGripBias, t.handbrakeRearGrip, handbrakeBlend) : 1f;
+            float axle = i >= 2 ? Mathf.Lerp(t.rearSideGripBias, t.handbrakeRearGrip, handbrakeBlend) * (1f + 0.25f * stabilityActive * (1f - handbrakeBlend)) : 1f;
             sideways.stiffness = Mathf.Max(0.05f, sideways.stiffness * gripStat * t.gripSideways * surfaceGrip[i] * axle);
             w.forwardFriction = forward;
             w.sidewaysFriction = sideways;
@@ -269,6 +279,11 @@ public class CarController : MonoBehaviour
 
         // 'power' sets the gearing's top speed (and the torque curve); the cards scale the top speed and the torque on top.
         float power = powerMultiplier * cardTopSpeed * (entity != null ? entity.SlowFactor : 1f);
+        if (Tire.roadSpeedMul != 1f)
+        {
+            int onRoad = (grounded[2] && surfaces[2] == Surface.Road ? 1 : 0) + (grounded[3] && surfaces[3] == Surface.Road ? 1 : 0);
+            power *= Mathf.Lerp(1f, Tire.roadSpeedMul, onRoad * 0.5f);
+        }
         float forwardSpeed = Vector3.Dot(rb.linearVelocity, transform.forward);
         ForwardSpeed = forwardSpeed;
 
@@ -322,6 +337,7 @@ public class CarController : MonoBehaviour
         // shrinks with speed so full-lock turns at speed don't flick the truck over.
         float speedFactor = Mathf.Clamp01(Mathf.Abs(forwardSpeed) / Mathf.Max(1f, profile.topSpeed * power));
         float lockAtSpeed = Mathf.Lerp(t.maxSteerAngle, t.maxSteerAngle * t.highSpeedSteerFraction, speedFactor);
+        if (t.gripLimitedSteer) lockAtSpeed = Mathf.Min(lockAtSpeed, GripLimitedLock(t, Mathf.Abs(forwardSpeed)));
         float targetSteer = horizontal * lockAtSpeed;
         float rate = Mathf.Approximately(horizontal, 0f) ? t.steerReturnRate : t.steerRate;
         currentSteer = Mathf.MoveTowards(currentSteer, targetSteer, rate * dt);
@@ -352,6 +368,7 @@ public class CarController : MonoBehaviour
         ApplyAntiRoll(t, rearLeft, rearRight);
         rb.AddForce(-transform.up * (t.downforcePerSpeed * Mathf.Abs(forwardSpeed)));
         ApplyResistance(t);
+        ApplyStability(t, dt, forwardSpeed);
 
         for (int i = 0; i < 4; i++) StampTrack(i, t);
         if (LogDrive && ++logStep % 5 == 0)
@@ -373,6 +390,72 @@ public class CarController : MonoBehaviour
         }
     }
 
+    float Wheelbase()
+    {
+        float frontZ = (frontLeft.transform.localPosition.z + frontRight.transform.localPosition.z) * 0.5f;
+        float rearZ = (rearLeft.transform.localPosition.z + rearRight.transform.localPosition.z) * 0.5f;
+        return Mathf.Max(1.5f, Mathf.Abs(frontZ - rearZ));
+    }
+
+    // The steering lock the front tyres can actually hold at this speed: tan(angle) = wheelbase * lateral accel / v^2.
+    // Never below 12% of the full lock, so the truck still turns at speed.
+    float GripLimitedLock(DriveTuning t, float speed)
+    {
+        float grip = (surfaceGrip[0] + surfaceGrip[1]) * 0.5f * gripStat;
+        float lateral = Mathf.Max(0.5f, t.steerLateralG * 9.81f * grip);
+        float limit = Mathf.Atan(Wheelbase() * lateral / Mathf.Max(1f, speed * speed)) * Mathf.Rad2Deg;
+        return Mathf.Max(limit, t.maxSteerAngle * 0.12f);
+    }
+
+    // ESC-like layer. Yaw that outruns what the steering asks for, a body that slides sideways past the
+    // slip limit, or any spin above the hard cap is pushed back, so a fast turn drifts wide instead of
+    // spinning the truck round. Off on the handbrake (drifts), in the air and at crawling speed.
+    void ApplyStability(DriveTuning t, float dt, float forwardSpeed)
+    {
+        stabilityActive = 0f;
+        int contact = 0;
+        for (int i = 0; i < 4; i++) if (grounded[i]) contact++;
+        if (contact < 2) return;
+
+        Vector3 up = transform.up;
+        float yaw = Vector3.Dot(rb.angularVelocity, up);
+        float speed = Mathf.Abs(forwardSpeed);
+        float fade = Mathf.Clamp01((speed - 4f) / 4f) * (1f - handbrakeBlend);
+        float accel = 0f;
+
+        if (t.stabilityStrength > 0f && fade > 0f)
+        {
+            Vector3 local = transform.InverseTransformDirection(rb.linearVelocity);
+            float slip = Mathf.Atan2(local.x, Mathf.Max(0.1f, Mathf.Abs(local.z)));
+            float limit = t.slipAngleLimitDeg * Mathf.Deg2Rad;
+            float slipExcess = Mathf.Max(0f, Mathf.Abs(slip) - limit);
+            // Turn the nose toward where the truck is actually going.
+            if (slipExcess > 0f) accel += Mathf.Sign(slip) * Mathf.Sign(forwardSpeed) * slipExcess * 14f;
+
+            // Expected turning rate from the steering angle (bicycle model); extra rotation is damped.
+            float expected = forwardSpeed * Mathf.Tan(currentSteer * Mathf.Deg2Rad) / Wheelbase();
+            float excess = yaw - expected;
+            float tolerance = 0.35f;
+            if (Mathf.Abs(excess) > tolerance && Mathf.Sign(excess) == Mathf.Sign(yaw))
+                accel -= Mathf.Sign(excess) * (Mathf.Abs(excess) - tolerance) * 6f;
+
+            accel *= t.stabilityStrength * fade;
+            if (Mathf.Abs(accel) > 0.01f) stabilityActive = Mathf.Clamp01(Mathf.Abs(accel) / 3f);
+        }
+
+        // Hard cap of the turning rate, soft above 85%, a bit looser for deliberate handbrake drifts.
+        float cap = t.maxYawRate * (1f + 0.5f * handbrakeBlend);
+        float soft = cap * 0.85f;
+        if (Mathf.Abs(yaw) > soft) accel -= Mathf.Sign(yaw) * (Mathf.Abs(yaw) - soft) * 25f;
+
+        if (accel != 0f) rb.AddTorque(up * accel, ForceMode.Acceleration);
+        yaw = Vector3.Dot(rb.angularVelocity, up);
+        if (Mathf.Abs(yaw) > cap) rb.angularVelocity += up * (Mathf.Sign(yaw) * cap - yaw);
+    }
+
+    float stabilityActive;
+    public float StabilityActive => stabilityActive;
+
     // Air drag and the rolling resistance of the ground (soft ground drags: fields most).
     void ApplyResistance(DriveTuning t)
     {
@@ -384,7 +467,7 @@ public class CarController : MonoBehaviour
         for (int i = 0; i < 4; i++)
         {
             if (!grounded[i]) continue;
-            roll += t.RollOf(surfaces[i]);
+            roll += t.RollOf(surfaces[i], Tire);
             n++;
         }
         float resistance = t.airDrag * speed * speed;
@@ -449,6 +532,6 @@ public class CarController : MonoBehaviour
     public string Report()
     {
         return $"{ModelName} {SpeedKmh:0}/{TopSpeedKmh:0} km/h gear {GearLabel} rpm {Rpm:0} thr {throttleNow:0.0} brk {brakeNow:0.0}{(handbrakeNow ? " HB" : "")}{(Shifting ? " shift" : "")}{(RevLimiter ? " LIM" : "")}"
-             + $" surf {surfaces[2]}/{surfaces[3]} slipF {slipForward[2]:0.00}/{slipForward[3]:0.00} slipS {slipSide[0]:0.00}/{slipSide[2]:0.00} mass {rb.mass:0}";
+             + $" surf {surfaces[2]}/{surfaces[3]} slipF {slipForward[2]:0.00}/{slipForward[3]:0.00} slipS {slipSide[0]:0.00}/{slipSide[2]:0.00} mass {rb.mass:0} tire T{Tire.tier} grip {surfaceGrip[0]:0.00}/{surfaceGrip[2]:0.00} yaw {Vector3.Dot(rb.angularVelocity, transform.up):0.00} esc {stabilityActive:0.00}";
     }
 }
