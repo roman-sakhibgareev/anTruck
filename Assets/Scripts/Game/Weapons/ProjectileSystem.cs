@@ -133,28 +133,44 @@ public class ProjectileSystem : MonoBehaviour
     // round, with at least 'minTime' s to go)? 'side' = which way off that line (+1 left of the
     // round's direction, -1 right) is the nearer way out; 'escape' = that way as a flat unit vector
     // (perpendicular to the round's line). Ants use it to dodge real shots.
-    public static bool Incoming(Vector3 pos, float radius, float lookAhead, float minTime, out Vector3 escape)
+    public static bool Incoming(Vector3 pos, float radius, float liveTime, out Vector3 escape)
     {
         escape = Vector3.zero;
-        var s = Instance;
-        if (s == null) return false;
         float best = float.MaxValue;
-        for (int i = 0; i < s.flying.Count; i++)
+        float now = Time.time;
+        for (int i = 0; i < aimLineCount; i++)
         {
-            Projectile p = s.flying[i];
-            Vector3 v = p.velocity; v.y = 0f;
-            float speed = v.magnitude;
-            if (speed < 0.1f) continue;
-            Vector3 dir = v / speed;
-            float tx = pos.x - p.position.x, tz = pos.z - p.position.z;
-            float along = tx * dir.x + tz * dir.z;
-            if (along < speed * minTime || along > lookAhead) continue;
-            float lateral = tx * -dir.z + tz * dir.x;     // + = ant is left of the round's line
+            ref AimLine l = ref aimLines[i];
+            if (now - l.time > liveTime) continue;
+            float tx = pos.x - l.origin.x, tz = pos.z - l.origin.z;
+            float along = tx * l.dir.x + tz * l.dir.z;
+            if (along < 0f || along > l.range) continue;
+            float lateral = tx * -l.dir.z + tz * l.dir.x;     // + = ant is left of the line
             if (Mathf.Abs(lateral) >= radius || along >= best) continue;
-            best = along;                                  // the nearest round decides
-            escape = new Vector3(-dir.z, 0f, dir.x) * (lateral >= 0f ? 1f : -1f);
+            best = along;                                      // the nearest line decides
+            escape = new Vector3(-l.dir.z, 0f, l.dir.x) * (lateral >= 0f ? 1f : -1f);
         }
         return best < float.MaxValue;
+    }
+
+    // Where a truck weapon is shooting: one flat line per weapon (muzzle, barrel direction),
+    // refreshed by every shot. Ants dodge these lines, not individual rounds (cheap: O(weapons)).
+    struct AimLine { public int key; public Vector3 origin, dir; public float range, time; }
+    static readonly AimLine[] aimLines = new AimLine[16];
+    static int aimLineCount;
+
+    public static void NoteShot(int weaponKey, Vector3 origin, Vector3 forward, float range)
+    {
+        Vector3 d = forward; d.y = 0f;
+        if (d.sqrMagnitude < 1e-4f) return;
+        int slot = -1;
+        for (int i = 0; i < aimLineCount; i++) if (aimLines[i].key == weaponKey) { slot = i; break; }
+        if (slot < 0)
+        {
+            if (aimLineCount >= aimLines.Length) return;
+            slot = aimLineCount++;
+        }
+        aimLines[slot] = new AimLine { key = weaponKey, origin = origin, dir = d.normalized, range = range, time = Time.time };
     }
 
     void Update()

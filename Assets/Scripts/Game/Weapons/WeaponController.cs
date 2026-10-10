@@ -340,6 +340,7 @@ public class WeaponController : MonoBehaviour
         if (ammo == AmmoType.Explosive && pellets > 1) damage *= AmmoInfo.ExplosivePelletFactor;
         for (int i = 0; i < pellets; i++)
             projectiles.Fire(weapon, ownerId, muzzle.position, SpreadDirection(forward, Stats.Spread), damage, range, ammo);
+        if (truckWeapon) ProjectileSystem.NoteShot(ownerId * 32 + mountIndex,muzzle.position, forward, range);
         projectiles.MuzzleFlash(muzzle.position, forward, weapon.muzzleFlashSize * flashScale);
         recoil = 1f;
         ShotsFired++;

@@ -87,6 +87,7 @@ public partial class AntManager : MonoBehaviour
         public MaterialPropertyBlock eliteBlock;
         public float eliteScale = 1f;
         public float lastDamaged = -100f;
+        public float nextDodgeCheck;
         public float dodgeUntil;           // dodging a round until this time, towards…
         public Vector3 dodgeDir;           // …this flat direction
         public float regenTick;
@@ -198,10 +199,12 @@ public partial class AntManager : MonoBehaviour
     public float slotDrift = 0.3f;
     [Tooltip("A charging ant dodges when a round in flight passes within this many metres of it.")]
     public float dodgeRadius = 2.5f;
-    [Tooltip("Only rounds this close (m) along their line count.")]
-    public float dodgeLookAhead = 60f;
-    [Tooltip("Too late to dodge a round arriving sooner than this (s).")]
-    public float dodgeMinTime = 0.12f;
+    [Tooltip("Ants only dodge for this long (s) after their group / they were hit by a truck: no hit, no dodging.")]
+    public float dodgeAlertTime = 3f;
+    [Tooltip("Share of ants with the reflex (soldiers +0.15).")]
+    [Range(0f, 1f)] public float dodgeChance = 0.5f;
+    [Tooltip("Reaction time: an ant looks at the aim lines this often (s).")]
+    public float dodgeCheckInterval = 0.15f;
     [Tooltip("Degrees off the straight run while dodging (the run is sped up to keep the progress).")]
     public float dodgeAngle = 35f;
     [Tooltip("An ant keeps its dodge side this long (s).")]
@@ -1005,11 +1008,19 @@ public partial class AntManager : MonoBehaviour
         dir = Quaternion.Euler(0f, FlankSide(a) * spread * k, 0f) * dir;
         // Dodge: only an ant that a real round is flying at sidesteps off its line (and keeps that
         // side for a moment, no flip-flopping). The run is sped up so the diagonal costs no progress.
-        if (Time.time >= a.dodgeUntil && ProjectileSystem.Incoming(a.position, dodgeRadius, dodgeLookAhead, dodgeMinTime, out Vector3 escape))
+        // Only ants of a group that was just hit, and only the ones with the reflex (a fixed share
+        // by id); checked every dodgeCheckInterval s, staggered per ant.
+        if (Time.time >= a.dodgeUntil && Time.time >= a.nextDodgeCheck)
         {
-            // Slip to the escape side, but never turn back from the truck.
-            a.dodgeDir = escape;
-            a.dodgeUntil = Time.time + dodgeHold;
+            a.nextDodgeCheck = Time.time + dodgeCheckInterval * (0.8f + 0.4f * ((uint)a.id % 7u) / 6f);
+            AntGroup g = a.group;
+            bool alerted = Time.time - a.lastDamaged < dodgeAlertTime || (g != null && Time.time - g.lastHurt < dodgeAlertTime);
+            float skill = (AntPhase(a) / 6.283f) < dodgeChance + (a.Role == AntRoleType.Soldier ? 0.15f : 0f) ? 1f : 0f;
+            if (alerted && skill > 0f && ProjectileSystem.Incoming(a.position, dodgeRadius, 0.4f, out Vector3 escape))
+            {
+                a.dodgeDir = escape;
+                a.dodgeUntil = Time.time + dodgeHold;
+            }
         }
         if (Time.time < a.dodgeUntil)
         {

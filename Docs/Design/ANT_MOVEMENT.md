@@ -6,7 +6,7 @@
 - Travelling groups (roam raids, expeditions, foragers, reinforcements) snake sideways as a whole and each ant's slot breathes/wobbles, so the formation is never fixed.
 - Aggro charge at truck/base is unchanged: straight (`Approach`, flank spread only).
 - Retreat and storming stay straight.
-- Dodging (v2, replaces the first "strafe when hit" version): a charging ant (farther than 3x attack reach) sidesteps only when a real round in flight has its line within `dodgeRadius` of it (`ProjectileSystem.Incoming`). It leaves the line to the nearer side, keeps that side `dodgeHold` s, and runs `dodgeAngle` off straight with the speed boosted by 1/cos so the diagonal costs no forward progress. Shooting elsewhere = no dodging.
+- Dodging (v3): a charging ant (farther than 3x attack reach) sidesteps only if (a) its group or it was hit by a truck in the last `dodgeAlertTime` s, (b) it has the reflex (`dodgeChance` share by id hash, soldiers +0.15), and (c) it stands within `dodgeRadius` of a truck weapon's live aim line (muzzle + barrel direction, live 0.4 s after each shot; `ProjectileSystem.NoteShot/Incoming`). It checks every ~`dodgeCheckInterval` s (reaction time), leaves the line to the nearer side, keeps that side `dodgeHold` s, and runs `dodgeAngle` off straight with speed boosted by 1/cos. Not shot, or shot elsewhere = no dodging.
 
 ## Where the code is
 - `Assets/Scripts/Game/AntManager.cs`: `WaveOffset`, `AntPhase` (new), travel branch of `GroupIntent`, `Approach` (strafe). Tunables under header "Wavy march / strafing": `waveAmp`, `waveFreq`, `slotDrift`, `strafeMemory`, `strafeMix`, `strafeFreq`.
@@ -27,8 +27,9 @@
 ## Known gaps
 - Not seen running: wave amplitude, strafe strength vs. the player's damage, and the look of 50+ ants strafing are untested.
 - Wave ignores obstacles (walls, domes) beyond the existing `AvoidCircle`; large amplitude near props may snag.
-- Dodge cost: `Incoming` scans all rounds in flight for every charging ant each frame (fine for tens of rounds, unmeasured with big packs + fast fire).
-- Dodge is flat (ignores height) and only reacts to rounds in `flying`; hitscan/splash/other damage sources are not dodged.
+- Dodge cost is O(checking ants x weapons) every ~0.15 s, independent of bullets; not measured.
+- Aim lines are flat (height ignored), truck weapons only (towers are not dodged), and ignore spread: the line is the barrel axis, bullets scatter around it. Line keyed `ownerId*32+mountIndex`, max 16 lines.
+- `dodgeChance`/`dodgeRadius` are guesses; no hit-rate measurement done.
 - Not added to the F3 sliders.
 
 ## Process notes
@@ -38,3 +39,4 @@
 ## Implementation log
 - 2026-10-10: wavy march, slot drift and strafe under fire added.
 - 2026-10-10: strafe replaced by projectile-trajectory dodge (settings `dodge*`; `ProjectileSystem.Incoming`).
+- 2026-10-10: v3 - dodge reads the weapon aim line instead of scanning bullets, gated by "recently hit", reaction interval and a per-ant reflex share. Removed `dodgeLookAhead`/`dodgeMinTime`; added `dodgeAlertTime`, `dodgeChance`, `dodgeCheckInterval`.
