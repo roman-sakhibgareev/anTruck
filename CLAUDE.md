@@ -21,6 +21,10 @@ When a requested feature needs new models/assets made in Blender (or an existing
 
 The Blender agent can only see `blenderAgentDirectory/`, so every new or changed row in `REQUESTS.md` must also be mirrored in `blenderAgentDirectory/REQUESTS_FROM_UNITY.md` (summary row + link to the brief). Put the agent's copy of a long brief in `blenderAgentDirectory/<category>/BRIEF_FROM_UNITY_<NAME>.md`, self-contained (no links outside that folder), and keep both lists' statuses in step.
 
+## Use Blender directly via MCP
+
+Blender MCP is set up (see `Docs/Blender/BLENDER_MCP.md`; do not reinstall). For new/changed models, load `mcp__blender__*` via ToolSearch, check `get_addon_status`, and build/export the asset yourself when Blender is running; otherwise use a placeholder and leave the request open. Still log it in `REQUESTS.md` and its mirror.
+
 ## Keep the Help page current
 
 When adding or changing a key/mouse binding, add it to the pause menu's Help page in the same piece of work (`MenuUI.HelpDriving` / `HelpCombat` / `HelpInterface`). Do not add new always-on tip lines to the HUD.
