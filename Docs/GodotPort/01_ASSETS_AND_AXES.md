@@ -90,6 +90,23 @@ Hangar, walls, gate, towers, HQ, fuel station. Full table: `blenderAgentDirector
 - Upgrade pieces `UP_*` (28): sockets in `Upgrades/truck_sockets.json` (Unity space).
 - Orbs `Resources/Orbs/ORB_Bio_A..C`, `ORB_Xp_A..C`.
 
+### 3.7 Where the models are in the Godot repo (`truck-ants/assets/`)
+| Folder | Contents | Unity source |
+|---|---|---|
+| `trucks/` | 8 trucks `0N_<Name>.fbx` | `Models/Trucks` |
+| `tanks/`, `ammo/` | fuel tank tiers per truck, ammo pack crates | `Models/Trucks/FuelTanks`, `AmmoPacks` |
+| `tow/` | `TowBar_<Id>` (A-frame bar) and `TowGear_<Id>` (hitch hardware on the truck, parent at identity under the model) | `Models/Props/Tow` |
+| `weapons/` | weapon FBX (W01–W10 range in use) | `Models/Weapons` |
+| `spacers/` | `SP_S_*`, `SP_M_*` (only S and M exist in Unity) | `Models/Spacers` |
+| `proj/`, `fx/` | projectiles P01–P05; orbs `ORB_Bio_A/B/C/Big`, `ORB_Xp_A/B/C/Big` | `Models/Projectiles`, `Resources/Orbs` |
+| `ants/` | A01–A09 skinned ants, H01–H04 hills, H05 hives | `Models/Ants` |
+| `limbs/` | `A0N_*_Limbs.fbx` gibs per limb (Leg_L1..R3, Antenna, Mandible, Gaster) | `Models/Ants` |
+| `loot/` | `L01..L18` items carried in the jaws (`Carry_Socket`) | `Models/Loot` |
+| `base/` | hangar, walls, gate, towers, HQ, fuel station | `Models/Base` |
+| `cover/` | hidden-truck covers incl. `Cover_Infested_S/M/L` | `Models/Props/Covers` |
+| `props/`, `up/` | map props; 28 upgrade pieces `UP_*` | `Models/Props`, `Models/Upgrades` |
+Not copied on purpose: `A0N_*_Rig.fbx` (a Unity-only import trick, use the normal file and scale bones), `A04_Larva`, `P06–P10` (weapons not in the game), `Super Truck.fbx` (unused).
+
 ## 4. Materials
 Models carry flat colours (vertex colour or material base colour), no textures for most. Unity tints ants by evolution tier and elites via a per-renderer colour multiply (`MaterialPropertyBlock`), and flashes white on hit. Light albedo is used on purpose so tinting works. The PS1 shader in the port may replace materials; keep the base colour of each imported surface.
 
