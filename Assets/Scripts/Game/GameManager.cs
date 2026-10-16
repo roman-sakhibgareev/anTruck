@@ -191,8 +191,8 @@ public class GameManager : MonoBehaviour
             if (hiddenTrucks != null && hiddenTrucks.HandleInteract(truck)) { }
             else if (garage.IsOpen) garage.Close();
             else if (truck.InGarage && string.IsNullOrEmpty(SlotMachine.Hint)) garage.Open();
-        }
             else baseController.TryOpenGate(truck);
+        }
     }
 
     void OnApplicationQuit()
@@ -426,9 +426,6 @@ public class GameManager : MonoBehaviour
 
     // ---------- Truck life cycle ----------
 
-    void OnTruckDied(TruckEntity truck)
-    {
-        Sfx.Play(Sfx.Id.TruckDeath, truck.transform.position);
     // Distance the living local truck has driven; jumps (respawn, flip, load) are not counted.
     Vector3 lastTruckPos;
     bool hasLastTruckPos;
@@ -446,6 +443,9 @@ public class GameManager : MonoBehaviour
         if (localTruck.Experience != null && localTruck.Experience.Level > Stats.bestLevel) Stats.bestLevel = localTruck.Experience.Level;
     }
 
+    void OnTruckDied(TruckEntity truck)
+    {
+        Sfx.Play(Sfx.Id.TruckDeath, truck.transform.position);
         StructureViews.Burst(truck.transform.position + Vector3.up, 2.5f, FirstMaterial(truck), 25);
 
         // A truck nobody drives (debug dummy) just disappears.
@@ -456,12 +456,12 @@ public class GameManager : MonoBehaviour
         }
 
         bool local = truck == localTruck;
-        var report = new DeathReport
-        {
-            level = truck.Experience.Level,
         Stats.deaths++;
         Stats.longestLife = Mathf.Max(Stats.longestLife, truck.State.lifetime);
         Stats.bestLevel = Mathf.Max(Stats.bestLevel, truck.Experience.Level);
+        var report = new DeathReport
+        {
+            level = truck.Experience.Level,
             cargo = truck.Cargo.Amount,
             lifetime = truck.State.lifetime,
             kills = truck.State.kills,
@@ -572,10 +572,10 @@ public class GameManager : MonoBehaviour
         // An ant that burst on a truck is nobody's kill.
         if (ant.suicide) return;
         Stats.antsKilled++;
+        Stats.AddKill((int)ant.Role);
         Evolution.RegisterKill(ant.Role);
         if (ant.Role == AntRoleType.Queen) Stats.queensKilled++;
         var killer = TruckEntity.Find(killerId);
-        Stats.AddKill((int)ant.Role);
         if (killer != null && killer.Experience != null && killer.PlayerId != 0)
             killer.State.kills++;
         // Elites pay more for every affix.

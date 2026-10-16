@@ -11,7 +11,7 @@ public static class DebugPresets
     public class Values
     {
         public bool noLevelUps, antsIgnorePlayer, turretIgnoresAnts, freezeTruck, invulnerable, showWeaponDebug,
-            antsAsCubes, towersHoldFire, showIntents, infiniteFuel, infiniteAmmo;
+            antsAsCubes, towersHoldFire, showIntents, infiniteFuel, infiniteAmmo, baseInvincible, antsIgnoreBase;
         public bool nightMods, bloodEnabled;
         public float forageSplit, bloodAmount, bloodSize, materializeRadius;
         public int forcedTier, maxDecals, maxMaterializedAnts;
@@ -51,6 +51,7 @@ public static class DebugPresets
             invulnerable = options.invulnerable, showWeaponDebug = options.showWeaponDebug,
             antsAsCubes = options.antsAsCubes, towersHoldFire = options.towersHoldFire,
             showIntents = options.showIntents, infiniteFuel = options.infiniteFuel, infiniteAmmo = options.infiniteAmmo,
+            baseInvincible = options.baseInvincible, antsIgnoreBase = options.antsIgnoreBase,
             nightMods = NightMods.Enabled, bloodEnabled = Blood.Enabled,
             forageSplit = AnthillSystem.ForageSplit, bloodAmount = Blood.Amount, bloodSize = Blood.SizeScale,
             forcedTier = Evolution.forcedTier, maxDecals = Blood.MaxDecals,
@@ -77,6 +78,8 @@ public static class DebugPresets
         options.showIntents = v.showIntents;
         options.infiniteFuel = v.infiniteFuel;
         options.infiniteAmmo = v.infiniteAmmo;
+        options.baseInvincible = v.baseInvincible;
+        options.antsIgnoreBase = v.antsIgnoreBase;
         NightMods.Enabled = v.nightMods;
         Blood.Enabled = v.bloodEnabled;
         AnthillSystem.ForageSplit = v.forageSplit;

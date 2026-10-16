@@ -323,6 +323,7 @@ public partial class AnthillSystem
     void ApplyBaseVerdict(Raid r, BaseCall call)
     {
         r.judgeStart = 0;
+        if (call == BaseCall.Storm && DebugOptions.AntsIgnoreBase) return;
         if (call == BaseCall.Storm)
         {
             r.state = RaidState.Siege;

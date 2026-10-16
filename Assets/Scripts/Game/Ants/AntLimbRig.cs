@@ -232,6 +232,7 @@ public class GibPool : MonoBehaviour
         g.box.center = b.center;
         g.box.size = Vector3.Max(b.size, Vector3.one * 0.04f);
         g.go.SetActive(true);
+        IgnoreTrucks(g.box);
         g.age = 0f;
         g.body.linearVelocity = Vector3.zero;
         g.body.angularVelocity = Vector3.zero;
@@ -240,6 +241,29 @@ public class GibPool : MonoBehaviour
         g.body.AddForce(d * impulse * Random.Range(0.7f, 1.4f), ForceMode.Impulse);
         g.body.AddTorque(Random.onUnitSphere * torque, ForceMode.Impulse);
         active.Enqueue(g);
+    }
+
+    // Trucks share the default layer with the terrain, so layers can't separate them: the
+    // gib's collider ignores each truck collider instead (list refreshed once a second).
+    readonly List<Collider> truckColliders = new List<Collider>();
+    readonly List<Collider> scratch = new List<Collider>();
+    float truckRefresh = -10f;
+
+    void IgnoreTrucks(Collider c)
+    {
+        if (Time.time - truckRefresh > 1f)
+        {
+            truckRefresh = Time.time;
+            truckColliders.Clear();
+            foreach (var t in TruckEntity.All)
+            {
+                if (t == null) continue;
+                t.GetComponentsInChildren(true, scratch);
+                truckColliders.AddRange(scratch);
+            }
+        }
+        foreach (var tc in truckColliders)
+            if (tc != null) Physics.IgnoreCollision(c, tc, true);
     }
 
     Gib Create()

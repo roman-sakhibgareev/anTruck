@@ -388,7 +388,7 @@ public class BaseDefense : MonoBehaviour
 
     public void Damage(BaseStructure s, float amount, int sourceId)
     {
-        if (s.destroyed || amount <= 0f) return;
+        if (s.destroyed || amount <= 0f || DebugOptions.BaseInvincible) return;
         LastAttackTime = GameManager.Instance != null ? GameManager.Instance.GameTime : Time.time;
         SetHealth(s, s.health - amount);
         Damaged?.Invoke(s, amount, sourceId);

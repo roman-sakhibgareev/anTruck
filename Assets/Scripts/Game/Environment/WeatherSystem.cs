@@ -24,7 +24,7 @@ public class WeatherSystem : MonoBehaviour
     public float Flash { get; private set; }
 
     // Debug: forces a type until cleared.
-    public WeatherType? forced;
+    [System.NonSerialized] public WeatherType? forced;
 
     public static float GripMultiplier => Instance != null ? Mathf.Lerp(1f, Instance.wetGrip, Instance.Rain) : 1f;
 
