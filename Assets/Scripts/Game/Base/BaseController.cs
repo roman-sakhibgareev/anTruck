@@ -20,10 +20,16 @@ public class BaseController : MonoBehaviour
 
     [Header("Gate")]
     public float gateTravelSpeed = 30f; // renamed from gateSpeed so the scene's serialized 10 no longer overrides it
-    [Tooltip("A truck within this zone (half width, depth each side of the gate) opens it.")]
-    public Vector2 gateZone = new Vector2(8f, 13f);
-    [Tooltip("The zone's depth grows by truck speed (m/s) x this many seconds.")]
-    public float gateLeadTime = 2f;
+    // New field names on purpose: the scene serialized the old gateZone (8, 13) / gateLeadTime / gateInteractDepth, which would override the defaults.
+    [Tooltip("Half width of the auto-open zone along the wall.")]
+    public float gateHalfWidth = 9f;
+    [Tooltip("A truck this close to the gate (metres from the wall, either side) opens it when no enemies are near.")]
+    public float gateApproachDepth = 28f;
+    [Tooltip("The depth grows by truck speed (m/s) x this many seconds.")]
+    public float gateLeadSeconds = 1.5f;
+    [Tooltip("The gate stays open this long after the last truck left its zone, so it never slams on the tail.")]
+    public float gateCloseDelay = 2f;
+    float gateHoldTimer;
 
     Transform gate;
     Rigidbody gateBody;
@@ -32,9 +38,6 @@ public class BaseController : MonoBehaviour
     float gateOpen;           // 0 closed .. 1 fully sunk
     [Tooltip("Ants within this many metres of the gate (or inside the walls) lock it for a truck that is inside the base.")]
     public float gateEnemyRadius = 45f;
-    [Tooltip("A truck inside the base this close to the gate (metres, along the wall) can open it with E.")]
-    public float gateInteractDepth = 14f;
-    bool gateManual;          // opened with E from inside, held while a truck stays near the gate
     bool enemiesNearGate;
     const float EnemyLockHysteresis = 10f; // the lock releases only when ants are this much farther than gateEnemyRadius
     float enemyCheckTimer;
@@ -54,22 +57,22 @@ public class BaseController : MonoBehaviour
     {
         if (truck == null || !truck.IsAlive || gate == null || gateOpen > 0.05f) return GatePrompt.None;
         if (!InsideGateReach(transform.InverseTransformPoint(truck.transform.position))) return GatePrompt.None;
-        return enemiesNearGate ? GatePrompt.Blocked : GatePrompt.CanOpen;
+        // The gate opens by itself now; the only thing left to tell the player is that it is locked.
+        return enemiesNearGate ? GatePrompt.Blocked : GatePrompt.None;
     }
 
-    // E pressed: opens the gate for a truck inside the base next to it. True when E was used for the gate.
+    // E pressed next to a locked gate: refreshes the enemy check and takes the key. The gate opens by itself once no enemies are near.
     public bool TryOpenGate(TruckEntity truck)
     {
         if (GatePromptFor(truck) == GatePrompt.None) return false;
         RefreshEnemiesNearGate();
-        if (!enemiesNearGate) gateManual = true;
         return true;
     }
 
     bool InsideGateReach(Vector3 local)
     {
         if (Mathf.Abs(local.x) >= innerHalfSize.x || local.z >= innerHalfSize.y || local.z <= -innerHalfSize.y) return false;
-        return Mathf.Abs(local.x - gateClosedLocal.x) < gateZone.x && innerHalfSize.y - local.z < gateInteractDepth;
+        return Mathf.Abs(local.x - gateClosedLocal.x) < gateHalfWidth && innerHalfSize.y - local.z < gateApproachDepth;
     }
 
     void RefreshEnemiesNearGate()
@@ -115,8 +118,6 @@ public class BaseController : MonoBehaviour
         bool wantOpen = false;
         enemyCheckTimer -= dt;
         if (enemyCheckTimer <= 0f) RefreshEnemiesNearGate();
-        if (enemiesNearGate) gateManual = false;
-        bool anyNearGate = false;
         foreach (var truck in TruckEntity.All)
         {
             Vector3 local = transform.InverseTransformPoint(truck.transform.position);
@@ -137,15 +138,13 @@ public class BaseController : MonoBehaviour
             if (!alive) continue;
             bool overlaps = OverlapsGate(truck);
             if (overlaps) wantOpen = true;
-            // The E reach (gateInteractDepth) can be wider than the auto zone; both count as "near" so the hold is not dropped the frame after E.
-            if (NearGate(local, truck) || (inside && InsideGateReach(local)))
-            {
-                anyNearGate = true;
-                if (!inside || gateManual) wantOpen = true;
-            }
+            // Outside: always opens (a chased player must get in). Inside: only while no enemies are near the gate.
+            if (NearGate(local, truck) && (!inside || !enemiesNearGate)) wantOpen = true;
         }
-        if (!anyNearGate) gateManual = false;
-        UpdateGate(dt, wantOpen);
+        // Hold it open for a moment after the last truck is through.
+        if (wantOpen) gateHoldTimer = gateCloseDelay;
+        else gateHoldTimer -= dt;
+        UpdateGate(dt, wantOpen || gateHoldTimer > 0f);
     }
 
     // Inside the walls, whether or not ants are there too.
@@ -169,8 +168,8 @@ public class BaseController : MonoBehaviour
         float speed = truck.Car != null ? truck.Car.SpeedKmh / 3.6f : 0f;
         // Slightly larger while the gate is already moving, so a truck creeping on the zone edge does not toggle it.
         float margin = gateOpen > 0f ? 2f : 0f;
-        float depth = gateZone.y + speed * gateLeadTime + margin;
-        return Mathf.Abs(truckLocal.x - gateClosedLocal.x) < gateZone.x + speed * 0.25f + margin
+        float depth = gateApproachDepth + speed * gateLeadSeconds + margin;
+        return Mathf.Abs(truckLocal.x - gateClosedLocal.x) < gateHalfWidth + speed * 0.25f + margin
             && Mathf.Abs(truckLocal.z - (innerHalfSize.y + defense.settings.wallThickness * 0.5f)) < depth;
     }
 

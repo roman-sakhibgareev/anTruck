@@ -42,3 +42,22 @@
 - 2026-10-10: gate speed 10, speed-based lead zone.
 - 2026-10-17: E to open from inside, locked while enemies within 45 m / inside the walls, HUD prompt, Help page line.
 - 2026-10-17 (review): gate speed x3, E-hold fix, enemy-lock hysteresis, zone margin.
+
+## Auto-open from far, base gate and hangar door (2026-10-17)
+**Status:** compiled; checked in Play Mode with a reflection harness (stationary trucks, many Update steps in one frame). Not driven at full speed through the gate.
+
+- `BaseController`: `gateHalfWidth` 9, `gateApproachDepth` 28 (was 13 -> ~2x), `gateLeadSeconds` 1.5 (depth += speed x 1.5, width += speed x 0.25), `gateCloseDelay` 2 s. Opening stays 30 m/s (3x).
+- Both inside and outside trucks now open the gate by themselves; **inside is locked while enemies are near** (45 m, hysteresis +10 m, or `Invaded`). Outside always opens.
+- E no longer opens anything. `GatePromptFor` returns only `Blocked` (HUD "Ворота заперты — враги рядом") when the truck is within the approach depth of a locked gate; E just refreshes the check. Help page text updated.
+- `Hangar`: `doorApproachDepth` 28 (was 14), `doorLeadSeconds` 1.5, `doorCloseDelay` 2.5 s, `doorOpenSpeed` 9 m/s (was 3), `doorEnemyRadius` 40 m (+10 hysteresis) or base `Invaded` locks it. A truck standing in the doorway keeps it open even when locked.
+
+| Choice | Why |
+|---|---|
+| Fields renamed (`gateZone`, `gateLeadTime`, `gateInteractDepth`, `doorTriggerDistance`, `doorSpeed`) | The scene serializes the old values and would override new defaults; scene file not touched (shared, dirty). Old serialized entries are dropped by Unity. |
+| Lead 1.5 s, not 2 s | Opening takes ~0.2 s now, so the base 28 m already clears a truck at speed; the lead term is margin. |
+| Close delay 2 s / 2.5 s | Leaves time for the tail and trailer; gate/door also never close under a truck (`OverlapsGate` / doorway check). |
+| Hangar uses its own ant check, not the gate's | Door is ~60 m from the gate; a raid at the gate should not lock a truck out of an empty garage, one at the door should. |
+
+Test results (stationary, dt 0.02): gate closed at 40 m and 60 m, open at 27 m and 12 m; closes 2.2 s after the truck leaves; inside at 15 m opens with no enemies; with 3 loose ants near the gate it stays shut and the prompt reads Blocked; hangar door open at 20 m, closed 4.5 s after leaving (with the scene's old 3 m/s; now 9 m/s so ~3.2 s).
+
+**Known gaps:** speed term untested (rigidbody velocity set from eval did not register in `SpeedKmh`); no full-speed drive-through; hangar lock for a chased player inside the base means the garage is unavailable while ants are within 40 m of the door; 28 m gate approach may open the gate for trucks merely driving along the wall, letting ants in behind (the old "ants slip in" gap grows with the open time). Shared editor was restarted by another session during testing, so no continuous drive was observed.

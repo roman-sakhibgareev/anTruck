@@ -20,9 +20,18 @@ public class Hangar : MonoBehaviour
     public Vector3 spotLocal = new Vector3(0f, 0f, -3f);
 
     [Header("Door")]
-    public float doorSpeed = 3f;
-    [Tooltip("A truck within this distance of the door opening (inside or outside) opens it.")]
-    public float doorTriggerDistance = 14f;
+    public float doorOpenSpeed = 9f; // 3x the old doorSpeed 3 m/s; renamed because the scene serialized 3
+    [Tooltip("A truck within this distance of the door opening (inside or outside) opens it when no enemies are near.")]
+    public float doorApproachDepth = 28f; // renamed from doorTriggerDistance (14): the scene serialized the old value
+    [Tooltip("The depth grows by truck speed (m/s) x this many seconds.")]
+    public float doorLeadSeconds = 1.5f;
+    [Tooltip("The door stays open this long after the last truck left the zone.")]
+    public float doorCloseDelay = 2.5f;
+    [Tooltip("Ants within this many metres of the door (or inside the base walls) lock it.")]
+    public float doorEnemyRadius = 40f;
+    float doorHoldTimer, doorEnemyTimer;
+    bool doorLocked;
+    BaseController baseCtl;
 
     [Header("Models (Assets/Models/Base/Hangar); placeholders when empty")]
     public GameObject[] models = new GameObject[0];
@@ -115,6 +124,9 @@ public class Hangar : MonoBehaviour
         foreach (var name in new[] { "Hangar_Floor", "Hangar_Turntable" })
         {
             var part = fromModels ? FindPart(name) : null;
+            // The base Pad (top at y = 0.06) runs under the hangar; the slab's top is at the same
+            // height, so the two grey surfaces z-fought. Lift slab and turntable clear of it.
+            if (part != null) part.position += Vector3.up * 0.02f;
             var mf = part != null ? part.GetComponent<MeshFilter>() : null;
             if (mf != null && mf.sharedMesh != null && part.GetComponent<Collider>() == null)
                 part.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
@@ -213,7 +225,7 @@ public class Hangar : MonoBehaviour
     {
         float hx = outerSize.x * 0.5f, hz = outerSize.z * 0.5f, h = outerSize.y, t = wallThickness;
         var wall = wallMaterial;
-        Box(root, "Hangar_Floor", new Vector3(0f, 0.04f, 0f), new Vector3(outerSize.x, 0.04f, outerSize.z), floorMaterial);
+        Box(root, "Hangar_Floor", new Vector3(0f, 0.06f, 0f), new Vector3(outerSize.x, 0.04f, outerSize.z), floorMaterial);
         Box(root, "Hangar_Wall_Back", new Vector3(0f, h * 0.5f, -hz + t * 0.5f), new Vector3(outerSize.x, h, t), wall);
         Box(root, "Hangar_Wall_L", new Vector3(-hx + t * 0.5f, h * 0.5f, 0f), new Vector3(t, h, outerSize.z), wall);
         Box(root, "Hangar_Wall_R", new Vector3(hx - t * 0.5f, h * 0.5f, 0f), new Vector3(t, h, outerSize.z), wall);
@@ -335,16 +347,47 @@ public class Hangar : MonoBehaviour
     {
         bool want = false;
         Vector3 doorCenter = new Vector3(0f, 0f, outerSize.z * 0.5f);
+        doorEnemyTimer -= dt;
+        if (doorEnemyTimer <= 0f) RefreshDoorLock(doorCenter);
         foreach (var truck in TruckEntity.All)
         {
             if (!truck.IsAlive) continue;
             Vector3 l = transform.InverseTransformPoint(truck.transform.position) - doorCenter;
-            if (Mathf.Abs(l.x) < doorWidth * 0.5f + 4f && Mathf.Abs(l.z) < doorTriggerDistance) want = true;
+            float speed = truck.Car != null ? truck.Car.SpeedKmh / 3.6f : 0f;
+            float margin = doorOpen > 0f ? 2f : 0f; // no flicker on the zone edge while moving
+            bool near = Mathf.Abs(l.x) < doorWidth * 0.5f + 4f + speed * 0.25f + margin
+                && Mathf.Abs(l.z) < doorApproachDepth + speed * doorLeadSeconds + margin;
+            // A truck standing in the doorway keeps it open even when locked (never crush it).
+            bool inDoorway = Mathf.Abs(l.x) < doorWidth * 0.5f + 1f && Mathf.Abs(l.z) < 4f;
+            if (inDoorway || (near && !doorLocked)) want = true;
         }
+        if (want) doorHoldTimer = doorCloseDelay;
+        else { doorHoldTimer -= dt; want = doorHoldTimer > 0f; }
         float leaf = doorWidth * 0.5f + 0.05f;
-        doorOpen = Mathf.MoveTowards(doorOpen, want ? 1f : 0f, doorSpeed / leaf * dt);
+        doorOpen = Mathf.MoveTowards(doorOpen, want ? 1f : 0f, doorOpenSpeed / leaf * dt);
         MoveLeaf(doorL, doorBodyL, doorClosedL, leaf);
         MoveLeaf(doorR, doorBodyR, doorClosedR, leaf);
+    }
+
+    // Enemies near the door (or inside the walls) keep it shut. Same idea as the base gate, with its own radius and hysteresis.
+    void RefreshDoorLock(Vector3 doorLocal)
+    {
+        doorEnemyTimer = 0.2f;
+        bool was = doorLocked;
+        doorLocked = false;
+        if (baseCtl == null) baseCtl = GetComponentInParent<BaseController>() ?? FindFirstObjectByType<BaseController>();
+        var bc = baseCtl;
+        if (bc != null && bc.Invaded) { doorLocked = true; return; }
+        var ants = AntManager.Instance;
+        if (ants == null) return;
+        Vector3 c = transform.TransformPoint(doorLocal);
+        float r = doorEnemyRadius + (was ? 10f : 0f);
+        var list = ants.Alive;
+        for (int i = 0; i < list.Count; i++)
+        {
+            Vector3 d = list[i].position - c;
+            if (d.x * d.x + d.z * d.z < r * r) { doorLocked = true; return; }
+        }
     }
 
     // Each leaf slides away from the middle of the opening (whichever side its name says).
