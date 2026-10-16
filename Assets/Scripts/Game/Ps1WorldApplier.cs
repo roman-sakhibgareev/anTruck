@@ -15,6 +15,10 @@ public class Ps1WorldApplier : MonoBehaviour
     readonly Dictionary<Material, Material> cache = new Dictionary<Material, Material>();   // source -> PS1 copy
     readonly List<Renderer> dead = new List<Renderer>();
     readonly HashSet<Terrain> terrains = new HashSet<Terrain>();
+    // TerrainData is a shared project asset: the layers we replace must be put back on exit, otherwise the editor keeps
+    // references to destroyed clones (all layers null = pale grey checker ground in the next Play Mode).
+    class TerrainBackup { public Terrain t; public TerrainData data; public TerrainLayer[] layers; public float pixelError, detailDist, detailDensity; }
+    readonly List<TerrainBackup> backups = new List<TerrainBackup>();
     float nextSweep;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -153,6 +157,17 @@ public class Ps1WorldApplier : MonoBehaviour
         return res;
     }
 
+    void OnDestroy()
+    {
+        foreach (var b in backups)
+        {
+            if (b.data != null) b.data.terrainLayers = b.layers;
+            if (b.t != null) { b.t.heightmapPixelError = b.pixelError; b.t.detailObjectDistance = b.detailDist; b.t.detailObjectDensity = b.detailDensity; }
+        }
+        backups.Clear();
+        if (inst == this) inst = null;
+    }
+
     // Terrain keeps URP Terrain/Lit (splat blending) but gets point-filtered layer textures and a coarser mesh.
     void SweepTerrain()
     {
@@ -164,6 +179,8 @@ public class Ps1WorldApplier : MonoBehaviour
             // Layer textures: the generated ones are 64 px with mips and only +-5% grain, so the ground read as
             // smooth flat colour. Rebuild each as a small mip-less point texture with strong, quantised texel
             // variation. Clone the layers so the project assets are not edited.
+            backups.Add(new TerrainBackup { t = t, data = t.terrainData, layers = layers, pixelError = t.heightmapPixelError,
+                detailDist = t.detailObjectDistance, detailDensity = t.detailObjectDensity });
             var cloned = new TerrainLayer[layers.Length];
             for (int i = 0; i < layers.Length; i++)
             {
