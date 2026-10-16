@@ -21,7 +21,7 @@ public class MenuUI : MonoBehaviour
     readonly Text[] slotLabels = new Text[SaveSystem.SlotCount];
     readonly Button[] slotDeletes = new Button[SaveSystem.SlotCount];
     Text statsLabel, followLabel, fullscreenLabel, resolutionLabel, invertLabel, invertManualLabel;
-    Text gfxMasterLabel, gfxShadowsLabel, gfxAaLabel, gfxStpLabel, gfxScaleValue, gfxSsaoLabel, gfxBloomLabel, gfxBlurLabel, gfxVignetteLabel, gfxFogValue, gfxDamageNumbersLabel;
+    Text gfxMasterLabel, gfxShadowsLabel, gfxAaLabel, gfxStpLabel, gfxScaleValue, gfxSsaoLabel, gfxBloomLabel, gfxBlurLabel, gfxVignetteLabel, gfxFogValue, gfxViewDistValue, gfxDamageNumbersLabel;
     MenuBackdrop backdrop;
 
     const float PanelX = 340f;          // centre of the left column
@@ -540,8 +540,8 @@ public class MenuUI : MonoBehaviour
         UIFactory.Stretch(title.rectTransform);
         var t = plate.transform;
 
-        const float pitch = 49.5f;
-        float y = 334f;
+        const float pitch = 46f;
+        float y = 330f;
         ToggleRow(t, "Улучшенная графика (общий выключатель)", y, () => GameSettings.GfxEnhanced = !GameSettings.GfxEnhanced, out gfxMasterLabel);
         ToggleRow(t, "Тени (дальность)", y -= pitch, () => GameSettings.ShadowQuality = (GameSettings.ShadowQuality + 1) % (GameSettings.MaxShadowQuality + 1), out gfxShadowsLabel);
         ToggleRow(t, "Сглаживание", y -= pitch, () => GameSettings.AntiAliasing = (GameSettings.AntiAliasing + 1) % (GameSettings.MaxAntiAliasing + 1), out gfxAaLabel);
@@ -552,6 +552,7 @@ public class MenuUI : MonoBehaviour
         ToggleRow(t, "Размытие движения", y -= pitch, () => GameSettings.MotionBlur = !GameSettings.MotionBlur, out gfxBlurLabel);
         ToggleRow(t, "Виньетка", y -= pitch, () => GameSettings.Vignette = !GameSettings.Vignette, out gfxVignetteLabel);
         gfxFogValue = StepperRow(t, "Туман и дымка", y -= pitch, d => GameSettings.FogHalves += d);
+        gfxViewDistValue = StepperRow(t, "Дальность видимости днём", y -= pitch, d => GameSettings.ViewDistHalves += d);
         ToggleRow(t, "Цифры урона", y -= pitch, () => GameSettings.DamageNumbers = !GameSettings.DamageNumbers, out gfxDamageNumbersLabel);
         SliderRow(t, "Дальность видимости врагов", y -= pitch, GameSettings.MinAntView, GameSettings.MaxAntView, 1f,
             () => GameSettings.AntViewRaw, v => GameSettings.AntViewRaw = Mathf.RoundToInt(v), v => $"x{Mathf.RoundToInt(v)}");
@@ -754,6 +755,7 @@ public class MenuUI : MonoBehaviour
         gfxBlurLabel.text = OnOff(GameSettings.MotionBlur);
         gfxVignetteLabel.text = OnOff(GameSettings.Vignette);
         gfxDamageNumbersLabel.text = OnOff(GameSettings.DamageNumbers);
+        gfxViewDistValue.text = $"x{GameSettings.ViewDistHalves * 0.5f:0.#}";
         gfxFogValue.text = GameSettings.FogHalves == 0 ? "нет" : $"x{GameSettings.FogHalves * 0.5f:0.#}";
     }
 

@@ -75,7 +75,7 @@ public class Ps1Atmosphere : MonoBehaviour
         top = Color.Lerp(top, horizon, thick);
         HorizonColor = horizon;
 
-        float fogEnd = Mathf.Lerp(FogEndNight, FogEndDay, glow);
+        float fogEnd = Mathf.Lerp(FogEndNight, FogEndDay * GameSettings.ViewDistScale, glow);   // only the clear-day end is scaled
         fogEnd = Mathf.Lerp(fogEnd, FogEndStorm, Mathf.Clamp01(rain + cloud * 0.5f));
         fogEnd = Mathf.Lerp(fogEnd, FogEndThick, thick);
         fogEnd *= 1f + 0.07f * Mathf.Sin(Time.time * 0.35f) + 0.04f * Mathf.Sin(Time.time * 0.93f);       // the murk slowly breathes

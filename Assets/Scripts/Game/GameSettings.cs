@@ -143,6 +143,11 @@ public static class GameSettings
     public static int FogHalves { get => GfxInt("gfx.fog", 2, 0, 4); set => SetGfxInt("gfx.fog", value, 0, 4); }
     public static float FogScale => GfxEnhanced ? FogHalves * 0.5f : 1f;
 
+    // Daytime view distance in halves (2 = x1 original, 4 = x2 default, 6 = x3): scales only the clear-day fog end
+    // (Ps1Atmosphere); night and bad weather keep their own closer limits. Master switch off = x1.
+    public static int ViewDistHalves { get => GfxInt("gfx.viewdist", 4, 2, 6); set => SetGfxInt("gfx.viewdist", value, 2, 6); }
+    public static float ViewDistScale => GfxEnhanced ? ViewDistHalves * 0.5f : 1f;
+
     // Enemy view distance multiplier (1..10): how much farther than the original ants stay drawn
     // (the LOD "culled" screen-height threshold is divided by it). Master switch off = 1.
     public const int MinAntView = 1, MaxAntView = 10;

@@ -1,6 +1,6 @@
 # Day-night cycle and weather
 
-**Status:** rain/thunder sound, H headlight switch and longer dusk added (2026-10-09, seen/measured in Play Mode). First pass built and seen in Play Mode (noon, dusk, night, storm, fog, night rain). Visual + tyre grip only; no gameplay effect on ants yet. Branch `feature/day-night-weather`.
+**Status:** day view distance x2 added 2026-10-17 (see last section). Rain/thunder sound, H headlight switch and longer dusk added (2026-10-09, seen/measured in Play Mode). First pass built and seen in Play Mode (noon, dusk, night, storm, fog, night rain). Visual + tyre grip only; no gameplay effect on ants yet. Branch `feature/day-night-weather`.
 
 ## Where the code is
 - `Assets/Scripts/Game/Environment/DayNightCycle.cs`: hour, sun/moon light, flat ambient, procedural skybox exposure, fog colour, truck headlights. Created at runtime (`RuntimeInitializeOnLoadMethod`), no scene rebuild.
@@ -51,3 +51,26 @@
 **Where:** `DayNightCycle.cs` (HeadlightRange 90 / HeadlightIntensity 450, spot 80/35 deg, lamps 1.3 m high), new `Environment/BaseLights.cs` (4 tower spots, HQ + gate floodlights = 6 real lights; 6 lamp posts with emissive bulbs + fake ground-pool quads; fades with `DayNightCycle.Night`, off when truck >220 m away), `Shaders/Ps1/Ps1Lit.shader` (additional lights now wrapped lambert + per-light cap 1.6).
 **Decisions:** URP falloff is 1/d^2, so the old intensity 9 gave almost nothing beyond a few metres; low lamps also hit the ground at grazing angles (plain N.L ~0), hence the wrap and the cap in the PS1 shader (also slightly brightens the hangar lights). Lamp posts use fake pools to stay under the 4-lights-per-object limit.
 **Known gaps:** not play-tested; intensities/pool alpha need tuning with F1 SetHour(22) captures; terrain shader response to additional lights unchecked; no Graphics toggle; lamp models are primitives, Blender request not yet logged in `Docs/Blender/REQUESTS.md` (+ mirror in blenderAgentDirectory).
+
+## Day view distance x2 (2026-10-17)
+**Status:** built, compiled, seen in Play Mode (captures `Docs/Design/img/day_view_x1.png` vs `day_view_x2.png`, same spot, noon, clear). Default is x2 for the clear day.
+**Where the code is:** `GameSettings.ViewDistHalves` / `ViewDistScale` (pref `gfx.viewdist`, 2..6 halves = x1..x3, default 4 = x2, master switch off = x1); `Ps1Atmosphere.cs` multiplies only `FogEndDay` (150 m -> 300 m) by it inside the `glow` lerp; Graphics page row "Дальность видимости днём" (`MenuUI.BuildGraphics`, row pitch shrunk 49.5 -> 46 to fit the 13th row).
+**Decisions and deviations:**
+| Choice | Why |
+|---|---|
+| Scale only `FogEndDay`, not night / storm / thick-fog ends | Brief: night and bad weather stay close. The weather lerps still blend day end toward their own ends, so a half-rainy day lands between. |
+| `FogStartDay` (8 m) unchanged | Start is tiny vs end; the fog ramp just gets longer. |
+| Camera far clip (2200 m) left as is | Already far beyond 300-450 m; fog hides everything past the end. |
+| Ant draw distance left | `AntManager` LOD cull is screen-height based, scaled by `AntViewScale` (default x4): ants stay drawn to roughly 1 km, well past the fog. |
+| Terrain `detailObjectDistance` 40 m / pixelError 8 left | Grass detail is meant to be near-only; the mesh error is a PS1 look choice. |
+| Map props are combined chunk meshes, no streaming/culling distance | Nothing to raise; they simply appear as the fog thins (seen: trees/bushes visible at x2, fogged out at x1). |
+| Weather density fog (`DayNightCycle.ApplyFog`) untouched | Not used while the PS1 atmosphere is on. |
+**Performance** (editor, 1280x720 Game view, truck stationary after hitting a tree at z~330 so the view was fixed; avg over 12 s; the second pass runs ~15% slower from editor drift, so compare within a pass):
+| view | pass 1 fps | pass 2 fps |
+|---|---|---|
+| x1 (150 m) | 204 | 174 |
+| x2 (300 m) | 201 | 168 |
+| x3 (450 m) | 180 | not finished |
+x2 costs about 1.5-3% (inside noise); x3 about 12%. The option stays in Graphics so slow machines can drop it; no further optimisation was needed.
+**Known gaps:** the autopilot driving test got stuck on a tree, so this is a static-view measurement, not a true moving one; GPU time not captured (FrameTimingManager gave 0 in this run); editor numbers, not a player build. In the captures the terrain's checker ground does NOT fog at all (it stays pale to the horizon while trees fog out), at 150 m and at the 40 m test value alike, so the ground edge is a hard line against the sky: pre-existing, not touched here (`Ps1WorldApplier` terrain layers / Terrain/Lit fog); worth a separate look. Night / dusk / rain not re-captured. Graphics page with 13 rows not looked at on screen.
+**Process notes:** no scene rebuild. Test: `GameSettings.ViewDistHalves = 2|4|6`. Files left out of the commit: everything else in the dirty tree (other sessions).
