@@ -114,7 +114,7 @@ All in `Ps1Style` (code, or a debug eval): `PixelScale` (const, the main pixel-s
 
 ## Low-poly passes
 
-**Status:** pass 1 done (trucks, weapons, spacers, 5 animated ants); later passes planned (see below). Visual check: one gameplay shot + console clean; not eyeballed at close range in motion.
+**Status:** pass 1 done (trucks, weapons, spacers, 5 animated ants); pass 2 done (hills/abominations, base, props, loot, upgrades); giants A06-A09/shield, tanks, ammo packs, tires still open. Visual check: one gameplay shot + console clean; not eyeballed at close range in motion.
 
 **Script:** `Docs/Blender/scripts/ps1_lowpoly.py` (run in Blender via MCP: `exec(open(...).read())`, then `lowpoly_obj` / `lowpoly_scene(rules)` + `export_fbx`). Per mesh: optional planar dissolve (hard surface, 4 deg), collapse decimate (target = ratio x tris, with a minimum), flat shading. The Decimate runs BEFORE the Armature modifier so skin weights survive. UVs, materials, empties, armatures and actions are untouched. `export_fbx` = the project exporter (FBX_SCALE_ALL, -Z/Y, bake_space_transform, face smoothing, no leaf bones, baked anims).
 
@@ -139,6 +139,22 @@ All in `Ps1Style` (code, or a debug eval): `PixelScale` (const, the main pixel-s
 
 **Known gaps / not done:** giants A06-A08, shield A09 (built from separate libs, FBX only; `Rig.fbx` copies refresh via AntAssetBuilder when source is newer), anthills H01-H05, hangar/base, towers, props (Assets/Models/Props, 66+), loot/orbs, projectiles, upgrade kit (Upgrades/), tanks, ammo packs, tires (planned). Truck bodies are still ~1.9-3.6k tris each (hard-surface planar dissolve limited); a second pass at 15-20% would be possible. Wheel ratio gives ~8-12 sided tyres; check close up. Weapon FBX hierarchy (Yaw/Pitch/Muzzle sockets) was re-exported with the same exporter but not aimed/fired in Play Mode. Skin deformation of the decimated ants was checked only for import (50 clips, 3 skinned LODs on the worker), not by watching them walk.
 
+**Pass 2 (2026-10-16)** - script `Docs/Blender/scripts/ps1_lowpoly_fbx_batch.py`. These assets have no .blend source, so the batch imports each Unity FBX, decimates, exports with the project exporter and replaces the file (211 FBX, GUIDs/.meta unchanged; originals in git). Round trip verified per file (same object names, world positions, UV/colour/material counts after re-import).
+
+| Group | Rule | Files changed | Before -> after (tris) |
+|---|---|---|---|
+| Hills H01-H05 + abominations A/B/C (all variants, LOD1/2 kept) | LOD1/2 30% (min 80), others 20% (min 150); colliders untouched | 7 | 295 057 -> 65 214 (L4 Intact 13 037 -> ~2.6k) |
+| Base (Hangar, HQ, walls, towers, gate, fuel station) | planar 4 deg then 35% (min 40) | 16 | 37 390 -> 13 089 (Hangar 16 512 -> 5 606) |
+| Props (all 246; 156 changed, the rest <=200 tris) | planar 4 deg then 40% (min 120) | 156 | 107 488 -> 46 594 |
+| Loot L01-L18 | 40% (min 60) | 9 | 4 006 -> 2 188 |
+| Upgrades (armor/engine/gun/loose kit) | 40% (min 60) | 23 | 9 122 -> 3 851 |
+| Projectiles P01-P10 | all <=200 tris | 0 | 900 (unchanged) |
+| Total | | 211 | 453 963 -> 131 836 (-71%) |
+
+Decisions: round trip through FBX is OK here because these files are single meshes or flat empties-plus-meshes (checked); armatures/clips (giants) were NOT run this way. Colliders and meshes <=200 tris skipped. Hill LOD1/LOD2 names kept so the LODGroup/AntAssetBuilder wiring is unchanged.
+
+**Pass 2 gaps:** giants A06-A09 + shield A09 (rigged, 8 MB FBX, need their source libs, REQUESTS row 12) still high-poly; tank/ammo-pack/tire models not found as separate FBX in Assets/Models (not measured); orbs are runtime-built. Verification: 1 menu backdrop shot (hills far), 1 hill-side gameplay shot, 1 hangar shot (truck died at 10 HP, hangar only seen dimly behind the death panel); console 0 errors/warnings from import (the existing GPU-resident-drawer 'Ps1/Lit DOTS_INSTANCING' errors are unrelated and were there before). Vertex colour VALUES were not compared, only counts. Running Continue on slot 1 and stopping play may have autosaved over the dev save.
+
 **Process notes:** run the next pass with the same script, backup originals of changed FBX first, copy to `Assets/Models/<group>/`, wait for the Unity import (it takes ~1 min; `eval_file` times out during it), check console. Playing NewGame via eval wipes save slot 1 (restored from a copy this time).
 
 ## Implementation log
@@ -151,3 +167,4 @@ All in `Ps1Style` (code, or a debug eval): `PixelScale` (const, the main pixel-s
 - 2026-10-16 revision: wobble/affine/toggle removed, PixelScale 0.5 point upscale, 4-bit colour, flat lighting, 64 px textures. Compiled clean, 2 gameplay shots + Graphics page.
 - 2026-10-16 texture cap: `Ps1WorldApplier.CapTexture` (TexCap 64) replaces any `_BaseMap` > 64 px on world PS1 materials (converted copies and already-PS1 ones) with a point-filtered, no-mip 64 px blit copy (cached per source texture). Decision: runtime, not an FBX postprocessor, because only 2 FBX embed images and embedded sub-assets have no TextureImporter; `QualitySettings.globalTextureMipmapLimit` rejected (would hit UI/HUD sprites). UI, sprites, lightmaps, normal maps, skybox untouched (world renderers only). Finding: in a gameplay play-mode sweep 0 world materials had a `_BaseMap` at all (the world is vertex-coloured), so there was nothing >64 px to cap; the code path for the hopper embedded texture was NOT exercised, 32 px cap for ants/props not done. Compiled clean, 0 console errors, 1 gameplay shot (hangar, HUD crisp).
 - 2026-10-16 low-poly pass 1: ps1_lowpoly.py; ants, trucks, weapons, spacers decimated and imported (32 FBX), console clean, 1 gameplay shot (truck + ants raiding base).
+- 2026-10-16 low-poly pass 2: 211 FBX (hills, base, props, loot, upgrades) decimated via FBX round trip, -71% tris, console clean, 3 shots.
