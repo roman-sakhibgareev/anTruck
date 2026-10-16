@@ -2,6 +2,8 @@
 
 **Status:** Fixes written, not play-tested (the project had an unrelated compile error from another session at the time: `CameraFollow` → `MinimapUI.BigMapOpen`). No Blender change needed.
 
+See also [BASE_WALLS.md](BASE_WALLS.md) (walls: ant standoff, hangar blocking, weapon line of sight).
+
 ## Where the code is
 - `Game/Base/BaseTowers.cs` — towers, target priorities, level stats (`TowerStats`).
 - `Game/Weapons/WeaponController.cs` — aim, `CanEngage` (elevation limits), `Fire`.

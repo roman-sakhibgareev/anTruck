@@ -595,7 +595,7 @@ public partial class AntManager : MonoBehaviour
             }
         }
 
-        if (defense != null) defense.Block(ref a.position, WallRadius(a));
+        if (defense != null) BlockAgainstBase(a, previous);
         if (intent.structure != null) BiteStructure(a, intent.structure, dt);
         if (a.group != null && a.group.HillRadius > 0f && a.Role != AntRoleType.Queen) KeepOutOfCircle(a, a.group.position, a.group.HillRadius + a.Radius * 0.5f);
         a.position.x = Mathf.Clamp(a.position.x, mapMin.x, mapMax.x);
@@ -1000,6 +1000,28 @@ public partial class AntManager : MonoBehaviour
 
     float WallRadius(Ant a) => a.role.HitRadius + wallBodyMargin;
 
+    // Keeps the ant out of walls / towers / HQ / hangar. A long step (lag spike, fast ant, push) is
+    // checked in sub-steps so thin walls cannot be tunnelled.
+    void BlockAgainstBase(Ant a, Vector3 previous)
+    {
+        float radius = WallRadius(a), halfLength = a.role.HitHalfLength;
+        Vector3 step = a.position - previous;
+        step.y = 0f;
+        float len = step.magnitude;
+        if (len > radius * 0.8f && defense.NearBase(a.position, radius + len + 6f))
+        {
+            int n = Mathf.Min(16, Mathf.CeilToInt(len / (radius * 0.8f)));
+            Vector3 delta = (a.position - previous) / n, cur = previous;
+            for (int i = 1; i < n; i++)
+            {
+                cur += delta;
+                defense.Block(ref cur, radius, a.heading, halfLength);
+            }
+            a.position = cur + delta;
+        }
+        defense.Block(ref a.position, radius, a.heading, halfLength);
+    }
+
     // Chase through a breach if the truck is on the other side of the walls; false = no way.
     bool TryChase(Ant a, TruckEntity truck, out Intent intent)
     {
@@ -1048,7 +1070,7 @@ public partial class AntManager : MonoBehaviour
 
         Vector3 cp = target.ClosestPoint(a.position);
         float dist = Flat(cp - a.position).magnitude;
-        float reach = body + a.role.attackReach * a.role.scale;
+        float reach = bd.Standoff(target, a.position, a.heading, body, a.role.HitHalfLength) + a.role.attackReach * a.role.scale;
         if (dist <= reach) return new Intent { structure = target };
         if (!bd.Route(a.position, cp, body, out Vector3 next)) next = cp;
         float speed = dist > 20f ? a.role.RunSpeed : a.role.WalkSpeed;
@@ -1058,7 +1080,7 @@ public partial class AntManager : MonoBehaviour
     void BiteStructure(Ant a, BaseStructure s, float dt)
     {
         if (s.destroyed) return;
-        float reach = WallRadius(a) + a.role.attackReach * a.role.scale + 0.3f;
+        float reach = defense.Standoff(s, a.position, a.heading, WallRadius(a), a.role.HitHalfLength) + a.role.attackReach * a.role.scale + 0.3f;
         if (s.FlatDistance(a.position) > reach) return;
         a.biteTimer -= dt;
         if (a.biteTimer <= 0f && a.actionTimer <= 0f)
@@ -2076,6 +2098,7 @@ public partial class AntManager : MonoBehaviour
 
     void Land(Ant a)
     {
+        if (defense != null) defense.Block(ref a.position, WallRadius(a), a.heading, a.role.HitHalfLength);
         a.jumpPhase = 3;
         a.jumpTimer = JumpLandLength;
         a.yOffset = 0f;

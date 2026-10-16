@@ -486,35 +486,98 @@ public class BaseDefense : MonoBehaviour
         return true;
     }
 
-    // Pushes a circle (ant body) out of every intact wall segment, the closed gate, towers and
-    // the HQ. Returns true if it touched something.
-    public bool Block(ref Vector3 pos, float radius)
+    // Pushes an ant body out of every intact wall segment, the closed gate, towers, the HQ and the
+    // hangar. The body is a circle (radius) stretched along its heading: the nose (or tail) points
+    // into the wall by up to halfLength, so an ant facing a wall stops with its head at the wall
+    // surface instead of half inside it. Returns true if it touched something.
+    public bool Block(ref Vector3 pos, float radius, Vector3 heading = default, float halfLength = 0f)
     {
-        if (!NearBase(pos, radius + 6f)) return false;
+        if (!NearBase(pos, radius + halfLength + 6f)) return false;
+        heading.y = 0f;
+        if (heading.sqrMagnitude > 1e-4f) heading.Normalize();
+        else halfLength = 0f;
         bool touched = false;
         for (int i = 0; i < structures.Count; i++)
         {
             var s = structures[i];
             if (!Blocks(s)) continue;
-            Vector3 c = s.ClosestPoint(pos);
-            Vector3 d = pos - c;
-            d.y = 0f;
-            float dist = d.magnitude;
-            if (dist >= radius) continue;
-            touched = true;
-            if (dist > 1e-3f)
-            {
-                pos += d / dist * (radius - dist);
-                continue;
-            }
-            // Centre inside the footprint: out through the nearest face.
-            Vector3 l = pos - s.center;
-            float x = Vector3.Dot(l, s.right), z = Vector3.Dot(l, s.forward);
-            float px = s.half.x - Mathf.Abs(x), pz = s.half.y - Mathf.Abs(z);
-            if (px < pz) pos += s.right * Mathf.Sign(x == 0f ? 1f : x) * (px + radius);
-            else pos += s.forward * Mathf.Sign(z == 0f ? 1f : z) * (pz + radius);
+            touched |= PushOut(ref pos, s.center, s.right, s.forward, s.half, radius, heading, halfLength);
+        }
+        var hangar = baseController != null ? baseController.hangar : null;
+        if (hangar != null)
+        {
+            // The hangar is solid for ants (whole footprint, door included): nothing of theirs belongs inside.
+            var t = hangar.transform;
+            touched |= PushOut(ref pos, t.position, t.right, t.forward, new Vector2(hangar.outerSize.x, hangar.outerSize.z) * 0.5f + Vector2.one * 0.3f, radius, heading, halfLength);
         }
         return touched;
+    }
+
+    // Distance from the footprint at which an ant with this body stops against it, for its heading.
+    public float Standoff(BaseStructure s, Vector3 pos, Vector3 heading, float radius, float halfLength)
+    {
+        Vector3 to = s.ClosestPoint(pos) - pos;
+        to.y = 0f;
+        float d = to.magnitude;
+        heading.y = 0f;
+        if (d < 1e-3f || heading.sqrMagnitude < 1e-4f) return radius;
+        return radius + halfLength * Mathf.Abs(Vector3.Dot(heading.normalized, to / d));
+    }
+
+    static bool PushOut(ref Vector3 pos, Vector3 center, Vector3 right, Vector3 forward, Vector2 half, float radius, Vector3 heading, float halfLength)
+    {
+        Vector3 rel = pos - center;
+        float lx = Vector3.Dot(rel, right), lz = Vector3.Dot(rel, forward);
+        float cx = Mathf.Clamp(lx, -half.x, half.x), cz = Mathf.Clamp(lz, -half.y, half.y);
+        Vector3 d = right * (lx - cx) + forward * (lz - cz);
+        d.y = 0f;
+        float dist = d.magnitude;
+        float eff = radius;
+        if (halfLength > 0f && dist > 1e-3f) eff += halfLength * Mathf.Abs(Vector3.Dot(heading, d / dist));
+        if (dist >= eff) return false;
+        if (dist > 1e-3f)
+        {
+            pos += d / dist * (eff - dist);
+            return true;
+        }
+        // Centre inside the footprint: out through the nearest face.
+        float px = half.x - Mathf.Abs(lx), pz = half.y - Mathf.Abs(lz);
+        if (px < pz) pos += right * Mathf.Sign(lx == 0f ? 1f : lx) * (px + radius);
+        else pos += forward * Mathf.Sign(lz == 0f ? 1f : lz) * (pz + radius);
+        return true;
+    }
+
+    // True if a standing wall / closed gate lies between the two points (weapon line of sight): the
+    // segment crosses a wall footprint below the wall top. Analytic, no physics query.
+    public bool LineBlocked(Vector3 from, Vector3 to)
+    {
+        // Quick reject: the segment must reach the wall ring (outer square) at all.
+        float r = OuterHalf;
+        Vector3 a = from - Center, b = to - Center;
+        if ((a.x > r && b.x > r) || (a.x < -r && b.x < -r) || (a.z > r && b.z > r) || (a.z < -r && b.z < -r)) return false;
+        for (int i = 0; i < walls.Count; i++)
+        {
+            var s = walls[i];
+            if (!Blocks(s)) continue;
+            Vector3 l0 = from - s.center, l1 = to - s.center;
+            float x0 = Vector3.Dot(l0, s.right), z0 = Vector3.Dot(l0, s.forward);
+            float x1 = Vector3.Dot(l1, s.right), z1 = Vector3.Dot(l1, s.forward);
+            float t0 = 0f, t1 = 1f;
+            if (!Slab(x0, x1 - x0, s.half.x, ref t0, ref t1) || !Slab(z0, z1 - z0, s.half.y, ref t0, ref t1)) continue;
+            float y = from.y + (to.y - from.y) * t0;
+            if (y < s.center.y + s.height) return true;
+        }
+        return false;
+    }
+
+    static bool Slab(float o, float d, float half, ref float t0, ref float t1)
+    {
+        if (Mathf.Abs(d) < 1e-6f) return Mathf.Abs(o) <= half;
+        float a = (-half - o) / d, b = (half - o) / d;
+        if (a > b) { float t = a; a = b; b = t; }
+        t0 = Mathf.Max(t0, a);
+        t1 = Mathf.Min(t1, b);
+        return t0 <= t1;
     }
 
     void UpdateBreaches()

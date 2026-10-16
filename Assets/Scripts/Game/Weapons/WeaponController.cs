@@ -315,12 +315,22 @@ public class WeaponController : MonoBehaviour
     // Target switch: could this weapon engage the ant right now (range, elevation limits, hangar)?
     public bool CanTarget(AntManager.Ant ant) => weapon != null && Stats != null && !Ignoring && CanEngage(ant.AimPoint, Stats.Range);
 
+    // Truck weapons cannot see through the base walls / a closed gate: no targets behind them unless
+    // the line passes over the wall top (towers shoot from above, so they are not checked).
+    bool BlockedByBaseWall(Vector3 point)
+    {
+        if (!truckWeapon) return false;
+        var defense = BaseDefense.Instance;
+        return defense != null && defense.LineBlocked(PivotPosition, point);
+    }
+
     // In range and inside the elevation limits (not in the dead zone next to the truck).
     bool CanEngage(Vector3 point, float range)
     {
         Vector3 d = point - PivotPosition;
         if (d.x * d.x + d.z * d.z > range * range) return false;
         if (BlockedByHangar(point)) return false;
+        if (BlockedByBaseWall(point)) return false;
         AngleTo(point, out float yaw, out float elevation);
         return elevation >= MinElevation(yaw) - 1f && elevation <= weapon.maxElevation;
     }
