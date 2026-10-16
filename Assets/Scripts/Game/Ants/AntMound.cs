@@ -28,6 +28,7 @@ public class AntMound : MonoBehaviour
         {
             material = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "MoundDirt" };
             material.SetFloat("_Smoothness", 0.05f);
+            Ps1Style.Convert(material);
         }
         material.SetColor("_BaseColor", color);
         return material;

@@ -63,7 +63,9 @@ public class Ps1Style : MonoBehaviour
     {
         if (m == null || Shader == null || IsPs1(m)) return false;
         string n = m.shader != null ? m.shader.name : "";
-        bool known = n.StartsWith("Universal Render Pipeline/") || n == "Standard";
+        // Lit-family only: Unlit/Particles/Terrain/Sprites (FX, UI, bars, ground splat) keep their shader.
+        bool known = n == "Universal Render Pipeline/Lit" || n == "Universal Render Pipeline/Simple Lit"
+                  || n == "Universal Render Pipeline/Baked Lit" || n == "Standard";
         if (!known) return false;
 
         Texture tex = null;
