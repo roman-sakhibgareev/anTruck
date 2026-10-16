@@ -41,7 +41,6 @@ public class FuelStation : MonoBehaviour
         foreach (var truck in TruckEntity.All)
         {
             if (truck.Fuel == null || !truck.IsAlive || truck.Speed > maxSpeed || !InZone(truck.transform.position)) continue;
-            if (baseController != null && baseController.Invaded) continue;
             float want = truck.Fuel.Capacity / Mathf.Max(0.5f, refuelSeconds) * dt;
             want = Mathf.Min(want, truck.Fuel.Capacity - truck.Fuel.Amount);
             if (want <= 0f) continue;
