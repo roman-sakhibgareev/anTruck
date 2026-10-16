@@ -58,13 +58,12 @@ public static class WorldActions
         return truck != null && truck.Fuel != null && litres > 0f ? truck.Fuel.Add(litres) : 0f;
     }
 
-    // Base repairs from the garage ("База" tab), paid from the shared storage. Not while ants
-    // are inside the walls. rebuild: put destroyed ones back instead of fixing damaged ones.
+    // Base repairs from the garage ("База" tab), paid from the shared storage. Allowed with ants inside (only truck healing is blocked). rebuild: put destroyed ones back instead of fixing damaged ones.
     public static bool TryRepairBase(int playerId, StructureKind kind, bool rebuild)
     {
         var game = GameManager.Instance;
         var defense = game != null ? game.baseController.defense : null;
-        if (defense == null || defense.Invaded || game.IsDefeated || game.TruckOfPlayer(playerId) == null) return false;
+        if (defense == null || game.IsDefeated || game.TruckOfPlayer(playerId) == null) return false;
         int cost = rebuild ? defense.RebuildCost(kind, out int count) : defense.RepairCost(kind, out _, out count);
         if (count == 0 || !game.baseController.TrySpend(cost)) return false;
         if (rebuild) defense.Rebuild(kind);

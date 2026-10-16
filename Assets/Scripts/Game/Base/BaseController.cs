@@ -5,7 +5,7 @@ using UnityEngine;
 // every truck inside, the garage (Hangar: a truck inside it can open the upgrade view) and the gate. Walls, gate segments, towers and the HQ
 // (their health, breaches, what stops the ants) are BaseDefense. The gate sinks into the
 // ground while any truck is near it and rises once the opening is clear. While ants are
-// inside the walls nothing is unloaded or repaired.
+// inside the walls trucks are not repaired (everything else keeps working).
 public class BaseController : MonoBehaviour
 {
     public EconomySettings economy;
@@ -90,7 +90,7 @@ public class BaseController : MonoBehaviour
             if (d.x * d.x + d.z * d.z < r2) { enemiesNearGate = true; return; }
         }
     }
-    // Ants inside the walls: no unloading, no repairs.
+    // Ants inside the walls: the only thing blocked is healing the truck (see Docs/Design/BASE_SERVICES.md).
     public bool Invaded => defense != null && defense.Invaded;
 
     // (truck, biomass unloaded when it drove in)
@@ -122,8 +122,8 @@ public class BaseController : MonoBehaviour
             Vector3 local = transform.InverseTransformPoint(truck.transform.position);
             bool alive = truck.IsAlive;
             bool inside = alive && Mathf.Abs(local.x) < innerHalfSize.x && Mathf.Abs(local.z) < innerHalfSize.y;
-            // With ants inside a truck only counts as arrived once they are gone (then it unloads).
-            bool arrived = inside && !invaded;
+            // Ants inside the walls block only the truck's repair; unloading, ammo and the rest keep working.
+            bool arrived = inside;
             if (arrived && !truck.AtBase) OnTruckEntered(truck);
             truck.AtBase = arrived;
             truck.InGarage = inside && hangar != null && hangar.IsInside(truck.transform.position);

@@ -141,11 +141,11 @@ public class GameUI : MonoBehaviour
             hintText.text = SovietUI.Rich.Hi("E") + " — открыть ворота";
         else if (baseController.GatePromptFor(Truck) == BaseController.GatePrompt.Blocked)
             hintText.text = SovietUI.Rich.Bad("Ворота заперты — враги рядом");
-        else if (baseController.Invaded && inBaseArea)
-            hintText.text = SovietUI.Rich.Bad("Муравьи на базе! Разгрузка и ремонт недоступны");
+        else if (baseController.Invaded && inBaseArea && health.Current < health.Max && !Truck.InGarage)
+            hintText.text = SovietUI.Rich.Bad("Враги на базе — ремонт недоступен");
         else if (Truck.Fuel != null && Truck.Fuel.Refueling) hintText.text = $"Заправка…  {Truck.Fuel.Amount:0} / {Truck.Fuel.Capacity:0} л";
         else if (Truck.InGarage) hintText.text = SovietUI.Rich.Hi("E") + " — открыть гараж";
-        else if (Truck.AtBase) hintText.text = health.Current < health.Max ? "На базе — ремонт" : "На базе";
+        else if (Truck.AtBase) hintText.text = health.Current < health.Max ? (baseController.Invaded ? SovietUI.Rich.Bad("Враги на базе — ремонт недоступен") : "На базе — ремонт") : "На базе";
         else hintText.text = "";
 
         bool manualAim = TruckWeapons.ManualAim;

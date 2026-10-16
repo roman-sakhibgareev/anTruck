@@ -100,10 +100,9 @@ public class GarageUI : MonoBehaviour
     {
         var defense = baseController.defense;
         if (defense == null) return;
-        bool invaded = defense.Invaded;
         int storage = baseController.Storage;
         baseHeader.text = $"БАЗА     Склад: {storage} био";
-        baseWarning.text = invaded ? "<color=#" + SovietUI.Hex(SovietUI.Danger) + ">Муравьи на базе — ремонт недоступен</color>" : "Ремонт — за биомассу со склада";
+        baseWarning.text = "Ремонт — за биомассу со склада";
         foreach (var row in baseRows)
         {
             int hp = defense.TotalHealth(row.kind, out float max);
@@ -111,9 +110,9 @@ public class GarageUI : MonoBehaviour
             int rebuildCost = defense.RebuildCost(row.kind, out int destroyed);
             row.status.text = $"{KindName(row.kind)}\n<size=18>прочность {hp} / {Mathf.RoundToInt(max)}" +
                               (destroyed > 0 ? ", <color=#" + SovietUI.Hex(SovietUI.Danger) + $">разрушено: {destroyed}</color>" : "") + "</size>";
-            row.repair.interactable = !invaded && damaged > 0 && storage >= repairCost;
+            row.repair.interactable = damaged > 0 && storage >= repairCost;
             row.repairLabel.text = damaged > 0 ? $"Починить {Mathf.RoundToInt(missing)} HP — {repairCost} био" : "Целы";
-            row.rebuild.interactable = !invaded && destroyed > 0 && storage >= rebuildCost;
+            row.rebuild.interactable = destroyed > 0 && storage >= rebuildCost;
             row.rebuildLabel.text = destroyed > 0 ? $"Восстановить ({destroyed}) — {rebuildCost} био" : "Нечего восстанавливать";
         }
 

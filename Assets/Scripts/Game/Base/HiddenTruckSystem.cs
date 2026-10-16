@@ -179,7 +179,7 @@ public class HiddenTruckSystem : MonoBehaviour
         PlaceTowed(tower, tspec, towed);
 
         Vector3 center = towed.truck.position;
-        if (!baseController.Invaded && baseController.IsInside(center)) Deliver();
+        if (baseController.IsInside(center)) Deliver();
     }
 
     void PlaceTowed(TruckEntity tower, TruckSpec tspec, HiddenTruckSite site)
