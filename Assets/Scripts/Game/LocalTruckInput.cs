@@ -28,12 +28,19 @@ public class LocalTruckInput : MonoBehaviour
             if (kb.enterKey.wasPressedThisFrame || kb.rKey.wasPressedThisFrame) truck.QueueAction(TruckActions.Respawn);
             if (kb.eKey.wasPressedThisFrame) truck.QueueAction(TruckActions.Interact);
             if (kb.tKey.wasPressedThisFrame) TruckWeapons.ManualAim = !TruckWeapons.ManualAim;
-            // Ammo: Tab picks the turret, Q cycles the kind it fires.
+            // Tab: the weapons' target moves to the next enemy (nearest first).
+            if (kb.tabKey.wasPressedThisFrame && !TruckWeapons.ManualAim)
+            {
+                TargetSwitch.EnsureExists();
+                TargetSwitch.Next(truck);
+            }
+            // Ammo: X picks the turret, Q cycles the kind it fires (Shift+Q backwards).
             if (truck.Ammo != null && truck.Weapons != null)
             {
                 int mounts = truck.Weapons.MountCount;
-                if (mounts > 0 && kb.tabKey.wasPressedThisFrame) truck.Ammo.SelectedMount = (truck.Ammo.SelectedMount + 1) % mounts;
-                if (mounts > 0 && kb.qKey.wasPressedThisFrame) truck.Ammo.Cycle(Mathf.Clamp(truck.Ammo.SelectedMount, 0, mounts - 1));
+                if (mounts > 0 && kb.xKey.wasPressedThisFrame) truck.Ammo.SelectedMount = (truck.Ammo.SelectedMount + 1) % mounts;
+                if (mounts > 0 && kb.qKey.wasPressedThisFrame)
+                    truck.Ammo.Cycle(Mathf.Clamp(truck.Ammo.SelectedMount, 0, mounts - 1), kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed ? -1 : 1);
             }
         }
         if (DebugOptions.TryGetAutopilot(truck.transform, out float autoThrottle, out float autoSteer))

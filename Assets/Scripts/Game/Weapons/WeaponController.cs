@@ -129,7 +129,21 @@ public class WeaponController : MonoBehaviour
             antTarget = null;
             hillTarget = null;
         }
-        else ValidateTargets(range);
+        else
+        {
+            ValidateTargets(range);
+            // Target switch (Tab): a truck weapon that can reach the chosen ant shoots it; others keep their own pick.
+            if (truckWeapon && !Ignoring)
+            {
+                var forced = TargetSwitch.Current;
+                if (forced != null && forced != antTarget && CanEngage(forced.AimPoint, range))
+                {
+                    antTarget = forced;
+                    antTargetId = forced.id;
+                    hillTarget = null;
+                }
+            }
+        }
         retargetTimer -= dt;
         if (!manual && retargetTimer <= 0f)
         {
@@ -297,6 +311,9 @@ public class WeaponController : MonoBehaviour
         var hangar = gm != null && gm.baseController != null ? gm.baseController.hangar : null;
         return hangar != null && hangar.IsInside(PivotPosition) && !hangar.IsInside(point);
     }
+
+    // Target switch: could this weapon engage the ant right now (range, elevation limits, hangar)?
+    public bool CanTarget(AntManager.Ant ant) => weapon != null && Stats != null && !Ignoring && CanEngage(ant.AimPoint, Stats.Range);
 
     // In range and inside the elevation limits (not in the dead zone next to the truck).
     bool CanEngage(Vector3 point, float range)

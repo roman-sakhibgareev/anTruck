@@ -194,7 +194,7 @@ public class GameUI : MonoBehaviour
         fuelWarning = level;
     }
 
-    // Ammo strip under the weapon plate: the kind each turret fires and what is left (Q / Tab change them).
+    // Ammo strip under the weapon plate: the kind each turret fires and what is left (Q / X change them).
     void UpdateAmmo()
     {
         var ammo = Truck.Ammo;
@@ -206,7 +206,7 @@ public class GameUI : MonoBehaviour
         if (ammo.SelectedMount >= mounts) ammo.SelectedMount = 0;
         var sb = ammoBuilder;
         sb.Clear();
-        sb.Append(SovietUI.Rich.Hi("БОЕЗАПАС")).Append("  <size=16>Q — тип").Append(mounts > 1 ? ", Tab — орудие" : "").Append("</size>\n");
+        sb.Append(SovietUI.Rich.Hi("БОЕЗАПАС")).Append("  <size=16>Q — тип (Shift+Q назад)").Append(mounts > 1 ? ", X — орудие" : "").Append("</size>\n");
         for (int m = 0; m < mounts; m++)
         {
             var slot = weapons.GetSlot(m);

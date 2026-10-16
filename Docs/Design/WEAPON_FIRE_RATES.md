@@ -44,3 +44,10 @@ No scene rebuild needed (assets edited directly). Existing saves keep their pack
 **Code:** `WeaponController.BlockedByHangar` (called from `CanEngage`, so target acquisition and validation both use it). Only `truckWeapon` mounts; base towers are unaffected.
 **Decision:** simple "inside hangar" gate instead of raycasts: a truck weapon whose pivot is inside `Hangar.IsInside` cannot target a point outside the hangar interior. No physics queries, so no per-retarget cost and no dependence on wall collider layers. Targets dropped by `ValidateTargets` the moment the truck drives in.
 **Known gaps:** doors-open shooting out of the hangar is also blocked (intended: trucks only pass through). Base perimeter walls/gate are not covered (outdoor shooting over them stays as before). Targets inside the hangar are allowed.
+
+## Spread x1.5 (2026-10-17)
+**Status:** done, compiles; not play-tested.
+- hmg127 3 -> 4.5 deg (twin 5.175), cannon20 2 -> 3 (twin 3.45), cannon30 1.5 -> 2.25 (twin 2.5875). Edited in `PrototypeSceneBuilder.BuildWeapons` (singles; twins stay single x1.15) and the six `Assets/Prototype/Weapons/*.asset` files. SPAS-12 (15 / 17.25) untouched.
+- `tower_hmg127.asset` (base tower, spread 3) was NOT changed: the request listed the truck weapons only. Say so if towers should get x1.5 too.
+- `FireTolerance` = max(aimTolerance 3, min(spread/2, 8)): the new spreads give spread/2 = 1.1-2.6 deg, still below the 3 deg floor, so the fire gate is unchanged and needs no adjustment. Practical effect: more shots miss at range, aim gate as before.
+- The weapon .asset diff also contains `fixedRange: 0` lines, a Unity reserialisation unrelated to this change.
