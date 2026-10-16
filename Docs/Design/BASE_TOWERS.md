@@ -24,7 +24,7 @@
 
 ## Process notes
 - `tower_hmg127.asset` and `BaseDefenseSettings.asset` were edited directly; no scene rebuild needed. Old saves keep their tower level.
-- `tower_hmg127.asset` also carries another session's `fixedRange` line, which this commit leaves out.
+- The builder, `tower_hmg127.asset` (with another session's `fixedRange` line) and the `ProjectileSystem` change were swept into another session's commit (7d85dcf) before mine; this commit holds the rest.
 
 ## Implementation log
 - 2026-10-17: damage parity, −90° minimum elevation, own-structure skip in projectile raycast.
