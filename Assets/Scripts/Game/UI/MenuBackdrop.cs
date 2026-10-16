@@ -6,6 +6,7 @@ using UnityEngine;
 // horizon. A separate diorama high above the map, seen by its own camera; the real world (paused
 // behind the menu) is not touched, only the fog / ambient / sun are borrowed and restored in
 // Hide(). Everything runs on unscaled time (the game is paused while the menu is up).
+[DefaultExecutionOrder(300)]
 public partial class MenuBackdrop : MonoBehaviour
 {
     // ---- Tuning ----
@@ -25,6 +26,7 @@ public partial class MenuBackdrop : MonoBehaviour
     const float GiantZ = 660f, GiantRange = 760f;
     static readonly Color FogColor = new Color(0.40f, 0.30f, 0.34f);
     const float FogDensity = 0.0022f;
+    const float MenuPs1FogEnd = 1100f;                 // linear range of the PS1 shader fog (it has no exponential mode)
     // Hives: x, z, extra scale. The hive models are ~190 m wide; they stand twice as far as the
     // first version (and are scaled up a bit so they still read through the fog).
     static readonly Vector3[] HiveSpots = { new Vector3(110f, 700f, 1.7f), new Vector3(420f, 800f, 1.8f), new Vector3(800f, 830f, 1.6f) };
@@ -467,6 +469,24 @@ public partial class MenuBackdrop : MonoBehaviour
     }
 
     // ---------- Update ----------
+
+    // Ps1Atmosphere (order 200) rewrites the PS1 override fog and RenderSettings fog every frame with the in-game
+    // day/night murk (night: near black, 70-150 m). Run after it and put the menu's own fog back, otherwise the
+    // hives and the giant at 700+ m fade to black instead of into the horizon colour of the menu sky.
+    void LateUpdate()
+    {
+        if (!shown) return;
+        RenderSettings.fog = true;
+        RenderSettings.fogMode = FogMode.Exponential;
+        RenderSettings.fogColor = FogColor;
+        RenderSettings.fogDensity = FogDensity;
+        if (Ps1Style.Enabled)
+        {
+            Ps1Style.OverrideFog = true;
+            Ps1Style.FogStart = 20f; Ps1Style.FogEnd = MenuPs1FogEnd;
+            Ps1Style.FogColor = FogColor;
+        }
+    }
 
     void Update()
     {
