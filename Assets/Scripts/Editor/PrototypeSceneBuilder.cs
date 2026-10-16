@@ -196,6 +196,7 @@ public static class PrototypeSceneBuilder
         var tankVisuals = GetOrAdd<FuelTankVisuals>(car);
         tankVisuals.material = upgradeVisuals.material;
         tankVisuals.models = LoadModels("Assets/Models/Trucks/FuelTanks", "FT_");
+        GetOrAdd<CarrotRod>(car);
         var ammoVisuals = GetOrAdd<AmmoPackVisuals>(car);
         ammoVisuals.material = upgradeVisuals.material;
         ammoVisuals.models = LoadModels("Assets/Models/Trucks/AmmoPacks", "AP_");

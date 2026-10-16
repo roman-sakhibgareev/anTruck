@@ -189,7 +189,7 @@ public class GameUI : MonoBehaviour
         if (fuel == null || !Truck.IsAlive) return;
         int level = fuel.IsEmpty ? 2 : fuel.IsLow ? 1 : 0;
         if (level > fuelWarning)
-            ShowToast(level == 2 ? SovietUI.Rich.Bad("Бак пуст!") + " Двигатель встал" : SovietUI.Rich.Hi("Мало топлива") + " — пора на заправку");
+            ShowToast(level == 2 ? SovietUI.Rich.Bad("Бак пуст!") + " Двигатель встал, едем на морковке" : SovietUI.Rich.Hi("Мало топлива") + " — пора на заправку");
         fuelWarning = level;
     }
 

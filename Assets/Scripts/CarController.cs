@@ -94,7 +94,11 @@ public class CarController : MonoBehaviour
     public float Throttle => throttleNow;
     public float Brake => brakeNow;
     public bool Handbrake => handbrakeNow;
-    // Empty tank: the engine gets no throttle (the truck coasts and brakes normally).
+    // Empty tank: the truck crawls (see crawlSpeedKmh), no fuel is burnt.
+    [Tooltip("Out of fuel: the truck still creeps forward / back at up to this speed, km/h.")]
+    public float crawlSpeedKmh = 4f;
+    [Tooltip("Out of fuel: pedal travel allowed while crawling (0-1).")]
+    public float crawlThrottle = 0.35f;
     public bool OutOfFuel => entity != null && entity.Fuel != null && entity.Fuel.IsEmpty;
     public float RedlineRpm => Tuning.redlineRpm;
     public float TopSpeedKmh => Profile.topSpeed * 3.6f * Mathf.Max(0.05f, powerMultiplier * cardTopSpeed * (entity != null ? entity.SlowFactor : 1f));
@@ -305,7 +309,10 @@ public class CarController : MonoBehaviour
                 reverse = true;
             }
         }
-        if (!inputEnabled || OutOfFuel) throttle = 0f;
+        // Empty tank: no real engine, the truck only crawls (a push by hand / the last fumes). Steering and brakes work as usual.
+        bool crawl = inputEnabled && OutOfFuel;
+        if (!inputEnabled) throttle = 0f;
+        else if (crawl) throttle = Mathf.Min(throttle, crawlThrottle);
         // Pedals and the wheel are not instant (DriveTuning pedal feel).
         throttle = Mathf.MoveTowards(pedalPosition, throttle, (throttle > pedalPosition ? t.throttleRise : t.throttleFall) * dt);
         pedalPosition = throttle;
@@ -332,6 +339,7 @@ public class CarController : MonoBehaviour
         motor *= Mathf.Lerp(1f, Mathf.Clamp01(1f - (spin - 0.45f) * 2.5f) * 0.65f + 0.35f * Mathf.Clamp01(1f - (spin - 0.45f)), t.tractionControl);
         float cap = profile.topSpeed * power * 1.03f;
         if (Mathf.Abs(forwardSpeed) > cap && Mathf.Sign(forwardSpeed) == Mathf.Sign(motor)) motor = 0f;
+        if (crawl && Mathf.Abs(forwardSpeed) > crawlSpeedKmh / 3.6f && Mathf.Sign(forwardSpeed) == Mathf.Sign(motor)) motor = 0f;
 
         // Steering: the angle chases the target at a limited rate, and the reachable lock
         // shrinks with speed so full-lock turns at speed don't flick the truck over.

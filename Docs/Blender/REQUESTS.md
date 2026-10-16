@@ -21,6 +21,7 @@ Single list of every model/asset a feature needs from the Blender agent. Claude 
 | 13 | Low-poly pass 3: buildings, hangar, towers, mounds | Base/, mounds, village buildings | same script, planar dissolve first, keep colliders | Current models | **done** 2026-10-16 (FBX round trip, see PS1_STYLE.md) | 2026-10-16 |
 | 14 | Low-poly pass 4: props | Props/* (66+ variety props) | same script, ratio 25-40% | Current models | **done** 2026-10-16 (FBX round trip, see PS1_STYLE.md) | 2026-10-16 |
 | 15 | Low-poly pass 5: loot, orbs, projectiles, upgrade kit, tanks, ammo packs, tires | Loot/, Projectiles/, Upgrades/, FuelTanks, AmmoPacks | same script; keep Sock_ empties and nose +Y on projectiles | Current models | **partly done** 2026-10-16: loot, upgrades, projectiles; tanks/ammo/tires open | 2026-10-16 |
+| 16 | Empty-tank joke (`Docs/Design/FUEL.md`, Crawl on an empty tank) | `CARROT_ROD` model: fishing rod mounted on the truck front with a carrot on a line (optional separate `CARROT` so Unity can sway it) | Origin = mount point on the hood front, rod leans ~38 deg forward-up, ~2.3 m long at GAZ-AA scale (Unity scales by chassis width), carrot pivot at the line tip, <300 tris | Primitive rod, line, capsule carrot and leaves (`CarrotRod.cs`) | **open** (optional, low priority) | 2026-10-17 |
 
 ## How to use
 - One row per asset (or per kit when it is delivered together). Put anything longer than a cell into a brief file in this folder and link it.
