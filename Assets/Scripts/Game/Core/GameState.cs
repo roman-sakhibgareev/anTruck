@@ -57,4 +57,25 @@ public class WorldStats
     public int antsKilled;
     public int queensKilled;
     public int evolutionKills;
+    // Lifetime totals for the Stats screen (STATS_SCREEN.md). Old saves lack these fields: they start at zero.
+    public int deaths;
+    public int[] killsByRole = new int[AntRole.Count];   // index = AntRoleType
+    public float distanceM;
+    public long bioCollected;
+    public long xpCollected;
+    public int bestLevel;
+    public float longestLife;                            // seconds the local truck lived at best
+
+    public int KillsOf(int role) => killsByRole != null && role >= 0 && role < killsByRole.Length ? killsByRole[role] : 0;
+
+    public void AddKill(int role)
+    {
+        if (killsByRole == null || killsByRole.Length < AntRole.Count)
+        {
+            var grown = new int[AntRole.Count];
+            if (killsByRole != null) System.Array.Copy(killsByRole, grown, killsByRole.Length);
+            killsByRole = grown;
+        }
+        if (role >= 0 && role < killsByRole.Length) killsByRole[role]++;
+    }
 }

@@ -154,6 +154,7 @@ public class GameManager : MonoBehaviour
         GameTime += dt;
         foreach (var truck in TruckEntity.All)
             if (truck.PlayerId != 0 && truck.IsAlive) truck.State.lifetime += dt;
+        TrackDistance();
 
         // Menu keys are the local client's UI, not truck input.
         var kb = Keyboard.current;
@@ -422,6 +423,23 @@ public class GameManager : MonoBehaviour
     void OnTruckDied(TruckEntity truck)
     {
         Sfx.Play(Sfx.Id.TruckDeath, truck.transform.position);
+    // Distance the living local truck has driven; jumps (respawn, flip, load) are not counted.
+    Vector3 lastTruckPos;
+    bool hasLastTruckPos;
+    void TrackDistance()
+    {
+        if (localTruck == null || !localTruck.IsAlive) { hasLastTruckPos = false; return; }
+        Vector3 p = localTruck.transform.position;
+        if (hasLastTruckPos)
+        {
+            float d = Vector3.Distance(p, lastTruckPos);
+            if (d < 60f) Stats.distanceM += d;
+        }
+        lastTruckPos = p;
+        hasLastTruckPos = true;
+        if (localTruck.Experience != null && localTruck.Experience.Level > Stats.bestLevel) Stats.bestLevel = localTruck.Experience.Level;
+    }
+
         StructureViews.Burst(truck.transform.position + Vector3.up, 2.5f, FirstMaterial(truck), 25);
 
         // A truck nobody drives (debug dummy) just disappears.
@@ -435,6 +453,9 @@ public class GameManager : MonoBehaviour
         var report = new DeathReport
         {
             level = truck.Experience.Level,
+        Stats.deaths++;
+        Stats.longestLife = Mathf.Max(Stats.longestLife, truck.State.lifetime);
+        Stats.bestLevel = Mathf.Max(Stats.bestLevel, truck.Experience.Level);
             cargo = truck.Cargo.Amount,
             lifetime = truck.State.lifetime,
             kills = truck.State.kills,
@@ -548,6 +569,7 @@ public class GameManager : MonoBehaviour
         Evolution.RegisterKill(ant.Role);
         if (ant.Role == AntRoleType.Queen) Stats.queensKilled++;
         var killer = TruckEntity.Find(killerId);
+        Stats.AddKill((int)ant.Role);
         if (killer != null && killer.Experience != null && killer.PlayerId != 0)
             killer.State.kills++;
         // Elites pay more for every affix.

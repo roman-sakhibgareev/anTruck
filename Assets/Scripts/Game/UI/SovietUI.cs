@@ -202,7 +202,10 @@ public static class SovietUI
         UIFactory.Place(body.rectTransform, Vector2.zero, Vector2.one, new Vector2(22f, 70f), new Vector2(-22f, -80f));
 
         stamp = Label("Stamp", image.transform, 30, TextAnchor.MiddleCenter, true, StampRed, false);
-        UIFactory.PlaceCentered(stamp.rectTransform, new Vector2(0.5f, 0f), new Vector2(34f, 40f), new Vector2(230f, 44f));
+        UIFactory.PlaceCentered(stamp.rectTransform, new Vector2(0.5f, 0f), new Vector2(20f, 40f), new Vector2(300f, 44f));
+        stamp.resizeTextForBestFit = true;
+        stamp.resizeTextMinSize = 18;
+        stamp.resizeTextMaxSize = 30;
         stamp.rectTransform.localEulerAngles = new Vector3(0f, 0f, 5f);
 
         key = Label("Key", image.transform, 22, TextAnchor.MiddleLeft, false, Ink, false);

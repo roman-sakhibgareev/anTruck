@@ -273,7 +273,7 @@ public class GameUI : MonoBehaviour
             choiceTiers[i].color = tierColor;
             choiceTitles[i].text = o.title.ToUpperInvariant();
             choiceTexts[i].text = o.description;
-            choiceStamps[i].text = $"УЖЕ: {stats.GetLevel(o.type)}";
+            choiceStamps[i].text = $"НА ГРУЗОВИКЕ: {stats.GetLevel(o.type)}";
         }
         levelUpPanel.SetActive(true);
     }

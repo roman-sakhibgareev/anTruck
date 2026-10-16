@@ -75,6 +75,14 @@ public class BiomassSystem : MonoBehaviour
         return best;
     }
 
+    // Lifetime totals of the local player's truck (Stats screen).
+    static void Track(TruckEntity truck, bool xp, int amount)
+    {
+        var game = GameManager.Instance;
+        if (game == null || truck != game.LocalTruck || amount <= 0) return;
+        if (xp) game.Stats.xpCollected += amount; else game.Stats.bioCollected += amount;
+    }
+
     public void DropXp(Vector3 position, int amount) => Drop(position, amount, true);
 
     public void Drop(Vector3 position, int amount, bool xp = false)
@@ -155,11 +163,14 @@ public class BiomassSystem : MonoBehaviour
                     if (p.xp)
                     {
                         p.collector.Experience.Add(p.amount);
+                        Track(p.collector, true, p.amount);
                         p.amount = 0;
                     }
                     else
                     {
-                        p.amount -= p.collector.Cargo.Add(p.amount);
+                        int taken = p.collector.Cargo.Add(p.amount);
+                        Track(p.collector, false, taken);
+                        p.amount -= taken;
                     }
                     if (p.amount <= 0)
                     {

@@ -11,8 +11,8 @@ public class MenuUI : MonoBehaviour
 {
     public GameManager game;
 
-    GameObject mainMenu, pauseMenu, settingsMenu, graphicsMenu, helpMenu, confirmDialog, slotMenu;
-    Button continueButton, loadButton;
+    GameObject mainMenu, pauseMenu, settingsMenu, graphicsMenu, helpMenu, confirmDialog, slotMenu, statsMenu;
+    Button continueButton, loadButton, statsButton;
     Text continueLabel, saveNote, confirmText, confirmYesLabel, slotTitle;
     Action confirmAction;
     enum SlotMode { New, Load, Save }
@@ -36,6 +36,7 @@ public class MenuUI : MonoBehaviour
         BuildSettings(root);
         BuildGraphics(root);
         BuildHelp(root);
+        BuildStatsScreen(root);
         BuildSlots(root);
         BuildConfirm(root);
 
@@ -44,6 +45,7 @@ public class MenuUI : MonoBehaviour
         settingsMenu.SetActive(false);
         graphicsMenu.SetActive(false);
         helpMenu.SetActive(false);
+        statsMenu.SetActive(false);
         slotMenu.SetActive(false);
         confirmDialog.SetActive(false);
     }
@@ -78,17 +80,18 @@ public class MenuUI : MonoBehaviour
         title.lineSpacing = 0.85f;
         UIFactory.Place(title.rectTransform, Vector2.zero, Vector2.one, new Vector2(10f, 10f), new Vector2(-10f, -10f));
 
-        continueButton = Menu("Continue", frame.transform, "", () => game.ContinueLatest(), 60f, 104f);
+        continueButton = Menu("Continue", frame.transform, "", () => game.ContinueLatest(), 70f, 104f);
         continueLabel = continueButton.GetComponentInChildren<Text>();
-        Menu("NewGame", frame.transform, "Новая игра", () => ShowSlots(SlotMode.New), -50f);
-        loadButton = Menu("Load", frame.transform, "Загрузить игру", () => ShowSlots(SlotMode.Load), -150f);
-        Menu("Settings", frame.transform, "Настройки", () => ShowSettings(true), -250f);
-        Menu("Quit", frame.transform, "Выйти из игры", () => game.QuitGame(), -350f);
+        Menu("NewGame", frame.transform, "Новая игра", () => ShowSlots(SlotMode.New), -30f, 80f);
+        loadButton = Menu("Load", frame.transform, "Загрузить игру", () => ShowSlots(SlotMode.Load), -120f, 80f);
+        statsButton = Menu("Stats", frame.transform, "Статистика", ShowStatsFromSave, -210f, 80f);
+        Menu("Settings", frame.transform, "Настройки", () => ShowSettings(true), -300f, 80f);
+        Menu("Quit", frame.transform, "Выйти из игры", () => game.QuitGame(), -390f, 80f);
 
         VersionLabel(frame.transform);
 
         saveNote = SovietUI.Label("Note", frame.transform, 20, TextAnchor.MiddleLeft, false);
-        UIFactory.PlaceCentered(saveNote.rectTransform, new Vector2(0f, 0.5f), new Vector2(PanelX, -440f), new Vector2(ButtonW, 70f));
+        UIFactory.PlaceCentered(saveNote.rectTransform, new Vector2(0f, 0.5f), new Vector2(PanelX, -470f), new Vector2(ButtonW, 70f));
 
         // Ants walk over the plate and its buttons (a layer above them, same rect as the plate).
         var antArea = new GameObject("AntArea", typeof(RectTransform)).GetComponent<RectTransform>();
@@ -258,12 +261,13 @@ public class MenuUI : MonoBehaviour
         UIFactory.Stretch(pTitle.rectTransform);
 
         PauseButton(plate.transform, "Продолжить (Esc)", () => game.SetPause(PauseReason.Escape, false), 230f);
-        PauseButton(plate.transform, "Сохранить игру", () => ShowSlots(SlotMode.Save), 150f);
-        PauseButton(plate.transform, "Загрузить игру", () => ShowSlots(SlotMode.Load), 70f);
-        PauseButton(plate.transform, "Карточки (C)", () => CardsPanel.Instance?.Show(game.LocalTruck.Stats.Picks, "КАРТОЧКИ ГРУЗОВИКА", false), -10f);
-        PauseButton(plate.transform, "Настройки", () => ShowSettings(true), -90f);
-        PauseButton(plate.transform, "Помощь", () => helpMenu.SetActive(true), -170f);
-        PauseButton(plate.transform, "Выйти в меню", () => game.QuitToMenu(), -250f);
+        PauseButton(plate.transform, "Сохранить игру", () => ShowSlots(SlotMode.Save), 160f);
+        PauseButton(plate.transform, "Загрузить игру", () => ShowSlots(SlotMode.Load), 90f);
+        PauseButton(plate.transform, "Карточки (C)", () => CardsPanel.Instance?.Show(game.LocalTruck.Stats.Picks, "КАРТОЧКИ ГРУЗОВИКА", false), 20f);
+        PauseButton(plate.transform, "Статистика", () => ShowStats(game.Stats, game.GameTime, "Текущая игра"), -50f);
+        PauseButton(plate.transform, "Настройки", () => ShowSettings(true), -120f);
+        PauseButton(plate.transform, "Помощь", () => helpMenu.SetActive(true), -190f);
+        PauseButton(plate.transform, "Выйти в меню", () => game.QuitToMenu(), -260f);
         PauseButton(plate.transform, "Выйти из игры", () => game.QuitGame(), -330f);
         SovietUI.Ants(plate.transform, 7);
 
@@ -317,7 +321,7 @@ public class MenuUI : MonoBehaviour
     {
         var b = SovietUI.Button(text, parent, onClick, out var label, 34);
         label.text = text;
-        UIFactory.PlaceCentered((RectTransform)b.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, y), new Vector2(480f, 76f));
+        UIFactory.PlaceCentered((RectTransform)b.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, y), new Vector2(480f, 64f));
     }
 
     // ---------- Settings ----------
@@ -422,6 +426,80 @@ public class MenuUI : MonoBehaviour
         bLabel.text = "Назад";
         UIFactory.PlaceCentered((RectTransform)back.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -360f), new Vector2(420f, 70f));
         SovietUI.Ants(t, 6);
+    }
+
+    // ---------- Stats page (lifetime totals kept in the save: WorldStats, see STATS_SCREEN.md) ----------
+
+    Text statsTotals, statsKills, statsSource;
+
+    void BuildStatsScreen(Transform root)
+    {
+        var bg = UIFactory.Image("StatsMenu", root, SovietUI.Dim);
+        UIFactory.Stretch(bg.rectTransform);
+        statsMenu = bg.gameObject;
+        var plate = SovietUI.LargePanel("Plate", bg.transform);
+        UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1160f, 860f));
+        var banner = SovietUI.RedPlate("Banner", plate.transform);
+        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 366f), new Vector2(620f, 84f));
+        var title = SovietUI.Label("Title", banner.transform, 54, TextAnchor.MiddleCenter);
+        title.text = "СТАТИСТИКА";
+        UIFactory.Stretch(title.rectTransform);
+        var t = plate.transform;
+
+        statsSource = SovietUI.Label("Source", t, 22, TextAnchor.MiddleCenter, false);
+        UIFactory.PlaceCentered(statsSource.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 300f), new Vector2(1000f, 36f));
+        statsTotals = SovietUI.Label("Totals", t, 28, TextAnchor.UpperLeft, false);
+        statsTotals.horizontalOverflow = HorizontalWrapMode.Wrap;
+        UIFactory.PlaceCentered(statsTotals.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-290f, 20f), new Vector2(520f, 560f));
+        statsKills = SovietUI.Label("Kills", t, 28, TextAnchor.UpperLeft, false);
+        statsKills.horizontalOverflow = HorizontalWrapMode.Wrap;
+        UIFactory.PlaceCentered(statsKills.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(290f, 20f), new Vector2(520f, 560f));
+
+        var back = SovietUI.Button("Back", t, () => statsMenu.SetActive(false), out var bLabel, 32);
+        bLabel.text = "Назад";
+        UIFactory.PlaceCentered((RectTransform)back.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -360f), new Vector2(420f, 70f));
+        SovietUI.Ants(t, 6);
+    }
+
+    // Main menu: totals of the slot that Continue would load.
+    void ShowStatsFromSave()
+    {
+        int slot = SaveSystem.LatestSlot();
+        if (slot == 0 || !SaveSystem.TryLoad(slot, out SaveData data)) return;
+        ShowStats(data.stats ?? new WorldStats(), data.gameTime, $"Слот {slot}");
+    }
+
+    static string Dur(float seconds)
+    {
+        var d = TimeSpan.FromSeconds(seconds);
+        return $"{(int)d.TotalHours}:{d.Minutes:00}:{d.Seconds:00}";
+    }
+
+    void ShowStats(WorldStats s, float gameTime, string source)
+    {
+        statsSource.text = source;
+        string Row(string name, string value) => $"{name}: {SovietUI.Rich.Hi(value)}\n";
+        statsTotals.text =
+            Row("Времени в игре", Dur(gameTime)) +
+            Row("Смертей", s.deaths.ToString()) +
+            Row("Лучший заезд", Dur(s.longestLife)) +
+            Row("Высший уровень", Mathf.Max(1, s.bestLevel).ToString()) +
+            Row("Проехано", s.distanceM >= 1000f ? $"{s.distanceM / 1000f:0.0} км" : $"{s.distanceM:0} м") +
+            Row("Собрано биомассы", s.bioCollected.ToString("N0")) +
+            Row("Собрано опыта", s.xpCollected.ToString("N0")) +
+            Row("Королев убито", s.queensKilled.ToString());
+        var sb = new System.Text.StringBuilder();
+        sb.Append($"Убито муравьёв: {SovietUI.Rich.Hi(s.antsKilled.ToString("N0"))}\n\n");
+        for (int i = 0; i < AntRole.Count; i++)
+        {
+            int n = s.KillsOf(i);
+            if (n <= 0) continue;
+            var role = game.ants != null ? game.ants.Role((AntRoleType)i) : null;
+            string name = role != null && !string.IsNullOrEmpty(role.displayName) ? role.displayName : ((AntRoleType)i).ToString();
+            sb.Append($"{name}: {n:N0}\n");
+        }
+        statsKills.text = sb.ToString();
+        statsMenu.SetActive(true);
     }
 
     // ---------- Graphics page (see GraphicsApplier / Docs/Design/GRAPHICS_OPTIONS.md) ----------
@@ -677,6 +755,7 @@ public class MenuUI : MonoBehaviour
         if (confirmDialog.activeSelf) confirmDialog.SetActive(false);
         else if (slotMenu.activeSelf) slotMenu.SetActive(false);
         else if (helpMenu.activeSelf) helpMenu.SetActive(false);
+        else if (statsMenu.activeSelf) statsMenu.SetActive(false);
         else if (graphicsMenu.activeSelf) graphicsMenu.SetActive(false);
         else if (settingsMenu.activeSelf) settingsMenu.SetActive(false);
         else return false;
@@ -705,6 +784,7 @@ public class MenuUI : MonoBehaviour
         int latest = SaveSystem.LatestSlot();
         continueButton.interactable = latest != 0;
         loadButton.interactable = latest != 0;
+        statsButton.interactable = latest != 0;
         if (latest != 0 && SaveSystem.TryGetInfo(latest, out var info))
         {
             var t = TimeSpan.FromSeconds(info.gameTime);
@@ -729,6 +809,7 @@ public class MenuUI : MonoBehaviour
         if (visible && manualPanel != null) RefreshManualPanel();
         if (!visible && settingsMenu != null) { settingsMenu.SetActive(false); graphicsMenu.SetActive(false); }
         if (!visible && helpMenu != null) helpMenu.SetActive(false);
+        if (!visible && statsMenu != null) statsMenu.SetActive(false);
         if (!visible && slotMenu != null) slotMenu.SetActive(false);
         if (!visible && confirmDialog != null) confirmDialog.SetActive(false);
     }
