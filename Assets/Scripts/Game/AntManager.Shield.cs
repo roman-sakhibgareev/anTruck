@@ -169,7 +169,7 @@ public partial class AntManager
     // A shot hit the ant's disc: a flash.
     public void HitFlash(Ant a)
     {
-        if (a == null || !a.alive) return;
+        if (!HitFlashEnabled || a == null || !a.alive) return;
         a.flashTimer = 0.08f;
         SetFlash(a, true);
     }

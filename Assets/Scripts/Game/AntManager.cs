@@ -1518,6 +1518,10 @@ public partial class AntManager : MonoBehaviour
         a.animator.SetFloat(GaitParam, 0f);
     }
 
+    // Hit flash (white/red tint for 0.08 s when an ant is shot) is off: it read as blinking. The exploder's
+    // fuse blink uses SetFlash directly and is unaffected.
+    public static bool HitFlashEnabled = false;
+
     void SetFlash(Ant a, bool on)
     {
         if (a.cube)
@@ -2593,8 +2597,7 @@ public partial class AntManager : MonoBehaviour
             if (a.shellHp <= 0f) BreakShell(a);
             if (amount <= 0f)
             {
-                a.flashTimer = 0.08f;
-                SetFlash(a, true);
+                if (HitFlashEnabled) { a.flashTimer = 0.08f; SetFlash(a, true); }
                 return;
             }
         }
@@ -2619,8 +2622,7 @@ public partial class AntManager : MonoBehaviour
                 a.group.targetTruckId = source.Id;
             }
         }
-        a.flashTimer = 0.08f;
-        SetFlash(a, true);
+        if (HitFlashEnabled) { a.flashTimer = 0.08f; SetFlash(a, true); }
         UpdateCondition(a);
     }
 
