@@ -358,6 +358,9 @@ public class AnthillSettings : ScriptableObject
     public float spitWindup = 0.4f;
     [Tooltip("The glob: flight speed (m/s), direct damage within spitRadius of where it lands, and the puddle it leaves (radius, seconds; uses acidDps / acidSlow).")]
     public float spitSpeed = 24f;
+    [Tooltip("Share of the truck's velocity the spit leads by (0 = aims where it is now, 1 = perfect lead), and the random landing spread in metres.")]
+    [Range(0f, 1f)] public float spitLead = 0.35f;
+    public float spitSpread = 2.5f;
     public float spitDamage = 14f;
     public float spitRadius = 3f;
     public float spitPuddle = 3.5f;

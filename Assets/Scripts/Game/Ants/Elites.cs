@@ -462,7 +462,8 @@ public class BlastFx : MonoBehaviour
     }
 }
 
-// Acid globs of the spitters: lobbed on an arc at where the truck will be. They burst on the
+// Acid globs of the spitters: lobbed on an arc at roughly where the truck is heading (partial lead,
+// spread, no steering after launch; an orange ground marker shows the landing spot). They burst on the
 // ground (or on a truck's hull), hurt every truck within spitRadius and leave an acid puddle
 // (AcidPools: damage over time and slow).
 public class AcidShots : MonoBehaviour
@@ -471,11 +472,14 @@ public class AcidShots : MonoBehaviour
     {
         public Transform view;
         public Vector3 position, velocity;
-        public float damage, life;
+        public float damage, life, markerAge;
         public int owner;
+        public Transform marker;
     }
 
-    const float Gravity = 16f;
+    const float Gravity = 16f, MinFlight = 0.7f;
+    static Material markerMaterial;
+    readonly Stack<Transform> markerPool = new Stack<Transform>();
     static AcidShots instance;
     static Material material;
     static MaterialPropertyBlock block;
@@ -492,13 +496,16 @@ public class AcidShots : MonoBehaviour
         Vector3 aim = target.transform.position + Vector3.up * 1.2f;
         Vector3 flat = aim - from;
         flat.y = 0f;
-        float t = Mathf.Max(0.5f, flat.magnitude / Mathf.Max(1f, settings.spitSpeed));
-        // Lead the truck by the flight time (a second pass with the corrected time).
-        Vector3 predicted = aim + target.Velocity * t;
+        float t = Mathf.Max(MinFlight, flat.magnitude / Mathf.Max(1f, settings.spitSpeed));
+        // Only part of the lead (spitLead 0..1): a truck that keeps its line still gets hit, one that
+        // turns or changes speed after the spit has time to leave. No steering after launch.
+        Vector3 predicted = aim + target.Velocity * (t * settings.spitLead);
         flat = predicted - from;
         flat.y = 0f;
-        t = Mathf.Max(0.5f, flat.magnitude / Mathf.Max(1f, settings.spitSpeed));
-        predicted = aim + target.Velocity * t;
+        t = Mathf.Max(MinFlight, flat.magnitude / Mathf.Max(1f, settings.spitSpeed));
+        predicted = aim + target.Velocity * (t * settings.spitLead);
+        Vector2 spread = UnityEngine.Random.insideUnitCircle * settings.spitSpread;
+        predicted += new Vector3(spread.x, 0f, spread.y);
         Vector3 d = predicted - from;
         var shot = new Shot
         {
@@ -508,10 +515,36 @@ public class AcidShots : MonoBehaviour
             owner = ownerId,
             life = t + 2f,
             view = instance.TakeView(),
+            marker = instance.TakeMarker(),
         };
+        // Ground marker where the glob will land, so the player can see it coming and drive out of it.
+        var ants = AntManager.Instance;
+        float gy = ants != null ? ants.GroundHeight(predicted) : 0f;
+        shot.marker.position = new Vector3(predicted.x, gy + 0.1f, predicted.z);
+        shot.markerAge = 0f;
+        shot.marker.gameObject.SetActive(true);
         shot.view.position = from;
         shot.view.gameObject.SetActive(true);
         instance.shots.Add(shot);
+    }
+
+    Transform TakeMarker()
+    {
+        if (markerPool.Count > 0) return markerPool.Pop();
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        go.name = "AcidMarker";
+        Destroy(go.GetComponent<Collider>());
+        go.transform.SetParent(transform, false);
+        var r = go.GetComponent<Renderer>();
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.receiveShadows = false;
+        if (markerMaterial == null && AntManager.Instance != null && AntManager.Instance.cubeMaterial != null)
+        {
+            markerMaterial = new Material(AntManager.Instance.cubeMaterial) { name = "AcidMarker" };
+            markerMaterial.SetColor("_BaseColor", new Color(1f, 0.55f, 0.1f));
+        }
+        if (markerMaterial != null) r.sharedMaterial = markerMaterial;
+        return go.transform;
     }
 
     Transform TakeView()
@@ -546,6 +579,12 @@ public class AcidShots : MonoBehaviour
             s.position += s.velocity * dt;
             s.view.position = s.position;
             s.life -= dt;
+            // Marker pulses (a thin disc the size of the burst radius) until the glob lands.
+            s.markerAge += dt;
+            float pulse = 0.85f + 0.15f * Mathf.Sin(s.markerAge * 14f);
+            float md = settings.spitRadius * 2f * pulse;
+            s.marker.localScale = new Vector3(md, 0.03f, md);
+            s.view.localScale = Vector3.one * (0.9f + 0.15f * Mathf.Sin(s.markerAge * 18f));
             float ground = ants.GroundHeight(s.position);
             bool hit = s.position.y <= ground + 0.1f || s.life <= 0f;
             if (!hit)
@@ -563,6 +602,8 @@ public class AcidShots : MonoBehaviour
             Burst(s, ground, settings);
             s.view.gameObject.SetActive(false);
             viewPool.Push(s.view);
+            s.marker.gameObject.SetActive(false);
+            markerPool.Push(s.marker);
             shots.RemoveAt(i);
         }
     }
