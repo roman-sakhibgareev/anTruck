@@ -1,6 +1,6 @@
 # Windows player build
 
-**Status:** Phase A done. Mono release build at `Builds/TruckAnts/TruckAnts.exe` boots to the main menu (PS1 look) on this PC, no exceptions in the player log. Phase B (gameplay check in the player, zip) not done.
+**Status:** Phase A done. Mono release build at `Builds/TruckAnts/TruckAnts.exe` boots to the main menu (PS1 look) on this PC, no exceptions in the player log. Phase B done: gameplay checked in the player, `Builds/TruckAnts.zip` made (253.6 MB). Not tested on another PC.
 
 ## Black screen: cause and fix
 - **Cause:** `PC_Renderer` held a `ScreenSpaceAmbientOcclusion` renderer feature (inactive). URP's global settings had dropped the SSAO resource entries (inactive feature, so the editor did not serialize them). In the player `ScreenSpaceAmbientOcclusion.Create()` still runs, found no resources, threw NullReference, the render pipeline failed to create, and the screen stayed black after the splash. Player log: "Couldn't find the required resources for the ScreenSpaceAmbientOcclusion render feature" followed by ~800k "Blitter is already initialized" exceptions.
@@ -21,11 +21,19 @@ Editor open on the project: `unity command menu --path "Tools/Truck Prototype/Bu
 | Mono, not IL2CPP | Fast build; IL2CPP was suspected of the earlier overlong build. |
 | Output moved to `Builds/TruckAnts` (was `F:/unity/Builds/AntTruck`) | Matches existing folder. |
 
+## Phase B: player check and zip
+- 1280x720 windowed launch (`-screen-fullscreen 0 -screen-width 1280 -screen-height 720`): menu OK, Settings page shows resolution 1280x720, fullscreen off.
+- New game in empty slot 2 (slots 1 and 3 untouched; test slot 2 deleted afterwards, PlayerPrefs registry key `HKCU\Software\DefaultCompany\My project` backed up and re-imported). Gameplay scene renders: base, walls, truck, terrain, HUD, gauges, minimap. W key (injected) engages gear 1, RPM 1800, fuel drops.
+- ~3 min of play: player log has no exceptions.
+- Zip: `tar -a -cf Builds/TruckAnts.zip --exclude "*_DoNotShip" --exclude "*BackUpThisFolder*" TruckAnts` run in `Builds/` (213 entries; Compress-Archive avoided because of backslash entries).
+- Friend note: unzip, run TruckAnts.exe; Windows 10/11 64-bit with a DX11 GPU; controls in the pause menu Help page.
+
 ## Known gaps
-- Only the main menu was checked in the player; gameplay, hangar, level-up, quality levels not verified.
-- Player log still shows no errors in the first 25 s, but the menu was not left running longer.
+- Not verified in the player: combat/ants, hangar garage, level-up cards, quality levels, saving; no other PC tested. Truck showed "БУКСУЕТ" (wheel spin) with speed 0 on the base apron for ~7 s of W; not investigated (could be the apron surface or injected-key timing).
+- Player log warns that URP `GaussianDepthOfField`, `BokehDepthOfField`, `PaniniProjection` shaders are stripped (DoF/Panini post passes will not run). Harmless unless a Volume uses them.
 - Uncommitted editor changes to `PC_RPAsset`, `GlobalSettings`, `GraphicsSettings.asset` (always-included shaders, render scale 0.5) were left as they were and are used by the build; they must be committed by their owner or the build is not reproducible from git.
-- `Builds/` not committed. Existing `Builds/TruckAnts.zip` is from the broken build: do not ship it.
+- `Builds/` not committed. `Builds/TruckAnts.zip` is regenerated from the fixed build (phase B).
 
 ## Implementation log
 - 2026-10-16: diagnosed from the player log, fixed, rebuilt, menu confirmed by screenshot.
+- 2026-10-16: phase B: player gameplay check, resolution settings, zip.
