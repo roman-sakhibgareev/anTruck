@@ -9,8 +9,12 @@ public class BiomassSystem : MonoBehaviour
 {
     public EconomySettings economy;
     public Material material;
-    public Color xpColor = new Color(0.25f, 0.55f, 1f);
-    public Color bioColor = new Color(1f, 0.2f, 0.15f); // biomass is red, XP blue
+    // Saturated pure hues (the serialized scene values of xpColor/bioColor are ignored on purpose, see OrbHue).
+    public Color xpColor = new Color(0f, 0.04f, 1f);
+    public Color bioColor = new Color(1f, 0f, 0f); // biomass is red, XP blue
+    static readonly Color BioHue = new Color(1f, 0f, 0f), XpHue = new Color(0f, 0.04f, 1f);
+    const float OrbEmission = 3f, OrbPulse = 0.18f, OrbFogResist = 0.6f;
+    readonly List<(Material m, Color c)> orbMats = new List<(Material, Color)>();
     Material xpMaterial, bioMaterial;
     readonly Dictionary<(Material, Color), Material> tinted = new Dictionary<(Material, Color), Material>();
 
@@ -56,8 +60,8 @@ public class BiomassSystem : MonoBehaviour
     void Awake()
     {
         root = new GameObject("BiomassPickups").transform;
-        bioBurst = CreateBurst("BioBurst", new Color(1f, 0.35f, 0.25f));
-        xpBurst = CreateBurst("XpBurst", new Color(0.35f, 0.65f, 1f));
+        bioBurst = CreateBurst("BioBurst", new Color(1f, 0.12f, 0.08f));
+        xpBurst = CreateBurst("XpBurst", new Color(0.15f, 0.4f, 1f));
     }
 
     public void SetSeed(int seed) => rng = new System.Random(seed ^ 0x1B10);
@@ -243,6 +247,11 @@ public class BiomassSystem : MonoBehaviour
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
 
+        // slow shared pulse on the (few) orb materials: free, helps orbs stand out on the ground
+        float pulse = 1f + OrbPulse * Mathf.Sin(Time.time * 4f);
+        for (int i = 0; i < orbMats.Count; i++)
+            if (orbMats[i].m != null) orbMats[i].m.SetColor("_EmissionColor", orbMats[i].c * (OrbEmission * pulse));
+
         mergeTimer += dt;
         if (mergeTimer >= MergeInterval)
         {
@@ -341,16 +350,22 @@ public class BiomassSystem : MonoBehaviour
     Material XpMaterial() => xpMaterial != null ? xpMaterial : xpMaterial = MakeTinted(material, xpColor, "XpOrb");
     Material BioMaterial() => bioMaterial != null ? bioMaterial : bioMaterial = MakeTinted(material, bioColor, "BioOrb");
 
-    static Material MakeTinted(Material src, Color color, string name)
+    // Saturated base + strong HDR emission; converted to the PS1 shader here (so the world sweep skips it)
+    // with fog resistance, so far/merged orbs keep their hue instead of fading to the fog colour.
+    Material MakeTinted(Material src, Color color, string name)
     {
         var m = new Material(src) { name = name };
+        color = color.b > color.r ? XpHue : BioHue; // callers pass bioColor/xpColor: force the saturated constants
         if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", color);
         if (m.HasProperty("_Color")) m.SetColor("_Color", color);
         if (m.HasProperty("_EmissionColor"))
         {
             m.EnableKeyword("_EMISSION");
-            m.SetColor("_EmissionColor", color * 1.5f);
+            m.SetColor("_EmissionColor", color * OrbEmission);
         }
+        Ps1Style.Convert(m);
+        if (m.HasProperty("_FogResist")) m.SetFloat("_FogResist", OrbFogResist);
+        orbMats.Add((m, color));
         return m;
     }
 
@@ -451,7 +466,7 @@ public class BiomassSystem : MonoBehaviour
         tr.startWidth = 0.25f;
         tr.endWidth = 0f;
         tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        Color c = xp ? new Color(0.35f, 0.65f, 1f) : new Color(1f, 0.35f, 0.25f);
+        Color c = xp ? new Color(0.15f, 0.4f, 1f) : new Color(1f, 0.12f, 0.08f);
         tr.startColor = c;
         tr.endColor = new Color(c.r, c.g, c.b, 0f);
         tr.emitting = false;

@@ -14,6 +14,14 @@ Resting orbs of the same kind fuse into one orb carrying the summed amount, so a
 - Skipped for merging: orbs that are flying to a truck, blinking (last 6 s) or already at the cap. Pickup/magnet code is untouched; a merged orb is just a Pickup with a larger `amount`, so totals, bed-full leftovers and the x4 bio / x2 XP multipliers (applied before `Drop`) are unchanged.
 - Measured (Play Mode, eval): 300 single orbs spread 15-45 m around the truck -> 199 (sparse, converges); 30 drops of 40 (600 bio + 600 XP) in a 10x10 m patch: 300 orbs -> 35, sums 600/600 identical, max orb 48.
 
+## Colour punch (2026-10-17)
+- Orb hues are now saturated constants `BioHue (1,0,0)` / `XpHue (0,0.04,1)` in `BiomassSystem` (the serialized scene `bioColor/xpColor` are ignored: `MakeTinted` picks by red-vs-blue). Reason: any non-zero off-channel plus emission 3x lifted through the shader's linear->sRGB step and washed the orbs to salmon (206,102,86) / pale blue (67,145,206). Measured now at day: red (220,0,0), blue (1,37,220); night similar.
+- Emission 3x base (was 1.5x; FBX import still x2 but the runtime copy overrides it), slow shared pulse (+-18% at ~0.6 Hz) on the two cached materials, no per-orb cost. Trail/burst colours made purer too.
+- Tinted materials are converted to `Ps1/Lit` at creation and get new shader property `_FogResist` (0.6): fog factor is lerped towards "no fog", so orbs far away still show hue. `_FogResist` default 0 = no change for everything else (`Ps1Lit.shader`).
+- Merged/Big orbs use the same tinted materials, so hue is identical; only scale changes.
+- No light/sprite glow added (cost). Captures: `Docs/Design/img/orbs_day.png`, `orbs_night.png` (test polygon slab, 3 sizes per kind; checker ground, not real grass/yellow field, which were not checked).
+- No prefab/material rebuild needed: everything is runtime; the FBX are untouched.
+
 ## Decisions and deviations
 | Choice | Why |
 |---|---|
@@ -34,6 +42,7 @@ Resting orbs of the same kind fuse into one orb carrying the summed amount, so a
 | `pickupLifetime` 60 -> 180 s; biomass dropped per kill x `EconomySettings.biomassDropMultiplier` (2) | Orbs vanished too fast; biomass felt rare (also because a full bed ignores biomass orbs). Untuned. |
 
 ## Known gaps
+- Colour punch: blue is dark in luminance, so at night on bluish ground it is weaker than red (pure hue, clearly blue, but not glowing). Not checked on real green/yellow grass or with fog/storm; checker slab only. `_FogResist` 0.6 untuned.
 - Merging: visuals (size jump, Big swap, orbs sliding to the centroid instantly) not viewed; a merged orb can be up to ~3 m from where one of its parts lay. Perf gain is by orb count only, no frame-time measurement. Sparse orbs (>3 m apart) never merge.
 - Not play-tested: trail, burst, fallback look, and pool reuse were not seen running.
 - Emission is enabled on all `*Glow` materials (checked by script), but how it looks is unseen. Bio models have non-uniform heights (0.33-0.59 m); they sit centred 0.6 m above ground, so the flat ones float a little higher visually.
@@ -57,3 +66,5 @@ Resting orbs of the same kind fuse into one orb carrying the summed amount, so a
 - 2026-10-17: orb merging (grid pass every 0.5 s, cap 50), F1 toggle + stress button; verified counts/sums in Play Mode.
 
 - 2026-10-17: single orb per kill per kind (see Decisions). Compiled; Play Mode check: Drop(240 bio)+DropXp(80) produced 2 orbs total. A real ant kill and the look of big single orbs not viewed; the spread of drops (old 4 m scatter) is gone, so the merge pass has less to do.
+
+- 2026-10-17: colour punch (saturated hues, emission 3x, pulse, `_FogResist` shader prop); day/night captures in `Docs/Design/img/`.

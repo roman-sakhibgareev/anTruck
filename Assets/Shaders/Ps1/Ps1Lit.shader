@@ -14,6 +14,7 @@ Shader "Ps1/Lit"
         _Lit("Vertex Lighting Amount", Range(0,1)) = 1
         _TexelRes("Texel Grid (0 = native texture)", Float) = 0
         [Toggle] _VertexColorMul("Multiply Vertex Colour", Float) = 1
+        _FogResist("Fog Resistance (0 = normal)", Range(0,1)) = 0
 
         [Toggle(_ALPHATEST_ON)] _AlphaClip("Alpha Clip", Float) = 0
         [HideInInspector] _Surface("Surface (0 opaque, 1 transparent)", Float) = 0
@@ -38,6 +39,7 @@ Shader "Ps1/Lit"
         half _Lit;
         float _TexelRes;
         half _VertexColorMul;
+        half _FogResist;
     CBUFFER_END
 
     // Globals pushed by Ps1Style.cs
@@ -134,6 +136,7 @@ Shader "Ps1/Lit"
                     keep = ComputeFogFactor(clip.z);
                 #endif
                 }
+                keep = lerp(keep, 1.0h, _FogResist);
                 o.fog = half4(fogCol, keep);
 
                 o.positionCS = clip;
