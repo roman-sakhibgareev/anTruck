@@ -17,7 +17,7 @@ public class Ps1Atmosphere : MonoBehaviour
     public static float FogEndStorm = 70f;                      // rain / cloud pulls the far end in
     public static float FogEndThick = 38f;                      // WeatherType.Fog
     public static int ShadowRes = 1024;
-    public static float BloomScale = 0.35f;
+    public static float BloomScale = 0f;
 
     public static bool Active { get; private set; }             // PS1 atmosphere currently applied (GraphicsApplier backs off)
 

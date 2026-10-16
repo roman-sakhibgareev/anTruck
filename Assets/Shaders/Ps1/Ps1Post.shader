@@ -1,5 +1,5 @@
 // PS1 full-screen post: barrel distortion + vignette, edge chroma split, 15-bit quantise with ordered dither,
-// faint grain/scanline, contrast/saturation push. Native resolution, no blur. Driven by _Ps1_Post* globals (Ps1Style).
+// faint grain/scanline, contrast/saturation push. Runs at the (reduced) internal resolution, point-sampled, no blur. Driven by _Ps1_Post* globals (Ps1Style).
 Shader "Ps1/Post"
 {
     SubShader
@@ -32,13 +32,13 @@ Shader "Ps1/Post"
                 float2 uv = i.texcoord;
                 float2 c = uv - 0.5;
                 float r2 = dot(c, c);
-                float2 duv = 0.5 + c * 0.95 * (1.0 + _Ps1_Post.y * k * r2 * 2.0);   // mild barrel
+                float2 duv = 0.5 + c * (1.0 - 0.05 * saturate(_Ps1_Post.y * k * 16.0)) * (1.0 + _Ps1_Post.y * k * r2 * 2.0);   // barrel (0 by default = exact pixels)
                 float2 dir = c * r2 * _Ps1_Post.w * k;                         // chroma grows toward edges
                 float3 col;
-                col.r = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, duv + dir).r;
-                col.g = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, duv).g;
-                col.b = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, duv - dir).b;
-                float3 orig = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_LinearClamp, uv).rgb;
+                col.r = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_PointClamp, duv + dir).r;
+                col.g = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_PointClamp, duv).g;
+                col.b = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_PointClamp, duv - dir).b;
+                float3 orig = SAMPLE_TEXTURE2D_X(_BlitTexture, sampler_PointClamp, uv).rgb;
 
                 // contrast / saturation (in gamma space)
                 float3 g = LinearToSRGB(saturate(col));

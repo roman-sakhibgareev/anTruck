@@ -1,15 +1,15 @@
 # PS1 style conversion
 
-**Status:** ALL 5 STAGES DONE (2026-10-16). PS1 look is ON by default; Graphics page has a 'Стиль PS1' toggle + 'Сила стиля PS1' slider. Orchestrated: each stage ran in its own session.
+**Status:** PS1 is THE look (2026-10-16 revision): always on, no Graphics-page switch, no wobble (vertex snap and affine UVs removed), 3D rendered at `Ps1Style.PixelScale` (0.5) of the screen with point upscaling, flat face-lit shading, 4-bit colour. Built in 5 stages, then reworked after user feedback (see the Revision section). Per-stage plan text below is historical; where it conflicts, the Revision wins.
 
 ## Target look (from `Docs/style/ref-*.webp`)
-Native-resolution, clean output - NOT a low-res/pixelated framebuffer. The PS1 feel comes from the content and shading:
+**(Superseded: the user wants visible chunky pixels, so the 3D image is now rendered at half resolution and point-upscaled; still no wobble/warping.)** Original plan: native-resolution, clean output. The PS1 feel comes from the content and shading:
 - Chunky low-res textures (64-128 px) with nearest filtering, no mipmaps blur, no normal/PBR maps. Large visible texels on surfaces.
 - Flat, faceted low-poly shapes; vertex colour / per-vertex lighting (Gouraud), no per-pixel lighting, no specular.
-- Vertex snapping (wobble) in clip space and affine texture warping on large polys.
+- ~~Vertex snapping (wobble) and affine texture warping~~ REMOVED (user: no wobble, no artifacts).
 - Hard geometry edges, no AA on geometry (or very light), 15-bit colour banding + ordered dither.
 - Short-range dark fog, saturated colour, crushed blacks, strong coloured light (red alarm scenes).
-- Post: slight barrel distortion + edge vignette, mild chroma bleed, faint scanline/grain. Subtle; must not blur the image.
+- Post: light vignette only (barrel, chroma, grain, scanline are 0 now). Must not blur the image.
 - Particles/fire: soft 2D sprites with dither, additive.
 
 ## Stages (each one session, <= ~40 min, no endless testing: one compile check + 1-2 screenshots max)
@@ -38,13 +38,19 @@ Native-resolution, clean output - NOT a low-res/pixelated framebuffer. The PS1 f
 
 - **Stage 5:** `GameSettings.Ps1On` (`gfx.ps1`, default true) and `GameSettings.Ps1Strength` (`gfx.ps1.strength`, 0..10, default 10) - PlayerPrefs, read every frame by `Ps1Style.Update` into `Ps1Style.Enabled` / `Ps1Style.Level` (0..1). Level multiplies snap strength, dither and post intensity. UI: `MenuUI.BuildGraphics` two new rows (plate 960 high). FX textures: `ImpactFx.MakeSoftTexture` (12 px, point, 4 alpha steps), `Blood.MakeSplat` (24 px, point, no mips), `TyreTracks.MakeTexture` (point, no mips).
 
+## Revision 2026-10-16 (user feedback: PS1 is the only look, chunkier, simpler, not wavy)
+- **Removed:** vertex snap + `_Snap`, affine (`_PS1_AFFINE`, `_Ps1_Snap`, `_Ps1_Affine`, `AffineMaxExtent`), the `Стиль PS1` toggle and strength slider (MenuUI, `GameSettings.Ps1On/Ps1Strength`; old prefs `gfx.ps1*` are just ignored), `Ps1Style.Enabled` is now `const true`, `Level` gone, the WorldApplier original-material restore path and terrain restore.
+- **Pixels:** `Ps1Style.PixelScale` (const, 0.5). `GraphicsApplier.ApplyNow` sets `urp.renderScale = PixelScale` and `upscalingFilter = Point` every 2 s (AA off, STP/render-scale/AA/SSAO/bloom/blur/vignette settings ignored). Screen Space Overlay UI is not part of the scaled image, so HUD/menus stay crisp (verified). The post shader runs at the low resolution with point sampling, so its Bayer dither is chunky too. Change the constant (0.4 = chunkier, 0.67 = finer) and recompile.
+- **Colour:** `ColorBits` 5 -> 4, dither kept. Post: barrel 0, chroma 0, grain/scanline 0, vignette 0.3 (barrel zoom now 1.0 when barrel is 0 so no edge crop).
+- **Simpler:** lighting moved to the fragment shader and uses the face normal (`ddx/ddy` of world position, oriented by the smooth normal) = flat faceted shading on all PS1 materials. Bloom off, SSAO off, motion blur off, URP vignette off, no AA. Textures max 64 px (was 128; point, no mips), `QualitySettings.lodBias` <= 0.5, terrain detail (grass) distance <= 40 m and density x0.5.
+
 ## How to tune
-All in `Ps1Style` statics (code, or a debug eval): `SnapGrid` (320x240 = coarser wobble when smaller), `SnapStrength`, `ColorBits` (5 = PS1), `DitherStrength`, `MainGain/AmbientGain/LightSaturation/DarkCrush/AmbientFloor` (light grade), `PostBarrel/PostVignette/PostChroma/PostGrain/PostContrast/PostSaturation`, `PostIntensity`. Fog/sky/shadows: `Ps1Atmosphere` statics. Player-side: Graphics page toggle + strength slider (scales snap/dither/post). Off: toggle, or `GameSettings.Ps1On = false`.
+All in `Ps1Style` (code, or a debug eval): `PixelScale` (const, the main pixel-size knob), `ColorBits` (5 = PS1), `DitherStrength`, `MainGain/AmbientGain/LightSaturation/DarkCrush/AmbientFloor` (light grade), `PostBarrel/PostVignette/PostChroma/PostGrain/PostContrast/PostSaturation`, `PostIntensity`. Fog/sky/shadows: `Ps1Atmosphere` statics. There is no player-side switch any more.
 
 ## Decisions and deviations
 | Decision | Why |
 |---|---|
-| Native resolution, no low-res RT | User: "not pixelated". Look comes from shader/texture/geometry. |
+| ~~Native resolution, no low-res RT~~ | REVERSED 2026-10-16: user now wants visible pixels. Done with URP renderScale + Point upscaling, not a custom RT. |
 | Every effect behind `Ps1Style` toggle/intensity | Lets the user compare with the original look; default decided in stage 5. |
 | Hand-written HLSL, forward pass only (no GBuffer pass) | Deferred renderer draws UniversalForward passes of such shaders after the deferred lighting; vertex lighting makes a GBuffer pass pointless. |
 | Snap = screen grid 320x240 (virtual), applied in clip space | Visible wobble without touching framebuffer resolution. Tunable via `Ps1Style.SnapGrid`. |
@@ -65,7 +71,7 @@ All in `Ps1Style` statics (code, or a debug eval): `SnapGrid` (320x240 = coarser
 | Stage 4: runs after URP post, on Game + SceneView cameras | Menu camera (MenuBackdrop) and game camera share PC_Renderer, both get it. Screen-space overlay canvases render after cameras, so HUD stays clean (verified). |
 | Stage 4: quantise/dither/contrast in gamma space; 0.95 zoom inside barrel | Same reason as stage 1; zoom hides most of the black frame at the corners. |
 
-| Stage 5: default ON | User asked for this look; the Graphics page switch returns the plain look. |
+| ~~Stage 5: default ON, switch~~ | REVERSED: always on, switch deleted. |
 | Stage 5: one strength slider (snap + dither + post together), no separate post slider | Keeps the page short; individual values stay in code (How to tune). |
 | Stage 5: Ps1Style.Enabled is overwritten from the pref every frame | Single source of truth; debug code must set `GameSettings.Ps1On` instead of `Ps1Style.Enabled`. |
 | Stage 5: FX = textures only (point filter, 12-24 px, stepped alpha) | Particle shaders stay `Sprites/Default` (no soft particles to begin with). Not rewriting systems. |
@@ -96,6 +102,9 @@ All in `Ps1Style` statics (code, or a debug eval): `SnapGrid` (320x240 = coarser
   - Weather/menu-backdrop/garage marker sprites still bilinear; damage numbers keep the smooth font.
   - Stage 3/4 gaps above still stand (additional lights on deferred, terrain not vertex-graded, reflection injection of the post feature, etc.).
 
+- **Revision gaps (2026-10-16):** checked with 2 gameplay shots (hangar interior, outdoors truck + ants + splats) and the Graphics page; 0 console errors. NOT verified: night, weather, hangar garage preview camera, minimap, build (point upscale on other GPUs), frame cost. The old Graphics rows for AA, STP, render scale, SSAO, bloom, motion blur, vignette are still on the page but now have no effect (should be deleted). FBX-embedded textures are untouched by the importer (only 4 loose PNGs re-capped to 64), so chunkiness mostly comes from PixelScale + vertex-coloured models. Flat shading is fragment-lit: fine on opaque props, terrain (URP Terrain/Lit) is still smooth. Particle counts were NOT reduced. Dither at 4 bits is quite visible as a fine mesh pattern; lower `DitherStrength` if it reads as noise. Texture-cap-32 for ants/props not done. Old `_PS1_AFFINE` keyword may linger inside 193 .mat files (harmless). Distance culling of small props beyond grass/LOD bias not done.
+- **Test side effect:** the play test ran NewGame on save slot 1 and overwrote it (the previous slot-1 content was only left in an older `.after-stop-ruined-towns` copy).
+
 ## Process notes
 - Stage 2: converter run turned 193 .mat in Assets/Prototype into Ps1/Lit (committed). Not committed (not ours): SampleScene.unity, PC_RPAsset, ProjectSettings, other dirty files. Scene rebuild not needed (materials referenced by guid).
 - To undo project-wide: git revert the stage 2 commit; at runtime set `Ps1Style.Enabled=false` only restores runtime-swapped renderers, not the converted .mat assets (those stay PS1 shader; the shader itself reads `_Ps1_Enabled`).
@@ -110,3 +119,4 @@ All in `Ps1Style` statics (code, or a debug eval): `SnapGrid` (320x240 = coarser
 - 2026-10-16 stage 3: Ps1Lit light grade, Ps1Atmosphere + Ps1Sky shader, GraphicsApplier guards. Compiled clean, 0 runtime errors, day (14:00) and night (23:30) screenshots OK. Stage 2 leftover (truck+ants+terrain shot) now captured: ants/terrain/hard shadows fine.
 - 2026-10-16 stage 4: Ps1PostFeature + Ps1Post shader + Ps1Style post values. Compiled clean, 0 errors, 2 screenshots (menu, hangar+HUD).
 - 2026-10-16 stage 5: toggle + strength slider on Graphics page, Ps1Style reads GameSettings, FX textures chunky. Compiled clean, 0 errors, 3 screenshots (page, gameplay+ants, off).
+- 2026-10-16 revision: wobble/affine/toggle removed, PixelScale 0.5 point upscale, 4-bit colour, flat lighting, 64 px textures. Compiled clean, 2 gameplay shots + Graphics page.

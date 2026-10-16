@@ -8,11 +8,12 @@ public class Ps1Style : MonoBehaviour
 {
     public const string ShaderName = "Ps1/Lit";
 
-    // --- settings (stage 5 wires these to the Graphics page) ---
-    public static bool Enabled = true;             // false: snapping / dither / banding off (vertex lighting stays)
-    public static float SnapStrength = 1f;         // 0..1
-    public static Vector2 SnapGrid = new Vector2(320f, 240f);   // virtual screen grid vertices snap to
-    public static float ColorBits = 5f;            // bits per channel (PS1 = 5)
+    // PS1 is THE look: always on, no player switch. No vertex snapping, no affine texture mapping (removed on purpose).
+    public const bool Enabled = true;
+    // Internal 3D resolution as a fraction of the screen (point-upscaled, UI stays full-res). Lower = chunkier pixels.
+    // Applied by GraphicsApplier to the URP asset (renderScale + Point upscaling filter). Tweak this one number.
+    public const float PixelScale = 0.5f;
+    public static float ColorBits = 4f;            // bits per channel (PS1 = 5, 4 = fewer colours)
     public static float DitherStrength = 1f;       // 0..1
     public static bool OverrideFog;                // true: use the values below instead of the scene's RenderSettings fog
     public static float FogStart = 20f, FogEnd = 150f;
@@ -27,12 +28,9 @@ public class Ps1Style : MonoBehaviour
 
     // Post-process (stage 4)
     public static float PostIntensity = 1f;        // 0..1 master multiplier, 0 = pass skipped
-    public static float PostBarrel = 0.06f, PostVignette = 0.45f, PostChroma = 0.012f;
-    public static float PostGrain = 0.04f;         // grain + scanline strength
+    public static float PostBarrel = 0f, PostVignette = 0.3f, PostChroma = 0f;   // clean image, light vignette only
+    public static float PostGrain = 0f;            // grain + scanline strength
     public static float PostContrast = 1.08f, PostSaturation = 1.12f;
-
-    // Player options (GameSettings.Ps1On / Ps1Strength) are copied here every frame; Level scales snap, dither and post.
-    public static float Level = 1f;
 
     static Ps1Style inst;
     static Shader shader;
@@ -50,28 +48,25 @@ public class Ps1Style : MonoBehaviour
         var go = new GameObject("Ps1Style");
         DontDestroyOnLoad(go);
         inst = go.AddComponent<Ps1Style>();
+        QualitySettings.lodBias = Mathf.Min(QualitySettings.lodBias, 0.5f);   // simpler LODs sooner
         Push();
     }
 
     void Update()
     {
-        Enabled = GameSettings.Ps1On;
-        Level = GameSettings.Ps1Strength * 0.1f;
-        // Cheap enough to push every frame (a handful of globals); lets sliders/debug edits apply live.
+        // Cheap enough to push every frame (a handful of globals); lets debug edits apply live.
         Push();
     }
 
     // Push all values to the shader globals. Call after changing any setting.
     public static void Push()
     {
-        Shader.SetGlobalFloat("_Ps1_Enabled", Enabled ? 1f : 0f);
-        Shader.SetGlobalVector("_Ps1_Snap", new Vector4(Mathf.Max(1f, SnapGrid.x), Mathf.Max(1f, SnapGrid.y), SnapStrength * Level, 0f));
-        Shader.SetGlobalVector("_Ps1_Colour", new Vector4(ColorBits, DitherStrength * Level, 0f, 0f));
+        Shader.SetGlobalFloat("_Ps1_Enabled", 1f);
+        Shader.SetGlobalVector("_Ps1_Colour", new Vector4(ColorBits, DitherStrength, 0f, 0f));
         Shader.SetGlobalVector("_Ps1_Fog", new Vector4(OverrideFog ? 1f : 0f, FogStart, FogEnd, 0f));
         Shader.SetGlobalColor("_Ps1_FogColor", FogColor);
-        Shader.SetGlobalFloat("_Ps1_Affine", 1f);
         Shader.SetGlobalVector("_Ps1_Light", new Vector4(MainGain, AmbientGain, LightSaturation, DarkCrush));
-        Shader.SetGlobalVector("_Ps1_Post", new Vector4(Enabled ? PostIntensity * Level : 0f, PostBarrel, PostVignette, PostChroma));
+        Shader.SetGlobalVector("_Ps1_Post", new Vector4(PostIntensity, PostBarrel, PostVignette, PostChroma));
         Shader.SetGlobalVector("_Ps1_Post2", new Vector4(PostGrain, PostContrast, PostSaturation, 0f));
         Shader.SetGlobalVector("_Ps1_Light2", new Vector4(AmbientFloor, 0f, 0f, 0f));
     }
@@ -81,7 +76,7 @@ public class Ps1Style : MonoBehaviour
 
     // Swap a URP Lit / SimpleLit / Unlit (or Standard) material to the PS1 shader, keeping base map, colour,
     // emission, cutout / transparent mode. Returns true when the material was changed.
-    public static bool Convert(Material m, bool affine = false)
+    public static bool Convert(Material m)
     {
         if (m == null || Shader == null || IsPs1(m)) return false;
         string n = m.shader != null ? m.shader.name : "";
@@ -113,7 +108,6 @@ public class Ps1Style : MonoBehaviour
         m.SetFloat("_Cutoff", cutoff);
         m.SetFloat("_Cull", cull);
         SetKeyword(m, "_ALPHATEST_ON", clipOn, "_AlphaClip");
-        SetKeyword(m, "_PS1_AFFINE", affine, "_Affine");
         SetTransparent(m, transparent);
         // keep the original queue for cutout / transparent, opaque stays at Geometry
         m.renderQueue = transparent ? Mathf.Max(queue, 3000) : (clipOn ? Mathf.Max(queue, 2450) : 2000);
@@ -136,7 +130,7 @@ public class Ps1Style : MonoBehaviour
     }
 
     // Convert every material instance of a renderer (instantiates materials like Renderer.materials does).
-    public static int ConvertRenderer(Renderer r, bool affine = false)
+    public static int ConvertRenderer(Renderer r)
     {
         if (r == null) return 0;
         var mats = r.sharedMaterials;
@@ -146,17 +140,17 @@ public class Ps1Style : MonoBehaviour
             if (mats[i] == null || IsPs1(mats[i])) continue;
             // Work on an instance so imported/shared assets are not edited at runtime.
             var inst = Application.isPlaying ? new Material(mats[i]) : mats[i];
-            if (Convert(inst, affine)) { mats[i] = inst; n++; }
+            if (Convert(inst)) { mats[i] = inst; n++; }
         }
         if (n > 0) r.sharedMaterials = mats;
         return n;
     }
 
     // Convert all renderers under a root (inactive included).
-    public static int ConvertHierarchy(GameObject root, bool affine = false)
+    public static int ConvertHierarchy(GameObject root)
     {
         int n = 0;
-        foreach (var r in root.GetComponentsInChildren<Renderer>(true)) n += ConvertRenderer(r, affine);
+        foreach (var r in root.GetComponentsInChildren<Renderer>(true)) n += ConvertRenderer(r);
         return n;
     }
 }

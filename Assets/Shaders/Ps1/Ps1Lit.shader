@@ -1,7 +1,8 @@
 // PS1-style shader for URP (works next to the Deferred renderer: UniversalForward pass is drawn after the deferred pass).
-// Per-vertex lambert lighting (main + ambient + up to 4 extra lights), point-sampled base map, vertex snapping,
-// optional affine texture mapping, linear fog computed per vertex, 15-bit colour quantisation with Bayer dither.
-// Global controls come from Ps1Style.cs (_Ps1_* globals). _Ps1_Enabled = 0 turns snapping/dither/banding off.
+// Flat (face-normal) lambert lighting (main + ambient + up to 4 extra lights), point-sampled base map,
+// linear fog computed per vertex, low-bit colour quantisation with Bayer dither.
+// No vertex snapping and no affine mapping (removed on purpose: no wobble, no texture swim).
+// Global controls come from Ps1Style.cs (_Ps1_* globals).
 Shader "Ps1/Lit"
 {
     Properties
@@ -11,12 +12,10 @@ Shader "Ps1/Lit"
         [HDR] _EmissionColor("Emission", Color) = (0,0,0,1)
         _Cutoff("Alpha Cutoff", Range(0,1)) = 0.5
         _Lit("Vertex Lighting Amount", Range(0,1)) = 1
-        _Snap("Vertex Snap Strength", Range(0,1)) = 1
         _TexelRes("Texel Grid (0 = native texture)", Float) = 0
         [Toggle] _VertexColorMul("Multiply Vertex Colour", Float) = 1
 
         [Toggle(_ALPHATEST_ON)] _AlphaClip("Alpha Clip", Float) = 0
-        [Toggle(_PS1_AFFINE)] _Affine("Affine Texture Mapping", Float) = 0
         [HideInInspector] _Surface("Surface (0 opaque, 1 transparent)", Float) = 0
         [HideInInspector] _SrcBlend("Src", Float) = 1
         [HideInInspector] _DstBlend("Dst", Float) = 0
@@ -37,30 +36,17 @@ Shader "Ps1/Lit"
         half4 _EmissionColor;
         half _Cutoff;
         half _Lit;
-        half _Snap;
         float _TexelRes;
         half _VertexColorMul;
     CBUFFER_END
 
     // Globals pushed by Ps1Style.cs
     float _Ps1_Enabled;      // 0/1
-    float4 _Ps1_Snap;        // xy = virtual grid resolution (screen pixels), z = strength 0..1
     float4 _Ps1_Colour;      // x = bits per channel, y = dither strength 0..1
     float4 _Ps1_Fog;         // x = override on, y = start, z = end
     float4 _Ps1_FogColor;
-    float _Ps1_Affine;       // global affine multiplier 0..1 (stage 2 may use); 1 default
     float4 _Ps1_Light;       // x = main light gain, y = ambient gain, z = saturation, w = dark crush exponent (>1 darkens darks)
     float4 _Ps1_Light2;      // x = ambient floor (minimum light), yzw unused
-
-    float4 Ps1Snap(float4 clip, half strength)
-    {
-        float s = _Ps1_Enabled * _Ps1_Snap.z * strength;
-        float2 grid = max(_Ps1_Snap.xy, 1.0);
-        float2 ndc = clip.xy / clip.w;
-        float2 snapped = (round((ndc * 0.5 + 0.5) * grid) / grid - 0.5) * 2.0;
-        clip.xy = lerp(ndc, snapped, s) * clip.w;
-        return clip;
-    }
 
     float2 Ps1Texel(float2 uv)
     {
@@ -91,7 +77,6 @@ Shader "Ps1/Lit"
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma shader_feature_local _ALPHATEST_ON
-            #pragma multi_compile_local _ _PS1_AFFINE
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
@@ -109,12 +94,10 @@ Shader "Ps1/Lit"
             struct Varyings
             {
                 float4 positionCS : SV_POSITION;
-            #if defined(_PS1_AFFINE)
-                noperspective float2 uv : TEXCOORD0;
-            #else
                 float2 uv : TEXCOORD0;
-            #endif
-                half3 light : TEXCOORD1;   // Gouraud: vertex lighting * vertex colour
+                half3 vcol : TEXCOORD1;    // vertex colour
+                float3 nWS : TEXCOORD4;    // smooth normal, only used to orient the face normal
+                float3 posWS : TEXCOORD5;
                 half4 fog : TEXCOORD2;     // rgb = fog colour, a = keep factor (1 = no fog)
                 half alpha : TEXCOORD3;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
@@ -130,28 +113,11 @@ Shader "Ps1/Lit"
                 float3 nWS = NormalizeNormalPerVertex(TransformObjectToWorldNormal(i.normalOS));
                 float4 clip = TransformWorldToHClip(posWS);
 
-                // lighting (lambert only)
-                Light main = GetMainLight();
-                half d = saturate(dot(nWS, main.direction));
-                d = d * d * (3.0h - 2.0h * d);   // contrast: lit faces brighter, terminator darker
-                half3 lit = SampleSH(nWS) * _Ps1_Light.y + main.color * (d * _Ps1_Light.x);
-            #if defined(_ADDITIONAL_LIGHTS) || defined(_ADDITIONAL_LIGHTS_VERTEX)
-                uint n = min(GetAdditionalLightsCount(), 4u);
-                for (uint k = 0u; k < n; k++)
-                {
-                    Light l = GetAdditionalLight(k, posWS);
-                    lit += l.color * (l.distanceAttenuation * saturate(dot(nWS, l.direction)));
-                }
-            #endif
-                // PS1 grade: saturated tint, crushed darks, ambient floor
-                half luma = dot(lit, half3(0.299h, 0.587h, 0.114h));
-                lit = max(luma + (lit - luma) * _Ps1_Light.z, 0.0h);
-                lit = pow(lit, _Ps1_Light.w);
-                lit = max(lit, _Ps1_Light2.xxx);
-                lit = lerp(half3(1,1,1), lit, _Lit);
                 half3 vc = lerp(half3(1,1,1), i.color.rgb, _VertexColorMul);
-                o.light = lit * vc;
+                o.vcol = vc;
                 o.alpha = lerp(1.0h, i.color.a, _VertexColorMul);
+                o.nWS = nWS;
+                o.posWS = posWS;
 
                 // fog per vertex (own params when overridden, else the scene's fog settings)
                 float dist = clip.w;
@@ -170,7 +136,7 @@ Shader "Ps1/Lit"
                 }
                 o.fog = half4(fogCol, keep);
 
-                o.positionCS = Ps1Snap(clip, _Snap);
+                o.positionCS = clip;
                 o.uv = i.uv * _BaseMap_ST.xy + _BaseMap_ST.zw;
                 return o;
             }
@@ -189,7 +155,28 @@ Shader "Ps1/Lit"
             #if defined(_ALPHATEST_ON)
                 clip(alpha - _Cutoff);
             #endif
-                half3 c = tex.rgb * i.light + _EmissionColor.rgb;
+                // flat shading: one lambert value per triangle from the screen-space derivative normal
+                float3 fn = normalize(cross(ddy(i.posWS), ddx(i.posWS)));
+                if (dot(fn, i.nWS) < 0.0) fn = -fn;
+                Light main = GetMainLight();
+                half d = saturate(dot(fn, main.direction));
+                d = d * d * (3.0h - 2.0h * d);   // contrast: lit faces brighter, terminator darker
+                half3 lit = SampleSH(fn) * _Ps1_Light.y + main.color * (d * _Ps1_Light.x);
+            #if defined(_ADDITIONAL_LIGHTS) || defined(_ADDITIONAL_LIGHTS_VERTEX)
+                uint n = min(GetAdditionalLightsCount(), 4u);
+                for (uint k = 0u; k < n; k++)
+                {
+                    Light l = GetAdditionalLight(k, i.posWS);
+                    lit += l.color * (l.distanceAttenuation * saturate(dot(fn, l.direction)));
+                }
+            #endif
+                // PS1 grade: saturated tint, crushed darks, ambient floor
+                half luma = dot(lit, half3(0.299h, 0.587h, 0.114h));
+                lit = max(luma + (lit - luma) * _Ps1_Light.z, 0.0h);
+                lit = pow(lit, _Ps1_Light.w);
+                lit = max(lit, _Ps1_Light2.xxx);
+                lit = lerp(half3(1,1,1), lit, _Lit);
+                half3 c = tex.rgb * (lit * i.vcol) + _EmissionColor.rgb;
                 c = lerp(i.fog.rgb, c, i.fog.a);
 
                 if (_Ps1_Enabled > 0.5)

@@ -5,7 +5,7 @@ using UnityEngine;
 // props); UI, sprites, lightmaps and normal maps are never changed. Plan: Docs/Design/PS1_STYLE.md
 public class Ps1TextureImporter : AssetPostprocessor
 {
-    public const int MaxSize = 128;
+    public const int MaxSize = 64;
     static readonly string[] Folders =
     {
         "Assets/Models/", "Assets/Prototype/Ants/", "Assets/Prototype/Scenery/", "Assets/Prototype/Materials/",

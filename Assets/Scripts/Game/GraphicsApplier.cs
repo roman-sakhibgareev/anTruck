@@ -89,19 +89,14 @@ public class GraphicsApplier : MonoBehaviour
         if (!Ps1Atmosphere.Active) urp.mainLightShadowmapResolution = tier == 0 ? origShadowMap : ShadowMaps[tier];   // PS1 mode owns shadow res
 
         // Render scale + STP upscaler.
-        bool stp = on && GameSettings.UpscalerStp;
-        urp.renderScale = on ? GameSettings.RenderScaleTenths / 10f : origRenderScale;
+        // PS1 look: fixed internal resolution (Ps1Style.PixelScale), point (nearest) upscale, UI overlay stays full-res.
+        urp.renderScale = Ps1Style.PixelScale;
 #pragma warning disable CS0618
-        urp.upscalingFilter = stp ? UpscalingFilterSelection.STP : origUpscaler;
+        urp.upscalingFilter = UpscalingFilterSelection.Point;
 #pragma warning restore CS0618
 
         // Anti-aliasing on every camera that renders the world (STP does its own AA, so leave it off then).
-        var mode = AntialiasingMode.None;
-        if (on && !stp)
-        {
-            if (GameSettings.AntiAliasing == 1) mode = AntialiasingMode.SubpixelMorphologicalAntiAliasing;
-            else if (GameSettings.AntiAliasing == 2) mode = AntialiasingMode.TemporalAntiAliasing;
-        }
+        var mode = AntialiasingMode.None;   // PS1: hard edges, no AA
         foreach (var cam in Camera.allCameras)
         {
             if (cam.cameraType != CameraType.Game) continue;
@@ -115,9 +110,9 @@ public class GraphicsApplier : MonoBehaviour
             if (!volume.isGlobal) continue;
             var profile = volume.profile;
             if (profile == null) continue;
-            if (!Ps1Atmosphere.Active && profile.TryGet(out Bloom bloom)) bloom.active = !on || GameSettings.Bloom;
-            if (profile.TryGet(out MotionBlur blur)) blur.active = !on || GameSettings.MotionBlur;
-            if (profile.TryGet(out Vignette vig)) vig.active = !on || GameSettings.Vignette;
+            if (profile.TryGet(out Bloom bloom)) bloom.active = false;   // PS1: no bloom
+            if (profile.TryGet(out MotionBlur blur)) blur.active = false;   // PS1: no motion blur
+            if (profile.TryGet(out Vignette vig)) vig.active = false;   // PS1 post draws its own light vignette
         }
 
         // SSAO is a renderer feature; the loaded feature objects are found directly.

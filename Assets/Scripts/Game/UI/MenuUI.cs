@@ -21,7 +21,7 @@ public class MenuUI : MonoBehaviour
     readonly Text[] slotLabels = new Text[SaveSystem.SlotCount];
     readonly Button[] slotDeletes = new Button[SaveSystem.SlotCount];
     Text statsLabel, followLabel, fullscreenLabel, resolutionLabel, invertLabel, invertManualLabel;
-    Text gfxMasterLabel, gfxShadowsLabel, gfxAaLabel, gfxStpLabel, gfxScaleValue, gfxSsaoLabel, gfxBloomLabel, gfxBlurLabel, gfxVignetteLabel, gfxFogValue, gfxDamageNumbersLabel, gfxPs1Label;
+    Text gfxMasterLabel, gfxShadowsLabel, gfxAaLabel, gfxStpLabel, gfxScaleValue, gfxSsaoLabel, gfxBloomLabel, gfxBlurLabel, gfxVignetteLabel, gfxFogValue, gfxDamageNumbersLabel;
     MenuBackdrop backdrop;
 
     const float PanelX = 340f;          // centre of the left column
@@ -456,14 +456,11 @@ public class MenuUI : MonoBehaviour
         ToggleRow(t, "Виньетка", y -= pitch, () => GameSettings.Vignette = !GameSettings.Vignette, out gfxVignetteLabel);
         gfxFogValue = StepperRow(t, "Туман и дымка", y -= pitch, d => GameSettings.FogHalves += d);
         ToggleRow(t, "Цифры урона", y -= pitch, () => GameSettings.DamageNumbers = !GameSettings.DamageNumbers, out gfxDamageNumbersLabel);
-        ToggleRow(t, "Стиль PS1", y -= pitch, () => GameSettings.Ps1On = !GameSettings.Ps1On, out gfxPs1Label);
-        SliderRow(t, "Сила стиля PS1", y -= pitch, 0f, 10f, 1f,
-            () => GameSettings.Ps1Strength, v => GameSettings.Ps1Strength = Mathf.RoundToInt(v), v => $"{Mathf.RoundToInt(v) * 10}%");
         SliderRow(t, "Дальность видимости врагов", y -= pitch, GameSettings.MinAntView, GameSettings.MaxAntView, 1f,
             () => GameSettings.AntViewRaw, v => GameSettings.AntViewRaw = Mathf.RoundToInt(v), v => $"x{Mathf.RoundToInt(v)}");
 
         var hint = SovietUI.Label("Hint", t, 20, TextAnchor.MiddleCenter, false);
-        hint.text = "Общий выключатель «Выкл» возвращает прежний вид. «Стиль PS1» выкл убирает дрожание, дизеринг и экранный фильтр.";
+        hint.text = "Стиль PS1 всегда включён: фиксированное разрешение, без сглаживания, свечения и размытия.";
         UIFactory.PlaceCentered(hint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, y - 56f), new Vector2(1060f, 36f));
 
         var back = SovietUI.Button("Back", t, () => ShowGraphics(false), out var bLabel, 32);
@@ -660,7 +657,6 @@ public class MenuUI : MonoBehaviour
         gfxBlurLabel.text = OnOff(GameSettings.MotionBlur);
         gfxVignetteLabel.text = OnOff(GameSettings.Vignette);
         gfxDamageNumbersLabel.text = OnOff(GameSettings.DamageNumbers);
-        gfxPs1Label.text = OnOff(GameSettings.Ps1On);
         gfxFogValue.text = GameSettings.FogHalves == 0 ? "нет" : $"x{GameSettings.FogHalves * 0.5f:0.#}";
     }
 
