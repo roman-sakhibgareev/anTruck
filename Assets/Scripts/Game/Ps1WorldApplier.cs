@@ -50,7 +50,8 @@ public class Ps1WorldApplier : MonoBehaviour
             for (int i = 0; i < mats.Length; i++)
             {
                 ps1[i] = mats[i];
-                if (mats[i] == null || Ps1Style.IsPs1(mats[i])) continue;
+                if (mats[i] == null) continue;
+                if (Ps1Style.IsPs1(mats[i])) { CapTexture(mats[i]); continue; }
                 var c = Converted(mats[i]);
                 if (c != null) { ps1[i] = c; changed = true; }
             }
@@ -66,8 +67,37 @@ public class Ps1WorldApplier : MonoBehaviour
         if (map.TryGetValue(src, out var c) && c != null) return c;
         var copy = new Material(src) { name = src.name + "_ps1" };
         if (!Ps1Style.Convert(copy)) { Destroy(copy); return null; }
+        CapTexture(copy);
         map[src] = copy;
         return copy;
+    }
+
+    // Textures the importer cannot reach (embedded in FBX, made at runtime) are replaced by a point-filtered
+    // copy of at most TexCap px. Same-size textures are left alone. UI never goes through here (world renderers only).
+    public const int TexCap = 64;
+    static readonly Dictionary<Texture, Texture> capped = new Dictionary<Texture, Texture>();
+    static void CapTexture(Material m)
+    {
+        if (!m.HasProperty("_BaseMap")) return;
+        var t = m.GetTexture("_BaseMap");
+        if (t == null || t.dimension != UnityEngine.Rendering.TextureDimension.Tex2D) return;
+        if (!capped.TryGetValue(t, out var small) || small == null)
+        {
+            if (t.width <= TexCap && t.height <= TexCap) { t.filterMode = FilterMode.Point; capped[t] = t; return; }
+            float k = (float)TexCap / Mathf.Max(t.width, t.height);
+            int w = Mathf.Max(1, Mathf.RoundToInt(t.width * k)), h = Mathf.Max(1, Mathf.RoundToInt(t.height * k));
+            var rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default);
+            var prev = RenderTexture.active;
+            Graphics.Blit(t, rt);
+            var tex = new Texture2D(w, h, TextureFormat.RGBA32, false, false) { filterMode = FilterMode.Point, wrapMode = t.wrapMode, name = t.name + "_cap" };
+            RenderTexture.active = rt;
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+            tex.Apply(false, true);
+            RenderTexture.active = prev;
+            RenderTexture.ReleaseTemporary(rt);
+            capped[t] = small = tex;
+        }
+        if (small != t) m.SetTexture("_BaseMap", small);
     }
 
     void Prune()
