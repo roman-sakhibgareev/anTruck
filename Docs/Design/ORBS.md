@@ -40,3 +40,5 @@
 - 2026-10-10: red/blue recolour, 180 s lifetime, biomass x2 (not seen in Play Mode).
 - 2026-10-10: `BiomassSystem` visuals reworked (models + fallback + trail + burst), postprocessor extended, briefs and request rows added.
 - 2026-10-10: Blender delivered 8 orbs (64-224 tris); imported, verified load/size/emission, rows set to integrated.
+
+- 2026-10-16: drops doubled on request: biomassDropMultiplier 2->4, new xpDropMultiplier 2 (EconomySettings, applied in GameManager.OnAntKilled). Defaults in code; EconomySettings.asset has no override. Balance untested.

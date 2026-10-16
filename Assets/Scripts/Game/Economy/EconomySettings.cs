@@ -8,7 +8,9 @@ public class EconomySettings : ScriptableObject
     [Tooltip("A big drop is split into at most this many pickups.")]
     public int maxPickupsPerDrop = 10;
     [Tooltip("Biomass dropped per kill = role biomass x this.")]
-    public float biomassDropMultiplier = 2f;
+    public float biomassDropMultiplier = 4f;
+    [Tooltip("XP dropped per kill = role xp x this.")]
+    public float xpDropMultiplier = 2f;
 
     [Header("Pickups")]
     [Tooltip("Pickups closer than this to the truck fly into the cargo bed.")]
