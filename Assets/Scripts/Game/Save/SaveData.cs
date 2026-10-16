@@ -18,6 +18,8 @@ public class SaveData
     public List<PlayerState> players = new List<PlayerState>();
     public AntWorldSave world = new AntWorldSave();
     public WorldStats stats = new WorldStats();
+    // Map fog of war: bit-packed explored grid, base64 (FogOfWar.Encode). Missing in older files.
+    public string fog;
 }
 
 [Serializable]

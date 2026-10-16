@@ -81,6 +81,7 @@ public class DebugOverlay : MonoBehaviour
         AddToggle(() => options.towersHoldFire, v => options.towersHoldFire = v, "Башни не стреляют");
         AddToggle(() => options.infiniteFuel, v => options.infiniteFuel = v, "Бесконечное топливо");
         AddToggle(() => options.infiniteAmmo, v => options.infiniteAmmo = v, "Бесконечные патроны");
+        AddToggle(() => options.revealMap, v => options.revealMap = v, "Открыть всю карту");
         AddToggle(() => options.showIntents, v => options.showIntents = v, "Намерения групп");
         AddToggle(() => settings.healEnabled, v => settings.healEnabled = v, "Муравьи лечатся в холме");
         AddToggle(() => NightMods.Enabled, v => NightMods.Enabled = v, "Ночное поведение муравьёв");

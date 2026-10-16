@@ -271,6 +271,7 @@ public class GameManager : MonoBehaviour
         else
         {
             DebugPresets.ResetToDefaults();
+            FogOfWar.Reset();
             Seed = anthillSettings.useFixedSeed ? anthillSettings.seed : new System.Random().Next(1, int.MaxValue);
             GameTime = 0f;
             baseController.SetState(new BaseState());
@@ -349,6 +350,7 @@ public class GameManager : MonoBehaviour
             playerBase = CaptureBase(),
             stats = Stats,
             world = anthills.CaptureState(),
+            fog = FogOfWar.Encode(),
         };
         foreach (var p in players)
         {
@@ -374,6 +376,7 @@ public class GameManager : MonoBehaviour
         Defense.Restore(baseController.State);
         Stats = data.stats ?? new WorldStats();
         anthills.RestoreState(data.world, data.seed);
+        FogOfWar.Restore(data.fog);
 
         players.Clear();
         players.AddRange(data.players);

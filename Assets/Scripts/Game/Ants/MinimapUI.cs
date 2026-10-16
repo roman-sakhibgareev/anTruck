@@ -49,8 +49,29 @@ public class MinimapUI : MonoBehaviour
     bool open;
     float scale;                       // pixels per metre
 
+    // Big map only: zoom (1 = whole terrain), follow the truck or a panned centre, fog texture.
+    public static bool BigMapOpen;     // the big map owns the mouse (camera does not steer)
+    const float MaxZoom = 16f;
+    float zoom = 1f;
+    bool follow = true;
+    bool dragging;
+    Vector3 panCenter;
+    RectTransform terrainRt, fogRt;
+    Texture2D fogTexture;
+    Color32[] fogPixels;
+    int fogVersion = -1;
+    bool fogDebug;
+    bool alwaysShow;                   // base markers ignore the fog
+    Text zoomLabel;
+    Canvas canvas;
+
     void Awake()
     {
+        if (fullMap)
+        {
+            BigMapOpen = false;
+            FogOfWar.Configure(terrain);
+        }
         dot = CircleSprite(false);
         ring = CircleSprite(true);
         triangle = TriangleSprite();
@@ -64,11 +85,75 @@ public class MinimapUI : MonoBehaviour
         get
         {
             if (!fullMap) return player.position;
-            return terrain.transform.position + terrain.terrainData.size * 0.5f;
+            // The view never leaves the terrain: at zoom 1 this is the terrain centre.
+            Vector3 o = terrain.transform.position, s = terrain.terrainData.size;
+            float half = View * 0.5f;
+            Vector3 want = follow ? player.position : panCenter;
+            return new Vector3(Mathf.Clamp(want.x, o.x + half, o.x + s.x - half), 0f, Mathf.Clamp(want.z, o.z + half, o.z + s.z - half));
         }
     }
 
-    float View => fullMap ? terrain.terrainData.size.x : viewSize;
+    float View => fullMap ? terrain.terrainData.size.x / zoom : viewSize;
+
+    void ZoomBy(float factor) => SetZoom(zoom * factor);
+
+    void SetZoom(float value)
+    {
+        if (!follow) panCenter = Center;
+        zoom = Mathf.Clamp(value, 1f, MaxZoom);
+    }
+
+    void Recenter()
+    {
+        follow = true;
+        dragging = false;
+    }
+
+    void HandleBigMapInput()
+    {
+        var kb = Keyboard.current;
+        var mouse = Mouse.current;
+        if (kb != null)
+        {
+            if (kb.equalsKey.wasPressedThisFrame || kb.numpadPlusKey.wasPressedThisFrame) ZoomBy(1.4f);
+            if (kb.minusKey.wasPressedThisFrame || kb.numpadMinusKey.wasPressedThisFrame) ZoomBy(1f / 1.4f);
+            if (kb.homeKey.wasPressedThisFrame) Recenter();
+        }
+        if (mouse == null) return;
+        Vector2 pos = mouse.position.ReadValue();
+        bool inside = RectTransformUtility.RectangleContainsScreenPoint(map, pos, null);
+        float wheel = mouse.scroll.ReadValue().y;
+        if (inside && Mathf.Abs(wheel) > 0.01f) ZoomBy(wheel > 0f ? 1.25f : 0.8f);
+        if (mouse.leftButton.wasPressedThisFrame && inside)
+        {
+            dragging = true;
+            if (follow) panCenter = Center;
+            follow = false;
+        }
+        if (!mouse.leftButton.isPressed) dragging = false;
+        if (dragging)
+        {
+            Vector2 d = mouse.delta.ReadValue() / (scale * Mathf.Max(0.01f, canvas.scaleFactor));
+            panCenter -= new Vector3(d.x, 0f, d.y);
+        }
+    }
+
+    void UpdateFog()
+    {
+        if (fogTexture == null) return;
+        bool debug = DebugOptions.RevealMap;
+        if (fogVersion == FogOfWar.Version && fogDebug == debug) return;
+        fogVersion = FogOfWar.Version;
+        fogDebug = debug;
+        var hidden = new Color32(8, 10, 8, 255);
+        var clear = new Color32(0, 0, 0, 0);
+        const int n = FogOfWar.N;
+        for (int z = 0; z < n; z++)
+        for (int x = 0; x < n; x++)
+            fogPixels[z * n + x] = debug || FogOfWar.Get(x, z) ? clear : hidden;
+        fogTexture.SetPixels32(fogPixels);
+        fogTexture.Apply();
+    }
 
     void LateUpdate()
     {
@@ -79,6 +164,9 @@ public class MinimapUI : MonoBehaviour
             var kb = Keyboard.current;
             if (kb != null && kb.mKey.wasPressedThisFrame && started) open = !open;
             if (!started || (gm != null && gm.IsDefeated)) open = false;
+            if (started && gm != null && !gm.IsDefeated && gm.LocalTruck != null) FogOfWar.RevealAround(player.position);
+            if (open && !BigMapOpen) Recenter();
+            BigMapOpen = open;
         }
         bool inGarage = gm != null && gm.garage != null && gm.garage.IsOpen;
         bool visible = started && !inGarage && (!fullMap || open);
@@ -86,14 +174,35 @@ public class MinimapUI : MonoBehaviour
         if (!visible) return;
         usedMarkers = 0;
         scale = size / View;
+        if (fullMap)
+        {
+            HandleBigMapInput();
+            scale = size / View;
+            Vector3 tc = terrain.transform.position + terrain.terrainData.size * 0.5f;
+            Vector2 tsize = new Vector2(terrain.terrainData.size.x, terrain.terrainData.size.z) * scale;
+            if (terrainRt != null)
+            {
+                terrainRt.anchoredPosition = ToMap(tc);
+                terrainRt.sizeDelta = tsize;
+            }
+            if (fogRt != null)
+            {
+                fogRt.anchoredPosition = ToMap(tc);
+                fogRt.sizeDelta = tsize;
+                UpdateFog();
+            }
+            zoomLabel.text = $"Масштаб ×{zoom:0.#}  {(follow ? "· слежение" : "· свободно")}\nИсследовано: {FogOfWar.Fraction * 100f:0.#}%";
+        }
         float pulse = 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 7f);
 
         var defense = BaseDefense.Instance;
         bool baseAttacked = defense != null && gm != null && (gm.GameTime - defense.LastAttackTime < 10f || defense.Invaded);
         Vector3 basePos = defense != null ? defense.Center : settings != null ? settings.baseCenter : Vector3.zero;
         float baseSize = Mathf.Max(8f, (defense != null ? defense.OuterHalf * 2f : 60f) * scale);
+        alwaysShow = true;
         Marker(basePos, baseSize, baseAttacked ? new Color(1f, 0.15f, 0.1f, pulse) : BaseColor, square);
         Marker(basePos, fullMap ? 26f : 19f, baseAttacked ? new Color(1f, 0.2f, 0.12f, 0.6f + 0.4f * pulse) : StarColor, star);
+        alwaysShow = false;
 
         if (anthills != null && anthills.Active)
         {
@@ -159,6 +268,8 @@ public class MinimapUI : MonoBehaviour
 
     void Marker(Vector3 world, float pixels, Color color, Sprite sprite)
     {
+        // Unexplored ground shows nothing on the big map (the corner minimap is a local radar).
+        if (fullMap && !alwaysShow && !FogOfWar.Revealed(world)) return;
         Image img;
         if (usedMarkers < markers.Count)
         {
@@ -188,7 +299,8 @@ public class MinimapUI : MonoBehaviour
     {
         var canvasGo = new GameObject(fullMap ? "BigMapCanvas" : "MinimapCanvas", typeof(Canvas), typeof(CanvasScaler));
         canvasGo.transform.SetParent(transform, false);
-        var canvas = canvasGo.GetComponent<Canvas>();
+        canvas = canvasGo.GetComponent<Canvas>();
+        if (fullMap) canvasGo.AddComponent<GraphicRaycaster>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
         canvas.sortingOrder = fullMap ? 4 : 1;
         var scaler = canvasGo.GetComponent<CanvasScaler>();
@@ -216,19 +328,28 @@ public class MinimapUI : MonoBehaviour
         frameRt.sizeDelta = new Vector2(size + 28f, size + 28f);
 
         var mapImage = NewImage("Map", frameImage.transform, new Color(0.35f, 0.38f, 0.25f, 0.9f));
-        if (fullMap && terrain != null)
-        {
-            var terrainSprite = TerrainSprite(terrain.terrainData);
-            if (terrainSprite != null)
-            {
-                mapImage.sprite = terrainSprite;
-                mapImage.color = new Color(0.95f, 0.88f, 0.72f);
-            }
-        }
         map = mapImage.rectTransform;
         map.anchorMin = map.anchorMax = map.pivot = new Vector2(0.5f, 0.5f);
         map.sizeDelta = new Vector2(size, size);
         mapImage.gameObject.AddComponent<RectMask2D>();
+        if (fullMap && terrain != null)
+        {
+            // Terrain picture and fog are children that LateUpdate scales and moves with the zoom.
+            mapImage.color = new Color(0.03f, 0.04f, 0.03f);
+            var terrainSprite = TerrainSprite(terrain.terrainData);
+            var terrainImage = NewImage("Terrain", map, terrainSprite != null ? new Color(0.95f, 0.88f, 0.72f) : new Color(0.35f, 0.38f, 0.25f));
+            terrainImage.sprite = terrainSprite;
+            terrainRt = terrainImage.rectTransform;
+            terrainRt.anchorMin = terrainRt.anchorMax = Vector2.zero;
+
+            fogTexture = new Texture2D(FogOfWar.N, FogOfWar.N, TextureFormat.RGBA32, false)
+                { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            fogPixels = new Color32[FogOfWar.N * FogOfWar.N];
+            var fogImage = NewImage("Fog", map, Color.white);
+            fogImage.sprite = Sprite.Create(fogTexture, new Rect(0, 0, FogOfWar.N, FogOfWar.N), new Vector2(0.5f, 0.5f));
+            fogRt = fogImage.rectTransform;
+            fogRt.anchorMin = fogRt.anchorMax = Vector2.zero;
+        }
 
         // Truck: an arrow pointing where it faces.
         var marker = NewImage("Player", map, PlayerColor);
@@ -262,6 +383,22 @@ public class MinimapUI : MonoBehaviour
         var title = SovietUI.Label("Title", banner.transform, 32, TextAnchor.MiddleCenter);
         title.text = "КАРТА (M)";
         UIFactory.Stretch(title.rectTransform);
+
+        // Zoom / re-centre controls under the key.
+        (string text, System.Action action, float x)[] buttons =
+        {
+            ("+", () => ZoomBy(1.4f), 14f),
+            ("−", () => ZoomBy(1f / 1.4f), 134f),
+            ("ЦЕНТР", Recenter, 254f),
+        };
+        foreach (var b in buttons)
+        {
+            var button = SovietUI.Button("Map" + b.text, frameTransform, b.action, out var bl, 28);
+            bl.text = b.text;
+            UIFactory.Place((RectTransform)button.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(b.x, -590f), new Vector2(b.x + 110f, -520f));
+        }
+        zoomLabel = SovietUI.Label("Zoom", frameTransform, 22, TextAnchor.UpperLeft, false);
+        UIFactory.Place(zoomLabel.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(14f, -680f), new Vector2(364f, -600f));
 
         var hill = new Color(0.9f, 0.55f, 0.3f);
         (Sprite sprite, Color color, string text)[] entries =
@@ -299,8 +436,8 @@ public class MinimapUI : MonoBehaviour
     {
         var textures = data.alphamapTextures;
         if (textures == null || textures.Length == 0 || !textures[0].isReadable || data.alphamapLayers < 5) return null;
-        const int res = 256;
         int w = textures[0].width;
+        int res = w >= 1024 ? 512 : 256;   // zoomed in the big map needs the finer picture
         var first = textures[0].GetPixels32();
         var second = textures.Length > 1 ? textures[1].GetPixels32() : null;
         var pixels = new Color[res * res];

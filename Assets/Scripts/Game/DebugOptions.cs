@@ -31,6 +31,8 @@ public class DebugOptions : MonoBehaviour
     public bool baseInvincible;
     [Tooltip("Raids never storm the base (sieging raids go back to roaming).")]
     public bool antsIgnoreBase;
+    [Tooltip("The big map shows everything (fog of war off; the explored area is kept as is).")]
+    public bool revealMap;
 
     public GameManager game;
 
@@ -61,6 +63,7 @@ public class DebugOptions : MonoBehaviour
     public static bool InfiniteAmmo => instance != null && instance.infiniteAmmo;
     public static bool BaseInvincible => instance != null && instance.baseInvincible;
     public static bool AntsIgnoreBase => instance != null && instance.antsIgnoreBase;
+    public static bool RevealMap => instance != null && instance.revealMap;
     public static bool ShowIntents => instance != null && instance.showIntents;
 
     void Awake()

@@ -112,6 +112,7 @@ public class CameraFollow : MonoBehaviour
         if (debugOverlay == null) debugOverlay = FindAnyObjectByType<DebugOverlay>();
         if (debugOverlay != null && debugOverlay.IsVisible) return false;
         if (TuningPanel.Visible) return false;
+        if (MinimapUI.BigMapOpen) return false;
         var kb = Keyboard.current;
         if (kb != null && (kb.leftAltKey.isPressed || kb.rightAltKey.isPressed)) return false;
         return Application.isFocused;
