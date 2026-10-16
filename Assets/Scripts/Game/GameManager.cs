@@ -191,6 +191,7 @@ public class GameManager : MonoBehaviour
             else if (garage.IsOpen) garage.Close();
             else if (truck.InGarage) garage.Open();
         }
+            else baseController.TryOpenGate(truck);
     }
 
     void OnApplicationQuit()
