@@ -25,6 +25,12 @@ public class Ps1Style : MonoBehaviour
     public static float DarkCrush = 1.15f;         // >1 darkens the lows
     public static float AmbientFloor = 0.05f;     // minimum light so night is not pure black
 
+    // Post-process (stage 4)
+    public static float PostIntensity = 1f;        // 0..1 master multiplier, 0 = pass skipped
+    public static float PostBarrel = 0.06f, PostVignette = 0.45f, PostChroma = 0.012f;
+    public static float PostGrain = 0.04f;         // grain + scanline strength
+    public static float PostContrast = 1.08f, PostSaturation = 1.12f;
+
     static Ps1Style inst;
     static Shader shader;
     int lastW, lastH;
@@ -60,6 +66,8 @@ public class Ps1Style : MonoBehaviour
         Shader.SetGlobalColor("_Ps1_FogColor", FogColor);
         Shader.SetGlobalFloat("_Ps1_Affine", 1f);
         Shader.SetGlobalVector("_Ps1_Light", new Vector4(MainGain, AmbientGain, LightSaturation, DarkCrush));
+        Shader.SetGlobalVector("_Ps1_Post", new Vector4(Enabled ? PostIntensity : 0f, PostBarrel, PostVignette, PostChroma));
+        Shader.SetGlobalVector("_Ps1_Post2", new Vector4(PostGrain, PostContrast, PostSaturation, 0f));
         Shader.SetGlobalVector("_Ps1_Light2", new Vector4(AmbientFloor, 0f, 0f, 0f));
     }
 

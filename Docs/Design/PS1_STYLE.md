@@ -1,6 +1,6 @@
 # PS1 style conversion
 
-**Status:** Stages 1-3 DONE (2026-10-16): shader + converter; whole world on PS1 shader; stage 3 = graded vertex lighting, `Ps1Atmosphere` (fog/sky/shadows/post). Stages 4-5 pending. Orchestrated: each stage runs in its own session, one at a time (they share shaders/renderer files).
+**Status:** Stages 1-4 DONE (2026-10-16): shader + converter; world on PS1 shader; graded lighting + `Ps1Atmosphere`; stage 4 = full-screen post (`Ps1PostFeature`). Stage 5 pending. Orchestrated: each stage runs in its own session, one at a time (they share shaders/renderer files).
 
 ## Target look (from `Docs/style/ref-*.webp`)
 Native-resolution, clean output - NOT a low-res/pixelated framebuffer. The PS1 feel comes from the content and shading:
@@ -18,7 +18,7 @@ Native-resolution, clean output - NOT a low-res/pixelated framebuffer. The PS1 f
 | 1 (DONE) | Core PS1 shader (URP, Shader Graph or HLSL): vertex snap, affine warp (toggle), vertex-lit, nearest texture, dither/colour quantize, fog. Material converter editor tool (swap Lit -> PS1 keeping base map/colour). Runtime `Ps1Style` settings class. | shader compiles, one test material renders in scene |
 | 2 (DONE) | Apply to world: truck, ants, hives, props, terrain, hangar/base via converter + runtime swap for runtime-created materials. Texture import postprocessor (downscale cap 128, point filter, no mips). | whole scene uses PS1 materials, screenshot |
 | 3 (DONE) | Lighting & atmosphere: vertex-light budget, fog tuning per day/night/weather, sky, shadows (blob or hard low-res), disable SSAO/bloom-heavy bits in PS1 mode. | screenshot day + night |
-| 4 | Post-process: full-screen renderer feature (colour depth, dither, barrel distortion, chroma, grain). Keep native resolution. | screenshot |
+| 4 (DONE) | Post-process: full-screen renderer feature (colour depth, dither, barrel distortion, chroma, grain). Keep native resolution. | screenshot |
 | 5 | FX, UI, menu: particles/impacts/damage numbers/blood to PS1 sprites; check UI stays readable; Graphics page toggle "PS1 style" + intensity sliders; Help/doc updates, final doc, memory. | toggle works in menu |
 
 ## Where the code is
@@ -33,6 +33,8 @@ Native-resolution, clean output - NOT a low-res/pixelated framebuffer. The PS1 f
 - **Stage 3:** `Assets/Scripts/Game/Ps1Atmosphere.cs` (auto-created, order 200 so it runs after DayNightCycle): reads `DayNightCycle.Night/Hour` + `WeatherSystem.Cloud/Rain/Fog`; every frame while `Ps1Style.Enabled` sets `Ps1Style.OverrideFog` (+ linear `RenderSettings.fog` same range/colour so terrain fades too), banded sky material (`Assets/Shaders/Ps1/Ps1Sky.shader`, `Ps1/Sky`, top/horizon colours, 6 bands; horizon == fog colour), hard 1024 shadows (URP asset res + sun Soft->Hard), SSAO features off, bloom intensity x0.35. Everything restored on `Ps1Style.Enabled=false`. Public: `Ps1Atmosphere.Active/HorizonColor`, tuning statics (FogEndDay/Night/Storm/Thick, ShadowRes, BloomScale, Fog/Sky/Shadows/Post toggles).
 - Shader light grade: globals `_Ps1_Light` (main gain, ambient gain, saturation, crush exponent), `_Ps1_Light2.x` (ambient floor); `Ps1Style.MainGain/AmbientGain/LightSaturation/DarkCrush/AmbientFloor` (1.35/0.7/1.4/1.15/0.05). Main lambert goes through smoothstep for contrast.
 - `GraphicsApplier.cs`: 3 one-line guards (`!Ps1Atmosphere.Active`) so its 2 s re-apply does not undo shadow res / SSAO / bloom.active in PS1 mode.
+
+- **Stage 4:** `Assets/Scripts/Game/Ps1PostFeature.cs` (ScriptableRendererFeature, Render Graph `RecordRenderGraph` + `AddBlitPass`, event AfterRenderingPostProcessing) + `Assets/Shaders/Ps1/Ps1Post.shader` (`Ps1/Post`). The feature is injected at runtime (`RuntimeInitializeOnLoadMethod`) by reflection into `m_RendererDataList[*].m_RendererFeatures` of the active URP asset, so PC_RPAsset/PC_Renderer are untouched (URP 17.6). Settings in `Ps1Style`: `PostIntensity` (0..1; pass skipped at 0 or `Enabled=false`), `PostBarrel .06, PostVignette .45, PostChroma .012, PostGrain .04, PostContrast 1.08, PostSaturation 1.12`; colour bits/dither reuse `ColorBits/DitherStrength`. Globals `_Ps1_Post`, `_Ps1_Post2`.
 
 ## Decisions and deviations
 | Decision | Why |
@@ -54,6 +56,10 @@ Native-resolution, clean output - NOT a low-res/pixelated framebuffer. The PS1 f
 | Stage 3: soft shadows off via sun light mode, not URP asset | `supportsSoftShadows` is read-only at runtime; PC_RPAsset must stay untouched. Shadow res set on the asset at runtime and restored. |
 | Stage 3: SSAO disabled outright, not turned down | Feature settings are not exposed cleanly at runtime; PS1 shading is vertex-lit anyway. |
 
+| Stage 4: runtime reflection injection instead of editing renderer asset | Renderer assets carry others' uncommitted edits. Uses private fields `m_RendererDataList/m_RendererFeatures/m_RendererFeatureMap` and `SetDirty`: can break on a URP upgrade. In a build it works the same (asset is in memory). |
+| Stage 4: runs after URP post, on Game + SceneView cameras | Menu camera (MenuBackdrop) and game camera share PC_Renderer, both get it. Screen-space overlay canvases render after cameras, so HUD stays clean (verified). |
+| Stage 4: quantise/dither/contrast in gamma space; 0.95 zoom inside barrel | Same reason as stage 1; zoom hides most of the black frame at the corners. |
+
 ## Known gaps
 - Additional lights: loop uses `_ADDITIONAL_LIGHTS(_VERTEX)` variants capped at 4; with the Deferred renderer the forward pass may receive 0 extra lights - not verified. Main light + SH ambient confirmed working. Main light has no shadow reception (PS1-style; stage 3 may add).
 - Vertex lighting looked fairly flat/bright in the one test (daylight + ambient); stage 3 tunes light balance.
@@ -70,6 +76,8 @@ Native-resolution, clean output - NOT a low-res/pixelated framebuffer. The PS1 f
 - Stage 3 (one day + one night shot only, camera top-down 12 m): additional lights - asset mode is PerPixel, headlight glow visible on ground at night but whether PS1 materials on the truck/ants receive the extra lights (Deferred) was NOT verified. Truck looked very dark in the day shot (vertex-colour dark materials x crush); crush/ambient were relaxed afterwards (1.25->1.15, 0.6->0.7, floor 0.035->0.05) without a re-shot. Night is very dark by design. Hangar interior with grade not re-checked. Sky barely visible from the top-down camera, so banding unseen. Terrain (URP Terrain/Lit) is not graded by the vertex-light curve. Fog is per-vertex on PS1 meshes but per-pixel on terrain (slightly different falloff). Restoring the scene's original fog when PS1 is disabled relies on DayNightCycle rewriting it.
 - A global `Volume` Bloom is scaled by instance; bloomOrig is re-read after profile reloads only when disabled->enabled.
 
+- Stage 4: 2 screenshots only (menu backdrop at dusk, hangar top-down with HUD). Barrel/vignette/dither visible, HUD readable, 0 errors. Not compared against ref-*.webp side by side; strengths are first guesses. A camera with a render texture target / a camera-space canvas would be distorted. Final blit into the backbuffer is skipped if the active target is the backbuffer (`isActiveTargetBackBuffer`), e.g. renderer with no intermediate texture: not hit here. Not checked: gameplay with ants, other cameras (minimap), hangar garage preview camera, cost in ms. Edits in the Editor to the Renderer asset UI will not show the feature (it is runtime only). Scene view also gets it.
+
 ## Process notes
 - Stage 2: converter run turned 193 .mat in Assets/Prototype into Ps1/Lit (committed). Not committed (not ours): SampleScene.unity, PC_RPAsset, ProjectSettings, other dirty files. Scene rebuild not needed (materials referenced by guid).
 - To undo project-wide: git revert the stage 2 commit; at runtime set `Ps1Style.Enabled=false` only restores runtime-swapped renderers, not the converted .mat assets (those stay PS1 shader; the shader itself reads `_Ps1_Enabled`).
@@ -82,3 +90,4 @@ Native-resolution, clean output - NOT a low-res/pixelated framebuffer. The PS1 f
 - 2026-10-16 stage 1: shader + Ps1Style + converter built, compiled clean, one test screenshot OK. Committed without running the converter.
 - 2026-10-16 stage 2: converter run (193 mats), Ps1WorldApplier, terrain point-filter, texture importer, AntMound material converted. Compiled clean, 0 console errors in 60 s of play, 22165 PS1 material slots live.
 - 2026-10-16 stage 3: Ps1Lit light grade, Ps1Atmosphere + Ps1Sky shader, GraphicsApplier guards. Compiled clean, 0 runtime errors, day (14:00) and night (23:30) screenshots OK. Stage 2 leftover (truck+ants+terrain shot) now captured: ants/terrain/hard shadows fine.
+- 2026-10-16 stage 4: Ps1PostFeature + Ps1Post shader + Ps1Style post values. Compiled clean, 0 errors, 2 screenshots (menu, hangar+HUD).
