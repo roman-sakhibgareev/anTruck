@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Turns the local truck's level-ups into "pick 1 of 3" choices: one card from each category
-// (firepower / mobility / defence), each rolled for a tier and a value. Several level-ups gained
+// Turns the local truck's level-ups into "pick 1 of 3" choices: three different cards drawn
+// from the whole pool (any category mix), each rolled for a tier and a value. Several level-ups gained
 // at once are queued and offered one after another while the game stays paused.
 public class UpgradeSystem : MonoBehaviour
 {
@@ -56,12 +56,28 @@ public class UpgradeSystem : MonoBehaviour
         GameManager.Instance.SetPause(PauseReason.LevelUp, false);
     }
 
-    // One random card of the category, rolled for tier and value. 'forced' fixes the tier (debug).
-    public Option Roll(CardCategory category, CardTier? forced = null)
+    public static readonly UpgradeType[] AllKinds = BuildAllKinds();
+
+    static UpgradeType[] BuildAllKinds()
     {
-        var pool = Cards.Of(category);
-        var type = pool[rng.Next(0, pool.Length)];
-        return Describe(Cards.Roll(rng, type, forced), Truck.Stats);
+        var list = new List<UpgradeType>();
+        for (int c = 0; c < 3; c++) list.AddRange(Cards.Of((CardCategory)c));
+        return list.ToArray();
+    }
+
+    // A level-up offer: 'count' different kinds drawn freely from every category (so 3 of one
+    // category, 2+1 or 1+1+1 are all possible), each rolled for tier and value. 'forced' fixes the tier (debug).
+    public List<Option> RollOffer(int count = 3, CardTier? forced = null)
+    {
+        var pool = new List<UpgradeType>(AllKinds);
+        var result = new List<Option>(count);
+        for (int i = 0; i < count && pool.Count > 0; i++)
+        {
+            int k = rng.Next(0, pool.Count);
+            result.Add(Describe(Cards.Roll(rng, pool[k], forced), Truck.Stats));
+            pool.RemoveAt(k);
+        }
+        return result;
     }
 
     public static Option Describe(CardPick pick, TruckStats stats)
@@ -87,7 +103,7 @@ public class UpgradeSystem : MonoBehaviour
         GameManager.Instance.SetPause(PauseReason.LevelUp, true);
 
         choices.Clear();
-        for (int c = 0; c < 3; c++) choices.Add(Roll((CardCategory)c));
+        choices.AddRange(RollOffer());
         ui.ShowLevelUp(choices, Choose);
     }
 

@@ -5,7 +5,7 @@
 ## Where the code is
 - `Assets/Scripts/Game/Cards/CardDefs.cs` — `CardCategory`, `CardTier`, `CardPick`, static `Cards` (category lists, tier odds/ranges/colours, rolling, titles, description text).
 - `Assets/Scripts/Game/TruckStats.cs` — `UpgradeType` enum (kinds are only appended), `ApplyPick`, `Picks`, migration, per-kind sums and aggregates (`CritChance`, `DoubleShotChance`, `RegenPerSecond`, `DamageTakenMultiplier`, `TorqueCardMult`, …).
-- `Assets/Scripts/Game/UpgradeSystem.cs` — offer: one card per category, each rolled for tier and value.
+- `Assets/Scripts/Game/UpgradeSystem.cs` — `RollOffer`: 3 different kinds drawn from all 21 (any category mix), each rolled for tier and value.
 - `Assets/Scripts/Game/UI/CardsPanel.cs` — viewer; `GameUI.cs` (level-up cards, death button), `MenuUI.cs` (pause button, Help page).
 - Effects: `Weapons/WeaponController.cs` (crit, double shot), `CarController.cs` + `Truck/Drivetrain.cs` (torque, top speed, shift speed), `TruckHealth.cs` (regen, plating), `AntManager.cs` (ram), `Truck/TruckFuel.cs` (fuel efficiency).
 - Save: `TruckState.cards` (`CardPick[]`) next to the old `cardLevels` (per-kind counts).
@@ -22,7 +22,8 @@ Tiers (value range / drop chance): Common white 1–3 % / 80.5 %, Uncommon green
 ## Decisions and deviations
 | Choice | Why |
 |---|---|
-| Every offer = exactly one card per category (keys 1/2/3 = red/green/blue) | Reading of "always 3 categories to select from". Each category has ≥ 4 kinds so no duplicates inside an offer. |
+| ~~One card per category per offer~~ **replaced 2026-10-16** (see next row) | Original reading of "always 3 categories". |
+| Offer = 3 different kinds drawn uniformly from all 21, no per-category slots (`UpgradeSystem.RollOffer`); tier/value rolled per card as before; category stays only as tag/colour on the card | User wants any mix (3 of one category, 2+1, 1+1+1). Uniform per kind means categories are weighted by size (8/8/5). Nothing is ever "maxed" (cards stack without limit), so no exclusion needed. Saves untouched: `CardPick`/`cardLevels` format unchanged. |
 | `UpgradeType` extended by appending; `Health` reused as Max HP, `Speed` as Max speed | Saved `cardLevels` are indexed by this enum, and the truck-armour/engine visual pieces key on these levels. |
 | New `TruckState.cards` with tier + value per pick; `cardLevels` kept as counts | Rolled values need per-pick storage; visuals/mass still use counts. |
 | Old saves: missing picks are turned into Common picks at the old fixed percent (`Cards.LegacyValue`) | Loaded trucks keep their strength. Checked with `SetCardLevels`. |
@@ -40,6 +41,7 @@ Tiers (value range / drop chance): Common white 1–3 % / 80.5 %, Uncommon green
 | XP curve 5+4(L-1) -> 3+2(L-1) -> `round(2 + 0.7·(L-1)^1.3)` (min 2; fields `baseXp/growth/exponent`, scene values changed too) | Levelling felt too slow; user wanted faster first 20-30 levels. Costs old->new: L5 11->6, L10 21->14, L20 41->34, L30 61->58, L50 101->112; ~20 % fewer XP to reach L30, crossover ~L35. Untuned. |
 
 ## Known gaps
+- New offer roll: simulated 20 000 offers of the same draw (21 kinds, 3 without replacement) in the Editor: 9.6 % all one category, 66.5 % 2+1, 23.9 % 1+1+1, 0 duplicates. `RollOffer` itself and the UI were not exercised in Play Mode; the offer UI already had no per-category logic. Defence (5 kinds) shows up less often than the others; no category balancing.
 - XP bonus card, new XP curve and the mass removal compile but were not play-tested.
 - Balance is untuned (especially Legendary 25 % stacking, Plating, Horsepower/Max speed interplay).
 - No crit feedback (no number/colour/sound); crits are invisible except in kill speed.
@@ -59,3 +61,4 @@ Tiers (value range / drop chance): Common white 1–3 % / 80.5 %, Uncommon green
 - 2026-10-10: XP bonus card, faster XP curve, card mass removed.
 - 2026-10-11: XP curve changed to a power curve (see decisions); not compiled/play-tested.
 - 2026-10-10: categories, 5 tiers with rolled values, one offer per category, 11 new kinds, viewer panel, death-screen list, debug tier selector; this doc rewritten.
+- 2026-10-16: offer no longer one-per-category (`RollOffer`, free draw of 3 distinct kinds); removed `Roll(category)`.
