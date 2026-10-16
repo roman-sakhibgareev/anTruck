@@ -22,7 +22,8 @@ MonoBehaviour:
   pellets: 8
   fireRate: 2.5
   range: 15
-  spread: 30
+  fixedRange: 0
+  spread: 15
   turnSpeedMultiplier: 1.5
   baseTurnSpeed: 120
   pitchSpeedFactor: 0.75

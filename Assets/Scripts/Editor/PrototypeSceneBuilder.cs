@@ -376,7 +376,7 @@ public static class PrototypeSceneBuilder
             new WeaponSpec { id = "hmg127", name = "Пулемёт 12,7 мм", projectile = "P02_Bullet_HMG", model = "W03_HMG_12_7", spacerClass = "S", reach = 1.27f,
                 damage = 3.6f, pellets = 1, rate = 10f, range = 30f, spread = 3f, turn = 1.2f, speed = 120f, tracer = 1.6f, width = 0.08f, flash = 0.45f, recoil = 0.06f },
             new WeaponSpec { id = "spas12", name = "SPAS-12", projectile = "P01_Pellet", model = "W01_SPAS12", spacerClass = "S", reach = 0.87f,
-                damage = 2.4f, pellets = 8, rate = 2.5f, range = 40f, spread = 30f, turn = 1.5f, speed = 70f, tracer = 0.5f, width = 0.05f, flash = 0.8f, recoil = 0.15f,
+                damage = 2.4f, pellets = 8, rate = 2.5f, range = 40f, spread = 15f, turn = 1.5f, speed = 70f, tracer = 0.5f, width = 0.05f, flash = 0.8f, recoil = 0.15f,
                 falloffStart = 6f, falloffEnd = 35f, falloffMin = 0.3f },
             new WeaponSpec { id = "cannon20", name = "Пушка 20 мм", projectile = "P04_Shell_20mm", model = "W07_Cannon_20mm", spacerClass = "M", reach = 1.67f,
                 damage = 6.25f, pellets = 1, rate = 10f, range = 35f, spread = 2f, turn = 1f, speed = 110f, tracer = 1.8f, width = 0.16f, flash = 0.7f, recoil = 0.18f },

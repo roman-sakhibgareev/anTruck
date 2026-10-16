@@ -37,6 +37,7 @@ No scene rebuild needed (assets edited directly). Existing saves keep their pack
 ## Implementation log
 - 2026-10-11: rates, damage, pack size changed as above.
 - 2026-10-17: common 40 m range, shotgun spread 30°, fire-gate cap (see decisions).
+- 2026-10-17: SPAS-12 spread halved on request: 30° -> 15° (twin 17.25°), in PrototypeSceneBuilder and the two weapon assets. Untested.
 
 ## Hangar wall gate (2026-10-17)
 **Status:** built, compiles (0 errors); not play-tested.
