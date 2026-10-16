@@ -19,7 +19,7 @@ public class BaseController : MonoBehaviour
     public Hangar hangar;
 
     [Header("Gate")]
-    public float gateSpeed = 10f;
+    public float gateTravelSpeed = 30f; // renamed from gateSpeed so the scene's serialized 10 no longer overrides it
     [Tooltip("A truck within this zone (half width, depth each side of the gate) opens it.")]
     public Vector2 gateZone = new Vector2(8f, 13f);
     [Tooltip("The zone's depth grows by truck speed (m/s) x this many seconds.")]
@@ -36,6 +36,7 @@ public class BaseController : MonoBehaviour
     public float gateInteractDepth = 14f;
     bool gateManual;          // opened with E from inside, held while a truck stays near the gate
     bool enemiesNearGate;
+    const float EnemyLockHysteresis = 10f; // the lock releases only when ants are this much farther than gateEnemyRadius
     float enemyCheckTimer;
 
     public BaseState State { get; private set; } = new BaseState();
@@ -74,11 +75,14 @@ public class BaseController : MonoBehaviour
     void RefreshEnemiesNearGate()
     {
         enemyCheckTimer = 0.2f;
+        bool wasNear = enemiesNearGate;
         enemiesNearGate = Invaded;
         var ants = AntManager.Instance;
         if (enemiesNearGate || ants == null || defense == null) return;
         Vector3 c = defense.GateClosedBounds.center;
-        float r2 = gateEnemyRadius * gateEnemyRadius;
+        // Hysteresis: ants wandering on the edge of the radius must not flip the lock (and the HUD prompt) every check.
+        float r = gateEnemyRadius + (wasNear ? EnemyLockHysteresis : 0f);
+        float r2 = r * r;
         var list = ants.Alive;
         for (int i = 0; i < list.Count; i++)
         {
@@ -133,7 +137,8 @@ public class BaseController : MonoBehaviour
             if (!alive) continue;
             bool overlaps = OverlapsGate(truck);
             if (overlaps) wantOpen = true;
-            if (NearGate(local, truck))
+            // The E reach (gateInteractDepth) can be wider than the auto zone; both count as "near" so the hold is not dropped the frame after E.
+            if (NearGate(local, truck) || (inside && InsideGateReach(local)))
             {
                 anyNearGate = true;
                 if (!inside || gateManual) wantOpen = true;
@@ -162,8 +167,10 @@ public class BaseController : MonoBehaviour
     bool NearGate(Vector3 truckLocal, TruckEntity truck)
     {
         float speed = truck.Car != null ? truck.Car.SpeedKmh / 3.6f : 0f;
-        float depth = gateZone.y + speed * gateLeadTime;
-        return Mathf.Abs(truckLocal.x - gateClosedLocal.x) < gateZone.x + speed * 0.25f
+        // Slightly larger while the gate is already moving, so a truck creeping on the zone edge does not toggle it.
+        float margin = gateOpen > 0f ? 2f : 0f;
+        float depth = gateZone.y + speed * gateLeadTime + margin;
+        return Mathf.Abs(truckLocal.x - gateClosedLocal.x) < gateZone.x + speed * 0.25f + margin
             && Mathf.Abs(truckLocal.z - (innerHalfSize.y + defense.settings.wallThickness * 0.5f)) < depth;
     }
 
@@ -176,7 +183,7 @@ public class BaseController : MonoBehaviour
 
     void UpdateGate(float dt, bool wantOpen)
     {
-        gateOpen = Mathf.MoveTowards(gateOpen, wantOpen ? 1f : 0f, gateSpeed / gateHeight * dt);
+        gateOpen = Mathf.MoveTowards(gateOpen, wantOpen ? 1f : 0f, gateTravelSpeed / gateHeight * dt);
         Vector3 target = gate.parent.TransformPoint(gateClosedLocal + Vector3.down * (gateHeight + 0.1f) * gateOpen);
         if (gateBody != null) gateBody.MovePosition(target);
         else gate.position = target;

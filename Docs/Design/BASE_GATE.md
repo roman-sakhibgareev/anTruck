@@ -1,9 +1,9 @@
 # Base gate
 
-**Status:** gate opens faster and earlier for fast trucks; from the inside it now needs **E** and stays locked while enemies are near (2026-10-17). Not play-tested.
+**Status:** gate review 2026-10-17: speed x3 (30 m/s, ~0.2 s travel), E-hold / lock-flicker / zone-edge fixes, compiled-by-eye only. Earlier: gate opens faster and earlier for fast trucks; from the inside it now needs **E** and stays locked while enemies are near (2026-10-17). Not play-tested.
 
 ## Where the code is
-- `Assets/Scripts/Game/Base/BaseController.cs`: `gateSpeed`, `gateZone`, `gateLeadTime`, `NearGate`, `UpdateGate`.
+- `Assets/Scripts/Game/Base/BaseController.cs`: `gateTravelSpeed`, `gateZone`, `gateLeadTime`, `NearGate`, `UpdateGate`.
 - Scene values live in `Assets/Scenes/SampleScene.unity` (BaseController component).
 
 ## Gate lock and E prompt (2026-10-17)
@@ -21,6 +21,10 @@
 | Inside truck needs E, outside truck auto-opens | The request was "do not open with enemies near while the player is in the base"; keeping auto-open outside means a chased player is never locked out. |
 | 45 m enemy radius, ants only | Beyond the wall run-up of a fast truck; towers shoot further, so ants farther away are not a threat to the gate yet. Guess. |
 | Scene value edited by hand | The scene serialized the old `gateSpeed: 4`, which overrides the code default. |
+| Review 2026-10-17: field renamed `gateSpeed` -> `gateTravelSpeed`, 10 -> 30 m/s | "3x faster". The scene serializes `gateSpeed: 10`; renaming drops that stale value without touching the (dirty, shared) scene file. |
+| E reach counts as "near" for the hold | `gateInteractDepth` (14 m) was wider than the auto zone (13 m minus half wall); pressing E at the edge set the hold, which was cleared next frame, so the gate never opened though the prompt said it would. |
+| Enemy lock hysteresis +10 m | Ants wandering on the 45 m edge flipped CanOpen/Blocked every 0.2 s (prompt flicker, E sometimes ignored). Lock releases at 55 m. |
+| Zone +2 m while the gate is open/moving | A truck creeping on the zone edge toggled the gate open/closed. |
 
 ## Known gaps
 - Gate lock untested in play. Enemy radius and E reach (14 m) are guesses. Ants that stand right outside while the player is outside still walk in behind the truck (unchanged).
@@ -28,9 +32,13 @@
 - Not tested in play. The 2 s lead time and 10 m/s speed are guesses.
 - Longer open time may let more ants through; `gatePassableOpen` (0.7) is unchanged.
 
+- Reviewed, not changed: `OverlapsGate` keeps the gate open under a truck; ants only pass at `gatePassableOpen` 0.7 (now reached in ~0.14 s, so raids slip in faster behind a truck); gate state is not saved (starts closed after load, the next Update reopens it if a truck is near); no double trigger found (E handler chain returns on first match). Kinematic gate is moved in Update with interpolation, not FixedUpdate; not changed.
+- Review not play-tested (shared editor busy with other sessions); only read through.
+
 ## Process notes
 - If the scene hand-edit doesn't take, set `Gate Speed` / `Gate Lead Time` on the BaseController in the inspector.
 
 ## Implementation log
 - 2026-10-10: gate speed 10, speed-based lead zone.
 - 2026-10-17: E to open from inside, locked while enemies within 45 m / inside the walls, HUD prompt, Help page line.
+- 2026-10-17 (review): gate speed x3, E-hold fix, enemy-lock hysteresis, zone margin.
