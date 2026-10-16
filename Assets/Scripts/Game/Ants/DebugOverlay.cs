@@ -101,6 +101,8 @@ public class DebugOverlay : MonoBehaviour
         AddStepper(() => $"Брызги: x{Blood.SizeScale:0.##}", () => Blood.SizeScale = Mathf.Max(0.25f, Blood.SizeScale - 0.25f), () => Blood.SizeScale = Mathf.Min(4f, Blood.SizeScale + 0.25f));
         AddStepper(() => $"Пятен: {Blood.DecalCount} / {Blood.MaxDecals}", () => Blood.MaxDecals = Blood.MaxDecals / 2, () => Blood.MaxDecals = Mathf.Max(1000, Blood.MaxDecals * 2));
         AddButton(() => "Смыть кровь", Blood.Clear);
+        AddToggle(() => BiomassSystem.MergeEnabled, v => BiomassSystem.MergeEnabled = v, "Слияние сфер");
+        AddButton(() => { var b = GameManager.Instance?.biomass; return b == null ? "Сфер: -" : $"Сфер: {b.ActiveCount} (слито {b.MergedCount}); +300 тест"; }, () => GameManager.Instance?.biomass?.DebugStress(GameManager.Instance.LocalTruck, 300));
         AddStepper(() => $"Громкость: {Sfx.MasterVolume * 100f:0}%", () => Sfx.MasterVolume = Mathf.Max(0f, Sfx.MasterVolume - 0.1f), () => Sfx.MasterVolume = Mathf.Min(1.5f, Sfx.MasterVolume + 0.1f));
         AddButton(() => "Сбросить отладку", () => { DebugPresets.ResetToDefaults(); Toast("Отладка: настройки сброшены"); });
         for (int i = 1; i <= DebugPresets.SlotCount; i++)

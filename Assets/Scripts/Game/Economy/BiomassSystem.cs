@@ -40,6 +40,18 @@ public class BiomassSystem : MonoBehaviour
     System.Random rng = new System.Random(3);
 
     public int ActiveCount => active.Count;
+    public int MergedCount { get; private set; }   // orbs absorbed into others since start (stats/debug)
+
+    // Merging: resting orbs of the same kind within MergeRadius fuse into one (summed amount) on a cheap
+    // periodic grid pass; see Docs/Design/ORBS.md.
+    const float MergeInterval = 0.5f;
+    const float MergeRadius = 3f;
+    const int MergeCap = 50;                       // max amount in one merged orb
+    float mergeTimer;
+    readonly Dictionary<long, List<int>> mergeGrid = new Dictionary<long, List<int>>();
+    readonly Stack<List<int>> mergeListPool = new Stack<List<int>>();
+    readonly List<int> mergeDead = new List<int>();
+    public static bool MergeEnabled = true;
 
     void Awake()
     {
@@ -100,6 +112,17 @@ public class BiomassSystem : MonoBehaviour
         }
     }
 
+    // Debug: scatter count single-unit orbs (half bio, half XP) 15-45 m around the truck to test merging/perf.
+    public void DebugStress(TruckEntity truck, int count)
+    {
+        if (truck == null) return;
+        for (int i = 0; i < count; i++)
+        {
+            float a = (float)rng.NextDouble() * 6.28f, d = 15f + (float)rng.NextDouble() * 30f;
+            Spawn(truck.transform.position + new Vector3(Mathf.Cos(a) * d, 0f, Mathf.Sin(a) * d), 1, (i & 1) == 0);
+        }
+    }
+
     public void ClearAll()
     {
         for (int i = active.Count - 1; i >= 0; i--) Release(i);
@@ -107,7 +130,6 @@ public class BiomassSystem : MonoBehaviour
 
     void Spawn(Vector3 position, int amount, bool xp)
     {
-        float size = 0.45f + 0.08f * Mathf.Min(amount, 5);
         bool big = amount >= BigAmount && GetModel(xp, BigVariant) != null;
         int variant = big ? BigVariant : rng.Next(Variants);
         int key = (xp ? 100 : 0) + variant;
@@ -115,17 +137,125 @@ public class BiomassSystem : MonoBehaviour
         var ants = AntManager.Instance;
         position.y = ants != null ? ants.GroundHeight(position) : position.y;
         t.position = position;
-        t.localScale = Vector3.one * (size / (big ? 0.7f : 0.5f)); // models and fallback are ~0.5 m (Big ~0.7 m)
+        ApplyScale(t, amount, big);
         t.gameObject.SetActive(true);
         var trail = t.GetComponent<TrailRenderer>();
         if (trail != null) { trail.Clear(); trail.emitting = false; }
         active.Add(new Pickup { transform = t, ground = position, amount = amount, xp = xp, key = key, phase = (float)rng.NextDouble() * 6.28f });
     }
 
+    // Visual size: old formula up to 5 units (0.53-0.85 m), then grows with log2 of the amount, capped at ~1.6 m.
+    static void ApplyScale(Transform t, int amount, bool big)
+    {
+        float size = 0.45f + 0.08f * Mathf.Min(amount, 5);
+        if (amount > 5) size += 0.2f * Mathf.Log(amount / 5f, 2f);
+        size = Mathf.Min(size, 1.6f);
+        t.localScale = Vector3.one * (size / (big ? 0.7f : 0.5f)); // models and fallback are ~0.5 m (Big ~0.7 m)
+    }
+
+    static long CellKey(int cx, int cz) => ((long)cx << 32) ^ (uint)cz;
+
+    List<int> GridList()
+    {
+        var l = mergeListPool.Count > 0 ? mergeListPool.Pop() : new List<int>(8);
+        l.Clear();
+        return l;
+    }
+
+    // Fuse resting same-kind orbs that lie within MergeRadius. O(n): bucket into a grid of MergeRadius cells,
+    // then each unmerged orb absorbs neighbours in the 3x3 cells (amount capped). Flying/blinking orbs are skipped.
+    void MergePass()
+    {
+        foreach (var kv in mergeGrid) mergeListPool.Push(kv.Value);
+        mergeGrid.Clear();
+        float inv = 1f / MergeRadius;
+        float blinkAge = economy.pickupLifetime - 6f;
+        int n = active.Count;
+        for (int i = 0; i < n; i++)
+        {
+            var p = active[i];
+            if (p.collector != null || p.attractTime > 0f || p.age > blinkAge || p.amount >= MergeCap) continue;
+            long k = CellKey(Mathf.FloorToInt(p.ground.x * inv), Mathf.FloorToInt(p.ground.z * inv));
+            if (!mergeGrid.TryGetValue(k, out var l)) mergeGrid[k] = l = GridList();
+            l.Add(i);
+        }
+        if (mergeGrid.Count == 0) return;
+
+        mergeDead.Clear();
+        float rsq = MergeRadius * MergeRadius;
+        for (int i = 0; i < n; i++)
+        {
+            var a = active[i];
+            if (a.amount <= 0 || a.amount >= MergeCap || a.collector != null || a.attractTime > 0f || a.age > blinkAge) continue;
+            int cx = Mathf.FloorToInt(a.ground.x * inv), cz = Mathf.FloorToInt(a.ground.z * inv);
+            bool absorbed = false;
+            Vector3 sum = a.ground * a.amount;
+            float ageSum = a.age * a.amount;
+            int total = a.amount;
+            for (int dx = -1; dx <= 1; dx++)
+                for (int dz = -1; dz <= 1; dz++)
+                {
+                    if (!mergeGrid.TryGetValue(CellKey(cx + dx, cz + dz), out var l)) continue;
+                    for (int m = 0; m < l.Count; m++)
+                    {
+                        int j = l[m];
+                        if (j <= i) continue;
+                        var b = active[j];
+                        if (b.amount <= 0 || b.xp != a.xp || total + b.amount > MergeCap) continue;
+                        Vector3 d = b.ground - a.ground;
+                        if (d.x * d.x + d.z * d.z > rsq) continue;
+                        total += b.amount;
+                        sum += b.ground * b.amount;
+                        ageSum += b.age * b.amount;
+                        b.amount = 0;
+                        mergeDead.Add(j);
+                        absorbed = true;
+                    }
+                }
+            if (!absorbed) continue;
+            a.amount = total;
+            a.ground = sum / total;
+            a.age = ageSum / total;
+            Retier(a);
+        }
+        if (mergeDead.Count == 0) return;
+        MergedCount += mergeDead.Count;
+        mergeDead.Sort();
+        for (int m = mergeDead.Count - 1; m >= 0; m--) Release(mergeDead[m]); // descending: swap-remove stays valid
+    }
+
+    // After a merge: new rest position, size, and the Big model once the amount is large enough.
+    void Retier(Pickup p)
+    {
+        var ants = AntManager.Instance;
+        if (ants != null) p.ground.y = ants.GroundHeight(p.ground);
+        bool big = p.amount >= BigAmount && GetModel(p.xp, BigVariant) != null;
+        int wantKey = (p.xp ? 100 : 0) + (big ? BigVariant : p.key % 100);
+        if (wantKey != p.key)
+        {
+            p.transform.gameObject.SetActive(false);
+            pools[p.key].Push(p.transform);
+            p.key = wantKey;
+            p.transform = Acquire(wantKey, p.xp, wantKey % 100);
+            var trail = p.transform.GetComponent<TrailRenderer>();
+            if (trail != null) { trail.Clear(); trail.emitting = false; }
+            p.transform.gameObject.SetActive(true);
+        }
+        p.transform.position = p.ground + Vector3.up * 0.6f;
+        ApplyScale(p.transform, p.amount, p.key % 100 == BigVariant);
+    }
+
     void Update()
     {
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
+
+        mergeTimer += dt;
+        if (mergeTimer >= MergeInterval)
+        {
+            mergeTimer = 0f;
+            if (MergeEnabled && economy != null) MergePass();
+        }
 
         float time = Time.time;
 
