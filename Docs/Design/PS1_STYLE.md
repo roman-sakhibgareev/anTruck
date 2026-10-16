@@ -176,3 +176,14 @@ User screenshots showed ants reduced to loose triangles and base walls/fences/ga
 User found the pale blue-white fog that washed far objects out ("whitey") bad. `Ps1Atmosphere` now uses a dark sickly grey-green murk (day ~0.20/0.24/0.21, storm darker, near-black night, dried-blood red at dusk), and the sky gradient follows it. Ranges tightened: day 8-150 m (was 18-240), night 70, storm 55, thick fog 26; the end distance slowly "breathes" (+-11%, sin waves). Sky top darkened to match.
 - Known gaps: not seen in play (compiled-by-eye only, no Unity run); balance of visibility vs. threat (can the player see ants early enough at 150 m by day?) untested; DayNightCycle's own exp fog (PS1 off only) is unchanged; `HorizonColor` default value still the old pale one until first frame.
 - Tuning knobs: `Ps1Atmosphere.FogEndDay/Night/Storm/Thick`, `GameSettings.FogScale`.
+
+## 2026-10-17 Ground (terrain) brought into the PS1 look
+**Why it looked smooth:** `Ps1WorldApplier.SweepTerrain` only set `filterMode = Point` on the layer textures. Those 64 px textures (PrototypeSceneBuilder.Layer) had mip maps (distance averaged to flat colour) and only +-5% grain, so even point-filtered the ground read as flat colour. The splat control maps stayed bilinear, and a normal/mask map could soften shading.
+**Fix (code: `Ps1WorldApplier.cs` `ChunkyGround`, `SweepTerrain`):** each terrain layer is cloned (project assets not edited) with a 32x32 (`GroundRes`, 6 m tile = ~19 cm texels) mip-less point texture, 3 brightness steps (`GroundVariation` 0.2), normal/mask maps removed; alphamap textures set to Point.
+| Decision | Why |
+|---|---|
+| Runtime rebuild, not a change to the scene builder | No scene rebuild; the generated assets stay as they are. |
+| Terrain/Lit shader kept | Custom terrain shader (flat faceted normals, dither) is a big job; see gaps. |
+| Menu backdrop ground (`MenuBackdrop.Scenery.MakeGroundMaterial`) not touched | One 64x1024 texture over 3 km: point filtering would give 47 m blocks. |
+Verified: editor capture with a test camera at two terrain spots (fields): crisp square texels, no blur; console no new errors. Seen twice-processed (sweep ran on an already swept terrain in the running editor), so variation looked stronger than a clean run; default lowered 0.28 -> 0.2 afterwards and NOT re-shot.
+**Known gaps:** terrain lighting is still smooth (heightmap normals, not flat faceted); grass/dirt/road areas not captured (only wheat/sunflower fields); control-map blends between layers are still smooth-ish transitions at point sampling resolution (alphamap grid); road/field edge look unchecked; Menu ground unchanged; no gameplay-camera shot.

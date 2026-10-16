@@ -108,6 +108,51 @@ public class Ps1WorldApplier : MonoBehaviour
         foreach (var k in dead) tracked.Remove(k);
     }
 
+    // GroundRes texels per tile (tile = 6 m), GroundVariation = brightness spread per texel, 3 brightness steps.
+    public static int GroundRes = 32;
+    public static float GroundVariation = 0.2f;
+
+    static Texture2D ChunkyGround(Texture2D src, int seed)
+    {
+        int n = GroundRes;
+        var sp = SafePixels(src);
+        var px = new Color32[n * n];
+        var rnd = new System.Random(1234 + seed * 77);
+        for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++)
+        {
+            // Average colour of the source block under this texel, then a stepped random shade on top.
+            Color c = sp != null ? sp[(y * src.height / n) * src.width + (x * src.width / n)] : Color.gray;
+            float step = Mathf.Floor((float)rnd.NextDouble() * 3f) - 1f;          // -1, 0, +1
+            float k = 1f + step * GroundVariation * 0.5f + ((float)rnd.NextDouble() - 0.5f) * 0.06f;
+            px[y * n + x] = new Color(Mathf.Clamp01(c.r * k), Mathf.Clamp01(c.g * k), Mathf.Clamp01(c.b * k), 0f);
+        }
+        var t = new Texture2D(n, n, TextureFormat.RGBA32, false, false)
+        {
+            name = src.name + "_ps1", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat, anisoLevel = 0
+        };
+        t.SetPixels32(px);
+        t.Apply(false, true);
+        return t;
+    }
+
+    // The source texture may not be CPU-readable (asset import); blit through a RenderTexture.
+    static Color[] SafePixels(Texture2D src)
+    {
+        var rt = RenderTexture.GetTemporary(src.width, src.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+        var prev = RenderTexture.active;
+        Graphics.Blit(src, rt);
+        RenderTexture.active = rt;
+        var tmp = new Texture2D(src.width, src.height, TextureFormat.RGBA32, false);
+        tmp.ReadPixels(new Rect(0, 0, src.width, src.height), 0, 0);
+        tmp.Apply();
+        RenderTexture.active = prev;
+        RenderTexture.ReleaseTemporary(rt);
+        var res = tmp.GetPixels();
+        Destroy(tmp);
+        return res;
+    }
+
     // Terrain keeps URP Terrain/Lit (splat blending) but gets point-filtered layer textures and a coarser mesh.
     void SweepTerrain()
     {
@@ -116,13 +161,23 @@ public class Ps1WorldApplier : MonoBehaviour
             if (t == null || terrains.Contains(t)) continue;
             var layers = t.terrainData != null ? t.terrainData.terrainLayers : null;
             if (layers == null) continue;
+            // Layer textures: the generated ones are 64 px with mips and only +-5% grain, so the ground read as
+            // smooth flat colour. Rebuild each as a small mip-less point texture with strong, quantised texel
+            // variation. Clone the layers so the project assets are not edited.
+            var cloned = new TerrainLayer[layers.Length];
             for (int i = 0; i < layers.Length; i++)
             {
-                var tex = layers[i] != null ? layers[i].diffuseTexture as Texture2D : null;
-                if (tex == null) continue;
-                tex.filterMode = FilterMode.Point;
-                tex.anisoLevel = 0;
+                if (layers[i] == null) continue;
+                var src = layers[i].diffuseTexture as Texture2D;
+                var copy = Instantiate(layers[i]);
+                if (src != null) copy.diffuseTexture = ChunkyGround(src, i);
+                copy.normalMapTexture = null;
+                copy.maskMapTexture = null;
+                cloned[i] = copy;
             }
+            t.terrainData.terrainLayers = cloned;
+            foreach (var amap in t.terrainData.alphamapTextures)
+                if (amap != null) { amap.filterMode = FilterMode.Point; amap.anisoLevel = 0; }
             t.heightmapPixelError = Mathf.Max(t.heightmapPixelError, 8f);
             t.detailObjectDistance = Mathf.Min(t.detailObjectDistance, 40f);   // less tiny detail (grass) in the distance
             t.detailObjectDensity *= 0.5f;
