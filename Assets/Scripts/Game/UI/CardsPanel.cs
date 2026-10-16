@@ -100,6 +100,7 @@ public class CardsPanel : MonoBehaviour
     // Returns true if the panel was open.
     public bool Close()
     {
+        if (SlotMachine.CloseOpen()) return true; // Esc also leaves the slot machine screen
         if (!IsOpen) return false;
         root.SetActive(false);
         if (pausedByMe && GameManager.Instance != null) GameManager.Instance.SetPause(PauseReason.Cards, false);

@@ -136,6 +136,7 @@ public class GameUI : MonoBehaviour
         var defense = baseController.defense;
         bool inBaseArea = baseController.IsInside(Truck.transform.position);
         if (!string.IsNullOrEmpty(HiddenTruckSystem.Hint)) hintText.text = HiddenTruckSystem.Hint;
+        else if (!string.IsNullOrEmpty(SlotMachine.Hint)) hintText.text = SlotMachine.Hint;
         else if (baseController.GatePromptFor(Truck) == BaseController.GatePrompt.CanOpen)
             hintText.text = SovietUI.Rich.Hi("E") + " — открыть ворота";
         else if (baseController.GatePromptFor(Truck) == BaseController.GatePrompt.Blocked)

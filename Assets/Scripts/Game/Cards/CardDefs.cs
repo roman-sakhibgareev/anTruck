@@ -84,6 +84,28 @@ public static class Cards
         return CardTier.Common;
     }
 
+    // Slot machine odds: Common keeps its normal chance, every other tier is `divisor` times rarer
+    // (Common takes the rest, so the table still adds up to 100).
+    public static float RiggedChancePercent(CardTier t, float divisor)
+    {
+        if (t != CardTier.Common) return TierChance[(int)t] / divisor;
+        float rest = 100f;
+        for (int i = 1; i < TierCount; i++) rest -= TierChance[i] / divisor;
+        return rest;
+    }
+
+    public static CardTier RollTierRigged(System.Random rng, float divisor)
+    {
+        float roll = (float)rng.NextDouble() * 100f;
+        for (int i = TierCount - 1; i >= 1; i--)
+        {
+            float chance = TierChance[i] / divisor;
+            if (roll < chance) return (CardTier)i;
+            roll -= chance;
+        }
+        return CardTier.Common;
+    }
+
     public static float RollValue(System.Random rng, CardTier tier)
     {
         float v = Mathf.Lerp(TierMin[(int)tier], TierMax[(int)tier], (float)rng.NextDouble());
