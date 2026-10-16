@@ -190,7 +190,7 @@ public class GameManager : MonoBehaviour
         {
             if (hiddenTrucks != null && hiddenTrucks.HandleInteract(truck)) { }
             else if (garage.IsOpen) garage.Close();
-            else if (truck.InGarage) garage.Open();
+            else if (truck.InGarage && string.IsNullOrEmpty(SlotMachine.Hint)) garage.Open();
         }
             else baseController.TryOpenGate(truck);
     }

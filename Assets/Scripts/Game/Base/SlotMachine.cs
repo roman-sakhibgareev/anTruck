@@ -22,10 +22,12 @@ public class SlotMachine : MonoBehaviour
     public float rigDivisor = 3f;
 
     [Header("Placement")]
-    [Tooltip("Base-local position of the machine.")]
-    public Vector3 localPosition = new Vector3(22f, 0f, 14f);
+    [Tooltip("Hangar-local position of the machine (inside, left of the truck lane, clear of the turntable and benches).")]
+    public Vector3 localPosition = new Vector3(-8.5f, 0.08f, 8f);
+    [Tooltip("Hangar-local yaw: 90 = faces +X, towards the truck lane.")]
+    public float localYaw = 90f;
     [Tooltip("A truck this close (m, flat) and slower than maxSpeed can use it.")]
-    public float useRange = 7f;
+    public float useRange = 5f;
     public float maxSpeed = 6f;
 
     public BaseController baseController;
@@ -53,7 +55,7 @@ public class SlotMachine : MonoBehaviour
         var bc = FindFirstObjectByType<BaseController>();
         if (bc == null || FindFirstObjectByType<SlotMachine>() != null) return;
         var go = new GameObject("SlotMachine");
-        go.transform.SetParent(bc.transform, false);
+        go.transform.SetParent(bc.hangar != null ? bc.hangar.transform : bc.transform, false);
         go.AddComponent<SlotMachine>().baseController = bc;
     }
 
@@ -65,13 +67,7 @@ public class SlotMachine : MonoBehaviour
         Instance = this;
         if (baseController == null) baseController = GetComponentInParent<BaseController>();
         transform.localPosition = localPosition;
-        // Face the middle of the yard.
-        if (baseController != null)
-        {
-            Vector3 toCenter = baseController.transform.position - transform.position;
-            toCenter.y = 0f;
-            if (toCenter.sqrMagnitude > 0.01f) transform.rotation = Quaternion.LookRotation(toCenter);
-        }
+        transform.localRotation = Quaternion.Euler(0f, localYaw, 0f);
         BuildModel();
         BuildPanel(UIFactory.Canvas("SlotMachineCanvas", transform, 24));
         panel.SetActive(false);
@@ -115,14 +111,30 @@ public class SlotMachine : MonoBehaviour
         go.transform.localScale = scale;
         if (!collide) Destroy(go.GetComponent<Collider>());
         var r = go.GetComponent<Renderer>();
-        var mat = new Material(r.sharedMaterial) { color = color };
+        r.sharedMaterial = PartMaterial(color, emissive);
+        return go;
+    }
+
+    // CreatePrimitive's built-in default material is the Standard shader: pink under URP in the player.
+    // Same recipe as AntMound: URP/Lit (always included, see PlayerBuild.RuntimeShaders) converted to Ps1/Lit.
+    static readonly System.Collections.Generic.Dictionary<Color, Material> partMaterials = new System.Collections.Generic.Dictionary<Color, Material>();
+    static Material PartMaterial(Color color, bool emissive)
+    {
+        var key = emissive ? new Color(color.r, color.g, color.b, 0.5f) : color;
+        if (partMaterials.TryGetValue(key, out var cached) && cached != null) return cached;
+        var sh = Shader.Find("Universal Render Pipeline/Lit");
+        var mat = new Material(sh) { name = "SlotMachine_" + ColorUtility.ToHtmlStringRGB(color) };
+        mat.SetColor("_BaseColor", color);
+        mat.SetFloat("_Smoothness", 0.1f);
+        mat.SetFloat("_Metallic", 0f);
         if (emissive)
         {
             mat.EnableKeyword("_EMISSION");
             mat.SetColor("_EmissionColor", color * 1.5f);
         }
-        r.sharedMaterial = mat;
-        return go;
+        Ps1Style.Convert(mat);
+        partMaterials[key] = mat;
+        return mat;
     }
 
     // ---------- Spin screen ----------
@@ -272,7 +284,7 @@ public class SlotMachine : MonoBehaviour
         }
 
         if (g.IsPaused || truck == null || !truck.IsAlive) return;
-        if (!string.IsNullOrEmpty(HiddenTruckSystem.Hint) || truck.InGarage || (g.garage != null && g.garage.IsOpen)) return;
+        if (!string.IsNullOrEmpty(HiddenTruckSystem.Hint) || (g.garage != null && g.garage.IsOpen)) return;
         if (!InReach(truck)) return;
         Hint = SovietUI.Rich.Hi("E") + $" — игровой автомат ({price} био)";
         if (kb != null && kb.eKey.wasPressedThisFrame) Open();
