@@ -49,6 +49,8 @@ Shader "Ps1/Lit"
     float4 _Ps1_Fog;         // x = override on, y = start, z = end
     float4 _Ps1_FogColor;
     float _Ps1_Affine;       // global affine multiplier 0..1 (stage 2 may use); 1 default
+    float4 _Ps1_Light;       // x = main light gain, y = ambient gain, z = saturation, w = dark crush exponent (>1 darkens darks)
+    float4 _Ps1_Light2;      // x = ambient floor (minimum light), yzw unused
 
     float4 Ps1Snap(float4 clip, half strength)
     {
@@ -130,7 +132,9 @@ Shader "Ps1/Lit"
 
                 // lighting (lambert only)
                 Light main = GetMainLight();
-                half3 lit = SampleSH(nWS) + main.color * saturate(dot(nWS, main.direction));
+                half d = saturate(dot(nWS, main.direction));
+                d = d * d * (3.0h - 2.0h * d);   // contrast: lit faces brighter, terminator darker
+                half3 lit = SampleSH(nWS) * _Ps1_Light.y + main.color * (d * _Ps1_Light.x);
             #if defined(_ADDITIONAL_LIGHTS) || defined(_ADDITIONAL_LIGHTS_VERTEX)
                 uint n = min(GetAdditionalLightsCount(), 4u);
                 for (uint k = 0u; k < n; k++)
@@ -139,6 +143,11 @@ Shader "Ps1/Lit"
                     lit += l.color * (l.distanceAttenuation * saturate(dot(nWS, l.direction)));
                 }
             #endif
+                // PS1 grade: saturated tint, crushed darks, ambient floor
+                half luma = dot(lit, half3(0.299h, 0.587h, 0.114h));
+                lit = max(luma + (lit - luma) * _Ps1_Light.z, 0.0h);
+                lit = pow(lit, _Ps1_Light.w);
+                lit = max(lit, _Ps1_Light2.xxx);
                 lit = lerp(half3(1,1,1), lit, _Lit);
                 half3 vc = lerp(half3(1,1,1), i.color.rgb, _VertexColorMul);
                 o.light = lit * vc;

@@ -86,7 +86,7 @@ public class GraphicsApplier : MonoBehaviour
         // Shadows.
         int tier = on ? GameSettings.ShadowQuality : 0;
         urp.shadowDistance = tier == 0 ? origShadowDistance : ShadowDistances[tier];
-        urp.mainLightShadowmapResolution = tier == 0 ? origShadowMap : ShadowMaps[tier];
+        if (!Ps1Atmosphere.Active) urp.mainLightShadowmapResolution = tier == 0 ? origShadowMap : ShadowMaps[tier];   // PS1 mode owns shadow res
 
         // Render scale + STP upscaler.
         bool stp = on && GameSettings.UpscalerStp;
@@ -115,7 +115,7 @@ public class GraphicsApplier : MonoBehaviour
             if (!volume.isGlobal) continue;
             var profile = volume.profile;
             if (profile == null) continue;
-            if (profile.TryGet(out Bloom bloom)) bloom.active = !on || GameSettings.Bloom;
+            if (!Ps1Atmosphere.Active && profile.TryGet(out Bloom bloom)) bloom.active = !on || GameSettings.Bloom;
             if (profile.TryGet(out MotionBlur blur)) blur.active = !on || GameSettings.MotionBlur;
             if (profile.TryGet(out Vignette vig)) vig.active = !on || GameSettings.Vignette;
         }
@@ -124,7 +124,7 @@ public class GraphicsApplier : MonoBehaviour
         foreach (var ssao in Resources.FindObjectsOfTypeAll<ScreenSpaceAmbientOcclusion>())
         {
             if (!origSsao.ContainsKey(ssao)) origSsao[ssao] = ssao.isActive;
-            ssao.SetActive(!on || GameSettings.Ssao ? origSsao[ssao] : false);
+            if (!Ps1Atmosphere.Active) ssao.SetActive(!on || GameSettings.Ssao ? origSsao[ssao] : false);   // PS1 mode owns SSAO
         }
     }
 }

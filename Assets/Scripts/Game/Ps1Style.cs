@@ -18,6 +18,13 @@ public class Ps1Style : MonoBehaviour
     public static float FogStart = 20f, FogEnd = 150f;
     public static Color FogColor = new Color(0.45f, 0.5f, 0.55f, 1f);
 
+    // Vertex-light grade (stage 3)
+    public static float MainGain = 1.35f;          // main light multiplier
+    public static float AmbientGain = 0.7f;        // SH/ambient multiplier
+    public static float LightSaturation = 1.4f;    // 1 = unchanged
+    public static float DarkCrush = 1.15f;         // >1 darkens the lows
+    public static float AmbientFloor = 0.05f;     // minimum light so night is not pure black
+
     static Ps1Style inst;
     static Shader shader;
     int lastW, lastH;
@@ -52,6 +59,8 @@ public class Ps1Style : MonoBehaviour
         Shader.SetGlobalVector("_Ps1_Fog", new Vector4(OverrideFog ? 1f : 0f, FogStart, FogEnd, 0f));
         Shader.SetGlobalColor("_Ps1_FogColor", FogColor);
         Shader.SetGlobalFloat("_Ps1_Affine", 1f);
+        Shader.SetGlobalVector("_Ps1_Light", new Vector4(MainGain, AmbientGain, LightSaturation, DarkCrush));
+        Shader.SetGlobalVector("_Ps1_Light2", new Vector4(AmbientFloor, 0f, 0f, 0f));
     }
 
     // True for materials already on the PS1 shader.

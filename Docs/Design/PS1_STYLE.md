@@ -1,6 +1,6 @@
 # PS1 style conversion
 
-**Status:** Stages 1-2 DONE (2026-10-16): shader + converter; whole world (193 project mats + runtime sweep + terrain textures) on PS1 shader, 22k material slots in play. Stages 3-5 pending. Orchestrated: each stage runs in its own session, one at a time (they share shaders/renderer files).
+**Status:** Stages 1-3 DONE (2026-10-16): shader + converter; whole world on PS1 shader; stage 3 = graded vertex lighting, `Ps1Atmosphere` (fog/sky/shadows/post). Stages 4-5 pending. Orchestrated: each stage runs in its own session, one at a time (they share shaders/renderer files).
 
 ## Target look (from `Docs/style/ref-*.webp`)
 Native-resolution, clean output - NOT a low-res/pixelated framebuffer. The PS1 feel comes from the content and shading:
@@ -17,7 +17,7 @@ Native-resolution, clean output - NOT a low-res/pixelated framebuffer. The PS1 f
 |---|---|---|
 | 1 (DONE) | Core PS1 shader (URP, Shader Graph or HLSL): vertex snap, affine warp (toggle), vertex-lit, nearest texture, dither/colour quantize, fog. Material converter editor tool (swap Lit -> PS1 keeping base map/colour). Runtime `Ps1Style` settings class. | shader compiles, one test material renders in scene |
 | 2 (DONE) | Apply to world: truck, ants, hives, props, terrain, hangar/base via converter + runtime swap for runtime-created materials. Texture import postprocessor (downscale cap 128, point filter, no mips). | whole scene uses PS1 materials, screenshot |
-| 3 | Lighting & atmosphere: vertex-light budget, fog tuning per day/night/weather, sky, shadows (blob or hard low-res), disable SSAO/bloom-heavy bits in PS1 mode. | screenshot day + night |
+| 3 (DONE) | Lighting & atmosphere: vertex-light budget, fog tuning per day/night/weather, sky, shadows (blob or hard low-res), disable SSAO/bloom-heavy bits in PS1 mode. | screenshot day + night |
 | 4 | Post-process: full-screen renderer feature (colour depth, dither, barrel distortion, chroma, grain). Keep native resolution. | screenshot |
 | 5 | FX, UI, menu: particles/impacts/damage numbers/blood to PS1 sprites; check UI stays readable; Graphics page toggle "PS1 style" + intensity sliders; Help/doc updates, final doc, memory. | toggle works in menu |
 
@@ -29,6 +29,10 @@ Native-resolution, clean output - NOT a low-res/pixelated framebuffer. The PS1 f
 - `Assets/Scripts/Game/Ps1WorldApplier.cs` (stage 2) - auto-created; sweeps new Mesh/SkinnedMesh renderers every `SweepInterval` (1 s), swaps Lit materials for cached PS1 copies (`Ps1WorldApplier.SweepNow()` to force), affine on only if bounds extents < `AffineMaxExtent` (8 m). Keeps originals; `Ps1Style.Enabled=false` restores them (and terrain settings), `true` re-applies. Terrain: layer diffuse textures -> point filter, `heightmapPixelError` >= 8.
 - `Assets/Scripts/Editor/Ps1TextureImporter.cs` (stage 2) - postprocessor + menu Tools/PS1/Reimport World Textures: max 128, Point, no mips, for textures under Assets/Models, Prototype/Ants|Scenery|Materials, Resources/Debris|Orbs; skips non-Default types, names with normal/lightmap, /ui/.
 - `Ps1Style.Convert` now converts only URP Lit / Simple Lit / Baked Lit / Standard (was: any URP shader).
+
+- **Stage 3:** `Assets/Scripts/Game/Ps1Atmosphere.cs` (auto-created, order 200 so it runs after DayNightCycle): reads `DayNightCycle.Night/Hour` + `WeatherSystem.Cloud/Rain/Fog`; every frame while `Ps1Style.Enabled` sets `Ps1Style.OverrideFog` (+ linear `RenderSettings.fog` same range/colour so terrain fades too), banded sky material (`Assets/Shaders/Ps1/Ps1Sky.shader`, `Ps1/Sky`, top/horizon colours, 6 bands; horizon == fog colour), hard 1024 shadows (URP asset res + sun Soft->Hard), SSAO features off, bloom intensity x0.35. Everything restored on `Ps1Style.Enabled=false`. Public: `Ps1Atmosphere.Active/HorizonColor`, tuning statics (FogEndDay/Night/Storm/Thick, ShadowRes, BloomScale, Fog/Sky/Shadows/Post toggles).
+- Shader light grade: globals `_Ps1_Light` (main gain, ambient gain, saturation, crush exponent), `_Ps1_Light2.x` (ambient floor); `Ps1Style.MainGain/AmbientGain/LightSaturation/DarkCrush/AmbientFloor` (1.35/0.7/1.4/1.15/0.05). Main lambert goes through smoothstep for contrast.
+- `GraphicsApplier.cs`: 3 one-line guards (`!Ps1Atmosphere.Active`) so its 2 s re-apply does not undo shadow res / SSAO / bloom.active in PS1 mode.
 
 ## Decisions and deviations
 | Decision | Why |
@@ -46,6 +50,10 @@ Native-resolution, clean output - NOT a low-res/pixelated framebuffer. The PS1 f
 | Stage 2: Unlit/Particles/Sprites/Terrain mats skipped | Health bars, muzzle flash, range ring, shell burst, debug lines (all Unlit .mat), tyre tracks/blood/orb trails (runtime Unlit), particles: stage 5 handles FX. |
 | Texture sampling via inline `sampler_point_repeat` | Nearest filtering regardless of the texture import settings; stage 2 still downscales textures so texels are chunky. |
 
+| Stage 3: fog/sky driven by new Ps1Atmosphere, DayNightCycle/WeatherSystem untouched | Those files carry unrelated uncommitted edits. Atmosphere overrides RenderSettings fog after them each frame; fog range per day/night/weather (day 240 m, night 110, storm 70, fog 38). |
+| Stage 3: soft shadows off via sun light mode, not URP asset | `supportsSoftShadows` is read-only at runtime; PC_RPAsset must stay untouched. Shadow res set on the asset at runtime and restored. |
+| Stage 3: SSAO disabled outright, not turned down | Feature settings are not exposed cleanly at runtime; PS1 shading is vertex-lit anyway. |
+
 ## Known gaps
 - Additional lights: loop uses `_ADDITIONAL_LIGHTS(_VERTEX)` variants capped at 4; with the Deferred renderer the forward pass may receive 0 extra lights - not verified. Main light + SH ambient confirmed working. Main light has no shadow reception (PS1-style; stage 3 may add).
 - Vertex lighting looked fairly flat/bright in the one test (daylight + ambient); stage 3 tunes light balance.
@@ -59,6 +67,9 @@ Native-resolution, clean output - NOT a low-res/pixelated framebuffer. The PS1 f
 - Wobble on large combined chunk meshes (roads/villages) not checked. 2 `URP/Lit` slots remained in play (swept after count / terrain?); not investigated.
 - Textures: only 4 loose PNGs (AmmoPacks) are affected; FBX-embedded textures are untouched (importer cannot reach them); generated terrain layer textures are 64 px already. Many models are vertex-coloured.
 
+- Stage 3 (one day + one night shot only, camera top-down 12 m): additional lights - asset mode is PerPixel, headlight glow visible on ground at night but whether PS1 materials on the truck/ants receive the extra lights (Deferred) was NOT verified. Truck looked very dark in the day shot (vertex-colour dark materials x crush); crush/ambient were relaxed afterwards (1.25->1.15, 0.6->0.7, floor 0.035->0.05) without a re-shot. Night is very dark by design. Hangar interior with grade not re-checked. Sky barely visible from the top-down camera, so banding unseen. Terrain (URP Terrain/Lit) is not graded by the vertex-light curve. Fog is per-vertex on PS1 meshes but per-pixel on terrain (slightly different falloff). Restoring the scene's original fog when PS1 is disabled relies on DayNightCycle rewriting it.
+- A global `Volume` Bloom is scaled by instance; bloomOrig is re-read after profile reloads only when disabled->enabled.
+
 ## Process notes
 - Stage 2: converter run turned 193 .mat in Assets/Prototype into Ps1/Lit (committed). Not committed (not ours): SampleScene.unity, PC_RPAsset, ProjectSettings, other dirty files. Scene rebuild not needed (materials referenced by guid).
 - To undo project-wide: git revert the stage 2 commit; at runtime set `Ps1Style.Enabled=false` only restores runtime-swapped renderers, not the converted .mat assets (those stay PS1 shader; the shader itself reads `_Ps1_Enabled`).
@@ -70,3 +81,4 @@ Native-resolution, clean output - NOT a low-res/pixelated framebuffer. The PS1 f
 - 2026-10-16: plan written.
 - 2026-10-16 stage 1: shader + Ps1Style + converter built, compiled clean, one test screenshot OK. Committed without running the converter.
 - 2026-10-16 stage 2: converter run (193 mats), Ps1WorldApplier, terrain point-filter, texture importer, AntMound material converted. Compiled clean, 0 console errors in 60 s of play, 22165 PS1 material slots live.
+- 2026-10-16 stage 3: Ps1Lit light grade, Ps1Atmosphere + Ps1Sky shader, GraphicsApplier guards. Compiled clean, 0 runtime errors, day (14:00) and night (23:30) screenshots OK. Stage 2 leftover (truck+ants+terrain shot) now captured: ants/terrain/hard shadows fine.
