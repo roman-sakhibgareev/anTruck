@@ -25,6 +25,7 @@ Resting orbs of the same kind fuse into one orb carrying the summed amount, so a
 | Rotation changed from 45/45 diamond tilt to spin around Y only | Models are upright; the tilt only suited a cube. |
 | Merge radius 3 m, cap 50 per orb, 0.5 s pass | A drop scatters over 4 m, so most of one kill-group fuses. Cap keeps one pickup from being a jackpot a bed-full truck cannot take in one go. Untuned. |
 | Merged orb takes the weighted-average age | Neither extends nor cuts the 180 s lifetime much; only unblinking orbs merge. |
+| One orb per drop (2026-10-17): `Drop` no longer splits into up to `maxPickupsPerDrop` pieces; each ant kill gives exactly 1 bio orb (kill reward + carried `stolen` loot summed in `GameManager.OnAntKilled`) and 1 XP orb | Optimisation: fewer objects/pickups; totals identical (multipliers and elite bonus applied before `Drop`). Visual tier by value via `ApplyScale`/Big model (cap ~1.6 m). `EconomySettings.maxPickupsPerDrop` is now unused. Orbs of 50+ are never merged (cap), which is fine. |
 | Fallback: blob cluster (biomass), crossed cubes + flat ring (XP) | Distinguishable shapes before art arrives. |
 | Collect effect = particle burst (8 particles) instead of the planned scale-pop | Pickup is released the same frame, so a scale-pop would not be seen. |
 | Flight trail via `TrailRenderer` on each pickup (URP Unlit, fades) | Cheap and readable; only emitting while flying. |
@@ -54,3 +55,5 @@ Resting orbs of the same kind fuse into one orb carrying the summed amount, so a
 - 2026-10-16: drops doubled on request: biomassDropMultiplier 2->4, new xpDropMultiplier 2 (EconomySettings, applied in GameManager.OnAntKilled). Defaults in code; EconomySettings.asset has no override. Balance untested.
 
 - 2026-10-17: orb merging (grid pass every 0.5 s, cap 50), F1 toggle + stress button; verified counts/sums in Play Mode.
+
+- 2026-10-17: single orb per kill per kind (see Decisions). Compiled; Play Mode check: Drop(240 bio)+DropXp(80) produced 2 orbs total. A real ant kill and the look of big single orbs not viewed; the spread of drops (old 4 m scatter) is gone, so the merge pass has less to do.

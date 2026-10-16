@@ -100,16 +100,9 @@ public class BiomassSystem : MonoBehaviour
     public void Drop(Vector3 position, int amount, bool xp = false)
     {
         if (amount <= 0) return;
-        int pieces = Mathf.Clamp(amount, 1, economy.maxPickupsPerDrop);
-        int each = amount / pieces;
-        int remainder = amount % pieces;
-        float scatter = pieces > 1 ? 4f : 0.5f;
-        for (int i = 0; i < pieces; i++)
-        {
-            float a = (float)rng.NextDouble() * Mathf.PI * 2f, d = Mathf.Sqrt((float)rng.NextDouble()) * scatter;
-            Vector2 r = new Vector2(Mathf.Cos(a) * d, Mathf.Sin(a) * d);
-            Spawn(position + new Vector3(r.x, 0f, r.y), each + (i < remainder ? 1 : 0), xp);
-        }
+        // One orb per drop, carrying the whole amount (fewer objects; size/model tier scale with the value).
+        float a = (float)rng.NextDouble() * Mathf.PI * 2f, d = Mathf.Sqrt((float)rng.NextDouble()) * 0.5f;
+        Spawn(position + new Vector3(Mathf.Cos(a) * d, 0f, Mathf.Sin(a) * d), amount, xp);
     }
 
     // Debug: scatter count single-unit orbs (half bio, half XP) 15-45 m around the truck to test merging/perf.
