@@ -375,8 +375,8 @@ public static class PrototypeSceneBuilder
             new WeaponSpec { id = "hmg127", name = "Пулемёт 12,7 мм", projectile = "P02_Bullet_HMG", model = "W03_HMG_12_7", spacerClass = "S", reach = 1.27f,
                 damage = 3.6f, pellets = 1, rate = 10f, range = 30f, spread = 3f, turn = 1.2f, speed = 120f, tracer = 1.6f, width = 0.08f, flash = 0.45f, recoil = 0.06f },
             new WeaponSpec { id = "spas12", name = "SPAS-12", projectile = "P01_Pellet", model = "W01_SPAS12", spacerClass = "S", reach = 0.87f,
-                damage = 2.4f, pellets = 8, rate = 2.5f, range = 15f, spread = 12f, turn = 1.5f, speed = 70f, tracer = 0.5f, width = 0.05f, flash = 0.8f, recoil = 0.15f,
-                falloffStart = 6f, falloffEnd = 15f, falloffMin = 0.3f },
+                damage = 2.4f, pellets = 8, rate = 2.5f, range = 40f, spread = 30f, turn = 1.5f, speed = 70f, tracer = 0.5f, width = 0.05f, flash = 0.8f, recoil = 0.15f,
+                falloffStart = 6f, falloffEnd = 35f, falloffMin = 0.3f },
             new WeaponSpec { id = "cannon20", name = "Пушка 20 мм", projectile = "P04_Shell_20mm", model = "W07_Cannon_20mm", spacerClass = "M", reach = 1.67f,
                 damage = 6.25f, pellets = 1, rate = 10f, range = 35f, spread = 2f, turn = 1f, speed = 110f, tracer = 1.8f, width = 0.16f, flash = 0.7f, recoil = 0.18f },
             new WeaponSpec { id = "cannon30", name = "Пушка 30 мм", projectile = "P05_Shell_30mm", model = "W09_Cannon_30mm", spacerClass = "M", reach = 2f,
@@ -444,7 +444,7 @@ public static class PrototypeSceneBuilder
     }
 
     // Tower weapon: the 12.7 mm machine gun that can aim steeply down from the tower top.
-    // Levels 1..5: level 1 is weak (damage ×0.5, fire rate ×0.5 of the 12.7, radius 30 m).
+    // Levels 1..5: level 1 is weak (fire rate ×0.5, same bullet damage of the 12.7, radius 30 m).
     // Values only on creation, so tuning in the inspector survives rebuilds.
     static void SetupTowers(BaseDefenseSettings settings)
     {
@@ -455,10 +455,11 @@ public static class PrototypeSceneBuilder
         {
             def = Object.Instantiate(hmg);
             def.range = 30f;
-            def.minElevation = -75f;
+            def.fixedRange = true;
             def.maxElevation = 60f;
             AssetDatabase.CreateAsset(def, path);
         }
+        def.minElevation = -90f;    // straight down: ants at the foot of the column (BASE_TOWERS.md)
         def.id = "tower_hmg127";
         def.displayName = "Башенный пулемёт 12,7 мм";
         def.model = hmg.model;
@@ -471,10 +472,10 @@ public static class PrototypeSceneBuilder
             // (damage ×, fire rate ×, radius +m, turn +%, spread ×, price)
             var table = new[]
             {
-                (0.5f, 0.5f, 0f, 0f, 1f, 0),
-                (0.75f, 0.65f, 5f, 0.15f, 0.9f, 150),
-                (1f, 0.8f, 10f, 0.3f, 0.8f, 300),
-                (1.4f, 1f, 15f, 0.45f, 0.7f, 500),
+                (1f, 0.5f, 0f, 0f, 1f, 0),
+                (1.1f, 0.65f, 5f, 0.15f, 0.9f, 150),
+                (1.25f, 0.8f, 10f, 0.3f, 0.8f, 300),
+                (1.5f, 1f, 15f, 0.45f, 0.7f, 500),
                 (2f, 1.25f, 20f, 0.6f, 0.6f, 800),
             };
             settings.towerLevels = new BaseDefenseSettings.TowerLevel[table.Length];

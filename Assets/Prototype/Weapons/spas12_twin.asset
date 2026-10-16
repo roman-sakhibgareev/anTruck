@@ -22,12 +22,12 @@ MonoBehaviour:
   pellets: 8
   fireRate: 5
   range: 15
-  spread: 13.799999
+  spread: 34.5
   turnSpeedMultiplier: 1.3499999
   baseTurnSpeed: 120
   pitchSpeedFactor: 0.75
   falloffStart: 6
-  falloffEnd: 15
+  falloffEnd: 35
   falloffMinFactor: 0.3
   splashRadius: 0
   projectileSpeed: 70

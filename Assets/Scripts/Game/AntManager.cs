@@ -101,6 +101,7 @@ public partial class AntManager : MonoBehaviour
         public int poisonStacks, fireStacks;
         public float poisonUntil, fireUntil, dotTick;
         public int dotSource;
+        public float stunUntil, slowUntil;      // electric stun / frozen slow end times
         public float buff = 1f;                  // Commander aura: speed / damage factor
         public float shellHp, shellMax;          // Shielded
         public float fuseTimer;                  // Exploder: lit fuse
@@ -809,6 +810,8 @@ public partial class AntManager : MonoBehaviour
         if (a.condition > 0) targetSpeed = Mathf.Min(targetSpeed, CrawlSpeed(a));
         if (a.affixes != EliteAffix.None || a.buff != 1f) targetSpeed *= EliteSpeedMult(a);
         if (a.group is Raid) targetSpeed *= NightMods.Speed(settings);
+        if (Time.time < a.stunUntil) targetSpeed = 0f;
+        else if (Time.time < a.slowUntil) targetSpeed *= AmmoInfo.FrozenSlow;
         // Ants stop almost at once (turning in place needs zero speed), accelerate gently.
         float accel = targetSpeed < a.moveSpeed ? acceleration * 3f : acceleration;
         a.moveSpeed = Mathf.MoveTowards(a.moveSpeed, targetSpeed, accel * dt);
@@ -2461,8 +2464,28 @@ public partial class AntManager : MonoBehaviour
             a.fireStacks = Mathf.Min(AmmoInfo.MaxStacks, a.fireStacks + 1);
             a.fireUntil = Time.time + AmmoInfo.FireSeconds;
         }
+        else if (type == AmmoType.Frozen) { a.slowUntil = Time.time + AmmoInfo.FrozenSeconds; return; }
         else return;
         if (a.dotTick <= 0f) a.dotTick = AmmoInfo.DotTick;
+    }
+
+    // Electric ammo: the hit ant is stunned and the charge arcs to the nearest ants around it.
+    public void Shock(Ant a, float damage, int sourceId)
+    {
+        if (!a.alive) return;
+        a.stunUntil = Time.time + AmmoInfo.ElectricStun;
+        var near = new List<Ant>();
+        QueryRadius(a.position, AmmoInfo.ElectricArcRadius, near);
+        near.RemoveAll(o => o == a || !o.alive);
+        near.Sort((x, y) => (x.position - a.position).sqrMagnitude.CompareTo((y.position - a.position).sqrMagnitude));
+        int n = Mathf.Min(AmmoInfo.ElectricArcTargets, near.Count);
+        for (int i = 0; i < n; i++)
+        {
+            near[i].stunUntil = Time.time + AmmoInfo.ElectricStun;
+            DamageNumbersFx.Context = DamageNumbersFx.Kind.Electric;
+            Damage(near[i], damage * AmmoInfo.ElectricArcFactor, sourceId);
+            DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;
+        }
     }
 
     // Damage over time every AmmoInfo.DotTick seconds (not every frame: each hit flashes the ant and can cut limbs).
@@ -2766,6 +2789,7 @@ public partial class AntManager : MonoBehaviour
         a.poisonStacks = a.fireStacks = 0;
         a.poisonUntil = a.fireUntil = a.dotTick = 0f;
         a.dotSource = 0;
+        a.stunUntil = a.slowUntil = 0f;
         a.buff = 1f;
         a.shellHp = a.shellMax = 0f;
         a.fuseTimer = 0f;

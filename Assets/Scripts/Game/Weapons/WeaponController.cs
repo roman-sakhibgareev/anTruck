@@ -139,7 +139,7 @@ public class WeaponController : MonoBehaviour
             TurnTowards(wantYaw, wantElevation, turn, dt);
 
             float error = Vector3.Angle(pitchPivot.forward, point - PivotPosition);
-            if (cooldown <= 0f && TriggerHeld && error <= Mathf.Max(aimTolerance, Stats.Spread * 0.5f))
+            if (cooldown <= 0f && TriggerHeld && error <= FireTolerance)
             {
                 Fire(reach);
                 cooldown += 1f / Mathf.Max(0.01f, Stats.FireRate);
@@ -155,7 +155,7 @@ public class WeaponController : MonoBehaviour
 
             Vector3 toAim = point - PivotPosition;
             float error = Vector3.Angle(pitchPivot.forward, toAim);
-            if (cooldown <= 0f && error <= Mathf.Max(aimTolerance, Stats.Spread * 0.5f))
+            if (cooldown <= 0f && error <= FireTolerance)
             {
                 Fire(range);
                 cooldown += 1f / Mathf.Max(0.01f, Stats.FireRate);
@@ -371,6 +371,9 @@ public class WeaponController : MonoBehaviour
         Vector3 up = Vector3.Cross(forward, right);
         return (forward * cosTheta + (right * Mathf.Cos(phi) + up * Mathf.Sin(phi)) * sinTheta).normalized;
     }
+    // Wide shotgun cones must not make the turret fire while far off target: cap the gate.
+    float FireTolerance => Mathf.Max(aimTolerance, Mathf.Min(Stats.Spread * 0.5f, 8f));
+
 
     // Snap back to the rest pose (new weapon installed, truck respawned).
     public void ResetAim()

@@ -14,7 +14,18 @@
 | tower_hmg127 asset changed the same way | It is a copy of hmg127; tower level multipliers unchanged |
 | `PackRounds` 100→250; garage hint text updated | Special-ammo packs would otherwise empty 2.5x faster. Pack price is per pack, so rounds per biomass improved ~2.5x |
 
+### Common range and shotgun spread (2026-10-17)
+| Decision | Why |
+|---|---|
+| `WeaponDefinition.CommonRange = 40` m; `BaseStat(Range)` returns it unless `fixedRange` is on | The SPAS-12 had 15 m, so it only engaged ants at point blank. Weapon type no longer defines the targeting radius; 40 m = the old maximum (30 mm cannon). Range cards/upgrades still add on top. The per-weapon `range` field is ignored for truck weapons |
+| `tower_hmg127` has `fixedRange: 1` (keeps 30 m + level bonuses) | Base towers have their own tuned radius; builder sets the flag too |
+| SPAS-12 spread 12° -> 30° (twin 34.5°), falloff 6..15 m -> 6..35 m (min x0.3) | 12° pellets stacked into a tiny cluster. Each pellet already rolls its own random direction in the cone (`SpreadDirection`); the cone was just too narrow. Falloff stretched so the shotgun still does damage at the new range |
+| Fire gate `FireTolerance` = max(aimTolerance, min(spread/2, 8°)) | With a 30° cone the old spread/2 gate (15°) would fire while far off target |
+| Assets edited directly (spas12, spas12_twin, tower) and builder updated | No scene rebuild needed |
+
 ## Known gaps
+- Common range 40 m and the 30° cone are not play-tested/balanced; shotgun DPS at long range is now diluted by spread (many pellets miss) — raise `pellets`/damage if too weak.
+- Range display in garage/RangeIndicator now shows 40 m for every weapon.
 - Not play-tested: projectile/ImpactFx load at 20 shots/s (twin HMG/20 mm) and 40 pellets/s (twin shotgun) is unmeasured.
 - Recoil/muzzle flash may look near-continuous at these rates (`recoil` decays at dt*8).
 - Ammo pack price/size not rebalanced beyond the 250 figure.
@@ -25,3 +36,4 @@ No scene rebuild needed (assets edited directly). Existing saves keep their pack
 
 ## Implementation log
 - 2026-10-11: rates, damage, pack size changed as above.
+- 2026-10-17: common 40 m range, shotgun spread 30°, fire-gate cap (see decisions).

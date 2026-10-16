@@ -24,7 +24,10 @@ public class WeaponDefinition : ScriptableObject
     [Tooltip("Projectiles per shot (shotgun pellets). Damage is per projectile.")]
     public int pellets = 1;
     public float fireRate = 3f;
+    [Tooltip("Only used when 'fixedRange' is on; otherwise every weapon uses CommonRange.")]
     public float range = 30f;
+    [Tooltip("Keep this definition's own 'range' (tower gun). Truck weapons leave it off and share CommonRange.")]
+    public bool fixedRange = false;
     [Tooltip("Full angle of the spread cone, degrees.")]
     public float spread = 3f;
     [Tooltip("Turret turn speed = baseTurnSpeed × this.")]
@@ -62,6 +65,9 @@ public class WeaponDefinition : ScriptableObject
     [Tooltip("Swept profile of the rotating base (<prefix>_Yaw): per height band x = bottom, y = top, z = max radius from the yaw axis.")]
     public Vector3[] baseProfile = new Vector3[0];
 
+    // Targeting / fire radius shared by all truck weapons (the weapon type does not define it).
+    public const float CommonRange = 40f;
+
     public float TurnSpeed => baseTurnSpeed * turnSpeedMultiplier;
 
     public float BaseStat(StatType stat)
@@ -70,7 +76,7 @@ public class WeaponDefinition : ScriptableObject
         {
             case StatType.Damage: return damage;
             case StatType.FireRate: return fireRate;
-            case StatType.Range: return range;
+            case StatType.Range: return fixedRange ? range : CommonRange;
             case StatType.Spread: return spread;
             case StatType.TurnSpeed: return TurnSpeed;
             default: return 0f;

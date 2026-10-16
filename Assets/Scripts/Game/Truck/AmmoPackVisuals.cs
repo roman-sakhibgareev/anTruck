@@ -143,6 +143,17 @@ public class AmmoPackVisuals : MonoBehaviour
                 Part(root, PrimitiveType.Cylinder, "Lid", new Vector3(0f, 0.55f * s, 0f), new Vector3(0.36f * s, 0.02f * s, 0.36f * s), Steel);
                 Part(root, PrimitiveType.Cylinder, "Ring", new Vector3(0f, 0.3f * s, 0f), new Vector3(0.36f * s, 0.02f * s, 0.36f * s), Dark);
                 break;
+            case AmmoType.Electric:
+                Part(root, PrimitiveType.Cube, "Case", new Vector3(0f, 0.15f * s, 0f), new Vector3(0.46f * s, 0.3f * s, 0.34f * s), Dark);
+                Part(root, PrimitiveType.Cube, "Stripe", new Vector3(0f, 0.15f * s, 0f), new Vector3(0.48f * s, 0.06f * s, 0.36f * s), tint);
+                Part(root, PrimitiveType.Cylinder, "TermL", new Vector3(-0.14f * s, 0.34f * s, 0f), new Vector3(0.05f * s, 0.04f * s, 0.05f * s), Brass);
+                Part(root, PrimitiveType.Cylinder, "TermR", new Vector3(0.14f * s, 0.34f * s, 0f), new Vector3(0.05f * s, 0.04f * s, 0.05f * s), Brass);
+                break;
+            case AmmoType.Frozen:
+                Part(root, PrimitiveType.Cube, "Box", new Vector3(0f, 0.16f * s, 0f), new Vector3(0.5f * s, 0.32f * s, 0.34f * s), tint * 0.6f);
+                Part(root, PrimitiveType.Cube, "Lid", new Vector3(0f, 0.33f * s, 0f), new Vector3(0.52f * s, 0.03f * s, 0.36f * s), Steel);
+                Part(root, PrimitiveType.Cube, "Latch", new Vector3(0f, 0.2f * s, 0.18f * s * side), new Vector3(0.08f * s, 0.06f * s, 0.02f * s), Dark);
+                break;
             default:
                 var tank = Part(root, PrimitiveType.Cylinder, "Tank", new Vector3(0f, 0.21f * s, 0f), new Vector3(0.3f * s, 0.3f * s, 0.3f * s), tint * 0.7f);
                 tank.localRotation = Quaternion.Euler(0f, 0f, 90f);

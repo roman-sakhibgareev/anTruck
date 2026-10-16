@@ -1,6 +1,6 @@
 # Ammo packs and ammo types
 
-**Status:** built and checked in Play Mode; Blender models AP_Explosive/Piercing/Poison/Fire (request #9) are now in use, textured, in the right slots on the GAZ-AA bed. Explosive and piercing rounds not seen hitting ants; balance untested.
+**Status:** six special kinds now (electric + frozen added 2026-10-17, compiled only, not seen in play; numbers unbalanced). Built and checked in Play Mode; Blender models AP_Explosive/Piercing/Poison/Fire (request #9) are now in use, textured, in the right slots on the GAZ-AA bed. Explosive and piercing rounds not seen hitting ants; balance untested.
 
 ## What it does
 - **Standard** ammo is infinite and unchanged. Four special kinds: **Explosive** (burst, splash 2 m), **Piercing** (flies through one ant), **Poison** (stacking damage over time, max 3 stacks), **Fire** (the same, hotter and shorter).
@@ -17,6 +17,8 @@
 | Piercing | 80 | passes through 1 ant, stops on the second, walls, hills, scenery |
 | Poison | 100 | +1 stack per hit (max 3), 3 dmg/s per stack, 5 s, refreshed by each hit |
 | Fire | 100 | +1 stack per hit (max 3), 6 dmg/s per stack, 3 s, refreshed by each hit |
+| Electric | 120 | hit ant stunned 0.4 s; arc to the 3 nearest ants within 5 m for 50% of the round's damage, each stunned 0.4 s |
+| Frozen | 60 (cheapest) | speed x0.45 for 3 s, refreshed by each hit (no stacking) |
 
 Damage over time ticks every 0.5 s through `AntManager.Damage` (so shields, armoured elites and kill credit apply).
 
@@ -24,7 +26,7 @@ Damage over time ticks every 0.5 s through `AntManager.Damage` (so shields, armo
 - `Weapons/AmmoType.cs`: `AmmoType` enum, `AmmoInfo` (all numbers, names, colours, prices).
 - `Truck/TruckAmmo.cs`: pack slots, counts, consume/refill, per-mount selection (PlayerPrefs `ammo.mount<N>`), garage preview, `Resolve(mount)` used by the fire path. Added to the truck at runtime by `TruckEntity.Awake` (no scene rebuild).
 - `Truck/AmmoPackVisuals.cs`: bed slots and placeholder/Blender models, pack weight via `SetPayload("ammo")`.
-- `Weapons/WeaponController.cs` (`Fire`), `Weapons/ProjectileSystem.cs` (per-projectile ammo, splash, pierce, tint), `AntManager.cs` (`ApplyStatus`, `UpdateStatus`, fields on `Ant`).
+- `Weapons/WeaponController.cs` (`Fire`), `Weapons/ProjectileSystem.cs` (per-projectile ammo, splash, pierce, tint), `AntManager.cs` (`ApplyStatus`, `Shock`, `UpdateStatus`, `stunUntil`/`slowUntil` applied to `targetSpeed` next to the night/raid factors, fields on `Ant`).
 - `Core/GameState.cs` (`TruckState.ammoPackType/ammoPackRounds`), `Core/WorldActions.cs` (`TryBuyAmmoPack`, `TryRemoveAmmoPack`), `UI/GarageView.cs` (`Place.Ammo`), `GameUI.cs` (strip), `LocalTruckInput.cs` (Q/Tab), `Base/BaseController.cs` (refill), `DebugOptions.cs` + `Ants/DebugOverlay.cs` (F1: infinite ammo, 4 packs, 10%, empty; ammo per mount in the report).
 
 ## Decisions and deviations
@@ -39,9 +41,15 @@ Damage over time ticks every 0.5 s through `AntManager.Damage` (so shields, armo
 | Explosive pellets cut to 35% | 8 bursting pellets per shotgun round would be absurd |
 | Refill is free and instant while `AtBase` | The user said "for now"; a price can hook into `BaseController` next to the refill call |
 | Standard remains the empty-pack value in the garage ("Пусто (снять пакет)") | One list row removes a pack; no refund |
+| Electric = Explosive's price (120), Frozen = 60 | The user asked: electric as dear as explosive, frozen the cheapest |
+| Electric arc is one jump from the hit ant (not a chain of chains), damage 50% | Keeps cost bounded; shotgun pellets each arc, so a shotgun round can arc 8 times (not capped, may be strong) |
+| Stun = target speed 0 for 0.4 s, not an animation state | Simple; ants still turn/attack while stunned only if their attack doesn't need movement. Not checked |
+| Arc damage uses a new damage-number kind `Electric` (blue); damage-number key multiplier 8 -> 16 | `Electric` index 4 would collide with the crit bit of the old key |
+| New kinds have placeholder bed models (case with brass terminals / pale blue box); no Blender request yet | `AP_Electric` / `AP_Frozen` would use the existing `AP_<Type>` lookup if made |
 | Q / Tab for the selector | Free keys; 1-3 are taken by the level-up cards |
 
 ## Known gaps
+- Electric and frozen: compiled and constants checked via eval only; never fired at ants. No arc visual (lightning line), no frost tint/particles on ants, only the blue arc damage numbers. Frozen has no visible feedback besides slower walking. Stun/slow only affect the main walking path (`targetSpeed`), not jumps, burrowing or special movers. Selector cycle now has 6 entries; HUD tag width with "ЭЛЕКТР" unchecked. Garage option list is one row longer.
 - **Balance is untested**: prices, DoT numbers, 100 rounds per pack, 35% explosive pellets are first guesses.
 - Piercing and explosive hits were not watched in play; consumption, selection, fallback, poison/fire stacking (capped at 3, ticking and killing) and the HUD/garage were.
 - Poison and fire have no visual on the ant (only the white damage flash every tick); no fire/poison particles or hit colours (`ImpactFx`/`Blood` unchanged).
@@ -63,3 +71,4 @@ Damage over time ticks every 0.5 s through `AntManager.Damage` (so shields, armo
 - 2026-10-09: ammo kinds, packs, garage place, selector, HUD strip, refill, DoT, visuals, debug hooks, doc and Blender request. Play-tested as described in Status.
 - 2026-10-10: Blender ammo packs integrated: FBX + `AP_*_Tex.png` copied to `Assets/Models/Trucks/AmmoPacks/`; `PropModelPostprocessor` (readable, no anim, Point filter, no mips on `*_Tex.png`); `PrototypeSceneBuilder` wires `AmmoPackVisuals.models` (`LoadModels(..., "AP_")`, scene rebuild needed). Shared kit scaled by `halfWidth/0.97`, no per-truck variants (agent made none). Checked: pivot y=0, sizes match manifest, 4 packs on GAZ-AA bed. NOT checked: other chassis (KrAZ etc.), garage preview, stencil facing from the front; placeholders remain as fallback when a model is missing.
 - 2026-10-10: fixed the "Боезапас пополнен" toast firing on every new game / respawn. `GameUI` compared `ammo.LastRefill` (-100 on a fresh `TruckAmmo`) with its stored `shownRefill` (0 or an old time), so any new truck looked like a refill. It now syncs the shown timestamps silently when the `TruckAmmo` instance changes. Not run in-game.
+- 2026-10-17: electric and frozen packs added (enum values 5, 6 appended so saves stay valid; `SaveSystem.Version` unchanged). Prices 120 / 60.

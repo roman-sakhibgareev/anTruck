@@ -22,6 +22,7 @@ MonoBehaviour:
   pellets: 1
   fireRate: 10
   range: 30
+  fixedRange: 1
   spread: 3
   turnSpeedMultiplier: 1.2
   baseTurnSpeed: 120
@@ -36,7 +37,7 @@ MonoBehaviour:
   tracerWidth: 0.08
   muzzleFlashSize: 0.45
   recoil: 0.06
-  minElevation: -75
+  minElevation: -90
   maxElevation: 60
   baseProfile:
   - {x: -0.000000008812216, y: 0.099999994, z: 0.28}

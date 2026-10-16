@@ -232,7 +232,7 @@ public class ProjectileSystem : MonoBehaviour
             bool solid = stepLength > 1e-4f && Physics.Linecast(from, to, out sceneryHit, 1 << MapLayers.Scenery, QueryTriggerInteraction.Ignore);
             // Base walls, gate and towers are not on the scenery layer.
             BaseStructure hitStructure = null;
-            if (stepLength > 1e-4f && BaseDefense.Instance != null && BaseDefense.Instance.Raycast(from, to, out RaycastHit baseHit, out BaseStructure structure)
+            if (stepLength > 1e-4f && BaseDefense.Instance != null && BaseDefense.Instance.Raycast(from, to, out RaycastHit baseHit, out BaseStructure structure, p.ownerId)
                 && (!solid || baseHit.distance < sceneryHit.distance)) { sceneryHit = baseHit; solid = true; hitStructure = structure; }
             // The hangar is built from plain colliders on the default layer (trucks share it, so filter by parent).
             if (stepLength > 1e-4f)
@@ -289,6 +289,8 @@ public class ProjectileSystem : MonoBehaviour
                     Blood.Hit(impact, p.velocity, damage, !hitAnt.alive);
                     Sfx.Play(Sfx.Id.Hit, impact);
                     if (p.ammo == AmmoType.Poison || p.ammo == AmmoType.Fire) ants.ApplyStatus(hitAnt, p.ammo, p.ownerId);
+                    if (p.ammo == AmmoType.Frozen) ants.ApplyStatus(hitAnt, p.ammo, p.ownerId);
+                    if (p.ammo == AmmoType.Electric) ants.Shock(hitAnt, damage, p.ownerId);
                     if (p.pierceLeft > 0 && !expired)
                     {
                         // Through the ant and on: step past its body so the next sweep starts behind it.

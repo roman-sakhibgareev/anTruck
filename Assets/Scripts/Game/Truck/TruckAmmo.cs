@@ -190,7 +190,7 @@ public class TruckAmmo : MonoBehaviour
     // Next kind that is available (standard, then the installed kinds that still have rounds).
     public void Cycle(int mount, int direction = 1)
     {
-        var order = new[] { AmmoType.Standard, AmmoType.Explosive, AmmoType.Piercing, AmmoType.Poison, AmmoType.Fire };
+        var order = new[] { AmmoType.Standard, AmmoType.Explosive, AmmoType.Piercing, AmmoType.Poison, AmmoType.Fire, AmmoType.Electric, AmmoType.Frozen };
         int at = Array.IndexOf(order, Selected(mount));
         for (int step = 1; step <= order.Length; step++)
         {

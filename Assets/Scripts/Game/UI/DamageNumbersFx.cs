@@ -6,7 +6,7 @@ using UnityEngine.UI;
 // Self-installing; callers use the static API. Labels are pooled screen-space Text projected from a world point.
 public class DamageNumbersFx : MonoBehaviour
 {
-    public enum Kind { Normal, Poison, Fire, Explosion }
+    public enum Kind { Normal, Poison, Fire, Explosion, Electric }
 
     public static bool Enabled = true;
 
@@ -60,6 +60,7 @@ public class DamageNumbersFx : MonoBehaviour
         {
             case Kind.Poison: return new Color(0.4f, 1f, 0.3f);
             case Kind.Fire: return new Color(1f, 0.55f, 0.1f);
+            case Kind.Electric: return new Color(0.45f, 0.8f, 1f);
             case Kind.Explosion: return new Color(1f, 0.9f, 0.2f);
             default: return new Color(0.96f, 0.94f, 0.88f);
         }
@@ -67,7 +68,7 @@ public class DamageNumbersFx : MonoBehaviour
 
     void Add(int targetId, Vector3 world, float amount, Kind kind, bool crit)
     {
-        int key = targetId * 8 + (int)kind + (crit ? 4 : 0);
+        int key = targetId * 16 + (int)kind + (crit ? 4 : 0);
         for (int i = live.Count - 1; i >= 0; i--)
         {
             var e = live[i];

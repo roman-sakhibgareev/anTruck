@@ -9,6 +9,8 @@ public enum AmmoType
     Piercing = 2,    // flies through one ant
     Poison = 3,      // stacking damage over time
     Fire = 4,        // stacking damage over time (hotter, shorter)
+    Electric = 5,    // arcs to nearby ants, short stun
+    Frozen = 6,      // slows the ant
 }
 
 // Numbers and look of every ammo kind in one place (tune here).
@@ -29,8 +31,16 @@ public static class AmmoInfo
     public const float FireDps = 6f;       // per stack
     public const float FireSeconds = 3f;
 
+    public const float ElectricArcRadius = 5f;     // arc reach from the hit ant
+    public const int ElectricArcTargets = 3;       // extra ants the arc jumps to
+    public const float ElectricArcFactor = 0.5f;   // arc damage as a share of the round's damage
+    public const float ElectricStun = 0.4f;        // seconds an ant stands still after a shock
+
+    public const float FrozenSlow = 0.45f;         // speed factor while frozen
+    public const float FrozenSeconds = 3f;
+
     // Types a pack can hold (everything except Standard).
-    public static readonly AmmoType[] Special = { AmmoType.Explosive, AmmoType.Piercing, AmmoType.Poison, AmmoType.Fire };
+    public static readonly AmmoType[] Special = { AmmoType.Explosive, AmmoType.Piercing, AmmoType.Poison, AmmoType.Fire, AmmoType.Electric, AmmoType.Frozen };
 
     public static string Name(AmmoType t)
     {
@@ -40,6 +50,8 @@ public static class AmmoInfo
             case AmmoType.Piercing: return "Бронебойные";
             case AmmoType.Poison: return "Ядовитые";
             case AmmoType.Fire: return "Зажигательные";
+            case AmmoType.Electric: return "Электрические";
+            case AmmoType.Frozen: return "Замораживающие";
             default: return "Обычные";
         }
     }
@@ -51,6 +63,8 @@ public static class AmmoInfo
             case AmmoType.Explosive: return "Взрыв при попадании, урон по площади";
             case AmmoType.Piercing: return "Пробивает одного муравья и летит дальше";
             case AmmoType.Poison: return $"Яд: до {MaxStacks} слоёв, {PoisonDps:0} урона/с на слой, {PoisonSeconds:0} с";
+            case AmmoType.Electric: return $"Разряд перескакивает на {ElectricArcTargets} ближайших муравьёв ({ElectricArcFactor * 100:0}% урона), оглушает на {ElectricStun:0.0} с";
+            case AmmoType.Frozen: return $"Холод: скорость x{FrozenSlow:0.00} на {FrozenSeconds:0} с";
             case AmmoType.Fire: return $"Огонь: до {MaxStacks} слоёв, {FireDps:0} урона/с на слой, {FireSeconds:0} с";
             default: return "Бесконечные, без особых свойств";
         }
@@ -65,6 +79,8 @@ public static class AmmoInfo
             case AmmoType.Piercing: return 80;
             case AmmoType.Poison: return 100;
             case AmmoType.Fire: return 100;
+            case AmmoType.Electric: return 120;
+            case AmmoType.Frozen: return 60;
             default: return 0;
         }
     }
@@ -77,6 +93,8 @@ public static class AmmoInfo
             case AmmoType.Piercing: return new Color(0.85f, 0.9f, 1f);
             case AmmoType.Poison: return new Color(0.45f, 0.95f, 0.25f);
             case AmmoType.Fire: return new Color(1f, 0.45f, 0.1f);
+            case AmmoType.Electric: return new Color(0.4f, 0.75f, 1f);
+            case AmmoType.Frozen: return new Color(0.7f, 0.95f, 1f);
             default: return new Color(0.8f, 0.8f, 0.8f);
         }
     }
@@ -90,6 +108,8 @@ public static class AmmoInfo
             case AmmoType.Piercing: return "БРОН";
             case AmmoType.Poison: return "ЯД";
             case AmmoType.Fire: return "ОГОНЬ";
+            case AmmoType.Electric: return "ЭЛЕКТР";
+            case AmmoType.Frozen: return "ЛЁД";
             default: return "ОБЫЧ";
         }
     }
