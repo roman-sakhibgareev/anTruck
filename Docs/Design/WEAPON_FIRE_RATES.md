@@ -37,3 +37,9 @@ No scene rebuild needed (assets edited directly). Existing saves keep their pack
 ## Implementation log
 - 2026-10-11: rates, damage, pack size changed as above.
 - 2026-10-17: common 40 m range, shotgun spread 30°, fire-gate cap (see decisions).
+
+## Hangar wall gate (2026-10-17)
+**Status:** built, compiles (0 errors); not play-tested.
+**Code:** `WeaponController.BlockedByHangar` (called from `CanEngage`, so target acquisition and validation both use it). Only `truckWeapon` mounts; base towers are unaffected.
+**Decision:** simple "inside hangar" gate instead of raycasts: a truck weapon whose pivot is inside `Hangar.IsInside` cannot target a point outside the hangar interior. No physics queries, so no per-retarget cost and no dependence on wall collider layers. Targets dropped by `ValidateTargets` the moment the truck drives in.
+**Known gaps:** doors-open shooting out of the hangar is also blocked (intended: trucks only pass through). Base perimeter walls/gate are not covered (outdoor shooting over them stays as before). Targets inside the hangar are allowed.
