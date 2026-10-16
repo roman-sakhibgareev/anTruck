@@ -44,6 +44,10 @@ public static class PrototypeSceneBuilder
             if (old != null) Object.DestroyImmediate(old.gameObject);
         }
 
+        // Ant models left over in the scene root by editor tests would stand around the base as ghosts.
+        foreach (var root in EditorSceneManager.GetActiveScene().GetRootGameObjects())
+            if (root.name.StartsWith("Ant_") && root.GetComponent<AntLimbRig>() != null) Object.DestroyImmediate(root);
+
         var wallMat = Mat("Wall", new Color(0.55f, 0.55f, 0.52f));
         var padMat = Mat("BasePad", new Color(0.42f, 0.42f, 0.42f));
         var gateMat = Mat("Gate", new Color(0.5f, 0.42f, 0.28f));

@@ -122,6 +122,7 @@ public partial class AntManager : MonoBehaviour
         public float shieldTimer, shieldDuration;
         public Vector3 shieldFrom, shieldTo;     // climb path (pivot positions)
         public bool discCracked;
+        public float hiddenTime;                 // audit: seconds spent hidden underground / inside a hill
 
         public int Id => id;
         // Underground: not in the grid, not a target, takes no damage.
@@ -330,6 +331,7 @@ public partial class AntManager : MonoBehaviour
     {
         Instance = this;
         antRoot = new GameObject("Ants").transform;
+        RemoveStrayAntModels();
         flashBlock = new MaterialPropertyBlock();
         flashBlock.SetColor(BaseColorId, new Color(1f, 0.55f, 0.5f));
         exploderBlock = new MaterialPropertyBlock();
@@ -384,6 +386,12 @@ public partial class AntManager : MonoBehaviour
     }
 
     void Update()
+    {
+        AuditTick();
+        UpdateCore();
+    }
+
+    void UpdateCore()
     {
         float dt = Time.deltaTime;
         if (dt <= 0f) return;

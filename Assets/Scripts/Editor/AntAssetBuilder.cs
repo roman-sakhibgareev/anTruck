@@ -502,21 +502,27 @@ public static class AntAssetBuilder
         var fbx = AssetDatabase.LoadAssetAtPath<GameObject>(ModelFolder + model + ".fbx");
         var go = (GameObject)PrefabUtility.InstantiatePrefab(fbx);
         go.name = "Ant_" + role;
-        var animator = go.GetComponent<Animator>();
-        if (animator == null) animator = go.AddComponent<Animator>();
-        animator.runtimeAnimatorController = controller;
-        animator.applyRootMotion = false;
-        animator.cullingMode = AnimatorCullingMode.CullCompletely;
-        var rig = go.GetComponent<AntLimbRig>();
-        if (rig == null) rig = go.AddComponent<AntLimbRig>();
-        rig.limbsPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{ModelFolder}{limbsOf}_Limbs.fbx");
-        foreach (var r in go.GetComponentsInChildren<SkinnedMeshRenderer>())
+        try
         {
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
-            r.updateWhenOffscreen = false;
+            var animator = go.GetComponent<Animator>();
+            if (animator == null) animator = go.AddComponent<Animator>();
+            animator.runtimeAnimatorController = controller;
+            animator.applyRootMotion = false;
+            animator.cullingMode = AnimatorCullingMode.CullCompletely;
+            var rig = go.GetComponent<AntLimbRig>();
+            if (rig == null) rig = go.AddComponent<AntLimbRig>();
+            rig.limbsPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{ModelFolder}{limbsOf}_Limbs.fbx");
+            foreach (var r in go.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                r.updateWhenOffscreen = false;
+            }
+            PrefabUtility.SaveAsPrefabAsset(go, $"{Folder}/Ant_{role}.prefab");
         }
-        PrefabUtility.SaveAsPrefabAsset(go, $"{Folder}/Ant_{role}.prefab");
-        Object.DestroyImmediate(go);
+        finally
+        {
+            Object.DestroyImmediate(go);   // never leave the model standing in the open scene
+        }
     }
 
     static void BuildAnthillPrefab(string model, string prefabName)
