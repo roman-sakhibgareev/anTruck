@@ -21,7 +21,7 @@ public class MenuUI : MonoBehaviour
     readonly Text[] slotLabels = new Text[SaveSystem.SlotCount];
     readonly Button[] slotDeletes = new Button[SaveSystem.SlotCount];
     Text statsLabel, followLabel, fullscreenLabel, resolutionLabel, invertLabel, invertManualLabel;
-    Text gfxMasterLabel, gfxShadowsLabel, gfxAaLabel, gfxStpLabel, gfxScaleValue, gfxSsaoLabel, gfxBloomLabel, gfxBlurLabel, gfxVignetteLabel, gfxFogValue, gfxDamageNumbersLabel;
+    Text gfxMasterLabel, gfxShadowsLabel, gfxAaLabel, gfxStpLabel, gfxScaleValue, gfxSsaoLabel, gfxBloomLabel, gfxBlurLabel, gfxVignetteLabel, gfxFogValue, gfxDamageNumbersLabel, gfxPs1Label;
     MenuBackdrop backdrop;
 
     const float PanelX = 340f;          // centre of the left column
@@ -330,9 +330,9 @@ public class MenuUI : MonoBehaviour
         UIFactory.Stretch(bg.rectTransform);
         settingsMenu = bg.gameObject;
         var plate = SovietUI.LargePanel("Plate", bg.transform);
-        UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1160f, 860f));
+        UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1160f, 960f));
         var banner = SovietUI.RedPlate("Banner", plate.transform);
-        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 366f), new Vector2(620f, 84f));
+        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 416f), new Vector2(620f, 84f));
         var title = SovietUI.Label("Title", banner.transform, 54, TextAnchor.MiddleCenter);
         title.text = "НАСТРОЙКИ";
         UIFactory.Stretch(title.rectTransform);
@@ -444,7 +444,7 @@ public class MenuUI : MonoBehaviour
         var t = plate.transform;
 
         const float pitch = 49.5f;
-        float y = 284f;
+        float y = 334f;
         ToggleRow(t, "Улучшенная графика (общий выключатель)", y, () => GameSettings.GfxEnhanced = !GameSettings.GfxEnhanced, out gfxMasterLabel);
         ToggleRow(t, "Тени (дальность)", y -= pitch, () => GameSettings.ShadowQuality = (GameSettings.ShadowQuality + 1) % (GameSettings.MaxShadowQuality + 1), out gfxShadowsLabel);
         ToggleRow(t, "Сглаживание", y -= pitch, () => GameSettings.AntiAliasing = (GameSettings.AntiAliasing + 1) % (GameSettings.MaxAntiAliasing + 1), out gfxAaLabel);
@@ -456,11 +456,14 @@ public class MenuUI : MonoBehaviour
         ToggleRow(t, "Виньетка", y -= pitch, () => GameSettings.Vignette = !GameSettings.Vignette, out gfxVignetteLabel);
         gfxFogValue = StepperRow(t, "Туман и дымка", y -= pitch, d => GameSettings.FogHalves += d);
         ToggleRow(t, "Цифры урона", y -= pitch, () => GameSettings.DamageNumbers = !GameSettings.DamageNumbers, out gfxDamageNumbersLabel);
+        ToggleRow(t, "Стиль PS1", y -= pitch, () => GameSettings.Ps1On = !GameSettings.Ps1On, out gfxPs1Label);
+        SliderRow(t, "Сила стиля PS1", y -= pitch, 0f, 10f, 1f,
+            () => GameSettings.Ps1Strength, v => GameSettings.Ps1Strength = Mathf.RoundToInt(v), v => $"{Mathf.RoundToInt(v) * 10}%");
         SliderRow(t, "Дальность видимости врагов", y -= pitch, GameSettings.MinAntView, GameSettings.MaxAntView, 1f,
             () => GameSettings.AntViewRaw, v => GameSettings.AntViewRaw = Mathf.RoundToInt(v), v => $"x{Mathf.RoundToInt(v)}");
 
         var hint = SovietUI.Label("Hint", t, 20, TextAnchor.MiddleCenter, false);
-        hint.text = "Общий выключатель «Выкл» возвращает прежний вид. Тени и STP могут снижать частоту кадров.";
+        hint.text = "Общий выключатель «Выкл» возвращает прежний вид. «Стиль PS1» выкл убирает дрожание, дизеринг и экранный фильтр.";
         UIFactory.PlaceCentered(hint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, y - 56f), new Vector2(1060f, 36f));
 
         var back = SovietUI.Button("Back", t, () => ShowGraphics(false), out var bLabel, 32);
@@ -657,6 +660,7 @@ public class MenuUI : MonoBehaviour
         gfxBlurLabel.text = OnOff(GameSettings.MotionBlur);
         gfxVignetteLabel.text = OnOff(GameSettings.Vignette);
         gfxDamageNumbersLabel.text = OnOff(GameSettings.DamageNumbers);
+        gfxPs1Label.text = OnOff(GameSettings.Ps1On);
         gfxFogValue.text = GameSettings.FogHalves == 0 ? "нет" : $"x{GameSettings.FogHalves * 0.5f:0.#}";
     }
 

@@ -166,15 +166,15 @@ public class ImpactFx : MonoBehaviour
 
     static Texture2D MakeSoftTexture()
     {
-        const int n = 32;
-        var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+        const int n = 12;   // PS1: chunky point-filtered puff
+        var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Point };
         var px = new Color[n * n];
         for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++)
             {
                 float d = Vector2.Distance(new Vector2(x, y), new Vector2(n * 0.5f - 0.5f, n * 0.5f - 0.5f)) / (n * 0.5f);
                 float a = Mathf.Clamp01(1f - d);
-                px[y * n + x] = new Color(1f, 1f, 1f, a * a);
+                px[y * n + x] = new Color(1f, 1f, 1f, Mathf.Round(a * a * 4f) / 4f);
             }
         t.SetPixels(px);
         t.Apply();

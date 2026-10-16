@@ -31,6 +31,9 @@ public class Ps1Style : MonoBehaviour
     public static float PostGrain = 0.04f;         // grain + scanline strength
     public static float PostContrast = 1.08f, PostSaturation = 1.12f;
 
+    // Player options (GameSettings.Ps1On / Ps1Strength) are copied here every frame; Level scales snap, dither and post.
+    public static float Level = 1f;
+
     static Ps1Style inst;
     static Shader shader;
     int lastW, lastH;
@@ -52,6 +55,8 @@ public class Ps1Style : MonoBehaviour
 
     void Update()
     {
+        Enabled = GameSettings.Ps1On;
+        Level = GameSettings.Ps1Strength * 0.1f;
         // Cheap enough to push every frame (a handful of globals); lets sliders/debug edits apply live.
         Push();
     }
@@ -60,13 +65,13 @@ public class Ps1Style : MonoBehaviour
     public static void Push()
     {
         Shader.SetGlobalFloat("_Ps1_Enabled", Enabled ? 1f : 0f);
-        Shader.SetGlobalVector("_Ps1_Snap", new Vector4(Mathf.Max(1f, SnapGrid.x), Mathf.Max(1f, SnapGrid.y), SnapStrength, 0f));
-        Shader.SetGlobalVector("_Ps1_Colour", new Vector4(ColorBits, DitherStrength, 0f, 0f));
+        Shader.SetGlobalVector("_Ps1_Snap", new Vector4(Mathf.Max(1f, SnapGrid.x), Mathf.Max(1f, SnapGrid.y), SnapStrength * Level, 0f));
+        Shader.SetGlobalVector("_Ps1_Colour", new Vector4(ColorBits, DitherStrength * Level, 0f, 0f));
         Shader.SetGlobalVector("_Ps1_Fog", new Vector4(OverrideFog ? 1f : 0f, FogStart, FogEnd, 0f));
         Shader.SetGlobalColor("_Ps1_FogColor", FogColor);
         Shader.SetGlobalFloat("_Ps1_Affine", 1f);
         Shader.SetGlobalVector("_Ps1_Light", new Vector4(MainGain, AmbientGain, LightSaturation, DarkCrush));
-        Shader.SetGlobalVector("_Ps1_Post", new Vector4(Enabled ? PostIntensity : 0f, PostBarrel, PostVignette, PostChroma));
+        Shader.SetGlobalVector("_Ps1_Post", new Vector4(Enabled ? PostIntensity * Level : 0f, PostBarrel, PostVignette, PostChroma));
         Shader.SetGlobalVector("_Ps1_Post2", new Vector4(PostGrain, PostContrast, PostSaturation, 0f));
         Shader.SetGlobalVector("_Ps1_Light2", new Vector4(AmbientFloor, 0f, 0f, 0f));
     }

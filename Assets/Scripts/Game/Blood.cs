@@ -128,7 +128,7 @@ public class Blood : MonoBehaviour
     // An irregular blob with a few droplets around it.
     static Texture2D MakeSplat(int seed)
     {
-        const int n = 64;
+        const int n = 24;   // PS1: chunky point-filtered splat
         var rnd = new System.Random(seed * 977);
         var pixels = new Color[n * n];
         float[] lobes = new float[8];
@@ -158,7 +158,7 @@ public class Blood : MonoBehaviour
             float shade = 0.85f + 0.15f * Mathf.Sin(u * 7f + v * 5f);
             pixels[y * n + x] = new Color(shade, shade, shade, inside ? 1f : 0f);
         }
-        var tex = new Texture2D(n, n, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+        var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Point };
         tex.SetPixels(pixels);
         tex.Apply();
         return tex;

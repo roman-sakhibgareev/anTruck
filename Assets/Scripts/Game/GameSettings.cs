@@ -130,6 +130,11 @@ public static class GameSettings
     public static bool MotionBlur { get => GfxBool("gfx.motionblur", true); set => SetGfxBool("gfx.motionblur", value); }
     public static bool Vignette { get => GfxBool("gfx.vignette", true); set => SetGfxBool("gfx.vignette", value); }
 
+    // PS1 look (Docs/Design/PS1_STYLE.md): default ON. Strength 0..10 scales vertex snap, dither and the full-screen post.
+    // Ps1Style.Update copies these into its statics, so they are not routed through GraphicsApplier.
+    public static bool Ps1On { get => PlayerPrefs.GetInt("gfx.ps1", 1) != 0; set { PlayerPrefs.SetInt("gfx.ps1", value ? 1 : 0); PlayerPrefs.Save(); } }
+    public static int Ps1Strength { get => Mathf.Clamp(PlayerPrefs.GetInt("gfx.ps1.strength", 10), 0, 10); set { PlayerPrefs.SetInt("gfx.ps1.strength", Mathf.Clamp(value, 0, 10)); PlayerPrefs.Save(); } }
+
     // Floating damage numbers over hit ants / hills (Docs/Design/DAMAGE_NUMBERS.md).
     public static bool DamageNumbers
     {

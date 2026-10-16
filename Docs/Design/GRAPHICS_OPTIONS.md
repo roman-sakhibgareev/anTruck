@@ -61,3 +61,6 @@ Reading: the frame is CPU-bound in the editor (fps 84-118), so compare GPU ms. S
 
 ## Implementation log
 - 2026-10-10: settings, applier, fog scale, menu page, F1 toggles. Compiled clean. Eval test: tier 2 -> 150 m/4096, TAA applied to camera, SSAO/Bloom off, master off restores 50 m/2048, AA none, SSAO on; URP asset unchanged after exit.
+
+## PS1 style
+PS1 look has its own rows on this page (Стиль PS1 / Сила стиля PS1; `GameSettings.Ps1On`, `Ps1Strength`), default ON, independent of the master switch. See PS1_STYLE.md.

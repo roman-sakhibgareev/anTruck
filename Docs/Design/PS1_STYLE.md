@@ -1,6 +1,6 @@
 # PS1 style conversion
 
-**Status:** Stages 1-4 DONE (2026-10-16): shader + converter; world on PS1 shader; graded lighting + `Ps1Atmosphere`; stage 4 = full-screen post (`Ps1PostFeature`). Stage 5 pending. Orchestrated: each stage runs in its own session, one at a time (they share shaders/renderer files).
+**Status:** ALL 5 STAGES DONE (2026-10-16). PS1 look is ON by default; Graphics page has a 'Стиль PS1' toggle + 'Сила стиля PS1' slider. Orchestrated: each stage ran in its own session.
 
 ## Target look (from `Docs/style/ref-*.webp`)
 Native-resolution, clean output - NOT a low-res/pixelated framebuffer. The PS1 feel comes from the content and shading:
@@ -19,7 +19,7 @@ Native-resolution, clean output - NOT a low-res/pixelated framebuffer. The PS1 f
 | 2 (DONE) | Apply to world: truck, ants, hives, props, terrain, hangar/base via converter + runtime swap for runtime-created materials. Texture import postprocessor (downscale cap 128, point filter, no mips). | whole scene uses PS1 materials, screenshot |
 | 3 (DONE) | Lighting & atmosphere: vertex-light budget, fog tuning per day/night/weather, sky, shadows (blob or hard low-res), disable SSAO/bloom-heavy bits in PS1 mode. | screenshot day + night |
 | 4 (DONE) | Post-process: full-screen renderer feature (colour depth, dither, barrel distortion, chroma, grain). Keep native resolution. | screenshot |
-| 5 | FX, UI, menu: particles/impacts/damage numbers/blood to PS1 sprites; check UI stays readable; Graphics page toggle "PS1 style" + intensity sliders; Help/doc updates, final doc, memory. | toggle works in menu |
+| 5 (DONE) | FX, UI, menu: particles/impacts/damage numbers/blood to PS1 sprites; check UI stays readable; Graphics page toggle "PS1 style" + intensity sliders; Help/doc updates, final doc, memory. | toggle works in menu |
 
 ## Where the code is
 - `Assets/Shaders/Ps1/Ps1Lit.shader` - `Ps1/Lit`. Passes: ForwardLit (UniversalForward, drawn after the deferred pass), ShadowCaster, DepthOnly, DepthNormals. Material props: `_BaseMap/_BaseColor/_EmissionColor`, `_Cutoff` + keyword `_ALPHATEST_ON` (`_AlphaClip`), `_Surface/_SrcBlend/_DstBlend/_ZWrite` (blend), `_Cull`, `_Lit` (vertex-light amount), `_Snap` (per-material snap strength), `_TexelRes` (virtual texel grid, 0 = native), `_VertexColorMul`, keyword `_PS1_AFFINE` (noperspective UVs).
@@ -35,6 +35,11 @@ Native-resolution, clean output - NOT a low-res/pixelated framebuffer. The PS1 f
 - `GraphicsApplier.cs`: 3 one-line guards (`!Ps1Atmosphere.Active`) so its 2 s re-apply does not undo shadow res / SSAO / bloom.active in PS1 mode.
 
 - **Stage 4:** `Assets/Scripts/Game/Ps1PostFeature.cs` (ScriptableRendererFeature, Render Graph `RecordRenderGraph` + `AddBlitPass`, event AfterRenderingPostProcessing) + `Assets/Shaders/Ps1/Ps1Post.shader` (`Ps1/Post`). The feature is injected at runtime (`RuntimeInitializeOnLoadMethod`) by reflection into `m_RendererDataList[*].m_RendererFeatures` of the active URP asset, so PC_RPAsset/PC_Renderer are untouched (URP 17.6). Settings in `Ps1Style`: `PostIntensity` (0..1; pass skipped at 0 or `Enabled=false`), `PostBarrel .06, PostVignette .45, PostChroma .012, PostGrain .04, PostContrast 1.08, PostSaturation 1.12`; colour bits/dither reuse `ColorBits/DitherStrength`. Globals `_Ps1_Post`, `_Ps1_Post2`.
+
+- **Stage 5:** `GameSettings.Ps1On` (`gfx.ps1`, default true) and `GameSettings.Ps1Strength` (`gfx.ps1.strength`, 0..10, default 10) - PlayerPrefs, read every frame by `Ps1Style.Update` into `Ps1Style.Enabled` / `Ps1Style.Level` (0..1). Level multiplies snap strength, dither and post intensity. UI: `MenuUI.BuildGraphics` two new rows (plate 960 high). FX textures: `ImpactFx.MakeSoftTexture` (12 px, point, 4 alpha steps), `Blood.MakeSplat` (24 px, point, no mips), `TyreTracks.MakeTexture` (point, no mips).
+
+## How to tune
+All in `Ps1Style` statics (code, or a debug eval): `SnapGrid` (320x240 = coarser wobble when smaller), `SnapStrength`, `ColorBits` (5 = PS1), `DitherStrength`, `MainGain/AmbientGain/LightSaturation/DarkCrush/AmbientFloor` (light grade), `PostBarrel/PostVignette/PostChroma/PostGrain/PostContrast/PostSaturation`, `PostIntensity`. Fog/sky/shadows: `Ps1Atmosphere` statics. Player-side: Graphics page toggle + strength slider (scales snap/dither/post). Off: toggle, or `GameSettings.Ps1On = false`.
 
 ## Decisions and deviations
 | Decision | Why |
@@ -60,6 +65,12 @@ Native-resolution, clean output - NOT a low-res/pixelated framebuffer. The PS1 f
 | Stage 4: runs after URP post, on Game + SceneView cameras | Menu camera (MenuBackdrop) and game camera share PC_Renderer, both get it. Screen-space overlay canvases render after cameras, so HUD stays clean (verified). |
 | Stage 4: quantise/dither/contrast in gamma space; 0.95 zoom inside barrel | Same reason as stage 1; zoom hides most of the black frame at the corners. |
 
+| Stage 5: default ON | User asked for this look; the Graphics page switch returns the plain look. |
+| Stage 5: one strength slider (snap + dither + post together), no separate post slider | Keeps the page short; individual values stay in code (How to tune). |
+| Stage 5: Ps1Style.Enabled is overwritten from the pref every frame | Single source of truth; debug code must set `GameSettings.Ps1On` instead of `Ps1Style.Enabled`. |
+| Stage 5: FX = textures only (point filter, 12-24 px, stepped alpha) | Particle shaders stay `Sprites/Default` (no soft particles to begin with). Not rewriting systems. |
+| Stage 5: damage numbers (font text) and Soviet UI left untouched | Readability first; HUD is outside the post (overlay canvas). |
+
 ## Known gaps
 - Additional lights: loop uses `_ADDITIONAL_LIGHTS(_VERTEX)` variants capped at 4; with the Deferred renderer the forward pass may receive 0 extra lights - not verified. Main light + SH ambient confirmed working. Main light has no shadow reception (PS1-style; stage 3 may add).
 - Vertex lighting looked fairly flat/bright in the one test (daylight + ambient); stage 3 tunes light balance.
@@ -78,6 +89,13 @@ Native-resolution, clean output - NOT a low-res/pixelated framebuffer. The PS1 f
 
 - Stage 4: 2 screenshots only (menu backdrop at dusk, hangar top-down with HUD). Barrel/vignette/dither visible, HUD readable, 0 errors. Not compared against ref-*.webp side by side; strengths are first guesses. A camera with a render texture target / a camera-space canvas would be distorted. Final blit into the backbuffer is skipped if the active target is the backbuffer (`isActiveTargetBackBuffer`), e.g. renderer with no intermediate texture: not hit here. Not checked: gameplay with ants, other cameras (minimap), hangar garage preview camera, cost in ms. Edits in the Editor to the Renderer asset UI will not show the feature (it is runtime only). Scene view also gets it.
 
+- **Stage 5 (consolidated final list):**
+  - "Off" is not byte-identical to the pre-PS1 look: stage 2 permanently converted 193 project .mat to `Ps1/Lit`; off removes snap/dither/banding/post/atmosphere/runtime swaps, but those materials keep vertex lighting + the light grade (verified once: off = smooth image, no barrel/dither; on again = 409 PS1 renderers, 0 errors). Truly restoring needs `git revert` of the stage 2 commit.
+  - Checked with 3 screenshots only: Graphics page, gameplay with ants + green poison/blood splats (PS1 on), off (caught on the level-up panel). Not checked: smoke/fire/weather particles, orbs and tyre tracks by eye, hangar garage preview camera, minimap, night with ants, ms cost of the stage 2 sweep and post pass.
+  - Graphics page banner slightly overlaps the first row label at 1280x720 (rows pushed down 50 units when the plate grew; same geometry as before).
+  - Weather/menu-backdrop/garage marker sprites still bilinear; damage numbers keep the smooth font.
+  - Stage 3/4 gaps above still stand (additional lights on deferred, terrain not vertex-graded, reflection injection of the post feature, etc.).
+
 ## Process notes
 - Stage 2: converter run turned 193 .mat in Assets/Prototype into Ps1/Lit (committed). Not committed (not ours): SampleScene.unity, PC_RPAsset, ProjectSettings, other dirty files. Scene rebuild not needed (materials referenced by guid).
 - To undo project-wide: git revert the stage 2 commit; at runtime set `Ps1Style.Enabled=false` only restores runtime-swapped renderers, not the converted .mat assets (those stay PS1 shader; the shader itself reads `_Ps1_Enabled`).
@@ -91,3 +109,4 @@ Native-resolution, clean output - NOT a low-res/pixelated framebuffer. The PS1 f
 - 2026-10-16 stage 2: converter run (193 mats), Ps1WorldApplier, terrain point-filter, texture importer, AntMound material converted. Compiled clean, 0 console errors in 60 s of play, 22165 PS1 material slots live.
 - 2026-10-16 stage 3: Ps1Lit light grade, Ps1Atmosphere + Ps1Sky shader, GraphicsApplier guards. Compiled clean, 0 runtime errors, day (14:00) and night (23:30) screenshots OK. Stage 2 leftover (truck+ants+terrain shot) now captured: ants/terrain/hard shadows fine.
 - 2026-10-16 stage 4: Ps1PostFeature + Ps1Post shader + Ps1Style post values. Compiled clean, 0 errors, 2 screenshots (menu, hangar+HUD).
+- 2026-10-16 stage 5: toggle + strength slider on Graphics page, Ps1Style reads GameSettings, FX textures chunky. Compiled clean, 0 errors, 3 screenshots (page, gameplay+ants, off).

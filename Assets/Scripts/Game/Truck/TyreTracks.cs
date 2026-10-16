@@ -128,7 +128,7 @@ public class TyreTracks : MonoBehaviour
             float a = across * ends * tread;
             pixels[y * w + x] = new Color(1f, 1f, 1f, a);
         }
-        var tex = new Texture2D(w, h, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+        var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Point };
         tex.SetPixels(pixels);
         tex.Apply();
         return tex;
