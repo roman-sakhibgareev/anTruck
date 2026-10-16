@@ -45,3 +45,9 @@
 ## Implementation log
 - 2026-10-09: longer dusk, rain/thunder audio, H headlight switch.
 - 2026-10-09: DayNightCycle + WeatherSystem + hooks; verified visually; twilight, fog density, rain size tuned after first screenshots.
+
+## Night lighting pass (headlights + base lights) — UNVERIFIED
+**Status:** code written and compiles (no console errors); NOT yet seen in Play Mode, no night captures taken, values untuned.
+**Where:** `DayNightCycle.cs` (HeadlightRange 90 / HeadlightIntensity 450, spot 80/35 deg, lamps 1.3 m high), new `Environment/BaseLights.cs` (4 tower spots, HQ + gate floodlights = 6 real lights; 6 lamp posts with emissive bulbs + fake ground-pool quads; fades with `DayNightCycle.Night`, off when truck >220 m away), `Shaders/Ps1/Ps1Lit.shader` (additional lights now wrapped lambert + per-light cap 1.6).
+**Decisions:** URP falloff is 1/d^2, so the old intensity 9 gave almost nothing beyond a few metres; low lamps also hit the ground at grazing angles (plain N.L ~0), hence the wrap and the cap in the PS1 shader (also slightly brightens the hangar lights). Lamp posts use fake pools to stay under the 4-lights-per-object limit.
+**Known gaps:** not play-tested; intensities/pool alpha need tuning with F1 SetHour(22) captures; terrain shader response to additional lights unchecked; no Graphics toggle; lamp models are primitives, Blender request not yet logged in `Docs/Blender/REQUESTS.md` (+ mirror in blenderAgentDirectory).

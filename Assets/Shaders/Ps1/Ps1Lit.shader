@@ -167,7 +167,10 @@ Shader "Ps1/Lit"
                 for (uint k = 0u; k < n; k++)
                 {
                     Light l = GetAdditionalLight(k, i.posWS);
-                    lit += l.color * (l.distanceAttenuation * saturate(dot(fn, l.direction)));
+                    // wrapped lambert + per-light cap: lamps and headlights sit low, so a plain N.L leaves the
+                    // ground a few metres away black, and an inverse-square lamp would blow out up close
+                    half nl = saturate((dot(fn, l.direction) + 0.6h) * 0.625h);
+                    lit += min(l.color * (l.distanceAttenuation * nl), half3(1.6h, 1.6h, 1.6h));
                 }
             #endif
                 // PS1 grade: saturated tint, crushed darks, ambient floor

@@ -51,6 +51,11 @@ public class DayNightCycle : MonoBehaviour
     float origFogDensity;
     bool applied;
 
+    // URP lights fall off with 1/d^2, so a reach of ~80 m takes an intensity in the hundreds
+    // (the PS1 shader caps each light's contribution so nearby surfaces do not blow out).
+    public const float HeadlightRange = 90f;
+    public const float HeadlightIntensity = 450f;
+
     Light[] headlights;
     Transform headlightsOwner;
     static readonly int Exposure = Shader.PropertyToID("_Exposure");
@@ -59,7 +64,7 @@ public class DayNightCycle : MonoBehaviour
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Create()
     {
-        if (Object.FindFirstObjectByType<GameManager>() == null) return;
+        if (Object.FindAnyObjectByType<GameManager>() == null) return;
         var go = new GameObject("Environment");
         go.AddComponent<DayNightCycle>();
         go.AddComponent<WeatherSystem>();
@@ -175,13 +180,13 @@ public class DayNightCycle : MonoBehaviour
             {
                 var go = new GameObject(i == 0 ? "HeadlightL" : "HeadlightR");
                 go.transform.SetParent(truck.transform, false);
-                go.transform.localPosition = new Vector3(i == 0 ? -0.9f : 0.9f, 1.0f, 2.8f);
-                go.transform.localRotation = Quaternion.Euler(6f, i == 0 ? -2f : 2f, 0f);
+                go.transform.localPosition = new Vector3(i == 0 ? -0.9f : 0.9f, 1.3f, 2.8f);
+                go.transform.localRotation = Quaternion.Euler(4f, i == 0 ? -4f : 4f, 0f);
                 var l = go.AddComponent<Light>();
                 l.type = LightType.Spot;
-                l.range = 55f;
-                l.spotAngle = 62f;
-                l.innerSpotAngle = 25f;
+                l.range = HeadlightRange;
+                l.spotAngle = 80f;
+                l.innerSpotAngle = 35f;
                 l.color = new Color(1f, 0.93f, 0.78f);
                 l.shadows = LightShadows.None;
                 headlights[i] = l;
@@ -197,7 +202,7 @@ public class DayNightCycle : MonoBehaviour
             : Mathf.Clamp01(Night * 1.4f + rain * 0.25f);
         foreach (var l in headlights)
         {
-            l.intensity = Mathf.MoveTowards(l.intensity, want * 9f, Time.deltaTime * 20f);
+            l.intensity = Mathf.MoveTowards(l.intensity, want * HeadlightIntensity, Time.deltaTime * HeadlightIntensity * 2f);
             l.enabled = l.intensity > 0.02f;
         }
     }
@@ -208,7 +213,7 @@ public class DayNightCycle : MonoBehaviour
         sun = RenderSettings.sun;
         if (sun == null)
         {
-            foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+            foreach (var l in FindObjectsByType<Light>())
                 if (l.type == LightType.Directional && l.enabled && (sun == null || l.intensity > sun.intensity)) sun = l;
         }
         return sun != null;
