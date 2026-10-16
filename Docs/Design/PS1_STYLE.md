@@ -112,6 +112,35 @@ All in `Ps1Style` (code, or a debug eval): `PixelScale` (const, the main pixel-s
 - Test recipe: create primitives in edit mode via `unity command eval_file`, `Ps1Style.Push()` manually (the runtime component only exists in play mode), `capture_game_view`, destroy objects (scene was not saved).
 - Pre-existing uncommitted changes (SampleScene.unity, PC_RPAsset.asset, ProjectSettings, DayNightCycle, etc.) are not ours; commit only own files.
 
+## Low-poly passes
+
+**Status:** pass 1 done (trucks, weapons, spacers, 5 animated ants); later passes planned (see below). Visual check: one gameplay shot + console clean; not eyeballed at close range in motion.
+
+**Script:** `Docs/Blender/scripts/ps1_lowpoly.py` (run in Blender via MCP: `exec(open(...).read())`, then `lowpoly_obj` / `lowpoly_scene(rules)` + `export_fbx`). Per mesh: optional planar dissolve (hard surface, 4 deg), collapse decimate (target = ratio x tris, with a minimum), flat shading. The Decimate runs BEFORE the Armature modifier so skin weights survive. UVs, materials, empties, armatures and actions are untouched. `export_fbx` = the project exporter (FBX_SCALE_ALL, -Z/Y, bake_space_transform, face smoothing, no leaf bones, baked anims).
+
+| Group | Source | Rule | Before -> after (tris) |
+|---|---|---|---|
+| Ants LOD0 / LOD1 / LOD2 | `Ants/Ants.blend` | 16% / 9% / 5% (min 150/90/50) | Worker 4900/2450/980 -> 784/220/124; Soldier 5964/2982/1192 -> 954/268/222; Queen 7996/3998/1598 -> 1278/358/132; Hopper 6060/3030/1212 -> 968/272/215; Larva 1380/690/276 -> 220/90/50 |
+| Ant limb gibs | same | 15% (min 24) | e.g. Worker leg 404 -> 60 |
+| Truck bodies/platform/racks/sponsons | `Trucks/SovietTrucks.blend` | planar 4 deg then 35% (min 60) | e.g. GAZ_53 body 6680 -> 1884, Ural body 11480 -> 3574 |
+| Wheels / glass | same | 8% (min 100) / 50% (min 30) | GAZ_53 6-wheel 6368 -> 532 |
+| Weapons yaw/pitch (W01-W19) | same | 40% (min 60); barrels 80% | Minigun yaw 1132 -> 436 |
+| Spacers SP_* | same | 35% | SP_M_050 968 -> 338 |
+| Whole truck/weapon/spacer blend | | | 343 882 -> 81 121 tris (-76%) |
+
+**Decisions and deviations**
+| Decision | Why |
+|---|---|
+| Worked from the .blend files, not re-imported FBX | AGENTS.md: Blender's FBX importer misreads nested nodes; the .blend + the project exporter is the verified path. |
+| The `SovietTrucks.blend`/agent FBX (11:56 Oct 8) are NEWER than the old `Assets/Models/Trucks` copies (Sep 24 / Oct 8 00:19), so the new Unity FBX also carry whatever the agent added in between (extra empties/sockets) | Only source available; Unity imported it without errors. Old copies are in git. |
+| Agent-side originals of Trucks/Weapons/Spacers FBX were overwritten in `blenderAgentDirectory` (that folder is not in git) | My mistake, no backup of the agent copies; the .blend sources on disk are unchanged (not saved), and the Unity originals are in git. Ant originals are in `blenderAgentDirectory/Ants/_backup_pre_lowpoly/`. |
+| Tris targets are ratios, not absolute 15-25 tris | "15-25" read as percent; ants kept ~16% LOD0 so legs/antennae still read. |
+| Decimate cannot go below ~200 tris on LOD2 of Hopper/Soldier (boundary/skin constraints) | Accepted. |
+
+**Known gaps / not done:** giants A06-A08, shield A09 (built from separate libs, FBX only; `Rig.fbx` copies refresh via AntAssetBuilder when source is newer), anthills H01-H05, hangar/base, towers, props (Assets/Models/Props, 66+), loot/orbs, projectiles, upgrade kit (Upgrades/), tanks, ammo packs, tires (planned). Truck bodies are still ~1.9-3.6k tris each (hard-surface planar dissolve limited); a second pass at 15-20% would be possible. Wheel ratio gives ~8-12 sided tyres; check close up. Weapon FBX hierarchy (Yaw/Pitch/Muzzle sockets) was re-exported with the same exporter but not aimed/fired in Play Mode. Skin deformation of the decimated ants was checked only for import (50 clips, 3 skinned LODs on the worker), not by watching them walk.
+
+**Process notes:** run the next pass with the same script, backup originals of changed FBX first, copy to `Assets/Models/<group>/`, wait for the Unity import (it takes ~1 min; `eval_file` times out during it), check console. Playing NewGame via eval wipes save slot 1 (restored from a copy this time).
+
 ## Implementation log
 - 2026-10-16: plan written.
 - 2026-10-16 stage 1: shader + Ps1Style + converter built, compiled clean, one test screenshot OK. Committed without running the converter.
@@ -121,3 +150,4 @@ All in `Ps1Style` (code, or a debug eval): `PixelScale` (const, the main pixel-s
 - 2026-10-16 stage 5: toggle + strength slider on Graphics page, Ps1Style reads GameSettings, FX textures chunky. Compiled clean, 0 errors, 3 screenshots (page, gameplay+ants, off).
 - 2026-10-16 revision: wobble/affine/toggle removed, PixelScale 0.5 point upscale, 4-bit colour, flat lighting, 64 px textures. Compiled clean, 2 gameplay shots + Graphics page.
 - 2026-10-16 texture cap: `Ps1WorldApplier.CapTexture` (TexCap 64) replaces any `_BaseMap` > 64 px on world PS1 materials (converted copies and already-PS1 ones) with a point-filtered, no-mip 64 px blit copy (cached per source texture). Decision: runtime, not an FBX postprocessor, because only 2 FBX embed images and embedded sub-assets have no TextureImporter; `QualitySettings.globalTextureMipmapLimit` rejected (would hit UI/HUD sprites). UI, sprites, lightmaps, normal maps, skybox untouched (world renderers only). Finding: in a gameplay play-mode sweep 0 world materials had a `_BaseMap` at all (the world is vertex-coloured), so there was nothing >64 px to cap; the code path for the hopper embedded texture was NOT exercised, 32 px cap for ants/props not done. Compiled clean, 0 console errors, 1 gameplay shot (hangar, HUD crisp).
+- 2026-10-16 low-poly pass 1: ps1_lowpoly.py; ants, trucks, weapons, spacers decimated and imported (32 FBX), console clean, 1 gameplay shot (truck + ants raiding base).
