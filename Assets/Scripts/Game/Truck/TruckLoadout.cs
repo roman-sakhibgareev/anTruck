@@ -55,6 +55,50 @@ public class TruckLoadout : MonoBehaviour
         Changed?.Invoke();
     }
 
+    // ---------- Weapon inventory ----------
+    // How many of each weapon part the player owns (bought), installed or in storage. Taking a
+    // weapon off a mount or replacing it keeps it owned; installing one that is owned and not
+    // on a mount is free. Saved in the truck state (weaponStockIds / weaponStockCounts).
+    readonly System.Collections.Generic.Dictionary<string, int> stock = new System.Collections.Generic.Dictionary<string, int>();
+
+    public int WeaponOwned(TruckPart part) => part != null && stock.TryGetValue(part.id, out int n) ? n : 0;
+
+    public int WeaponInstalled(TruckPart part)
+    {
+        int n = 0;
+        if (part != null)
+            for (int m = 0; m < weaponParts.Length; m++)
+                if (weaponParts[m] == part) n++;
+        return n;
+    }
+
+    // Owned but not on a mount (counts the committed loadout, not a preview).
+    public int WeaponSpare(TruckPart part)
+    {
+        int onMounts = 0;
+        int count = Previewing ? committed.weapons.Length : weaponParts.Length;
+        for (int m = 0; m < count; m++)
+            if (CommittedWeapon(m) == part) onMounts++;
+        return WeaponOwned(part) - onMounts;
+    }
+
+    public void AddWeaponStock(TruckPart part, int delta = 1)
+    {
+        if (part == null) return;
+        stock[part.id] = Mathf.Max(0, WeaponOwned(part) + delta);
+        SyncState();
+    }
+
+    // Every installed weapon is owned: raise the count where an old save or a refit left it short.
+    void EnsureStock()
+    {
+        var seen = new System.Collections.Generic.Dictionary<string, int>();
+        foreach (var w in weaponParts)
+            if (w != null) seen[w.id] = (seen.TryGetValue(w.id, out int n) ? n : 0) + 1;
+        foreach (var kv in seen)
+            if (WeaponOwned(catalog.Find(kv.Key)) < kv.Value) stock[kv.Key] = kv.Value;
+    }
+
     public int OwnedMountSets { get; private set; } = 1;
     public bool OwnsMountSet(int set) => (OwnedMountSets & (1 << set)) != 0;
 
@@ -208,6 +252,12 @@ public class TruckLoadout : MonoBehaviour
         entity.State.weapons = WeaponIds();
         entity.State.mountSet = weapons != null ? Mathf.Max(0, weapons.ActiveSet) : 0;
         entity.State.ownedMountSets = OwnedMountSets;
+        var ids = new System.Collections.Generic.List<string>();
+        var counts = new System.Collections.Generic.List<int>();
+        foreach (var kv in stock)
+            if (kv.Value > 0) { ids.Add(kv.Key); counts.Add(kv.Value); }
+        entity.State.weaponStockIds = ids.ToArray();
+        entity.State.weaponStockCounts = counts.ToArray();
     }
 
     public string[] PartIds()
@@ -224,8 +274,17 @@ public class TruckLoadout : MonoBehaviour
         return ids;
     }
 
-    public void Restore(string[] ids, string[] weaponIds = null, int mountSet = 0, int ownedSets = 1)
+    public void Restore(string[] ids, string[] weaponIds = null, int mountSet = 0, int ownedSets = 1,
+                        string[] stockIds = null, int[] stockCounts = null)
     {
+        // Keeping the stock when none is passed (a refit during preview); old saves have none and
+        // get it from what is installed.
+        if (stockIds != null)
+        {
+            stock.Clear();
+            for (int i = 0; i < stockIds.Length && stockCounts != null && i < stockCounts.Length; i++)
+                if (stockIds[i] != null && stockCounts[i] > 0) stock[stockIds[i]] = stockCounts[i];
+        }
         ResetToDefaults();
         OwnedMountSets = Mathf.Max(1, ownedSets) | (1 << mountSet);
         if (mountSet > 0) SetMountSet(mountSet, false);
@@ -246,5 +305,7 @@ public class TruckLoadout : MonoBehaviour
                 else if (weaponIds[m] == null) InstallWeapon(m, null);
             }
         }
+        EnsureStock();
+        SyncState();
     }
 }

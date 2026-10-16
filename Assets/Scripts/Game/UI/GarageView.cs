@@ -190,7 +190,9 @@ public class GarageView : MonoBehaviour
         if (o.chassis != null) return o.chassis.name;
         if (o.set >= 0) return Truck.Weapons.mountSets[o.set].name;
         if (o.isAmmo) return o.ammo == AmmoType.Standard ? "Пусто (снять пакет)" : $"{AmmoInfo.Name(o.ammo)} ×{AmmoInfo.PackRounds}";
-        return (o.indent ? "   ↳ " : "") + o.part.displayName;
+        string owned = "";
+        if (o.part.slot == PartSlot.Weapon && Loadout.WeaponOwned(o.part) > 0) owned = $"  (есть: {Loadout.WeaponOwned(o.part)})";
+        return (o.indent ? "   ↳ " : "") + o.part.displayName + owned;
     }
 
     // Is this option what the truck has now (outside the preview)?
@@ -234,9 +236,14 @@ public class GarageView : MonoBehaviour
         }
         var part = o.part;
         int m = mount;
-        if (part.upgradeOf != null && Loadout.CommittedWeapon(m) != part.upgradeOf)
-            return new Deal { label = $"Сначала: {part.upgradeOf.displayName}", enabled = false };
         Func<bool> buy = () => WorldActions.TryPurchasePart(pid, part.id, m);
+        if (part.slot == PartSlot.Weapon)
+        {
+            int cost = WorldActions.WeaponCost(Loadout, part, m, out bool fromStorage, out _);
+            if (fromStorage) return new Deal { label = "Установить со склада — бесплатно", enabled = true, run = buy };
+            if (cost <= 0) return new Deal { label = "Установить — бесплатно", enabled = true, run = buy };
+            return new Deal { label = $"Купить — {cost} био", enabled = Storage >= cost, run = buy };
+        }
         if (part.price <= 0) return new Deal { label = "Установить — бесплатно", enabled = true, run = buy };
         return new Deal { label = $"Купить — {part.price} био", enabled = Storage >= part.price, run = buy };
     }
@@ -542,6 +549,11 @@ public class GarageView : MonoBehaviour
         }
         if (o.set >= 0 && Loadout.OwnsMountSet(o.set)) return "куплена";
         int price = o.set >= 0 ? Truck.Weapons.mountSets[o.set].price : o.part.price;
+        if (o.set < 0 && o.part.slot == PartSlot.Weapon)
+        {
+            price = WorldActions.WeaponCost(Loadout, o.part, mount, out bool fromStorage, out _);
+            if (fromStorage) return "на складе";
+        }
         if (price <= 0) return "бесплатно";
         return (Storage >= price ? "" : "<color=#" + SovietUI.Hex(SovietUI.Danger) + ">") + price + " био" + (Storage >= price ? "" : "</color>");
     }

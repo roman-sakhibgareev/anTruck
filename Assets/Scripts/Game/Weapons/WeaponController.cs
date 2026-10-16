@@ -67,8 +67,10 @@ public class WeaponController : MonoBehaviour
     public Vector3 AimPoint { get; private set; }
     public int ShotsFired { get; private set; }
 
+    TruckLoadout loadout;
+    bool loadoutLooked;
     AntManager.Ant antTarget;
-    Anthill hillTarget;       // no ant in range: the truck weapons shoot at an anthill
+    Anthill hillTarget;      // no ant in range: the truck weapons shoot at an anthill
     int antTargetId;
     float retargetTimer;
     float cooldown;
@@ -108,6 +110,18 @@ public class WeaponController : MonoBehaviour
 
         var ants = AntManager.Instance;
         float range = Stats.Range;
+
+        // Garage preview: the weapon on show must not pick targets or shoot.
+        if (truckWeapon)
+        {
+            if (!loadoutLooked) { loadout = GetComponentInParent<TruckLoadout>(); loadoutLooked = true; }
+            if (loadout != null && loadout.Previewing)
+            {
+                antTarget = null;
+                hillTarget = null;
+                return;
+            }
+        }
 
         bool manual = truckWeapon && TruckWeapons.ManualAim && TruckWeapons.IsManualMount(mountIndex);
         if (manual)
@@ -357,6 +371,9 @@ public class WeaponController : MonoBehaviour
         Sfx.Play(heavy ? Sfx.Id.ShotHeavy : Sfx.Id.Shot, muzzle.position, truckWeapon ? 1f : 0.8f, heavy ? 1f : Mathf.Clamp(1.4f - weapon.damage * 0.03f, 0.8f, 1.4f));
     }
 
+    // Wide shotgun cones must not make the turret fire while far off target: cap the gate.
+    float FireTolerance => Mathf.Max(aimTolerance, Mathf.Min(Stats.Spread * 0.5f, 8f));
+
     // Uniform random direction inside a cone of full angle 'spread' around 'forward'.
     Vector3 SpreadDirection(Vector3 forward, float spread)
     {
@@ -371,9 +388,6 @@ public class WeaponController : MonoBehaviour
         Vector3 up = Vector3.Cross(forward, right);
         return (forward * cosTheta + (right * Mathf.Cos(phi) + up * Mathf.Sin(phi)) * sinTheta).normalized;
     }
-    // Wide shotgun cones must not make the turret fire while far off target: cap the gate.
-    float FireTolerance => Mathf.Max(aimTolerance, Mathf.Min(Stats.Spread * 0.5f, 8f));
-
 
     // Snap back to the rest pose (new weapon installed, truck respawned).
     public void ResetAim()

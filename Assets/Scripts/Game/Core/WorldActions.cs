@@ -148,8 +148,27 @@ public static class WorldActions
         return true;
     }
 
+    // What putting weapon 'part' on 'mount' costs (see Docs/Design/GARAGE_WEAPONS.md): 0 when a spare
+    // one is in storage; a twin whose single is not at hand also pays for that single.
+    // usesSingle: the twin is built from a single that is on the mount / in storage (it is used up).
+    public static int WeaponCost(TruckLoadout loadout, TruckPart part, int mount, out bool fromStorage, out bool usesSingle)
+    {
+        fromStorage = loadout.WeaponSpare(part) > 0;
+        usesSingle = false;
+        if (fromStorage) return 0;
+        int cost = part.price;
+        var single = part.upgradeOf;
+        if (single != null)
+        {
+            usesSingle = loadout.CommittedWeapon(mount) == single || loadout.WeaponSpare(single) > 0;
+            if (!usesSingle) cost += single.price;
+        }
+        return cost;
+    }
+
     // Buys a garage part for the player's truck with biomass from the shared base storage.
-    // Weapons go on 'mountIndex' (only mount 0 is open in the garage for now).
+    // Weapons go on 'mountIndex'. A weapon stays owned when taken off or replaced, so putting an
+    // owned one back is free; buying a new copy raises the owned count.
     public static bool TryPurchasePart(int playerId, string partId, int mountIndex = 0)
     {
         var game = GameManager.Instance;
@@ -160,11 +179,25 @@ public static class WorldActions
         var loadout = truck.Loadout;
         bool installed = part.slot == PartSlot.Weapon ? loadout.GetWeapon(mountIndex) == part : loadout.Get(part.slot) == part;
         if (installed) return false;
+
+        if (part.slot == PartSlot.Weapon)
+        {
+            if (mountIndex < 0 || mountIndex >= truck.Weapons.MountCount) return false;
+            int cost = WeaponCost(loadout, part, mountIndex, out bool fromStorage, out bool usesSingle);
+            if (!game.baseController.TrySpend(cost)) return false;
+            if (!fromStorage)
+            {
+                loadout.AddWeaponStock(part);
+                if (usesSingle) loadout.AddWeaponStock(part.upgradeOf, -1);
+            }
+            loadout.InstallWeapon(mountIndex, part);
+            game.Save();
+            return true;
+        }
+
         if (part.upgradeOf != null && loadout.GetWeapon(mountIndex) != part.upgradeOf) return false;
         if (!game.baseController.TrySpend(part.price)) return false;
-
-        if (part.slot == PartSlot.Weapon) loadout.InstallWeapon(mountIndex, part);
-        else loadout.Install(part);
+        loadout.Install(part);
         game.Save();
         return true;
     }

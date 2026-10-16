@@ -28,6 +28,8 @@ public class TruckState
     public string[] weapons = new string[0];// weapon TruckPart.id per mount point
     public int mountSet;                    // active TruckWeapons.mountSets index
     public int ownedMountSets = 1;          // bit mask of bought platforms (bit 0 = the starting one)
+    public string[] weaponStockIds;         // owned weapon parts (installed + in storage), null in old saves
+    public int[] weaponStockCounts;         // how many of each
     public int kills;
     public float lifetime;
     public float fuel = -1f;                // litres in the tank; negative = not set yet (full)
