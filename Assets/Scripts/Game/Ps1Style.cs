@@ -64,7 +64,10 @@ public class Ps1Style : MonoBehaviour
         Shader.SetGlobalFloat("_Ps1_Enabled", 1f);
         Shader.SetGlobalVector("_Ps1_Colour", new Vector4(ColorBits, DitherStrength, 0f, 0f));
         Shader.SetGlobalVector("_Ps1_Fog", new Vector4(OverrideFog ? 1f : 0f, FogStart, FogEnd, 0f));
-        Shader.SetGlobalColor("_Ps1_FogColor", FogColor);
+        // Same convention as RenderSettings.fogColor and the sky material colours: the numbers are treated as sRGB and
+        // converted to linear, so the PS1 shader's own fog matches the terrain fog and the sky. (A raw global colour was
+        // read as linear and came out ~2.5x brighter: far PS1 objects turned pale against a dark sky.)
+        Shader.SetGlobalVector("_Ps1_FogColor", FogColor.linear);
         Shader.SetGlobalVector("_Ps1_Light", new Vector4(MainGain, AmbientGain, LightSaturation, DarkCrush));
         Shader.SetGlobalVector("_Ps1_Post", new Vector4(PostIntensity, PostBarrel, PostVignette, PostChroma));
         Shader.SetGlobalVector("_Ps1_Post2", new Vector4(PostGrain, PostContrast, PostSaturation, 0f));
