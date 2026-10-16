@@ -50,8 +50,23 @@
 
 **Known gaps:** 3x may clip the head or ground on large loot kinds (L01..L18 not individually checked); bob values are guesses; legless ants still block/get shot as before; thief loot (`thiefLoot`) not enlarged; Build Scene was run only to compile, scene files not committed.
 
+## Harder limb loss, slowdown only under 25% HP (2026-10-17)
+**Status:** built; compile check below; not play-tested.
+
+**Where:** `AntManager.cs`: `limbChanceScale` (Limbs header), `LoseLimbs`, `CrippleSpeedHealth` const, speed cap in `Steer`.
+
+| Choice | Why |
+|---|---|
+| Per-hit limb-loss chance x `limbChanceScale` = 0.5 (new field, base/factor untouched) | Limbs 2x harder to shoot off. Scene serializes `limbBaseChance 0.12 / limbDamageFactor 1.5`, so changing the code defaults would not apply; a new field takes its default without touching the scene. |
+| Killing-blow limb tearing (`dead`) unchanged | It is the death flourish, not what slows live ants; halving it would make corpses look intact. |
+| Crawl speed cap (`CrawlSpeed`) applies only if `condition > 0` AND HP < 25% of max | Above 25% lost legs no longer slow the ant. `condition` (animation set: limp/crawl, drop loot) is unchanged, so visuals still show the missing legs. |
+| Legless (6 legs) rule kept: speed 0 at any HP | Required by 8f01a8a. |
+
+**Known gaps:** above 25% HP a limping/crawl clip plays at the normal-walk speed (animator `MoveSpeed` multiplier speeds it up, feet may slide a little); the "dying" condition at 4+ legs still drops carried loot; 0.5 and 25% untested for feel.
+
 ## Implementation log
 - 2026-10-10: wavy march, slot drift and strafe under fire added.
 - 2026-10-10: strafe replaced by projectile-trajectory dodge (settings `dodge*`; `ProjectileSystem.Incoming`).
 - 2026-10-10: v3 - dodge reads the weapon aim line instead of scanning bullets, gated by "recently hit", reaction interval and a per-ant reflex share. Removed `dodgeLookAhead`/`dodgeMinTime`; added `dodgeAlertTime`, `dodgeChance`, `dodgeCheckInterval`.
 - 2026-10-17: legless ants cannot move; worker cargo 3x with bob/sway.
+- 2026-10-17: limb loss 2x harder (`limbChanceScale`); leg slowdown only under 25% HP.

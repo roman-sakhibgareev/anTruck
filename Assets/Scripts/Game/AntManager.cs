@@ -162,6 +162,8 @@ public partial class AntManager : MonoBehaviour
     [Tooltip("Chance that a hit cuts a limb off, plus this x (damage / max health).")]
     public float limbBaseChance = 0.12f;
     public float limbDamageFactor = 1.5f;
+    [Tooltip("Multiplies the limb-loss chance of a hit (0.5 = limbs come off half as often). A separate field so the scene-serialized base values keep working.")]
+    public float limbChanceScale = 0.5f;
     [Tooltip("Seconds between two cut limbs of one ant.")]
     public float limbCooldown = 0.25f;
 
@@ -815,7 +817,8 @@ public partial class AntManager : MonoBehaviour
         }
 
         // Hurt ants crawl (limp on the legs they have left), dying ones drag themselves.
-        if (a.condition > 0) targetSpeed = Mathf.Min(targetSpeed, CrawlSpeed(a));
+        // Lost legs only slow the ant once it is badly hurt (HP under 25%); the limp animation shows them before that.
+        if (a.condition > 0 && a.health < a.maxHealth * CrippleSpeedHealth) targetSpeed = Mathf.Min(targetSpeed, CrawlSpeed(a));
         if (Legless(a)) targetSpeed = 0f;       // no leg left: cannot move at all (turns and bites in place)
         if (a.affixes != EliteAffix.None || a.buff != 1f) targetSpeed *= EliteSpeedMult(a);
         if (a.group is Raid) targetSpeed *= NightMods.Speed(settings);
@@ -832,6 +835,7 @@ public partial class AntManager : MonoBehaviour
     }
 
     // All six legs torn off: the ant cannot walk, charge, jump or burrow any more (it still turns and bites).
+    const float CrippleSpeedHealth = 0.25f;
     static bool Legless(Ant a) => a.limbs != null && a.limbs.LegsLost >= 6;
 
     static void TurnTowards(Ant a, Vector3 dir, float maxDegrees)
@@ -2387,6 +2391,20 @@ public partial class AntManager : MonoBehaviour
         return best;
     }
 
+    // Visible live ants within 'range' (flat distance) that pass 'filter', nearest first (target switch).
+    public void CollectNearest(Vector3 from, float range, Func<Ant, bool> filter, List<Ant> results)
+    {
+        results.Clear();
+        float rangeSq = range * range;
+        for (int i = 0; i < alive.Count; i++)
+        {
+            var a = alive[i];
+            if (a.Hidden || Flat(a.position - from).sqrMagnitude > rangeSq || (filter != null && !filter(a))) continue;
+            results.Add(a);
+        }
+        results.Sort((p, q) => Flat(p.position - from).sqrMagnitude.CompareTo(Flat(q.position - from).sqrMagnitude));
+    }
+
     // Ants whose body capsule is within 'radius' of 'center' (splash damage).
     public void QueryRadius(Vector3 center, float radius, List<Ant> results)
     {
@@ -2591,7 +2609,7 @@ public partial class AntManager : MonoBehaviour
         int n;
         if (dead)
             n = UnityEngine.Random.value < 0.85f ? 1 + (fraction > 0.5f ? 1 : 0) + (UnityEngine.Random.value < 0.4f ? 1 : 0) : 0;
-        else if (a.severCooldown <= 0f && UnityEngine.Random.value < Mathf.Clamp(limbBaseChance + fraction * limbDamageFactor, 0f, 0.9f))
+        else if (a.severCooldown <= 0f && UnityEngine.Random.value < Mathf.Clamp((limbBaseChance + fraction * limbDamageFactor) * limbChanceScale, 0f, 0.9f))
             n = 1 + (fraction > 0.4f && UnityEngine.Random.value < 0.5f ? 1 : 0);
         else
             return;
