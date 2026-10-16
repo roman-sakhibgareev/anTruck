@@ -171,3 +171,8 @@ Decisions: round trip through FBX is OK here because these files are single mesh
 
 ## REVERT 2026-10-16: low-poly passes 1 and 2 undone
 User screenshots showed ants reduced to loose triangles and base walls/fences/gate shredded. All FBX (+ .meta) touched by commits 6bc6b34 and 36883f7 were restored to their pre-pass state (ants first in f20a075, rest in this commit). Cause: blanket Decimate collapse at 16-30% ratios destroys thin/organic shapes, and the passes were validated only by import + console, never by looking at the models in game. The script Docs/Blender/scripts/ps1_lowpoly*.py is kept but must NOT be run in bulk again. Any future simplification: per asset, visual before/after check in game, thin parts rebuilt by hand, one small group per session. The tri counts and "done" statuses in the 'Low-poly passes' section above are void.
+
+## 2026-10-17 Horror fog replaces pale distance haze
+User found the pale blue-white fog that washed far objects out ("whitey") bad. `Ps1Atmosphere` now uses a dark sickly grey-green murk (day ~0.20/0.24/0.21, storm darker, near-black night, dried-blood red at dusk), and the sky gradient follows it. Ranges tightened: day 8-150 m (was 18-240), night 70, storm 55, thick fog 26; the end distance slowly "breathes" (+-11%, sin waves). Sky top darkened to match.
+- Known gaps: not seen in play (compiled-by-eye only, no Unity run); balance of visibility vs. threat (can the player see ants early enough at 150 m by day?) untested; DayNightCycle's own exp fog (PS1 off only) is unchanged; `HorizonColor` default value still the old pale one until first frame.
+- Tuning knobs: `Ps1Atmosphere.FogEndDay/Night/Storm/Thick`, `GameSettings.FogScale`.

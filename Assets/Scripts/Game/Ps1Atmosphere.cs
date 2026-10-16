@@ -12,10 +12,10 @@ public class Ps1Atmosphere : MonoBehaviour
 {
     // --- tuning ---
     public static bool Fog = true, Sky = true, Shadows = true, Post = true;
-    public static float FogStartDay = 18f, FogEndDay = 240f;    // clear day
-    public static float FogEndNight = 110f;
-    public static float FogEndStorm = 70f;                      // rain / cloud pulls the far end in
-    public static float FogEndThick = 38f;                      // WeatherType.Fog
+    public static float FogStartDay = 8f, FogEndDay = 150f;     // clear day (horror fog: dark and close)
+    public static float FogEndNight = 70f;
+    public static float FogEndStorm = 55f;                      // rain / cloud pulls the far end in
+    public static float FogEndThick = 26f;                      // WeatherType.Fog
     public static int ShadowRes = 1024;
     public static float BloomScale = 0f;
 
@@ -64,20 +64,23 @@ public class Ps1Atmosphere : MonoBehaviour
         float glow = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.30f, 0.30f, elev));
         float dusk = (1f - Mathf.Clamp01(Mathf.Abs(elev) * 3.5f)) * (1f - night * 0.6f);
 
-        Color dayH = Color.Lerp(new Color(0.60f, 0.68f, 0.82f), new Color(0.50f, 0.52f, 0.56f), Mathf.Max(cloud, rain));
-        Color nightH = new Color(0.03f, 0.04f, 0.09f);
+        // Horror fog: dark, sickly grey-green murk instead of a pale haze. Distant things sink into gloom, not white.
+        float bad = Mathf.Max(cloud, rain);
+        Color dayH = Color.Lerp(new Color(0.20f, 0.24f, 0.21f), new Color(0.11f, 0.13f, 0.12f), bad);
+        Color nightH = new Color(0.008f, 0.012f, 0.014f);
         Color horizon = Color.Lerp(nightH, dayH, glow);
-        horizon = Color.Lerp(horizon, new Color(0.85f, 0.42f, 0.26f), dusk * 0.55f * (1f - Mathf.Max(cloud, rain) * 0.6f));
-        horizon = Color.Lerp(horizon, Color.Lerp(new Color(0.05f, 0.06f, 0.08f), new Color(0.58f, 0.60f, 0.62f), glow), thick * 0.8f);
-        Color top = Color.Lerp(new Color(0.008f, 0.012f, 0.04f), Color.Lerp(new Color(0.22f, 0.40f, 0.78f), new Color(0.38f, 0.40f, 0.44f), Mathf.Max(cloud, rain)), glow);
+        horizon = Color.Lerp(horizon, new Color(0.32f, 0.09f, 0.06f), dusk * 0.6f * (1f - bad * 0.5f));   // dried-blood dusk
+        horizon = Color.Lerp(horizon, Color.Lerp(new Color(0.02f, 0.025f, 0.025f), new Color(0.16f, 0.18f, 0.16f), glow), thick * 0.8f);
+        Color top = Color.Lerp(new Color(0.004f, 0.006f, 0.012f), Color.Lerp(new Color(0.10f, 0.13f, 0.14f), new Color(0.07f, 0.08f, 0.08f), bad), glow);
         top = Color.Lerp(top, horizon, thick);
         HorizonColor = horizon;
 
         float fogEnd = Mathf.Lerp(FogEndNight, FogEndDay, glow);
         fogEnd = Mathf.Lerp(fogEnd, FogEndStorm, Mathf.Clamp01(rain + cloud * 0.5f));
         fogEnd = Mathf.Lerp(fogEnd, FogEndThick, thick);
+        fogEnd *= 1f + 0.07f * Mathf.Sin(Time.time * 0.35f) + 0.04f * Mathf.Sin(Time.time * 0.93f);       // the murk slowly breathes
         fogEnd /= Mathf.Max(0.25f, GameSettings.FogScale);
-        float fogStart = Mathf.Min(FogStartDay, fogEnd * 0.2f);
+        float fogStart = Mathf.Min(FogStartDay, fogEnd * 0.15f);
 
         if (Fog)
         {
