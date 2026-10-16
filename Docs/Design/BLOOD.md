@@ -17,6 +17,15 @@
 - Merged stains reuse the same blob texture, so a very large stain is a stretched blob (looks fine at game camera distance, not inspected up close).
 - Cell borders: splats just across a 3 m border are not merged with their neighbours.
 
+## 2026-10-17: "green splash and ground splats are gone" investigation
+- **Editor Play Mode:** works. Direct `Blood.Hit` gave particles + ground splats; real fights piled up decals (count rose to 39+). The PS1 shader/fog (6b191ae), ground (42fa14b), orb merge, ammo packs (7d85dcf) and far-ant culling did not touch Blood.cs or its call sites (`ProjectileSystem` lines still call `Blood.Hit`/`Explode`, `AntManager` calls `Blood.Pool`).
+- **Most likely cause (not proven):** in a player build. Blood draws with `Graphics.DrawMeshInstanced` on materials created at runtime with `Shader.Find`; Unity strips alpha-clip + instancing variants unless a material *asset* uses them in the build. I could not reproduce the old failure (no old build kept), so the cause is an inference.
+- **Fix:** `Assets/Scripts/Editor/BloodMaterials.cs` creates `Assets/Resources/Blood/BloodSpray.mat` and `BloodDecal.mat` (URP Unlit, alpha clip, instancing); `Blood.cs` loads them (runtime fallback kept) and sets textures/colours at runtime. Verified: fresh player build contains `BloodSpray`, and `TruckAnts.exe -quickstart -bloodtest` showed green particles and splats on the floor (`blood_test.png` in persistentDataPath, log line `[Blood] selftest`).
+- **`-bloodtest` flag:** player self-test in `Blood.cs`; harmless otherwise.
+- **Fading not added:** splats stay permanently by an earlier decision (see table above), capped by `MaxDecals` (12000) with per-cell merging; drawn only within 220 m. Particles are a fixed array (2500), no allocations. Say if you want time fade.
+- **Gaps:** if the user's problem is something else (e.g. old build, a specific weapon path), not covered. Not tested with real turret kills in the player. `BloodMaterials` `delayCall` did not create the assets on its own once; they are now committed.
+
 ## Implementation log
+- 2026-10-17: material assets for player builds, `-bloodtest`, investigation notes.
 - 2026-10-09: saved with each slot together with the tyre tracks (`Assets/Scripts/Game/Save/WorldMarks.cs`).
 - 2026-10-09: permanent splats with per-cell merging.

@@ -71,6 +71,7 @@ public class Blood : MonoBehaviour
         var go = new GameObject("Blood");
         DontDestroyOnLoad(go);
         instance = go.AddComponent<Blood>();
+        foreach (var arg in System.Environment.GetCommandLineArgs()) if (arg == "-bloodtest") instance.selfTest = true;
     }
 
     // A bullet (or ram) hits at 'point' flying along 'direction'.
@@ -101,15 +102,16 @@ public class Blood : MonoBehaviour
         quad.normals = new[] { Vector3.back, Vector3.back, Vector3.back, Vector3.back };
         quad.triangles = new[] { 0, 2, 1, 0, 3, 2 };
 
+        // Material assets (made by Editor/BloodMaterials) so the player build keeps the alpha-clip + instancing variants.
         var shader = Shader.Find("Universal Render Pipeline/Unlit");
         if (shader == null) shader = Shader.Find("Unlit/Transparent Cutout");
-        material = MakeMaterial(shader, new Color(0.6f, 0.78f, 0.1f), MakeSplat(1));
-        decalMaterial = MakeMaterial(shader, new Color(0.4f, 0.54f, 0.07f), MakeSplat(2));
+        material = MakeMaterial(Resources.Load<Material>("Blood/BloodSpray"), shader, new Color(0.6f, 0.78f, 0.1f), MakeSplat(1));
+        decalMaterial = MakeMaterial(Resources.Load<Material>("Blood/BloodDecal"), shader, new Color(0.4f, 0.54f, 0.07f), MakeSplat(2));
     }
 
-    Material MakeMaterial(Shader shader, Color color, Texture2D tex)
+    Material MakeMaterial(Material asset, Shader shader, Color color, Texture2D tex)
     {
-        var m = new Material(shader) { enableInstancing = true };
+        var m = asset != null ? new Material(asset) { enableInstancing = true } : new Material(shader) { enableInstancing = true };
         if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", color);
         if (m.HasProperty("_Color")) m.SetColor("_Color", color);
         if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
@@ -331,6 +333,23 @@ public class Blood : MonoBehaviour
         while (decalTotal > maxDecals && cells.Count > 0) EvictFarthest();
     }
 
+    // Player check: run the exe with -bloodtest; it sprays in front of the camera and saves blood_test.png (persistentDataPath).
+    bool selfTest;
+    float selfTestTime;
+    void SelfTest(Camera cam)
+    {
+        selfTestTime += Time.unscaledDeltaTime;
+        if (selfTestTime > 8f && selfTestTime % 1f < Time.unscaledDeltaTime)
+            for (int k = 0; k < 4; k++)
+                Hit(cam.transform.position + cam.transform.forward * Range(6f, 14f) + cam.transform.right * Range(-3f, 3f), cam.transform.forward, 20f, k == 3);
+        if (selfTestTime > 12f && selfTest)
+        {
+            selfTest = false;
+            ScreenCapture.CaptureScreenshot(Path.Combine(Application.persistentDataPath, "blood_test.png"));
+            Debug.Log($"[Blood] selftest particles={particleCount} decals={decalTotal}");
+        }
+    }
+
     void Update()
     {
         float dt = Time.deltaTime;
@@ -360,6 +379,7 @@ public class Blood : MonoBehaviour
         }
 
         if (quad == null || cam == null) return;
+        if (selfTest) SelfTest(cam);
         // Flying sprites face the camera.
         Quaternion face = cam.transform.rotation;
         int n = 0;
