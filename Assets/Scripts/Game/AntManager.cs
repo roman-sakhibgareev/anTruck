@@ -533,7 +533,7 @@ public partial class AntManager : MonoBehaviour
         }
 
         TruckEntity target = Nearest(targets, a.position, out float targetDistSq);
-        if (IsBurrower(a) && UpdateBurrow(a, target, targetDistSq, dt)) return;
+        if (IsBurrower(a) && !Legless(a) && UpdateBurrow(a, target, targetDistSq, dt)) return;
 
         Intent intent;
         if (a.group != null)
@@ -575,7 +575,7 @@ public partial class AntManager : MonoBehaviour
         Steer(a, intent, dt);
 
         Nearest(contacts, a.position, out float contactDistSq);
-        if (contactDistSq < 100f * 100f) a.position += Separation(a) * (separationStrength * dt);
+        if (contactDistSq < 100f * 100f && !Legless(a)) a.position += Separation(a) * (separationStrength * dt);
         if (contactDistSq < 20f * 20f)
         {
             for (int i = 0; i < contacts.Count; i++)
@@ -808,6 +808,7 @@ public partial class AntManager : MonoBehaviour
 
         // Hurt ants crawl (limp on the legs they have left), dying ones drag themselves.
         if (a.condition > 0) targetSpeed = Mathf.Min(targetSpeed, CrawlSpeed(a));
+        if (Legless(a)) targetSpeed = 0f;       // no leg left: cannot move at all (turns and bites in place)
         if (a.affixes != EliteAffix.None || a.buff != 1f) targetSpeed *= EliteSpeedMult(a);
         if (a.group is Raid) targetSpeed *= NightMods.Speed(settings);
         if (Time.time < a.stunUntil) targetSpeed = 0f;
@@ -815,11 +816,15 @@ public partial class AntManager : MonoBehaviour
         // Ants stop almost at once (turning in place needs zero speed), accelerate gently.
         float accel = targetSpeed < a.moveSpeed ? acceleration * 3f : acceleration;
         a.moveSpeed = Mathf.MoveTowards(a.moveSpeed, targetSpeed, accel * dt);
+        if (Legless(a)) a.moveSpeed = 0f;
         a.position += a.heading * (a.moveSpeed * dt);
 
         float yaw = Mathf.Atan2(a.heading.x, a.heading.z) * Mathf.Rad2Deg;
         a.angularSpeed = Mathf.DeltaAngle(prevYaw, yaw) / dt;
     }
+
+    // All six legs torn off: the ant cannot walk, charge, jump or burrow any more (it still turns and bites).
+    static bool Legless(Ant a) => a.limbs != null && a.limbs.LegsLost >= 6;
 
     static void TurnTowards(Ant a, Vector3 dir, float maxDegrees)
     {
@@ -1975,7 +1980,7 @@ public partial class AntManager : MonoBehaviour
     // leap, with one it jumps half as far.
     bool TryStartJump(Ant a, TruckEntity truck)
     {
-        if (a.jumpCooldown > 0f || a.actionTimer > 0f || a.condition == 2) return false;
+        if (a.jumpCooldown > 0f || a.actionTimer > 0f || a.condition == 2 || Legless(a)) return false;
         var role = a.role;
         float maxRange = role.jumpMaxRange;
         if (a.limbs != null)
@@ -2113,6 +2118,7 @@ public partial class AntManager : MonoBehaviour
             foreach (var c in go.GetComponentsInChildren<Collider>()) Destroy(c);
         }
         go.SetActive(true);
+        go.transform.localScale = lootPrefabs[kind].transform.localScale;
         return go;
     }
 
@@ -2128,6 +2134,8 @@ public partial class AntManager : MonoBehaviour
     // A forager worker walking home with the column's find: grab it at the spot (standing
     // Grab clip, attached at the middle of it), carry it, drop it at home (released early in
     // the Drop clip and gone into the hill).
+    const float CargoScale = 3f, CargoBob = 0.03f, CargoSway = 0.04f;   // carried find: 3x size, bob / sway (local units)
+
     void UpdateCarry(Ant a, float dt)
     {
         if (a.animator == null || a.cube) return;
@@ -2170,6 +2178,7 @@ public partial class AntManager : MonoBehaviour
                     a.loot.transform.SetParent(a.limbs.CarrySocket, false);
                     a.loot.transform.localPosition = Vector3.zero;
                     a.loot.transform.localRotation = Quaternion.identity;
+                    a.loot.transform.localScale *= CargoScale;
                 }
             }
             if (a.carryTimer <= 0f)
@@ -2178,6 +2187,13 @@ public partial class AntManager : MonoBehaviour
                 a.carryReady = a.loot != null;
                 a.animState = -1;
             }
+        }
+        else if (a.carryStep == 2 && a.loot != null)
+        {
+            // The heavy find bobs with the steps and sways a little.
+            float ph = Time.time * 7f + a.id * 1.7f;
+            a.loot.transform.localPosition = new Vector3(Mathf.Sin(ph * 0.5f) * CargoSway * 0.5f, Mathf.Abs(Mathf.Sin(ph)) * CargoBob, 0f);
+            a.loot.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(ph * 0.5f) * 6f);
         }
         else if (a.carryStep == 3)
         {

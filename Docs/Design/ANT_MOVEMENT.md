@@ -36,7 +36,22 @@
 - Scene serialized `AntManager` picks up new field defaults; no scene rebuild needed.
 - Perf not measured (a few sin/cos per travelling ant).
 
+## Legless ants and bigger cargo (2026-10-17)
+**Status:** built, compiles; not play-tested or seen in a capture.
+
+**Where:** `AntManager.cs`: `Legless(a)` (6 legs lost via `AntLimbRig.LegsLost`), used in `Steer`, separation push, `TryStartJump`, burrow; `CargoScale/CargoBob/CargoSway` consts, `GetLoot`, `UpdateCarry`.
+
+| Choice | Why |
+|---|---|
+| "Lost all limbs" = all 6 legs gone (not all 11 parts) | Antennae/mandibles/gaster do not move the ant; legs are what walks. Strictly a superset check would almost never trigger. |
+| Legless ant: speed forced to 0, no separation push, no jump, no burrow; still turns in place and bites when a target is adjacent | Task allowed biting; it already is "dying" (4+ legs) so it dies anyway; a stationary biter makes the cripple state matter. Stun/Steer code path reused. |
+| Cargo scaled x3 (`CargoScale`) when attached to `Carry_Socket`; pooled loot scale reset from prefab in `GetLoot` | Socket position/rotation untouched so the jaw attachment holds; scale reset avoids pooled items staying big (piles, thief loot stay normal size). |
+| Bob (0.03) + sway (0.04) + 6 deg roll driven by time and ant id while carrying | Makes it read as heavy/moving; offset relative to socket, zeroed at grab/drop. |
+
+**Known gaps:** 3x may clip the head or ground on large loot kinds (L01..L18 not individually checked); bob values are guesses; legless ants still block/get shot as before; thief loot (`thiefLoot`) not enlarged; Build Scene was run only to compile, scene files not committed.
+
 ## Implementation log
 - 2026-10-10: wavy march, slot drift and strafe under fire added.
 - 2026-10-10: strafe replaced by projectile-trajectory dodge (settings `dodge*`; `ProjectileSystem.Incoming`).
 - 2026-10-10: v3 - dodge reads the weapon aim line instead of scanning bullets, gated by "recently hit", reaction interval and a per-ant reflex share. Removed `dodgeLookAhead`/`dodgeMinTime`; added `dodgeAlertTime`, `dodgeChance`, `dodgeCheckInterval`.
+- 2026-10-17: legless ants cannot move; worker cargo 3x with bob/sway.
