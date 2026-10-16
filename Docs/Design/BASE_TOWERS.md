@@ -1,0 +1,30 @@
+# Base towers
+
+**Status:** Fixes written, not play-tested (the project had an unrelated compile error from another session at the time: `CameraFollow` → `MinimapUI.BigMapOpen`). No Blender change needed.
+
+## Where the code is
+- `Game/Base/BaseTowers.cs` — towers, target priorities, level stats (`TowerStats`).
+- `Game/Weapons/WeaponController.cs` — aim, `CanEngage` (elevation limits), `Fire`.
+- `Prototype/Weapons/tower_hmg127.asset` — tower weapon (clone of `hmg127`).
+- `Prototype/BaseDefenseSettings.asset` — `towerLevels` (stat modifiers per level).
+- `Editor/PrototypeSceneBuilder.cs` `SetupTowers` — creates/migrates the above.
+
+## Decisions and deviations
+| Item | Finding / decision |
+|---|---|
+| Damage 2 vs 4 | Not a projectile-path difference: the tower weapon has the same base damage as `hmg127` (3.6, shown as 4 on the truck). Tower level 1 had a **Damage ×0.5** modifier (`towerLevels[0]`), giving 1.8 ≈ 2. Fix: damage multipliers are now 1 / 1.1 / 1.25 / 1.5 / 2 (levels 1..5), so level 1 equals the truck weapon. Fire rate still starts at ×0.5, so level 1 towers are weaker by rate only. |
+| Targets under the tower | `CanEngage` rejects targets below `minElevation - 1`; the limit was −75°. Ants at the foot of the 7 m column (≥2 m from the axis) need about −74° or more, so the nearest ones failed. Fix: `tower_hmg127.minElevation = -90` (straight down); the builder now sets this unconditionally. |
+| Shots hit the tower's own column | `BaseDefense.Raycast` took no owner, so a steep shot could hit the shooter's own column collider (and cost it health with FriendlyFire). It now takes `ignoreId`, and `ProjectileSystem` passes the projectile's `ownerId` (the tower's structure id). Other structures still stop the shot. |
+| Range / model | Unchanged (30 m + level bonus); no model change, so nothing added to `REQUESTS.md`. |
+
+## Known gaps
+- Not run in Play Mode: check that a tower at level 1 shoots an ant standing against its column and that no shot is blocked by the column.
+- If the barrel model clips the column at −90°, the Blender `Tower_Mount` marker may need to sit further out; not checked.
+- Level 1 now deals the truck's damage, which makes the early base stronger; balance untested.
+
+## Process notes
+- `tower_hmg127.asset` and `BaseDefenseSettings.asset` were edited directly; no scene rebuild needed. Old saves keep their tower level.
+- `tower_hmg127.asset` also carries another session's `fixedRange` line, which this commit leaves out.
+
+## Implementation log
+- 2026-10-17: damage parity, −90° minimum elevation, own-structure skip in projectile raycast.
