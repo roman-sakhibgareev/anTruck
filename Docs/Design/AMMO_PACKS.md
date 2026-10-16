@@ -72,3 +72,16 @@ Damage over time ticks every 0.5 s through `AntManager.Damage` (so shields, armo
 - 2026-10-10: Blender ammo packs integrated: FBX + `AP_*_Tex.png` copied to `Assets/Models/Trucks/AmmoPacks/`; `PropModelPostprocessor` (readable, no anim, Point filter, no mips on `*_Tex.png`); `PrototypeSceneBuilder` wires `AmmoPackVisuals.models` (`LoadModels(..., "AP_")`, scene rebuild needed). Shared kit scaled by `halfWidth/0.97`, no per-truck variants (agent made none). Checked: pivot y=0, sizes match manifest, 4 packs on GAZ-AA bed. NOT checked: other chassis (KrAZ etc.), garage preview, stencil facing from the front; placeholders remain as fallback when a model is missing.
 - 2026-10-10: fixed the "Боезапас пополнен" toast firing on every new game / respawn. `GameUI` compared `ammo.LastRefill` (-100 on a fresh `TruckAmmo`) with its stored `shownRefill` (0 or an old time), so any new truck looked like a refill. It now syncs the shown timestamps silently when the `TruckAmmo` instance changes. Not run in-game.
 - 2026-10-17: electric and frozen packs added (enum values 5, 6 appended so saves stay valid; `SaveSystem.Version` unchanged). Prices 120 / 60.
+
+## Free piercing shot (2026-10-17)
+**Status:** built, compiles; not play-tested (tracer look, pierce through a real ant).
+**Code:** `WeaponDefinition.piercingChance`; roll in `WeaponController.Fire`; `ProjectileSystem.Fire(..., freePierce)` / `Projectile.freePierce`, `FreePierceScale`; tip `GarageView.PierceTip`.
+**Decisions:**
+| Choice | Why |
+|---|---|
+| Reuses `pierceLeft` / `AmmoInfo.PierceTargets` (1 ant), consumes no pack rounds | Same mechanic as the pack, per request |
+| Stacking: on a Standard round it is a plain piercing round; on poison/fire/electric/frozen it keeps the pack effect and also passes through one ant (status/arc applies to the ant it passes) | Free bonus on top of any pack |
+| Piercing pack selected: no extra effect (still 1 ant, not 2) | Chance would otherwise be meaningless / double-dip |
+| Explosive pack: free pierce ignored | Explosive rounds burst on the first ant (splash branch never pierces) |
+| Cue: tracer/model 1.6x bigger; on Standard rounds also glowing piercing white-blue, on other packs the pack colour stays (size only) | Readable without hiding the pack kind |
+**Known gaps:** untested in play; stacking on shotgun not applicable (feature only on 20 mm); the sibling session's uncommitted `Difficulty.PlayerDamage` edit in ProjectileSystem.cs was left out of this commit.

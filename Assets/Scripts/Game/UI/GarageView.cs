@@ -569,7 +569,8 @@ public class GarageView : MonoBehaviour
             var w = p.weapon;
             var stats = Truck.Stats;
             string dmg = StatInfo.Format(StatType.Damage, stats.GetWeapon(w, StatType.Damage)) + (w.pellets > 1 ? " ×" + w.pellets : "");
-            return $"урон {dmg}, темп {StatInfo.Format(StatType.FireRate, stats.GetWeapon(w, StatType.FireRate))}, дальность {StatInfo.Format(StatType.Range, stats.GetWeapon(w, StatType.Range))}";
+            string line = $"урон {dmg}, темп {StatInfo.Format(StatType.FireRate, stats.GetWeapon(w, StatType.FireRate))}, дальность {StatInfo.Format(StatType.Range, stats.GetWeapon(w, StatType.Range))}";
+            return w.piercingChance > 0f ? line + "\n" + PierceTip(w) : line;
         }
         if (p.slot == PartSlot.Fuel)
             return $"бак {Truck.Stats.Preview(StatType.FuelCapacity, TruckLoadout.SourceKey(PartSlot.Fuel), p.modifiers):0} л";
@@ -622,6 +623,7 @@ public class GarageView : MonoBehaviour
             var w = (after ?? now).weapon;
             if (w.splashRadius > 0f) sb.Append($"<size=18>Разрыв: {w.splashRadius:0.#} м</size>\n");
             if (w.falloffMinFactor < 1f) sb.Append($"<size=18>Урон {w.falloffMinFactor * 100f:0}% на {w.falloffEnd:0} м</size>\n");
+            if (w.piercingChance > 0f) sb.Append("<size=20>").Append(PierceTip(w)).Append("</size>\n");
             return sb.ToString();
         }
         sb.Append(previewing != null ? "Сравнение\n" : "Грузовик\n");
@@ -633,6 +635,10 @@ public class GarageView : MonoBehaviour
         if (previewing == null) sb.Append("\n<size=17><color=#" + SovietUI.Hex(SovietUI.Muted) + ">Выбери вариант в списке — он встанет на грузовик для просмотра.</color></size>");
         return sb.ToString();
     }
+
+    // Highlighted weapon perk line, e.g. "20% — пробивающий выстрел".
+    static string PierceTip(WeaponDefinition w)
+        => "<color=#" + SovietUI.Hex(SovietUI.Amber) + "><b>" + Mathf.RoundToInt(w.piercingChance * 100f) + "% — пробивающий выстрел</b></color>";
 
     // Ammo place: what every pack holds and the totals per kind. Previewed packs show as "просмотр".
     string AmmoDetails()

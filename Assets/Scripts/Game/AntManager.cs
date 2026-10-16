@@ -2582,6 +2582,7 @@ public partial class AntManager : MonoBehaviour
     {
         if (!a.alive) return;
         if ((a.burrow >= 1 && a.burrow <= 3) || a.inside) return;
+        amount *= Difficulty.PlayerDamage(sourceId);
         if (a.role.type == AntRoleType.Leafcutter) amount *= settings.leafcutterArmor;
         if (a.role.type == AntRoleType.Shield) amount *= settings.shieldDamageTaken;
         if (a.affixes != EliteAffix.None) amount = EliteDamageTaken(a, amount);

@@ -369,7 +369,7 @@ public static class PrototypeSceneBuilder
         public string id, name, model, spacerClass, projectile;
         public float reach, damage, rate, range, spread, turn, speed, tracer, width, flash, recoil;
         public int pellets;
-        public float falloffStart, falloffEnd, falloffMin, splash;
+        public float falloffStart, falloffEnd, falloffMin, splash, piercing;
     }
 
     static WeaponDefinition[] BuildWeapons()
@@ -383,7 +383,7 @@ public static class PrototypeSceneBuilder
                 damage = 2.4f, pellets = 8, rate = 2.5f, range = 40f, spread = 15f, turn = 1.5f, speed = 70f, tracer = 0.5f, width = 0.05f, flash = 0.8f, recoil = 0.15f,
                 falloffStart = 6f, falloffEnd = 35f, falloffMin = 0.3f },
             new WeaponSpec { id = "cannon20", name = "Пушка 20 мм", projectile = "P04_Shell_20mm", model = "W07_Cannon_20mm", spacerClass = "M", reach = 1.67f,
-                damage = 6.25f, pellets = 1, rate = 10f, range = 35f, spread = 3f, turn = 1f, speed = 110f, tracer = 1.8f, width = 0.16f, flash = 0.7f, recoil = 0.18f },
+                damage = 6.25f, pellets = 1, rate = 10f, range = 35f, spread = 3f, turn = 1f, speed = 110f, tracer = 1.8f, width = 0.16f, flash = 0.7f, recoil = 0.18f, piercing = 0.2f },
             new WeaponSpec { id = "cannon30", name = "Пушка 30 мм", projectile = "P05_Shell_30mm", model = "W09_Cannon_30mm", spacerClass = "M", reach = 2f,
                 damage = 12f, pellets = 1, rate = 5f, range = 40f, spread = 2.25f, turn = 0.7f, speed = 90f, tracer = 2f, width = 0.22f, flash = 1.1f, recoil = 0.3f,
                 splash = 2.5f },
@@ -432,6 +432,7 @@ public static class PrototypeSceneBuilder
                 AssetDatabase.CreateAsset(def, path);
             }
             // Model and mounting data always follow the spec.
+            def.piercingChance = w.piercing;   // always follows the spec (assets built before this field existed get it too)
             def.id = w.id;
             def.displayName = w.name;
             def.model = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Models/Weapons/{w.model}.fbx");

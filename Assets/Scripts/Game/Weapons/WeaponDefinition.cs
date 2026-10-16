@@ -48,6 +48,10 @@ public class WeaponDefinition : ScriptableObject
     [Tooltip("Damage radius around the impact point, 0 = none.")]
     public float splashRadius = 0f;
 
+    [Header("Piercing shots")]
+    [Tooltip("Chance per projectile (0-1) to be a free piercing round that flies through one ant, whatever pack is selected. Set by the scene builder (20 mm cannons: 0.2).")]
+    [Range(0f, 1f)] public float piercingChance = 0f;
+
     [Header("Projectile / effects")]
     public float projectileSpeed = 100f;
     [Tooltip("Projectile model (Assets/Models/Projectiles, flight along local +Y). Empty = stretched tracer box.")]

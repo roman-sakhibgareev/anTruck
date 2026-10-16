@@ -35,7 +35,12 @@ public class ProjectileSystem : MonoBehaviour
         public readonly List<int> hitIds = new List<int>();   // ants already passed through
         public Renderer[] renderers;
         public AmmoType tinted;                    // ammo the visual is currently coloured for
+        public Vector3 baseScale;                  // model visual's own scale (set on first use)
+        public bool freePierce;                   // piercing by the weapon's own chance, not by a pack
     }
+
+    // A free piercing shot shows as a brighter, bigger tracer.
+    const float FreePierceScale = 1.6f;
 
     static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
     static readonly int ColorId = Shader.PropertyToID("_Color");
@@ -48,12 +53,13 @@ public class ProjectileSystem : MonoBehaviour
         if (p.renderers == null) p.renderers = p.visual.GetComponentsInChildren<Renderer>();
         if (p.tinted == p.ammo) return;
         p.tinted = p.ammo;
-        if (p.ammo == AmmoType.Standard)
+        if (p.ammo == AmmoType.Standard && !p.freePierce)
         {
             foreach (var r in p.renderers) r.SetPropertyBlock(null);
             return;
         }
-        Color c = AmmoInfo.Tint(p.ammo);
+        // A free pierce on plain ammo glows piercing-white; on other packs the pack colour stays and only the size shows it.
+        Color c = AmmoInfo.Tint(p.ammo == AmmoType.Standard ? AmmoType.Piercing : p.ammo);
         if (tintBlock == null) tintBlock = new MaterialPropertyBlock();
         tintBlock.Clear();
         tintBlock.SetColor(BaseColorId, c);
@@ -96,7 +102,7 @@ public class ProjectileSystem : MonoBehaviour
     }
 
     // One projectile. 'damage' is before distance falloff.
-    public int Fire(WeaponDefinition weapon, int ownerId, Vector3 origin, Vector3 direction, float damage, float range, AmmoType ammo = AmmoType.Standard, bool crit = false)
+    public int Fire(WeaponDefinition weapon, int ownerId, Vector3 origin, Vector3 direction, float damage, float range, AmmoType ammo = AmmoType.Standard, bool crit = false, bool freePierce = false)
     {
         GameObject model = weapon.projectileModel;
         Projectile p = null;
@@ -105,9 +111,14 @@ public class ProjectileSystem : MonoBehaviour
         p.ammo = ammo;
         p.crit = crit;
         p.splash = ammo == AmmoType.Explosive ? Mathf.Max(weapon.splashRadius, AmmoInfo.ExplosiveRadius) : weapon.splashRadius;
-        p.pierceLeft = ammo == AmmoType.Piercing ? AmmoInfo.PierceTargets : 0;
+        // A free piercing shot (WeaponDefinition.piercingChance) passes one ant like a piercing pack round, without using a pack.
+        // Explosive rounds burst instead of piercing, so the free pierce is wasted on them.
+        p.freePierce = freePierce && ammo != AmmoType.Explosive && ammo != AmmoType.Piercing;
+        p.pierceLeft = ammo == AmmoType.Piercing || p.freePierce ? AmmoInfo.PierceTargets : 0;
         p.hitIds.Clear();
+        p.tinted = (AmmoType)(-1);   // force a recolour: the same pooled visual may be a free pierce this time and not last time
         TintProjectile(p);
+        if (model != null) p.visual.localScale = (p.baseScale == Vector3.zero ? (p.baseScale = p.visual.localScale) : p.baseScale) * (p.freePierce ? FreePierceScale : 1f);
         p.id = EntityIds.Next();
         p.ownerId = ownerId;
         p.weapon = weapon;
@@ -314,7 +325,7 @@ public class ProjectileSystem : MonoBehaviour
                 else if (hitScenery)
                 {
                     var mound = hitStructure == null ? sceneryHit.collider.GetComponentInParent<AntMound>() : null;
-                    if (mound != null) mound.Damage(damage);
+                    if (mound != null) mound.Damage(damage * Difficulty.PlayerDamage(p.ownerId));
                     if (hitStructure != null && FriendlyFire) WorldActions.ApplyDamage(hitStructure.id, damage, p.ownerId);
                     Vector3 dir = p.velocity.normalized;
                     ImpactFx.Hit(impact, sceneryHit.normal, dir, ImpactFx.Surface.Hill, Mathf.Clamp01(damage / 40f));
@@ -373,7 +384,9 @@ public class ProjectileSystem : MonoBehaviour
         // Tail of the tracer at the projectile, pointing along the flight.
         Vector3 dir = p.velocity.normalized;
         float length = Mathf.Min(p.weapon.tracerLength, p.traveled + 0.01f);
-        p.visual.localScale = new Vector3(p.weapon.tracerWidth, p.weapon.tracerWidth, length);
+        float k = p.freePierce ? FreePierceScale : 1f;
+        length *= k;
+        p.visual.localScale = new Vector3(p.weapon.tracerWidth * k, p.weapon.tracerWidth * k, length);
         p.visual.SetPositionAndRotation(p.position - dir * (length * 0.5f), Quaternion.LookRotation(dir));
     }
 

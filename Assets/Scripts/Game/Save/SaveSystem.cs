@@ -68,6 +68,7 @@ public static class SaveSystem
     {
         public float gameTime;
         public int level;
+        public int difficulty;     // GameDifficulty as int
         public DateTime savedAt;   // local time; default if the save has no stamp
     }
 
@@ -113,6 +114,7 @@ public static class SaveSystem
         if (!ReadValid(slot, out var data, out _)) return false;
         info.gameTime = data.gameTime;
         info.level = data.level;
+        info.difficulty = data.difficulty;
         if (data.savedAtUtc > 0) info.savedAt = new DateTime(data.savedAtUtc, DateTimeKind.Utc).ToLocalTime();
         return true;
     }

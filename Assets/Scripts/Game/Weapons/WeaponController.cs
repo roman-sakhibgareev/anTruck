@@ -398,7 +398,8 @@ public class WeaponController : MonoBehaviour
             {
                 bool crit = cards != null && cards.CritChance > 0f && rng.NextDouble() < cards.CritChance;
                 float shotDamage = crit ? damage * cards.CritMultiplier : damage;
-                projectiles.Fire(weapon, ownerId, muzzle.position, SpreadDirection(forward, Stats.Spread), shotDamage, range, ammo, crit);
+                bool freePierce = weapon.piercingChance > 0f && rng.NextDouble() < weapon.piercingChance;
+                projectiles.Fire(weapon, ownerId, muzzle.position, SpreadDirection(forward, Stats.Spread), shotDamage, range, ammo, crit, freePierce);
             }
         if (truckWeapon) ProjectileSystem.NoteShot(ownerId * 32 + mountIndex,muzzle.position, forward, range);
         projectiles.MuzzleFlash(muzzle.position, forward, weapon.muzzleFlashSize * flashScale);

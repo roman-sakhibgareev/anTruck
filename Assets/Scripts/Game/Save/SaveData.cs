@@ -13,6 +13,8 @@ public class SaveData
     // Header for the main menu's Continue card (missing in older files: 0).
     public long savedAtUtc;
     public int level;
+    // GameDifficulty as int; missing in older files: 0 = Standard.
+    public int difficulty;
     public int nextEntityId;
     public BaseState playerBase = new BaseState();
     public List<PlayerState> players = new List<PlayerState>();

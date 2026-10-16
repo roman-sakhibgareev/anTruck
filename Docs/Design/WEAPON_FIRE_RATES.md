@@ -51,3 +51,10 @@ No scene rebuild needed (assets edited directly). Existing saves keep their pack
 - `tower_hmg127.asset` (base tower, spread 3) was NOT changed: the request listed the truck weapons only. Say so if towers should get x1.5 too.
 - `FireTolerance` = max(aimTolerance 3, min(spread/2, 8)): the new spreads give spread/2 = 1.1-2.6 deg, still below the 3 deg floor, so the fire gate is unchanged and needs no adjustment. Practical effect: more shots miss at range, aim gate as before.
 - The weapon .asset diff also contains `fixedRange: 0` lines, a Unity reserialisation unrelated to this change.
+
+## 20 mm free piercing shot (2026-10-17)
+**Status:** built, compiles (0 errors), asset value checked via eval (0.2 on `cannon20_twin`); never fired in play, tracer look unseen.
+- `WeaponDefinition.piercingChance` (0-1, per projectile). Set to 0.2 for `cannon20` and `cannon20_twin` (`WeaponSpec.piercing` in `PrototypeSceneBuilder`; twins copy the single). Unlike other balance values it is written on every scene build (not only on asset creation) so older assets get it; the two `.asset` files were also edited directly.
+- Rolled per projectile in `WeaponController.Fire` (own RNG), then `ProjectileSystem.Fire(..., freePierce)`. Details of stacking and the cue: see AMMO_PACKS.md "Free piercing shot".
+- Garage: highlighted amber bold line "20% — пробивающий выстрел" in the weapon list row summary and in the stat panel (current and preview comparison), `GarageView.PierceTip`.
+- Gap: cannon30 and other weapons have 0; towers untouched.

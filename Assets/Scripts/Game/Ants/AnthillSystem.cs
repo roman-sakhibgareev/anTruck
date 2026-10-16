@@ -1085,6 +1085,7 @@ public partial class AnthillSystem : MonoBehaviour
     public void DamageAnthill(Anthill h, float amount, int sourceId)
     {
         if (h.IsRuins || h.removed || amount <= 0f) return;
+        amount *= Difficulty.PlayerDamage(sourceId);
         h.health -= amount;
         var source = TruckEntity.Find(sourceId);
         if (source != null && !source.IgnoredByAnts)

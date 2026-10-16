@@ -228,9 +228,10 @@ public class GameManager : MonoBehaviour
         StartGame(false);
     }
 
-    public void NewGame(int slot)
+    public void NewGame(int slot, GameDifficulty difficulty = GameDifficulty.Standard)
     {
         SaveSystem.CurrentSlot = slot;
+        Difficulty.Current = difficulty;
         NewGame();
     }
 
@@ -346,6 +347,7 @@ public class GameManager : MonoBehaviour
             seed = Seed,
             gameTime = GameTime,
             level = localTruck.Experience != null ? localTruck.Experience.Level : 1,
+            difficulty = (int)Difficulty.Current,
             nextEntityId = EntityIds.Peek,
             playerBase = CaptureBase(),
             stats = Stats,
@@ -370,6 +372,7 @@ public class GameManager : MonoBehaviour
     void ApplySave(SaveData data)
     {
         Seed = data.seed;
+        Difficulty.Current = Difficulty.Sanitize(data.difficulty);
         GameTime = data.gameTime;
         EntityIds.Restore(data.nextEntityId);
         baseController.SetState(data.playerBase);

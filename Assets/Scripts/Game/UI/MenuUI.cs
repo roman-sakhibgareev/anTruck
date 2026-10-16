@@ -161,17 +161,33 @@ public class MenuUI : MonoBehaviour
             UIFactory.PlaceCentered((RectTransform)slotDeletes[i].transform, new Vector2(0.5f, 0.5f), new Vector2(430f, y), new Vector2(240f, 118f));
         }
 
+        // New game only: which difficulty the new game starts on.
+        difficultyButton = SovietUI.Button("Difficulty", plate.transform, () =>
+        {
+            newDifficulty = newDifficulty == GameDifficulty.Standard ? GameDifficulty.VeryEasy : GameDifficulty.Standard;
+            RefreshDifficulty();
+        }, out difficultyLabel, 30);
+        UIFactory.PlaceCentered((RectTransform)difficultyButton.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -240f), new Vector2(640f, 66f));
+
         var back = SovietUI.Button("Back", plate.transform, () => slotMenu.SetActive(false), out var bLabel, 32);
         bLabel.text = "Назад";
         UIFactory.PlaceCentered((RectTransform)back.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -320f), new Vector2(420f, 76f));
         SovietUI.Ants(plate.transform, 6);
     }
 
+    Button difficultyButton;
+    Text difficultyLabel;
+    GameDifficulty newDifficulty = GameDifficulty.Standard;
+
+    void RefreshDifficulty() => difficultyLabel.text = $"Сложность:  {SovietUI.Rich.Hi(Difficulty.Name(newDifficulty))}";
+
     void ShowSlots(SlotMode mode)
     {
         slotMode = mode;
         slotTitle.text = mode == SlotMode.New ? "НОВАЯ ИГРА" : mode == SlotMode.Load ? "ЗАГРУЗИТЬ ИГРУ" : "СОХРАНИТЬ ИГРУ";
         RefreshSlots();
+        RefreshDifficulty();
+        difficultyButton.gameObject.SetActive(mode == SlotMode.New);
         slotMenu.SetActive(true);
     }
 
@@ -188,7 +204,7 @@ public class MenuUI : MonoBehaviour
                 var t = TimeSpan.FromSeconds(info.gameTime);
                 string when = info.savedAt.Year > 2000 ? $" · {info.savedAt:dd.MM.yyyy HH:mm}" : "";
                 string level = info.level > 0 ? $"Ур. {info.level} · " : "";
-                detail = $"{level}в игре {(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}{when}";
+                detail = $"{level}{Difficulty.Name(info.difficulty)} · в игре {(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}{when}";
             }
             else if (state == SaveSystem.SlotState.Incompatible) detail = SovietUI.Rich.Hi("сохранение от другой версии игры");
             else detail = "пусто";
@@ -205,8 +221,8 @@ public class MenuUI : MonoBehaviour
         switch (slotMode)
         {
             case SlotMode.New:
-                if (state == SaveSystem.SlotState.Empty) game.NewGame(slot);
-                else Confirm("Начать новую игру?", $"Сохранение в слоте {slot} будет заменено.", "Заменить и начать", () => game.NewGame(slot));
+                if (state == SaveSystem.SlotState.Empty) game.NewGame(slot, newDifficulty);
+                else Confirm("Начать новую игру?", $"Сохранение в слоте {slot} будет заменено.", "Заменить и начать", () => game.NewGame(slot, newDifficulty));
                 break;
             case SlotMode.Load:
                 if (game.IsStarted)
@@ -259,12 +275,14 @@ public class MenuUI : MonoBehaviour
         var pTitle = SovietUI.Label("Title", banner.transform, 58, TextAnchor.MiddleCenter);
         pTitle.text = "ПАУЗА";
         UIFactory.Stretch(pTitle.rectTransform);
+        pauseDifficulty = SovietUI.Label("Difficulty", plate.transform, 24, TextAnchor.MiddleCenter, false);
+        UIFactory.PlaceCentered(pauseDifficulty.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 280f), new Vector2(470f, 36f));
 
         PauseButton(plate.transform, "Продолжить (Esc)", () => game.SetPause(PauseReason.Escape, false), 230f);
         PauseButton(plate.transform, "Сохранить игру", () => ShowSlots(SlotMode.Save), 160f);
         PauseButton(plate.transform, "Загрузить игру", () => ShowSlots(SlotMode.Load), 90f);
         PauseButton(plate.transform, "Карточки (C)", () => CardsPanel.Instance?.Show(game.LocalTruck.Stats.Picks, "КАРТОЧКИ ГРУЗОВИКА", false), 20f);
-        PauseButton(plate.transform, "Статистика", () => ShowStats(game.Stats, game.GameTime, "Текущая игра"), -50f);
+        PauseButton(plate.transform, "Статистика", () => ShowStats(game.Stats, game.GameTime, $"Текущая игра · {Difficulty.Name(Difficulty.Current)}"), -50f);
         PauseButton(plate.transform, "Настройки", () => ShowSettings(true), -120f);
         PauseButton(plate.transform, "Помощь", () => helpMenu.SetActive(true), -190f);
         PauseButton(plate.transform, "Выйти в меню", () => game.QuitToMenu(), -260f);
@@ -287,6 +305,7 @@ public class MenuUI : MonoBehaviour
         UIFactory.PlaceCentered((RectTransform)ff.transform, new Vector2(1f, 1f), new Vector2(-250f, -380f), new Vector2(460f, 56f));
     }
 
+    Text pauseDifficulty;
     RectTransform manualPanel;
     readonly List<GameObject> manualRows = new List<GameObject>();
 
@@ -466,7 +485,7 @@ public class MenuUI : MonoBehaviour
     {
         int slot = SaveSystem.LatestSlot();
         if (slot == 0 || !SaveSystem.TryLoad(slot, out SaveData data)) return;
-        ShowStats(data.stats ?? new WorldStats(), data.gameTime, $"Слот {slot}");
+        ShowStats(data.stats ?? new WorldStats(), data.gameTime, $"Слот {slot} · {Difficulty.Name(data.difficulty)}");
     }
 
     static string Dur(float seconds)
@@ -806,6 +825,7 @@ public class MenuUI : MonoBehaviour
     public void SetPauseMenuVisible(bool visible)
     {
         if (pauseMenu != null) pauseMenu.SetActive(visible);
+        if (visible && pauseDifficulty != null) pauseDifficulty.text = $"Сложность: {SovietUI.Rich.Hi(Difficulty.Name(Difficulty.Current))}";
         if (visible && manualPanel != null) RefreshManualPanel();
         if (!visible && settingsMenu != null) { settingsMenu.SetActive(false); graphicsMenu.SetActive(false); }
         if (!visible && helpMenu != null) helpMenu.SetActive(false);
