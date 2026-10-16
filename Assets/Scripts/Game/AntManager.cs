@@ -1355,6 +1355,10 @@ public partial class AntManager : MonoBehaviour
         if (far != a.animFar)
         {
             a.animFar = far;
+            // CullCompletely also vetoes the manual Update(dt) of a disabled Animator (renderers
+            // of a LOD-swapped ant count as hidden): far ants froze in their first pose and slid.
+            // Far ants are gated by the isVisible check below instead.
+            a.animator.cullingMode = far ? AnimatorCullingMode.AlwaysAnimate : AnimatorCullingMode.CullCompletely;
             a.animator.enabled = !far;
             a.animPending = 0f;
         }
@@ -2322,6 +2326,7 @@ public partial class AntManager : MonoBehaviour
         if (a.animator != null && a.animFar)
         {
             a.animFar = false;
+            a.animator.cullingMode = AnimatorCullingMode.CullCompletely;
             a.animator.enabled = true;
         }
         SetState(a, StateDeath);
