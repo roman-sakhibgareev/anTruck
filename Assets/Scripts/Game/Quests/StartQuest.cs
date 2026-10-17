@@ -25,7 +25,7 @@ public static class StartQuest
     // Full reward = what the three stages pay together, each a third at the player's level at that moment.
     public const int XpPerLevel = 10;
     public const int BioBase = 120;
-    public const int BioPerLevel = 5;
+    public const int BioPerLevel = 2;
     public const float RevealRadius = 380f;
 
     static bool active;
