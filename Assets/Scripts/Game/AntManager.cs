@@ -2950,12 +2950,13 @@ public partial class AntManager : MonoBehaviour
 
     public float GroundHeight(Vector3 pos)
     {
+        if (TestPolygon.Contains(pos)) return TestPolygon.Height;   // ants fight on the slab, not on the terrain 600 m below
         return terrain != null ? terrain.SampleHeight(pos) + terrain.transform.position.y : 0f;
     }
 
     public Vector3 GroundNormal(Vector3 pos)
     {
-        if (terrain == null) return Vector3.up;
+        if (terrain == null || TestPolygon.Contains(pos)) return Vector3.up;
         Vector3 local = pos - terrain.transform.position;
         Vector3 size = terrain.terrainData.size;
         return terrain.terrainData.GetInterpolatedNormal(local.x / size.x, local.z / size.z);

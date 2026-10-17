@@ -19,6 +19,7 @@ public class DebugOverlay : MonoBehaviour
     GameObject panel;
     Text text;
     Text speedText;
+    Text stressText;
     bool visible;
     UpgradeType debugCard = UpgradeType.Damage;
     int debugTier = -1; // -1 = natural odds
@@ -60,6 +61,12 @@ public class DebugOverlay : MonoBehaviour
         speedRt.anchorMin = speedRt.anchorMax = new Vector2(0.5f, 1f);
         speedRt.offsetMin = new Vector2(-200f, -160f);
         speedRt.offsetMax = new Vector2(200f, -115f);
+        stressText = NewText(canvasGo.transform, font, 26, TextAnchor.UpperLeft, Vector2.zero, Vector2.zero, true);
+        stressText.color = new Color(1f, 0.45f, 0.3f);
+        var stressRt = stressText.rectTransform;
+        stressRt.anchorMin = stressRt.anchorMax = new Vector2(0f, 1f);
+        stressRt.offsetMin = new Vector2(20f, -180f);
+        stressRt.offsetMax = new Vector2(520f, -60f);
         panel.SetActive(false);
     }
 
@@ -149,6 +156,7 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "→ на базу", options.TeleportToBase);
         AddButton(() => "→ в ангар + гараж", options.OpenGarage);
         AddButton(() => "→ полигон (плоская сетка)", () => TestPolygon.TeleportTruck(options));
+        AddButton(() => FpsStress.Active ? "■ полигон: нагрузка (FPS) — СТОП" : "→ полигон: нагрузка (FPS) — каждые 5 с 6x10 лёгких солдат", () => FpsStress.Toggle(options));
         AddStepper(() => options.HiddenTruckLabel(debugHidden),
             () => debugHidden = (debugHidden + 6) % 7, () => debugHidden = (debugHidden + 1) % 7);
         AddButton(() => "→ к скрытому грузовику", () => options.TeleportToHiddenTruck(debugHidden));
@@ -347,6 +355,8 @@ public class DebugOverlay : MonoBehaviour
 
         float speed = game.TimeSpeed;
         speedText.text = speed != 1f ? $"СКОРОСТЬ x{speed:0}" : "";
+        FpsStress.Update(options, Time.deltaTime);
+        stressText.text = FpsStress.Active ? FpsStress.Label(ants.AliveCount, fps) : "";
 
         if (!visible) return;
         text.text = BuildReport();
