@@ -1,6 +1,6 @@
 # Engine audio and sound volumes
 
-**Status:** built, compiles, verified by log in Play Mode (synth state per frame through gear shifts, audio-thread callbacks and level). Not heard by ear (no audio on the CLI): every number below is a guess to be tuned by ear.
+**Status:** 2026-10-17 anti-whine pass added (soft voicing, compiles, not heard); no free diesel asset adopted. Earlier: built, compiles, verified by log in Play Mode (synth state per frame through gear shifts, audio-thread callbacks and level). Not heard by ear (no audio on the CLI): every number below is a guess to be tuned by ear.
 
 ## Where the code is
 | What | File |
@@ -33,7 +33,14 @@
 | `Sfx.EngineLog` recorder left in code (null unless a test sets it) | Needed to verify audio without ears; costs one null check per frame. |
 | Old key `audio.volume` not deleted | Rollback-safe, and the fallback needs it until a slider is moved. |
 
+## Anti-whine pass (user: high rpm sounds like a mosquito)
+- **Free assets:** searched OpenGameArt (CC0 candidates: GGBotNet "Car Sound Effects Pack (Low Quality)" - phone recording of a petrol car, 64 kb/s; domasx2 "racing car engine sound loops" - petrol, pitch variants only; jwiese "Engine/Mechanic working sound" - single machine loop). Freesound needs a login to download. No CC0 multi-rpm *diesel truck* set found; the paid MagicSoundEffects truck pack is not redistributable. Nothing was downloaded or added. Pitch-shifted petrol loops would be the same whine, so the synth was fixed instead.
+- **Likely causes of the whine:** feel rpm up to 2600 and firing rate up to 87 Hz (4 cyl) / 173 Hz (8 cyl) fuse the noise bursts into a buzz; the clatter low-pass stayed at ~1.5 kHz; the turbo was a pure 1.5-4 kHz sine on trucks over 7 t.
+- **Changes ("soft" voicing, default):** redline feel rpm 2600 -> 2100 (`Sfx.FeelRedline`); firing rate above 55 Hz compressed (x0.35 slope); thump 46..60 Hz; clatter low-pass closes with rpm (0.14 -> 0.05) and clatter drops to 60%; turbo hum 600-1100 Hz at 1/3 level; a ~100 Hz noise roar fades in with rpm; master one-pole low-pass closes from ~2.2 kHz (idle) to ~0.9 kHz (redline) before the soft clip. Shift dip, sliders, menu/pause gain untouched.
+- **Switch:** `EngineSynth.Legacy = true` restores the old voicing (static, no UI; flip with eval for A/B by ear).
+
 ## Known gaps
+- Not listened to: the anti-whine constants are a guess; the roar level and low-pass may make it muddy. Tune by ear (`EngineSynth.cs`, soft branches).
 - Never listened to: all constants (thump/clatter balance, rpm range, lump depth, turbo level) are untuned. Risk: the thump may be too quiet on small speakers (fundamental 48-72 Hz; the 2nd harmonics come only from the soft clip).
 - Downshift at speed (revs rising) was not logged; the test truck hit scenery at ~8 s.
 - Heavy trucks (8 cyl + turbo) not run in the test: only the ГАЗ-АА (4 cyl).
@@ -48,3 +55,4 @@
 - 2026-10-17: split volume (Effects / Engine, migrated from the old value), engine pitch/volume driven by gearbox rpm with shift dip, shift time x2 (see `DRIVING.md`). Test log, ГАЗ-АА full throttle, shiftTime 0.6: upshift 1->2 pitch 1.30 -> 0.97 over the shift (rpm 2840 -> 1838), volume 0.051 -> 0.025 at mid-shift; 2->3 pitch 1.66 -> 1.22; coasting upshift 3->4 pitch 1.39 -> 1.06.
 - 2026-10-17 (diesel): replaced the looped sine + pitch with `EngineSynth`. Test log (ГАЗ-АА, 4 cyl, full throttle, shift 0.6 s), feel rpm / firing Hz: idle 700 / 23 Hz; gear 1 at 2216 gear-rpm 1562 / 52; gear 2 climbs 1404 / 47 -> 2435 / 81; upshift 2->3 drops to 1817 / 61 (clatter share 0.40 -> 0.54), volume at mid-shift 0.122 vs 0.227; 3rd 1733 / 58 -> 2389 / 80. Audio-thread callbacks counted (cb) and synth level rms 0.2-0.3, peak <0.47 (no clipping); `AudioListener.GetOutputData` rms 0.24.
 - 2026-10-17 (bug fix): the diesel synth was audible in the main menu and when paused because the source volume (0) was ignored by the filter. Gain is now applied inside the synth plus `mute`. Verified in Play Mode: menu peak 0, driving peak 0.09, paused peak ~0 (muted), resumed 0.09.
+- 2026-10-17 (anti-whine): see section above; recompiled clean, no Play test (nothing audible on CLI).

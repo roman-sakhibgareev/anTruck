@@ -16,7 +16,11 @@ public class EngineSynth : MonoBehaviour
     volatile float gainTarget;
 
     public float FeelRpm { get; private set; }
-    public float FireHz => FeelRpm / 120f * cylinderCount;
+    public float FireHz => CapFire(FeelRpm / 120f * cylinderCount);
+    // true = the original (whiny at high rpm) voicing, for A/B by ear.
+    public static bool Legacy;
+    // Above ~55 Hz the strokes fuse into a buzz; compress the firing rate there instead of letting it climb to 170 Hz.
+    static float CapFire(float hz) { return Legacy || hz < 55f ? hz : 55f + (hz - 55f) * 0.35f; }
     public float Clatter { get; private set; }
     // Tests: audio-thread callback count and the peak / mean square of what was written (no ears on the CLI).
     public volatile int Callbacks;
@@ -24,7 +28,7 @@ public class EngineSynth : MonoBehaviour
 
     // Audio thread state.
     System.Random rng = new System.Random(11);
-    float rpm = 700f, gain, load, phase, thumpPhase, thumpEnv, thumpAmp, clatterEnv, clatterAmp, lp, turboPhase, drift;
+    float rpm = 700f, gain, load, phase, thumpPhase, thumpEnv, thumpAmp, clatterEnv, clatterAmp, lp, turboPhase, drift, roar, master;
     int stroke;
     int sampleRate = 48000;
 
@@ -33,7 +37,7 @@ public class EngineSynth : MonoBehaviour
         rpmTarget = feelRpm; loadTarget = loadValue; cylinderCount = cylinders; turbo = hasTurbo; gainTarget = outputGain;
         FeelRpm = feelRpm;
         // Knock is strongest at low revs and without load, as on a real diesel.
-        Clatter = Mathf.Lerp(1f, 0.45f, Mathf.InverseLerp(700f, 2600f, feelRpm)) * Mathf.Lerp(1f, 0.8f, loadValue);
+        Clatter = Mathf.Lerp(1f, 0.45f, Mathf.InverseLerp(700f, 2100f, feelRpm)) * Mathf.Lerp(1f, 0.8f, loadValue);
     }
 
     void Awake() { sampleRate = AudioSettings.outputSampleRate; }
@@ -53,9 +57,10 @@ public class EngineSynth : MonoBehaviour
             rpm += (tgtRpm - rpm) * 0.0014f;
             load += (tgtLoad - load) * 0.0007f;
             gain += (tgtGain - gain) * 0.002f;
-            float rpm01 = Mathf.Clamp01((rpm - 700f) / 1900f);
+            bool soft = !Legacy;
+            float rpm01 = Mathf.Clamp01((rpm - 700f) / (soft ? 1400f : 1900f));
 
-            float fireHz = rpm / 120f * cyl;
+            float fireHz = CapFire(rpm / 120f * cyl);
             phase += fireHz * dt;
             if (phase >= 1f)
             {
@@ -72,14 +77,14 @@ public class EngineSynth : MonoBehaviour
                 clatterEnv = 1f;
             }
             // Thump: 48..72 Hz sine, decays in ~30 ms, slightly longer when the strokes are slower.
-            float f0 = 48f + 24f * rpm01;
+            float f0 = soft ? 46f + 14f * rpm01 : 48f + 24f * rpm01;
             thumpPhase += f0 * dt;
             float thump = Mathf.Sin(thumpPhase * 6.2831853f) * thumpEnv * thumpAmp;
             thumpEnv *= 1f - dt * Mathf.Lerp(34f, 60f, rpm01);
             // Clatter: white noise through a one-pole low-pass (~1.5 kHz), very short envelope.
             float noise = Rand() * 2f - 1f;
-            lp += (noise - lp) * 0.18f;
-            float clat = lp * clatterEnv * clatterAmp;
+            lp += (noise - lp) * (soft ? Mathf.Lerp(0.14f, 0.05f, rpm01) : 0.18f);   // darker clatter at high rpm
+            float clat = lp * clatterEnv * clatterAmp * (soft ? Mathf.Lerp(1f, 0.6f, rpm01) : 1f);
             clatterEnv *= 1f - dt * 260f;
             // Slow body rumble at half the firing rate.
             drift += fireHz * 0.5f * dt;
@@ -88,9 +93,19 @@ public class EngineSynth : MonoBehaviour
             float s = thump * 0.9f + clat * 0.55f + rumble;
             if (hasTurbo)
             {
-                turboPhase += (1500f + 2500f * rpm01) * dt;
+                // Soft voicing: a low, quiet hum (the old 1.5..4 kHz sine was a pure whistle).
+                turboPhase += (soft ? 600f + 500f * rpm01 : 1500f + 2500f * rpm01) * dt;
                 if (turboPhase > 1f) turboPhase -= 1f;
-                s += Mathf.Sin(turboPhase * 6.2831853f) * 0.025f * load * rpm01;
+                s += Mathf.Sin(turboPhase * 6.2831853f) * (soft ? 0.008f : 0.025f) * load * rpm01;
+            }
+            if (soft)
+            {
+                // Low roar that takes over from the pulses at high rpm (heavily low-passed noise, ~100 Hz), then a master
+                // low-pass that closes with rpm (~2.5 kHz at idle, ~0.9 kHz at redline) so nothing above that can whine.
+                roar += (noise - roar) * 0.012f;
+                s += roar * rpm01 * (0.5f + load) * 1.6f;
+                master += (s - master) * Mathf.Lerp(0.30f, 0.12f, rpm01);
+                s = master;
             }
             s = s / (1f + Mathf.Abs(s)) * gain;   // soft clip, then the output gain
             for (int c = 0; c < channels; c++) data[i + c] = s;

@@ -114,7 +114,7 @@ public class Sfx : MonoBehaviour
     }
 
     // Diesel feel: idle ~700 rpm, redline ~2600 (the gearbox rpm is only rescaled), see ENGINE_AUDIO.md.
-    const float FeelIdle = 700f, FeelRedline = 2600f;
+    const float FeelIdle = 700f, FeelRedline = 2100f;   // was 2600: the top of the range sounded like a mosquito
     const float ShiftRpmDip = 0.07f, ShiftGainDip = 0.5f;
 
     void Update()
