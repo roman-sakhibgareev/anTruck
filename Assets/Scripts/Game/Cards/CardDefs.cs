@@ -51,6 +51,8 @@ public static class Cards
         UpgradeType.CaltropsCooldown, UpgradeType.CaltropsDamage, UpgradeType.CaltropsDuration,
         UpgradeType.ThunderCooldown, UpgradeType.ThunderDamage, UpgradeType.ThunderRadius,
         UpgradeType.FireCooldown, UpgradeType.FireDamage, UpgradeType.FireRadius, UpgradeType.FireDuration,
+        // Ammo cards (conditional on bought ammo kinds, UpgradeSystem.Pool): same lists so the viewer and categories find them.
+        UpgradeType.BlastRadius, UpgradeType.DotDuration,
     };
     public static readonly UpgradeType[] SkillMobility = { UpgradeType.NitroCooldown, UpgradeType.NitroDuration };
     public static readonly UpgradeType[] SkillDefence = { UpgradeType.FrostCooldown, UpgradeType.FrostRadius, UpgradeType.FrostDuration };
@@ -192,6 +194,8 @@ public static class Cards
             case UpgradeType.FireDamage: return "Огонь: урон";
             case UpgradeType.FireRadius: return "Огонь: радиус";
             case UpgradeType.FireDuration: return "Огонь: длительность";
+            case UpgradeType.BlastRadius: return "Радиус взрыва";
+            case UpgradeType.DotDuration: return "Яд и огонь: длительность";
             default: return t.ToString();
         }
     }
@@ -237,6 +241,8 @@ public static class Cards
             case UpgradeType.FireDamage: return $"+{p}% к урону горения огненной волны";
             case UpgradeType.FireRadius: return $"+{p}% к радиусу огненной волны";
             case UpgradeType.FireDuration: return $"+{p}% ко времени горения";
+            case UpgradeType.BlastRadius: return $"+{p}% к радиусу взрыва фугасных патронов";
+            case UpgradeType.DotDuration: return $"+{p}% ко времени действия яда и огня патронов";
             default: return $"+{p}%";
         }
     }

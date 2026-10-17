@@ -44,9 +44,15 @@
 - Crit is not part of the factor (crits are rolled per projectile).
 - Checked by eval: +100% damage modifier -> `poisonScale` 2.0, `fireScale` 2.0 (base 1.0).
 
-## Hooks for the next cards (not used yet)
+## Level-up cards (2026-10-17)
+- `UpgradeType.BlastRadius` "Радиус взрыва" (+p% к радиусу взрыва фугасных патронов) and `UpgradeType.DotDuration` "Яд и огонь: длительность" (+p% ко времени действия яда и огня патронов), Firepower category, normal tiers; appended to the enum (saves safe), listed in `Cards.SkillFirepower` so the C viewer and `CategoryOf` find them.
+- Conditional in `UpgradeSystem.Pool`: Blast only if explosive slots are bought for any weapon type (`TruckAmmo.OwnsAny`; there is no "explosive by default" weapon), DoT only if poison or fire is bought. Not rolled otherwise; picked cards stay if the ammo is later lost on death.
+- Wiring: `TruckAmmo.ExplosionRadiusMultiplier = 1 + CardSum(BlastRadius)` read in `ProjectileSystem.Fire` (explosive ammo splash only, weapon's own splash unchanged); `DotDurationMultiplier = 1 + CardSum(DotDuration)` read in `AntManager.ApplyStatus` for poison/fire seconds (frost slow is NOT scaled; fire nova and skill bleed keep their own skill cards).
+- Checked on the test polygon: pool without/with explosive and poison bought, +10% blast -> splash 2.2 (base 2), +20% DoT -> poison 6 s (base 5). Not seen in a real level-up offer.
+
+## Hooks for the next cards (now used)
 - `TruckAmmo.Owns(part, kind)`, `OwnsOnMount(mount, kind)`, `InUse(kind)` (kind is on an effective belt).
-- `TruckAmmo.DotDurationMultiplier` (read by `ApplyStatus` for poison/fire/frost seconds) and `ExplosionRadiusMultiplier` (**not wired**: `ProjectileSystem.Fire` sets `p.splash` from `AmmoInfo.ExplosiveRadius`; multiply it there when the card exists. Left alone because the VFX session is editing projectile code).
+- `TruckAmmo.DotDurationMultiplier` (read by `ApplyStatus` for poison/fire/frost seconds) and `ExplosionRadiusMultiplier` (wired in `ProjectileSystem.Fire`).
 
 ## Known gaps
 - **Not balanced.** Prices per slot, infinite rounds and DoT scaling were not tuned; 4 slots of any kind give 100% special shots for 80-160 bio.

@@ -2622,7 +2622,7 @@ public partial class AntManager : MonoBehaviour
             AmmoVfx.Burn(a);
             a.fireScale = Mathf.Max(a.fireScale, scale);
         }
-        else if (type == AmmoType.Frozen) { a.slowUntil = Time.time + AmmoInfo.FrozenSeconds * seconds; return; }
+        else if (type == AmmoType.Frozen) { a.slowUntil = Time.time + AmmoInfo.FrozenSeconds; return; }
         else return;
         if (a.dotTick <= 0f) a.dotTick = AmmoInfo.DotTick;
     }

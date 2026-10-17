@@ -80,3 +80,4 @@ Tiers (value range / drop chance): Common white 1–3 % / 80.5 %, Uncommon green
 - 2026-10-16: offer no longer one-per-category (`RollOffer`, free draw of 3 distinct kinds); removed `Roll(category)`.
 - 2026-10-17: stamp wording "УЖЕ: n" -> "НА ГРУЗОВИКЕ: n" (`GameUI.ShowLevelUp`, `SovietUI.Card`); compiled, not seen on screen.
 - 2026-10-17: category-coloured card headers, banner re-laid out as two centred labels, pool/damage-card answer added to this doc.
+- 2026-10-17: ammo cards `BlastRadius` (Радиус взрыва) and `DotDuration` (Яд и огонь: длительность), Firepower, offered only when explosive / poison-or-fire slots are bought for some weapon; see AMMO_BELT.md.

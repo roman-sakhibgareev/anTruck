@@ -69,6 +69,10 @@ public class UpgradeSystem : MonoBehaviour
     public static List<UpgradeType> Pool(TruckEntity truck)
     {
         var pool = new List<UpgradeType>(AllKinds);
+        // Ammo cards need the matching ammo kind bought for some weapon (AMMO_BELT.md).
+        var ammo = truck != null ? truck.Ammo : null;
+        if (ammo != null && ammo.OwnsAny(AmmoType.Explosive)) pool.Add(UpgradeType.BlastRadius);
+        if (ammo != null && (ammo.OwnsAny(AmmoType.Poison) || ammo.OwnsAny(AmmoType.Fire))) pool.Add(UpgradeType.DotDuration);
         var skills = truck != null ? truck.Skills : null;
         if (skills == null) return pool;
         for (int s = 0; s < SkillInfo.Count; s++)

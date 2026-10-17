@@ -12,6 +12,8 @@ public enum UpgradeType
     CaltropsCooldown, CaltropsDamage, CaltropsDuration, FrostCooldown, FrostRadius, FrostDuration,
     ThunderCooldown, ThunderDamage, ThunderRadius, NitroCooldown, NitroDuration,
     FireCooldown, FireDamage, FireRadius, FireDuration,
+    // Ammo belt cards (AMMO_BELT.md): only offered while a matching ammo kind is bought for some weapon.
+    BlastRadius, DotDuration,
 }
 
 // Final truck characteristics. Each stat is

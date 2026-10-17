@@ -59,6 +59,15 @@ public class TruckAmmo : MonoBehaviour
         return (State.ammoOwnPacked[at] >> ((int)t * BitsPerKind)) & 7;
     }
 
+    // Has any slot of this kind been bought for any weapon type (level-up card conditions).
+    public bool OwnsAny(AmmoType t)
+    {
+        var packed = State.ammoOwnPacked;
+        if (packed == null) return false;
+        foreach (int v in packed) if (((v >> ((int)t * BitsPerKind)) & 7) > 0) return true;
+        return false;
+    }
+
     // Has any slot of this kind been bought for the weapon (card hook: "weapon owns ammo kind X").
     public bool Owns(TruckPart part, AmmoType t) => OwnedSlots(part, t) > 0;
     // Same for the weapon currently on a mount.
@@ -226,10 +235,10 @@ public class TruckAmmo : MonoBehaviour
 
     // ---------- Hooks for level-up cards (not used by any card yet) ----------
 
-    // Multiplies how long poison / fire / frost last (AntManager.ApplyStatus reads it).
-    public float DotDurationMultiplier => 1f;
-    // Multiplies the burst radius of explosive rounds (to be read where ProjectileSystem.Fire sets the splash radius).
-    public float ExplosionRadiusMultiplier => 1f;
+    // Multiplies how long poison / fire last (AntManager.ApplyStatus reads it); cards "Яд и огонь: длительность".
+    public float DotDurationMultiplier => 1f + Entity.Stats.CardSum(UpgradeType.DotDuration);
+    // Multiplies the burst radius of explosive rounds (ProjectileSystem.Fire); cards "Радиус взрыва".
+    public float ExplosionRadiusMultiplier => 1f + Entity.Stats.CardSum(UpgradeType.BlastRadius);
 
     // ---------- Bed pack models ----------
 

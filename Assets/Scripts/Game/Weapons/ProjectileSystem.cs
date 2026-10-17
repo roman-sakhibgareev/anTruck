@@ -102,6 +102,13 @@ public class ProjectileSystem : MonoBehaviour
     }
 
     // One projectile. 'damage' is before distance falloff.
+    // Explosive ammo radius card ("Радиус взрыва") of the firing truck; 1 for towers.
+    static float BlastMultiplier(int ownerId)
+    {
+        var truck = ownerId != 0 ? TruckEntity.Find(ownerId) : null;
+        return truck != null && truck.Ammo != null ? truck.Ammo.ExplosionRadiusMultiplier : 1f;
+    }
+
     public int Fire(WeaponDefinition weapon, int ownerId, Vector3 origin, Vector3 direction, float damage, float range, AmmoType ammo = AmmoType.Standard, bool crit = false, bool freePierce = false)
     {
         GameObject model = weapon.projectileModel;
@@ -110,7 +117,7 @@ public class ProjectileSystem : MonoBehaviour
         if (p == null) p = new Projectile { model = model, visual = model != null ? CreateModel(model) : CreateTracer() };
         p.ammo = ammo;
         p.crit = crit;
-        p.splash = ammo == AmmoType.Explosive ? Mathf.Max(weapon.splashRadius, AmmoInfo.ExplosiveRadius) : weapon.splashRadius;
+        p.splash = ammo == AmmoType.Explosive ? Mathf.Max(weapon.splashRadius, AmmoInfo.ExplosiveRadius) * BlastMultiplier(ownerId) : weapon.splashRadius;
         // A free piercing shot (WeaponDefinition.piercingChance) passes one ant like a piercing pack round, without using a pack.
         // Explosive rounds burst instead of piercing, so the free pierce is wasted on them.
         p.freePierce = freePierce && ammo != AmmoType.Explosive && ammo != AmmoType.Piercing;
