@@ -7,12 +7,25 @@ using UnityEngine;
 public class BaseDefenseSettings : ScriptableObject
 {
     [Serializable]
-    public struct TowerLevel
+    public struct TowerTier
     {
-        [Tooltip("Biomass to reach this level (level 1 is free).")]
+        [Tooltip("Biomass to reach this tier (tier 1 is free).")]
         public int price;
-        [Tooltip("Stat modifiers over the tower weapon's base values at this level.")]
+        [Tooltip("Weapon of the four towers at this tier (single / twin 12.7 mm).")]
+        public WeaponDefinition weapon;
+        [Tooltip("Stat modifiers over this weapon's base values (the towers' own handicap).")]
         public StatModifier[] modifiers;
+    }
+
+    [Serializable]
+    public struct WallTier
+    {
+        [Tooltip("Biomass to reach this tier (tier 1 is free).")]
+        public int price;
+        [Tooltip("Segment and gate health × this.")]
+        public float healthMultiplier;
+        [Tooltip("Placeholder look until a Blender model exists: tints the wall / gate models.")]
+        public Color tint;
     }
 
     [Header("Walls")]
@@ -42,8 +55,6 @@ public class BaseDefenseSettings : ScriptableObject
     public float hqHealth = 8000f;
 
     [Header("Towers")]
-    [Tooltip("Weapon of the towers (the 12.7 mm machine gun with a deeper barrel depression).")]
-    public WeaponDefinition towerWeapon;
     public float towerHealth = 2500f;
     public float towerHeight = 7f;
     public float towerSize = 4f;
@@ -51,8 +62,12 @@ public class BaseDefenseSettings : ScriptableObject
     public float wallThreatDistance = 12f;
     [Tooltip("Abstract assault: share of the tower shots that hit.")]
     [Range(0f, 1f)] public float abstractHitChance = 0.6f;
-    [Tooltip("Levels 1..5, shared by all towers.")]
-    public TowerLevel[] towerLevels = new TowerLevel[0];
+    [Tooltip("Gun tiers 1..2, shared by all towers (BASE_UPGRADES.md).")]
+    public TowerTier[] towerTiers = new TowerTier[0];
+
+    [Header("Wall tiers")]
+    [Tooltip("Tiers 1..2 of the perimeter walls and gate.")]
+    public WallTier[] wallTiers = new WallTier[0];
 
     [Header("Repair (garage, tab \"База\")")]
     [Tooltip("Biomass per point of health restored.")]

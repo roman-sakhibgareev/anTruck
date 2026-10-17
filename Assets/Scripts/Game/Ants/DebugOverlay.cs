@@ -202,7 +202,8 @@ public class DebugOverlay : MonoBehaviour
         Group("База");
         AddButton(() => "Повредить стены (−40%)", options.DamageWalls);
         AddButton(() => "Починить базу", options.RepairBase);
-        AddButton(() => $"Башни: ур. {(BaseDefense.Instance != null && BaseDefense.Instance.Towers != null ? BaseDefense.Instance.Towers.Level : 0)} → +1", options.TowersLevelUp);
+        AddButton(() => $"Башни: ур. {(BaseDefense.Instance != null && BaseDefense.Instance.Towers != null ? BaseDefense.Instance.Towers.Tier : 0)} → +1", options.TowersLevelUp);
+        AddButton(() => $"Стены: ур. {(BaseDefense.Instance != null ? BaseDefense.Instance.WallTier : 0)} → +1", options.WallsTierUp);
 
         Group("Мир");
         AddButton(() => "Время: 22:00 (ночь)", () => options.SetHour(22f));

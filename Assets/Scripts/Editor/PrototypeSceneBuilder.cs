@@ -473,60 +473,59 @@ public static class PrototypeSceneBuilder
         return result;
     }
 
-    // Tower weapon: the 12.7 mm machine gun that can aim steeply down from the tower top.
-    // Levels 1..5: level 1 is weak (fire rate ×0.5, same bullet damage of the 12.7, radius 30 m).
-    // Values only on creation, so tuning in the inspector survives rebuilds.
+    // Tower weapons: the 12.7 mm machine gun (tier 1) and its twin (tier 2), both able to aim steeply down
+    // from the tower top. Tier 1 keeps the old level-1 handicap (fire rate x0.5, bullet damage of the truck gun,
+    // radius 30 m); tier 2 is the truck's twin definition with the same handicap (so twice the rate).
+    // Values only on creation, so tuning in the inspector survives rebuilds. Also wall tiers (BASE_UPGRADES.md).
     static void SetupTowers(BaseDefenseSettings settings)
     {
-        string path = $"{Root}/Weapons/tower_hmg127.asset";
+        var single = TowerWeapon("tower_hmg127", "hmg127", "Башенный пулемёт 12,7 мм");
+        var twin = TowerWeapon("tower_hmg127_twin", "hmg127_twin", "Башенный пулемёт 12,7 мм сдвоенный");
+
+        if (settings.towerTiers == null || settings.towerTiers.Length != 2)
+        {
+            settings.towerTiers = new[]
+            {
+                new BaseDefenseSettings.TowerTier { price = 0, weapon = single, modifiers = new[] { new StatModifier(StatType.FireRate, ModifierKind.Multiply, 0.5f) } },
+                new BaseDefenseSettings.TowerTier { price = 900, weapon = twin, modifiers = new[] { new StatModifier(StatType.FireRate, ModifierKind.Multiply, 0.5f) } },
+            };
+        }
+        else
+        {
+            settings.towerTiers[0].weapon = single;
+            settings.towerTiers[1].weapon = twin;
+        }
+        if (settings.wallTiers == null || settings.wallTiers.Length != 2)
+        {
+            settings.wallTiers = new[]
+            {
+                new BaseDefenseSettings.WallTier { price = 0, healthMultiplier = 1f, tint = Color.white },
+                new BaseDefenseSettings.WallTier { price = 700, healthMultiplier = 2f, tint = new Color(0.62f, 0.66f, 0.72f, 1f) },
+            };
+        }
+        EditorUtility.SetDirty(settings);
+    }
+
+    static WeaponDefinition TowerWeapon(string id, string sourceId, string displayName)
+    {
+        string path = $"{Root}/Weapons/{id}.asset";
         var def = AssetDatabase.LoadAssetAtPath<WeaponDefinition>(path);
-        var hmg = AssetDatabase.LoadAssetAtPath<WeaponDefinition>($"{Root}/Weapons/hmg127.asset");
+        var src = AssetDatabase.LoadAssetAtPath<WeaponDefinition>($"{Root}/Weapons/{sourceId}.asset");
         if (def == null)
         {
-            def = Object.Instantiate(hmg);
+            def = Object.Instantiate(src);
             def.range = 30f;
             def.fixedRange = true;
             def.maxElevation = 60f;
             AssetDatabase.CreateAsset(def, path);
         }
         def.minElevation = -90f;    // straight down: ants at the foot of the column (BASE_TOWERS.md)
-        def.id = "tower_hmg127";
-        def.displayName = "Башенный пулемёт 12,7 мм";
-        def.model = hmg.model;
-        def.projectileModel = hmg.projectileModel;
+        def.id = id;
+        def.displayName = displayName;
+        def.model = src.model;
+        def.projectileModel = src.projectileModel;
         EditorUtility.SetDirty(def);
-        settings.towerWeapon = def;
-
-        if (settings.towerLevels == null || settings.towerLevels.Length == 0)
-        {
-            // (damage ×, fire rate ×, radius +m, turn +%, spread ×, price)
-            var table = new[]
-            {
-                (1f, 0.5f, 0f, 0f, 1f, 0),
-                (1.1f, 0.65f, 5f, 0.15f, 0.9f, 150),
-                (1.25f, 0.8f, 10f, 0.3f, 0.8f, 300),
-                (1.5f, 1f, 15f, 0.45f, 0.7f, 500),
-                (2f, 1.25f, 20f, 0.6f, 0.6f, 800),
-            };
-            settings.towerLevels = new BaseDefenseSettings.TowerLevel[table.Length];
-            for (int i = 0; i < table.Length; i++)
-            {
-                var (dmg, rate, range, turn, spread, price) = table[i];
-                settings.towerLevels[i] = new BaseDefenseSettings.TowerLevel
-                {
-                    price = price,
-                    modifiers = new[]
-                    {
-                        new StatModifier(StatType.Damage, ModifierKind.Multiply, dmg),
-                        new StatModifier(StatType.FireRate, ModifierKind.Multiply, rate),
-                        new StatModifier(StatType.Range, ModifierKind.Flat, range),
-                        new StatModifier(StatType.TurnSpeed, ModifierKind.Percent, turn),
-                        new StatModifier(StatType.Spread, ModifierKind.Multiply, spread),
-                    },
-                };
-            }
-        }
-        EditorUtility.SetDirty(settings);
+        return def;
     }
 
     static SpacerCatalog BuildSpacerCatalog()

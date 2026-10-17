@@ -45,7 +45,11 @@ public class BaseState
     public int storage;
     // BaseDefense structures (walls, gate, towers, HQ) in build order.
     public float[] structureHealth;
-    public int towerLevel = 1;
+    public int towerLevel = 1;       // legacy (5 stat levels), only read from old saves
+    // Base upgrades (BASE_UPGRADES.md). baseUpgradesVersion 0 = old save: tiers 1, old tower levels refunded.
+    public int baseUpgradesVersion;
+    public int towerTier = 1;
+    public int wallTier = 1;
     // Truck models found on the map and towed to the base (TruckSpecs ids).
     public string[] unlockedTrucks = new string[0];
 }

@@ -97,6 +97,7 @@ public class BaseDefense : MonoBehaviour
     bool breachesDirty = true;
     bool gatePassable;
     float half;                        // inner half size
+    int wallTier = 1;
     static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
     public Transform GateRoot { get; private set; }
@@ -104,6 +105,60 @@ public class BaseDefense : MonoBehaviour
     public Bounds GateClosedBounds { get; private set; }
     public BaseStructure Headquarters { get; private set; }
     public IReadOnlyList<BaseStructure> Structures => structures;
+    public int WallTier => wallTier;
+    public int MaxWallTier => Mathf.Max(1, settings.wallTiers.Length);
+    public event Action WallTierChanged;
+
+    // Old bio price of the removed 5-level tower ladder, cumulative per level (refund for old saves).
+    static readonly int[] OldTowerSpent = { 0, 150, 450, 950, 1750 };
+
+    public BaseDefenseSettings.WallTier WallTierDef(int t)
+    {
+        if (settings.wallTiers == null || settings.wallTiers.Length == 0)
+            return new BaseDefenseSettings.WallTier { healthMultiplier = 1f, tint = Color.white };
+        return settings.wallTiers[Mathf.Clamp(t, 1, settings.wallTiers.Length) - 1];
+    }
+
+    float BaseWallHealth(BaseStructure s) => s.kind == StructureKind.Gate ? settings.gateSegmentHealth : settings.segmentHealth;
+
+    // Walls and gate to a tier: max health scales (damage share kept, destroyed stay destroyed), look tinted.
+    public void SetWallTier(int t)
+    {
+        wallTier = Mathf.Clamp(t, 1, MaxWallTier);
+        var def = WallTierDef(wallTier);
+        foreach (var s in walls)
+        {
+            float share = s.Fraction;
+            s.maxHealth = BaseWallHealth(s) * def.healthMultiplier;
+            var mat = s.kind == StructureKind.Gate ? gateMaterial : wallMaterial;
+            Color baseColor = mat != null ? mat.GetColor(BaseColorId) : Color.gray;
+            s.color = new Color(baseColor.r * def.tint.r, baseColor.g * def.tint.g, baseColor.b * def.tint.b, baseColor.a);
+            s.health = s.maxHealth * share;
+            TintModels(s, def.tint);
+            ApplyVisual(s);
+        }
+        WallTierChanged?.Invoke();
+    }
+
+    // Placeholder look of tier 2: every material of the wall models multiplied by the tier tint.
+    void TintModels(BaseStructure s, Color tint)
+    {
+        foreach (var model in new[] { s.intactModel, s.damagedModel })
+        {
+            if (model == null) continue;
+            foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    var b = new MaterialPropertyBlock();
+                    Color c = mats[i] != null && mats[i].HasProperty(BaseColorId) ? mats[i].GetColor(BaseColorId) : Color.white;
+                    b.SetColor(BaseColorId, new Color(c.r * tint.r, c.g * tint.g, c.b * tint.b, c.a));
+                    r.SetPropertyBlock(b, i);
+                }
+            }
+        }
+    }
 
     // Nearest standing structure along from->to (bullet impacts); false if none.
     public bool Raycast(Vector3 from, Vector3 to, out RaycastHit best, out BaseStructure structure, int ignoreId = -1)
@@ -366,20 +421,33 @@ public class BaseDefense : MonoBehaviour
         }
         AbstractAntsInside = 0;
         LastAttackTime = -999f;
-        if (Towers != null) Towers.SetLevel(1);
+        SetWallTier(1);
+        if (Towers != null) Towers.SetTier(1);
     }
 
     public void Capture(BaseState state)
     {
         state.structureHealth = new float[structures.Count];
         for (int i = 0; i < structures.Count; i++) state.structureHealth[i] = structures[i].health;
-        state.towerLevel = Towers != null ? Towers.Level : 1;
+        state.baseUpgradesVersion = 1;
+        state.towerTier = Towers != null ? Towers.Tier : 1;
+        state.wallTier = wallTier;
     }
 
     public void Restore(BaseState state)
     {
         ResetAll();
-        if (Towers != null) Towers.SetLevel(Mathf.Max(1, state.towerLevel));
+        if (state.baseUpgradesVersion < 1)
+        {
+            // Old save: the 5 tower stat levels are gone; both tiers start at 1 and what was paid is returned.
+            if (baseController != null) baseController.Storage += OldTowerSpent[Mathf.Clamp(state.towerLevel, 1, OldTowerSpent.Length) - 1];
+            state.towerLevel = 1;
+            state.towerTier = 1;
+            state.wallTier = 1;
+            state.baseUpgradesVersion = 1;
+        }
+        SetWallTier(Mathf.Max(1, state.wallTier));
+        if (Towers != null) Towers.SetTier(Mathf.Max(1, state.towerTier));
         if (state.structureHealth == null || state.structureHealth.Length != structures.Count) return;
         for (int i = 0; i < structures.Count; i++) SetHealth(structures[i], state.structureHealth[i]);
     }

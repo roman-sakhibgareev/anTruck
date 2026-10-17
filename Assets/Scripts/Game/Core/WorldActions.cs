@@ -72,15 +72,28 @@ public static class WorldActions
         return true;
     }
 
-    // Next level for all four base towers.
+    // Gun tier 2 for all four base towers (twin 12.7 mm). Needs all four standing.
     public static bool TryUpgradeTowers(int playerId)
     {
         var game = GameManager.Instance;
         var towers = game != null && game.baseController.defense != null ? game.baseController.defense.Towers : null;
-        if (towers == null || towers.Level >= towers.MaxLevel || game.TruckOfPlayer(playerId) == null) return false;
-        int price = towers.settings.towerLevels[towers.Level].price;
+        if (towers == null || towers.Tier >= towers.MaxTier || !towers.AllStanding || game.TruckOfPlayer(playerId) == null) return false;
+        int price = towers.settings.towerTiers[towers.Tier].price;
         if (!game.baseController.TrySpend(price)) return false;
-        towers.SetLevel(towers.Level + 1);
+        towers.SetTier(towers.Tier + 1);
+        game.Save();
+        return true;
+    }
+
+    // Wall tier 2 for every perimeter segment and the gate (more health, reinforced look).
+    public static bool TryUpgradeWalls(int playerId)
+    {
+        var game = GameManager.Instance;
+        var defense = game != null ? game.baseController.defense : null;
+        if (defense == null || defense.WallTier >= defense.MaxWallTier || game.TruckOfPlayer(playerId) == null) return false;
+        int price = defense.WallTierDef(defense.WallTier + 1).price;
+        if (!game.baseController.TrySpend(price)) return false;
+        defense.SetWallTier(defense.WallTier + 1);
         game.Save();
         return true;
     }

@@ -27,8 +27,8 @@ public class GarageUI : MonoBehaviour
         public Text repairLabel, rebuildLabel;
     }
     readonly System.Collections.Generic.List<BaseRow> baseRows = new System.Collections.Generic.List<BaseRow>();
-    Text baseWarning, towerText, upgradeLabel;
-    Button upgradeButton;
+    Text baseWarning, towerText, upgradeLabel, wallText, wallUpgradeLabel;
+    Button upgradeButton, wallUpgradeButton;
     readonly StringBuilder sb = new StringBuilder();
 
     public bool IsOpen => view != null && view.IsOpen;
@@ -116,34 +116,67 @@ public class GarageUI : MonoBehaviour
             row.rebuildLabel.text = destroyed > 0 ? $"Восстановить ({destroyed}) — {rebuildCost} био" : "Нечего восстанавливать";
         }
 
+        // Walls tier (perimeter segments + gate).
+        int wt = defense.WallTier, wmax = defense.MaxWallTier;
+        bool wallMaxed = wt >= wmax;
+        var cur = defense.WallTierDef(wt);
+        sb.Clear();
+        sb.Append($"Стены: уровень {wt} / {wmax} — {(wt >= 2 ? "усиленный бетон" : "обычные")}\n");
+        sb.Append("<size=19>Прочность сегмента: ").Append(Mathf.RoundToInt(defense.settings.segmentHealth * cur.healthMultiplier));
+        if (!wallMaxed)
+        {
+            var next = defense.WallTierDef(wt + 1);
+            sb.Append(" → <color=#90ff90>").Append(Mathf.RoundToInt(defense.settings.segmentHealth * next.healthMultiplier)).Append("</color>");
+        }
+        sb.Append("\nПрочность ворот: ").Append(Mathf.RoundToInt(defense.settings.gateSegmentHealth * cur.healthMultiplier));
+        if (!wallMaxed)
+        {
+            var next = defense.WallTierDef(wt + 1);
+            sb.Append(" → <color=#90ff90>").Append(Mathf.RoundToInt(defense.settings.gateSegmentHealth * next.healthMultiplier)).Append("</color>");
+        }
+        sb.Append("</size>");
+        wallText.text = sb.ToString();
+        int wallPrice = wallMaxed ? 0 : defense.WallTierDef(wt + 1).price;
+        wallUpgradeButton.interactable = !wallMaxed && storage >= wallPrice;
+        wallUpgradeLabel.text = wallMaxed ? "Максимальный уровень" : $"Усилить стены до {wt + 1} — {wallPrice} био";
+
         var towers = defense.Towers;
         if (towers == null) return;
-        int lvl = towers.Level;
+        int tier = towers.Tier;
+        bool maxed = tier >= towers.MaxTier;
         sb.Clear();
-        sb.Append($"Башни: уровень {lvl} / {towers.MaxLevel}  (общий для всех четырёх)\n");
+        sb.Append($"Башенные пулемёты: уровень {tier} / {towers.MaxTier} — {(tier >= 2 ? "сдвоенный" : "одиночный")} 12,7 мм");
+        if (!maxed) sb.Append(" → <color=#90ff90>сдвоенный 12,7 мм</color>");
+        sb.Append("\n");
         StatType[] stats = { StatType.Damage, StatType.FireRate, StatType.Range, StatType.TurnSpeed, StatType.Spread };
-        bool maxed = lvl >= towers.MaxLevel;
         foreach (var stat in stats)
         {
-            float now = towers.StatAt(lvl, stat);
+            float now = towers.StatAt(tier, stat);
             sb.Append("<size=19>").Append(StatInfo.Name(stat)).Append(": ").Append(StatInfo.Format(stat, now));
             if (!maxed)
             {
-                float next = towers.StatAt(lvl + 1, stat);
-                string color = (next > now) != StatInfo.LowerIsBetter(stat) ? "#90ff90" : "#ff9090";
+                float next = towers.StatAt(tier + 1, stat);
+                string color = Mathf.Approximately(next, now) ? "#cccccc" : (next > now) != StatInfo.LowerIsBetter(stat) ? "#90ff90" : "#ff9090";
                 sb.Append(" → <color=").Append(color).Append('>').Append(StatInfo.Format(stat, next)).Append("</color>");
             }
             sb.Append("</size>\n");
         }
+        bool standing = towers.AllStanding;
+        if (!maxed && !standing) sb.Append("<color=#" + SovietUI.Hex(SovietUI.Danger) + ">Нужны все четыре башни целыми — восстановите их выше.</color>");
         towerText.text = sb.ToString();
-        int price = maxed ? 0 : towers.settings.towerLevels[lvl].price;
-        upgradeButton.interactable = !maxed && storage >= price;
-        upgradeLabel.text = maxed ? "Максимальный уровень" : $"Улучшить до {lvl + 1} — {price} био";
+        int price = maxed ? 0 : towers.settings.towerTiers[tier].price;
+        upgradeButton.interactable = !maxed && standing && storage >= price;
+        upgradeLabel.text = maxed ? "Максимальный уровень" : $"Улучшить до {tier + 1} — {price} био";
     }
 
     void RepairBase(StructureKind kind, bool rebuild)
     {
         if (game.LocalPlayer != null && WorldActions.TryRepairBase(game.LocalPlayer.id, kind, rebuild)) RefreshBase();
+    }
+
+    void UpgradeWalls()
+    {
+        if (game.LocalPlayer != null && WorldActions.TryUpgradeWalls(game.LocalPlayer.id)) RefreshBase();
     }
 
     void UpgradeTowers()
@@ -155,7 +188,7 @@ public class GarageUI : MonoBehaviour
     {
         var root = UIFactory.Canvas("GarageBaseCanvas", transform, 7);
         var panel = SovietUI.LargePanel("Base", root);
-        UIFactory.PlaceCentered(panel.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1500f, 700f));
+        UIFactory.PlaceCentered(panel.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1500f, 940f));
         baseWindow = panel.gameObject;
 
         baseHeader = SovietUI.Label("Header", panel.transform, 36, TextAnchor.MiddleLeft);
@@ -185,8 +218,16 @@ public class GarageUI : MonoBehaviour
             y -= 90f;
         }
 
+        var wallBg = SovietUI.Inset("WallUpgrade", tab);
+        UIFactory.Place(wallBg.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, y - 130f), new Vector2(1470f, y - 6f));
+        wallText = SovietUI.Body("Stats", wallBg.transform, 22, TextAnchor.UpperLeft);
+        UIFactory.Place(wallText.rectTransform, Vector2.zero, Vector2.one, new Vector2(16f, 8f), new Vector2(-460f, -8f));
+        wallUpgradeButton = SovietUI.FlatButton("Upgrade", wallBg.transform, UpgradeWalls, out wallUpgradeLabel, 22);
+        UIFactory.Place((RectTransform)wallUpgradeButton.transform, new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-440f, 20f), new Vector2(-20f, 90f));
+        y -= 136f;
+
         var towerBg = SovietUI.Inset("TowerUpgrade", tab);
-        UIFactory.Place(towerBg.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, y - 190f), new Vector2(1470f, y - 6f));
+        UIFactory.Place(towerBg.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(30f, y - 210f), new Vector2(1470f, y - 6f));
         towerText = SovietUI.Body("Stats", towerBg.transform, 22, TextAnchor.UpperLeft);
         UIFactory.Place(towerText.rectTransform, Vector2.zero, Vector2.one, new Vector2(16f, 8f), new Vector2(-460f, -8f));
         upgradeButton = SovietUI.FlatButton("Upgrade", towerBg.transform, UpgradeTowers, out upgradeLabel, 22);

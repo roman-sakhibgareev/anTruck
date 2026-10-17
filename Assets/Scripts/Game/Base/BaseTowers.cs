@@ -6,8 +6,9 @@ using UnityEngine;
 // (WeaponController + the 12.7 mm model) on top. They fire at ants on their own, also outside
 // the walls, by priority: queens → workers at the walls → soldiers → anything else. A tower
 // is a BaseStructure (ants bite it, a destroyed one is silent). All four share one upgrade
-// level (1..5, BaseDefenseSettings.towerLevels): each level is a set of stat modifiers over
-// the weapon's base values, the same formula as the truck stats.
+// gun tier (1..2, BaseDefenseSettings.towerTiers): tier 1 the single 12.7 mm, tier 2 the twin
+// 12.7 mm (the truck's twin definition); stats are the weapon's base values with the tier's
+// modifiers, the same formula as the truck stats.
 public class BaseTowers : MonoBehaviour
 {
     public class Tower
@@ -15,6 +16,8 @@ public class BaseTowers : MonoBehaviour
         public BaseStructure structure;
         public WeaponController weapon;
         public Transform column;
+        public Transform mount;
+        public int index;
         public GameObject model;
         public GameObject intact, damaged, rubble;     // Blender tower models (null = box column)
     }
@@ -23,9 +26,9 @@ public class BaseTowers : MonoBehaviour
     public class TowerStats : IWeaponStats
     {
         public BaseTowers owner;
-        public int levelOverride;       // > 0: stats of that level (garage preview)
-        StatModifier[] Mods => owner.LevelModifiers(levelOverride > 0 ? levelOverride : owner.Level);
-        float Get(StatType stat) => Evaluate(owner.settings.towerWeapon.BaseStat(stat), stat, Mods);
+        public int tierOverride;        // > 0: stats of that tier (garage preview)
+        int Tier => tierOverride > 0 ? tierOverride : owner.Tier;
+        float Get(StatType stat) => owner.StatAt(Tier, stat);
         public float Damage => Get(StatType.Damage);
         public float FireRate => Get(StatType.FireRate);
         public float Range => Get(StatType.Range);
@@ -41,15 +44,16 @@ public class BaseTowers : MonoBehaviour
 
     readonly List<Tower> towers = new List<Tower>();
     BaseDefense defense;
-    int level = 1;
+    int tier = 1;
 
     public IReadOnlyList<Tower> Towers => towers;
-    public int Level => level;
-    public int MaxLevel => settings.towerLevels.Length;
+    public int Tier => tier;
+    public int MaxTier => settings.towerTiers.Length;
+    public WeaponDefinition WeaponAt(int t) => settings.towerTiers[Mathf.Clamp(t, 1, MaxTier) - 1].weapon;
     public TowerStats Stats { get; private set; }
     public static bool HoldFire => DebugOptions.TowersHoldFire;
 
-    public event Action LevelChanged;
+    public event Action TierChanged;
 
     // Called by BaseDefense after the walls (towers stand on the corners).
     public void Build(BaseDefense owner)
@@ -95,19 +99,6 @@ public class BaseTowers : MonoBehaviour
         var mount = new GameObject("Mount").transform;
         mount.SetParent(root, false);
         mount.localPosition = mountLocal;
-        var def = settings.towerWeapon;
-        var model = Instantiate(def.model, mount, false);
-        model.name = def.id;
-        string prefix = def.ModelPrefix;
-        Transform yaw = TruckWeapons.FindDeep(model.transform, prefix + "_Yaw");
-        Transform pitch = TruckWeapons.FindDeep(model.transform, prefix + "_Pitch");
-        var muzzles = new List<Transform>();
-        for (int m = 1; m <= 4; m++)
-        {
-            var t = TruckWeapons.FindDeep(model.transform, $"{prefix}_Muzzle_{m}");
-            if (t != null) muzzles.Add(t);
-        }
-        foreach (var r in model.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
 
         var s = new BaseStructure
         {
@@ -125,11 +116,36 @@ public class BaseTowers : MonoBehaviour
         s.renderers = column.GetComponents<Renderer>();
         defense.AddStructure(s);
 
+        var tower = new Tower { structure = s, column = column.transform, mount = mount, index = index, intact = intact, damaged = damaged, rubble = rubble };
+        BuildGun(tower);
+        return tower;
+    }
+
+    // The gun of the current tier on the tower's mount (replaces the previous one on a tier change).
+    void BuildGun(Tower t)
+    {
+        if (t.model != null) Destroy(t.model);
+        var def = WeaponAt(tier);
+        var model = Instantiate(def.model, t.mount, false);
+        model.name = def.id;
+        string prefix = def.ModelPrefix;
+        Transform yaw = TruckWeapons.FindDeep(model.transform, prefix + "_Yaw");
+        Transform pitch = TruckWeapons.FindDeep(model.transform, prefix + "_Pitch");
+        var muzzles = new List<Transform>();
+        for (int m = 1; m <= 4; m++)
+        {
+            var mz = TruckWeapons.FindDeep(model.transform, $"{prefix}_Muzzle_{m}");
+            if (mz != null) muzzles.Add(mz);
+        }
+        foreach (var r in model.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
         var controller = model.AddComponent<WeaponController>();
         controller.Stats = Stats;
         controller.TargetSelector = SelectTarget;
-        controller.Initialize(def, yaw, pitch, muzzles.ToArray(), s.id, 7919 + index);
-        return new Tower { structure = s, weapon = controller, column = column.transform, model = model, intact = intact, damaged = damaged, rubble = rubble };
+        controller.Initialize(def, yaw, pitch, muzzles.ToArray(), t.structure.id, 7919 + t.index);
+        controller.enabled = !t.structure.destroyed && !HoldFire;
+        t.model = model;
+        t.weapon = controller;
+        model.SetActive(!t.structure.destroyed);
     }
 
     static GameObject TowerModel(GameObject prefab, Transform root)
@@ -206,18 +222,33 @@ public class BaseTowers : MonoBehaviour
         }
     }
 
-    // ---------- Level ----------
+    // ---------- Tier ----------
 
-    public void SetLevel(int newLevel)
+    public void SetTier(int newTier)
     {
-        level = Mathf.Clamp(newLevel, 1, MaxLevel);
-        LevelChanged?.Invoke();
+        int clamped = Mathf.Clamp(newTier, 1, MaxTier);
+        bool gunChanged = WeaponAt(clamped) != WeaponAt(tier);
+        tier = clamped;
+        if (gunChanged)
+            foreach (var t in towers) BuildGun(t);
+        TierChanged?.Invoke();
     }
 
-    public StatModifier[] LevelModifiers(int lvl) => settings.towerLevels[Mathf.Clamp(lvl, 1, MaxLevel) - 1].modifiers;
+    // Stat value at a tier (for "now → next" in the garage).
+    public float StatAt(int t, StatType stat)
+    {
+        var tt = settings.towerTiers[Mathf.Clamp(t, 1, MaxTier) - 1];
+        return Evaluate(tt.weapon.BaseStat(stat), stat, tt.modifiers);
+    }
 
-    // Stat value at a level (for "was → will be" in the garage).
-    public float StatAt(int lvl, StatType stat) => Evaluate(settings.towerWeapon.BaseStat(stat), stat, LevelModifiers(lvl));
+    public bool AllStanding
+    {
+        get
+        {
+            foreach (var t in towers) if (t.structure.destroyed) return false;
+            return true;
+        }
+    }
 
     static float Evaluate(float baseValue, StatType stat, StatModifier[] mods)
     {
@@ -238,5 +269,5 @@ public class BaseTowers : MonoBehaviour
 
     // Abstract fire power of one tower at the current level, damage per second (the
     // "accuracy" share of shots that hit a crowd of ants).
-    public float DamagePerSecond => Stats.Damage * Mathf.Max(1, settings.towerWeapon.pellets) * Stats.FireRate * settings.abstractHitChance;
+    public float DamagePerSecond => Stats.Damage * Mathf.Max(1, WeaponAt(tier).pellets) * Stats.FireRate * settings.abstractHitChance;
 }
