@@ -56,9 +56,21 @@ public class BiomassSystem : MonoBehaviour
     void Awake()
     {
         // Runtime-only: orbs must never be serialized into the scene (editor tests used to leave them behind).
+        // DontSave objects survive Play Mode exit (domain reload is off): remove leftovers from an earlier session, their
+        // materials are destroyed and the orbs would draw magenta.
+        for (var stale = GameObject.Find("BiomassPickups"); stale != null; stale = GameObject.Find("BiomassPickups")) DestroyImmediate(stale);
         root = new GameObject("BiomassPickups") { hideFlags = HideFlags.DontSave }.transform;
         bioBurst = CreateBurst("BioBurst", new Color(1f, 0.35f, 0.25f));
         xpBurst = CreateBurst("XpBurst", new Color(0.35f, 0.65f, 1f));
+    }
+
+    void OnDestroy()
+    {
+        if (root != null) Destroy(root.gameObject);   // DontSave: would otherwise outlive Play Mode with dead materials
+        foreach (var m in tinted.Values) if (m != null) Destroy(m);
+        if (xpMaterial != null) Destroy(xpMaterial);
+        if (bioMaterial != null) Destroy(bioMaterial);
+        if (trailMat != null) Destroy(trailMat);
     }
 
     public void SetSeed(int seed) => rng = new System.Random(seed ^ 0x1B10);

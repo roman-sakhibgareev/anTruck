@@ -168,13 +168,39 @@ public class Ps1WorldApplier : MonoBehaviour
         if (inst == this) inst = null;
     }
 
+#if UNITY_EDITOR
+    // Editor only. Play Mode runs without a domain reload, so a play session that ended abnormally (recompile, crash,
+    // another tool stopping play) leaves the shared TerrainData in memory pointing at destroyed layer clones: all layers
+    // null = grey checker ground. Put the five generated layers back (order = PrototypeSceneBuilder: MapLayers.RoadLayer).
+    static readonly string[] LayerNames = { "Ground", "Dirt", "Road", "Wheat", "Sunflower" };
+    public static bool RepairLayers(TerrainData data)
+    {
+        if (data == null) return false;
+        var layers = data.terrainLayers;
+        bool broken = layers == null || layers.Length == 0;
+        if (!broken) foreach (var l in layers) if (l == null) { broken = true; break; }
+        if (!broken) return false;
+        var fixedLayers = new TerrainLayer[LayerNames.Length];
+        for (int i = 0; i < fixedLayers.Length; i++)
+            fixedLayers[i] = UnityEditor.AssetDatabase.LoadAssetAtPath<TerrainLayer>("Assets/Prototype/Terrain/" + LayerNames[i] + ".terrainlayer");
+        foreach (var l in fixedLayers) if (l == null) return false;
+        data.terrainLayers = fixedLayers;
+        Debug.LogWarning("[Ps1WorldApplier] terrain layers were null (stale clones from an earlier Play Mode); restored the 5 generated layers.");
+        return true;
+    }
+#endif
+
     // Terrain keeps URP Terrain/Lit (splat blending) but gets point-filtered layer textures and a coarser mesh.
     void SweepTerrain()
     {
         foreach (var t in Terrain.activeTerrains)
         {
             if (t == null || terrains.Contains(t)) continue;
-            var layers = t.terrainData != null ? t.terrainData.terrainLayers : null;
+            if (t.terrainData == null) continue;
+#if UNITY_EDITOR
+            RepairLayers(t.terrainData);
+#endif
+            var layers = t.terrainData.terrainLayers;
             if (layers == null) continue;
             // Layer textures: the generated ones are 64 px with mips and only +-5% grain, so the ground read as
             // smooth flat colour. Rebuild each as a small mip-less point texture with strong, quantised texel
