@@ -89,6 +89,42 @@ public class TruckWeapons : MonoBehaviour
     public int MountCount => mounts.Length;
     public int ActiveSet { get; private set; } = -1;
 
+    // The truck's own mounts (active platform) and the gun sockets of the trailers behind it;
+    // 'mounts' is both, truck first. A mount index >= TruckMountCount is a trailer gun.
+    Transform[] truckMounts;
+    Transform[] trailerMounts = new Transform[0];
+    public int TruckMountCount => (truckMounts ?? mounts).Length;
+    public bool IsTrailerMount(int mount) => mount >= TruckMountCount;
+    public int TrailerOfMount(int mount) => mount - TruckMountCount;
+
+    void Recombine(Transform[] truck)
+    {
+        truckMounts = truck ?? new Transform[0];
+        mounts = new Transform[truckMounts.Length + trailerMounts.Length];
+        truckMounts.CopyTo(mounts, 0);
+        trailerMounts.CopyTo(mounts, truckMounts.Length);
+    }
+
+    // Trailer sockets changed (a trailer bought or previewed): the trailer guns are rebuilt by the
+    // loadout, the truck's own slots stay as they are.
+    public void SetTrailerMounts(Transform[] sockets)
+    {
+        var truck = truckMounts ?? mounts;
+        var old = slots;
+        if (old != null)
+            for (int i = truck.Length; i < old.Length; i++)
+                if (old[i].root != null) Destroy(old[i].root);
+        trailerMounts = sockets ?? new Transform[0];
+        Recombine(truck);
+        if (old != null)
+        {
+            slots = new Slot[mounts.Length];
+            for (int i = 0; i < slots.Length; i++)
+                slots[i] = i < truck.Length && i < old.Length ? old[i] : new Slot { mountIndex = i };
+        }
+        Changed?.Invoke();
+    }
+
     // Switches to another platform: its visuals are enabled, the others hidden, and every slot is
     // emptied (TruckLoadout puts the weapons back). Does nothing when the set is already active.
     public void SetMountSet(int index)
@@ -100,7 +136,7 @@ public class TruckWeapons : MonoBehaviour
         ActiveSet = index;
         for (int i = 0; i < mountSets.Length; i++)
             if (mountSets[i].root != null) mountSets[i].root.gameObject.SetActive(i == index);
-        mounts = mountSets[index].mounts;
+        Recombine(mountSets[index].mounts);
         slots = null;
         stats.PrimaryWeapon = null;
         Changed?.Invoke();
@@ -117,7 +153,7 @@ public class TruckWeapons : MonoBehaviour
         collidersRoot = colliders;
         cabRoofHeight = cabRoof;
         ActiveSet = -1;
-        mounts = new Transform[0];
+        Recombine(new Transform[0]);
         stats.PrimaryWeapon = null;
     }
 
@@ -156,7 +192,9 @@ public class TruckWeapons : MonoBehaviour
 
         if (weapon != null)
         {
-            slot.spacers = ChooseSpacers(mountIndex, weapon, out slot.clearance, null);
+            slot.spacers = IsTrailerMount(mountIndex)
+                ? ChooseTrailerSpacers(mountIndex, weapon, out slot.clearance)
+                : ChooseSpacers(mountIndex, weapon, out slot.clearance, null);
             Build(slot);
         }
         if (mountIndex == 0) stats.PrimaryWeapon = weapon;
@@ -212,6 +250,56 @@ public class TruckWeapons : MonoBehaviour
             Debug.LogWarning($"{weapon.displayName}: no spacer stack passes the clearance checks on mount {mountIndex}. {result.Summary()}");
         }
         return chosen;
+    }
+
+    // A trailer gun stands on the trailer's deck: the lowest spacer stack, and the barrel checked against the
+    // deck and the truck body (as they are with the trailer straight behind the truck). No cab-roof rule:
+    // the gun is behind the cab, the clearance only keeps the barrel out of the truck and the deck.
+    SpacerCatalog.Spacer[] ChooseTrailerSpacers(int mountIndex, WeaponDefinition weapon, out WeaponClearance.Result result)
+    {
+        var stacks = spacerCatalog != null ? spacerCatalog.Stacks(weapon.spacerClass) : new List<SpacerCatalog.Spacer[]> { new SpacerCatalog.Spacer[0] };
+        SpacerCatalog.Spacer[] chosen = stacks[0];
+        foreach (var stack in stacks)
+            if (SpacerCatalog.Height(stack) < SpacerCatalog.Height(chosen)) chosen = stack;
+        result = AnalyzeTrailer(mountIndex, weapon, SpacerCatalog.Height(chosen));
+        return chosen;
+    }
+
+    WeaponClearance.Result AnalyzeTrailer(int mountIndex, WeaponDefinition weapon, float spacerHeight)
+    {
+        var e = entity != null ? entity : GetComponent<TruckEntity>();
+        var frame = e.Trailers.RootOf(TrailerOfMount(mountIndex));
+        var socket = mounts[mountIndex];
+        var setup = new WeaponClearance.Setup
+        {
+            mountPosition = frame.InverseTransformPoint(socket.position),
+            mountRotation = Quaternion.Inverse(frame.rotation) * socket.rotation,
+            spacerHeight = spacerHeight,
+            barrelAxisHeight = weapon.barrelAxisHeight,
+            minElevation = weapon.minElevation,
+            cabRoofHeight = 0f,
+        };
+        // Deck of the trailer (trailer-local) and the truck's boxes moved into the same frame.
+        var deck = new WeaponClearance.Obb(new Vector3(0f, 0.56f, 0.05f), new Vector3(0.85f, 0.08f, 1.3f), Quaternion.identity);
+        setup.truckBoxes.Add(deck);
+        setup.hull = deck;
+        var spec = TruckSpecs.Get(e.Chassis != null ? e.Chassis.Current : null);
+        Vector3 trailerInTruck = new Vector3(0f, 0f, e.Trailers.NominalAxleZ(TrailerOfMount(mountIndex), spec.pintle.z));
+        if (collidersRoot != null)
+            foreach (var box in collidersRoot.GetComponentsInChildren<BoxCollider>(true))
+            {
+                if (box.isTrigger) continue;
+                var o = WeaponClearance.BoxOf(box, transform);
+                o.center -= trailerInTruck;
+                setup.truckBoxes.Add(o);
+            }
+
+        string prefix = weapon.ModelPrefix;
+        Transform model = weapon.model.transform;
+        setup.barrel = WeaponClearance.MeshBox(FindDeep(model, prefix + "_Pitch"));
+        setup.weaponBase = WeaponClearance.MeshBox(FindDeep(model, prefix + "_Yaw"));
+        setup.baseProfile = weapon.baseProfile;
+        return WeaponClearance.Analyze(setup);
     }
 
     public WeaponClearance.Result Analyze(int mountIndex, WeaponDefinition weapon, float spacerHeight)

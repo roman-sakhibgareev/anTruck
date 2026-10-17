@@ -156,11 +156,28 @@ public static class WorldActions
         truck.Chassis.Select(chassisId);
         // Guns too heavy for the new chassis go to storage (WeaponDefinition.minChassisMassKg).
         var spec = TruckSpecs.Get(chassisId);
-        for (int m = 0; m < truck.Weapons.MountCount; m++)
+        for (int m = 0; m < truck.Weapons.TruckMountCount; m++)
         {
             var on = truck.Loadout.GetWeapon(m);
             if (on != null && on.weapon != null && !on.weapon.FitsChassis(spec)) truck.Loadout.InstallWeapon(m, null);
         }
+        game.Save();
+        return true;
+    }
+
+    // Price of the next gun trailer (TruckTrailers.Prices), 0 when the train is full.
+    public static int TrailerPrice(int owned) => owned >= 0 && owned < TruckTrailers.Max ? TruckTrailers.Prices[owned] : 0;
+
+    // Buys the next gun trailer (max 2, the second hangs behind the first). Stays until the truck dies. TRAILERS.md.
+    public static bool TryBuyTrailer(int playerId)
+    {
+        var game = GameManager.Instance;
+        var truck = game != null ? game.TruckOfPlayer(playerId) : null;
+        if (truck == null || truck.Health.IsDead || truck.Trailers == null) return false;
+        int owned = truck.Loadout.CommittedTrailerCount;
+        if (owned >= TruckTrailers.Max || truck.Loadout.Previewing) return false;
+        if (!game.baseController.TrySpend(TrailerPrice(owned))) return false;
+        truck.Loadout.SetTrailerCount(owned + 1);
         game.Save();
         return true;
     }
@@ -214,7 +231,8 @@ public static class WorldActions
         if (part.slot == PartSlot.Weapon)
         {
             if (mountIndex < 0 || mountIndex >= truck.Weapons.MountCount) return false;
-            if (part.weapon != null && !part.weapon.FitsChassis(TruckSpecs.Get(loadout.CommittedChassis))) return false;
+            // The weight gate is about the truck chassis; a trailer carries its gun on its own axle.
+            if (part.weapon != null && !truck.Weapons.IsTrailerMount(mountIndex) && !part.weapon.FitsChassis(TruckSpecs.Get(loadout.CommittedChassis))) return false;
             loadout.EnsureStock(); // what is on the mounts now is owned, so replacing it moves it to storage
             int cost = WeaponCost(loadout, part, mountIndex, out bool fromStorage, out bool usesSingle);
             if (!game.baseController.TrySpend(cost)) return false;

@@ -354,6 +354,9 @@ public class CarController : MonoBehaviour
         float speedFactor = Mathf.Clamp01(Mathf.Abs(forwardSpeed) / Mathf.Max(1f, profile.topSpeed * power));
         float lockAtSpeed = Mathf.Lerp(t.maxSteerAngle, t.maxSteerAngle * t.highSpeedSteerFraction, speedFactor);
         if (t.gripLimitedSteer) lockAtSpeed = Mathf.Min(lockAtSpeed, GripLimitedLock(t, Mathf.Abs(forwardSpeed)));
+        // Gun trailers: a train turns wider (TRAILERS.md).
+        if (entity != null && entity.Trailers != null && entity.Trailers.Count > 0)
+            lockAtSpeed *= Mathf.Max(0.5f, 1f - t.trailerSteerPenalty * entity.Trailers.Count);
         float targetSteer = horizontal * lockAtSpeed;
         float rate = Mathf.Approximately(horizontal, 0f) ? t.steerReturnRate : t.steerRate;
         currentSteer = Mathf.MoveTowards(currentSteer, targetSteer, rate * dt);

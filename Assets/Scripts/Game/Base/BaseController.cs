@@ -141,7 +141,7 @@ public class BaseController : MonoBehaviour
             // Never close onto a truck, even if it stopped inside the opening.
             // A truck outside opens it by itself; one inside needs E, and not while enemies are near.
             if (!alive) continue;
-            bool overlaps = OverlapsGate(truck);
+            bool overlaps = OverlapsGate(truck) || (truck.Trailers != null && truck.Trailers.Count > 0 && GateTrailerOverlap(truck));
             if (overlaps) wantOpen = true;
             // Outside: always opens (a chased player must get in). Inside: only while no enemies are near the gate.
             if (NearGate(local, truck) && (!inside || !enemiesNearGate)) wantOpen = true;
@@ -177,6 +177,14 @@ public class BaseController : MonoBehaviour
         float depth = gateApproachDepth + speed * gateLeadSeconds + margin;
         return Mathf.Abs(truckLocal.x - gateClosedLocal.x) < gateHalfWidth + speed * 0.25f + margin
             && Mathf.Abs(truckLocal.z - (innerHalfSize.y + defense.settings.wallThickness * 0.5f)) < depth;
+    }
+
+    // A gun trailer still in the gate opening keeps it open (TRAILERS.md).
+    bool GateTrailerOverlap(TruckEntity truck)
+    {
+        Bounds closed = defense.GateClosedBounds;
+        closed.Expand(new Vector3(1.5f, 4f, 1.5f));
+        return truck.Trailers.Overlaps(closed);
     }
 
     bool OverlapsGate(TruckEntity truck)

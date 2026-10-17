@@ -20,7 +20,7 @@ public class GarageView : MonoBehaviour
     public CameraFollow cameraFollow;
     public Action BaseRequested, CloseRequested;
 
-    enum Place { Mount, Platform, Wheels, Armor, Cargo, Fuel, Chassis, Ammo, Skills }
+    enum Place { Mount, Platform, Wheels, Armor, Cargo, Fuel, Chassis, Ammo, Skills, Trailers }
 
     class Option
     {
@@ -32,6 +32,8 @@ public class GarageView : MonoBehaviour
         public AmmoType ammo;
         public bool isSkill;            // truck skill (SKILLS.md)
         public SkillType skill;
+        public bool isTrailer;          // gun trailer (TRAILERS.md)
+        public int trailer;             // 0 = first (hangs on the truck), 1 = second (behind the first)
     }
 
     struct Deal
@@ -84,6 +86,7 @@ public class GarageView : MonoBehaviour
     Option previewing;
     TruckPart beforeWeapon;            // weapon on the selected mount before the preview
     int hotspotsForSet = -2;
+    int hotspotsForTrailers = -1;
     string hotspotsForChassis;
     Vector2 pressPosition;
     bool dragging;
@@ -181,6 +184,9 @@ public class GarageView : MonoBehaviour
             case Place.Skills:
                 for (int s = 0; s < SkillInfo.Count; s++) options.Add(new Option { isSkill = true, skill = (SkillType)s });
                 break;
+            case Place.Trailers:
+                for (int t = 0; t < TruckTrailers.Max; t++) options.Add(new Option { isTrailer = true, trailer = t });
+                break;
         }
         listScroll = Mathf.Clamp(listScroll, 0, Mathf.Max(0, options.Count - rows.Count));
         for (int i = 0; i < rows.Count; i++)
@@ -254,6 +260,7 @@ public class GarageView : MonoBehaviour
     {
         if (o.chassis != null) return o.chassis.name;
         if (o.set >= 0) return Truck.Weapons.mountSets[o.set].name;
+        if (o.isTrailer) return o.trailer == 0 ? "Прицеп с орудием" : "Второй прицеп (за первым)";
         if (o.isSkill) return $"{SkillInfo.Name(o.skill)}  [{SkillInfo.KeyName(o.skill)}]";
         if (o.isAmmo) return o.ammo == AmmoType.Standard ? "Пусто (снять пакет)" : $"{AmmoInfo.Name(o.ammo)} ×{AmmoInfo.PackRounds}";
         string owned = "";
@@ -270,6 +277,7 @@ public class GarageView : MonoBehaviour
     {
         if (o.chassis != null) return o.chassis.id == (Loadout.CommittedChassis ?? TruckSpecs.StartingTruck);
         if (o.set >= 0) return o.set == Loadout.CommittedMountSet;
+        if (o.isTrailer) return o.trailer < Loadout.CommittedTrailerCount;
         if (o.isSkill) return Truck.Skills.Owns(o.skill);
         if (o.isAmmo) return Truck.Ammo.PackType(ammoSlot) == o.ammo;
         if (o.part.slot == PartSlot.Weapon) return Loadout.CommittedWeapon(mount) == o.part;
@@ -277,14 +285,22 @@ public class GarageView : MonoBehaviour
     }
 
     bool SameOption(Option a, Option b) => a != null && b != null && a.part == b.part && a.set == b.set && a.chassis == b.chassis
-                                           && a.isAmmo == b.isAmmo && a.ammo == b.ammo && a.isSkill == b.isSkill && a.skill == b.skill;
+                                           && a.isAmmo == b.isAmmo && a.ammo == b.ammo && a.isSkill == b.isSkill && a.skill == b.skill
+                                           && a.isTrailer == b.isTrailer && a.trailer == b.trailer;
 
     // What buying / installing the option costs and does (run after the preview is undone).
     Deal DealFor(Option o)
     {
         int pid = PlayerId;
-        if (o.isSkill && IsCommitted(o)) return new Deal { label = "Куплено", enabled = false };
+        if ((o.isSkill || o.isTrailer) && IsCommitted(o)) return new Deal { label = o.isTrailer ? "Куплен" : "Куплено", enabled = false };
         if (IsCommitted(o)) return new Deal { label = "Установлено", enabled = false };
+        if (o.isTrailer)
+        {
+            int owned = Loadout.CommittedTrailerCount;
+            if (o.trailer > owned) return new Deal { label = "Сначала купи первый прицеп", enabled = false };
+            int cost = WorldActions.TrailerPrice(owned);
+            return new Deal { label = $"Купить — {cost} био", enabled = Storage >= cost, run = () => WorldActions.TryBuyTrailer(pid) };
+        }
         if (o.isSkill)
         {
             var skill = o.skill;
@@ -317,7 +333,7 @@ public class GarageView : MonoBehaviour
         Func<bool> buy = () => WorldActions.TryPurchasePart(pid, part.id, m);
         if (part.slot == PartSlot.Weapon)
         {
-            if (part.weapon != null && !part.weapon.FitsChassis(TruckSpecs.Get(Loadout.CommittedChassis)))
+            if (part.weapon != null && !Truck.Weapons.IsTrailerMount(m) && !part.weapon.FitsChassis(TruckSpecs.Get(Loadout.CommittedChassis)))
                 return new Deal { label = $"Нужна машина от {part.weapon.minChassisMassKg / 1000f:0.#} т", enabled = false };
             int cost = WorldActions.WeaponCost(Loadout, part, m, out bool fromStorage, out _);
             if (fromStorage) return new Deal { label = "Установить со склада — бесплатно", enabled = true, run = buy };
@@ -343,6 +359,15 @@ public class GarageView : MonoBehaviour
         }
         if (IsCommitted(o))
         {
+            Refresh();
+            return;
+        }
+        if (o.isTrailer)
+        {
+            // The trailers (and the second one behind the first) are put on the truck for a look; the buy button pays.
+            Loadout.BeginPreview();
+            Loadout.SetTrailerCount(o.trailer + 1);
+            previewing = o;
             Refresh();
             return;
         }
@@ -432,6 +457,7 @@ public class GarageView : MonoBehaviour
         }
         hotspots.Clear();
         hotspotsForSet = -2;
+        hotspotsForTrailers = -1;
         hotspotsForChassis = null;
     }
 
@@ -458,13 +484,15 @@ public class GarageView : MonoBehaviour
     {
         var weapons = Truck.Weapons;
         string chassis = Truck.Chassis != null ? Truck.Chassis.Current : null;
-        if (hotspotsForSet != weapons.ActiveSet || hotspotsForChassis != chassis)
+        if (hotspotsForSet != weapons.ActiveSet || hotspotsForChassis != chassis || hotspotsForTrailers != Truck.Trailers.Count)
         {
             ClearHotspots();
+            hotspotsForTrailers = Truck.Trailers.Count;
             hotspotsForSet = weapons.ActiveSet;
             hotspotsForChassis = chassis;
             for (int m = 0; m < weapons.MountCount; m++) AddHotspot(Place.Mount, m);
             AddHotspot(Place.Platform);
+            AddHotspot(Place.Trailers);
             AddHotspot(Place.Wheels);
             AddHotspot(Place.Armor);
             AddHotspot(Place.Cargo);
@@ -500,8 +528,10 @@ public class GarageView : MonoBehaviour
         {
             case Place.Mount:
                 var w = Loadout.GetWeapon(h.mount);
-                return $"{h.mount + 1}: {(w != null ? Short(w.displayName) : "пусто")}";
+                string who = Truck.Weapons.IsTrailerMount(h.mount) ? "Пр." + (Truck.Weapons.TrailerOfMount(h.mount) + 1) : (h.mount + 1).ToString();
+                return $"{who}: {(w != null ? Short(w.displayName) : "пусто")}";
             case Place.Platform: return "Платформа";
+            case Place.Trailers: return Truck.Trailers.Count > 0 ? $"Прицепы: {Truck.Trailers.Count}" : "Прицеп";
             case Place.Wheels: return "Колёса";
             case Place.Armor: return "Броня";
             case Place.Cargo: return "Кузов";
@@ -530,6 +560,7 @@ public class GarageView : MonoBehaviour
                 float height = slot.weapon != null ? SpacerCatalog.Height(slot.spacers) + slot.weapon.barrelAxisHeight + 0.6f : 0.5f;
                 return weapons.mounts[h.mount].position + Vector3.up * height;
             case Place.Platform: return t.TransformPoint(new Vector3(-spec.halfWidth - 0.4f, spec.platformHeight + 0.3f, bedZ));
+            case Place.Trailers: return t.TransformPoint(new Vector3(0f, 1.1f, spec.zRear - 0.5f));
             case Place.Wheels:
                 var wheel = Truck.Car != null && Truck.Car.frontLeft != null ? Truck.Car.frontLeft.transform.position : t.position;
                 return wheel + t.right * -0.6f + Vector3.up * 0.2f;
@@ -614,7 +645,8 @@ public class GarageView : MonoBehaviour
             mountButtons[m].gameObject.SetActive(exists);
             if (!exists) continue;
             var w = Loadout.GetWeapon(m);
-            mountLabels[m].text = $"Крепление {m + 1}: {(w != null ? w.displayName : "пусто")}";
+            string what = w != null ? w.displayName : "пусто";
+            mountLabels[m].text = Truck.Weapons.IsTrailerMount(m) ? $"Прицеп {Truck.Weapons.TrailerOfMount(m) + 1}: {what}" : $"Крепление {m + 1}: {what}";
             mountButtons[m].GetComponent<Image>().color = place == Place.Mount && m == mount ? Installed : Selected;
         }
     }
@@ -630,7 +662,9 @@ public class GarageView : MonoBehaviour
     {
         switch (place)
         {
-            case Place.Mount: return $"Крепление {mount + 1}  <size=18>— оружие</size>";
+            case Place.Mount:
+                return Truck.Weapons.IsTrailerMount(mount) ? $"Прицеп {Truck.Weapons.TrailerOfMount(mount) + 1}  <size=18>— орудие на прицепе</size>" : $"Крепление {mount + 1}  <size=18>— оружие</size>";
+            case Place.Trailers: return "Прицепы  <size=18>— по одному орудию на прицеп, до двух в «поезде»</size>";
             case Place.Platform: return "Платформа  <size=18>— сколько креплений под оружие</size>";
             case Place.Wheels: return "Колёса";
             case Place.Armor: return "Броня";
@@ -645,6 +679,12 @@ public class GarageView : MonoBehaviour
     string PriceTag(Option o, Deal deal)
     {
         if (o.chassis != null) return game.baseController.IsTruckUnlocked(o.chassis.id) ? "есть" : "<color=#" + SovietUI.Hex(SovietUI.Muted) + ">не найден</color>";
+        if (o.isTrailer)
+        {
+            if (IsCommitted(o)) return "куплен";
+            int tp = WorldActions.TrailerPrice(o.trailer);
+            return (Storage >= tp ? "" : "<color=#" + SovietUI.Hex(SovietUI.Danger) + ">") + tp + " био" + (Storage >= tp ? "" : "</color>");
+        }
         if (o.isSkill)
         {
             int skillPrice = SkillInfo.Price(o.skill);
@@ -671,6 +711,7 @@ public class GarageView : MonoBehaviour
     {
         if (o.chassis != null) return ChassisBonus(o.chassis);
         if (o.set >= 0) return $"креплений: {Truck.Weapons.mountSets[o.set].mounts.Length}";
+        if (o.isTrailer) return o.trailer == 0 ? "одно орудие, цепляется к грузовику" : "ещё одно орудие, цепляется к первому прицепу";
         if (o.isSkill) return $"клавиша {SkillInfo.KeyName(o.skill)}, перезарядка {SkillInfo.BaseCooldown(o.skill) / 60f:0} мин";
         if (o.isAmmo) return o.ammo == AmmoType.Standard ? "слот без патронов" : AmmoInfo.Description(o.ammo);
         var p = o.part;
@@ -718,6 +759,7 @@ public class GarageView : MonoBehaviour
         sb.Clear();
         var stats = Truck.Stats;
         if (place == Place.Skills) return SkillDetails();
+        if (place == Place.Trailers) return TrailerDetails();
         if (place == Place.Ammo) return AmmoDetails();
         if (place == Place.Mount)
         {
@@ -750,6 +792,20 @@ public class GarageView : MonoBehaviour
     // Highlighted weapon perk line, e.g. "20% — пробивающий выстрел".
     static string PierceTip(WeaponDefinition w)
         => "<color=#" + SovietUI.Hex(SovietUI.Amber) + "><b>" + Mathf.RoundToInt(w.piercingChance * 100f) + "% — пробивающий выстрел</b></color>";
+
+    // Trailers place: what a trailer is and what it costs the truck.
+    string TrailerDetails()
+    {
+        var tr = Truck.Trailers;
+        var tuning = DriveTuning.Instance;
+        sb.Append("<size=19>Прицеп нужен только для ещё одного орудия на своём креплении. Купленный прицеп едет за грузовиком (до двух, второй за первым) и пропадает вместе с грузовиком. ");
+        sb.Append("Муравьи прицеп не трогают. Орудие ставится на крепление «Прицеп N» слева.</size>\n");
+        sb.Append($"<size=18>Сейчас прицепов: {Loadout.CommittedTrailerCount}");
+        if (tr.Count > 0) sb.Append($", масса {tr.TotalMass:0} кг");
+        sb.Append($"\nРуль −{Mathf.RoundToInt(tuning.trailerSteerPenalty * 100f)}% за прицеп, разгон и торможение тяжелее.</size>\n");
+        if (previewing == null) sb.Append("\n<size=17><color=#" + SovietUI.Hex(SovietUI.Muted) + ">Выбери прицеп в списке — он прицепится к грузовику для просмотра.</color></size>");
+        return sb.ToString();
+    }
 
     // Skills place: description of the selected skill and the card bonuses it unlocks.
     string SkillDetails()
@@ -841,14 +897,14 @@ public class GarageView : MonoBehaviour
         {
             var pp = p;
             var b = SovietUI.FlatButton("Place_" + p, left.transform, () => Select(pp, pp == Place.Mount ? mount : 0), out var label, 22);
-            label.text = p == Place.Skills ? "Умения" : p == Place.Platform ? "Платформа" : p == Place.Wheels ? "Колёса" : p == Place.Armor ? "Броня" : p == Place.Cargo ? "Кузов" : p == Place.Fuel ? "Топливный бак" : p == Place.Chassis ? "Шасси" : p == Place.Ammo ? "Боеприпасы" : "Оружие";
+            label.text = p == Place.Skills ? "Умения" : p == Place.Platform ? "Платформа" : p == Place.Wheels ? "Колёса" : p == Place.Armor ? "Броня" : p == Place.Cargo ? "Кузов" : p == Place.Fuel ? "Топливный бак" : p == Place.Chassis ? "Шасси" : p == Place.Ammo ? "Боеприпасы" : p == Place.Trailers ? "Прицепы" : "Оружие";
             UIFactory.Place((RectTransform)b.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, y - 50f), new Vector2(-10f, y));
             placeButtons.Add(b);
             placeLabels.Add(label);
             y -= 56f;
             if (p == Place.Mount)
             {
-                for (int m = 0; m < 4; m++)
+                for (int m = 0; m < 4 + TruckTrailers.Max; m++)
                 {
                     int index = m;
                     var mb = SovietUI.FlatButton("Mount" + m, left.transform, () => Select(Place.Mount, index), out var ml, 17);

@@ -107,6 +107,16 @@ public class DriveTuning : ScriptableObject
     [Tooltip("Extra downward force per m/s of speed.")]
     public float downforcePerSpeed = 40f;
 
+    [Header("Trailers (TRAILERS.md, experimental)")]
+    [Tooltip("Multiplies the mass of every gun trailer (frame 450 kg, gun +220 kg).")]
+    public float trailerMassScale = 1f;
+    [Tooltip("Multiplies the rolling resistance the trailers put on the hook.")]
+    public float trailerDragScale = 1f;
+    [Tooltip("Steering lock lost per trailer, share of the lock (the truck turns wider with a train).")]
+    [Range(0f, 0.3f)] public float trailerSteerPenalty = 0.08f;
+    [Tooltip("Largest angle between a trailer and what pulls it before it jack-knifes (clamped), degrees.")]
+    [Range(30f, 90f)] public float trailerMaxAngle = 75f;
+
     static DriveTuning instance;
     // Values as last locked in (what Revert goes back to).
     string lockedJson;

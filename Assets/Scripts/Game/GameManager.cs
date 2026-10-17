@@ -425,8 +425,10 @@ public class GameManager : MonoBehaviour
         int mountSet = state.mountSet, ownedSets = state.ownedMountSets;
         var stockIds = state.weaponStockIds;
         var stockCounts = state.weaponStockCounts;
+        int trailerCount = state.trailers;
+        var trailerIds = state.trailerWeapons;
         if (truck.Chassis != null) truck.Chassis.Select(state.modelId);
-        truck.Loadout.Restore(parts, weaponIds, mountSet, ownedSets, stockIds, stockCounts);
+        truck.Loadout.Restore(parts, weaponIds, mountSet, ownedSets, stockIds, stockCounts, trailerCount, trailerIds);
         truck.Stats.RefreshCards();
         truck.Health.Restore(state.health);
     }
