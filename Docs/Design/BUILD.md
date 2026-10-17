@@ -11,6 +11,8 @@
 
 **v0.1.6 (2026-10-17):** tag `v0.1.6` (annotated, on `d9ffc4e`); `Builds/TruckAnts_v0.1.6.zip` (243.1 MB, 214 entries, README_TEST.txt inside). v0.1.5 was zipped (`TruckAnts_v0.1.5.zip`) but never tagged. Smoke-tested in slot 2 only, no Exception/Error; the game window was covered by another app, so the menu version and visuals were not seen this time (BuildInfo and player data do carry 0.1.6 / d9ffc4e).
 
+**v0.1.7 (2026-10-17):** first build after the anTruck rename. Tag `v0.1.7` (annotated, on `38aca4f`); `Builds/anTruck_v0.1.7.zip` (246.3 MB, 214 entries, README_TEST.txt inside). No compile errors, Build Scene + `PlayerBuild` succeeded (862 MB). Smoke test: menu seen on screen (title anTruck, corner v0.1.7, window title anTruck); quickstart ~90 s, no Exception/Error. Note: prefs/saves now live under `HKCU\Software\DefaultCompanynTruck` and `LocalLow\DefaultCompanynTruck`; the test save created there was deleted. Built from working tree: uncommitted `SampleScene.unity`, URP assets, line-ending-only diffs in AntManager/GameManager/GameUI, BaseDefenseSettings, etc. Gameplay not looked at.
+
 ## Black screen: cause and fix
 - **Cause:** `PC_Renderer` held a `ScreenSpaceAmbientOcclusion` renderer feature (inactive). URP's global settings had dropped the SSAO resource entries (inactive feature, so the editor did not serialize them). In the player `ScreenSpaceAmbientOcclusion.Create()` still runs, found no resources, threw NullReference, the render pipeline failed to create, and the screen stayed black after the splash. Player log: "Couldn't find the required resources for the ScreenSpaceAmbientOcclusion render feature" followed by ~800k "Blitter is already initialized" exceptions.
 - **Fix:** removed the SSAO feature from `Assets/Settings/PC_Renderer.asset` (`m_RendererFeatures: []`). PS1 mode owns SSAO anyway (off); `GraphicsApplier`/`Ps1Atmosphere` iterate `FindObjectsOfTypeAll<ScreenSpaceAmbientOcclusion>()`, so with no feature they simply do nothing. The Settings "SSAO" toggle is now a no-op.
@@ -72,6 +74,7 @@ Known gaps: migration and menu title not run yet; Quest/other UI texts mentionin
 - 2026-10-17: rebuilt scene and player, smoke test, new zip + README_TEST.txt.
 - 2026-10-17: v0.1.3 tag, rebuild, smoke test, `TruckAnts_v0.1.3.zip`.
 - 2026-10-17: v0.1.4 tag, rebuild, smoke test, `TruckAnts_v0.1.4.zip`.
+- 2026-10-17: v0.1.7 tag + zip (anTruck).
 - 2026-10-17: v0.1.5 zip (no tag), v0.1.6 tag + zip; version bump committed index-only, build from working scene, Unity lock used.
 
 ## v0.1.4 release (2026-10-17)
