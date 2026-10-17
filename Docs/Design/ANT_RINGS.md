@@ -1,6 +1,6 @@
 # Ant rings: concentric settlement bands, anger timeline
 
-**Status:** BUILT, compiles (0 errors), one x20 Play Mode run (see "Verified"). Balance untested by a human; old-save path only checked at game time 0.
+**Status:** BUILT, compiles (0 errors), sparse start verified at t=0 (map capture `ANT_RINGS_start_map.png`) and a simulated 3000 s fast-forward (see "Verified"). Balance untested by a human; old-save path only checked at game time 0.
 
 Source: the user's sketch (red ring near the base, orange in the middle, blue near the map edge, stars on the rings, arrows = intent).
 
@@ -16,6 +16,14 @@ Bands are concentric around the base, one every `bandStep` (900 m) from `bandFir
 - **No hill on the circle:** every placement uses `band radius ± bandStep*bandJitter` (±360 m), cut short by the map edge. The band of an existing hill is the nearest centre line (`BandOf`), so there are no hard rings in the data, only distance.
 - **Anger** (0..1) = play time / `angerTimeFull` (2400 s) + Evolution.Kills / `angerKillsFull` (700), clamped. A band *wakes* at `BandWake(b)`: red 0, second `bandWakeFirst` (0.30), then +`bandWakeStep` (0.25) each (0.55 for blue). Asleep bands: their hills **do not launch raids, and their queens do not step inwards / front-step**; they keep growing, fill their own band and cover the outer one. After waking raids ramp from 0 to full over `bandWakeRamp` (0.15 anger): each launch is rolled against the ramp.
 - Starting settlements: the `nearColonies` towns stay as before (520-1100 m, i.e. the red band); far towns pick a band by `startBandWeights` (red 0, orange 1, blue 1.6, others 1) and a jittered distance. Scattered single hills are unchanged (uniform 700 m to the edge), but they are gated by the band they fall in.
+
+## Sparse start and the timeline (correction 2026-10-17)
+The first version still seeded the full old map (11 towns of 2-3 hills + 24 scattered hills = 80+ hills, 8 of them inside the red circle). The user wants a nearly empty map at the start, so with bands on `GenerateColonies` now only calls `GenerateBandStart`:
+- **Red ring:** `startRedHills` (1..3, default 1) single hills, `startRedDistance` 600-1000 m from the base.
+- **Other bands:** `startBandTowns` towns each (default orange 2, blue 3, further 3), each with `startTownHills` (1-2) hills at a jittered band distance.
+- **Dropped at start in band mode:** the 24 scattered hills, the extra far towns, the village-founded starting towns (`villageStartTowns`). Human ruined towns / villages are untouched.
+- **Timeline fills the map:** every `bandSpawnInterval` (40 s) each band whose hills are below `anger x bandHillsEnd[b]` ({8, 26, 40, 40, 40}) gets one new hill beside an existing hill of its own band (the next band out if it is empty): in the town if it has room, else a free sector spot. Never within `hunterMinPlayerDistance` of a truck. Queens still found hills on top of this.
+- Debug readout shows hills/target per band.
 
 ## Where the code is
 - `Ants/AnthillSystem.Rings.cs` (new): bands, anger, `PlanBandExpedition` / `PlanBandSpot` / `FindBandSpot`, `HiveProtected`, `BandReport`, debug.
@@ -46,7 +54,9 @@ Bands are concentric around the base, one every `bandStep` (900 m) from `bandFir
 | Expansion covers the outer band by *sector*, not by distance | simplest rule that gives the sketch's "orange next to each blue one" |
 | Hive cover counts hills of the next band within 40° | "protected by the next ring"; 3 hills default, untuned |
 | Roles derived from band index, not an editable list | the user asked for a configurable list "by radius step"; the step/first/count are configurable, a per-band role override is not built |
-| Scattered hills not moved onto bands | user did not ask; they are the "random hills near the middle" of the earlier design |
+| Scattered hills not moved onto bands | superseded: in band mode they are no longer generated at start (see sparse start) |
+| Sparse start, counts in settings, rest by timeline (user correction) | the first build still seeded ~80 hills; the user's minimap showed a fully developed map. Red ring = the "blue circle" of the user's minimap capture |
+| Timeline spawns appear as finished hills (no queen walk) | simple, out of sight; the queen system alone is far too slow (supplies) |
 
 ## Ambiguities (readings picked)
 1. "Anger meter": no such meter existed; built one (time + kills).
@@ -57,12 +67,16 @@ Bands are concentric around the base, one every `bandStep` (900 m) from `bandFir
 ## Verified
 x20 run in the editor (slot 9, deleted afterwards, other sessions were also restarting games in the same editor so two series interleave): anger 0.00 -> 0.52 over ~1100 game s. Start: red 11-12 hills, orange 24-39, blue 32-47, bands 1-2 asleep with all their hills raid-blocked, raids 2-3. After anger 0.30 (t~700 s) orange woke: raids 3 -> 56 by t=1029, blue still asleep, 4 hives built in the blue band, queens heading to bands 1 and 2. Save round trip: `CaptureState`/`RestoreState` keeps anger; version-0 saves rebuild time anger from `GameTime` on the first tick (only checked at game time 0).
 
+## Verified (sparse start)
+t=0 on a fresh game: red 1 hill, orange 2-4, blue 3-6, 6 towns (was 80+ hills); the full-map capture shows 6 settlements, one near the base. Simulated fast-forward (private `SimTick` called 0.5 s steps, no ants materialised): anger 0 / 0.25 / 0.50 / 0.75 / 1.0 at t = 0 / 600 / 1200 / 1800 / 2400 s gave red 1 / 2 / 4 / 6 / 8, orange 4 / 6 / 13 / 19 / 22, blue 3 / 9 / 13 / 15 / 16, towns 6 / 13 / 21 / 30 / 37. Blue stops at 16 (one per sector); no hive appeared in that run (cover/min-hills not reached).
+
 ## Known gaps
 - Balance untested by a human; wake thresholds, ramp, and 2400 s / 700 kills are guesses. In the run red hills did not grow (11 -> 11): its queens need supplies; "settlements near the player" is slow.
 - No per-band role override or per-band colours in the world/minimap; no map overlay of the bands.
 - The orange "step inwards" only started after waking in the run; not seen at length.
 - `hiveOuterOnly` removes hives from non-outer towns that used to qualify: fewer hives than before.
-- Starting far towns in villages ignore the band weights.
+- `startBandWeights` and `nearColonies`/`initialColonies` are unused in band mode. Old saves keep the dense map they had.
+- The simulated fast-forward skips ants/raids/foragers, so supplies-driven queen growth is not in those numbers.
 
 ## Process notes
 - No scene rebuild needed (new settings fields take their defaults on the existing asset). `AnthillSettings.asset` was not touched.

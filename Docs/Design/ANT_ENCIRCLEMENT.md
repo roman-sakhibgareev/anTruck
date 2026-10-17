@@ -1,6 +1,6 @@
 # Ant encirclement, scattered hills, floating-hill fixes
 
-**Status:** SUPERSEDED while `bandsEnabled` (2026-10-17) by the multi-band model in ANT_RINGS.md; this single tightening ring stays as the legacy path (`bandsEnabled = false`). Was: BUILT, compiles (0 errors), scene rebuilt, one x20/x40 run in the editor (see "Verified"). Balance (ring speed, scatter count, raid gate) untested by a human; the floating bug was NOT reproduced, the fixes are for the suspects found by reading code.
+**Status:** SUPERSEDED (incl. the 24 scattered hills at start) while `bandsEnabled` (2026-10-17) by the multi-band model in ANT_RINGS.md; this single tightening ring stays as the legacy path (`bandsEnabled = false`). Was: BUILT, compiles (0 errors), scene rebuilt, one x20/x40 run in the editor (see "Verified"). Balance (ring speed, scatter count, raid gate) untested by a human; the floating bug was NOT reproduced, the fixes are for the suspects found by reading code.
 
 User report (x40 run): hill spots had "haunted ground" floating in the air that could be noclipped; ants only built towns; they raided from the map border instead of surrounding the base starting at the border; wanted some single hills from the start, some near the middle.
 

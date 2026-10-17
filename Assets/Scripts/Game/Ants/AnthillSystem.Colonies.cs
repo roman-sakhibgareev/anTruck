@@ -65,6 +65,11 @@ public partial class AnthillSystem
     void GenerateColonies(int seed)
     {
         var rng = new System.Random(seed);
+        if (BandsOn)
+        {
+            GenerateBandStart(rng);
+            return;
+        }
         int total = settings.initialColonies;
         int near = Mathf.Clamp(settings.nearColonies, 0, total);
         var sectors = new List<float>();

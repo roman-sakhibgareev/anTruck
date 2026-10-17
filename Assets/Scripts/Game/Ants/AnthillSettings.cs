@@ -459,6 +459,17 @@ public class AnthillSettings : ScriptableObject
     [Range(0f, 0.5f)] public float bandJitter = 0.4f;
     [Tooltip("Share of the far starting towns per band (index 0 = red/raid band; bands past the end get 1). Near towns always start in the red band.")]
     public float[] startBandWeights = { 0f, 1f, 1.6f, 1f, 1f };
+    [Tooltip("START OF A GAME (band model): anthills inside the red ring, 1..3 (1 preferred), placed startRedDistance (min, max) m from the base. Nothing else near the player.")]
+    [Range(1, 3)] public int startRedHills = 1;
+    public Vector2 startRedDistance = new Vector2(600f, 1000f);
+    [Tooltip("Starting ant towns per band (index 0 unused: the red ring uses startRedHills). Bands past the end start empty.")]
+    public int[] startBandTowns = { 0, 2, 3, 3, 3 };
+    [Tooltip("Hills each starting town has (min, max).")]
+    public Vector2Int startTownHills = new Vector2Int(1, 2);
+    [Tooltip("Hills each band grows to by full anger (the map fills in over time: target = this x anger). Index = band.")]
+    public int[] bandHillsEnd = { 8, 26, 40, 40, 40 };
+    [Tooltip("Seconds between the timeline's new settlements (one per band that is below its target), they appear out of the player's sight next to existing ones.")]
+    public float bandSpawnInterval = 40f;
     [Tooltip("Anger at which the ants reach full strength from time alone: seconds of play.")]
     public float angerTimeFull = 2400f;
     [Tooltip("...and from the player's ant kills (Evolution.Kills); both add up (max 1).")]
