@@ -1,7 +1,9 @@
 # Windows player build
 
 **Status:** Phase A done. Mono release build at `Builds/TruckAnts/TruckAnts.exe` boots to the main menu (PS1 look) on this PC, no exceptions in the player log. Phase B done: gameplay checked in the player, `Builds/TruckAnts.zip` made (253.6 MB). Not tested on another PC.
-**Rebuild 2026-10-17:** after the parallel feature merges: Build Scene, fresh player build (no compile errors), new zip `Builds/TruckAnts.zip` (253.8 MB, 214 entries) with `README_TEST.txt` inside.
+**Rebuild 2026-10-17 (v0.1.2 zip):** after the parallel feature merges: Build Scene, fresh player build (no compile errors), new zip `Builds/TruckAnts.zip` (253.8 MB, 214 entries) with `README_TEST.txt` inside.
+
+**v0.1.3 (2026-10-17):** tag `v0.1.3` (annotated) on the version-bump commit; fresh build + `Builds/TruckAnts_v0.1.3.zip` (253.7 MB, 214 entries, README_TEST.txt inside). Smoke-tested in slot 2 only, no exceptions; gameplay not looked at on screen.
 
 ## Black screen: cause and fix
 - **Cause:** `PC_Renderer` held a `ScreenSpaceAmbientOcclusion` renderer feature (inactive). URP's global settings had dropped the SSAO resource entries (inactive feature, so the editor did not serialize them). In the player `ScreenSpaceAmbientOcclusion.Create()` still runs, found no resources, threw NullReference, the render pipeline failed to create, and the screen stayed black after the splash. Player log: "Couldn't find the required resources for the ScreenSpaceAmbientOcclusion render feature" followed by ~800k "Blitter is already initialized" exceptions.
@@ -41,7 +43,20 @@ Editor open on the project: `unity command menu --path "Tools/Truck Prototype/Bu
 - `README_TEST.txt` is generated into `Builds/TruckAnts/` before zipping; it will be lost if the folder is rebuilt clean, recreate it.
 - Known gaps: same as above, plus all features listed in README_TEST.txt are unverified in the player.
 
+## v0.1.3 release (2026-10-17)
+- Versioning: `ProjectSettings.asset` `bundleVersion` bumped 0.1.2 -> 0.1.3 in its own commit (index-only, so the unrelated editor noise in that file stayed uncommitted); v0.1.1/v0.1.2 are lightweight tags, v0.1.3 is annotated with a grouped changelog.
+- The same commit also took six finished script edits that were sitting uncommitted: HEAD's `GameManager.cs` had misplaced braces (would not compile; working tree held the fix), plus gibs ignoring truck colliders, `BaseInvincible`/`AntsIgnoreBase` debug options, `WeatherSystem.forced` NonSerialized.
+- Build: `Build Scene` (no errors), then the Build Windows Player menu. Two classes bind that menu path (`Assets/Editor/BuildGame.cs` tracked, `Assets/Scripts/Editor/PlayerBuild.cs` untracked, adds always-included shaders); this time `PlayerBuild` ran: `Succeeded size=884MB errors=0`, log tag `[PlayerBuild]` not `[BuildGame]`.
+- Smoke test: `-quickstart` 1280x720 windowed, slot 2 (pref `save.lastSlot_h948705604` set to 2, registry exported before and re-imported after, `save_slot2*` deleted; slots 1/3 untouched). ~4.5 min, log 33 lines, no Exception/Error; slot 2 autosaved.
+- **Zip pitfall:** run `tar` from PowerShell (`C:\Windows\System32	ar.exe`, bsdtar). Git-Bash `tar` is GNU tar and `-a` silently writes an uncompressed tar named .zip (927 MB).
+
 ## Implementation log
 - 2026-10-16: diagnosed from the player log, fixed, rebuilt, menu confirmed by screenshot.
 - 2026-10-16: phase B: player gameplay check, resolution settings, zip.
 - 2026-10-17: rebuilt scene and player, smoke test, new zip + README_TEST.txt.
+- 2026-10-17: v0.1.3 tag, rebuild, smoke test, `TruckAnts_v0.1.3.zip`.
+
+## Known gaps (v0.1.3)
+- Not left uncommitted by choice: `MenuBackdrop.cs` (line-ending/overload churn), `PlayerBuild.cs`, `BuildInfo.txt`, scene/material/GraphicsSettings/URP asset noise, `ProjectSettings.asset` (preloadedAssets cleared, Standalone backend entry) and `TimeManager.asset` changes; the build uses them, so it is not exactly reproducible from the tag.
+- Duplicate menu item path (BuildGame vs PlayerBuild) should be merged by someone.
+- Nothing pushed; no other PC tested; new features unverified in the player.
