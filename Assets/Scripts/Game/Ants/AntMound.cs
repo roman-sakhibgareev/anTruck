@@ -71,8 +71,10 @@ public class AntMound : MonoBehaviour
         m.visual = v.transform;
         if (model != null)
         {
-            var inst = Instantiate(model, v.transform, false);
-            inst.transform.localScale = new Vector3(length, height, depth);
+            // The unit model stays at scale 1: the size lives on 'visual' only, because Apply()/Damage()
+            // rewrite visual.localScale. Scaling both squared the heap (15 m -> 240 m) once it rose or was hit.
+            Instantiate(model, v.transform, false);
+            v.transform.localScale = new Vector3(length, height, depth);
         }
         else
         {

@@ -59,9 +59,17 @@
 - Left out of the commit as before: `AntAnimator.controller`, `.mcp.json`, `Assets/Editor/`, `blenderAgentDirectory/`, `fromBlender/`.
 - Test recipe: new game, `timeScale 30`, then `DebugOptions.VillageReport()`, `MoundReport()`, `ColonyReport()`; F1 mound buttons for a visual check.
 
+## Bug 2026-10-17: giant stretched "wedge" on the ground (heap scale applied twice)
+User screenshot (night, hill fight): a huge dark-red wedge lying across the ground, "something the ants build, but not the hill". It was a **dirt heap**, 15-20 m long by design, drawn 200-350 m long.
+- **Cause:** with a Blender model, `AntMound.Create` put the size `(length, height, depth)` on the instantiated model, but `Apply()` (heap rising) and `Damage()` (heap shot) overwrite `Visual.localScale` with the same size. Parent x child = size squared: 17 m -> ~290 m, 2.5 m -> 6 m high. Measured before the fix: `W01_Mound_A` renderer bounds 353 x 34 x 106 m. The worn-model path was already right (unit model, size on `Visual`), the ball placeholder too, so only fresh model heaps that rose or took a hit blew up. Night + P_MoundDry tint + horizon fog made it dark red; the yellow lines in the shot are the weapon range ring, not part of it.
+- **Fix:** `AntMound.Create` keeps the model at scale 1 and sets the size on `Visual` only. Heap bounds after: 6-20 m.
+- **Captures:** `Docs/Design/img/mound_squared_before.png` / `mound_squared_after.png` (temporary camera, day, same heap-ring kind of spot).
+- **Gaps:** other heaps of the same ring that had not yet been hit looked fine before the fix, so only some were huge in a given fight. Not re-checked in a player build. No PS1 shader involvement (vertex snapping was not the cause), so PS1_STYLE.md is unchanged.
+
 ## Blender
 Delivered and integrated (see log). Request row 5 in `Docs/Blender/REQUESTS.md`, brief `Docs/Blender/MOUND_BRIEF.md`: dirt heap models (3 variants + worn), optional village loot-pile prop. Nothing else is needed: village towns reuse the anthill models; ruined/infested house models already exist.
 
 ## Implementation log
 - 2026-10-09 (later): Blender models integrated: copied to `Assets/Models/Props/Mounds`, `AntMound` swaps to `W01_Mound_Worn` below half health, builder wires `moundModels`/`moundWornModel`; seen in Play Mode. `P_Loot_Pile` still unused (no village marker yet).
 - 2026-10-09: village export, loot and town founding; `AnthillSystem.Mounds` + `AntMound`; ants/escort/raid numbers (`antsV4Migrated`); debug buttons; scene rebuilt; Play Mode checks (18 towns, 5 in villages, 153 heaps built after 13 min, heap hit/blast/clear verified, SimTick 0.31 ms with 1300 groups); loot rate lowered after the test.
+- 2026-10-17: fixed heap model scaled twice (giant wedge), see Bug section.
