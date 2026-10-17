@@ -112,9 +112,10 @@ public class Ps1WorldApplier : MonoBehaviour
         foreach (var k in dead) tracked.Remove(k);
     }
 
-    // GroundRes texels per tile (tile = 6 m), GroundVariation = brightness spread per texel, 3 brightness steps.
-    public static int GroundRes = 32;
-    public static float GroundVariation = 0.2f;
+    // GroundRes texels per tile (tile = 6 m, 16 = ~37 cm texels, twice the old 32), GroundVariation = brightness spread per texel,
+    // 3 brightness steps. Mips are kept (point filter picks the nearest mip, no blending) so distance averages out instead of shimmering.
+    public static int GroundRes = 16;
+    public static float GroundVariation = 0.14f;
 
     static Texture2D ChunkyGround(Texture2D src, int seed)
     {
@@ -131,11 +132,26 @@ public class Ps1WorldApplier : MonoBehaviour
             float k = 1f + step * GroundVariation * 0.5f + ((float)rnd.NextDouble() - 0.5f) * 0.06f;
             px[y * n + x] = new Color(Mathf.Clamp01(c.r * k), Mathf.Clamp01(c.g * k), Mathf.Clamp01(c.b * k), 0f);
         }
-        var t = new Texture2D(n, n, TextureFormat.RGBA32, false, false)
+        var t = new Texture2D(n, n, TextureFormat.RGBA32, true, false)
         {
             name = src.name + "_ps1", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat, anisoLevel = 0
         };
         t.SetPixels32(px);
+        // Hand-built mips (plain RGB average; alpha stays 0) so the alpha-0 smoothness channel cannot affect the averaging.
+        var prev = px;
+        for (int lv = 1, m = n / 2; m >= 1; lv++, m /= 2)
+        {
+            var cur = new Color32[m * m];
+            for (int y = 0; y < m; y++)
+            for (int x = 0; x < m; x++)
+            {
+                Color32 a = prev[(2 * y) * (m * 2) + 2 * x], b = prev[(2 * y) * (m * 2) + 2 * x + 1];
+                Color32 c = prev[(2 * y + 1) * (m * 2) + 2 * x], d = prev[(2 * y + 1) * (m * 2) + 2 * x + 1];
+                cur[y * m + x] = new Color32((byte)((a.r + b.r + c.r + d.r) / 4), (byte)((a.g + b.g + c.g + d.g) / 4), (byte)((a.b + b.b + c.b + d.b) / 4), 0);
+            }
+            t.SetPixels32(cur, lv);
+            prev = cur;
+        }
         t.Apply(false, true);
         return t;
     }

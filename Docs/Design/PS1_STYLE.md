@@ -267,3 +267,14 @@ Look: 6 hard gradient bands, blocky 2-tone cloud cells on a flat deck that drift
 | Add DOTS variant instead of turning GRD off in `PC_RPAsset` | Keeps the GPU Resident Drawer CPU saving (game is CPU-bound). Switch `m_GPUResidentDrawerMode` to 0 if the variant ever misbehaves. |
 **Verified:** Editor Play, same spot: before = magenta blobs + BatchDrawCommand errors; after = town rendered normally, 0 console errors, shader 0 messages. 
 **Known gaps:** No player build run (cause is not build-only: the variant is a plain multi_compile so it is included in builds; shader size/compile time grows ~2x per pass). Other custom shaders (Ps1/Sky, Ps1/Post are not object shaders so fine). Per-material colour changes at runtime through GRD (material copies) not tested beyond the town.
+
+## 2026-10-17 Ground calmer: texels 2x bigger, softer contrast, mips
+**Report:** ground pixels too small/noisy, hard to look at ("x2 size or less pixelated"). Pixelation elsewhere stays.
+**Status:** done in code (`Ps1WorldApplier.GroundRes` 32 -> 16 = ~37 cm texels per 6 m tile; `GroundVariation` 0.2 -> 0.14; layer textures now have a hand-built mip chain). Point filtering kept, no dither/grain added (see commit 492524c).
+| Decision | Why |
+|---|---|
+| Halve texture resolution instead of blurring | Keeps the crisp PS1 texel look, just calmer; user asked for x2 or softer. |
+| Mips on, point filter | Point filter picks the nearest mip without blending, so distance averages to calmer colour instead of shimmering; before, mip-less point sampling shimmered. |
+| Mips built by hand | Automatic chain on an alpha-0 texture was a worry (not proven); the manual RGB average is cheap and safe. |
+**Verified:** Play Mode, test camera at (+200,+200 m) from start, same session/lighting, A/B by rebuilding the layers with 32/0.2 vs 16/0.14: 16/0.14 clearly calmer near and mid distance (copies in the session note folder `ground_32px_far.png` / `ground_16px_far.png`). Layers reported 5 mips, Point, correct. No new console errors from this change (an existing "PC_Renderer is missing RendererFeatures" error is unrelated).
+**Known gaps:** only grass/dirt mix seen, roads/fields not re-shot; time of day drifted between the very first "before" shot and the later ones (the first was brighter), so before/after compare was done on the A/B pair; moire when actually driving not judged in motion; Menu ground untouched; ~37 cm texels may read too chunky next to ants/props, tune `GroundRes` (24 is not a power of two: use 16 or 32 or adjust mip code).
