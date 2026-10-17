@@ -80,6 +80,7 @@ public partial class AntManager
     // Chasers that stay far away and do not close in (the truck is faster) quit for a while.
     void CheckChaseProgress(Ant a, float dist, float reach)
     {
+        if (NoGiveUp) return;
         float now = Time.time;
         if (dist <= reach * 3f || now - a.chaseSampleTime > 2.5f)
         {
@@ -101,8 +102,12 @@ public partial class AntManager
         }
     }
 
+    // FPS stress mode (FpsStress.cs): ants never give up the chase and never form the blocking arc, they all close in on the truck.
+    public static bool NoGiveUp;
+
     bool CanCatch(Ant a, TruckEntity truck, Vector3 f, Vector3 tp, float now)
     {
+        if (NoGiveUp) return false;
         if (now < a.blockBanUntil || now < a.giveUpUntil) return false;
         if (truck.Speed < a.role.RunSpeed * blockSprint * blockCatchMargin) return true;
         Vector3 rel = Flat(a.position - tp);

@@ -540,14 +540,19 @@ public class BaseDefense : MonoBehaviour
 
     // ---------- Geometry for the ants ----------
 
+    // The test polygon (y=600) lies above the base in x/z: nothing of the base exists up there.
+    static bool OnPolygon(Vector3 p) => p.y > TestPolygon.Height - 50f;
+
     public bool IsInside(Vector3 p)
     {
+        if (OnPolygon(p)) return false;
         Vector3 l = p - Center;
         return Mathf.Abs(l.x) < halfX && Mathf.Abs(l.z) < halfZ;
     }
 
     public bool NearBase(Vector3 p, float margin)
     {
+        if (OnPolygon(p)) return false;
         Vector3 l = p - Center;
         return Mathf.Abs(l.x) < OuterHalfX + margin && Mathf.Abs(l.z) < OuterHalfZ + margin;
     }
@@ -624,6 +629,7 @@ public class BaseDefense : MonoBehaviour
     // segment crosses a wall footprint below the wall top. Analytic, no physics query.
     public bool LineBlocked(Vector3 from, Vector3 to)
     {
+        if (OnPolygon(from) && OnPolygon(to)) return false;
         // Quick reject: the segment must reach the wall ring (outer rectangle) at all.
         float rx = OuterHalfX, rz = OuterHalfZ;
         Vector3 a = from - Center, b = to - Center;

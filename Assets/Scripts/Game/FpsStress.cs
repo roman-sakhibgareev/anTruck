@@ -25,9 +25,11 @@ public static class FpsStress
         var ants = AntManager.Instance;
         if (ants == null) return;
         TestPolygon.TeleportTruck(o);
-        saved = new[] { o.invulnerable, o.infiniteFuel, o.infiniteAmmo, o.noLevelUps };
-        o.invulnerable = o.infiniteFuel = o.infiniteAmmo = o.noLevelUps = true;
+        saved = new[] { o.antsIgnorePlayer, o.infiniteFuel, o.infiniteAmmo, o.noLevelUps, o.invulnerable };
+        o.antsIgnorePlayer = o.invulnerable = false;
+        o.infiniteFuel = o.infiniteAmmo = o.noLevelUps = true;
         Active = true;
+        AntManager.NoGiveUp = true;
         timer = 0f;
         ticks = spawned = 0;
     }
@@ -36,12 +38,14 @@ public static class FpsStress
     {
         if (!Active) return;
         Active = false;
+        AntManager.NoGiveUp = false;
         if (saved != null && o != null)
         {
-            o.invulnerable = saved[0];
+            o.antsIgnorePlayer = saved[0];
             o.infiniteFuel = saved[1];
             o.infiniteAmmo = saved[2];
             o.noLevelUps = saved[3];
+            o.invulnerable = saved[4];
         }
         var ants = AntManager.Instance;
         if (ants != null) ants.ClearAll();

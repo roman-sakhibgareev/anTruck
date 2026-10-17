@@ -16,12 +16,15 @@ F1 overlay, tab with the truck buttons: "→ полигон: нагрузка (F
 | Ground height fix in `AntManager` | Found: ants spawned at y=600 were put on the terrain (~y=0) by `GroundHeight`, 600 m below the truck, and feral ants despawn by 3D distance. So the existing "+N ants (attack)" debug buttons never worked on the polygon. Now they do. Base ants (y~0) never match `Contains` (needs y>595). |
 | Feral ants (`MakeFeral`), not group/raid ants | Chase the truck at once, no group logic, not touched by the materializer (only feral despawn at materializeRadius 280 + hysteresis, spawn ring 60-80 m is far inside). |
 | No cap in this mode | Requested. Global `maxMaterializedAnts` (800) only limits group ants (`AnthillSystem` budget = 800 - feral count, and its spawn loop), NOT `DebugSpawn`, so feral spawns are never refused; the budget just shrinks for group ants (none on the polygon). |
-| Truck: invulnerable, infinite fuel/ammo, no level-ups while active | Truck must survive long enough to measure; level-up panels would pause the game. Previous values saved and restored on stop. |
+| Truck: NOT invulnerable (changed on request); infinite fuel/ammo and no level-ups while active, Bessmertie forced off, antsIgnorePlayer off | Ants should really hurt the truck; level-up panels would pause the game. Previous values saved and restored on stop. |
+| Base defense ignores anything at slab height (`BaseDefense.IsInside/NearBase/LineBlocked`, `AntManager` base-circle avoidance) | Found: the base's walls/hangar footprint and its avoid-circle work in x/z only and the slab sits over the base, so ants stopped at the invisible hangar footprint (~22 m) and then at a ~55 m circle; weapon line-of-sight also saw base walls. |
+| `AntManager.NoGiveUp` while active | Ants never quit a futile chase and never form the blocking arc, so they all close in. |
 | Mode ends itself if the truck leaves the slab | Avoids spawning on terrain after death/teleport. |
 
 ## Known gaps
 - No FPS numbers recorded. Observed (editor, background, Game view hidden, unreliable): ~178 FPS at 120 ants, ~100 at 240, ~117 at 300, ~68 at 600. Not a benchmark; use a build.
-- In the test no ant died in ~50 s (truck stationary, 600 alive): did not check why the turret did not thin them (possibly aim/engagement; not investigated).
+- With walls fixed the ants reach the truck and kill it within about 2 ticks (stationary truck, 100 HP). The mode keeps spawning after the truck dies (FPS still measurable). In my probes no ant ever died (alive grew by exactly 60/tick): the turret was not firing in my eval-driven run (no input/aim); not investigated.
+- Editor FPS numbers above were from the first run (before the walls fix, ants were held at ~20 m).
 - Light soldiers only; other types are not mixed in.
 - Ring is 60-80 m; edge clamp keeps spawns on the 800 m slab.
 
@@ -29,4 +32,5 @@ F1 overlay, tab with the truck buttons: "→ полигон: нагрузка (F
 Tested with Play Mode on a temporary save slot 2 (deleted afterwards). Unity lock label `fps-stress`.
 
 ## Implementation log
+- 2026-10-17 (later): user: no invincibility, ants must get close. Removed invulnerability; found and fixed invisible base walls on the slab; added NoGiveUp.
 - 2026-10-17: created; ground-height fix for ants on the polygon; verified spawn/chase/stop-cleanup in Play Mode.

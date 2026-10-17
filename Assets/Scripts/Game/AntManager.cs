@@ -596,7 +596,7 @@ public partial class AntManager : MonoBehaviour
         // Walk around the round obstacles instead of pushing into them (not an ant storming the
         // base or already inside it).
         bool storming = a.group is Raid sr && sr.Storming;
-        if (defense != null && !storming && !defense.IsInside(a.position))
+        if (defense != null && !storming && !defense.IsInside(a.position) && !TestPolygon.Contains(a.position))
             AvoidCircle(a, ref intent.move, defense.Center, defense.OuterHalf * 1.42f + a.Radius);
         if (a.group != null && a.group.HillRadius > 0f) AvoidCircle(a, ref intent.move, a.group.position, a.group.HillRadius + a.Radius * 0.5f);
 
