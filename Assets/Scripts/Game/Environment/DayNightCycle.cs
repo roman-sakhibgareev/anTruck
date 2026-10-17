@@ -56,6 +56,9 @@ public class DayNightCycle : MonoBehaviour
     public const float HeadlightRange = 90f;
     public const float HeadlightIntensity = 450f;
 
+    // 0..1 brightness of the headlights (shared with the turret lamp).
+    public float HeadlightFactor { get; private set; }
+
     Light[] headlights;
     Transform headlightsOwner;
     static readonly int Exposure = Shader.PropertyToID("_Exposure");
@@ -200,6 +203,7 @@ public class DayNightCycle : MonoBehaviour
         }
         float want = Headlights == HeadlightMode.On ? 1f : Headlights == HeadlightMode.Off ? 0f
             : Mathf.Clamp01(Night * 1.4f + rain * 0.25f);
+        HeadlightFactor = Mathf.MoveTowards(HeadlightFactor, want, Time.deltaTime * 2f);
         foreach (var l in headlights)
         {
             l.intensity = Mathf.MoveTowards(l.intensity, want * HeadlightIntensity, Time.deltaTime * HeadlightIntensity * 2f);
@@ -263,6 +267,7 @@ public class DayNightCycle : MonoBehaviour
         if (origSkybox != null) RenderSettings.skybox = origSkybox;
         if (skybox != null) { Destroy(skybox); skybox = null; }
         if (headlights != null) foreach (var l in headlights) if (l != null) l.enabled = false;
+        HeadlightFactor = 0f;
         Night = 0f;
     }
 }

@@ -74,3 +74,17 @@
 x2 costs about 1.5-3% (inside noise); x3 about 12%. The option stays in Graphics so slow machines can drop it; no further optimisation was needed.
 **Known gaps:** the autopilot driving test got stuck on a tree, so this is a static-view measurement, not a true moving one; GPU time not captured (FrameTimingManager gave 0 in this run); editor numbers, not a player build. In the captures the terrain's checker ground does NOT fog at all (it stays pale to the horizon while trees fog out), at 150 m and at the 40 m test value alike, so the ground edge is a hard line against the sky: pre-existing, not touched here (`Ps1WorldApplier` terrain layers / Terrain/Lit fog); worth a separate look. Night / dusk / rain not re-captured. Graphics page with 13 rows not looked at on screen.
 **Process notes:** no scene rebuild. Test: `GameSettings.ViewDistHalves = 2|4|6`. Files left out of the commit: everything else in the dirty tree (other sessions).
+
+## Turret headlight (2026-10-17)
+**Status:** built and compiles; seen lit in Play Mode at night (spot 170 intensity, aligned with the barrel), but no clean close-up capture of the lamp model (see gaps).
+**Where the code is:** `Environment/TurretHeadlight.cs` (attached by `TruckWeapons.Build` for mount 0 only, so one lamp per truck whatever the weapon or chassis), `DayNightCycle.HeadlightFactor` (0..1, shared fade with the truck headlights), model `Assets/Resources/TurretLamp/TurretLamp.fbx` (Blender source `blenderAgentDirectory/Weapons/TurretLamp.blend`, Blender row 19).
+**Decisions and deviations:**
+| Choice | Why |
+|---|---|
+| Lamp child of the weapon's yaw pivot, tilted each frame to the pitch pivot's elevation | turns with the turret and aims where the barrel aims; one lamp on the base, not per weapon or twin |
+| Placed from the pitch renderers' bounds (top, 20% from the rear) | works for every weapon model and chassis without per-weapon data |
+| Spot 46/14 deg, range 55 m, intensity 170, no shadows | narrower and weaker than the truck lamps (80/35, 90 m, 450); 55 m covers the 40 m common weapon range; 1/d^2 scaling from the truck lamps |
+| Brightness = `HeadlightFactor`, lit only for the local truck | same H mode / dusk / rain logic as the headlights, other trucks stay dark |
+| Lens glow by per-instance material emission | FBX materials import without emission |
+**Known gaps:** lamp model not inspected up close in game (the test truck died after a teleport and the camera was overridden); position on top of the weapon uses AABB bounds so it may sit a bit high on some weapons; URP per-object additional light limit is 4 (truck lamps + this + base lights may exceed it near the base, the weakest are dropped); lamp stays lit while the truck is dead (as the main lamps); no Graphics toggle.
+**Process notes:** no scene rebuild. `Assets/Resources/TurretLamp*` committed with the code.

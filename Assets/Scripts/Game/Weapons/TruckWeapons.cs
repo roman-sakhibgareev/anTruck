@@ -279,6 +279,7 @@ public class TruckWeapons : MonoBehaviour
         controller.Initialize(slot.weapon, yaw, pitch, muzzles.ToArray(), owner, owner * 31 + slot.mountIndex + 1);
         controller.enabled = firing;
         slot.controller = controller;
+        if (slot.mountIndex == 0) TurretHeadlight.Attach(controller);   // one lamp per turret (night)
     }
 
     public static Transform FindDeep(Transform t, string name)
