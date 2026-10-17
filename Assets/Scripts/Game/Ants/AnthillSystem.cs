@@ -1802,7 +1802,7 @@ public partial class AnthillSystem : MonoBehaviour
             UnityEditor.Handles.color = Color.green;
             UnityEditor.Handles.DrawWireDisc(h.position, up, h.radius + settings.guardRadius);
             UnityEditor.Handles.color = Color.yellow;
-            UnityEditor.Handles.DrawWireDisc(h.position, up, settings.aggroRadius);
+            UnityEditor.Handles.DrawWireDisc(h.position, up, settings.aggroRadius * settings.combatSightMul);
         }
 #endif
     }

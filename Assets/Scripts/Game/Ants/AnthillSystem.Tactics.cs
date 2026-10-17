@@ -85,6 +85,14 @@ public partial class AnthillSystem
                 return;
             }
             Disengage(g);
+            bool truckGone = target == null || target.IgnoredByAnts;
+            // A live truck that sits in the base's kill zone is a lure: raids break off (the hill
+            // groups just go home), they do not storm after it.
+            if (!truckGone && g is Raid lured && !LureExempt(lured) && InBaseDanger(target.transform.position))
+            {
+                StartRetreat(lured);
+                return;
+            }
             // The truck is gone (dead, hidden, out of the leash) near the base: storm or back off.
             if (g is Raid lost && lost.destination == null && !lost.Storming && !lost.Enraged
                 && FlatDistance(lost.position, BaseCenter) < settings.siegeRadius)
@@ -149,12 +157,16 @@ public partial class AnthillSystem
             if (g.engaged) center = g.engagePoint;
         }
         else r = settings.escortLeash;
+        // Sight grows by combatSightMul, so does the give-up distance (else they would see and drop at once).
+        if (!g.Enraged) r *= settings.combatSightMul;
         r *= NightMods.Leash(settings);
         float sinceHurt = Time.time - g.lastHurt;
         if (sinceHurt < HurtMemory) r *= settings.hurtLeashFactor;
         // A hill that is being shot from afar (manual fire reaches 700 m) hunts the shooter, up to huntLeash.
         if (g is Anthill && sinceHurt < settings.huntMemory) r = Mathf.Max(r, settings.huntLeash);
-        return FlatDistance(center, pos) <= r;
+        if (FlatDistance(center, pos) > r) return false;
+        // Never follow a truck into the base's kill zone.
+        return LureExempt(g) || !InBaseDanger(pos);
     }
 
     // Groups near a fight join it (each by its own rules, see the top).
@@ -173,14 +185,14 @@ public partial class AnthillSystem
             switch (h)
             {
                 case Anthill hill:
-                    if (FlatDistance(hill.position, tp) > settings.leashRadius) continue;
+                    if (!InLeash(hill, tp)) continue;
                     break;
                 case Raid r:
                     if (r.Storming || r.destination != null) continue;
                     leashPoint = fight;
                     break;
                 case Forager f:
-                    if (f.Soldiers == 0 || FlatDistance(f.position, tp) > settings.escortLeash) continue;
+                    if (f.Soldiers == 0 || !InLeash(f, tp)) continue;
                     break;
                 default:
                     continue;
@@ -291,11 +303,24 @@ public partial class AnthillSystem
 
     enum BaseCall { Stay, Storm, BreakOff }
 
-    bool InTowerRange(Vector3 pos)
+    // The base's kill zone for a lure: in range of a live tower, or at the walls (plus baseLureMargin).
+    // Fighting groups neither start nor keep a chase of a truck standing here (InLeash), so a wide
+    // sight cannot be used to pull them under the guns. Storming raids, enraged groups, giants and
+    // hunters are exempt (they are meant to attack the base / do not run).
+    bool InBaseDanger(Vector3 pos)
+    {
+        if (Defense == null || Defense.HeadquartersLost) return false;
+        return InTowerRange(pos, settings.baseLureMargin) || Defense.NearBase(pos, settings.baseLureMargin);
+    }
+
+    static bool LureExempt(AntGroup g) =>
+        g.Enraged || g.giants || g.hunter || (g is Raid r && (r.Storming || r.destination != null));
+
+    bool InTowerRange(Vector3 pos, float extra = 0f)
     {
         var towers = Defense != null ? Defense.Towers : null;
         if (towers == null) return false;
-        float range = towers.Stats.Range + settings.formationRadius;
+        float range = towers.Stats.Range + settings.formationRadius + extra;
         foreach (var tw in towers.Towers)
             if (!tw.structure.destroyed && FlatDistance(tw.structure.center, pos) <= range) return true;
         return false;

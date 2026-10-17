@@ -17,7 +17,7 @@ public static class NightMods
 
     // How far a group (or one of its ants) sees a truck.
     public static float Sight(AnthillSettings s, bool enraged) =>
-        Scale(enraged ? s.enragedRadius : s.aggroRadius, s.nightAggroMul);
+        Scale(enraged ? s.enragedRadius : s.aggroRadius * s.combatSightMul, s.nightAggroMul);
 
     // Multiplier of the leash radius: sight and leash grow together, or ants would chase and drop at once.
     public static float Leash(AnthillSettings s) => Scale(1f, s.nightAggroMul);
