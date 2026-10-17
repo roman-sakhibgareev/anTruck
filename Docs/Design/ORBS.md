@@ -48,6 +48,11 @@ Resting orbs of the same kind fuse into one orb carrying the summed amount, so a
 - Burst/trail colours are hardcoded (green/blue); the ant-side `xpColor` field only drives the fallback material.
 - Perf with many simultaneous pickups (each now has several renderers + a trail) not measured.
 
+## Leftover orbs in the scene (2026-10-17)
+- **Cause:** the working `SampleScene.unity` had 8 orb GameObjects (4 `Biomass`, 4 `XpOrb`, each with a TrailRenderer and model children, 56 objects in all) saved as scene roots, absent from HEAD. A scene was saved from the editor while Play Mode orbs existed. Not from a save slot, a debug preset or MenuBackdrop (none spawn orbs).
+- **Fix:** objects removed from the working scene by a minimal text edit (blocks and `m_Roots`/`m_Children` references only). `BiomassSystem` now creates the `BiomassPickups` root, every orb visual and the burst objects with `HideFlags.DontSave`, so they can never be serialized again.
+- The scene file also carries other sessions' uncommitted changes, so it was **not committed**; the orb removal sits in the working tree.
+
 ## Process notes
 - Scene values (`Experience`, `BiomassSystem.xpColor`) edited in SampleScene.unity and live in the editor; if the editor keeps old values, re-set them.
 - FBX copied from `blenderAgentDirectory/Props/Orbs/` to `Assets/Resources/Orbs/` (done). Agent left its finished brief + FBX copies in `blenderAgentDirectory/Props/_to_delete/`; safe to delete, left in place.
@@ -67,3 +72,5 @@ Resting orbs of the same kind fuse into one orb carrying the summed amount, so a
 - 2026-10-17: colour punch (saturated hues, emission 3x, pulse, `_FogResist` shader prop) in ca2dc5e.
 
 - 2026-10-17: colour punch rolled back at the user's request (BiomassSystem.cs and Ps1Lit.shader restored to the pre-ca2dc5e versions; captures removed). Compile check: no C# errors in the Unity console; day capture of the restored colours not taken.
+
+- 2026-10-17: stray test orbs removed from the working scene, `DontSave` safeguard added in `BiomassSystem` (see Leftover orbs).

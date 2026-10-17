@@ -55,7 +55,8 @@ public class BiomassSystem : MonoBehaviour
 
     void Awake()
     {
-        root = new GameObject("BiomassPickups").transform;
+        // Runtime-only: orbs must never be serialized into the scene (editor tests used to leave them behind).
+        root = new GameObject("BiomassPickups") { hideFlags = HideFlags.DontSave }.transform;
         bioBurst = CreateBurst("BioBurst", new Color(1f, 0.35f, 0.25f));
         xpBurst = CreateBurst("XpBurst", new Color(0.35f, 0.65f, 1f));
     }
@@ -387,7 +388,7 @@ public class BiomassSystem : MonoBehaviour
 
     Transform CreateVisual(bool xp, int variant)
     {
-        var go = new GameObject(xp ? "XpOrb" : "Biomass");
+        var go = new GameObject(xp ? "XpOrb" : "Biomass") { hideFlags = HideFlags.DontSave };
         go.transform.SetParent(root, false);
         var model = GetModel(xp, variant);
         if (model != null)
@@ -459,7 +460,7 @@ public class BiomassSystem : MonoBehaviour
 
     ParticleSystem CreateBurst(string name, Color color)
     {
-        var go = new GameObject(name);
+        var go = new GameObject(name) { hideFlags = HideFlags.DontSave };
         go.transform.SetParent(root, false);
         var ps = go.AddComponent<ParticleSystem>();
         ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
