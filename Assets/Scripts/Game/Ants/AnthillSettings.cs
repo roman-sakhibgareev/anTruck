@@ -97,7 +97,7 @@ public class AnthillSettings : ScriptableObject
     [Tooltip("Anthill territory: its ants stop chasing and go home when the truck is this far from the hill.")]
     public float leashRadius = 130f;
     [Tooltip("Multiplier of the fighting ants' sight (aggroRadius) AND of their give-up distances (leashRadius, escortLeash, raidLeashRadius) - sight and leash grow together. Not for enraged ruins, giants' state, foragers' finds.")]
-    public float combatSightMul = 3f;
+    public float combatSightMul = 2f;
     [Tooltip("Fighting groups do not start or keep a chase of a truck within tower range + this many m of the base (or of its walls): no luring them under the guns.")]
     public float baseLureMargin = 40f;
     [Tooltip("Spread of ants walking together in a group.")]
