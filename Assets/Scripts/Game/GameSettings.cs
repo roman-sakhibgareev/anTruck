@@ -53,7 +53,7 @@ public static class GameSettings
         set { PlayerPrefs.SetInt("ui.stats", Mathf.Clamp(value, 0, 2)); PlayerPrefs.Save(); }
     }
 
-    // Auto-targeting mode of the truck weapons (TargetMode: 0 closest, 1 highest HP, 2 lowest HP). Keys 1 / 2 / 3.
+    // Auto-targeting mode of the truck weapons (TargetMode: 0 closest, 1 highest HP, 2 lowest HP). Keys Ctrl+1 / Ctrl+2 / Ctrl+3.
     public static TargetMode TargetMode
     {
         get { return (TargetMode)Mathf.Clamp(PlayerPrefs.GetInt("combat.targetMode", 0), 0, 2); }

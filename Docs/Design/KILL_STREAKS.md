@@ -2,7 +2,7 @@
 
 **Status:** code committed; compiles in Unity (checked 2026-10-17), never seen in Play Mode. Balance untested.
 
-A streak counts kills by the local truck. Each kill refreshes a 4 s timer; no kill in 4 s ends the streak. Ranks D..SSS appear from 5 kills and give a bonus to the XP orb of each kill (not to bio).
+A streak counts kills by the local truck. Each kill refreshes an 8 s timer (was 4 s, doubled on request 2026-10-17); no kill in 8 s ends the streak. Ranks D..SSS appear from 5 kills and give a bonus to the XP orb of each kill (not to bio).
 
 ## Where the code is
 
@@ -36,7 +36,7 @@ Tune in the static arrays at the top of `KillStreak.cs`. The multiplier is appli
 | Only kills where `TruckEntity.Find(killerId) == localTruck` count. Guns and ramming pass the truck id, so both count. | Matches how `State.kills` is already attributed. |
 | Base towers do not count. | Their kills have no killer truck (id not a truck); counting them would reward standing in the base. Trivial to add later in `OnAntKilled`. |
 | Suicide ants (burst on a truck) do not count. | `OnAntKilled` already returns early for them. |
-| Timer is a flat 4 s, not shorter at higher ranks. | Simplest; the table could grow a per-rank window. |
+| Timer is a flat 8 s (doubled from 4 s), not shorter at higher ranks. | Simplest; the table could grow a per-rank window. |
 | Timer uses scaled `Time.deltaTime`; animation uses unscaled time. | Pause/level-up/menu must not burn the streak; pops still play at any game speed. |
 | Streak is not saved. | It lasts seconds; a load starts at 0. |
 | HUD appears from 2 kills, fades in/out. Under the cargo bar at top-left. | Out of the way; one kill is not a streak. |
@@ -60,3 +60,8 @@ Tune in the static arrays at the top of `KillStreak.cs`. The multiplier is appli
 ## Implementation log
 
 - 2026-10-17: KillStreak logic, HUD, XP bonus, bestStreak stat, graphics toggle, doc.
+
+
+## Change 2026-10-17
+
+`Window` 4 s -> 8 s in `KillStreak.cs` (user asked for x2 time to keep a streak). Not play-tested; balance untested.

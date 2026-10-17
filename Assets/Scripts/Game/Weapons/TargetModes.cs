@@ -1,4 +1,4 @@
-// Automatic targeting mode of the truck weapons (keys 1 / 2 / 3). Docs/Design/TARGET_MODES.md.
+// Automatic targeting mode of the truck weapons (keys Ctrl+1 / Ctrl+2 / Ctrl+3). Docs/Design/TARGET_MODES.md.
 public enum TargetMode { Closest = 0, Fattest = 1, Weakest = 2 }
 
 public static class TargetModes

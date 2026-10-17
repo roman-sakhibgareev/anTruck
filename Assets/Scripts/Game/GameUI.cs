@@ -268,7 +268,7 @@ public class GameUI : MonoBehaviour
         targetFlash = Mathf.MoveTowards(targetFlash, 0f, Time.unscaledDeltaTime);
         string name = TargetModes.Name(TargetModes.Current);
         string head = "ЦЕЛЬ: " + (targetFlash > 0f ? SovietUI.Rich.Hi(name) : name);
-        targetModeText.text = head + "  <size=14>1/2/3</size>";
+        targetModeText.text = head + "  <size=14>Ctrl+1/2/3</size>";
         targetModeText.fontSize = targetFlash > 0f && ((int)(targetFlash * 6f) & 1) == 0 ? 24 : 20;
     }
 

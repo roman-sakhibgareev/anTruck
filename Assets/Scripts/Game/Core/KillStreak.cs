@@ -11,7 +11,7 @@ public class KillStreak
     public static readonly string[] Words = { "", "Неплохо", "Хорошо", "Жарко", "Бешено", "Сокрушительно", "Беспощадно", "Мясорубка" };
     // XP orb multiplier per rank (index = Rank).
     public static readonly float[] XpMultipliers = { 1f, 1.1f, 1.2f, 1.35f, 1.5f, 1.7f, 1.85f, 2f };
-    public const float Window = 4f;   // seconds without a kill before the streak is lost
+    public const float Window = 8f;   // seconds without a kill before the streak is lost
 
     public static bool HudEnabled = true;
 

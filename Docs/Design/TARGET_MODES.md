@@ -1,8 +1,8 @@
-# Auto-target modes (keys 1 / 2 / 3)
+# Auto-target modes (keys Ctrl+1 / Ctrl+2 / Ctrl+3)
 **Status:** built, compiles, logic verified in Play Mode with debug-spawned ants (2026-10-17). HUD label look and flash not viewed.
 
 ## Behaviour
-Keys **1 / 2 / 3** (also numpad) choose how the truck's automatic weapons pick an ant: 1 = closest (previous default), 2 = highest current HP ("самый жирный"), 3 = lowest current HP ("слабый"). Ties go to the nearer ant. Candidates must pass the existing reach rules (range, elevation limits, hangar gate; hidden/burrowed ants are skipped). Tab manual selection still overrides it while it lasts. Manual fire (T) and base towers are unaffected. The mode is persisted in PlayerPrefs (`combat.targetMode`), default closest. HUD: "ЦЕЛЬ: БЛИЖАЙШИЙ / САМЫЙ ЖИРНЫЙ / СЛАБЫЙ  1/2/3" under the top-right stats plate (ammo strip sits below it); the name flashes amber and pulses for 1 s on change.
+Keys **Ctrl+1 / Ctrl+2 / Ctrl+3** (also numpad; plain 1/2/3 no longer switch modes, moved 2026-10-17) choose how the truck's automatic weapons pick an ant: 1 = closest (previous default), 2 = highest current HP ("самый жирный"), 3 = lowest current HP ("слабый"). Ties go to the nearer ant. Candidates must pass the existing reach rules (range, elevation limits, hangar gate; hidden/burrowed ants are skipped). Tab manual selection still overrides it while it lasts. Manual fire (T) and base towers are unaffected. The mode is persisted in PlayerPrefs (`combat.targetMode`), default closest. HUD: "ЦЕЛЬ: БЛИЖАЙШИЙ / САМЫЙ ЖИРНЫЙ / СЛАБЫЙ  Ctrl+1/2/3" under the top-right stats plate (ammo strip sits below it); the name flashes amber and pulses for 1 s on change.
 
 ## Where the code is
 - `Scripts/Game/Weapons/TargetModes.cs`: `TargetMode` enum, `TargetModes.Current` (set bumps `Version`), names.
@@ -33,3 +33,8 @@ Keys **1 / 2 / 3** (also numpad) choose how the truck's automatic weapons pick a
 
 ## Implementation log
 - 2026-10-17: built as above.
+
+
+## Change 2026-10-17
+
+Mode keys moved from 1/2/3 to Ctrl+1/2/3 (`LocalTruckInput.cs`), so plain digits are free for card picks. HUD label and pause-menu Help (`MenuUI.HelpCombat`) updated. Compile checked only; keys not pressed in Play Mode.

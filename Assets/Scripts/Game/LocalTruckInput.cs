@@ -34,9 +34,9 @@ public class LocalTruckInput : MonoBehaviour
                 TargetSwitch.EnsureExists();
                 TargetSwitch.Next(truck);
             }
-            // 1 / 2 / 3: auto-target mode (closest / highest HP / lowest HP). Not while the garage is open
+            // Ctrl+1 / Ctrl+2 / Ctrl+3: auto-target mode (closest / highest HP / lowest HP). Not while the garage is open
             // (the other 1/2/3 screens - level-up, cards, slot machine, menus - pause the game, so 'playing' is false).
-            if (!(game.garage != null && game.garage.IsOpen))
+            if (!(game.garage != null && game.garage.IsOpen) && (kb.leftCtrlKey.isPressed || kb.rightCtrlKey.isPressed))
             {
                 if (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame) TargetModes.Current = TargetMode.Closest;
                 else if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame) TargetModes.Current = TargetMode.Fattest;
