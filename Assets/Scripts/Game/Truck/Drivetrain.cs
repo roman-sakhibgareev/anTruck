@@ -16,12 +16,16 @@ public class Drivetrain
     static readonly float[] CurveY = { 0.45f, 0.8f, 1f, 0.95f, 0.78f, 0.5f };
 
     const float TransmissionEfficiency = 0.92f;
-    const float MinShiftGap = 0.8f;
+    // Minimum time between two shifts = the shift itself + this recovery (torque comes back over 0.25 s), so a
+    // longer shift time never leaves the gearbox hunting before the torque is back.
+    const float ShiftRecovery = 0.5f;
 
     // 1..N forward, -1 reverse. Neutral is only a display state (see IsNeutral).
     public int Gear { get; private set; } = 1;
     public float Rpm { get; private set; }
     public bool Shifting => shiftTimer > 0f;
+    // 0 at the start of a shift, 1 at its end (0 when not shifting): the engine sound dips in step with it.
+    public float ShiftProgress => shiftTimer > 0f ? 1f - shiftTimer / Mathf.Max(0.01f, shiftDuration) : 0f;
     public bool Limiting { get; private set; }
     // Nitro skill: the rev limiter never cuts the fuel.
     public bool NoLimiter { get; set; }
@@ -163,7 +167,7 @@ public class Drivetrain
 
     void AutoShift(DriveTuning t, Profile p, float power, float wheelRadius, float throttle, float mechRpm)
     {
-        if (shiftTimer > 0f || sinceShift < MinShiftGap) return;
+        if (shiftTimer > 0f || sinceShift < shiftDuration + ShiftRecovery) return;
         // The pedal moves both thresholds: a floored pedal holds a gear longer and drops one sooner (kickdown).
         float upRpm = Mathf.Lerp(t.upshiftRpmLight, t.upshiftRpmFull, Mathf.Clamp01(throttle * 1.2f));
         float downRpm = t.downshiftRpm + 300f * throttle;

@@ -60,11 +60,19 @@ public static class GameSettings
         set { PlayerPrefs.SetInt("combat.targetMode", (int)value); PlayerPrefs.Save(); }
     }
 
-    // Master volume of the sound effects, 0..1.
-    public static float MasterVolume
+    // Volume of all sound except the truck engine (guns, impacts, ants, interface, weather), 0..1.
+    // Migrates the old single "audio.volume" value when the new key was never saved.
+    public static float EffectsVolume
     {
-        get { return PlayerPrefs.GetFloat("audio.volume", 1f); }
-        set { PlayerPrefs.SetFloat("audio.volume", Mathf.Clamp01(value)); PlayerPrefs.Save(); }
+        get { return PlayerPrefs.GetFloat("audio.effects", PlayerPrefs.GetFloat("audio.volume", 1f)); }
+        set { PlayerPrefs.SetFloat("audio.effects", Mathf.Clamp01(value)); PlayerPrefs.Save(); }
+    }
+
+    // Volume of the truck engine only, 0..1 (same migration from the old single value).
+    public static float EngineVolume
+    {
+        get { return PlayerPrefs.GetFloat("audio.engine", PlayerPrefs.GetFloat("audio.volume", 1f)); }
+        set { PlayerPrefs.SetFloat("audio.engine", Mathf.Clamp01(value)); PlayerPrefs.Save(); }
     }
 
     // Camera distance the player last zoomed to, per camera (0 = never set, use the camera's default).

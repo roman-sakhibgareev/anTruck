@@ -29,7 +29,8 @@ public class MenuUI : MonoBehaviour
 
     void Awake()
     {
-        Sfx.MasterVolume = GameSettings.MasterVolume;
+        Sfx.MasterVolume = GameSettings.EffectsVolume;
+        Sfx.EngineVolume = GameSettings.EngineVolume;
         var root = UIFactory.Canvas("MenuCanvas", transform, 10);
         BuildMainMenu(root);
         BuildPauseMenu(root);
@@ -371,9 +372,12 @@ public class MenuUI : MonoBehaviour
             () => GameSettings.MouseSensitivityManual, v => GameSettings.MouseSensitivityManual = v, mult);
         SliderRow(t, "Скорость зума", y -= pitch, MinMultiplier, MaxMultiplier, MultiplierStep,
             () => GameSettings.ZoomSpeed, v => GameSettings.ZoomSpeed = v, mult);
-        SliderRow(t, "Громкость звука", y -= pitch, 0f, 1f, 0.01f,
-            () => GameSettings.MasterVolume,
-            v => { GameSettings.MasterVolume = v; Sfx.MasterVolume = v; }, percent);
+        SliderRow(t, "Громкость эффектов", y -= pitch, 0f, 1f, 0.01f,
+            () => GameSettings.EffectsVolume,
+            v => { GameSettings.EffectsVolume = v; Sfx.MasterVolume = v; }, percent);
+        SliderRow(t, "Громкость двигателя", y -= pitch, 0f, 1f, 0.01f,
+            () => GameSettings.EngineVolume,
+            v => { GameSettings.EngineVolume = v; Sfx.EngineVolume = v; }, percent);
         SliderRow(t, "Размер интерфейса", y -= pitch, GameSettings.MinUiScale, GameSettings.MaxUiScale, 0.1f,
             () => GameSettings.UiScale, v => GameSettings.UiScale = v, percent, true);
 

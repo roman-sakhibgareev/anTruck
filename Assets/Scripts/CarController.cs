@@ -93,6 +93,7 @@ public class CarController : MonoBehaviour
     public int Gear => drivetrain.Gear;
     public bool IsNeutral => drivetrain.IsNeutral;
     public bool Shifting => drivetrain.Shifting;
+    public float ShiftProgress => drivetrain.ShiftProgress;
     public bool RevLimiter => drivetrain.Limiting;
     public float Throttle => throttleNow;
     public float Brake => brakeNow;

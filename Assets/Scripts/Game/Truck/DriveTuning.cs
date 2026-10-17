@@ -23,7 +23,7 @@ public class DriveTuning : ScriptableObject
     public float upshiftRpmFull = 3400f;
     public float downshiftRpm = 1200f;
     [Tooltip("Torque is cut for this long during a gear change, s.")]
-    public float shiftTime = 0.3f;
+    public float shiftTime = 0.6f;
     [Tooltip("Reverse gear: speed at the redline as a fraction of the top speed.")]
     public float reverseSpeedFraction = 0.3f;
     [Tooltip("Engine braking per driven wheel in the top gear (lower gears brake harder), Nm.")]

@@ -15,7 +15,15 @@ public class Sfx : MonoBehaviour
     const int Voices = 28;
 
     static Sfx instance;
+    // Volume of everything but the engine (effects slider) and of the engine alone (engine slider).
     public static float MasterVolume = 1f;
+    public static float EngineVolume = 1f;
+
+    // Test readout of what the engine voice is doing (pitch / volume before the sliders).
+    // Tests: set to a list to record one line per frame (gear, shift flag, rpm, pitch, volume).
+    public static System.Collections.Generic.List<string> EngineLog;
+    public static float EnginePitchNow => instance != null && instance.engine != null ? instance.engine.pitch : 0f;
+    public static float EngineGainNow => instance != null ? instance.engineVolume : 0f;
 
     AudioClip[] clips;
     AudioSource[] voices;
@@ -103,20 +111,47 @@ public class Sfx : MonoBehaviour
         engine.Play();
     }
 
+    // Engine pitch range at idle / redline, and how the shift cut sounds (see ENGINE_AUDIO.md).
+    const float PitchIdle = 0.62f, PitchRedline = 1.75f;
+    const float ShiftPitchDip = 0.07f, ShiftGainDip = 0.5f;
+
     void Update()
     {
-        // Engine: pitch follows the speed; silent in menus, when paused or dead.
+        // Engine: pitch follows the gearbox revs (rise within a gear, fall at an upshift, rise at a downshift) with a
+        // short throttle-cut dip during the shift; silent in menus, when paused or dead.
         var game = GameManager.Instance;
-        float target = 0f, pitch = 0.7f;
+        float target = 0f, pitch = 0.7f, gain = 1f;
         if (game != null && game.IsStarted && !game.IsPaused && game.LocalTruck != null && game.LocalTruck.IsAlive)
         {
-            float speed = game.LocalTruck.Speed;
-            target = 0.1f + Mathf.Clamp01(speed / 18f) * 0.12f;
-            pitch = 0.7f + Mathf.Clamp01(speed / 20f) * 1.1f;
+            var car = game.LocalTruck.Car;
+            float rpm01;
+            if (car != null)
+            {
+                var t = car.Tuning;
+                rpm01 = Mathf.Clamp01((car.Rpm - t.idleRpm) / Mathf.Max(1f, car.RedlineRpm - t.idleRpm));
+                // Louder under load: pedal down raises the volume a little.
+                target = 0.1f + rpm01 * 0.08f + car.Throttle * 0.05f;
+                // Shift cut: the dip is a half sine over the shift, so it follows the (tunable) shift time.
+                float dip = car.Shifting ? Mathf.Sin(car.ShiftProgress * Mathf.PI) : 0f;
+                gain = 1f - ShiftGainDip * dip;
+                pitch = Mathf.Lerp(PitchIdle, PitchRedline, rpm01) * (1f - ShiftPitchDip * dip);
+            }
+            else
+            {
+                float speed = game.LocalTruck.Speed;
+                target = 0.1f + Mathf.Clamp01(speed / 18f) * 0.12f;
+                pitch = 0.7f + Mathf.Clamp01(speed / 20f) * 1.1f;
+            }
         }
         engineVolume = Mathf.MoveTowards(engineVolume, target, Time.unscaledDeltaTime * 0.5f);
-        engine.volume = engineVolume * MasterVolume;
-        engine.pitch = Mathf.Lerp(engine.pitch, pitch, Time.unscaledDeltaTime * 4f);
+        engine.volume = engineVolume * gain * EngineVolume;
+        // Quick follow so the revs fall / rise audibly at a shift (the old 4/s smoothing hid it).
+        engine.pitch = Mathf.Lerp(engine.pitch, pitch, 1f - Mathf.Exp(-14f * Time.unscaledDeltaTime));
+        if (EngineLog != null && game != null && game.LocalTruck != null && game.LocalTruck.Car != null)
+        {
+            var c = game.LocalTruck.Car;
+            EngineLog.Add($"{Time.time:0.00} g{c.Gear} {(c.Shifting ? "S" : "-")} rpm{c.Rpm:0} km/h{c.SpeedKmh:0.0} thr{c.Throttle:0.0} pitch{engine.pitch:0.000} vol{engine.volume:0.000}");
+        }
     }
 
     void PlayAt(Id id, Vector3 position, float volume, float pitch, bool spatial)

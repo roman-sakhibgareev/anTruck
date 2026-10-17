@@ -20,7 +20,7 @@ MonoBehaviour:
   upshiftRpmLight: 2200
   upshiftRpmFull: 3400
   downshiftRpm: 1200
-  shiftTime: 0.3
+  shiftTime: 0.6
   reverseSpeedFraction: 0.3
   engineBrake: 160
   airDrag: 2
