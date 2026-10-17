@@ -13,12 +13,12 @@
 ## Numbers (`AmmoInfo`, `Weapons/AmmoType.cs`)
 | Kind | Price per pack | Effect |
 |---|---|---|
-| Explosive | 120 | splash 2 m (the weapon's own if bigger), full damage; shotgun pellets deal 35% each |
-| Piercing | 80 | passes through 1 ant, stops on the second, walls, hills, scenery |
-| Poison | 100 | +1 stack per hit (max 3), 3 dmg/s per stack, 5 s, refreshed by each hit |
-| Fire | 100 | +1 stack per hit (max 3), 6 dmg/s per stack, 3 s, refreshed by each hit |
-| Electric | 120 | hit ant stunned 0.4 s; arc to the 3 nearest ants within 5 m for 50% of the round's damage, each stunned 0.4 s |
-| Frozen | 60 (cheapest) | speed x0.45 for 3 s, refreshed by each hit (no stacking) |
+| Explosive | 40 | splash 2 m (the weapon's own if bigger), full damage; shotgun pellets deal 35% each |
+| Piercing | 25 | passes through 1 ant, stops on the second, walls, hills, scenery |
+| Poison | 35 | +1 stack per hit (max 3), 3 dmg/s per stack, 5 s, refreshed by each hit |
+| Fire | 35 | +1 stack per hit (max 3), 6 dmg/s per stack, 3 s, refreshed by each hit |
+| Electric | 40 | hit ant stunned 0.4 s; arc to the 3 nearest ants within 5 m for 50% of the round's damage, each stunned 0.4 s |
+| Frozen | 20 (cheapest) | speed x0.45 for 3 s, refreshed by each hit (no stacking) |
 
 Damage over time ticks every 0.5 s through `AntManager.Damage` (so shields, armoured elites and kill credit apply).
 
@@ -41,7 +41,8 @@ Damage over time ticks every 0.5 s through `AntManager.Damage` (so shields, armo
 | Explosive pellets cut to 35% | 8 bursting pellets per shotgun round would be absurd |
 | Refill is free and instant while `AtBase` | The user said "for now"; a price can hook into `BaseController` next to the refill call |
 | Standard remains the empty-pack value in the garage ("Пусто (снять пакет)") | One list row removes a pack; no refund |
-| Electric = Explosive's price (120), Frozen = 60 | The user asked: electric as dear as explosive, frozen the cheapest |
+| Electric = Explosive's price, Frozen cheapest | The user asked: electric as dear as explosive, frozen the cheapest |
+| 2026-10-17: all pack prices cut ~3x: explosive 120->40, electric 120->40, poison 100->35, fire 100->35, piercing 80->25, frozen 60->20 | Start-of-game affordability. Ordering kept (frozen < piercing < poison=fire < electric=explosive). Single source `AmmoInfo.Price`; garage list and buy action read it (only 3 call sites), no card or difficulty multiplier applies |
 | Electric arc is one jump from the hit ant (not a chain of chains), damage 50% | Keeps cost bounded; shotgun pellets each arc, so a shotgun round can arc 8 times (not capped, may be strong) |
 | Stun = target speed 0 for 0.4 s, not an animation state | Simple; ants still turn/attack while stunned only if their attack doesn't need movement. Not checked |
 | Arc damage uses a new damage-number kind `Electric` (blue); damage-number key multiplier 8 -> 16 | `Electric` index 4 would collide with the crit bit of the old key |
@@ -72,6 +73,7 @@ Damage over time ticks every 0.5 s through `AntManager.Damage` (so shields, armo
 - 2026-10-10: Blender ammo packs integrated: FBX + `AP_*_Tex.png` copied to `Assets/Models/Trucks/AmmoPacks/`; `PropModelPostprocessor` (readable, no anim, Point filter, no mips on `*_Tex.png`); `PrototypeSceneBuilder` wires `AmmoPackVisuals.models` (`LoadModels(..., "AP_")`, scene rebuild needed). Shared kit scaled by `halfWidth/0.97`, no per-truck variants (agent made none). Checked: pivot y=0, sizes match manifest, 4 packs on GAZ-AA bed. NOT checked: other chassis (KrAZ etc.), garage preview, stencil facing from the front; placeholders remain as fallback when a model is missing.
 - 2026-10-10: fixed the "Боезапас пополнен" toast firing on every new game / respawn. `GameUI` compared `ammo.LastRefill` (-100 on a fresh `TruckAmmo`) with its stored `shownRefill` (0 or an old time), so any new truck looked like a refill. It now syncs the shown timestamps silently when the `TruckAmmo` instance changes. Not run in-game.
 - 2026-10-17: electric and frozen packs added (enum values 5, 6 appended so saves stay valid; `SaveSystem.Version` unchanged). Prices 120 / 60.
+- 2026-10-17: prices cut ~3x (40/25/35/35/40/20), see decisions table.
 
 ## Free piercing shot (2026-10-17)
 **Update:** chance raised 20% -> 45% for the 20 mm cannons (see WEAPON_FIRE_RATES.md).
