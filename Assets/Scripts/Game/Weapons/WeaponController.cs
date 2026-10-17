@@ -156,8 +156,9 @@ public class WeaponController : MonoBehaviour
         {
             retargetTimer = retargetInterval;
             // Keep the current ant while it's valid (unless priorities decide).
-            // HP modes (truck weapons) re-pick every interval: the fattest/weakest changes as ants are hurt.
-            if (antTarget == null || TargetSelector != null || (truckWeapon && TargetModes.Current != TargetMode.Closest)) FindTarget(ants, range);
+            // Truck weapons re-pick every interval in every mode (closest too), so the lock follows the current nearest/fattest/weakest
+            // ant instead of sticking to one until it dies. A Tab-forced target is kept.
+            if (antTarget == null || TargetSelector != null || (truckWeapon && !(TargetSwitch.Current != null && TargetSwitch.Current == antTarget))) FindTarget(ants, range);
             if (antTarget == null && hillTarget == null) FindHill(range);
         }
 

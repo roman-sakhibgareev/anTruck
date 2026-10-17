@@ -42,3 +42,7 @@ Mode keys moved from 1/2/3 to Ctrl+1/2/3 (`LocalTruckInput.cs`), so plain digits
 ## Change 2026-10-17 (default mode)
 
 The chosen mode is no longer saved in PlayerPrefs (`combat.targetMode` was sticky, so a leftover "fattest" showed on the HUD at start). `GameSettings.TargetMode` is now a session-only static, and `GameManager.NewGame`, `ApplySave` (load) and `RespawnTruck` reset it to Closest. Applies to all truck weapons/mounts (one shared mode). Ctrl+1/2/3 still switch. Compile checked; not exercised in Play Mode. Old `combat.targetMode` prefs are ignored.
+
+## Change 2026-10-17 (live retarget)
+
+Truck weapons now re-pick every `retargetInterval` (0.15 s) in all three modes, including Closest, so the lock moves to a nearer ant at once instead of staying on one until it dies (`WeaponController`, retarget block). A Tab-forced target is still kept. Non-truck weapons (towers) keep the old sticky behaviour. Cost: one nearest search per truck weapon per 0.15 s (was only on target loss); not profiled. Compile checked only, not seen in Play Mode.
