@@ -1748,6 +1748,10 @@ public partial class AntManager : MonoBehaviour
             intent = new Intent { move = toTruck.normalized * a.role.RunSpeed };
             return false;
         }
+        // Walls of the base block the spit: no wind-up while the line to the truck is blocked.
+        Vector3 mouth = a.position + Vector3.up * (a.role.Height * 0.7f);
+        bool blocked = BaseDefense.Instance != null && BaseDefense.Instance.LineBlocked(mouth, target.transform.position + Vector3.up * 1.2f);
+        if (blocked) { intent = new Intent { move = toTruck.normalized * a.role.RunSpeed * 0.5f }; return false; }
         intent = new Intent();
         TurnTowards(a, toTruck, a.role.TurnSpeed * dt);
         if (a.spitCooldown <= 0f && a.actionTimer <= 0f)
@@ -1755,6 +1759,7 @@ public partial class AntManager : MonoBehaviour
             a.spitCooldown = settings.spitInterval * Range(0.8f, 1.2f);
             a.spitWindup = settings.spitWindup;
             PlayAttack(a);
+            Sfx.Play(Sfx.Id.Squash, a.position, 0.6f, 0.7f);   // audible tell before the shot
         }
         return false;
     }

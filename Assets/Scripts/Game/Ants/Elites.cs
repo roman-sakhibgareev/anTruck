@@ -471,7 +471,7 @@ public class AcidShots : MonoBehaviour
     class Shot
     {
         public Transform view;
-        public Vector3 position, velocity;
+        public Vector3 position, velocity, prev;
         public float damage, life, markerAge;
         public int owner;
         public Transform marker;
@@ -507,6 +507,8 @@ public class AcidShots : MonoBehaviour
         Vector2 spread = UnityEngine.Random.insideUnitCircle * settings.spitSpread;
         predicted += new Vector3(spread.x, 0f, spread.y);
         Vector3 d = predicted - from;
+        // Never through the base walls.
+        if (BaseDefense.Instance != null && BaseDefense.Instance.LineBlocked(from, target.transform.position + Vector3.up * 1.2f)) return;
         var shot = new Shot
         {
             position = from,
@@ -576,6 +578,7 @@ public class AcidShots : MonoBehaviour
         {
             var s = shots[i];
             s.velocity.y -= Gravity * dt;
+            s.prev = s.position;
             s.position += s.velocity * dt;
             s.view.position = s.position;
             s.life -= dt;
@@ -587,6 +590,10 @@ public class AcidShots : MonoBehaviour
             s.view.localScale = Vector3.one * (0.9f + 0.15f * Mathf.Sin(s.markerAge * 18f));
             float ground = ants.GroundHeight(s.position);
             bool hit = s.position.y <= ground + 0.1f || s.life <= 0f;
+            // Walls stop the glob: it bursts against them.
+            var defense = BaseDefense.Instance;
+            if (!hit && defense != null && defense.LineBlocked(s.prev, s.position)) { s.position = s.prev; hit = true; }
+            s.prev = s.position;
             if (!hit)
             {
                 foreach (var truck in TruckEntity.All)
@@ -617,6 +624,7 @@ public class AcidShots : MonoBehaviour
             Vector3 off = truck.ClosestHullPoint(s.position) - s.position;
             off.y = 0f;
             if (off.magnitude > settings.spitRadius) continue;
+            if (BaseDefense.Instance != null && BaseDefense.Instance.LineBlocked(s.position, truck.transform.position + Vector3.up * 1.2f)) continue;
             WorldActions.ApplyDamage(truck.Id, s.damage, s.owner);
             truck.ApplySlow(settings.acidSlow, 2.5f);
             Vector3 hit = truck.ClosestHullPoint(s.position);

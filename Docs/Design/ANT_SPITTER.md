@@ -14,8 +14,14 @@ The glob was already a real ballistic projectile (`AcidShots`, Elites.cs), not a
 `Assets/Scripts/Game/Ants/Elites.cs` (`AcidShots`), `AnthillSettings.cs` (`spitLead`, `spitSpread`), `AntManager.cs` (`SpitterBehaviour`, `Spit`, unchanged).
 
 ## Tuning numbers
-spitSpeed 24, spitLead 0.35, spitSpread 2.5, spitRadius 3, windup 0.4, interval 2.8, range 48, flee 15.
+spitSpeed 20 (was 24), spitLead 0.35, spitSpread 3.5 (was 2.5), spitRadius 3, windup 0.9 (was 0.4), interval 2.8, range 48, flee 15.
 Example: truck at 20 m/s, spitter 40 m away: flight ~1.7 s, shot lands ~12 m ahead of where the truck was at launch, while the truck has moved ~34 m, so a straight run is missed by ~20 m. A truck standing still or crawling (< ~4 m/s) is hit. A truck that drives toward the spitter can still run into the glob mid-flight (hull check), by design.
+
+## Round 2 (2026-10-17): walls and sniper feel
+- **Through walls (cause):** the spit never consulted `BaseDefense.LineBlocked`, so globs lobbed over the walls and the splash/hull check hit the truck inside the base.
+- **Fix:** `SpitterBehaviour` starts no wind-up while the mouth-to-truck line is blocked (the ant walks closer at half speed instead); `AcidShots.Launch` refuses a blocked line; in flight a glob bursts at the wall segment it crosses; splash damage is skipped if a wall lies between burst and truck. Open gates do not block (LineBlocked already ignores them).
+- **Less sniper:** wind-up 0.4 -> 0.9 s with the Attack clip plus a low squelch sound at wind-up start; speed 24 -> 20 m/s (longer flight); spread 2.5 -> 3.5 m. Values are written into `AnthillSettings.asset` too (the asset keeps old serialized values).
+- Tested: at the base `LineBlocked` is true from all four sides to the truck, and `Launch` from outside spawns nothing. Not tested: in-flight wall burst, open-gate case, feel of the new numbers at the polygon with live spitters.
 
 ## Known gaps
 - Balance not played with live spitters (the test session was on the menu with no ants); lead 0.35 may make them too harmless against fast trucks, raise `spitLead` toward 0.6 if so. Existing `AnthillSettings` assets pick up the new defaults (new fields).

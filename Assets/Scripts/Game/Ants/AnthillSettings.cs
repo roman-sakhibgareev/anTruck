@@ -335,6 +335,10 @@ public class AnthillSettings : ScriptableObject
     public float fuseTime = 0.9f;
     public float fuseSpeed = 1.5f;
     public float exploderPuddle = 4f;
+    [Tooltip("Exploder friendly fire: share of the blast damage dealt to OTHER ants in the radius (same falloff as on trucks). 0 = off. Kills give no reward.")]
+    [Range(0f, 1f)] public float exploderAntDamageShare = 1f;
+    [Tooltip("Max exploder blasts applied to ants per frame (rest wait for the next frame).")]
+    public int maxBlastsPerFrame = 8;
     [Tooltip("Share of soldiers that are exploding ants, by evolution tier 0..3.")]
     public float[] exploderShare = { 0f, 0.06f, 0.1f, 0.15f };
     [Tooltip("Shielded: the shell is this share of max health (broken before the body takes damage).")]
@@ -371,12 +375,12 @@ public class AnthillSettings : ScriptableObject
     public float spitRange = 48f;
     public float spitFlee = 15f;
     public float spitInterval = 2.8f;
-    public float spitWindup = 0.4f;
+    public float spitWindup = 0.9f;
     [Tooltip("The glob: flight speed (m/s), direct damage within spitRadius of where it lands, and the puddle it leaves (radius, seconds; uses acidDps / acidSlow).")]
-    public float spitSpeed = 24f;
+    public float spitSpeed = 20f;
     [Tooltip("Share of the truck's velocity the spit leads by (0 = aims where it is now, 1 = perfect lead), and the random landing spread in metres.")]
     [Range(0f, 1f)] public float spitLead = 0.35f;
-    public float spitSpread = 2.5f;
+    public float spitSpread = 3.5f;
     public float spitDamage = 14f;
     public float spitRadius = 3f;
     public float spitPuddle = 3.5f;

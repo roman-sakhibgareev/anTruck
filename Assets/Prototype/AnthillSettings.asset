@@ -481,8 +481,10 @@ MonoBehaviour:
   spitRange: 48
   spitFlee: 15
   spitInterval: 2.8
-  spitWindup: 0.4
-  spitSpeed: 24
+  spitWindup: 0.9
+  spitSpeed: 20
+  spitLead: 0.35
+  spitSpread: 3.5
   spitDamage: 14
   spitRadius: 3
   spitPuddle: 3.5
