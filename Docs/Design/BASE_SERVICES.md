@@ -6,7 +6,7 @@
 | Service | With ants inside | Where |
 |---|---|---|
 | Truck repair (HP restore) | **Blocked** | `BaseController.Update` (`inside && !invaded` -> `WorldActions.Repair`) |
-| Unload biomass | Works (was blocked) | `arrived = inside`, `OnTruckEntered` |
+| Unload biomass | Works (was blocked). **Instant, every frame while inside** (not only on entry) | `arrived = inside`, `BaseController.UnloadTruck` |
 | Ammo pack refill | Works (was blocked, rode on `arrived`) | `BaseController.Update` |
 | Refuel | Works (never blocked) | `FuelStation` |
 | Garage / hangar (open, buy, install) | Works (never blocked) | `Truck.InGarage` |
@@ -26,9 +26,15 @@ HUD: with ants inside and a damaged truck in the base, the hint reads "Враг�
 | Gate lock left as is | It is gate logic, not a service; no conflict found. Side effect: a truck inside with ants inside cannot open the gate with E (pre-existing design). |
 | `AtBase` is true whenever inside the walls | Unload/ammo now ride on it; only the repair line checks `Invaded`. |
 
+## Instant unload (2026-10-17)
+The only player-carried loot is the bed cargo (`TruckCargo`, biomass from orbs). Entering the base already emptied it; now `UnloadTruck` runs every frame while the truck is inside, so orbs picked up in the base go straight to `Storage` (bed never fills there). Feedback: existing toast "+N биомассы на склад" + unload sound. XP orbs are untouched. `GameManager.OnUnloaded` saves at most once a second, since orbs arrive one by one.
+Not applicable (no player loot): village loot is ants' supply (`AnthillSystem.Villages.cs`); thief-stolen goods are taken out of the bed and carried by ants, they are not returned.
+
 ## Known gaps
+- Instant unload tested in Play Mode with `Cargo.Add(7)` inside the base (cargo 0, storage +7 next frame); real orb pickup in the base and the toast spam during a dense orb stream not watched.
 - Not play-tested; the "Враги на базе" hint only shows in the HUD hint line, which a higher-priority hint (gate, slot machine, garage) can cover.
 - Allowing unload/ammo under attack makes the base safer to retreat to; balance untested.
 
 ## Implementation log
+- 2026-10-17: instant unload while inside the base (`UnloadTruck` per frame, save throttled to 1/s).
 - 2026-10-17: audit and change described above.
