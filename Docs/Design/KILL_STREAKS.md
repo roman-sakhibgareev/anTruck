@@ -1,6 +1,6 @@
 # Kill streaks (Devil May Cry style)
 
-**Status:** code written and committed, NOT yet compiled in the Editor and never seen in Play Mode (Editor pipeline hung during the session). Balance untested.
+**Status:** code committed; compiles in Unity (checked 2026-10-17), never seen in Play Mode. Balance untested.
 
 A streak counts kills by the local truck. Each kill refreshes a 4 s timer; no kill in 4 s ends the streak. Ranks D..SSS appear from 5 kills and give a bonus to the XP orb of each kill (not to bio).
 
@@ -46,7 +46,7 @@ Tune in the static arrays at the top of `KillStreak.cs`. The multiplier is appli
 
 ## Known gaps
 
-- Not compiled by Unity and not captured in Play Mode: first thing to do is recompile and run the debug test below.
+- Not captured in Play Mode: run the debug test below to see the HUD.
 - Nothing here was balanced; +100% XP at 120 kills in a row may be too much or too little.
 - Layout of the extra Graphics row and the extra Stats row not checked on small resolutions.
 - Rank-up sound is the level-up beep, quieter and higher; not listened to.
