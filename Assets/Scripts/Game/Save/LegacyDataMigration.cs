@@ -37,21 +37,33 @@ public static class LegacyDataMigration
         Debug.Log($"Copied saves from '{oldDir}'.");
     }
 
+    // Registry is not in the compile-time API profile, so it is reached by reflection (Mono player/editor have it).
     static void CopyPrefs()
     {
-#if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
         if (Application.productName == OldProduct) return;
+        var regType = Type.GetType("Microsoft.Win32.Registry, mscorlib") ?? Type.GetType("Microsoft.Win32.Registry, Microsoft.Win32.Registry");
+        if (regType == null) return;
+        object root = regType.GetField("CurrentUser").GetValue(null);
+        var rk = root.GetType();
         string sub = $@"Software\{Application.companyName}\";
-        using (var src = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(sub + OldProduct))
+        var src = rk.GetMethod("OpenSubKey", new[] { typeof(string) }).Invoke(root, new object[] { sub + OldProduct });
+        if (src == null) return;
+        var dst = rk.GetMethod("CreateSubKey", new[] { typeof(string) }).Invoke(root, new object[] { sub + Application.productName });
+        try
         {
-            if (src == null) return;
-            using (var dst = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(sub + Application.productName))
-            {
-                if (dst.ValueCount > 0) return;
-                foreach (string n in src.GetValueNames())
-                    dst.SetValue(n, src.GetValue(n, null, Microsoft.Win32.RegistryValueOptions.DoNotExpandEnvironmentNames), src.GetValueKind(n));
-            }
+            if ((int)rk.GetProperty("ValueCount").GetValue(dst) > 0) return;
+            var names = (string[])rk.GetMethod("GetValueNames").Invoke(src, null);
+            var get = rk.GetMethod("GetValue", new[] { typeof(string) });
+            var kind = rk.GetMethod("GetValueKind", new[] { typeof(string) });
+            var kindType = kind.ReturnType;
+            var set = rk.GetMethod("SetValue", new[] { typeof(string), typeof(object), kindType });
+            foreach (string n in names)
+                set.Invoke(dst, new[] { n, get.Invoke(src, new object[] { n }), kind.Invoke(src, new object[] { n }) });
         }
-#endif
+        finally
+        {
+            rk.GetMethod("Close").Invoke(src, null);
+            rk.GetMethod("Close").Invoke(dst, null);
+        }
     }
 }
