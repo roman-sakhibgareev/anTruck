@@ -5,7 +5,7 @@ using UnityEditor.Build.Reporting;
 using UnityEngine;
 
 // Windows standalone release build: Tools > Truck Prototype > Build Windows Player.
-// Output: Builds/TruckAnts/TruckAnts.exe. See Docs/Design/BUILD.md.
+// Output: Builds/anTruck/anTruck.exe. See Docs/Design/BUILD.md.
 public static class PlayerBuild
 {
     // Shaders that code creates via Shader.Find: they are not referenced by any asset, so a player
@@ -32,7 +32,7 @@ public static class PlayerBuild
         var opts = new BuildPlayerOptions
         {
             scenes = scenes.ToArray(),
-            locationPathName = "Builds/TruckAnts/TruckAnts.exe",
+            locationPathName = "Builds/anTruck/anTruck.exe",
             target = BuildTarget.StandaloneWindows64,
             options = BuildOptions.None,
         };

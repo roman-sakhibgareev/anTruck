@@ -1,5 +1,7 @@
 # Windows player build
 
+**Rename (2026-10-17): the game is now "anTruck".** New builds go to `Builds/anTruck/anTruck.exe`, zips are `Builds/anTruck_v<version>.zip` (`README_TEST.txt` is hand-written before zipping, use the new name in it). Older entries below keep the old `TruckAnts` names on purpose (history). Not built or run yet after the rename; compile and menu title unchecked.
+
 **Status:** Phase A done. Mono release build at `Builds/TruckAnts/TruckAnts.exe` boots to the main menu (PS1 look) on this PC, no exceptions in the player log. Phase B done: gameplay checked in the player, `Builds/TruckAnts.zip` made (253.6 MB). Not tested on another PC.
 **Rebuild 2026-10-17 (v0.1.2 zip):** after the parallel feature merges: Build Scene, fresh player build (no compile errors), new zip `Builds/TruckAnts.zip` (253.8 MB, 214 entries) with `README_TEST.txt` inside.
 
@@ -54,6 +56,16 @@ Editor open on the project: `unity command menu --path "Tools/Truck Prototype/Bu
 - Smoke test: `-quickstart` 1280x720 windowed, slot 2 (pref `save.lastSlot_h948705604` set to 2, registry exported before and re-imported after, `save_slot2*` deleted; slots 1/3 untouched). ~4.5 min, log 33 lines, no Exception/Error; slot 2 autosaved.
 - **Zip pitfall:** run `tar` from PowerShell (`C:\Windows\System32	ar.exe`, bsdtar). Git-Bash `tar` is GNU tar and `-a` silently writes an uncompressed tar named .zip (927 MB).
 
+## Rename to anTruck (2026-10-17)
+| What | Change |
+|---|---|
+| `PlayerSettings.productName` | `My project` -> `anTruck` (companyName stays `DefaultCompany`). Sets the window title and the data paths. `metroPackageName`/description left (UWP only). |
+| Main menu title (`MenuUI`) | "ГРУЗОВИК ПРОТИВ МУРАВЬЁВ" -> "anTruck". Version label is unchanged (`BuildInfo`). |
+| Build output | `PlayerBuild.cs` and `BuildGame.cs`: `Builds/anTruck/anTruck.exe`. |
+| Save/settings path | Unity derives them from productName: `AppData/LocalLow/DefaultCompany/My project` -> `.../anTruck`, registry `HKCU\Software\DefaultCompany\My project` -> `...nTruck`. New `LegacyDataMigration.cs` (BeforeSceneLoad) copies the old files (not logs) and PlayerPrefs values on first start if the new location has no `save*` files / no prefs. Old data is left in place, never deleted. Applies to the editor too. |
+
+Known gaps: migration and menu title not run yet; Quest/other UI texts mentioning the old Russian title were not found in code (grep), docs elsewhere may still say "Truck Ants" as a working name. Menu path `Tools/Truck Prototype/...` kept (internal). Unity project folder and namespaces unchanged.
+
 ## Implementation log
 - 2026-10-16: diagnosed from the player log, fixed, rebuilt, menu confirmed by screenshot.
 - 2026-10-16: phase B: player gameplay check, resolution settings, zip.
@@ -72,3 +84,4 @@ Editor open on the project: `unity command menu --path "Tools/Truck Prototype/Bu
 - Not left uncommitted by choice: `MenuBackdrop.cs` (line-ending/overload churn), `PlayerBuild.cs`, `BuildInfo.txt`, scene/material/GraphicsSettings/URP asset noise, `ProjectSettings.asset` (preloadedAssets cleared, Standalone backend entry) and `TimeManager.asset` changes; the build uses them, so it is not exactly reproducible from the tag.
 - Duplicate menu item path (BuildGame vs PlayerBuild) should be merged by someone.
 - Nothing pushed; no other PC tested; new features unverified in the player.
+- 2026-10-17: renamed game to anTruck (settings, menu title, build paths, save migration); not compiled or built.

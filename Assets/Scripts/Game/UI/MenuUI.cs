@@ -77,7 +77,7 @@ public class MenuUI : MonoBehaviour
         var banner = SovietUI.RedPlate("TitlePlate", frame.transform);
         UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0f, 0.5f), new Vector2(PanelX, 310f), new Vector2(580f, 330f));
         var title = SovietUI.Label("Title", banner.transform, 84, TextAnchor.MiddleCenter);
-        title.text = "ГРУЗОВИК\nПРОТИВ\nМУРАВЬЁВ";
+        title.text = "anTruck";
         title.lineSpacing = 0.85f;
         UIFactory.Place(title.rectTransform, Vector2.zero, Vector2.one, new Vector2(10f, 10f), new Vector2(-10f, -10f));
 
