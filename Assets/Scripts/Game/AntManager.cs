@@ -330,6 +330,8 @@ public partial class AntManager : MonoBehaviour
     // (ant, id of the entity that killed it — a truck, 0 = world)
     public event Action<Ant, int> AntKilled;
 
+    // The last ant of a raid or forager squad died (the squad, the killer's id): the opening quest counts it.
+    public event Action<AntGroup, int> GroupWiped;
     public int AliveCount => alive.Count;
     public int CorpseCount => corpses.Count;
     public int FeralCount { get; private set; }
@@ -3105,6 +3107,7 @@ public partial class AntManager : MonoBehaviour
         else
         {
             ReleaseVisual(a);
+                if (g.Population <= 0 && (g is Raid || g is Forager)) GroupWiped?.Invoke(g, sourceId);
             pool.Push(a);
         }
         if (killed) AntKilled?.Invoke(a, sourceId);

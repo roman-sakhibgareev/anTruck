@@ -237,6 +237,16 @@ public class MinimapUI : MonoBehaviour
             }
         }
 
+        // Opening quest: the hill to destroy, pulsing, always visible.
+        if (StartQuest.MarkerPosition(out var questPos))
+        {
+            float k = fullMap ? 1.3f : 1f;
+            alwaysShow = true;
+            Marker(questPos, 46f * k, new Color(1f, 0.8f, 0.2f, 0.45f + 0.55f * pulse), ring);
+            Marker(questPos, 20f * k, new Color(1f, 0.85f, 0.25f, 1f), star);
+            alwaysShow = false;
+        }
+
         foreach (var truck in TruckEntity.All)
             if (truck != game.LocalTruck && truck.IsAlive) Marker(truck.transform.position, 8f, OtherTruckColor, triangle);
 

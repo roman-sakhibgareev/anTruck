@@ -90,6 +90,7 @@ public class GameManager : MonoBehaviour
     {
         if (baseController.defense != null) baseController.defense.HeadquartersDestroyed += OnBaseLost;
         ants.AntKilled += OnAntKilled;
+        ants.GroupWiped += OnGroupWiped;
         Evolution.TierChanged += OnEvolved;
         baseController.Unloaded += OnUnloaded;
         if (anthills != null)
@@ -104,6 +105,7 @@ public class GameManager : MonoBehaviour
     {
         if (baseController.defense != null) baseController.defense.HeadquartersDestroyed -= OnBaseLost;
         ants.AntKilled -= OnAntKilled;
+        ants.GroupWiped -= OnGroupWiped;
         Evolution.TierChanged -= OnEvolved;
         baseController.Unloaded -= OnUnloaded;
         if (anthills != null)
@@ -306,6 +308,7 @@ public class GameManager : MonoBehaviour
             players.Add(LocalPlayer);
             localTruck.PlayerId = LocalPlayer.id;
             anthills.Initialize(Seed);
+            StartQuest.Begin(anthills);   // opening quest, new games only
             ResetTruck(localTruck);
             localTruck.Health.Revive();
             Save();
@@ -375,6 +378,7 @@ public class GameManager : MonoBehaviour
             stats = Stats,
             world = anthills.CaptureState(),
             fog = FogOfWar.Encode(),
+            quest = StartQuest.Capture(),
             hiddenTrucks = hiddenTrucks != null ? hiddenTrucks.CaptureSpots() : null,
         };
         foreach (var p in players)
@@ -403,6 +407,7 @@ public class GameManager : MonoBehaviour
         Stats = data.stats ?? new WorldStats();
         anthills.RestoreState(data.world, data.seed);
         FogOfWar.Restore(data.fog);
+        StartQuest.Restore(data.quest, anthills);
 
         players.Clear();
         players.AddRange(data.players);
@@ -671,8 +676,11 @@ public class GameManager : MonoBehaviour
 
     void OnAnthillDestroyed(Anthill hill, int killerId)
     {
+    void OnGroupWiped(AntGroup group, int killerId) => StartQuest.OnGroupWiped(group);
+
         ui.ShowToast(hill.abomination ? "Мерзость уничтожена!" : "Муравейник разрушен!");
         Sfx.Play(Sfx.Id.AnthillDestroyed, hill.position);
+        StartQuest.OnHillDestroyed(hill);
     }
 
     void OnTruckDamaged(TruckEntity truck, float amount)

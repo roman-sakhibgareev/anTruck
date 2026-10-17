@@ -1,0 +1,173 @@
+using System;
+using UnityEngine;
+
+// Saved progress of the opening quest (SaveData.quest; null in old saves = no quest).
+[Serializable]
+public class StartQuestSave
+{
+    public int targetId;          // the anthill to destroy
+    public Vector3 targetPos;
+    public bool hillDone;
+    public int capture;           // enemy raid squads wiped out
+    public int gather;            // forager columns wiped out
+    public bool completed;        // all three done, reward paid
+}
+
+// The opening quest (Docs/Design/START_QUEST.md): at the start of every NEW game the player is told to
+// destroy the anthill nearest to the base and to wipe out 2 raid squads and 2 forager columns. The hill is
+// revealed on the map and marked. Static state like FogOfWar: GameManager begins / restores / captures it
+// and feeds the events (AnthillDestroyed, GroupWiped); StartQuestHud draws it.
+public static class StartQuest
+{
+    public const int CaptureGoal = 2;
+    public const int GatherGoal = 2;
+    public const int RewardXp = 30;
+    public const int RewardBio = 120;
+    public const float RevealRadius = 380f;
+
+    static bool active;
+    static StartQuestSave state = new StartQuestSave();
+    static float completedAt = -1f;    // Time.unscaledTime of the completion in this session (HUD fade); not saved
+
+    public static bool Active => active;
+    public static bool Completed => active && state.completed;
+    public static float CompletedAt => completedAt;
+    public static bool HillDone => state.hillDone;
+    public static int CaptureCount => state.capture;
+    public static int GatherCount => state.gather;
+    public static Vector3 TargetPosition => state.targetPos;
+
+    // The map marker: shown until the hill is down.
+    public static bool MarkerPosition(out Vector3 pos)
+    {
+        pos = state.targetPos;
+        return active && !state.hillDone;
+    }
+
+    public static void Clear()
+    {
+        active = false;
+        state = new StartQuestSave();
+        completedAt = -1f;
+    }
+
+    // New game (after the ants and the fog were reset): pick the nearest living hill, reveal it.
+    public static void Begin(AnthillSystem hills)
+    {
+        Clear();
+        if (hills == null || !hills.Active) return;
+        Anthill best = null;
+        float bestDist = float.MaxValue;
+        foreach (var h in hills.Anthills)
+        {
+            if (h.IsRuins || h.abomination) continue;
+            float d = Flat(h.position, hills.BaseCenter);
+            if (d < bestDist) { bestDist = d; best = h; }
+        }
+        if (best == null) return;
+        active = true;
+        state.targetId = best.id;
+        state.targetPos = best.position;
+        FogOfWar.RevealDisc(best.position, RevealRadius);
+    }
+
+    public static StartQuestSave Capture() => active ? state : null;
+
+    public static void Restore(StartQuestSave saved, AnthillSystem hills)
+    {
+        Clear();
+        if (saved == null) return;
+        active = true;
+        state = saved;
+        Poll(hills);
+    }
+
+    // The hill may have been removed (ruins gone) or fallen without the event reaching us (save/load).
+    public static void Poll(AnthillSystem hills)
+    {
+        if (!active || state.hillDone || hills == null) return;
+        foreach (var h in hills.Anthills)
+            if (h.id == state.targetId)
+            {
+                if (h.IsRuins) { state.hillDone = true; Check(); }
+                return;
+            }
+        state.hillDone = true;
+        Check();
+    }
+
+    public static void OnHillDestroyed(Anthill hill)
+    {
+        if (!active || state.hillDone || hill.id != state.targetId) return;
+        state.hillDone = true;
+        Announce("Задание: муравейник разрушен");
+        Check();
+    }
+
+    public static void OnGroupWiped(AntGroup group)
+    {
+        if (!active || state.completed) return;
+        if (group is Raid r && !r.hunter && state.capture < CaptureGoal)
+        {
+            state.capture++;
+            Announce($"Задание: отряды захвата {state.capture}/{CaptureGoal}");
+        }
+        else if (group is Forager && state.gather < GatherGoal)
+        {
+            state.gather++;
+            Announce($"Задание: отряды сборщиков {state.gather}/{GatherGoal}");
+        }
+        else return;
+        Check();
+    }
+
+    static void Announce(string text)
+    {
+        var gm = GameManager.Instance;
+        bool all = state.hillDone && state.capture >= CaptureGoal && state.gather >= GatherGoal;
+        if (gm != null && gm.ui != null && !all) gm.ui.ShowToast(text);
+    }
+
+    static void Check()
+    {
+        if (state.completed || !state.hillDone || state.capture < CaptureGoal || state.gather < GatherGoal) return;
+        state.completed = true;
+        completedAt = Time.unscaledTime;
+        var gm = GameManager.Instance;
+        if (gm == null) return;
+        if (gm.localTruck != null && gm.localTruck.Experience != null) gm.localTruck.Experience.Add(RewardXp);
+        if (gm.baseController != null) gm.baseController.Storage += RewardBio;
+        if (gm.ui != null) gm.ui.ShowToast($"Задание выполнено! +{RewardXp} опыта, +{RewardBio} био на склад");
+        Sfx.Play2D(Sfx.Id.LevelUp);   // saved by the next autosave
+    }
+
+    // Debug helper (DebugOptions / eval): finish one objective (0 hill, 1 capture squad, 2 forager column).
+    public static void DebugAdvance(int step)
+    {
+        if (!active) return;
+        if (step == 0) state.hillDone = true;
+        else if (step == 1) state.capture = Mathf.Min(CaptureGoal, state.capture + 1);
+        else state.gather = Mathf.Min(GatherGoal, state.gather + 1);
+        Check();
+    }
+
+    public static string Report() => active
+        ? $"hill {(state.hillDone ? "done" : "open")} id={state.targetId} capture {state.capture}/{CaptureGoal} gather {state.gather}/{GatherGoal} completed={state.completed}"
+        : "no quest";
+
+    static float Flat(Vector3 a, Vector3 b)
+    {
+        float dx = a.x - b.x, dz = a.z - b.z;
+        return Mathf.Sqrt(dx * dx + dz * dz);
+    }
+
+    static readonly string[] Dative = { "северу", "северо-востоку", "востоку", "юго-востоку", "югу", "юго-западу", "западу", "северо-западу" };
+
+    // "северо-востоку" for the quest text ("к ..."); north is +Z (the map's С).
+    public static string DirectionFromBase(Vector3 basePos, Vector3 to)
+    {
+        float angle = Mathf.Atan2(to.x - basePos.x, to.z - basePos.z) * Mathf.Rad2Deg;
+        int i = Mathf.RoundToInt(((angle % 360f) + 360f) % 360f / 45f) % 8;
+        return Dative[i];
+    }
+}

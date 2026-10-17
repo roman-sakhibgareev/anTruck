@@ -78,6 +78,29 @@ public static class FogOfWar
         if (changed) Version++;
     }
 
+    // Reveals a disc anywhere (quest hints), independent of the truck's position.
+    public static void RevealDisc(Vector3 world, float radius)
+    {
+        float cellX = size.x / N, cellZ = size.y / N;
+        int cx = Mathf.FloorToInt((world.x - origin.x) / cellX);
+        int cz = Mathf.FloorToInt((world.z - origin.y) / cellZ);
+        int rx = Mathf.CeilToInt(radius / cellX), rz = Mathf.CeilToInt(radius / cellZ);
+        bool changed = false;
+        for (int z = Mathf.Max(0, cz - rz); z <= Mathf.Min(N - 1, cz + rz); z++)
+        for (int x = Mathf.Max(0, cx - rx); x <= Mathf.Min(N - 1, cx + rx); x++)
+        {
+            float dx = (x + 0.5f) * cellX + origin.x - world.x, dz = (z + 0.5f) * cellZ + origin.y - world.z;
+            if (dx * dx + dz * dz > radius * radius) continue;
+            int i = z * N + x;
+            byte mask = (byte)(1 << (i & 7));
+            if ((bits[i >> 3] & mask) != 0) continue;
+            bits[i >> 3] |= mask;
+            revealedCount++;
+            changed = true;
+        }
+        if (changed) Version++;
+    }
+
     public static string Encode() => Convert.ToBase64String(bits);
 
     public static void Restore(string encoded)

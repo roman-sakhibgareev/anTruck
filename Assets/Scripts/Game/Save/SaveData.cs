@@ -24,6 +24,8 @@ public class SaveData
     public string fog;
     // Where each hidden truck stands in this game (HiddenTruckPlacer). Missing in older files: re-rolled from the seed.
     public HiddenTruckSave[] hiddenTrucks;
+    // Opening quest (StartQuest). null = none: old saves never get it, only a new game does.
+    public StartQuestSave quest;
 }
 
 [Serializable]

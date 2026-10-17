@@ -4,6 +4,8 @@
 
 Source: the user's sketch (red ring near the base, orange in the middle, blue near the map edge, stars on the rings, arrows = intent).
 
+Game concept: the opening quest ([START_QUEST.md](START_QUEST.md)) keeps the player entertained while the real threat grows at the distance (this anger/rings timeline).
+
 ## The model
 Bands are concentric around the base, one every `bandStep` (900 m) from `bandFirst` (900 m); the count is automatic up to the map edge (3 on the 6400 m map: 900 / 1800 / 2700), so a bigger map or smaller step just adds green, purple, ... bands. Role is derived from position in the list:
 
