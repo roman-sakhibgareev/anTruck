@@ -29,8 +29,6 @@ public class GameUI : MonoBehaviour
     RectTransform hpFill, xpFill, cargoFill;
     Image cargoFillImage;
     Text hpText, xpText, cargoText, storageText, timeText, infoText, hintText, toastText, deathText, deathTitle, ammoText;
-    float shownRefill, shownFallback;
-    TruckAmmo shownAmmoOwner;
     readonly System.Text.StringBuilder ammoBuilder = new System.Text.StringBuilder();
     Image damageFlash;
     Text crosshair, aimModeText;
@@ -201,43 +199,36 @@ public class GameUI : MonoBehaviour
         fuelWarning = level;
     }
 
-    // Ammo strip under the weapon plate: the kind each turret fires and what is left (Q / X change them).
+    // Ammo strip under the weapon plate: the ammo belt of every weapon that has a special kind on it, one pip per slot
+    // (kind colour, grey = standard), the slot that fires next is bigger. Hidden while all belts are standard (AMMO_BELT.md).
     void UpdateAmmo()
     {
         var ammo = Truck.Ammo;
         var weapons = Truck.Weapons;
         if (ammo == null || weapons == null) return;
-        // A new truck (new game, respawn) starts with its own timestamps: sync silently, no toast.
-        if (shownAmmoOwner != ammo) { shownAmmoOwner = ammo; shownRefill = ammo.LastRefill; shownFallback = ammo.LastFallback; }
         int mounts = weapons.MountCount;
-        if (ammo.SelectedMount >= mounts) ammo.SelectedMount = 0;
         var sb = ammoBuilder;
         sb.Clear();
-        sb.Append(SovietUI.Rich.Hi("БОЕЗАПАС")).Append("  <size=16>Q — тип (Shift+Q назад)").Append(mounts > 1 ? ", X — орудие" : "").Append("</size>\n");
+        int beltLines = 0;
         for (int m = 0; m < mounts; m++)
         {
             var slot = weapons.GetSlot(m);
-            if (slot == null || slot.weapon == null) continue;
-            var type = ammo.Selected(m);
-            string count = type == AmmoType.Standard || DebugOptions.InfiniteAmmo ? "∞" : ammo.Count(type).ToString();
-            string mark = mounts > 1 && m == ammo.SelectedMount ? "▶ " : (mounts > 1 ? "   " : "");
-            sb.Append(mark).Append(m + 1).Append(". <color=#").Append(ColorUtility.ToHtmlStringRGB(AmmoInfo.Tint(type))).Append('>')
-              .Append(AmmoInfo.Name(type)).Append("</color>  ").Append(count).Append('\n');
+            if (slot == null || slot.weapon == null || ammo.SpecialCount(m) == 0) continue;
+            beltLines++;
+            if (sb.Length > 0) sb.Append('\n');
+            if (mounts > 1) sb.Append("<size=20>").Append(m + 1).Append("</size>  ");
+            for (int i = 0; i < AmmoInfo.BeltSlots; i++)
+            {
+                var type = ammo.Effective(m, i);
+                bool next = i == ammo.NextSlot(m);
+                Color c = type == AmmoType.Standard ? new Color(0.55f, 0.55f, 0.5f) : AmmoInfo.Tint(type);
+                sb.Append("<color=#").Append(ColorUtility.ToHtmlStringRGB(c)).Append("><size=").Append(next ? 42 : 30).Append(">").Append(next ? "■" : "▪").Append("</size></color> ");
+            }
         }
-        if (Time.time - ammo.LastFallback < 2.5f) sb.Append(SovietUI.Rich.Bad("Патроны кончились — обычные")).Append('\n');
-        ammoText.text = sb.ToString().TrimEnd('\n');
-        ammoText.transform.parent.gameObject.SetActive(ammo.PacksInstalled() > 0 || ammo.Selected(0) != AmmoType.Standard);
-
-        if (ammo.LastFallback != shownFallback)
-        {
-            shownFallback = ammo.LastFallback;
-            ShowToast(SovietUI.Rich.Bad("Патроны кончились") + " — переключено на обычные");
-        }
-        else if (ammo.LastRefill != shownRefill)
-        {
-            shownRefill = ammo.LastRefill;
-            ShowToast(SovietUI.Rich.Ok("Боезапас пополнен"));
-        }
+        ammoText.text = sb.ToString();
+        ammoText.transform.parent.gameObject.SetActive(sb.Length > 0);
+        if (sb.Length > 0 && ammoRect != null)
+            ammoRect.offsetMin = new Vector2(ammoRect.offsetMin.x, ammoRect.offsetMax.y - (30f + 50f * beltLines));
     }
 
     public static string StatsModeName(int mode) => mode == 0 ? "скрыта" : mode == 1 ? "кратко" : "полная";

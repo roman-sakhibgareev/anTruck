@@ -36,8 +36,12 @@ public class TruckState
     public float lifetime;
     public float fuel = -1f;                // litres in the tank; negative = not set yet (full)
     public string modelId;                  // TruckSpecs id of the chassis (empty = the starting truck)
-    public int[] ammoPackType = new int[0]; // AmmoType per ammo pack slot (0 = empty), see TruckAmmo
-    public int[] ammoPackRounds = new int[0];// rounds left in each pack
+    public int[] ammoPackType = new int[0]; // OLD ammo packs (before the belt, AMMO_BELT.md): read once by the migration, then cleared
+    public int[] ammoPackRounds = new int[0];
+    public int ammoBeltVersion;             // 0 = old save (migrate the packs), 1 = belts
+    public int[] ammoBelt = new int[0];     // AmmoType per belt slot: mount * 4 + slot (see TruckAmmo)
+    public string[] ammoOwnKeys;            // weapon type key (TruckAmmo.Key): belt slots bought for it ...
+    public int[] ammoOwnPacked;             // ... 3 bits per AmmoType = how many belt slots of that kind may be used (0..4)
     public int skillsOwned;                 // bit mask of bought SkillType (TruckSkills); old saves: 0
     public float[] skillCooldowns = new float[0];// seconds left per SkillType
 }

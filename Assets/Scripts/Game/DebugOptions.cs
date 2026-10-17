@@ -25,7 +25,7 @@ public class DebugOptions : MonoBehaviour
     public bool showIntents;
     [Tooltip("The engine burns no fuel.")]
     public bool infiniteFuel;
-    [Tooltip("Special ammo is not used up.")]
+    [Tooltip("Obsolete since the ammo belt (no rounds are counted); kept so debug presets still load.")]
     public bool infiniteAmmo;
     [Tooltip("Walls, gate, towers and HQ take no damage.")]
     public bool baseInvincible;
@@ -60,7 +60,6 @@ public class DebugOptions : MonoBehaviour
     public static bool AntsAsCubes => instance != null && instance.antsAsCubes;
     public static bool TowersHoldFire => instance != null && instance.towersHoldFire;
     public static bool InfiniteFuel => instance != null && instance.infiniteFuel;
-    public static bool InfiniteAmmo => instance != null && instance.infiniteAmmo;
     public static bool BaseInvincible => instance != null && instance.baseInvincible;
     public static bool AntsIgnoreBase => instance != null && instance.antsIgnoreBase;
     public static bool RevealMap => instance != null && instance.revealMap;
@@ -254,19 +253,21 @@ public class DebugOptions : MonoBehaviour
         skills.Activate(t);
     }
 
-    // Debug: the four ammo packs get one of each special type (free), full.
-    public void GiveAmmoPacks()
+    // Debug: every special kind the weapons accept is bought (free) and the belts are filled with them.
+    public void GiveAmmoBelts()
     {
         var ammo = Truck != null ? Truck.Ammo : null;
-        if (ammo == null) return;
-        for (int i = 0; i < AmmoInfo.Slots; i++) ammo.Install(i, AmmoInfo.Special[i % AmmoInfo.Special.Length]);
+        if (ammo != null) ammo.DebugGiveAll();
     }
 
-    // Debug: every pack to a fraction of its rounds.
-    public void SetAmmo(float fraction)
+    // Debug: fires 'shots' belt slots of a mount and returns the kinds, e.g. "Fire,Frozen,Standard,Standard,..." (does not shoot).
+    public string DebugBeltShots(int mount, int shots)
     {
         var ammo = Truck != null ? Truck.Ammo : null;
-        if (ammo != null) ammo.SetFraction(fraction);
+        if (ammo == null) return "";
+        var sb = new System.Text.StringBuilder();
+        for (int i = 0; i < shots; i++) sb.Append(i > 0 ? "," : "").Append(ammo.Resolve(mount));
+        return sb.ToString();
     }
 
     // Debug: teleports into the hangar and opens the garage view.

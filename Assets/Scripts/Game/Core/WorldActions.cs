@@ -109,16 +109,29 @@ public static class WorldActions
         return true;
     }
 
-    // Buys a full ammo pack of 'type' for a pack slot of the truck (replacing what was in it).
-    public static bool TryBuyAmmoPack(int playerId, int slot, AmmoType type)
+    // Buys one more belt slot of 'type' for the weapon type on a mount (AMMO_BELT.md): AmmoInfo.Price(type) per slot,
+    // the same for the 1st..4th. Only the right to use it is bought; putting it on a belt slot is TrySetBeltSlot.
+    public static bool TryBuyAmmoSlot(int playerId, int mountIndex, AmmoType type)
     {
         var game = GameManager.Instance;
         var truck = game != null ? game.TruckOfPlayer(playerId) : null;
-        if (truck == null || truck.Ammo == null || truck.Health.IsDead || slot < 0 || slot >= AmmoInfo.Slots || type == AmmoType.Standard) return false;
-        // Same kind, already full: nothing to buy.
-        if (truck.Ammo.PackType(slot) == type && truck.Ammo.PackRounds(slot) >= AmmoInfo.PackRounds) return false;
+        if (truck == null || truck.Ammo == null || truck.Health.IsDead || type == AmmoType.Standard) return false;
+        var part = truck.Loadout.GetWeapon(mountIndex);
+        if (part == null || part.weapon == null || !part.weapon.Accepts(type)) return false;
+        if (truck.Ammo.OwnedSlots(part, type) >= AmmoInfo.BeltSlots) return false;
         if (!game.baseController.TrySpend(AmmoInfo.Price(type))) return false;
-        truck.Ammo.Install(slot, type);
+        truck.Ammo.GrantSlot(part, type);
+        game.Save();
+        return true;
+    }
+
+    // Puts a kind on a belt slot of a mount (free; the kind must be bought for the weapon with a free slot left).
+    public static bool TrySetBeltSlot(int playerId, int mountIndex, int slot, AmmoType type)
+    {
+        var game = GameManager.Instance;
+        var truck = game != null ? game.TruckOfPlayer(playerId) : null;
+        if (truck == null || truck.Ammo == null || truck.Health.IsDead) return false;
+        if (!truck.Ammo.SetSlot(mountIndex, slot, type)) return false;
         game.Save();
         return true;
     }
@@ -131,17 +144,6 @@ public static class WorldActions
         if (truck == null || truck.Skills == null || truck.Health.IsDead || truck.Skills.Owns(skill)) return false;
         if (!game.baseController.TrySpend(SkillInfo.Price(skill))) return false;
         truck.Skills.Grant(skill);
-        game.Save();
-        return true;
-    }
-
-    // Takes the pack out of a slot (nothing is refunded).
-    public static bool TryRemoveAmmoPack(int playerId, int slot)
-    {
-        var game = GameManager.Instance;
-        var truck = game != null ? game.TruckOfPlayer(playerId) : null;
-        if (truck == null || truck.Ammo == null || truck.Health.IsDead || truck.Ammo.PackType(slot) == AmmoType.Standard) return false;
-        truck.Ammo.Remove(slot);
         game.Save();
         return true;
     }

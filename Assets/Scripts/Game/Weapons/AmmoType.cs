@@ -1,7 +1,7 @@
 using UnityEngine;
 
-// Ammunition kinds. Standard is infinite; the others are carried in ammo packs (TruckAmmo) bought
-// and installed in the garage. See Docs/Design/AMMO_PACKS.md.
+// Ammunition kinds. Every weapon has an ammo belt of AmmoInfo.BeltSlots slots (TruckAmmo); a slot holds
+// Standard or a special kind bought for that weapon in the garage. Docs/Design/AMMO_BELT.md.
 public enum AmmoType
 {
     Standard = 0,
@@ -16,8 +16,8 @@ public enum AmmoType
 // Numbers and look of every ammo kind in one place (tune here).
 public static class AmmoInfo
 {
-    public const int Slots = 4;            // ammo packs on the truck
-    public const int PackRounds = 250;     // rounds in one pack
+    public const int BeltSlots = 4;        // slots of one weapon's ammo belt: every 4th shot repeats
+    public const int Slots = BeltSlots;    // bed pack models on the truck (look only, see AmmoPackVisuals)
     public const int MaxStacks = 3;        // poison / fire
     public const float DotTick = 0.5f;     // seconds between damage ticks
 
@@ -70,7 +70,7 @@ public static class AmmoInfo
         }
     }
 
-    // Biomass price of one pack of PackRounds rounds.
+    // Biomass price of ONE belt slot of this kind for a weapon (the same for the 1st..4th slot; see AMMO_BELT.md).
     public static int Price(AmmoType t)
     {
         switch (t)

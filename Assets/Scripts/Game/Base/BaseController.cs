@@ -135,8 +135,6 @@ public class BaseController : MonoBehaviour
             truck.InGarage = inside && hangar != null && hangar.IsInside(truck.transform.position);
 
             if (inside && !invaded) WorldActions.Repair(truck.Id, truck.Health.Max / economy.repairTime * dt);
-            // Ammo packs refill for free at the base (a price can hook in here later).
-            if (arrived && truck.Ammo != null) truck.Ammo.RefillAll();
 
             // Never close onto a truck, even if it stopped inside the opening.
             // A truck outside opens it by itself; one inside needs E, and not while enemies are near.

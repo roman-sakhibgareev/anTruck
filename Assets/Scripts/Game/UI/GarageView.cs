@@ -28,7 +28,7 @@ public class GarageView : MonoBehaviour
         public int set = -1;            // platform
         public TruckSpec chassis;
         public bool indent;             // twin under its single
-        public bool isAmmo;             // ammo pack for the selected pack slot (Standard = empty slot)
+        public bool isAmmo;             // ammo kind to buy belt slots of, for the weapon on the selected mount (AMMO_BELT.md)
         public AmmoType ammo;
         public bool isSkill;            // truck skill (SKILLS.md)
         public SkillType skill;
@@ -82,7 +82,8 @@ public class GarageView : MonoBehaviour
 
     Place place = Place.Mount;
     int mount;
-    int ammoSlot;                      // selected ammo pack slot (Place.Ammo)
+    int ammoMount;                     // mount whose ammo belt is edited (Place.Ammo)
+    int hoveredSlot = -1;              // belt slot under the mouse (details show its kind)
     Option previewing;
     TruckPart beforeWeapon;            // weapon on the selected mount before the preview
     int hotspotsForSet = -2;
@@ -134,7 +135,6 @@ public class GarageView : MonoBehaviour
     {
         previewing = null;
         if (Truck != null && Loadout.Previewing) Loadout.EndPreview();
-        if (Truck != null && Truck.Ammo != null) Truck.Ammo.ClearPreview();
     }
 
     void Select(Place p, int mountIndex = 0)
@@ -142,7 +142,7 @@ public class GarageView : MonoBehaviour
         CancelPreview();
         if (p != place) listScroll = 0;
         place = p;
-        if (p == Place.Ammo) ammoSlot = Mathf.Clamp(mountIndex, 0, AmmoInfo.Slots - 1);
+        if (p == Place.Ammo) ammoMount = Mathf.Clamp(mountIndex, 0, Mathf.Max(0, Truck.Weapons.MountCount - 1));
         else mount = mountIndex;
         RebuildOptions();
         Refresh();
@@ -178,8 +178,9 @@ public class GarageView : MonoBehaviour
                 foreach (var spec in TruckSpecs.All) options.Add(new Option { chassis = spec });
                 break;
             case Place.Ammo:
-                options.Add(new Option { isAmmo = true, ammo = AmmoType.Standard });
-                foreach (var t in AmmoInfo.Special) options.Add(new Option { isAmmo = true, ammo = t });
+                var beltPart = Loadout.GetWeapon(ammoMount);
+                foreach (var t in AmmoInfo.Special)
+                    if (beltPart != null && beltPart.weapon != null && beltPart.weapon.Accepts(t)) options.Add(new Option { isAmmo = true, ammo = t });
                 break;
             case Place.Skills:
                 for (int s = 0; s < SkillInfo.Count; s++) options.Add(new Option { isSkill = true, skill = (SkillType)s });
@@ -196,6 +197,17 @@ public class GarageView : MonoBehaviour
             rows[i].button.gameObject.SetActive(rows[i].option != null);
         }
         UpdateScrollbar();
+        LayoutRows();
+    }
+
+    // The ammo place has the belt editor above the list: the rows start lower there.
+    const float BeltPanelHeight = 178f;
+    void LayoutRows()
+    {
+        float top = place == Place.Ammo ? -58f - BeltPanelHeight : -58f;
+        for (int i = 0; i < rows.Count; i++)
+            UIFactory.Place((RectTransform)rows[i].button.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, top - i * 62f - 58f), new Vector2(-34f, top - i * 62f));
+        if (beltRoot != null) beltRoot.gameObject.SetActive(place == Place.Ammo);
     }
 
     // ---------- Scrollbar ----------
@@ -262,7 +274,7 @@ public class GarageView : MonoBehaviour
         if (o.set >= 0) return Truck.Weapons.mountSets[o.set].name;
         if (o.isTrailer) return o.trailer == 0 ? "Прицеп с орудием" : "Второй прицеп (за первым)";
         if (o.isSkill) return $"{SkillInfo.Name(o.skill)}  [{SkillInfo.KeyName(o.skill)}]";
-        if (o.isAmmo) return o.ammo == AmmoType.Standard ? "Пусто (снять пакет)" : $"{AmmoInfo.Name(o.ammo)} ×{AmmoInfo.PackRounds}";
+        if (o.isAmmo) return AmmoInfo.Name(o.ammo);
         string owned = "";
         if (o.part.slot == PartSlot.Weapon && Loadout.WeaponOwned(o.part) > 0)
         {
@@ -279,7 +291,7 @@ public class GarageView : MonoBehaviour
         if (o.set >= 0) return o.set == Loadout.CommittedMountSet;
         if (o.isTrailer) return o.trailer < Loadout.CommittedTrailerCount;
         if (o.isSkill) return Truck.Skills.Owns(o.skill);
-        if (o.isAmmo) return Truck.Ammo.PackType(ammoSlot) == o.ammo;
+        if (o.isAmmo) return false;   // repeatable: a slot can be bought up to 4 times, see DealFor
         if (o.part.slot == PartSlot.Weapon) return Loadout.CommittedWeapon(mount) == o.part;
         return Loadout.CommittedPart(o.part.slot) == o.part;
     }
@@ -315,11 +327,14 @@ public class GarageView : MonoBehaviour
         }
         if (o.isAmmo)
         {
-            int slot = ammoSlot;
             var type = o.ammo;
-            if (type == AmmoType.Standard) return new Deal { label = "Снять пакет", enabled = true, run = () => WorldActions.TryRemoveAmmoPack(pid, slot) };
+            int at = ammoMount;
+            var beltPart = Loadout.GetWeapon(at);
+            if (beltPart == null) return new Deal { label = "На креплении нет оружия", enabled = false };
+            int have = Truck.Ammo.OwnedSlots(beltPart, type);
+            if (have >= AmmoInfo.BeltSlots) return new Deal { label = "Куплены все 4 слота", enabled = false };
             int cost = AmmoInfo.Price(type);
-            return new Deal { label = $"Купить — {cost} био", enabled = Storage >= cost, run = () => WorldActions.TryBuyAmmoPack(pid, slot, type) };
+            return new Deal { label = $"Купить слот {have + 1}/{AmmoInfo.BeltSlots} — {cost} био", enabled = Storage >= cost, run = () => BuyAmmoSlot(pid, at, type) };
         }
         if (o.set >= 0)
         {
@@ -350,7 +365,7 @@ public class GarageView : MonoBehaviour
     {
         if (SameOption(o, previewing)) return;
         CancelPreview();
-        if (o.isSkill)
+        if (o.isSkill || o.isAmmo)
         {
             // Nothing goes on the truck; the option is only selected so the details and the buy button show.
             previewing = o;
@@ -371,14 +386,6 @@ public class GarageView : MonoBehaviour
             Refresh();
             return;
         }
-        if (o.isAmmo)
-        {
-            // Only the look changes; rounds are given when bought.
-            Truck.Ammo.PreviewSlot(ammoSlot, o.ammo);
-            previewing = o;
-            Refresh();
-            return;
-        }
         for (int i = 0; i < before.Length; i++) before[i] = Truck.Stats.Get((StatType)i);
         beforeWeapon = Loadout.GetWeapon(mount);
         Loadout.BeginPreview();
@@ -394,8 +401,41 @@ public class GarageView : MonoBehaviour
     {
         if (previewing == null) return;
         var deal = DealFor(previewing);
+        var bought = previewing;
         CancelPreview();
         if (deal.enabled && deal.run != null && deal.run()) Sfx.Play2D(Sfx.Id.Unload);
+        RebuildOptions();
+        if (bought.isAmmo) previewing = rows.Find(r => r.option != null && SameOption(r.option, bought))?.option;   // the next slot of the kind can be bought without picking it again
+        Refresh();
+    }
+
+    // Pays for one more belt slot of the kind and puts it on the first plain slot of the belt (rearranging is free).
+    bool BuyAmmoSlot(int pid, int mountIndex, AmmoType type)
+    {
+        if (!WorldActions.TryBuyAmmoSlot(pid, mountIndex, type)) return false;
+        for (int i = 0; i < AmmoInfo.BeltSlots; i++)
+            if (Truck.Ammo.Effective(mountIndex, i) == AmmoType.Standard && Truck.Ammo.CanSet(mountIndex, i, type))
+            {
+                WorldActions.TrySetBeltSlot(pid, mountIndex, i, type);
+                break;
+            }
+        return true;
+    }
+
+    void CycleBeltSlot(int slot, int direction)
+    {
+        if (Loadout.GetWeapon(ammoMount) == null) return;
+        var next = Truck.Ammo.NextKind(ammoMount, slot, direction);
+        if (WorldActions.TrySetBeltSlot(PlayerId, ammoMount, slot, next)) Sfx.Play2D(Sfx.Id.Unload);
+        Refresh();
+    }
+
+    void StepAmmoMount(int delta)
+    {
+        int count = Truck.Weapons.MountCount;
+        if (count <= 0) return;
+        CancelPreview();
+        ammoMount = ((ammoMount + delta) % count + count) % count;
         RebuildOptions();
         Refresh();
     }
@@ -414,8 +454,26 @@ public class GarageView : MonoBehaviour
         if (!IsOpen || Truck == null) return;
         HandlePointer();
         if (mount >= Truck.Weapons.MountCount) mount = 0;
+        if (ammoMount >= Truck.Weapons.MountCount) ammoMount = 0;
+        if (place == Place.Ammo) HandleBeltPointer();
+        else hoveredSlot = -1;
         SyncHotspots();
         Refresh();
+    }
+
+    // Belt slot buttons: hover shows the kind in the details, right click goes back one kind (left click is the button).
+    void HandleBeltPointer()
+    {
+        hoveredSlot = -1;
+        var mouse = Mouse.current;
+        if (mouse == null || beltSlotButtons.Count == 0) return;
+        Vector2 pos = mouse.position.ReadValue();
+        for (int i = 0; i < beltSlotButtons.Count; i++)
+        {
+            if (!RectTransformUtility.RectangleContainsScreenPoint((RectTransform)beltSlotButtons[i].transform, pos, null)) continue;
+            hoveredSlot = i;
+            if (mouse.rightButton.wasPressedThisFrame) CycleBeltSlot(i, -1);
+        }
     }
 
     // Drag = orbit, wheel = zoom (not over the panels).
@@ -464,7 +522,7 @@ public class GarageView : MonoBehaviour
     void AddHotspot(Place p, int m = 0)
     {
         var h = new Hotspot { place = p, mount = m };
-        h.button = SovietUI.Button("Hotspot_" + p + m, hotspotLayer, () => Select(p, m), out h.label, 18, true, 1, 0.5f);
+        h.button = SovietUI.Button("Hotspot_" + p + m, hotspotLayer, () => HotspotClicked(p, m), out h.label, 18, true, 1, 0.5f);
         h.rect = (RectTransform)h.button.transform;
         h.rect.anchorMin = h.rect.anchorMax = Vector2.zero;
         h.rect.pivot = new Vector2(0.5f, 0f);
@@ -478,6 +536,19 @@ public class GarageView : MonoBehaviour
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         r.receiveShadows = false;
         hotspots.Add(h);
+    }
+
+    // A mount label: the weapon list in the weapon place, the belt of that gun in the ammo place.
+    void HotspotClicked(Place p, int m)
+    {
+        if (place == Place.Ammo && p == Place.Mount)
+        {
+            CancelPreview();
+            ammoMount = m;
+            RebuildOptions();
+            Refresh();
+        }
+        else Select(p, m);
     }
 
     void SyncHotspots()
@@ -498,7 +569,6 @@ public class GarageView : MonoBehaviour
             AddHotspot(Place.Cargo);
             AddHotspot(Place.Fuel);
             AddHotspot(Place.Chassis);
-            for (int s = 0; s < AmmoInfo.Slots; s++) AddHotspot(Place.Ammo, s);
         }
 
         var cam = Camera.main;
@@ -506,7 +576,7 @@ public class GarageView : MonoBehaviour
         foreach (var h in hotspots)
         {
             Vector3 world = HotspotPoint(h);
-            bool selected = h.place == place && (h.place == Place.Mount ? h.mount == mount : h.place != Place.Ammo || h.mount == ammoSlot);
+            bool selected = h.place == Place.Mount ? (place == Place.Mount && h.mount == mount) || (place == Place.Ammo && h.mount == ammoMount) : h.place == place;
             float pulse = 1f + 0.12f * Mathf.Sin(Time.unscaledTime * 4f + h.mount);
             h.marker.transform.position = world;
             h.marker.transform.localScale = Vector3.one * (selected ? 0.42f : 0.3f) * pulse;
@@ -529,6 +599,7 @@ public class GarageView : MonoBehaviour
             case Place.Mount:
                 var w = Loadout.GetWeapon(h.mount);
                 string who = Truck.Weapons.IsTrailerMount(h.mount) ? "Пр." + (Truck.Weapons.TrailerOfMount(h.mount) + 1) : (h.mount + 1).ToString();
+                if (place == Place.Ammo && w != null) return $"{who}: {BeltTag(h.mount)}";
                 return $"{who}: {(w != null ? Short(w.displayName) : "пусто")}";
             case Place.Platform: return "Платформа";
             case Place.Trailers: return Truck.Trailers.Count > 0 ? $"Прицепы: {Truck.Trailers.Count}" : "Прицеп";
@@ -536,11 +607,20 @@ public class GarageView : MonoBehaviour
             case Place.Armor: return "Броня";
             case Place.Cargo: return "Кузов";
             case Place.Fuel: return "Бак";
-            case Place.Ammo:
-                var type = Truck.Ammo.DisplayType(h.mount);
-                return $"Пак {h.mount + 1}: {(type == AmmoType.Standard ? "пусто" : AmmoInfo.Tag(type))}";
             default: return "Шасси";
         }
+    }
+
+    // Four pips in kind colours (hotspot label in the ammo place).
+    string BeltTag(int m)
+    {
+        var b = new StringBuilder();
+        for (int i = 0; i < AmmoInfo.BeltSlots; i++)
+        {
+            var t = Truck.Ammo.Effective(m, i);
+            b.Append("<color=#").Append(SovietUI.Hex(t == AmmoType.Standard ? SovietUI.Muted : AmmoInfo.Tint(t))).Append(">").Append(t == AmmoType.Standard ? "▪" : "■").Append("</color>");
+        }
+        return b.ToString();
     }
 
     static string Short(string name) => name.Length > 16 ? name.Substring(0, 15) + "…" : name;
@@ -567,7 +647,6 @@ public class GarageView : MonoBehaviour
             case Place.Armor: return t.TransformPoint(new Vector3(spec.halfWidth + 0.4f, spec.cabRoof * 0.6f, (spec.cabRear + spec.windshield) * 0.5f));
             case Place.Cargo: return t.TransformPoint(new Vector3(spec.halfWidth + 0.4f, spec.platformHeight + 0.4f, spec.zRear + 0.8f));
             case Place.Fuel: return t.TransformPoint(new Vector3(-spec.halfWidth - 0.3f, 0.75f, (spec.cabRear + spec.rearAxleZ) * 0.5f));
-            case Place.Ammo: return t.TransformPoint(AmmoPackVisuals.SlotPosition(spec, h.mount) + Vector3.up * 0.3f);
             default: return t.TransformPoint(new Vector3(0f, spec.height * 0.55f, spec.zFront + 0.6f));
         }
     }
@@ -593,13 +672,15 @@ public class GarageView : MonoBehaviour
             if (o == null) continue;
             bool committed = IsCommitted(o);
             bool shown = SameOption(o, previewing);
+            bool ownedAmmo = o.isAmmo && Truck.Ammo.Owns(Loadout.GetWeapon(ammoMount), o.ammo);
             var deal = DealFor(o);
             row.name.text = (o.chassis != null && !game.baseController.IsTruckUnlocked(o.chassis.id) ? "<color=#" + SovietUI.Hex(SovietUI.Muted) + ">" + OptionName(o) + "</color>" : "" + OptionName(o) + "")
                             + "\n<size=16>" + Summary(o) + "</size>";
-            row.tag.text = committed ? (o.isSkill ? "куплено" : "установлено") : shown ? "<color=#" + SovietUI.Hex(SovietUI.Amber) + ">просмотр</color>" : PriceTag(o, deal);
-            row.bg.color = committed ? Installed : shown ? Previewed : Color.white;
+            row.tag.text = committed ? (o.isSkill ? "куплено" : "установлено") : shown && !o.isAmmo ? "<color=#" + SovietUI.Hex(SovietUI.Amber) + ">просмотр</color>" : PriceTag(o, deal);
+            row.bg.color = committed ? Installed : shown ? Previewed : ownedAmmo ? Installed : Color.white;
         }
 
+        if (place == Place.Ammo) RefreshBelt();
         details.text = Details();
         if (previewing != null)
         {
@@ -671,7 +752,7 @@ public class GarageView : MonoBehaviour
             case Place.Cargo: return "Кузов  <size=18>— сколько биомассы везти</size>";
             case Place.Fuel: return "Топливный бак  <size=18>— дальность поездки, заправка на базе</size>";
             case Place.Skills: return "Умения  <size=18>— клавиши Z / V / G / B, перезарядка у каждого своя</size>";
-            case Place.Ammo: return $"Пакет боеприпасов {ammoSlot + 1}  <size=18>— {AmmoInfo.PackRounds} патронов, пополняется на базе</size>";
+            case Place.Ammo: return "Боеприпасы  <size=18>— лента из 4 слотов на каждое орудие</size>";
             default: return "Шасси  <size=18>— грузовики, привезённые на базу</size>";
         }
     }
@@ -693,8 +774,9 @@ public class GarageView : MonoBehaviour
         if (o.isAmmo)
         {
             int cost = AmmoInfo.Price(o.ammo);
-            if (cost <= 0) return "";
-            return (Storage >= cost ? "" : "<color=#" + SovietUI.Hex(SovietUI.Danger) + ">") + cost + " био" + (Storage >= cost ? "" : "</color>");
+            int have = Truck.Ammo.OwnedSlots(Loadout.GetWeapon(ammoMount), o.ammo);
+            if (have >= AmmoInfo.BeltSlots) return "все 4";
+            return (Storage >= cost ? "" : "<color=#" + SovietUI.Hex(SovietUI.Danger) + ">") + cost + " био/слот" + (Storage >= cost ? "" : "</color>");
         }
         if (o.set >= 0 && Loadout.OwnsMountSet(o.set)) return "куплена";
         int price = o.set >= 0 ? Truck.Weapons.mountSets[o.set].price : o.part.price;
@@ -713,7 +795,7 @@ public class GarageView : MonoBehaviour
         if (o.set >= 0) return $"креплений: {Truck.Weapons.mountSets[o.set].mounts.Length}";
         if (o.isTrailer) return o.trailer == 0 ? "одно орудие, цепляется к грузовику" : "ещё одно орудие, цепляется к первому прицепу";
         if (o.isSkill) return $"клавиша {SkillInfo.KeyName(o.skill)}, перезарядка {SkillInfo.BaseCooldown(o.skill) / 60f:0} мин";
-        if (o.isAmmo) return o.ammo == AmmoType.Standard ? "слот без патронов" : AmmoInfo.Description(o.ammo);
+        if (o.isAmmo) return $"куплено слотов: {Truck.Ammo.OwnedSlots(Loadout.GetWeapon(ammoMount), o.ammo)} из {AmmoInfo.BeltSlots}";
         var p = o.part;
         if (p.weapon != null)
         {
@@ -826,19 +908,31 @@ public class GarageView : MonoBehaviour
         return sb.ToString();
     }
 
-    // Ammo place: what every pack holds and the totals per kind. Previewed packs show as "просмотр".
+    // Ammo place: what the picked (or hovered belt slot's) kind does, how many of its slots are bought, and how the belt works.
     string AmmoDetails()
     {
         var ammo = Truck.Ammo;
-        sb.Append("Пакеты на грузовике\n");
-        for (int s = 0; s < AmmoInfo.Slots; s++)
+        var part = Loadout.GetWeapon(ammoMount);
+        if (part == null) return "<size=19>На этом креплении нет оружия. Поставь орудие — у него появится своя лента.</size>";
+        AmmoType shownKind = AmmoType.Standard;
+        bool have = false;
+        if (hoveredSlot >= 0) { shownKind = ammo.Effective(ammoMount, hoveredSlot); have = true; }
+        else if (previewing != null && previewing.isAmmo) { shownKind = previewing.ammo; have = true; }
+        if (have)
         {
-            var type = ammo.PackType(s);
-            string line = type == AmmoType.Standard ? "пусто" : $"{AmmoInfo.Name(type)}  {ammo.PackRounds(s)}/{AmmoInfo.PackRounds}";
-            if (ammo.IsPreviewing(s) && ammo.DisplayType(s) != type) line += "  → <color=#" + SovietUI.Hex(SovietUI.Amber) + ">" + (ammo.DisplayType(s) == AmmoType.Standard ? "пусто" : AmmoInfo.Name(ammo.DisplayType(s))) + "</color>";
-            sb.Append(s == ammoSlot ? "<size=19>" : "<size=19>").Append(s + 1).Append(": ").Append(line).Append(s == ammoSlot ? "</size>\n" : "</size>\n");
+            sb.Append("<size=21><b><color=#").Append(SovietUI.Hex(shownKind == AmmoType.Standard ? SovietUI.Muted : AmmoInfo.Tint(shownKind))).Append(">").Append(AmmoInfo.Name(shownKind)).Append("</color></b></size>\n");
+            sb.Append("<size=18>").Append(AmmoInfo.Description(shownKind)).Append("</size>\n");
+            if (shownKind != AmmoType.Standard)
+            {
+                int owned = ammo.OwnedSlots(part, shownKind);
+                int onBelt = 0;
+                for (int i = 0; i < AmmoInfo.BeltSlots; i++) if (ammo.Effective(ammoMount, i) == shownKind) onBelt++;
+                sb.Append("<size=18>Куплено слотов для «").Append(part.displayName).Append("»: ").Append(owned).Append("/").Append(AmmoInfo.BeltSlots)
+                  .Append(", на ленте: ").Append(onBelt).Append(" (").Append(onBelt * 25).Append("% выстрелов). Слот стоит ").Append(AmmoInfo.Price(shownKind)).Append(" био, цена не растёт.</size>\n");
+            }
         }
-        sb.Append("<size=17><color=#" + SovietUI.Hex(SovietUI.Muted) + ">Обычные патроны бесконечны. Типы можно смешивать: 4 пакета — это 1000 патронов одного типа, 500+500 или по 250 каждого. Пополнение — на базе, бесплатно. Тип для каждого орудия — клавиша Q.</color></size>");
+        sb.Append("<size=17><color=#").Append(SovietUI.Hex(SovietUI.Muted)).Append(">Выстрелы идут по ленте 1→4 и по кругу, один слот на выстрел. Патроны не кончаются (счёта нет). ")
+          .Append("Купленные слоты принадлежат типу орудия (сдвоенное делит с одинарным) и пропадают вместе с ним. Смена слотов бесплатна.</color></size>");
         return sb.ToString();
     }
 
@@ -860,6 +954,67 @@ public class GarageView : MonoBehaviour
     }
 
     // ---------- UI ----------
+
+    RectTransform beltRoot;
+    Button beltPrev, beltNext;
+    Text beltMountLabel, beltHint;
+    readonly List<Button> beltSlotButtons = new List<Button>();
+    readonly List<Text> beltSlotLabels = new List<Text>();
+    readonly List<Image> beltSlotImages = new List<Image>();
+
+    // Belt editor (ammo place): mount switcher, the four belt slots (click = next kind, right click = previous), a hint line.
+    void BuildBeltPanel(Transform parent)
+    {
+        beltRoot = new GameObject("Belt", typeof(RectTransform)).GetComponent<RectTransform>();
+        beltRoot.SetParent(parent, false);
+        UIFactory.Place(beltRoot, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -58f - BeltPanelHeight), new Vector2(0f, -58f));
+        beltPrev = SovietUI.FlatButton("BeltPrev", beltRoot, () => StepAmmoMount(-1), out var pl, 22);
+        pl.text = "◄";
+        UIFactory.Place((RectTransform)beltPrev.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(10f, -46f), new Vector2(60f, 0f));
+        beltNext = SovietUI.FlatButton("BeltNext", beltRoot, () => StepAmmoMount(1), out var nl, 22);
+        nl.text = "►";
+        UIFactory.Place((RectTransform)beltNext.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-60f, -46f), new Vector2(-10f, 0f));
+        beltMountLabel = SovietUI.Body("Mount", beltRoot, 20, TextAnchor.MiddleCenter);
+        UIFactory.Place(beltMountLabel.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(68f, -46f), new Vector2(-68f, 0f));
+        for (int i = 0; i < AmmoInfo.BeltSlots; i++)
+        {
+            int index = i;
+            var b = SovietUI.FlatButton("Slot" + i, beltRoot, () => CycleBeltSlot(index, 1), out var dummy, 18);
+            dummy.text = "";
+            float w = 1f / AmmoInfo.BeltSlots;
+            var rt = (RectTransform)b.transform;
+            rt.anchorMin = new Vector2(i * w, 1f);
+            rt.anchorMax = new Vector2((i + 1) * w, 1f);
+            rt.offsetMin = new Vector2(i == 0 ? 10f : 4f, -142f);
+            rt.offsetMax = new Vector2(i == AmmoInfo.BeltSlots - 1 ? -10f : -4f, -54f);
+            var label = SovietUI.Body("Label", b.transform, 19, TextAnchor.MiddleCenter);
+            UIFactory.Place(label.rectTransform, Vector2.zero, Vector2.one, new Vector2(4f, 4f), new Vector2(-4f, -4f));
+            beltSlotButtons.Add(b);
+            beltSlotLabels.Add(label);
+            beltSlotImages.Add(b.GetComponent<Image>());
+        }
+        beltHint = SovietUI.Body("Hint", beltRoot, 16, TextAnchor.UpperLeft, SovietUI.Muted);
+        UIFactory.Place(beltHint.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(14f, -176f), new Vector2(-14f, -146f));
+        beltRoot.gameObject.SetActive(false);
+    }
+
+    void RefreshBelt()
+    {
+        var part = Loadout.GetWeapon(ammoMount);
+        var ammo = Truck.Ammo;
+        string who = Truck.Weapons.IsTrailerMount(ammoMount) ? $"Прицеп {Truck.Weapons.TrailerOfMount(ammoMount) + 1}" : $"Крепление {ammoMount + 1}";
+        beltMountLabel.text = part != null ? $"{who}: <b>{part.displayName}</b>" : $"{who}: пусто";
+        beltPrev.interactable = beltNext.interactable = Truck.Weapons.MountCount > 1;
+        for (int i = 0; i < beltSlotButtons.Count; i++)
+        {
+            var t = part != null ? ammo.Effective(ammoMount, i) : AmmoType.Standard;
+            bool special = t != AmmoType.Standard;
+            beltSlotButtons[i].interactable = part != null;
+            beltSlotImages[i].color = special ? Color.Lerp(Color.white, AmmoInfo.Tint(t), 0.6f) : Color.white;
+            beltSlotLabels[i].text = $"<size=16>слот {i + 1}</size>\n<size=15><b>{AmmoInfo.Name(t)}</b></size>";
+        }
+        beltHint.text = "Клик по слоту — сменить тип (только купленные), ПКМ — назад. Ниже покупка слотов.";
+    }
 
     void Build()
     {
@@ -896,7 +1051,7 @@ public class GarageView : MonoBehaviour
         foreach (Place p in Enum.GetValues(typeof(Place)))
         {
             var pp = p;
-            var b = SovietUI.FlatButton("Place_" + p, left.transform, () => Select(pp, pp == Place.Mount ? mount : 0), out var label, 22);
+            var b = SovietUI.FlatButton("Place_" + p, left.transform, () => Select(pp, pp == Place.Mount ? mount : pp == Place.Ammo ? ammoMount : 0), out var label, 22);
             label.text = p == Place.Skills ? "Умения" : p == Place.Platform ? "Платформа" : p == Place.Wheels ? "Колёса" : p == Place.Armor ? "Броня" : p == Place.Cargo ? "Кузов" : p == Place.Fuel ? "Топливный бак" : p == Place.Chassis ? "Шасси" : p == Place.Ammo ? "Боеприпасы" : p == Place.Trailers ? "Прицепы" : "Оружие";
             UIFactory.Place((RectTransform)b.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, y - 50f), new Vector2(-10f, y));
             placeButtons.Add(b);
@@ -949,6 +1104,8 @@ public class GarageView : MonoBehaviour
         scrollHandle = UIFactory.Image("Handle", scrollTrack.transform, SovietUI.Amber);
         scrollHandle.raycastTarget = false;
         scrollTrack.gameObject.SetActive(false);
+
+        BuildBeltPanel(right.transform);
 
         var detailBg = SovietUI.Inset("Details", right.transform);
         UIFactory.Place(detailBg.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(10f, 70f), new Vector2(-10f, 300f));

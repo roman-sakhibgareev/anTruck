@@ -42,14 +42,6 @@ public class LocalTruckInput : MonoBehaviour
                 else if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame) TargetModes.Current = TargetMode.Fattest;
                 else if (kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame) TargetModes.Current = TargetMode.Weakest;
             }
-            // Ammo: X picks the turret, Q cycles the kind it fires (Shift+Q backwards).
-            if (truck.Ammo != null && truck.Weapons != null)
-            {
-                int mounts = truck.Weapons.MountCount;
-                if (mounts > 0 && kb.xKey.wasPressedThisFrame) truck.Ammo.SelectedMount = (truck.Ammo.SelectedMount + 1) % mounts;
-                if (mounts > 0 && kb.qKey.wasPressedThisFrame)
-                    truck.Ammo.Cycle(Mathf.Clamp(truck.Ammo.SelectedMount, 0, mounts - 1), kb.leftShiftKey.isPressed || kb.rightShiftKey.isPressed ? -1 : 1);
-            }
         }
         if (DebugOptions.TryGetAutopilot(truck.transform, out float autoThrottle, out float autoSteer))
         {

@@ -1,5 +1,7 @@
 # Ammo packs and ammo types
 
+> **Superseded 2026-10-17 by the ammo belt: see [AMMO_BELT.md](AMMO_BELT.md).** Packs, rounds, refill, the Q/Shift+Q/X selector and the old HUD strip are gone. Still valid here: the kinds and their numbers, prices per kind (now per belt slot), the free piercing shot, Blender pack models.
+
 **Status:** six special kinds now (electric + frozen added 2026-10-17, compiled only, not seen in play; numbers unbalanced). Built and checked in Play Mode; Blender models AP_Explosive/Piercing/Poison/Fire (request #9) are now in use, textured, in the right slots on the GAZ-AA bed. Explosive and piercing rounds not seen hitting ants; balance untested.
 
 ## What it does

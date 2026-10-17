@@ -1,219 +1,359 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
-// Ammo of one truck. Standard rounds are infinite; the special kinds sit in up to four ammo packs
-// (AmmoInfo.Slots x AmmoInfo.PackRounds rounds, each pack holds one kind, kinds can be mixed). The
-// packs are bought in the garage and saved in TruckState; at the base they refill for free. All
-// mounts draw from the same pool per kind, and every mount picks the kind it fires (Selected).
-// Garage previews only change what is shown (DisplayType), never the rounds. Docs/Design/AMMO_PACKS.md.
+// Ammo of one truck: an ammo BELT per weapon mount (Docs/Design/AMMO_BELT.md).
+//  - A belt has AmmoInfo.BeltSlots (4) slots; each holds Standard or one special kind. The weapon fires the
+//    slots in order, one slot per trigger pull (a shotgun's pellets, a twin's two barrels and a double-shot
+//    volley share that one slot), then starts over.
+//  - A special kind must be bought for the weapon TYPE (Key: a twin shares its single's key). What is bought
+//    is a number of belt slots of that kind (0..4) at a fixed price per slot (AmmoInfo.Price); a belt may hold
+//    up to that many slots of the kind. Rearranging the belt is free; the rounds are not counted (no packs).
+//  - Belts are saved per mount in TruckState.ammoBelt, the bought slots per weapon type in ammoOwnKeys/Packed.
+//  - What really fires is Effective(): a stored slot the weapon refuses (WeaponDefinition.Accepts) or has not
+//    bought (weapon swapped) fires as Standard, but the stored kind is kept for when the gun comes back.
+// The bed ammo-pack models (AmmoPackVisuals) now only show which special kinds are in use (DisplayType).
 public class TruckAmmo : MonoBehaviour
 {
-    const int MaxMounts = 8;
+    public const int MaxMounts = 8;
+    const int BitsPerKind = 3;
 
     TruckEntity entity;
-    readonly int[] preview = { -1, -1, -1, -1 };
-    readonly int[] selected = new int[MaxMounts];
-    bool selectedLoaded;
+    readonly int[] cursor = new int[MaxMounts];        // next belt slot to fire, per mount (not saved)
+    readonly int[] lastFired = new int[MaxMounts];     // slot fired last (HUD), -1 none
+    bool migrated;
 
     public event Action Changed;
-    // HUD: when the packs were last topped up at the base / when a mount fell back to standard rounds.
-    public float LastRefill { get; private set; } = -100f;
-    public float LastFallback { get; private set; } = -100f;
-    public int FallbackMount { get; private set; }
-    // The mount the ammo key changes.
-    public int SelectedMount { get; set; }
 
     TruckEntity Entity => entity != null ? entity : entity = GetComponent<TruckEntity>();
     TruckState State => Entity.State;
 
-    void Ensure()
+    void Awake()
     {
-        var s = State;
-        if (s.ammoPackType == null || s.ammoPackType.Length != AmmoInfo.Slots) Array.Resize(ref s.ammoPackType, AmmoInfo.Slots);
-        if (s.ammoPackRounds == null || s.ammoPackRounds.Length != AmmoInfo.Slots) Array.Resize(ref s.ammoPackRounds, AmmoInfo.Slots);
+        for (int i = 0; i < MaxMounts; i++) lastFired[i] = -1;
     }
 
-    // ---------- Packs ----------
+    // ---------- Weapon type key and ownership ----------
 
-    public AmmoType PackType(int slot)
+    // Ammo belongs to the weapon type: a twin shares the key of the single it upgrades.
+    public static string Key(TruckPart part)
     {
-        if (slot < 0 || slot >= AmmoInfo.Slots) return AmmoType.Standard;
-        Ensure();
-        return (AmmoType)State.ammoPackType[slot];
+        if (part == null || part.slot != PartSlot.Weapon) return null;
+        return part.upgradeOf != null ? part.upgradeOf.id : part.id;
     }
 
-    public int PackRounds(int slot)
+    int FindOwn(string key)
     {
-        if (slot < 0 || slot >= AmmoInfo.Slots) return 0;
-        Ensure();
-        return State.ammoPackRounds[slot];
+        var keys = State.ammoOwnKeys;
+        if (keys == null || key == null) return -1;
+        for (int i = 0; i < keys.Length; i++) if (keys[i] == key) return i;
+        return -1;
     }
 
-    // What the truck shows in a slot: the previewed pack while the garage previews one.
-    public AmmoType DisplayType(int slot)
+    // Belt slots of kind 't' bought for the weapon type of 'part' (0..BeltSlots).
+    public int OwnedSlots(TruckPart part, AmmoType t)
     {
-        if (slot >= 0 && slot < AmmoInfo.Slots && preview[slot] >= 0) return (AmmoType)preview[slot];
-        return PackType(slot);
+        if (t == AmmoType.Standard) return AmmoInfo.BeltSlots;
+        int at = FindOwn(Key(part));
+        if (at < 0 || State.ammoOwnPacked == null || at >= State.ammoOwnPacked.Length) return 0;
+        return (State.ammoOwnPacked[at] >> ((int)t * BitsPerKind)) & 7;
     }
 
-    public bool IsPreviewing(int slot) => slot >= 0 && slot < AmmoInfo.Slots && preview[slot] >= 0;
-
-    public int Count(AmmoType t)
+    // Has any slot of this kind been bought for the weapon (card hook: "weapon owns ammo kind X").
+    public bool Owns(TruckPart part, AmmoType t) => OwnedSlots(part, t) > 0;
+    // Same for the weapon currently on a mount.
+    public bool OwnsOnMount(int mount, AmmoType t) => Owns(PartOf(mount), t);
+    // Does any weapon on the truck have this kind bought and on its belt (card hook: effects that need the kind in play).
+    public bool InUse(AmmoType t)
     {
-        if (t == AmmoType.Standard) return int.MaxValue;
-        Ensure();
-        int sum = 0;
-        for (int i = 0; i < AmmoInfo.Slots; i++)
-            if (State.ammoPackType[i] == (int)t) sum += State.ammoPackRounds[i];
-        return sum;
-    }
-
-    public int Capacity(AmmoType t)
-    {
-        Ensure();
-        int sum = 0;
-        for (int i = 0; i < AmmoInfo.Slots; i++)
-            if (State.ammoPackType[i] == (int)t) sum += AmmoInfo.PackRounds;
-        return sum;
-    }
-
-    public int PacksInstalled()
-    {
-        Ensure();
-        int n = 0;
-        for (int i = 0; i < AmmoInfo.Slots; i++) if (State.ammoPackType[i] != 0) n++;
-        return n;
-    }
-
-    // Puts a full pack of 'type' in the slot (Standard empties it). No payment: WorldActions does that.
-    public void Install(int slot, AmmoType type)
-    {
-        if (slot < 0 || slot >= AmmoInfo.Slots) return;
-        Ensure();
-        State.ammoPackType[slot] = (int)type;
-        State.ammoPackRounds[slot] = type == AmmoType.Standard ? 0 : AmmoInfo.PackRounds;
-        Changed?.Invoke();
-    }
-
-    public void Remove(int slot) => Install(slot, AmmoType.Standard);
-
-    // Everything is gone with the truck (death).
-    public void Clear()
-    {
-        State.ammoPackType = new int[AmmoInfo.Slots];
-        State.ammoPackRounds = new int[AmmoInfo.Slots];
-        ClearPreview();
-        Changed?.Invoke();
-    }
-
-    public void SetFraction(float fraction)
-    {
-        Ensure();
-        for (int i = 0; i < AmmoInfo.Slots; i++)
-            if (State.ammoPackType[i] != 0) State.ammoPackRounds[i] = Mathf.RoundToInt(AmmoInfo.PackRounds * Mathf.Clamp01(fraction));
-    }
-
-    // Tops up every pack. Returns true when something was added.
-    public bool RefillAll()
-    {
-        Ensure();
-        bool added = false;
-        for (int i = 0; i < AmmoInfo.Slots; i++)
-        {
-            if (State.ammoPackType[i] == 0 || State.ammoPackRounds[i] >= AmmoInfo.PackRounds) continue;
-            State.ammoPackRounds[i] = AmmoInfo.PackRounds;
-            added = true;
-        }
-        if (added) LastRefill = Time.time;
-        return added;
-    }
-
-    // Takes one round of 'type' from the packs (first slot first).
-    public bool TryConsume(AmmoType type)
-    {
-        if (type == AmmoType.Standard || DebugOptions.InfiniteAmmo) return true;
-        Ensure();
-        for (int i = 0; i < AmmoInfo.Slots; i++)
-        {
-            if (State.ammoPackType[i] != (int)type || State.ammoPackRounds[i] <= 0) continue;
-            State.ammoPackRounds[i]--;
-            return true;
-        }
+        for (int m = 0; m < MaxMounts; m++)
+            for (int s = 0; s < AmmoInfo.BeltSlots; s++)
+                if (Effective(m, s) == t) return true;
         return false;
     }
 
-    // ---------- Garage preview ----------
-
-    public void PreviewSlot(int slot, AmmoType type)
+    // Raises the bought slot count of a kind by one (payment is WorldActions' job). False at the maximum.
+    public bool GrantSlot(TruckPart part, AmmoType t)
     {
-        if (slot < 0 || slot >= AmmoInfo.Slots) return;
-        preview[slot] = (int)type;
+        string key = Key(part);
+        if (key == null || t == AmmoType.Standard || OwnedSlots(part, t) >= AmmoInfo.BeltSlots) return false;
+        if (part.weapon != null && !part.weapon.Accepts(t)) return false;
+        SetOwned(key, t, OwnedSlots(part, t) + 1);
+        Changed?.Invoke();
+        return true;
+    }
+
+    void SetOwned(string key, AmmoType t, int count)
+    {
+        var s = State;
+        int at = FindOwn(key);
+        if (at < 0)
+        {
+            var keys = new List<string>(s.ammoOwnKeys ?? new string[0]);
+            var packed = new List<int>(s.ammoOwnPacked ?? new int[0]);
+            while (packed.Count < keys.Count) packed.Add(0);
+            keys.Add(key);
+            packed.Add(0);
+            s.ammoOwnKeys = keys.ToArray();
+            s.ammoOwnPacked = packed.ToArray();
+            at = keys.Count - 1;
+        }
+        int shift = (int)t * BitsPerKind;
+        s.ammoOwnPacked[at] = (s.ammoOwnPacked[at] & ~(7 << shift)) | (Mathf.Clamp(count, 0, AmmoInfo.BeltSlots) << shift);
+    }
+
+    TruckPart PartOf(int mount) => Entity != null && Entity.Loadout != null ? Entity.Loadout.GetWeapon(mount) : null;
+
+    // ---------- Belt ----------
+
+    void EnsureBelt()
+    {
+        var s = State;
+        int need = MaxMounts * AmmoInfo.BeltSlots;
+        if (s.ammoBelt == null || s.ammoBelt.Length != need)
+        {
+            var grown = new int[need];
+            if (s.ammoBelt != null) Array.Copy(s.ammoBelt, grown, Mathf.Min(need, s.ammoBelt.Length));
+            s.ammoBelt = grown;
+        }
+    }
+
+    // What the player set in a slot (may be invalid for the weapon now on the mount).
+    public AmmoType Stored(int mount, int slot)
+    {
+        if (mount < 0 || mount >= MaxMounts || slot < 0 || slot >= AmmoInfo.BeltSlots) return AmmoType.Standard;
+        EnsureBelt();
+        int v = State.ammoBelt[mount * AmmoInfo.BeltSlots + slot];
+        return v >= 0 && v <= (int)AmmoType.Frozen ? (AmmoType)v : AmmoType.Standard;
+    }
+
+    // What really fires from this slot: the stored kind if the weapon accepts it and enough slots of it are bought
+    // (counting the same kind in the slots before this one), else Standard.
+    public AmmoType Effective(int mount, int slot)
+    {
+        var t = Stored(mount, slot);
+        if (t == AmmoType.Standard) return t;
+        var part = PartOf(mount);
+        if (part == null || part.weapon == null || !part.weapon.Accepts(t)) return AmmoType.Standard;
+        int before = 0;
+        for (int i = 0; i < slot; i++) if (Stored(mount, i) == t) before++;
+        return before < OwnedSlots(part, t) ? t : AmmoType.Standard;
+    }
+
+    // Slots of a kind on the belt of a mount (as stored, except slot 'ignore').
+    int UsedElsewhere(int mount, AmmoType t, int ignore)
+    {
+        int n = 0;
+        for (int i = 0; i < AmmoInfo.BeltSlots; i++) if (i != ignore && Stored(mount, i) == t) n++;
+        return n;
+    }
+
+    // Can this slot take the kind: weapon accepts it and a bought slot of it is free on this belt.
+    public bool CanSet(int mount, int slot, AmmoType t)
+    {
+        if (mount < 0 || mount >= MaxMounts || slot < 0 || slot >= AmmoInfo.BeltSlots) return false;
+        if (t == AmmoType.Standard) return true;
+        var part = PartOf(mount);
+        if (part == null || part.weapon == null || !part.weapon.Accepts(t)) return false;
+        return UsedElsewhere(mount, t, slot) < OwnedSlots(part, t);
+    }
+
+    public bool SetSlot(int mount, int slot, AmmoType t)
+    {
+        if (!CanSet(mount, slot, t)) return false;
+        EnsureBelt();
+        State.ammoBelt[mount * AmmoInfo.BeltSlots + slot] = (int)t;
+        Changed?.Invoke();
+        return true;
+    }
+
+    // Garage click: the next kind this slot may hold (Standard, then every bought kind with a free slot, then Standard again).
+    public AmmoType NextKind(int mount, int slot, int direction = 1)
+    {
+        var order = new List<AmmoType> { AmmoType.Standard };
+        order.AddRange(AmmoInfo.Special);
+        var current = Effective(mount, slot);
+        int at = order.IndexOf(current);
+        for (int step = 1; step <= order.Count; step++)
+        {
+            var t = order[((at + step * direction) % order.Count + order.Count) % order.Count];
+            if (CanSet(mount, slot, t)) return t;
+        }
+        return current;
+    }
+
+    public void CycleSlot(int mount, int slot, int direction = 1) => SetSlot(mount, slot, NextKind(mount, slot, direction));
+
+    // Writes the effective kinds back (garage: after a weapon changed, so stale stored kinds do not linger).
+    public void Normalize(int mount)
+    {
+        EnsureBelt();
+        for (int i = 0; i < AmmoInfo.BeltSlots; i++) State.ammoBelt[mount * AmmoInfo.BeltSlots + i] = (int)Effective(mount, i);
+    }
+
+    // Special slots on the effective belt of a mount.
+    public int SpecialCount(int mount)
+    {
+        int n = 0;
+        for (int i = 0; i < AmmoInfo.BeltSlots; i++) if (Effective(mount, i) != AmmoType.Standard) n++;
+        return n;
+    }
+
+    public bool AnySpecial()
+    {
+        for (int m = 0; m < MaxMounts; m++) if (SpecialCount(m) > 0) return true;
+        return false;
+    }
+
+    // ---------- Firing ----------
+
+    // The slot the next shot of the mount uses (HUD highlight).
+    public int NextSlot(int mount) => mount >= 0 && mount < MaxMounts ? cursor[mount] % AmmoInfo.BeltSlots : 0;
+    public int LastSlot(int mount) => mount >= 0 && mount < MaxMounts ? lastFired[mount] : -1;
+
+    // A mount fires one trigger pull: the kind of the next belt slot, then the belt moves on. Towers and
+    // previews never come here. 'weapon' is kept for the call site (the belt already respects its refusals).
+    public AmmoType Resolve(int mount, WeaponDefinition weapon = null)
+    {
+        if (mount < 0 || mount >= MaxMounts) return AmmoType.Standard;
+        int slot = cursor[mount] % AmmoInfo.BeltSlots;
+        cursor[mount] = (slot + 1) % AmmoInfo.BeltSlots;
+        lastFired[mount] = slot;
+        var kind = Effective(mount, slot);
+        if (weapon != null && kind != AmmoType.Standard && !weapon.Accepts(kind)) kind = AmmoType.Standard;
+        return kind;
+    }
+
+    // ---------- Hooks for level-up cards (not used by any card yet) ----------
+
+    // Multiplies how long poison / fire / frost last (AntManager.ApplyStatus reads it).
+    public float DotDurationMultiplier => 1f;
+    // Multiplies the burst radius of explosive rounds (to be read where ProjectileSystem.Fire sets the splash radius).
+    public float ExplosionRadiusMultiplier => 1f;
+
+    // ---------- Bed pack models ----------
+
+    // The bed shows one pack model per special kind in use (up to four, in enum order): a look only.
+    public AmmoType DisplayType(int slot)
+    {
+        if (slot < 0 || slot >= AmmoInfo.Slots) return AmmoType.Standard;
+        int n = 0;
+        foreach (var t in AmmoInfo.Special)
+        {
+            if (!InUse(t)) continue;
+            if (n == slot) return t;
+            n++;
+        }
+        return AmmoType.Standard;
+    }
+
+    public AmmoType PackType(int slot) => DisplayType(slot);
+
+    // ---------- Death, ownership upkeep ----------
+
+    // Truck death (after TruckLoadout.LoseInstalledWeapons): bought belt slots stay only for weapon types that are
+    // still owned (in storage); the belts start over as Standard.
+    public void OnDeath()
+    {
+        var s = State;
+        var loadout = Entity.Loadout;
+        if (s.ammoOwnKeys != null && loadout != null && loadout.catalog != null)
+        {
+            var keys = new List<string>();
+            var packed = new List<int>();
+            for (int i = 0; i < s.ammoOwnKeys.Length; i++)
+            {
+                var single = loadout.catalog.Find(s.ammoOwnKeys[i]);
+                bool kept = single != null && loadout.WeaponOwned(single) > 0;
+                if (!kept && single != null)
+                    foreach (var p in loadout.catalog.parts)
+                        if (p != null && p.upgradeOf == single && loadout.WeaponOwned(p) > 0) { kept = true; break; }
+                if (!kept || i >= s.ammoOwnPacked.Length) continue;
+                keys.Add(s.ammoOwnKeys[i]);
+                packed.Add(s.ammoOwnPacked[i]);
+            }
+            s.ammoOwnKeys = keys.ToArray();
+            s.ammoOwnPacked = packed.ToArray();
+        }
+        Clear();
+    }
+
+    // Belts start over as Standard (death, new truck). Bought slots are kept (see OnDeath).
+    public void Clear()
+    {
+        State.ammoBelt = new int[MaxMounts * AmmoInfo.BeltSlots];
+        State.ammoBeltVersion = 1;
+        State.ammoPackType = new int[0];
+        State.ammoPackRounds = new int[0];
+        for (int i = 0; i < MaxMounts; i++) { cursor[i] = 0; lastFired[i] = -1; }
         Changed?.Invoke();
     }
 
-    public void ClearPreview()
+    // ---------- Save migration ----------
+
+    // Old saves (ammoBeltVersion 0) carried ammo packs: every kind that was in a pack is bought for the weapons now on the
+    // mounts (as many slots as it had packs, at most 4) and the belts are filled with those kinds in pack order. Nothing is
+    // refunded or charged. Call after the loadout was restored. Safe to call again.
+    public void MigrateIfNeeded()
     {
-        bool any = false;
-        for (int i = 0; i < preview.Length; i++)
+        var s = State;
+        if (s.ammoBeltVersion >= 1) return;
+        migrated = true;
+        var kinds = new List<AmmoType>();
+        if (s.ammoPackType != null)
+            foreach (int v in s.ammoPackType)
+                if (v > 0 && v <= (int)AmmoType.Frozen && kinds.Count < AmmoInfo.BeltSlots) kinds.Add((AmmoType)v);
+        s.ammoBelt = new int[MaxMounts * AmmoInfo.BeltSlots];
+        s.ammoBeltVersion = 1;
+        if (kinds.Count > 0)
         {
-            if (preview[i] >= 0) any = true;
-            preview[i] = -1;
-        }
-        if (any) Changed?.Invoke();
-    }
-
-    // ---------- Selector (per mount) ----------
-
-    void LoadSelected()
-    {
-        if (selectedLoaded) return;
-        selectedLoaded = true;
-        for (int m = 0; m < MaxMounts; m++) selected[m] = PlayerPrefs.GetInt("ammo.mount" + m, 0);
-    }
-
-    // The kind a mount wants to fire (may be out of rounds: Resolve falls back).
-    public AmmoType Selected(int mount)
-    {
-        LoadSelected();
-        if (mount < 0 || mount >= MaxMounts) return AmmoType.Standard;
-        return (AmmoType)selected[mount];
-    }
-
-    public void Select(int mount, AmmoType type)
-    {
-        LoadSelected();
-        if (mount < 0 || mount >= MaxMounts) return;
-        selected[mount] = (int)type;
-        PlayerPrefs.SetInt("ammo.mount" + mount, (int)type);
-    }
-
-    // Next kind that is available (standard, then the installed kinds that still have rounds).
-    public void Cycle(int mount, int direction = 1)
-    {
-        var order = new[] { AmmoType.Standard, AmmoType.Explosive, AmmoType.Piercing, AmmoType.Poison, AmmoType.Fire, AmmoType.Electric, AmmoType.Frozen };
-        int at = Array.IndexOf(order, Selected(mount));
-        for (int step = 1; step <= order.Length; step++)
-        {
-            var t = order[((at + step * direction) % order.Length + order.Length) % order.Length];
-            if (t == AmmoType.Standard || Count(t) > 0 || DebugOptions.InfiniteAmmo && Capacity(t) > 0)
+            int mounts = Entity.Weapons != null ? Entity.Weapons.MountCount : 0;
+            for (int m = 0; m < Mathf.Min(mounts, MaxMounts); m++)
             {
-                Select(mount, t);
-                return;
+                var part = PartOf(m);
+                if (part == null || part.weapon == null) continue;
+                int slot = 0;
+                foreach (var k in kinds)
+                {
+                    if (!part.weapon.Accepts(k) || slot >= AmmoInfo.BeltSlots) continue;
+                    SetOwned(Key(part), k, Mathf.Max(OwnedSlots(part, k), CountOf(kinds, k)));
+                    s.ammoBelt[m * AmmoInfo.BeltSlots + slot++] = (int)k;
+                }
             }
         }
+        s.ammoPackType = new int[0];
+        s.ammoPackRounds = new int[0];
+        Changed?.Invoke();
     }
 
-    // A mount is about to fire: which kind goes out, and uses up one round. An empty kind falls back to standard.
-    // 'weapon' refuses some kinds (WeaponDefinition.ammoBlockMask): those go out as standard and no round is used.
-    public AmmoType Resolve(int mount, WeaponDefinition weapon = null)
+    static int CountOf(List<AmmoType> list, AmmoType t)
     {
-        var want = Selected(mount);
-        if (want == AmmoType.Standard) return want;
-        if (weapon != null && !weapon.Accepts(want)) return AmmoType.Standard;
-        if (TryConsume(want)) return want;
-        Select(mount, AmmoType.Standard);
-        LastFallback = Time.time;
-        FallbackMount = mount;
-        return AmmoType.Standard;
+        int n = 0;
+        foreach (var x in list) if (x == t) n++;
+        return n;
+    }
+
+    public bool WasMigrated => migrated;
+
+    // ---------- Debug ----------
+
+    // F1: every special kind the weapon on each mount accepts, all slots bought, the belt filled in turn.
+    public void DebugGiveAll()
+    {
+        int mounts = Entity.Weapons != null ? Entity.Weapons.MountCount : 0;
+        for (int m = 0; m < Mathf.Min(mounts, MaxMounts); m++)
+        {
+            var part = PartOf(m);
+            if (part == null) continue;
+            int slot = 0;
+            foreach (var t in AmmoInfo.Special)
+            {
+                if (!part.weapon.Accepts(t)) continue;
+                SetOwned(Key(part), t, AmmoInfo.BeltSlots);
+                if (slot < AmmoInfo.BeltSlots) State.ammoBelt[m * AmmoInfo.BeltSlots + slot++] = (int)t;
+            }
+        }
+        EnsureBelt();
+        Changed?.Invoke();
     }
 }

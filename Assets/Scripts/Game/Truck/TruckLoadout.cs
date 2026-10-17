@@ -318,7 +318,6 @@ public class TruckLoadout : MonoBehaviour
             for (int t = 0; t < snap.trailerCount; t++)
                 if (trailerParts[t] != snap.trailerParts[t]) InstallWeapon(weapons.TruckMountCount + t, snap.trailerParts[t]);
         }
-        if (entity.Ammo != null) entity.Ammo.ClearPreview();
         // Previewed armor neither heals nor hurts the truck; damage taken meanwhile stays.
         if (entity.Health != null)
         {

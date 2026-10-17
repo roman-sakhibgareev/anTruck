@@ -82,7 +82,6 @@ public class DebugOverlay : MonoBehaviour
         AddToggle(() => options.antsAsCubes, v => options.antsAsCubes = v, "Муравьи кубами");
         AddToggle(() => options.towersHoldFire, v => options.towersHoldFire = v, "Башни не стреляют");
         AddToggle(() => options.infiniteFuel, v => options.infiniteFuel = v, "Бесконечное топливо");
-        AddToggle(() => options.infiniteAmmo, v => options.infiniteAmmo = v, "Бесконечные патроны");
         AddToggle(() => options.revealMap, v => options.revealMap = v, "Открыть всю карту");
         AddToggle(() => options.showIntents, v => options.showIntents = v, "Намерения групп");
         AddToggle(() => settings.healEnabled, v => settings.healEnabled = v, "Муравьи лечатся в холме");
@@ -120,9 +119,7 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Топливо: 10%", () => options.SetFuel(0.1f));
         AddButton(() => "Топливо: пусто", () => options.SetFuel(0f));
         AddButton(() => "Топливо: полный бак", () => options.SetFuel(1f));
-        AddButton(() => "Патроны: 4 пакета (по типу)", () => options.GiveAmmoPacks());
-        AddButton(() => "Патроны: 10%", () => options.SetAmmo(0.1f));
-        AddButton(() => "Патроны: пусто", () => options.SetAmmo(0f));
+        AddButton(() => "Патроны: все типы в ленты", () => options.GiveAmmoBelts());
         AddButton(() => "Оружие: пулемёт 12,7", () => options.GiveWeapon("weapon_hmg127"));
         AddButton(() => "Оружие: SPAS-12", () => options.GiveWeapon("weapon_spas12"));
         AddButton(() => "Оружие: пушка 20 мм", () => options.GiveWeapon("weapon_cannon20"));
@@ -466,13 +463,8 @@ public class DebugOverlay : MonoBehaviour
             var ammo = game.LocalTruck.Ammo;
             if (ammo != null)
             {
-                var sel = ammo.Selected(m);
-                sb.Append($"  патроны: {AmmoInfo.Name(sel)} {(sel == AmmoType.Standard ? "∞" : ammo.Count(sel).ToString())}");
-                if (m == 0)
-                {
-                    sb.Append("   пакеты:");
-                    for (int s = 0; s < AmmoInfo.Slots; s++) sb.Append($" [{AmmoInfo.Tag(ammo.PackType(s))} {ammo.PackRounds(s)}]");
-                }
+                sb.Append("  лента:");
+                for (int s = 0; s < AmmoInfo.BeltSlots; s++) sb.Append(s == ammo.NextSlot(m) ? " >" : " ").Append(AmmoInfo.Tag(ammo.Effective(m, s)));
                 sb.Append('\n');
             }
         }

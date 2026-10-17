@@ -436,6 +436,7 @@ public class GameManager : MonoBehaviour
         truck.Loadout.Restore(parts, weaponIds, mountSet, ownedSets, stockIds, stockCounts, trailerCount, trailerIds);
         truck.Stats.RefreshCards();
         truck.Health.Restore(state.health);
+        if (truck.Ammo != null) truck.Ammo.MigrateIfNeeded();   // old ammo packs -> belts (AMMO_BELT.md)
     }
 
     public void QuitToMenu()
@@ -514,6 +515,7 @@ public class GameManager : MonoBehaviour
         // Everything on the truck is gone right away, so quitting on the death screen is safe.
         // Installed weapons go with it; weapons in storage stay owned (GARAGE_WEAPONS.md).
         truck.Loadout.LoseInstalledWeapons(report.weaponsLost, report.weaponsKept);
+        if (truck.Ammo != null) truck.Ammo.OnDeath();   // bought belt slots stay only for weapon types still in storage
         ResetTruck(truck);
         report.storage = baseController.Storage;
         Save();

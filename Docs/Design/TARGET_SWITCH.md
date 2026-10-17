@@ -32,3 +32,5 @@ Tab (automatic mode only; ignored in manual-fire mode T) sets one chosen ant as 
 ## Implementation log
 - 2026-10-17: built as above.
 - 2026-10-17: out-of-reach drop: `WeaponController.CanTarget(ant, rangeScale)`, `TargetSwitch.Current` re-checks reach (x1.1) once per frame and clears.
+
+> 2026-10-17: the ammo keys Q / Shift+Q / X mentioned above were removed by the ammo belt (AMMO_BELT.md). Tab is still the target switch.
