@@ -75,12 +75,12 @@ public static class AmmoInfo
     {
         switch (t)
         {
-            case AmmoType.Explosive: return 40;
-            case AmmoType.Piercing: return 25;
-            case AmmoType.Poison: return 35;
-            case AmmoType.Fire: return 35;
-            case AmmoType.Electric: return 40;
-            case AmmoType.Frozen: return 20;
+            case AmmoType.Explosive: return 160;
+            case AmmoType.Piercing: return 100;
+            case AmmoType.Poison: return 140;
+            case AmmoType.Fire: return 140;
+            case AmmoType.Electric: return 160;
+            case AmmoType.Frozen: return 80;
             default: return 0;
         }
     }

@@ -71,3 +71,4 @@
 
 ## Implementation log
 - 2026-10-17: belt built end to end (data, firing, garage editor, HUD, Help, migration, death rule, DoT scale), doc written. Tests: 8 shots with belt [frozen, fire, std, std] gave Frozen,Fire,Standard,Standard x2; [frozen, fire, frozen, std] on real projectiles via `WeaponController.Fire`; buying/limit/refusal checks; migration and death rule; garage and HUD captures.
+- 2026-10-17: all special-ammo slot prices x4 (single source `AmmoInfo.Price`, per belt slot; there is no separate unlock fee and no pack price any more). Old -> new: explosive 40 -> 160, piercing 25 -> 100, poison 35 -> 140, fire 35 -> 140, electric 40 -> 160, frozen 20 -> 80. A full belt of one kind: 4 x price (640 for explosive/electric). Standard stays free. The numbers quoted in the decisions table above are the old values. Checked by reading `AmmoInfo.Price` in the Editor (no Play Mode needed).

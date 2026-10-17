@@ -90,3 +90,4 @@ Damage over time ticks every 0.5 s through `AntManager.Damage` (so shields, armo
 | Explosive pack: free pierce ignored | Explosive rounds burst on the first ant (splash branch never pierces) |
 | Cue: tracer/model 1.6x bigger; on Standard rounds also glowing piercing white-blue, on other packs the pack colour stays (size only) | Readable without hiding the pack kind |
 **Known gaps:** untested in play; stacking on shotgun not applicable (feature only on 20 mm); the sibling session's uncommitted `Difficulty.PlayerDamage` edit in ProjectileSystem.cs was left out of this commit.
+- 2026-10-17: prices x4 (per belt slot now): explosive 160, piercing 100, poison 140, fire 140, electric 160, frozen 80; see AMMO_BELT.md. The pack price table above is historic.
