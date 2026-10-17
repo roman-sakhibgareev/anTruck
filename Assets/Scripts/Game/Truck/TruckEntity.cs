@@ -49,6 +49,7 @@ public class TruckEntity : MonoBehaviour
     public TruckChassis Chassis { get; private set; }
     public TruckFuel Fuel { get; private set; }
     public TruckAmmo Ammo { get; private set; }
+    public TruckSkills Skills { get; private set; }
 
     public bool IsAlive => Health != null && !Health.IsDead && isActiveAndEnabled;
     // Ants neither chase nor bite a dead truck. Inside the base a truck is only safe while the
@@ -108,6 +109,7 @@ public class TruckEntity : MonoBehaviour
         Fuel = GetComponent<TruckFuel>();
         // Added here, not by the scene builder: no scene rebuild needed.
         Ammo = GetComponent<TruckAmmo>() ?? gameObject.AddComponent<TruckAmmo>();
+        Skills = GetComponent<TruckSkills>() ?? gameObject.AddComponent<TruckSkills>();
         if (GetComponent<AmmoPackVisuals>() == null) gameObject.AddComponent<AmmoPackVisuals>();
         if (Id == 0) SetId(EntityIds.Next());
     }

@@ -40,6 +40,8 @@ Tiers (value range / drop chance): Common white 1–3 % / 80.5 %, Uncommon green
 | New card `UpgradeType.XpGain` "Бонус к опыту" (Defence = the survival category), `+p% к получаемому опыту`, summed like other % cards, applied in `Experience.Add` with a carried fractional remainder | Small rolls (1-3 %) would otherwise round to nothing on 1-XP kills. |
 | XP curve 5+4(L-1) -> 3+2(L-1) -> `round(2 + 0.7·(L-1)^1.3)` (min 2; fields `baseXp/growth/exponent`, scene values changed too) | Levelling felt too slow; user wanted faster first 20-30 levels. Costs old->new: L5 11->6, L10 21->14, L20 41->34, L30 61->58, L50 101->112; ~20 % fewer XP to reach L30, crossover ~L35. Untuned. |
 
+- 2026-10-17: truck skill cards (11 kinds, offered only after the skill is bought) are added to the pool, see `Docs/Design/SKILLS.md`; they are not in the three category lists above.
+
 ## Known gaps
 - New offer roll: simulated 20 000 offers of the same draw (21 kinds, 3 without replacement) in the Editor: 9.6 % all one category, 66.5 % 2+1, 23.9 % 1+1+1, 0 duplicates. `RollOffer` itself and the UI were not exercised in Play Mode; the offer UI already had no per-category logic. Defence (5 kinds) shows up less often than the others; no category balancing.
 - XP bonus card, new XP curve and the mass removal compile but were not play-tested.

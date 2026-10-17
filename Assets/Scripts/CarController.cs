@@ -40,6 +40,9 @@ public class CarController : MonoBehaviour
     [HideInInspector] public float powerMultiplier = 1f;
     // Level-up cards: engine torque (horsepower), top speed, gearbox shift speed. 1 = no cards.
     [HideInInspector] public float cardTorque = 1f, cardTopSpeed = 1f, cardShift = 1f;
+    // Nitro skill (TruckSkills): +30% torque, no rev limiter and no speed cap while true.
+    [HideInInspector] public bool nitro;
+    float nitroBlend;   // 0..1, eases the +30% in and out so the gearing does not jump
     // Off while the truck is dead or the garage window is open: no throttle, brakes on.
     [HideInInspector] public bool inputEnabled = true;
 
@@ -288,6 +291,9 @@ public class CarController : MonoBehaviour
             int onRoad = (grounded[2] && surfaces[2] == Surface.Road ? 1 : 0) + (grounded[3] && surfaces[3] == Surface.Road ? 1 : 0);
             power *= Mathf.Lerp(1f, Tire.roadSpeedMul, onRoad * 0.5f);
         }
+        // Nitro: 'power' is the gearing's top speed and the torque curve squared, so x1.3 = 30% more at the wheels.
+        nitroBlend = Mathf.MoveTowards(nitroBlend, nitro ? 1f : 0f, dt / 0.4f);
+        if (nitroBlend > 0f) power *= 1f + (SkillInfo.NitroPower - 1f) * nitroBlend;
         float forwardSpeed = Vector3.Dot(rb.linearVelocity, transform.forward);
         ForwardSpeed = forwardSpeed;
 
@@ -331,6 +337,7 @@ public class CarController : MonoBehaviour
         wheelOmega = Mathf.Lerp(wheelOmega, wheelNow, 1f - Mathf.Exp(-dt / 0.15f));
         float groundOmega = Mathf.Abs(forwardSpeed) / radius;
         float drivenOmega = Mathf.Max(groundOmega, wheelOmega);
+        drivetrain.NoLimiter = nitro || nitroBlend > 0f;
         var drive = drivetrain.Step(dt, t, profile, power, radius, throttle, reverse, forwardSpeed, drivenOmega, groundOmega, cardTorque, cardShift);
 
         float motor = drive.wheelTorque * 0.5f;
@@ -338,7 +345,7 @@ public class CarController : MonoBehaviour
         float spin = Mathf.Max(Mathf.Abs(slipForward[2]), Mathf.Abs(slipForward[3]));
         motor *= Mathf.Lerp(1f, Mathf.Clamp01(1f - (spin - 0.45f) * 2.5f) * 0.65f + 0.35f * Mathf.Clamp01(1f - (spin - 0.45f)), t.tractionControl);
         float cap = profile.topSpeed * power * 1.03f;
-        if (Mathf.Abs(forwardSpeed) > cap && Mathf.Sign(forwardSpeed) == Mathf.Sign(motor)) motor = 0f;
+        if (!nitro && nitroBlend <= 0f && Mathf.Abs(forwardSpeed) > cap && Mathf.Sign(forwardSpeed) == Mathf.Sign(motor)) motor = 0f;
         if (crawl && Mathf.Abs(forwardSpeed) > crawlSpeedKmh / 3.6f && Mathf.Sign(forwardSpeed) == Mathf.Sign(motor)) motor = 0f;
 
         // Steering: the angle chases the target at a limited rate, and the reachable lock

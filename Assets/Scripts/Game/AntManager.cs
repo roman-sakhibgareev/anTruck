@@ -102,6 +102,8 @@ public partial class AntManager : MonoBehaviour
         public float poisonUntil, fireUntil, dotTick;
         public int dotSource;
         public float stunUntil, slowUntil;      // electric stun / frozen slow end times
+        public float bleedUntil, dazeUntil, bleedTick;   // truck skills (SKILLS.md): bleeding DoT, dazed (slowed)
+        public int bleedSource;
         public float buff = 1f;                  // Commander aura: speed / damage factor
         public float shellHp, shellMax;          // Shielded
         public float fuseTimer;                  // Exploder: lit fuse
@@ -521,7 +523,7 @@ public partial class AntManager : MonoBehaviour
         }
         a.buff = commanders.Count == 0 ? 1f : CommanderBuff(a);
         if (a.affixes != EliteAffix.None) UpdateElite(a, dt);
-        if (a.poisonStacks > 0 || a.fireStacks > 0)
+        if (a.poisonStacks > 0 || a.fireStacks > 0 || a.bleedUntil > 0f)
         {
             UpdateStatus(a, dt);
             if (!a.alive) return;
@@ -836,7 +838,11 @@ public partial class AntManager : MonoBehaviour
         if (a.affixes != EliteAffix.None || a.buff != 1f) targetSpeed *= EliteSpeedMult(a);
         if (a.group is Raid) targetSpeed *= NightMods.Speed(settings);
         if (Time.time < a.stunUntil) targetSpeed = 0f;
-        else if (Time.time < a.slowUntil) targetSpeed *= AmmoInfo.FrozenSlow;
+        else
+        {
+            if (Time.time < a.slowUntil) targetSpeed *= AmmoInfo.FrozenSlow;
+            if (Time.time < a.dazeUntil) targetSpeed *= SkillInfo.DazeSpeed;
+        }
         // Ants stop almost at once (turning in place needs zero speed), accelerate gently.
         float accel = targetSpeed < a.moveSpeed ? acceleration * 3f : acceleration;
         a.moveSpeed = Mathf.MoveTowards(a.moveSpeed, targetSpeed, accel * dt);
@@ -2610,6 +2616,32 @@ public partial class AntManager : MonoBehaviour
         if (a.dotTick <= 0f) a.dotTick = AmmoInfo.DotTick;
     }
 
+    // Truck skills (SkillSystem): bleeding damage over time, stun, daze and frost slow. Each only ever extends.
+    public void ApplyBleed(Ant a, float seconds, int sourceId)
+    {
+        if (!a.alive) return;
+        a.bleedSource = sourceId;
+        a.bleedUntil = Mathf.Max(a.bleedUntil, Time.time + seconds);
+    }
+
+    public void ApplyStun(Ant a, float seconds)
+    {
+        if (!a.alive || a.role.type == AntRoleType.Shield) return;
+        a.stunUntil = Mathf.Max(a.stunUntil, Time.time + seconds);
+        a.moveSpeed = 0f;
+        if (a.actionTimer > 0f) a.actionTimer = 0f;
+    }
+
+    public void ApplyDaze(Ant a, float seconds)
+    {
+        if (a.alive) a.dazeUntil = Mathf.Max(a.dazeUntil, Time.time + seconds);
+    }
+
+    public void ApplySlow(Ant a, float seconds)
+    {
+        if (a.alive) a.slowUntil = Mathf.Max(a.slowUntil, Time.time + seconds);
+    }
+
     // Electric ammo: the hit ant is stunned and the charge arcs to the nearest ants around it.
     public void Shock(Ant a, float damage, int sourceId)
     {
@@ -2634,6 +2666,22 @@ public partial class AntManager : MonoBehaviour
     {
         if (a.poisonStacks > 0 && Time.time >= a.poisonUntil) a.poisonStacks = 0;
         if (a.fireStacks > 0 && Time.time >= a.fireUntil) a.fireStacks = 0;
+        if (a.bleedUntil > 0f)
+        {
+            if (Time.time >= a.bleedUntil) a.bleedUntil = 0f;
+            else
+            {
+                a.bleedTick -= dt;
+                if (a.bleedTick <= 0f)
+                {
+                    a.bleedTick = AmmoInfo.DotTick;
+                    DamageNumbersFx.Context = DamageNumbersFx.Kind.Fire;
+                    Damage(a, SkillInfo.BleedDps * AmmoInfo.DotTick, a.bleedSource);
+                    DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;
+                    if (!a.alive) return;
+                }
+            }
+        }
         if (a.poisonStacks == 0 && a.fireStacks == 0) { a.dotTick = 0f; return; }
         a.dotTick -= dt;
         if (a.dotTick > 0f) return;
@@ -2930,6 +2978,8 @@ public partial class AntManager : MonoBehaviour
         a.poisonUntil = a.fireUntil = a.dotTick = 0f;
         a.dotSource = 0;
         a.stunUntil = a.slowUntil = 0f;
+        a.bleedUntil = a.dazeUntil = a.bleedTick = 0f;
+        a.bleedSource = 0;
         a.buff = 1f;
         a.shellHp = a.shellMax = 0f;
         a.fuseTimer = 0f;

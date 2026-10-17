@@ -143,6 +143,11 @@ public class DebugOverlay : MonoBehaviour
             () => debugCard = (UpgradeType)(((int)debugCard + cardKinds - 1) % cardKinds), () => debugCard = (UpgradeType)(((int)debugCard + 1) % cardKinds));
         AddButton(() => $"{UpgradeSystem.Title(debugCard)} +1", () => options.AddCards(debugCard, 1, DebugTier));
         AddButton(() => "Сбросить карточки", options.ResetCards);
+        AddButton(() => "Умения: все + сброс перезарядки", options.GiveSkills);
+        AddButton(() => "Умение: шипы (Z)", () => options.UseSkill(SkillType.Caltrops));
+        AddButton(() => "Умение: ледяная волна (V)", () => options.UseSkill(SkillType.FrostNova));
+        AddButton(() => "Умение: гром (G)", () => options.UseSkill(SkillType.Thunder));
+        AddButton(() => "Умение: нитро (B)", () => options.UseSkill(SkillType.Nitro));
         AddButton(() => "→ на базу", options.TeleportToBase);
         AddButton(() => "→ в ангар + гараж", options.OpenGarage);
         AddButton(() => "→ полигон (плоская сетка)", () => TestPolygon.TeleportTruck(options));

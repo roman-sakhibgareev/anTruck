@@ -113,7 +113,9 @@ public class CardsPanel : MonoBehaviour
     static string ColumnText(CardCategory cat, CardPick[] picks)
     {
         var sb = new StringBuilder();
-        foreach (var type in Cards.Of(cat))
+        var kinds = new System.Collections.Generic.List<UpgradeType>(Cards.Of(cat));
+        kinds.AddRange(Cards.SkillsOf(cat));
+        foreach (var type in kinds)
         {
             int n = 0;
             float sum = 0f, first = 0f;

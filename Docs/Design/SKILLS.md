@@ -1,0 +1,77 @@
+# Truck skills (caltrops, frost nova, truck thunder, nitro)
+
+**Status:** built, compiles, checked in Play Mode through the debug hooks (buy, use, effects on ants, save/reload, level-up pool, HUD, garage page, Help page). Not play-tested for feel or balance; numbers and prices are first guesses.
+
+## What it does
+- Four skills, bought **once each** in the garage (new left-panel place **«Умения»**, same preview → buy flow as the other places) with base biomass, used with a hotkey in play:
+
+| Skill | Key | Price | Cooldown | Effect |
+|---|---|---|---|---|
+| Шипы-«ежи» (caltrops) | **Z** | 300 | 120 s | 5 s the truck drops spike patches from the rear (one every 1.8 m of travel). Each patch lies 10 s, radius 1.6 m. An ant on a patch takes 2 dmg/s (tick 0.5 s) and gets **bleeding** (2 dmg/s for 5 s, refreshed while it stands there) |
+| Ледяная волна (frost nova) | **V** | 400 | 120 s | Ants within 5.2 m (≈ one truck length, diameter ≈ 2 lengths): stunned 2 s, then slowed (×0.45, the Frozen-ammo factor) for 5 s more. Placeholder: blue disc + ice slabs on each ant |
+| Грузовой гром (thunder) | **G** | 800 | 240 s | Ants within 15.6 m (≈ 3 lengths): 100 damage at once, stun 1 s, **daze** (speed ×0.5) until 2 s after the stun. Placeholder: slanted white bolt per ant (nearest 14), flash discs, lavender ground disc |
+| Нитро (nitro) | **B** | 350 | 120 s | 5 s: engine power ×1.3 (gearing top speed and torque curve, so about +30 % at the wheels), rev limiter and speed cap off. Eased in/out over 0.4 s. Orange trail + light at the rear |
+
+- **HUD:** one small plate per **bought** skill at the bottom centre: key letter, short name, dark radial sweep and seconds while recharging (amber with the effect time while caltrops/nitro run), green tint when ready. No tip text.
+- **Cards:** once a skill is bought, its cards join the level-up pool (also the slot machine pool):
+
+| Skill | Cards (rolled value 1-25 % like all cards) |
+|---|---|
+| Caltrops | cooldown (−%), damage (+% to patch and bleed damage), duration (+% drop time) |
+| Frost nova | cooldown, radius (+%), duration (+% to stun and slow time) |
+| Thunder | cooldown, damage (+%), radius (+%) |
+| Nitro | cooldown, duration (+%) |
+
+  Cooldown cards multiply (Π(1−v)), at most 60 % shorter. Damage/radius/duration cards add up. Nitro has no damage/radius card (nothing to scale); caltrops/thunder/nitro have no "power" card; frost has no damage card (it deals none).
+- **Persistence:** `TruckState.skillsOwned` (bit mask) and `skillCooldowns` (seconds left per skill). Lost with the truck on death (like parts and cards).
+
+## Where the code is
+- `Scripts/Game/Skills/SkillInfo.cs`: enum `SkillType`, all numbers, names, keys, prices, descriptions, card lists.
+- `Skills/TruckSkills.cs`: per-truck component (added in `TruckEntity.Awake`, `truck.Skills`): ownership, cooldowns, input (Z/V/G/B), the four effects, caltrop patch list. `Report()` for tests.
+- `Skills/SkillFx.cs`: all placeholder visuals (procedural spike mesh, discs, ice slabs, bolt line renderers, nitro trail). `DebugLifeScale` makes them last longer for screenshots.
+- `Skills/SkillHud.cs`: HUD plates (self-installing, own canvas sort 4).
+- `AntManager.cs`: new ant fields `bleedUntil/dazeUntil/bleedTick/bleedSource`, `ApplyBleed/ApplyStun/ApplyDaze/ApplySlow`, bleeding tick in `UpdateStatus`, daze factor next to the frozen slow in the move code. Reuses the existing `stunUntil`/`slowUntil` (AMMO_PACKS.md).
+- `CarController.cs` (`nitro`, `nitroBlend`, power factor, no speed cap), `Truck/Drivetrain.cs` (`NoLimiter`).
+- Cards: `TruckStats.cs` (`UpgradeType` + 11 appended kinds, `SkillCooldownFactor`), `Cards/CardDefs.cs` (titles, text, categories, `SkillsOf`), `UpgradeSystem.cs` (`Pool(truck)`), `Base/SlotMachine.cs`, `UI/CardsPanel.cs` (viewer lists skill cards).
+- Shop: `Core/WorldActions.cs` (`TryBuySkill`), `UI/GarageView.cs` (`Place.Skills`).
+- Save: `Core/GameState.cs` (`TruckState`), reset in `GameManager.ResetTruck`.
+- Debug: F1 buttons "Умения: все + сброс перезарядки" and one per skill (`DebugOptions.GiveSkills/UseSkill`).
+- Help page: `MenuUI.HelpCombat` line; the page is now three columns (the two-column layout overlapped).
+
+## Decisions and deviations
+| Decision | Why |
+|---|---|
+| Keys Z / V / G / B | Free keys (W A S D, Space, F, R, Enter, E, T, Tab, Q, X, C, H, I, M, F1-F3, Ctrl+1/2/3 and the 1/2/3 card keys are taken). Z/V/G/B sit under the left hand next to WASD |
+| Purchase lives in `TruckState`, so death resets it | Same as parts and cards; the skill cards go with it. A lost 300-800 bio skill is harsh: if wanted, move `skillsOwned` to `BaseState` |
+| Prices 300 / 400 / 800 / 350 | Guess between the slot machine (50) and the gun prices (hundreds to 11 600). Thunder dearest: longest cooldown but the biggest burst. All in `SkillInfo.Price` |
+| Cooldown starts at activation and ticks in game time (pauses with the game, runs at 0.2x in the garage like all world time) | Simple; caltrops/nitro effects are not saved, only the cooldown |
+| Skills do not work while the garage is open; they do work on the garage pad / inside the base | The garage UI is the only place where input is blocked; ants can be in the base |
+| Frost slow = the existing frozen-ammo slow (×0.45); it starts together with the stun and lasts stun+5 s, so the slow outlasts the stun by 5 s | Reuses `slowUntil`; stun wins while both run |
+| Daze = speed ×0.5 for stun+2 s (own field `dazeUntil`, stacks multiplicatively with frozen slow) | The brief does not define "daze"; speed only, no accuracy/bite change |
+| Shield ants are not stunned by frost/thunder (still slowed/dazed/damaged) | Same rule as the ram stun: a stunned wall piece would break the pyramid logic |
+| Bleeding is its own status (not a poison stack) and uses the Fire damage-number colour | Poison/fire stacks cap at 3 and are shared; a separate flat 2 dps was requested |
+| Caltrop damage tick 0.5 s, one hit per ant per tick however many patches overlap | Avoids double damage where patches overlap |
+| Caltrops hit only ants whose position is within 1.5 m above the patch | Roughly "walking on it"; jumping hoppers in the air are skipped |
+| Nitro scales the gearing's `power` (top speed + torque²) by 1.3 instead of just torque | Torque ×1.3 alone gave only +12 % top speed (66→74 km/h on the GAZ-AA); the power route gave 66→83 km/h (+26 %) |
+| Thunder/frost radii are fixed constants from the truck hull length (5.2 m), not read from the chassis | All chassis share `hullSize.z` 5.2 in `TruckEntity`; adjust if hulls differ |
+| Skill cards use the existing three categories for colour/tag (caltrops+thunder red, nitro green, frost blue); they are not in `Cards.Firepower/Mobility/Defence` | Those lists feed the base pool; skill cards are added per bought skill. A 4th "skills" category would touch the card UI |
+| Slot machine pool includes skill cards of bought skills | It uses the same pool function; spins stay "any card" |
+
+## Known gaps
+- **Balance is untested**: prices, cooldowns, damage 2 dps / 100, radii, nitro +30 % are the numbers from the request or guesses; nothing was played for a real session.
+- Tested only via debug calls and a scripted drive on the flat test polygon; the Z/V/G/B key presses themselves were not sent (input code is trivial, `wasPressedThisFrame` like the other keys).
+- Visuals are placeholders and not tuned: nova discs are plain translucent circles, ice slabs are boxes (capped at 40), bolts are single lines (cap 14), no sound except the explosion sample for thunder, no frost tint on ants, no bleeding visual (only red damage numbers). Nitro has no engine sound change and no screen effect.
+- Stun/slow/daze only touch the main walking path (`targetSpeed`), like frozen/electric ammo: jumps, burrowing and special movers are not covered.
+- Frost nova needs ants in `QueryRadius` (body capsule within the radius): ants spawned the same frame are not in the grid yet.
+- Garage Skills page: the buy button for an unaffordable skill is only greyed by `interactable`; the details panel text is small (16-17 pt). The 9th left-panel button might not fit at very small resolutions.
+- Card viewer (C): the skill cards are appended to their category column and can overflow it with many picks; not checked.
+- The nitro eased gearing was checked on the GAZ-AA only; the heavy 5-gear trucks (KrAZ etc.) were not driven with it.
+- Skills do not save an active effect: reloading mid-effect ends it; the cooldown remains.
+
+## Process notes
+- No scene rebuild needed: `TruckSkills` is added in `TruckEntity.Awake`, `SkillHud` and `SkillFx` install themselves at runtime.
+- Test recipe: F1 → "Умения: все + сброс…", then the per-skill buttons; or `DebugOptions.GiveSkills()` via eval. Level-up pauses the game after kills (`noLevelUps` in F1 stops that). New game in slot 2 was used so other slots were not touched.
+- Blender: request #22 in `Docs/Blender/REQUESTS.md` (optional models for the placeholders), mirrored in `blenderAgentDirectory/REQUESTS_FROM_UNITY.md`.
+
+## Implementation log
+- 2026-10-17: everything above built in one pass (skills, ant statuses, nitro, shop page, HUD, 11 cards, save fields, Help page, debug hooks, placeholder FX). Fixed during testing: nitro too weak (torque only → power factor), skills blocked on the garage pad (`InGarage` check removed), lightning invisible from the top-down camera (slanted bolt + impact flash), Help page columns overlapping (three columns).

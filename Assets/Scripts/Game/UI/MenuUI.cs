@@ -409,7 +409,7 @@ public class MenuUI : MonoBehaviour
         "H — фары\nE — действие (гараж, отцепить)\nВорота базы и ангара открываются сами издалека, если рядом нет врагов\nМышь — камера (Alt — курсор)\nКолесо — зум\nИгровой автомат на базе: подъехать, E — открыть, Enter — крутить (50 био)\n";
     static readonly string HelpCombat =
         SovietUI.Rich.Hi("Бой") + "\n" +
-        "T — ручной огонь (ЛКМ — выстрел)\nQ — тип патронов (Shift+Q — назад)\nX — выбор орудия для патронов\nTab — сменить цель (ближайшая → следующая)\nCtrl+1 / Ctrl+2 / Ctrl+3 — режим автоприцела: ближайший / самый жирный / слабый\n1 / 2 / 3 — выбор карты на экранах улучшений\n(красная — огонь, зелёная — мобильность, синяя — защита)";
+        "T — ручной огонь (ЛКМ — выстрел)\nQ — тип патронов (Shift+Q — назад)\nX — выбор орудия для патронов\nTab — сменить цель (ближайшая → следующая)\nCtrl+1 / Ctrl+2 / Ctrl+3 — режим автоприцела: ближайший / самый жирный / слабый\n1 / 2 / 3 — выбор карты на экранах улучшений\n(красная — огонь, зелёная — мобильность, синяя — защита)\nУмения (покупка в гараже): Z — шипы, V — ледяная волна, G — гром, B — нитро";
     static readonly string HelpInterface =
         SovietUI.Rich.Hi("Интерфейс") + "\n" +
         "M — карта (колесо / + − — масштаб, ЛКМ-перетаскивание — сдвиг, Home — к грузовику)\nI — панель статистики\nC — мои карточки\nГараж: колесо над списком — прокрутка\nEsc — пауза\n" +
@@ -422,7 +422,7 @@ public class MenuUI : MonoBehaviour
         UIFactory.Stretch(bg.rectTransform);
         helpMenu = bg.gameObject;
         var plate = SovietUI.LargePanel("Plate", bg.transform);
-        UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1160f, 860f));
+        UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1680f, 860f));
         var banner = SovietUI.RedPlate("Banner", plate.transform);
         UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 366f), new Vector2(620f, 84f));
         var title = SovietUI.Label("Title", banner.transform, 54, TextAnchor.MiddleCenter);
@@ -432,14 +432,15 @@ public class MenuUI : MonoBehaviour
 
         void Column(string name, string text, float x, float y, float h)
         {
-            var l = SovietUI.Label(name, t, 26, TextAnchor.UpperLeft, false);
+            var l = SovietUI.Label(name, t, 24, TextAnchor.UpperLeft, false);
             l.text = text;
             l.horizontalOverflow = HorizontalWrapMode.Wrap;
             UIFactory.PlaceCentered(l.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, y), new Vector2(520f, h));
         }
-        Column("Driving", HelpDriving, -290f, 90f, 520f);
-        Column("Combat", HelpCombat, 290f, 150f, 400f);
-        Column("Interface", HelpInterface, 290f, -190f, 300f);
+        // Three columns (the combat page grew with the skill keys).
+        Column("Driving", HelpDriving, -560f, -10f, 640f);
+        Column("Combat", HelpCombat, 0f, -10f, 640f);
+        Column("Interface", HelpInterface, 560f, -10f, 640f);
 
         var back = SovietUI.Button("Back", t, () => helpMenu.SetActive(false), out var bLabel, 32);
         bLabel.text = "Назад";

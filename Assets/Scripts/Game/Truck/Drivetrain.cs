@@ -23,6 +23,8 @@ public class Drivetrain
     public float Rpm { get; private set; }
     public bool Shifting => shiftTimer > 0f;
     public bool Limiting { get; private set; }
+    // Nitro skill: the rev limiter never cuts the fuel.
+    public bool NoLimiter { get; set; }
     public bool IsNeutral { get; private set; }
     public int GearCount { get; private set; } = 5;
 
@@ -129,6 +131,7 @@ public class Drivetrain
         float limiterRpm = Mathf.Min(Rpm, Mathf.Max(groundRpm * 1.15f + 150f, t.idleRpm));
         if (limiterRpm >= t.redlineRpm) limiterCut = true;
         else if (limiterRpm < t.redlineRpm - 250f) limiterCut = false;
+        if (NoLimiter) limiterCut = false;
         Limiting = limiterCut;
 
         if (Gear > 0 && !reverse) AutoShift(t, p, power, wheelRadius, throttle, groundRpm);

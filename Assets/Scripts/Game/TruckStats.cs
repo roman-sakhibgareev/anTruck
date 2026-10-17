@@ -8,6 +8,9 @@ public enum UpgradeType
 {
     Range, Damage, FireRate, Health, Speed, TurnSpeed, Accuracy, BioRadius, XpRadius,
     DoubleShot, CritChance, CritDamage, Grip, Horsepower, Transmission, BioCapacity, Regen, Plating, Ram, FuelEfficiency, XpGain,
+    // Truck skill cards (SKILLS.md): only offered once the skill is bought.
+    CaltropsCooldown, CaltropsDamage, CaltropsDuration, FrostCooldown, FrostRadius, FrostDuration,
+    ThunderCooldown, ThunderDamage, ThunderRadius, NitroCooldown, NitroDuration,
 }
 
 // Final truck characteristics. Each stat is
@@ -213,6 +216,8 @@ public class TruckStats : MonoBehaviour
     public float CritMultiplier => 1.5f * (1f + CardSum(UpgradeType.CritDamage));
     public float DoubleShotChance => Mathf.Clamp01(CardSum(UpgradeType.DoubleShot));
     public float DamageTakenMultiplier => Mathf.Max(0.4f, cardKeep[(int)UpgradeType.Plating]);
+    // Skill cooldown cards: Π(1 − value), at most 60% shorter.
+    public float SkillCooldownFactor(UpgradeType card) => Mathf.Max(0.4f, cardKeep[(int)card]);
     public float FuelBurnMultiplier => Mathf.Max(0.3f, cardKeep[(int)UpgradeType.FuelEfficiency]) * Tire.fuelMul;
 
     // Installed tire (Wheels slot); drives the car's soft-ground grip and the slow resistance.

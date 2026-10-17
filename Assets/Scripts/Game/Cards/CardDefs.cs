@@ -44,8 +44,23 @@ public static class Cards
 
     public static UpgradeType[] Of(CardCategory c) => c == CardCategory.Firepower ? Firepower : c == CardCategory.Mobility ? Mobility : Defence;
 
+    // Skill cards (SKILLS.md) sit in the category that fits the skill; they are not in the lists above
+    // (the level-up pool adds them only for bought skills, see UpgradeSystem.Pool).
+    public static readonly UpgradeType[] SkillFirepower =
+    {
+        UpgradeType.CaltropsCooldown, UpgradeType.CaltropsDamage, UpgradeType.CaltropsDuration,
+        UpgradeType.ThunderCooldown, UpgradeType.ThunderDamage, UpgradeType.ThunderRadius,
+    };
+    public static readonly UpgradeType[] SkillMobility = { UpgradeType.NitroCooldown, UpgradeType.NitroDuration };
+    public static readonly UpgradeType[] SkillDefence = { UpgradeType.FrostCooldown, UpgradeType.FrostRadius, UpgradeType.FrostDuration };
+
+    public static UpgradeType[] SkillsOf(CardCategory c) => c == CardCategory.Firepower ? SkillFirepower : c == CardCategory.Mobility ? SkillMobility : SkillDefence;
+
     public static CardCategory CategoryOf(UpgradeType t)
     {
+        if (Array.IndexOf(SkillFirepower, t) >= 0) return CardCategory.Firepower;
+        if (Array.IndexOf(SkillMobility, t) >= 0) return CardCategory.Mobility;
+        if (Array.IndexOf(SkillDefence, t) >= 0) return CardCategory.Defence;
         if (Array.IndexOf(Firepower, t) >= 0) return CardCategory.Firepower;
         return Array.IndexOf(Mobility, t) >= 0 ? CardCategory.Mobility : CardCategory.Defence;
     }
@@ -157,6 +172,17 @@ public static class Cards
             case UpgradeType.Plating: return "Бронеплиты";
             case UpgradeType.Ram: return "Таран";
             case UpgradeType.XpGain: return "Бонус к опыту";
+            case UpgradeType.CaltropsCooldown: return "Шипы: перезарядка";
+            case UpgradeType.CaltropsDamage: return "Шипы: урон";
+            case UpgradeType.CaltropsDuration: return "Шипы: длительность";
+            case UpgradeType.FrostCooldown: return "Лёд: перезарядка";
+            case UpgradeType.FrostRadius: return "Лёд: радиус";
+            case UpgradeType.FrostDuration: return "Лёд: длительность";
+            case UpgradeType.ThunderCooldown: return "Гром: перезарядка";
+            case UpgradeType.ThunderDamage: return "Гром: урон";
+            case UpgradeType.ThunderRadius: return "Гром: радиус";
+            case UpgradeType.NitroCooldown: return "Нитро: перезарядка";
+            case UpgradeType.NitroDuration: return "Нитро: длительность";
             default: return t.ToString();
         }
     }
@@ -190,6 +216,15 @@ public static class Cards
             case UpgradeType.Plating: return $"−{p}% получаемого урона";
             case UpgradeType.Ram: return $"+{p}% к урону тарана";
             case UpgradeType.XpGain: return $"+{p}% к получаемому опыту";
+            case UpgradeType.CaltropsCooldown: case UpgradeType.FrostCooldown: case UpgradeType.ThunderCooldown: case UpgradeType.NitroCooldown:
+                return $"−{p}% времени перезарядки умения";
+            case UpgradeType.CaltropsDamage: return $"+{p}% к урону шипов и кровотечения";
+            case UpgradeType.ThunderDamage: return $"+{p}% к урону грома";
+            case UpgradeType.CaltropsDuration: return $"+{p}% ко времени сброса шипов";
+            case UpgradeType.FrostRadius: return $"+{p}% к радиусу ледяной волны";
+            case UpgradeType.ThunderRadius: return $"+{p}% к радиусу грома";
+            case UpgradeType.FrostDuration: return $"+{p}% ко времени заморозки и замедления";
+            case UpgradeType.NitroDuration: return $"+{p}% ко времени действия нитро";
             default: return $"+{p}%";
         }
     }

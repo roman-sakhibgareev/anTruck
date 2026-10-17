@@ -36,6 +36,8 @@ public class TruckState
     public string modelId;                  // TruckSpecs id of the chassis (empty = the starting truck)
     public int[] ammoPackType = new int[0]; // AmmoType per ammo pack slot (0 = empty), see TruckAmmo
     public int[] ammoPackRounds = new int[0];// rounds left in each pack
+    public int skillsOwned;                 // bit mask of bought SkillType (TruckSkills); old saves: 0
+    public float[] skillCooldowns = new float[0];// seconds left per SkillType
 }
 
 // The shared player base.

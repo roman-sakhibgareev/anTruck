@@ -251,7 +251,8 @@ public class SlotMachine : MonoBehaviour
             return;
         }
 
-        last = Cards.Roll(rng, UpgradeSystem.AllKinds[rng.Next(UpgradeSystem.AllKinds.Length)], Cards.RollTierRigged(rng, rigDivisor));
+        var pool = UpgradeSystem.Pool(baseController != null && GameManager.Instance != null ? GameManager.Instance.LocalTruck : null);
+        last = Cards.Roll(rng, pool[rng.Next(pool.Count)], Cards.RollTierRigged(rng, rigDivisor));
         lastDescription = UpgradeSystem.Describe(last, truck.Stats).description;
         truck.Stats.ApplyPick(last);
         hasLast = true;

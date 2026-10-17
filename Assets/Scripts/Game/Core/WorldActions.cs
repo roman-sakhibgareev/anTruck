@@ -123,6 +123,18 @@ public static class WorldActions
         return true;
     }
 
+    // Buys a truck skill (SKILLS.md) with base biomass. Once per skill; cards for it join the level-up pool.
+    public static bool TryBuySkill(int playerId, SkillType skill)
+    {
+        var game = GameManager.Instance;
+        var truck = game != null ? game.TruckOfPlayer(playerId) : null;
+        if (truck == null || truck.Skills == null || truck.Health.IsDead || truck.Skills.Owns(skill)) return false;
+        if (!game.baseController.TrySpend(SkillInfo.Price(skill))) return false;
+        truck.Skills.Grant(skill);
+        game.Save();
+        return true;
+    }
+
     // Takes the pack out of a slot (nothing is refunded).
     public static bool TryRemoveAmmoPack(int playerId, int slot)
     {

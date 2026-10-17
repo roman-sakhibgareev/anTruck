@@ -20,7 +20,7 @@ public class GarageView : MonoBehaviour
     public CameraFollow cameraFollow;
     public Action BaseRequested, CloseRequested;
 
-    enum Place { Mount, Platform, Wheels, Armor, Cargo, Fuel, Chassis, Ammo }
+    enum Place { Mount, Platform, Wheels, Armor, Cargo, Fuel, Chassis, Ammo, Skills }
 
     class Option
     {
@@ -30,6 +30,8 @@ public class GarageView : MonoBehaviour
         public bool indent;             // twin under its single
         public bool isAmmo;             // ammo pack for the selected pack slot (Standard = empty slot)
         public AmmoType ammo;
+        public bool isSkill;            // truck skill (SKILLS.md)
+        public SkillType skill;
     }
 
     struct Deal
@@ -176,6 +178,9 @@ public class GarageView : MonoBehaviour
                 options.Add(new Option { isAmmo = true, ammo = AmmoType.Standard });
                 foreach (var t in AmmoInfo.Special) options.Add(new Option { isAmmo = true, ammo = t });
                 break;
+            case Place.Skills:
+                for (int s = 0; s < SkillInfo.Count; s++) options.Add(new Option { isSkill = true, skill = (SkillType)s });
+                break;
         }
         listScroll = Mathf.Clamp(listScroll, 0, Mathf.Max(0, options.Count - rows.Count));
         for (int i = 0; i < rows.Count; i++)
@@ -249,6 +254,7 @@ public class GarageView : MonoBehaviour
     {
         if (o.chassis != null) return o.chassis.name;
         if (o.set >= 0) return Truck.Weapons.mountSets[o.set].name;
+        if (o.isSkill) return $"{SkillInfo.Name(o.skill)}  [{SkillInfo.KeyName(o.skill)}]";
         if (o.isAmmo) return o.ammo == AmmoType.Standard ? "Пусто (снять пакет)" : $"{AmmoInfo.Name(o.ammo)} ×{AmmoInfo.PackRounds}";
         string owned = "";
         if (o.part.slot == PartSlot.Weapon && Loadout.WeaponOwned(o.part) > 0)
@@ -264,19 +270,27 @@ public class GarageView : MonoBehaviour
     {
         if (o.chassis != null) return o.chassis.id == (Loadout.CommittedChassis ?? TruckSpecs.StartingTruck);
         if (o.set >= 0) return o.set == Loadout.CommittedMountSet;
+        if (o.isSkill) return Truck.Skills.Owns(o.skill);
         if (o.isAmmo) return Truck.Ammo.PackType(ammoSlot) == o.ammo;
         if (o.part.slot == PartSlot.Weapon) return Loadout.CommittedWeapon(mount) == o.part;
         return Loadout.CommittedPart(o.part.slot) == o.part;
     }
 
     bool SameOption(Option a, Option b) => a != null && b != null && a.part == b.part && a.set == b.set && a.chassis == b.chassis
-                                           && a.isAmmo == b.isAmmo && a.ammo == b.ammo;
+                                           && a.isAmmo == b.isAmmo && a.ammo == b.ammo && a.isSkill == b.isSkill && a.skill == b.skill;
 
     // What buying / installing the option costs and does (run after the preview is undone).
     Deal DealFor(Option o)
     {
         int pid = PlayerId;
+        if (o.isSkill && IsCommitted(o)) return new Deal { label = "Куплено", enabled = false };
         if (IsCommitted(o)) return new Deal { label = "Установлено", enabled = false };
+        if (o.isSkill)
+        {
+            var skill = o.skill;
+            int cost = SkillInfo.Price(skill);
+            return new Deal { label = $"Купить — {cost} био", enabled = Storage >= cost, run = () => WorldActions.TryBuySkill(pid, skill) };
+        }
         if (o.chassis != null)
         {
             string id = o.chassis.id;
@@ -320,6 +334,13 @@ public class GarageView : MonoBehaviour
     {
         if (SameOption(o, previewing)) return;
         CancelPreview();
+        if (o.isSkill)
+        {
+            // Nothing goes on the truck; the option is only selected so the details and the buy button show.
+            previewing = o;
+            Refresh();
+            return;
+        }
         if (IsCommitted(o))
         {
             Refresh();
@@ -544,7 +565,7 @@ public class GarageView : MonoBehaviour
             var deal = DealFor(o);
             row.name.text = (o.chassis != null && !game.baseController.IsTruckUnlocked(o.chassis.id) ? "<color=#" + SovietUI.Hex(SovietUI.Muted) + ">" + OptionName(o) + "</color>" : "" + OptionName(o) + "")
                             + "\n<size=16>" + Summary(o) + "</size>";
-            row.tag.text = committed ? "установлено" : shown ? "<color=#" + SovietUI.Hex(SovietUI.Amber) + ">просмотр</color>" : PriceTag(o, deal);
+            row.tag.text = committed ? (o.isSkill ? "куплено" : "установлено") : shown ? "<color=#" + SovietUI.Hex(SovietUI.Amber) + ">просмотр</color>" : PriceTag(o, deal);
             row.bg.color = committed ? Installed : shown ? Previewed : Color.white;
         }
 
@@ -615,6 +636,7 @@ public class GarageView : MonoBehaviour
             case Place.Armor: return "Броня";
             case Place.Cargo: return "Кузов  <size=18>— сколько биомассы везти</size>";
             case Place.Fuel: return "Топливный бак  <size=18>— дальность поездки, заправка на базе</size>";
+            case Place.Skills: return "Умения  <size=18>— клавиши Z / V / G / B, перезарядка у каждого своя</size>";
             case Place.Ammo: return $"Пакет боеприпасов {ammoSlot + 1}  <size=18>— {AmmoInfo.PackRounds} патронов, пополняется на базе</size>";
             default: return "Шасси  <size=18>— грузовики, привезённые на базу</size>";
         }
@@ -623,6 +645,11 @@ public class GarageView : MonoBehaviour
     string PriceTag(Option o, Deal deal)
     {
         if (o.chassis != null) return game.baseController.IsTruckUnlocked(o.chassis.id) ? "есть" : "<color=#" + SovietUI.Hex(SovietUI.Muted) + ">не найден</color>";
+        if (o.isSkill)
+        {
+            int skillPrice = SkillInfo.Price(o.skill);
+            return (Storage >= skillPrice ? "" : "<color=#" + SovietUI.Hex(SovietUI.Danger) + ">") + skillPrice + " био" + (Storage >= skillPrice ? "" : "</color>");
+        }
         if (o.isAmmo)
         {
             int cost = AmmoInfo.Price(o.ammo);
@@ -644,6 +671,7 @@ public class GarageView : MonoBehaviour
     {
         if (o.chassis != null) return ChassisBonus(o.chassis);
         if (o.set >= 0) return $"креплений: {Truck.Weapons.mountSets[o.set].mounts.Length}";
+        if (o.isSkill) return $"клавиша {SkillInfo.KeyName(o.skill)}, перезарядка {SkillInfo.BaseCooldown(o.skill) / 60f:0} мин";
         if (o.isAmmo) return o.ammo == AmmoType.Standard ? "слот без патронов" : AmmoInfo.Description(o.ammo);
         var p = o.part;
         if (p.weapon != null)
@@ -689,6 +717,7 @@ public class GarageView : MonoBehaviour
     {
         sb.Clear();
         var stats = Truck.Stats;
+        if (place == Place.Skills) return SkillDetails();
         if (place == Place.Ammo) return AmmoDetails();
         if (place == Place.Mount)
         {
@@ -721,6 +750,25 @@ public class GarageView : MonoBehaviour
     // Highlighted weapon perk line, e.g. "20% — пробивающий выстрел".
     static string PierceTip(WeaponDefinition w)
         => "<color=#" + SovietUI.Hex(SovietUI.Amber) + "><b>" + Mathf.RoundToInt(w.piercingChance * 100f) + "% — пробивающий выстрел</b></color>";
+
+    // Skills place: description of the selected skill and the card bonuses it unlocks.
+    string SkillDetails()
+    {
+        var skills = Truck.Skills;
+        var s = previewing != null && previewing.isSkill ? previewing.skill : SkillType.Caltrops;
+        if (previewing == null || !previewing.isSkill)
+            return "<size=19>Умения покупаются один раз (за биомассу со склада) и применяются клавишами. После покупки в набор карточек уровня добавляются карточки этого умения. Умения пропадают вместе с грузовиком.</size>\n\n<size=17><color=#" + SovietUI.Hex(SovietUI.Muted) + ">Выбери умение в списке.</color></size>";
+        sb.Append("<size=20><b>").Append(SkillInfo.Name(s)).Append("</b>  [").Append(SkillInfo.KeyName(s)).Append("]</size>\n");
+        sb.Append("<size=17>").Append(SkillInfo.Description(s)).Append("</size>\n");
+        if (skills.Owns(s))
+            sb.Append("<size=17><color=#").Append(SovietUI.Hex(SovietUI.Good)).Append(">Куплено. Перезарядка сейчас: ").Append(skills.Cooldown(s) > 0f ? skills.Cooldown(s).ToString("0") + " с" : "готово")
+              .Append(" (всего ").Append(skills.CooldownTotal(s).ToString("0")).Append(" с)</color></size>\n");
+        sb.Append("<size=16><color=#").Append(SovietUI.Hex(SovietUI.Muted)).Append(">Карточки: ");
+        var cards = SkillInfo.Cards(s);
+        for (int i = 0; i < cards.Length; i++) sb.Append(i > 0 ? ", " : "").Append(Cards.Title(cards[i]));
+        sb.Append("</color></size>");
+        return sb.ToString();
+    }
 
     // Ammo place: what every pack holds and the totals per kind. Previewed packs show as "просмотр".
     string AmmoDetails()
@@ -793,7 +841,7 @@ public class GarageView : MonoBehaviour
         {
             var pp = p;
             var b = SovietUI.FlatButton("Place_" + p, left.transform, () => Select(pp, pp == Place.Mount ? mount : 0), out var label, 22);
-            label.text = p == Place.Platform ? "Платформа" : p == Place.Wheels ? "Колёса" : p == Place.Armor ? "Броня" : p == Place.Cargo ? "Кузов" : p == Place.Fuel ? "Топливный бак" : p == Place.Chassis ? "Шасси" : p == Place.Ammo ? "Боеприпасы" : "Оружие";
+            label.text = p == Place.Skills ? "Умения" : p == Place.Platform ? "Платформа" : p == Place.Wheels ? "Колёса" : p == Place.Armor ? "Броня" : p == Place.Cargo ? "Кузов" : p == Place.Fuel ? "Топливный бак" : p == Place.Chassis ? "Шасси" : p == Place.Ammo ? "Боеприпасы" : "Оружие";
             UIFactory.Place((RectTransform)b.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, y - 50f), new Vector2(-10f, y));
             placeButtons.Add(b);
             placeLabels.Add(label);

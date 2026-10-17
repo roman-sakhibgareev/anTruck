@@ -65,11 +65,22 @@ public class UpgradeSystem : MonoBehaviour
         return list.ToArray();
     }
 
+    // Ordinary cards plus the cards of every skill the truck has bought (SKILLS.md).
+    public static List<UpgradeType> Pool(TruckEntity truck)
+    {
+        var pool = new List<UpgradeType>(AllKinds);
+        var skills = truck != null ? truck.Skills : null;
+        if (skills == null) return pool;
+        for (int s = 0; s < SkillInfo.Count; s++)
+            if (skills.Owns((SkillType)s)) pool.AddRange(SkillInfo.Cards((SkillType)s));
+        return pool;
+    }
+
     // A level-up offer: 'count' different kinds drawn freely from every category (so 3 of one
     // category, 2+1 or 1+1+1 are all possible), each rolled for tier and value. 'forced' fixes the tier (debug).
     public List<Option> RollOffer(int count = 3, CardTier? forced = null)
     {
-        var pool = new List<UpgradeType>(AllKinds);
+        var pool = Pool(Truck);
         var result = new List<Option>(count);
         for (int i = 0; i < count && pool.Count > 0; i++)
         {

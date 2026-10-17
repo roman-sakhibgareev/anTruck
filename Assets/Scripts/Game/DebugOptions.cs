@@ -236,6 +236,24 @@ public class DebugOptions : MonoBehaviour
         if (fuel != null) Truck.State.fuel = fuel.Capacity * Mathf.Clamp01(fraction);
     }
 
+    // Debug: every truck skill bought (free) with the cooldowns reset.
+    public void GiveSkills()
+    {
+        var skills = Truck != null ? Truck.Skills : null;
+        if (skills == null) return;
+        for (int i = 0; i < SkillInfo.Count; i++) skills.Grant((SkillType)i);
+        skills.ResetCooldowns();
+    }
+
+    public void UseSkill(SkillType t)
+    {
+        var skills = Truck != null ? Truck.Skills : null;
+        if (skills == null) return;
+        if (!skills.Owns(t)) skills.Grant(t);
+        skills.SetCooldown(t, 0f);
+        skills.Activate(t);
+    }
+
     // Debug: the four ammo packs get one of each special type (free), full.
     public void GiveAmmoPacks()
     {
