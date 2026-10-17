@@ -128,6 +128,7 @@ public class ProjectileSystem : MonoBehaviour
         p.maxDistance = range * 1.1f;
         p.damage = damage;
         PlaceTracer(p);
+        if (ammo == AmmoType.Electric || ammo == AmmoType.Fire) AmmoVfx.Muzzle(origin, direction.normalized, ammo);
         p.visual.gameObject.SetActive(true);
         flying.Add(p);
         return p.id;

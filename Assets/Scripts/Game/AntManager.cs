@@ -2619,6 +2619,7 @@ public partial class AntManager : MonoBehaviour
         {
             a.fireStacks = Mathf.Min(AmmoInfo.MaxStacks, a.fireStacks + 1);
             a.fireUntil = Time.time + AmmoInfo.FireSeconds * seconds;
+            AmmoVfx.Burn(a);
             a.fireScale = Mathf.Max(a.fireScale, scale);
         }
         else if (type == AmmoType.Frozen) { a.slowUntil = Time.time + AmmoInfo.FrozenSeconds * seconds; return; }
@@ -2659,6 +2660,7 @@ public partial class AntManager : MonoBehaviour
         a.dotSource = sourceId;
         a.fireStacks = Mathf.Max(a.fireStacks, 1);
         a.fireUntil = Mathf.Max(a.fireUntil, Time.time + seconds);
+        AmmoVfx.Burn(a);
         a.fireScale = Mathf.Max(a.fireScale, scale);
         if (a.dotTick <= 0f) a.dotTick = AmmoInfo.DotTick;
     }
@@ -2683,6 +2685,7 @@ public partial class AntManager : MonoBehaviour
     {
         if (!a.alive) return;
         a.stunUntil = Time.time + AmmoInfo.ElectricStun;
+        AmmoVfx.Spark(a.AimPoint, 8);
         var near = new List<Ant>();
         QueryRadius(a.position, AmmoInfo.ElectricArcRadius, near);
         near.RemoveAll(o => o == a || !o.alive);
@@ -2691,6 +2694,7 @@ public partial class AntManager : MonoBehaviour
         for (int i = 0; i < n; i++)
         {
             near[i].stunUntil = Time.time + AmmoInfo.ElectricStun;
+            AmmoVfx.Arc(a.AimPoint, near[i].AimPoint);
             DamageNumbersFx.Context = DamageNumbersFx.Kind.Electric;
             Damage(near[i], damage * AmmoInfo.ElectricArcFactor, sourceId);
             DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;
