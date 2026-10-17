@@ -61,3 +61,20 @@
 Test results (stationary, dt 0.02): gate closed at 40 m and 60 m, open at 27 m and 12 m; closes 2.2 s after the truck leaves; inside at 15 m opens with no enemies; with 3 loose ants near the gate it stays shut and the prompt reads Blocked; hangar door open at 20 m, closed 4.5 s after leaving (with the scene's old 3 m/s; now 9 m/s so ~3.2 s).
 
 **Known gaps:** speed term untested (rigidbody velocity set from eval did not register in `SpeedKmh`); no full-speed drive-through; hangar lock for a chased player inside the base means the garage is unavailable while ants are within 40 m of the door; 28 m gate approach may open the gate for trucks merely driving along the wall, letting ants in behind (the old "ants slip in" gap grows with the open time). Shared editor was restarted by another session during testing, so no continuous drive was observed.
+
+## E manual open restored (2026-10-17)
+**Status:** compiled; gate path tested in Play Mode with a reflection harness. Hangar door path compiled, not exercised.
+
+Regression from a156b20: the E prompt was removed ("E no longer needed") and `TryOpenGate` only refreshed the enemy check, so with enemies near a truck inside had no way out except killing them. Restored:
+- `BaseController.GatePromptFor` returns `CanOpen` when enemies lock the gate (`enemiesNearGate`), the gate is closed and the truck is **inside** the walls within the approach depth (outside trucks are never locked). `Blocked` removed (enum is now `None`/`CanOpen`). HUD: "E — открыть ворота (враги рядом)".
+- `TryOpenGate` (E, via `GameManager.ProcessActions`) sets `gateManualTimer = gateManualSeconds` (8 s): the gate opens and stays open for that time even with enemies near, then follows the normal close delay (2 s) and the enemy lock again. A truck in the gate still holds it open (`OverlapsGate`).
+- `Hangar.CanManualOpen/TryManualOpen` + `doorManualSeconds` (8 s): same for the door when `doorLocked`, for a truck outside the garage in the approach zone. HUD "E — открыть ангар (враги рядом)". Interact order: hidden trucks, garage close/open, hangar door, gate.
+- Help page line (`HelpDriving`) says E at the gate/door opens it manually when enemies are near; no enemies = auto-open as before.
+
+| Choice | Why |
+|---|---|
+| 8 s manual window, then re-locks | Long enough to drive through; ants should not get a permanently open gate. |
+| Door E only when not `InGarage` | Inside the hangar E already opens the garage menu. |
+
+**Known gaps:** a truck inside the hangar with ants near the door cannot open the door with E (garage menu takes the key); hangar door E untested in play; ants can follow the truck through during the 8 s window.
+Test: truck 6 m inside gate, one ant 20 m outside: prompt CanOpen, E true, gate open = 1, prompt None. (The test ant was left in the shared editor's session.)

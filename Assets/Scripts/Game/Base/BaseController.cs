@@ -29,7 +29,9 @@ public class BaseController : MonoBehaviour
     public float gateLeadSeconds = 1.5f;
     [Tooltip("The gate stays open this long after the last truck left its zone, so it never slams on the tail.")]
     public float gateCloseDelay = 2f;
-    float gateHoldTimer;
+    [Tooltip("E next to a locked gate keeps it open this long (seconds), enemies or not.")]
+    public float gateManualSeconds = 8f;
+    float gateHoldTimer, gateManualTimer;
 
     Transform gate;
     Rigidbody gateBody;
@@ -51,21 +53,23 @@ public class BaseController : MonoBehaviour
     public float GateOpen => gateOpen;
     public bool EnemiesNearGate => enemiesNearGate;
 
-    public enum GatePrompt { None, CanOpen, Blocked }
-    // What the HUD shows the local truck: nothing, "E - open" or "locked, enemies near".
+    public enum GatePrompt { None, CanOpen }
+    // What the HUD shows the local truck: "E - open" when the gate is locked by enemies and the truck inside is within reach.
     public GatePrompt GatePromptFor(TruckEntity truck)
     {
-        if (truck == null || !truck.IsAlive || gate == null || gateOpen > 0.05f) return GatePrompt.None;
-        if (!InsideGateReach(transform.InverseTransformPoint(truck.transform.position))) return GatePrompt.None;
-        // The gate opens by itself now; the only thing left to tell the player is that it is locked.
-        return enemiesNearGate ? GatePrompt.Blocked : GatePrompt.None;
+        if (truck == null || !truck.IsAlive || gate == null || gateOpen > 0.05f || !enemiesNearGate) return GatePrompt.None;
+        Vector3 local = transform.InverseTransformPoint(truck.transform.position);
+        // Outside trucks are never locked out, so only a truck inside needs the key.
+        if (!IsInside(truck.transform.position) || !InsideGateReach(local)) return GatePrompt.None;
+        return GatePrompt.CanOpen;
     }
 
-    // E pressed next to a locked gate: refreshes the enemy check and takes the key. The gate opens by itself once no enemies are near.
+    // E pressed next to a locked gate: opens it for gateManualSeconds even with enemies near.
     public bool TryOpenGate(TruckEntity truck)
     {
-        if (GatePromptFor(truck) == GatePrompt.None) return false;
         RefreshEnemiesNearGate();
+        if (GatePromptFor(truck) == GatePrompt.None) return false;
+        gateManualTimer = gateManualSeconds;
         return true;
     }
 
@@ -125,7 +129,8 @@ public class BaseController : MonoBehaviour
             bool inside = alive && Mathf.Abs(local.x) < innerHalfSize.x && Mathf.Abs(local.z) < innerHalfSize.y;
             // Ants inside the walls block only the truck's repair; unloading, ammo and the rest keep working.
             bool arrived = inside;
-            if (arrived && !truck.AtBase) OnTruckEntered(truck);
+            // Instant unload: on entry and every frame inside (orbs picked up in the base go straight to storage).
+            if (arrived) UnloadTruck(truck);
             truck.AtBase = arrived;
             truck.InGarage = inside && hangar != null && hangar.IsInside(truck.transform.position);
 
@@ -144,6 +149,7 @@ public class BaseController : MonoBehaviour
         // Hold it open for a moment after the last truck is through.
         if (wantOpen) gateHoldTimer = gateCloseDelay;
         else gateHoldTimer -= dt;
+        if (gateManualTimer > 0f) { gateManualTimer -= dt; wantOpen = true; }
         UpdateGate(dt, wantOpen || gateHoldTimer > 0f);
     }
 
@@ -154,9 +160,9 @@ public class BaseController : MonoBehaviour
         return Mathf.Abs(local.x) < innerHalfSize.x && Mathf.Abs(local.z) < innerHalfSize.y;
     }
 
-    void OnTruckEntered(TruckEntity truck)
+    void UnloadTruck(TruckEntity truck)
     {
-        if (truck.Cargo == null) return;
+        if (truck.Cargo == null || truck.Cargo.Amount <= 0) return;
         int amount = truck.Cargo.Unload();
         Storage += amount;
         Unloaded?.Invoke(truck, amount);

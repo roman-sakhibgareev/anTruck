@@ -29,7 +29,9 @@ public class Hangar : MonoBehaviour
     public float doorCloseDelay = 2.5f;
     [Tooltip("Ants within this many metres of the door (or inside the base walls) lock it.")]
     public float doorEnemyRadius = 40f;
-    float doorHoldTimer, doorEnemyTimer;
+    [Tooltip("E next to a locked door keeps it open this long (seconds), enemies or not.")]
+    public float doorManualSeconds = 8f;
+    float doorHoldTimer, doorEnemyTimer, doorManualTimer;
     bool doorLocked;
     BaseController baseCtl;
 
@@ -350,6 +352,7 @@ public class Hangar : MonoBehaviour
         Vector3 doorCenter = new Vector3(0f, 0f, outerSize.z * 0.5f);
         doorEnemyTimer -= dt;
         if (doorEnemyTimer <= 0f) RefreshDoorLock(doorCenter);
+        if (doorManualTimer > 0f) { doorManualTimer -= dt; want = true; }
         foreach (var truck in TruckEntity.All)
         {
             if (!truck.IsAlive) continue;
@@ -368,6 +371,21 @@ public class Hangar : MonoBehaviour
         doorOpen = Mathf.MoveTowards(doorOpen, want ? 1f : 0f, doorOpenSpeed / leaf * dt);
         MoveLeaf(doorL, doorBodyL, doorClosedL, leaf);
         MoveLeaf(doorR, doorBodyR, doorClosedR, leaf);
+    }
+
+    // The door is locked by enemies and the truck (outside the garage) stands in its approach zone: HUD shows "E - open".
+    public bool CanManualOpen(TruckEntity truck)
+    {
+        if (truck == null || !truck.IsAlive || !doorLocked || doorOpen > 0.05f || truck.InGarage) return false;
+        Vector3 l = transform.InverseTransformPoint(truck.transform.position) - new Vector3(0f, 0f, outerSize.z * 0.5f);
+        return Mathf.Abs(l.x) < doorWidth * 0.5f + 4f && Mathf.Abs(l.z) < doorApproachDepth;
+    }
+
+    public bool TryManualOpen(TruckEntity truck)
+    {
+        if (!CanManualOpen(truck)) return false;
+        doorManualTimer = doorManualSeconds;
+        return true;
     }
 
     // Enemies near the door (or inside the walls) keep it shut. Same idea as the base gate, with its own radius and hysteresis.

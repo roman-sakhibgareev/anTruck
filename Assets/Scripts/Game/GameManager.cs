@@ -21,6 +21,8 @@ public class GameManager : MonoBehaviour
         public int level;
         public CardPick[] cards = new CardPick[0];
         public List<string> parts = new List<string>();
+        public List<string> weaponsLost = new List<string>();
+        public List<string> weaponsKept = new List<string>();
         public int cargo;
         public int storage;
         public float lifetime;
@@ -191,6 +193,7 @@ public class GameManager : MonoBehaviour
             if (hiddenTrucks != null && hiddenTrucks.HandleInteract(truck)) { }
             else if (garage.IsOpen) garage.Close();
             else if (truck.InGarage && string.IsNullOrEmpty(SlotMachine.Hint)) garage.Open();
+            else if (baseController.hangar != null && baseController.hangar.TryManualOpen(truck)) { }
             else baseController.TryOpenGate(truck);
         }
     }
@@ -474,7 +477,7 @@ public class GameManager : MonoBehaviour
         foreach (PartSlot slot in Enum.GetValues(typeof(PartSlot)))
         {
             var part = truck.Loadout.Get(slot);
-            if (part != null && !part.isDefault) report.parts.Add(part.displayName);
+            if (part != null && !part.isDefault && slot != PartSlot.Weapon) report.parts.Add(part.displayName);
         }
 
         if (local)
@@ -485,6 +488,8 @@ public class GameManager : MonoBehaviour
         SetTruckActive(truck, false);
 
         // Everything on the truck is gone right away, so quitting on the death screen is safe.
+        // Installed weapons go with it; weapons in storage stay owned (GARAGE_WEAPONS.md).
+        truck.Loadout.LoseInstalledWeapons(report.weaponsLost, report.weaponsKept);
         ResetTruck(truck);
         report.storage = baseController.Storage;
         Save();
@@ -647,6 +652,8 @@ public class GameManager : MonoBehaviour
         if (truck == localTruck && cameraFollow != null) cameraFollow.Shake(Mathf.Clamp(amount / 10f, 0.2f, 1f));
     }
 
+    float lastUnloadSave = -10f;
+
     void OnUnloaded(TruckEntity truck, int amount)
     {
         if (truck == localTruck && amount > 0)
@@ -654,6 +661,7 @@ public class GameManager : MonoBehaviour
             ui.ShowToast($"+{amount} биомассы на склад");
             Sfx.Play2D(Sfx.Id.Unload);
         }
-        Save();
+        // Orbs picked up inside the base arrive one by one: do not write the save more than once a second.
+        if (Time.unscaledTime - lastUnloadSave >= 1f) { lastUnloadSave = Time.unscaledTime; Save(); }
     }
 }

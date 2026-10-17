@@ -138,9 +138,9 @@ public class GameUI : MonoBehaviour
         if (!string.IsNullOrEmpty(HiddenTruckSystem.Hint)) hintText.text = HiddenTruckSystem.Hint;
         else if (!string.IsNullOrEmpty(SlotMachine.Hint)) hintText.text = SlotMachine.Hint;
         else if (baseController.GatePromptFor(Truck) == BaseController.GatePrompt.CanOpen)
-            hintText.text = SovietUI.Rich.Hi("E") + " — открыть ворота";
-        else if (baseController.GatePromptFor(Truck) == BaseController.GatePrompt.Blocked)
-            hintText.text = SovietUI.Rich.Bad("Ворота заперты — враги рядом");
+            hintText.text = SovietUI.Rich.Hi("E") + " — открыть ворота (враги рядом)";
+        else if (baseController.hangar != null && baseController.hangar.CanManualOpen(Truck))
+            hintText.text = SovietUI.Rich.Hi("E") + " — открыть ангар (враги рядом)";
         else if (baseController.Invaded && inBaseArea && health.Current < health.Max && !Truck.InGarage)
             hintText.text = SovietUI.Rich.Bad("Враги на базе — ремонт недоступен");
         else if (Truck.Fuel != null && Truck.Fuel.Refueling) hintText.text = $"Заправка…  {Truck.Fuel.Amount:0} / {Truck.Fuel.Capacity:0} л";
@@ -294,8 +294,10 @@ public class GameUI : MonoBehaviour
             $"Уровень {r.level}\n" +
             $"Карточки: {cards}\n" +
             $"Детали: {parts}\n" +
+            $"Оружие на машине: {(r.weaponsLost.Count > 0 ? string.Join(", ", r.weaponsLost) : "только стартовое")}\n" +
             $"Биомасса в кузове: {r.cargo}\n\n" +
             SovietUI.Rich.Ok("Осталось:") + "\n" +
+            $"Оружие на складе: {(r.weaponsKept.Count > 0 ? string.Join(", ", r.weaponsKept) : "нет")}\n" +
             $"Биомасса на складе: {r.storage}";
         deathPanel.SetActive(true);
     }
