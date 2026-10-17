@@ -12,7 +12,12 @@ public class Ps1Style : MonoBehaviour
     public const bool Enabled = true;
     // Internal 3D resolution as a fraction of the screen (point-upscaled, UI stays full-res). Lower = chunkier pixels.
     // Applied by GraphicsApplier to the URP asset (renderScale + Point upscaling filter). Tweak this one number.
-    public const float PixelScale = 0.5f;
+    public const float PixelScale = 0.5f;   // = Medium pixelation (default)
+    // Player option "Pixelation" (GameSettings.Pixelation): 0 off, 1 low, 2 medium (the look before the option existed), 3 high.
+    public static readonly string[] PixelNames = { "Выкл", "Низкая", "Средняя", "Высокая" };
+    public static readonly float[] PixelScales = { 1f, 0.75f, 0.5f, 0.35f };   // internal 3D resolution
+    public static readonly float[] PixelBits = { 8f, 5f, 4f, 4f };             // bits per colour channel
+    public static readonly int[] PixelGroundRes = { 64, 32, 16, 8 };           // ground texels per 6 m tile
     public static float ColorBits = 4f;            // bits per channel (PS1 = 5, 4 = fewer colours)
     public static float DitherStrength = 0f;       // 0..1
     public static bool OverrideFog;                // true: use the values below instead of the scene's RenderSettings fog
@@ -24,7 +29,7 @@ public class Ps1Style : MonoBehaviour
     public static float AmbientGain = 0.7f;        // SH/ambient multiplier
     public static float LightSaturation = 1.4f;    // 1 = unchanged
     public static float DarkCrush = 1.15f;         // >1 darkens the lows
-    public static float AmbientFloor = 0.05f;     // minimum light so night is not pure black
+    public static float AmbientFloor = 0.075f;     // minimum light so night is not pure black
 
     // Post-process (stage 4)
     public static float PostIntensity = 1f;        // 0..1 master multiplier, 0 = pass skipped

@@ -14,7 +14,7 @@ public class Ps1Atmosphere : MonoBehaviour
     public static bool Fog = true, Sky = true, Shadows = true, Post = true;
     public static float FogStartDay = 8f, FogEndDay = 150f;     // clear day (horror fog: dark and close)
     public static float FogEndNight = 70f;
-    public static float FogEndStorm = 55f;                      // rain / cloud pulls the far end in
+    public static float FogEndStorm = 85f;                      // rain / cloud pulls the far end in
     public static float FogEndThick = 26f;                      // WeatherType.Fog
     public static int ShadowRes = 1024;
     public static float BloomScale = 0f;
@@ -66,12 +66,12 @@ public class Ps1Atmosphere : MonoBehaviour
 
         // Horror fog: dark, sickly grey-green murk instead of a pale haze. Distant things sink into gloom, not white.
         float bad = Mathf.Max(cloud, rain);
-        Color dayH = Color.Lerp(new Color(0.20f, 0.24f, 0.21f), new Color(0.11f, 0.13f, 0.12f), bad);
+        Color dayH = Color.Lerp(new Color(0.20f, 0.24f, 0.21f), new Color(0.17f, 0.19f, 0.18f), bad);
         Color nightH = new Color(0.008f, 0.012f, 0.014f);
         Color horizon = Color.Lerp(nightH, dayH, glow);
         horizon = Color.Lerp(horizon, new Color(0.32f, 0.09f, 0.06f), dusk * 0.6f * (1f - bad * 0.5f));   // dried-blood dusk
         horizon = Color.Lerp(horizon, Color.Lerp(new Color(0.02f, 0.025f, 0.025f), new Color(0.16f, 0.18f, 0.16f), glow), thick * 0.8f);
-        Color top = Color.Lerp(new Color(0.004f, 0.006f, 0.012f), Color.Lerp(new Color(0.10f, 0.13f, 0.14f), new Color(0.07f, 0.08f, 0.08f), bad), glow);
+        Color top = Color.Lerp(new Color(0.004f, 0.006f, 0.012f), Color.Lerp(new Color(0.10f, 0.13f, 0.14f), new Color(0.13f, 0.145f, 0.15f), bad), glow);
         top = Color.Lerp(top, horizon, thick);
         HorizonColor = horizon;
 
@@ -107,7 +107,7 @@ public class Ps1Atmosphere : MonoBehaviour
             skyMat.SetVector("_MoonDir", -toSun);
             skyMat.SetColor("_SunCol", Color.Lerp(new Color(1f, 0.92f, 0.62f), new Color(1f, 0.45f, 0.18f), dusk));
             skyMat.SetColor("_MoonCol", new Color(0.72f, 0.80f, 0.92f));
-            Color cloudDay = Color.Lerp(new Color(0.62f, 0.64f, 0.62f), new Color(0.26f, 0.28f, 0.28f), bad);
+            Color cloudDay = Color.Lerp(new Color(0.62f, 0.64f, 0.62f), new Color(0.40f, 0.42f, 0.42f), bad);
             Color cloudCol = Color.Lerp(new Color(0.03f, 0.04f, 0.05f), cloudDay, glow);
             cloudCol = Color.Lerp(cloudCol, new Color(0.55f, 0.20f, 0.12f), dusk * 0.55f);
             skyMat.SetColor("_CloudCol", Color.Lerp(cloudCol, horizon, thick * 0.8f));

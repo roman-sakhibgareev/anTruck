@@ -18,10 +18,10 @@ public class DayNightCycle : MonoBehaviour
 
     [Header("Look")]
     public float sunIntensityDay = 1.15f;
-    public float moonIntensity = 0.24f;
-    public Color moonColor = new Color(0.55f, 0.65f, 1f);
+    public float moonIntensity = 0.36f;
+    public Color moonColor = new Color(0.78f, 0.82f, 0.92f);   // near-neutral: a saturated blue moon made every night shadow blue
     public Color ambientDay = new Color(0.40f, 0.44f, 0.50f);
-    public Color ambientNight = new Color(0.05f, 0.06f, 0.11f);
+    public Color ambientNight = new Color(0.095f, 0.10f, 0.115f);   // neutral dark grey with a faint cool cast
     [Range(0f, 90f)] public float maxSunElevation = 68f;
 
     // Set by the Hangar: 0 outside, 1 when the sun is faded out for the interior.
@@ -117,7 +117,7 @@ public class DayNightCycle : MonoBehaviour
         // Twilight: the sun keeps lighting from just above the horizon until it is well below it.
         bool sunUp = toSun.y >= -0.30f;
 
-        float dim = 1f - 0.72f * cloud - 0.1f * rain;
+        float dim = 1f - 0.42f * cloud - 0.06f * rain;   // overcast / rain stays readable by day
         // The procedural skybox is tinted by the sun light's colour*intensity, so the sun must not reach 0
         // indoors (sky and everything outside went black). It keeps 45 % and loses its shadows instead.
         float indoor = 1f - 0.55f * Mathf.Clamp01(IndoorFade);
@@ -135,17 +135,18 @@ public class DayNightCycle : MonoBehaviour
         {
             sun.color = moonColor;
             float moonUp = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.30f, 0.60f, -toSun.y));
-            sun.intensity = moonIntensity * moonUp * (1f - 0.7f * cloud) * indoor;
+            sun.intensity = moonIntensity * moonUp * (1f - 0.5f * cloud) * indoor;
         }
         sun.intensity += flash * 1.5f * indoor;
-        sun.shadows = (sun.intensity > 0.02f && IndoorFade < 0.99f) ? origShadows : LightShadows.None;
+        // no moon shadows: a faint light through a 1024 shadow map over 150 m only gives acne and banding
+        sun.shadows = (sun.intensity > 0.12f && sunUp && IndoorFade < 0.99f) ? origShadows : LightShadows.None;
 
         // Ambient: dim at night and under cloud, warm at the horizon, lightning punches it up.
         // Sky glow outlasts direct sun: ambient and sky follow sqrt(day), so twilight stays readable.
         float glow = Mathf.Sqrt(day);
         Color amb = Color.Lerp(ambientNight, ambientDay, glow);
         amb = Color.Lerp(amb, amb * new Color(1.15f, 0.85f, 0.7f), horizon * day * 0.5f);
-        amb *= 1f - 0.35f * cloud;
+        amb *= 1f - 0.12f * cloud;
         amb += new Color(0.6f, 0.65f, 0.8f) * flash;
         // Hall interior: lift the flat ambient so it reads as a lit room, smoothly with the fade.
         amb = Color.Lerp(amb, new Color(Mathf.Max(amb.r, 0.52f), Mathf.Max(amb.g, 0.53f), Mathf.Max(amb.b, 0.56f)), Mathf.Clamp01(IndoorFade));
@@ -154,7 +155,7 @@ public class DayNightCycle : MonoBehaviour
 
         if (skybox != null)
         {
-            skybox.SetFloat(Exposure, Mathf.Lerp(0.04f, 1.25f, glow) * (1f - 0.55f * cloud) + flash * 0.6f);
+            skybox.SetFloat(Exposure, Mathf.Lerp(0.06f, 1.25f, glow) * (1f - 0.3f * cloud) + flash * 0.6f);
             skybox.SetColor(SkyTint, Color.Lerp(new Color(0.5f, 0.5f, 0.5f), new Color(0.38f, 0.38f, 0.4f), cloud));
         }
 

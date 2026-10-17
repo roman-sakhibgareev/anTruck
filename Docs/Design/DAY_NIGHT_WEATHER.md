@@ -92,3 +92,15 @@ x2 costs about 1.5-3% (inside noise); x3 about 12%. The option stays in Graphics
 ### Follow-up: stronger turret and tower lamps (2026-10-17)
 Turret lamp raised as in the table above. Base tower spots (`BaseLights.TowerSpotIntensity` 520 -> 1000, range 95 -> 130 m, angle unchanged 115/60 deg) so ants at the walls are lit; they are still 4 fixed lights, switched off when the truck is >220 m from the base. No new lights were added, so the URP limit (4 additional lights per object) is no worse than before.
 **Not verified:** the new values were NOT seen lit. At the F1 polygon (night, 23:00) the lamp state was correct (spot on, 480, aimed with the barrel), but in the capture no additional light lit any surface, not even a test point light: the render pipeline was mid-edit by another session (`PC_RPAsset`/`PC_Renderer` modified, SSAO/upscaling prefilter changes; console "PC_Renderer is missing RendererFeatures"). Re-check at night once that settles; if still dim, raise intensity further (1/d^2: 480 gives ~0.3 at 40 m). Towers not looked at on screen.
+
+## Lighting review pass (rain darkness, blue night, base readability) — 2026-10-17
+**Status:** fixed and seen in captures (rain 14:36, night open ground, night at the gate). Not checked: dusk/dawn transitions end to end, storm, hangar interior, fuel station at night.
+**Decisions:**
+| Change | Why |
+|---|---|
+| Sun dim by weather `1-0.72c-0.1r` -> `1-0.42c-0.06r`; ambient cloud loss 0.35 -> 0.12; sky exposure loss 0.55 -> 0.3 | rain at 14:36 was night-dark; now grey overcast, readable |
+| Ps1Atmosphere: rain fog/sky/cloud colours brighter, `FogEndStorm` 55 -> 85 | same cause (PS1 fog was a second darkening layer) |
+| `moonColor` (0.55,0.65,1) -> (0.78,0.82,0.92), `ambientNight` (0.05,0.06,0.11) -> (0.095,0.10,0.115), moon 0.24 -> 0.36 | night shadows were blue: ambient is all that lights shadowed faces, and Ps1Lit saturation x1.4 amplified it |
+| Moon casts no shadows (`sunUp` required for shadows) | 1024 map over 150 m under a faint light gave acne/banding on base materials |
+| `Ps1Style.AmbientFloor` 0.05 -> 0.075 | stronger night floor |
+**Known gaps:** night is now olive/grey rather than blue (fog/ground tint, not retuned); tower/gate lamps from the earlier pass were visible at the gate but not tuned; Ps1Lit itself receives no main-light shadows (unchanged). Test overrides were cleared by stopping Play Mode; slot 1 was restored from its .bak after NewGame.
