@@ -40,6 +40,47 @@ Shader "Ps1/Lit"
         half _VertexColorMul;
     CBUFFER_END
 
+    // GPU Resident Drawer / BatchRendererGroup draw path (URP PC asset has it on): the shader must define a
+    // DOTS_INSTANCING_ON variant or those draws render as the magenta error shader. Without this the far
+    // scenery chunks turned solid magenta (2026-10-17).
+    #ifdef UNITY_DOTS_INSTANCING_ENABLED
+    UNITY_DOTS_INSTANCING_START(MaterialPropertyMetadata)
+        UNITY_DOTS_INSTANCED_PROP(float4, _BaseColor)
+        UNITY_DOTS_INSTANCED_PROP(float4, _EmissionColor)
+        UNITY_DOTS_INSTANCED_PROP(float, _Cutoff)
+        UNITY_DOTS_INSTANCED_PROP(float, _Lit)
+        UNITY_DOTS_INSTANCED_PROP(float, _TexelRes)
+        UNITY_DOTS_INSTANCED_PROP(float, _VertexColorMul)
+    UNITY_DOTS_INSTANCING_END(MaterialPropertyMetadata)
+
+    static float4 unity_DOTS_Sampled_BaseColor;
+    static float4 unity_DOTS_Sampled_EmissionColor;
+    static float unity_DOTS_Sampled_Cutoff;
+    static float unity_DOTS_Sampled_Lit;
+    static float unity_DOTS_Sampled_TexelRes;
+    static float unity_DOTS_Sampled_VertexColorMul;
+
+    void SetupDOTSPs1MaterialPropertyCaches()
+    {
+        unity_DOTS_Sampled_BaseColor = UNITY_ACCESS_DOTS_INSTANCED_PROP_WITH_DEFAULT(float4, _BaseColor);
+        unity_DOTS_Sampled_EmissionColor = UNITY_ACCESS_DOTS_INSTANCED_PROP_WITH_DEFAULT(float4, _EmissionColor);
+        unity_DOTS_Sampled_Cutoff = UNITY_ACCESS_DOTS_INSTANCED_PROP_WITH_DEFAULT(float, _Cutoff);
+        unity_DOTS_Sampled_Lit = UNITY_ACCESS_DOTS_INSTANCED_PROP_WITH_DEFAULT(float, _Lit);
+        unity_DOTS_Sampled_TexelRes = UNITY_ACCESS_DOTS_INSTANCED_PROP_WITH_DEFAULT(float, _TexelRes);
+        unity_DOTS_Sampled_VertexColorMul = UNITY_ACCESS_DOTS_INSTANCED_PROP_WITH_DEFAULT(float, _VertexColorMul);
+    }
+
+    #undef UNITY_SETUP_DOTS_MATERIAL_PROPERTY_CACHES
+    #define UNITY_SETUP_DOTS_MATERIAL_PROPERTY_CACHES() SetupDOTSPs1MaterialPropertyCaches()
+
+    #define _BaseColor unity_DOTS_Sampled_BaseColor
+    #define _EmissionColor unity_DOTS_Sampled_EmissionColor
+    #define _Cutoff unity_DOTS_Sampled_Cutoff
+    #define _Lit unity_DOTS_Sampled_Lit
+    #define _TexelRes unity_DOTS_Sampled_TexelRes
+    #define _VertexColorMul unity_DOTS_Sampled_VertexColorMul
+    #endif
+
     // Globals pushed by Ps1Style.cs
     float _Ps1_Enabled;      // 0/1
     float4 _Ps1_Colour;      // x = bits per channel, y = dither strength 0..1
@@ -73,13 +114,14 @@ Shader "Ps1/Lit"
             Cull [_Cull]
 
             HLSLPROGRAM
-            #pragma target 3.5
+            #pragma target 4.5
             #pragma vertex Vert
             #pragma fragment Frag
             #pragma shader_feature_local _ALPHATEST_ON
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
+            #pragma multi_compile _ DOTS_INSTANCING_ON
             #pragma instancing_options renderinglayer
 
             struct Attributes
@@ -199,11 +241,12 @@ Shader "Ps1/Lit"
             Cull [_Cull]
 
             HLSLPROGRAM
-            #pragma target 3.5
+            #pragma target 4.5
             #pragma vertex VertS
             #pragma fragment FragS
             #pragma shader_feature_local _ALPHATEST_ON
             #pragma multi_compile_instancing
+            #pragma multi_compile _ DOTS_INSTANCING_ON
             #pragma multi_compile_vertex _ _CASTING_PUNCTUAL_LIGHT_SHADOW
 
             float3 _LightDirection;
@@ -253,11 +296,12 @@ Shader "Ps1/Lit"
             Cull [_Cull]
 
             HLSLPROGRAM
-            #pragma target 3.5
+            #pragma target 4.5
             #pragma vertex VertD
             #pragma fragment FragD
             #pragma shader_feature_local _ALPHATEST_ON
             #pragma multi_compile_instancing
+            #pragma multi_compile _ DOTS_INSTANCING_ON
 
             struct AttrD { float4 positionOS : POSITION; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct VarD { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; };
@@ -289,11 +333,12 @@ Shader "Ps1/Lit"
             Cull [_Cull]
 
             HLSLPROGRAM
-            #pragma target 3.5
+            #pragma target 4.5
             #pragma vertex VertN
             #pragma fragment FragN
             #pragma shader_feature_local _ALPHATEST_ON
             #pragma multi_compile_instancing
+            #pragma multi_compile _ DOTS_INSTANCING_ON
 
             struct AttrN { float4 positionOS : POSITION; float3 normalOS : NORMAL; float2 uv : TEXCOORD0; UNITY_VERTEX_INPUT_INSTANCE_ID };
             struct VarN { float4 positionCS : SV_POSITION; float2 uv : TEXCOORD0; half3 nWS : TEXCOORD1; };
