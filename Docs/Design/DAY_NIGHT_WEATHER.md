@@ -76,15 +76,19 @@ x2 costs about 1.5-3% (inside noise); x3 about 12%. The option stays in Graphics
 **Process notes:** no scene rebuild. Test: `GameSettings.ViewDistHalves = 2|4|6`. Files left out of the commit: everything else in the dirty tree (other sessions).
 
 ## Turret headlight (2026-10-17)
-**Status:** built and compiles; seen lit in Play Mode at night (spot 170 intensity, aligned with the barrel), but no clean close-up capture of the lamp model (see gaps).
+**Status:** built and compiles; seen lit in Play Mode at night (spot aligned with the barrel), but no clean close-up capture of the lamp model (see gaps).
 **Where the code is:** `Environment/TurretHeadlight.cs` (attached by `TruckWeapons.Build` for mount 0 only, so one lamp per truck whatever the weapon or chassis), `DayNightCycle.HeadlightFactor` (0..1, shared fade with the truck headlights), model `Assets/Resources/TurretLamp/TurretLamp.fbx` (Blender source `blenderAgentDirectory/Weapons/TurretLamp.blend`, Blender row 19).
 **Decisions and deviations:**
 | Choice | Why |
 |---|---|
 | Lamp child of the weapon's yaw pivot, tilted each frame to the pitch pivot's elevation | turns with the turret and aims where the barrel aims; one lamp on the base, not per weapon or twin |
 | Placed from the pitch renderers' bounds (top, 20% from the rear) | works for every weapon model and chassis without per-weapon data |
-| Spot 46/14 deg, range 55 m, intensity 170, no shadows | narrower and weaker than the truck lamps (80/35, 90 m, 450); 55 m covers the 40 m common weapon range; 1/d^2 scaling from the truck lamps |
+| Spot 70/28 deg, range 75 m, intensity 480, no shadows (raised 2026-10-17 from 46/14, 55 m, 170: too weak to light targets) | now as bright as the truck lamps at the same distance but narrower; 75 m covers the 40 m common weapon range (also with range cards) with margin; still one light, no shadows |
 | Brightness = `HeadlightFactor`, lit only for the local truck | same H mode / dusk / rain logic as the headlights, other trucks stay dark |
 | Lens glow by per-instance material emission | FBX materials import without emission |
 **Known gaps:** lamp model not inspected up close in game (the test truck died after a teleport and the camera was overridden); position on top of the weapon uses AABB bounds so it may sit a bit high on some weapons; URP per-object additional light limit is 4 (truck lamps + this + base lights may exceed it near the base, the weakest are dropped); lamp stays lit while the truck is dead (as the main lamps); no Graphics toggle.
 **Process notes:** no scene rebuild. `Assets/Resources/TurretLamp*` committed with the code.
+
+### Follow-up: stronger turret and tower lamps (2026-10-17)
+Turret lamp raised as in the table above. Base tower spots (`BaseLights.TowerSpotIntensity` 520 -> 1000, range 95 -> 130 m, angle unchanged 115/60 deg) so ants at the walls are lit; they are still 4 fixed lights, switched off when the truck is >220 m from the base. No new lights were added, so the URP limit (4 additional lights per object) is no worse than before.
+**Not verified:** the new values were NOT seen lit. At the F1 polygon (night, 23:00) the lamp state was correct (spot on, 480, aimed with the barrel), but in the capture no additional light lit any surface, not even a test point light: the render pipeline was mid-edit by another session (`PC_RPAsset`/`PC_Renderer` modified, SSAO/upscaling prefilter changes; console "PC_Renderer is missing RendererFeatures"). Re-check at night once that settles; if still dim, raise intensity further (1/d^2: 480 gives ~0.3 at 40 m). Towers not looked at on screen.

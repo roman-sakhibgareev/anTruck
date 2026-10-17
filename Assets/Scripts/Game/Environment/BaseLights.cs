@@ -9,7 +9,7 @@ using UnityEngine;
 // Blender lamp models exist (Docs/Blender/REQUESTS.md).
 public class BaseLights : MonoBehaviour
 {
-    public const float TowerSpotIntensity = 520f;
+    public const float TowerSpotIntensity = 1000f;
     public const float FloodIntensity = 300f;
     const float ActiveDistance = 220f;
     static readonly Color Warm = new Color(1f, 0.82f, 0.55f);
@@ -93,7 +93,7 @@ public class BaseLights : MonoBehaviour
             Vector3 outward = new Vector3(Mathf.Sign(c.x - def.transform.position.x), 0f, Mathf.Sign(c.z - def.transform.position.z)).normalized;
             Vector3 head = c + Vector3.up * (def.settings.towerHeight + 2.4f) + outward * 0.8f;
             Bulb(head, 0.55f, bulbMat, poleMat, bulbList, c + Vector3.up * def.settings.towerHeight, head);
-            var spot = MakeLight(LightType.Spot, head, Quaternion.LookRotation(Quaternion.AngleAxis(0f, Vector3.up) * (outward + Vector3.down * 0.55f)), 95f, TowerSpotIntensity, lightList, intens);
+            var spot = MakeLight(LightType.Spot, head, Quaternion.LookRotation(Quaternion.AngleAxis(0f, Vector3.up) * (outward + Vector3.down * 0.55f)), 130f, TowerSpotIntensity, lightList, intens);
             spot.spotAngle = 115f;
             spot.innerSpotAngle = 60f;
         }

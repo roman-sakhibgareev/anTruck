@@ -8,8 +8,8 @@ using UnityEngine;
 public class TurretHeadlight : MonoBehaviour
 {
     // Weaker and narrower than the main lamps (450 @ 90 m): reach just past the 40 m weapon range.
-    public const float Range = 55f;
-    public const float Intensity = 170f;
+    public const float Range = 75f;
+    public const float Intensity = 480f;
 
     Transform yaw, pitch, lamp;
     Light spot;
@@ -85,8 +85,8 @@ public class TurretHeadlight : MonoBehaviour
         spot = go.AddComponent<Light>();
         spot.type = LightType.Spot;
         spot.range = Range;
-        spot.spotAngle = 46f;
-        spot.innerSpotAngle = 14f;
+        spot.spotAngle = 70f;
+        spot.innerSpotAngle = 28f;
         spot.color = new Color(1f, 0.93f, 0.78f);
         spot.shadows = LightShadows.None;
         spot.intensity = 0f;
