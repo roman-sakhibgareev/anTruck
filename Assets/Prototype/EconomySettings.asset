@@ -16,7 +16,7 @@ MonoBehaviour:
   biomassPerAnthill: 30
   biomassPerSite: 5
   maxPickupsPerDrop: 10
-  pickupRadius: 8
+  pickupRadius: 12
   pickupLifetime: 180
   attractSpeed: 12
   repairTime: 5

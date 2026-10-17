@@ -87,3 +87,5 @@ t=0 on a fresh game: red 1 hill, orange 2-4, blue 3-6, 6 towns (was 80+ hills); 
 
 ## Implementation log
 - 2026-10-17: designed from the sketch, built `AnthillSystem.Rings.cs`, wired into spawn / expedition / raid / save / debug, x20 test.
+
+- 2026-10-18: ant evolution (tiers green/blue/red, `Evolution.killsForTier`) made 3x slower: kills needed 120/450/1100 -> 360/1350/3300 via `Evolution.EvolutionSlowdown = 3`. Decision: "evolution" read as the kill-driven tier system; per-ant HP/damage multipliers untouched. `angerKillsFull` (ring anger from kills) and the time-based anger/ring timers were NOT changed; they are separate progression and can be slowed on request. Not play-tested; saved games keep their kill count so tiers may drop back on load.

@@ -10,8 +10,10 @@ public static class Evolution
 {
     public const int MaxTier = 3;
 
-    // Kills needed to reach tier 1, 2, 3.
-    public static int[] killsForTier = { 0, 120, 450, 1100 };
+    // Evolution runs this many times slower than the original tuning (kills needed x this).
+    public const int EvolutionSlowdown = 3;
+    // Kills needed to reach tier 1, 2, 3 (original 120 / 450 / 1100, x EvolutionSlowdown).
+    public static int[] killsForTier = { 0, 120 * EvolutionSlowdown, 450 * EvolutionSlowdown, 1100 * EvolutionSlowdown };
     public static float[] hpMultiplier = { 1f, 1.6f, 2.5f, 4f };
     public static float[] damageMultiplier = { 1f, 1.4f, 2f, 3f };
     public static readonly string[] names = { "обычные", "зелёные", "синие", "красные" };

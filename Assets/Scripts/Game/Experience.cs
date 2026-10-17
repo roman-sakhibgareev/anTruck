@@ -7,6 +7,8 @@ public class Experience : MonoBehaviour
     public float baseXp = 2f;
     public float growth = 0.7f;
     public float exponent = 1.3f;
+    [Tooltip("Global XP gain multiplier applied to every XP source (orbs, quest); level thresholds are unchanged.")]
+    public float globalXpGainMultiplier = 1.25f;
 
     TruckEntity entity;
     TruckState State => (entity != null ? entity : entity = GetComponent<TruckEntity>()).State;
@@ -30,7 +32,7 @@ public class Experience : MonoBehaviour
     public void Add(int amount)
     {
         var stats = entity != null ? entity.Stats : GetComponent<TruckStats>();
-        float gained = amount * (stats != null ? stats.XpGainMultiplier : 1f) + xpRemainder;
+        float gained = amount * globalXpGainMultiplier * (stats != null ? stats.XpGainMultiplier : 1f) + xpRemainder;
         int whole = Mathf.FloorToInt(gained);
         xpRemainder = gained - whole;
         State.xp += whole;

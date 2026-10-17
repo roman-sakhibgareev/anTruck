@@ -74,3 +74,5 @@ Resting orbs of the same kind fuse into one orb carrying the summed amount, so a
 - 2026-10-17: colour punch rolled back at the user's request (BiomassSystem.cs and Ps1Lit.shader restored to the pre-ca2dc5e versions; captures removed). Compile check: no C# errors in the Unity console; day capture of the restored colours not taken.
 
 - 2026-10-17: stray test orbs removed from the working scene, `DontSave` safeguard added in `BiomassSystem` (see Leftover orbs).
+
+- 2026-10-18: default pickup radius x1.5, `EconomySettings.pickupRadius` 8 -> 12 m (code default and `EconomySettings.asset`). Decision: the radius cards (`PickupRadiusMultiplier`) still multiply on top, so they keep their relative effect. Not play-tested.

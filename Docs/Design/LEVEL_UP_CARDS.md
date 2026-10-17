@@ -81,3 +81,5 @@ Tiers (value range / drop chance): Common white 1–3 % / 80.5 %, Uncommon green
 - 2026-10-17: stamp wording "УЖЕ: n" -> "НА ГРУЗОВИКЕ: n" (`GameUI.ShowLevelUp`, `SovietUI.Card`); compiled, not seen on screen.
 - 2026-10-17: category-coloured card headers, banner re-laid out as two centred labels, pool/damage-card answer added to this doc.
 - 2026-10-17: ammo cards `BlastRadius` (Радиус взрыва) and `DotDuration` (Яд и огонь: длительность), Firepower, offered only when explosive / poison-or-fire slots are bought for some weapon; see AMMO_BELT.md.
+
+- 2026-10-18: global XP gain x1.25 (`Experience.globalXpGainMultiplier`, applied in `Experience.Add`, the single entry point: orbs, start quest reward). Multiplies together with the XP-bonus card; level thresholds (`XpToNext`) unchanged. Debug "level up" also goes through `Add`, so it may overshoot by a fraction. Not play-tested.
