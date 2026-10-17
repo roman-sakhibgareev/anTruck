@@ -614,11 +614,11 @@ public static class PrototypeSceneBuilder
 
             Part("cargo_basic", PartSlot.Cargo, "Стартовый кузов", 0, true, PartVisual.None),
             Part("cargo_large", PartSlot.Cargo, "Увеличенный кузов", 60, false, PartVisual.None,
-                new StatModifier(StatType.Capacity, ModifierKind.Flat, 40f)),   // 80 -> 120
+                new StatModifier(StatType.Capacity, ModifierKind.Flat, 40f)),   // tiers STACK (increments): 80 -> 120
             Part("cargo_huge", PartSlot.Cargo, "Большой кузов", 150, false, PartVisual.None,
-                new StatModifier(StatType.Capacity, ModifierKind.Flat, 100f)),  // -> 180
+                new StatModifier(StatType.Capacity, ModifierKind.Flat, 100f)),  // -> 220 (the inspector-tuned assets differ: +50 / +150)
             Part("cargo_giant", PartSlot.Cargo, "Огромный кузов", 300, false, PartVisual.None,
-                new StatModifier(StatType.Capacity, ModifierKind.Flat, 180f)),  // -> 260
+                new StatModifier(StatType.Capacity, ModifierKind.Flat, 300f)),  // -> 520 (was 180; asset value patched by hand, Part() keeps existing assets)
         };
         var catalog = LoadOrCreate<PartCatalog>("PartCatalog");
         var withWeapons = new System.Collections.Generic.List<TruckPart>(parts);

@@ -70,6 +70,10 @@ public class TruckPart : ScriptableObject
     [Tooltip("Wheels slot only: the tire's behaviour.")]
     public TireProfile tire = new TireProfile();
 
+    // Armor and Cargo tiers stack: each tier's modifiers ADD to those of the lower tiers of the slot (catalog order),
+    // so the part's own modifiers are the increment it brings. See ENGINE_UPGRADES.md / CARGO_CAPACITY.md.
+    public static bool Stacks(PartSlot slot) => slot == PartSlot.Armor || slot == PartSlot.Cargo;
+
     public static string SlotName(PartSlot slot)
     {
         switch (slot)

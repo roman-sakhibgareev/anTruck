@@ -840,6 +840,25 @@ public class GarageView : MonoBehaviour
             return $"бак {Truck.Stats.Preview(StatType.FuelCapacity, TruckLoadout.SourceKey(PartSlot.Fuel), p.modifiers):0} л";
         if (p.slot == PartSlot.Wheels && p.modifiers.Length == 0) return p.tire.Summary();
         sb.Clear();
+        if (TruckPart.Stacks(p.slot) && p.modifiers.Length > 0)
+        {
+            // Stacking tier: the increment it adds and the total with the lower tiers.
+            var total = Loadout.StackedModifiers(p);
+            foreach (var mod in p.modifiers)
+            {
+                if (mod.stat == StatType.Capacity || mod.stat == StatType.MaxHealth)
+                {
+                    if (sb.Length > 0) sb.Append(", ");
+                    string add = mod.kind == ModifierKind.Percent ? (mod.value > 0 ? "+" : "") + Mathf.RoundToInt(mod.value * 100f) + "%" : "+" + mod.value.ToString("0.#");
+                    sb.Append(StatInfo.Name(mod.stat)).Append(' ').Append(add).Append(" (всего ").Append(StatInfo.Format(mod.stat, Truck.Stats.Preview(mod.stat, TruckLoadout.SourceKey(p.slot), total))).Append(")");
+                }
+            }
+            foreach (var mod in p.modifiers)
+                if (mod.stat != StatType.Capacity && mod.stat != StatType.MaxHealth)
+                    sb.Append(", ").Append(StatInfo.Name(mod.stat)).Append(' ').Append(mod.kind == ModifierKind.Percent ? (mod.value > 0 ? "+" : "") + Mathf.RoundToInt(mod.value * 100f) + "%" : mod.value.ToString("0.#"));
+            sb.Append("; складывается с нижними");
+            return sb.ToString();
+        }
         foreach (var mod in p.modifiers)
         {
             if (sb.Length > 0) sb.Append(", ");

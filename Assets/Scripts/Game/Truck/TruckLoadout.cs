@@ -29,6 +29,20 @@ public class TruckLoadout : MonoBehaviour
 
     public TruckPart Get(PartSlot slot) => installed[(int)slot];
 
+    // What the part gives in total: its own modifiers plus those of every lower tier of its slot when the slot stacks.
+    public StatModifier[] StackedModifiers(TruckPart part)
+    {
+        if (part == null) return new StatModifier[0];
+        if (!TruckPart.Stacks(part.slot) || catalog == null) return part.modifiers;
+        var all = new System.Collections.Generic.List<StatModifier>();
+        foreach (var p in catalog.ForSlot(part.slot))
+        {
+            all.AddRange(p.modifiers);
+            if (p == part) break;
+        }
+        return all.ToArray();
+    }
+
     // A mount index past the truck own mounts is a trailer gun.
     public TruckPart GetWeapon(int mount)
     {
@@ -48,7 +62,7 @@ public class TruckLoadout : MonoBehaviour
             return;
         }
         installed[(int)part.slot] = part;
-        stats.SetModifiers(SourceKey(part.slot), part.modifiers);
+        stats.SetModifiers(SourceKey(part.slot), StackedModifiers(part));
         if (part.slot == PartSlot.Wheels) stats.SetTire(part.tire);
         if (visuals != null) visuals.Apply(part);
         SyncState();
