@@ -37,3 +37,9 @@ Several sessions drive the same Unity editor; take the lock before touching it (
 - A whole sequence (edit -> recompile -> play -> test -> stop): `bash Tools/unity-lock.sh acquire <session-name>` ... `bash Tools/unity-lock.sh release <session-name>` (lease 20 min, re-run `acquire` to extend; always release, also on failure).
 - `bash Tools/unity-lock.sh status` shows who holds it. Waiting is automatic (default 15 min); never `--force` release another session's live lock, never kill Unity.
 - Read-only things that do not touch the editor (editing .cs/docs, git) need no lock, but do not edit .cs files while someone else holds the lock in Play Mode.
+
+## Test away from the base (test polygon)
+
+Never test things that are not about the base at the base. Use the test polygon (F1 overlay button "→ полигон (плоская сетка)", `TestPolygon.cs`, `DebugOptions.TeleportTruck`; see `Docs/Design/TEST_POLYGON_AND_FIXES.md`) or open ground far from the base for combat, ammo, skills, ants, effects, driving and HUD tests. Only base features (gates, garage, hangar, towers, walls, fuel, slot machine) are tested at the base.
+
+Clean up after every test: remove everything you spawned or left behind (ants, orbs, projectiles, test props, debug-granted bio/XP/weapons/ammo/skills, extra save slots, `Temp` folders) and leave the base, hangar and the scene as you found them. Do not commit test leftovers or `SampleScene.unity` changes made by testing.
