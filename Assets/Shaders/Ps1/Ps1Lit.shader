@@ -1,6 +1,6 @@
 // PS1-style shader for URP (works next to the Deferred renderer: UniversalForward pass is drawn after the deferred pass).
 // Flat (face-normal) lambert lighting (main + ambient + up to 4 extra lights), point-sampled base map,
-// linear fog computed per vertex, low-bit colour quantisation with Bayer dither.
+// linear fog computed per vertex, low-bit colour quantisation (no dither).
 // No vertex snapping and no affine mapping (removed on purpose: no wobble, no texture swim).
 // Global controls come from Ps1Style.cs (_Ps1_* globals).
 Shader "Ps1/Lit"
@@ -141,12 +141,6 @@ Shader "Ps1/Lit"
                 return o;
             }
 
-            static const float bayer4[16] = {
-                 0.0,  8.0,  2.0, 10.0,
-                12.0,  4.0, 14.0,  6.0,
-                 3.0, 11.0,  1.0,  9.0,
-                15.0,  7.0, 13.0,  5.0 };
-
             half4 Frag(Varyings i) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
@@ -187,9 +181,7 @@ Shader "Ps1/Lit"
                     // quantise in gamma space so the banding looks like 15-bit output
                     half3 g = LinearToSRGB(saturate(c));
                     float levels = exp2(_Ps1_Colour.x) - 1.0;
-                    uint2 px = (uint2)i.positionCS.xy;
-                    float b = (bayer4[(px.y & 3u) * 4u + (px.x & 3u)] + 0.5) / 16.0 - 0.5;
-                    g = floor(g * levels + 0.5 + b * _Ps1_Colour.y) / levels;
+                    g = floor(g * levels + 0.5) / levels;   // plain banding, no dither (dotted grain removed 2026-10-17)
                     c = SRGBToLinear(saturate(g));
                 }
                 return half4(c, saturate(alpha));

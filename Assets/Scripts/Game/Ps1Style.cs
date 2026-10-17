@@ -14,7 +14,7 @@ public class Ps1Style : MonoBehaviour
     // Applied by GraphicsApplier to the URP asset (renderScale + Point upscaling filter). Tweak this one number.
     public const float PixelScale = 0.5f;
     public static float ColorBits = 4f;            // bits per channel (PS1 = 5, 4 = fewer colours)
-    public static float DitherStrength = 1f;       // 0..1
+    public static float DitherStrength = 0f;       // 0..1
     public static bool OverrideFog;                // true: use the values below instead of the scene's RenderSettings fog
     public static float FogStart = 20f, FogEnd = 150f;
     public static Color FogColor = new Color(0.45f, 0.5f, 0.55f, 1f);

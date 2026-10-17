@@ -218,6 +218,18 @@ User: "remove the ripple filter; pixelated is okay". Audit of everything that an
 Known gaps: verified compile only (0 errors); the play-mode check of two captures a second apart was not achieved (Time.time stayed 0 in the test run, fog end read a constant 70 on the menu). Needs a player rebuild to reach the build. No Graphics toggle existed for this.
 
 
+## 2026-10-17 Dotted grain removed: no dither, no grain
+**Status:** the Bayer ordered dither is gone from both shaders; colour banding (4 bits) kept. Needs a player rebuild.
+User: the dotted pattern over sky, ground and base walls is annoying. Cause: the 4x4 Bayer dither in `Ps1Lit.shader` (every lit surface) and again in `Ps1Post.shader` (whole screen, strength 1, at half-res so the dots were chunky). Earlier note "dither kept" is superseded.
+**Where the code:** `Assets/Shaders/Ps1/Ps1Lit.shader` (quantise is now plain `floor(g*levels+0.5)/levels`, Bayer table removed), `Ps1Post.shader` (Bayer4, Hash, grain and scanline code removed; `_Ps1_Post2.x` is now unused), `Ps1Style.DitherStrength` default 1 -> 0 (value still pushed in `_Ps1_Colour.y`, ignored). `Ps1Sky` had no dither (its stars/clouds are intentional shapes).
+| Decision | Why |
+|---|---|
+| Removed the dither code, not just set strength 0 | Cannot come back by a stray setting; also saves ALU. |
+| Kept 4-bit quantise | Banding is the separate PS1 colour look; gradients now show flat steps instead of dots. |
+| Ripple re-checked | Fog breathing already gone (c3f9448); no `_Time` term is left in Ps1Lit/Ps1Post; Ps1Sky only drifts clouds slowly (intended). |
+Known gaps: see Process notes below; shaders keep their names/guids so the Always Included list is unaffected.
+
+
 ## 2026-10-17 Skybox (pixel clouds, sun/moon, stars)
 **Status:** built and verified with in-editor captures at 10:00, 17:50, 23:00 (camera rendered at 400,12,400). Player needs a rebuild.
 **Where the code is:** `Assets/Shaders/Ps1/Ps1Sky.shader` (rewritten; already in Always Included Shaders, guid e5ff5342...) and the `Sky` block of `Assets/Scripts/Game/Ps1Atmosphere.cs`, which feeds `_Top/_Horizon` (horizon == fog colour), `_SunDir/_MoonDir` (same sun path as DayNightCycle, moon opposite), `_SunCol` (yellow -> orange at dusk), `_CloudCol` (grey by day, dark at night, red at dusk, fog colour in thick fog), `_Night`, `_Cloud`, `_Clear` (hides discs/stars in rain/storm/fog).
