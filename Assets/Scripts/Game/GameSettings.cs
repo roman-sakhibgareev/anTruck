@@ -54,10 +54,12 @@ public static class GameSettings
     }
 
     // Auto-targeting mode of the truck weapons (TargetMode: 0 closest, 1 highest HP, 2 lowest HP). Keys Ctrl+1 / Ctrl+2 / Ctrl+3.
+    // Session-only (not in PlayerPrefs): every new game / load / respawn starts on Closest.
+    static TargetMode targetMode = TargetMode.Closest;
     public static TargetMode TargetMode
     {
-        get { return (TargetMode)Mathf.Clamp(PlayerPrefs.GetInt("combat.targetMode", 0), 0, 2); }
-        set { PlayerPrefs.SetInt("combat.targetMode", (int)value); PlayerPrefs.Save(); }
+        get { return targetMode; }
+        set { targetMode = value; }
     }
 
     // Volume of all sound except the truck engine (guns, impacts, ants, interface, weather), 0..1.

@@ -252,6 +252,7 @@ public class GameManager : MonoBehaviour
     {
         SaveSystem.CurrentSlot = slot;
         Difficulty.Current = difficulty;
+        TargetModes.Current = TargetMode.Closest;
         NewGame();
     }
 
@@ -398,6 +399,7 @@ public class GameManager : MonoBehaviour
 
     void ApplySave(SaveData data)
     {
+        TargetModes.Current = TargetMode.Closest;
         Seed = data.seed;
         Difficulty.Current = Difficulty.Sanitize(data.difficulty);
         GameTime = data.gameTime;
@@ -533,6 +535,7 @@ public class GameManager : MonoBehaviour
     public void RespawnTruck(TruckEntity truck)
     {
         if (!truck.Health.IsDead) return;
+        TargetModes.Current = TargetMode.Closest;
         truck.Health.Revive();
         truck.State.kills = 0;
         truck.State.lifetime = 0f;
