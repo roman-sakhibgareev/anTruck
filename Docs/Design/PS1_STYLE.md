@@ -278,3 +278,13 @@ Look: 6 hard gradient bands, blocky 2-tone cloud cells on a flat deck that drift
 | Mips built by hand | Automatic chain on an alpha-0 texture was a worry (not proven); the manual RGB average is cheap and safe. |
 **Verified:** Play Mode, test camera at (+200,+200 m) from start, same session/lighting, A/B by rebuilding the layers with 32/0.2 vs 16/0.14: 16/0.14 clearly calmer near and mid distance (copies in the session note folder `ground_32px_far.png` / `ground_16px_far.png`). Layers reported 5 mips, Point, correct. No new console errors from this change (an existing "PC_Renderer is missing RendererFeatures" error is unrelated).
 **Known gaps:** only grass/dirt mix seen, roads/fields not re-shot; time of day drifted between the very first "before" shot and the later ones (the first was brighter), so before/after compare was done on the A/B pair; moire when actually driving not judged in motion; Menu ground untouched; ~37 cm texels may read too chunky next to ants/props, tune `GroundRes` (24 is not a power of two: use 16 or 32 or adjust mip code).
+
+## 2026-10-17 Concentric ellipses over the screen (post vignette banding)
+**Report:** leaving the garage through the gate, big translucent concentric ellipses (brown on the ground, bluish over the wall) covered the picture; screenshot `17.webp`.
+**Cause:** not a light/decal/hangar object. `Ps1Post.shader` applied the vignette (smooth radial gradient `r2`) BEFORE the 4-bit quantise; once the Bayer dither was removed (492524c) the 16 levels per channel turn that gradient into hard elliptical bands of the screen's `r2` contours (visible on flat colour areas such as ground, walls, sky).
+**Fix:** vignette now multiplies AFTER the quantise (`Ps1Post.shader`), so the gradient is smooth; scene banding stays 4-bit as designed.
+| Decision | Why |
+|---|---|
+| Move vignette instead of lowering `PostVignette` or restoring dither | Keeps the light vignette and the dither-free look the user asked for. |
+**Verified:** shader recompiles, Play Mode frame at 12:01 shows no rings and a smooth edge falloff. Exact gate screenshot not reproduced (the shared editor was mid-game in someone else's run; no before/after pair of the same view).
+**Known gaps:** the vignette is now 8-bit smooth, not 4-bit banded, so its edge is slightly "cleaner" than the rest of the image; the same banding pattern could still appear in other smooth gradients (sky, fog) through Ps1Lit/Ps1Sky quantise: not seen, not checked.

@@ -39,14 +39,14 @@ Shader "Ps1/Post"
                 g = lerp(l.xxx, g, lerp(1.0, _Ps1_Post2.z, k));
                 g = (g - 0.5) * lerp(1.0, _Ps1_Post2.y, k) + 0.5;
 
-                // vignette
-                float vig = 1.0 - saturate(r2 * 4.0) * _Ps1_Post.z * k;
-                g *= vig;
-
                 // quantise, no dither
                 float levels = exp2(_Ps1_Colour.x) - 1.0;
                 g = floor(saturate(g) * levels + 0.5) / levels;
-                g = saturate(g);
+
+                // vignette AFTER the quantise: a smooth radial gradient run through 4-bit banding without dither
+                // showed as concentric ellipses over the whole screen (2026-10-17)
+                float vig = 1.0 - saturate(r2 * 4.0) * _Ps1_Post.z * k;
+                g = saturate(g * vig);
                 float3 outc = SRGBToLinear(g);
 
                 // black outside the curved frame
