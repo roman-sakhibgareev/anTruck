@@ -191,7 +191,11 @@ public class GarageView : MonoBehaviour
         if (o.set >= 0) return Truck.Weapons.mountSets[o.set].name;
         if (o.isAmmo) return o.ammo == AmmoType.Standard ? "Пусто (снять пакет)" : $"{AmmoInfo.Name(o.ammo)} ×{AmmoInfo.PackRounds}";
         string owned = "";
-        if (o.part.slot == PartSlot.Weapon && Loadout.WeaponOwned(o.part) > 0) owned = $"  (есть: {Loadout.WeaponOwned(o.part)})";
+        if (o.part.slot == PartSlot.Weapon && Loadout.WeaponOwned(o.part) > 0)
+        {
+            int spare = Loadout.WeaponSpare(o.part);
+            owned = $"  (установлено: {Loadout.WeaponOwned(o.part) - spare}, на складе: {spare})";
+        }
         return (o.indent ? "   ↳ " : "") + o.part.displayName + owned;
     }
 

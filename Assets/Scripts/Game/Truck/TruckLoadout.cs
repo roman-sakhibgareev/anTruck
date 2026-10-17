@@ -90,7 +90,28 @@ public class TruckLoadout : MonoBehaviour
     }
 
     // Every installed weapon is owned: raise the count where an old save or a refit left it short.
-    void EnsureStock()
+    // Truck death: the weapons on the mounts go down with the truck, those in storage stay.
+    // 'lost' / 'kept' get display names. Call before ResetToDefaults (which puts a free default
+    // weapon on mount 0, owned again by the EnsureStock that follows).
+    public void LoseInstalledWeapons(System.Collections.Generic.List<string> lost, System.Collections.Generic.List<string> kept)
+    {
+        EnsureStock();
+        foreach (var w in weaponParts)
+        {
+            if (w == null) continue;
+            if (lost != null && !w.isDefault) lost.Add(w.displayName);
+            stock[w.id] = Mathf.Max(0, WeaponOwned(w) - 1);
+        }
+        if (kept != null)
+            foreach (var kv in stock)
+            {
+                var p = catalog.Find(kv.Key);
+                if (p == null) continue;
+                for (int i = 0; i < kv.Value; i++) kept.Add(p.displayName);
+            }
+    }
+
+    public void EnsureStock()
     {
         var seen = new System.Collections.Generic.Dictionary<string, int>();
         foreach (var w in weaponParts)
@@ -150,6 +171,7 @@ public class TruckLoadout : MonoBehaviour
         }
         if (weapons != null)
             for (int m = 1; m < weapons.MountCount; m++) InstallWeapon(m, null);
+        if (!Previewing) EnsureStock();
     }
 
     // ---------- Garage preview ----------

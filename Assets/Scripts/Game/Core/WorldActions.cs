@@ -182,6 +182,7 @@ public static class WorldActions
         if (part.slot == PartSlot.Weapon)
         {
             if (mountIndex < 0 || mountIndex >= truck.Weapons.MountCount) return false;
+            loadout.EnsureStock(); // what is on the mounts now is owned, so replacing it moves it to storage
             int cost = WeaponCost(loadout, part, mountIndex, out bool fromStorage, out bool usesSingle);
             if (!game.baseController.TrySpend(cost)) return false;
             if (!fromStorage)
