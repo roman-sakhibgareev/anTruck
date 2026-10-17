@@ -243,6 +243,7 @@ public class TruckTrailers : MonoBehaviour
         if (!wasAlive) { wasAlive = true; needSnap = true; }
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
+        if (Time.frameCount % 30 == 0) RefreshMass();   // the F3 mass slider acts live
 
         // A jump (respawn, garage pad) puts the trailers straight behind the truck.
         if (hasTruckPos && (transform.position - lastTruckPos).sqrMagnitude > 36f) needSnap = true;

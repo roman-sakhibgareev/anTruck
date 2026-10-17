@@ -140,12 +140,6 @@ public class TuningPanel : MonoBehaviour
         Add("Масса грузовика ×", () => t.massScale, v => t.massScale = v, 0.4f, 2.5f);
         Add("Центр масс, высота", () => t.centerOfMassY, v => t.centerOfMassY = v, -1.6f, 0f);
 
-        Header("Прицепы (опыт)");
-        Add("Масса прицепов ×", () => t.trailerMassScale, v => t.trailerMassScale = v, 0.3f, 4f);
-        Add("Сопротивление прицепов ×", () => t.trailerDragScale, v => t.trailerDragScale = v, 0f, 4f);
-        Add("Потеря руля на прицеп", () => t.trailerSteerPenalty, v => t.trailerSteerPenalty = v, 0f, 0.3f);
-        Add("Макс. угол прицепа, °", () => t.trailerMaxAngle, v => t.trailerMaxAngle = v, 30f, 90f, "{0:0}");
-
         Header("Шины и тормоза");
         Add("Сцепление вперёд", () => t.gripForward, v => t.gripForward = v, 0.3f, 2f);
         Add("Сцепление боковое", () => t.gripSideways, v => t.gripSideways = v, 0.3f, 2f);
@@ -165,6 +159,11 @@ public class TuningPanel : MonoBehaviour
         Add("Грунт ", () => t.rollDirt, v => t.rollDirt = v, 0f, 0.15f, "{0:0.000}");
         Add("Трава ", () => t.rollGrass, v => t.rollGrass = v, 0f, 0.15f, "{0:0.000}");
         Add("Поле ", () => t.rollField, v => t.rollField = v, 0f, 0.15f, "{0:0.000}");
+        Header("Прицепы (опыт)");
+        Add("Масса прицепов ×", () => t.trailerMassScale, v => t.trailerMassScale = v, 0.3f, 4f);
+        Add("Сопротивление прицепов ×", () => t.trailerDragScale, v => t.trailerDragScale = v, 0f, 4f);
+        Add("Потеря руля на прицеп", () => t.trailerSteerPenalty, v => t.trailerSteerPenalty = v, 0f, 0.3f);
+        Add("Макс. угол прицепа, °", () => t.trailerMaxAngle, v => t.trailerMaxAngle = v, 30f, 90f, "{0:0}");
 
         // Buttons along the bottom.
         float bx = 16f;
