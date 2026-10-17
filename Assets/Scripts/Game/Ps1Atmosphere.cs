@@ -94,10 +94,26 @@ public class Ps1Atmosphere : MonoBehaviour
             RenderSettings.fogColor = horizon;
             fogApplied = true;
         }
+        if (Sky && skyMat == null) MakeSkyMaterial();       // retry: Shader.Find can miss on the first frames
         if (Sky && skyMat != null)
         {
             skyMat.SetColor("_Top", top);
             skyMat.SetColor("_Horizon", horizon);
+            // sun / moon / stars / clouds (same sun path as DayNightCycle), tinted by dusk and weather
+            float maxEl = dn != null ? dn.maxSunElevation : 68f;
+            float ang = (hour - 6f) / 24f * Mathf.PI * 2f;
+            Vector3 toSun = new Vector3(Mathf.Cos(ang), Mathf.Sin(ang) * Mathf.Sin(maxEl * Mathf.Deg2Rad), 0.35f).normalized;
+            skyMat.SetVector("_SunDir", toSun);
+            skyMat.SetVector("_MoonDir", -toSun);
+            skyMat.SetColor("_SunCol", Color.Lerp(new Color(1f, 0.92f, 0.62f), new Color(1f, 0.45f, 0.18f), dusk));
+            skyMat.SetColor("_MoonCol", new Color(0.72f, 0.80f, 0.92f));
+            Color cloudDay = Color.Lerp(new Color(0.62f, 0.64f, 0.62f), new Color(0.26f, 0.28f, 0.28f), bad);
+            Color cloudCol = Color.Lerp(new Color(0.03f, 0.04f, 0.05f), cloudDay, glow);
+            cloudCol = Color.Lerp(cloudCol, new Color(0.55f, 0.20f, 0.12f), dusk * 0.55f);
+            skyMat.SetColor("_CloudCol", Color.Lerp(cloudCol, horizon, thick * 0.8f));
+            skyMat.SetFloat("_Night", night);
+            skyMat.SetFloat("_Cloud", Mathf.Max(cloud, rain * 0.8f, 0.2f));
+            skyMat.SetFloat("_Clear", (1f - bad * 0.85f) * (1f - thick));
             if (RenderSettings.skybox != skyMat) RenderSettings.skybox = skyMat;
         }
         if (Shadows) ApplyShadows();
@@ -109,10 +125,17 @@ public class Ps1Atmosphere : MonoBehaviour
         Active = true;
         urp = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
         if (urp != null) { origShadowRes = urp.mainLightShadowmapResolution; }
-        var sh = Shader.Find("Ps1/Sky");
-        if (sh != null && skyMat == null) skyMat = new Material(sh) { name = "Ps1Sky", hideFlags = HideFlags.HideAndDontSave };
-        if (skyMat != null) skyMat.SetFloat("_Bands", 6f);
+        MakeSkyMaterial();
         if (!hasOrigSky) { origSky = RenderSettings.skybox; hasOrigSky = true; }
+    }
+
+    void MakeSkyMaterial()
+    {
+        if (skyMat != null) return;
+        var sh = Shader.Find("Ps1/Sky");
+        if (sh == null) return;
+        skyMat = new Material(sh) { name = "Ps1Sky", hideFlags = HideFlags.HideAndDontSave };
+        skyMat.SetFloat("_Bands", 6f);
     }
 
     void Revert()

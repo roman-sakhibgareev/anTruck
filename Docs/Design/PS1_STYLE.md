@@ -217,3 +217,19 @@ User: "remove the ripple filter; pixelated is okay". Audit of everything that an
 
 Known gaps: verified compile only (0 errors); the play-mode check of two captures a second apart was not achieved (Time.time stayed 0 in the test run, fog end read a constant 70 on the menu). Needs a player rebuild to reach the build. No Graphics toggle existed for this.
 
+
+## 2026-10-17 Skybox (pixel clouds, sun/moon, stars)
+**Status:** built and verified with in-editor captures at 10:00, 17:50, 23:00 (camera rendered at 400,12,400). Player needs a rebuild.
+**Where the code is:** `Assets/Shaders/Ps1/Ps1Sky.shader` (rewritten; already in Always Included Shaders, guid e5ff5342...) and the `Sky` block of `Assets/Scripts/Game/Ps1Atmosphere.cs`, which feeds `_Top/_Horizon` (horizon == fog colour), `_SunDir/_MoonDir` (same sun path as DayNightCycle, moon opposite), `_SunCol` (yellow -> orange at dusk), `_CloudCol` (grey by day, dark at night, red at dusk, fog colour in thick fog), `_Night`, `_Cloud`, `_Clear` (hides discs/stars in rain/storm/fog).
+Look: 6 hard gradient bands, blocky 2-tone cloud cells on a flat deck that drift slowly (`_Time`, 0.012 uv/s), square sun/moon discs, one-cell stars at night. One draw, no textures. Main camera clear flags are Skybox.
+**Decisions and deviations**
+| Choice | Why |
+|---|---|
+| Procedural shader, no textures | Nothing to import or strip; point-sharp by construction, also chunky from the 0.5 render scale. |
+| Everything extra fades to the horizon colour below d.y 0.02-0.14 | Fogged terrain meets the sky without a seam; discs hide near the horizon. |
+| Clouds blend at 70 % and stay present at least at `_Cloud` 0.2 | A clear day still has a few clouds; overcast/rain raise the coverage. |
+| Fixed a latent bug: sky material was created once in `Begin()` and never retried | `Shader.Find` returned null on first frames in a run, so the sky stayed Unity's Default-Skybox forever (`skyMat` null). Now `MakeSkyMaterial()` retries every frame until it exists. |
+| Menu backdrop left alone | It uses its own quad sky + SolidColor camera and its own fog; not touched. |
+| No Graphics option | Sky is cheap (one fullscreen-ish draw); nothing to toggle. |
+**Known gaps:** day palette is the existing dark horror one, so the day sky reads dark grey-green with pale clouds; not tuned beyond that. Dawn, rain/storm/fog weather tints not captured. Stars stretch near the zenith (azimuth grid). Sun disc not seen in captures (hidden near horizon). Not checked in a built player (shader is in Always Included Shaders, found via `Shader.Find`).
+**Process notes:** the editor is shared with other sessions; play mode was stopped under me several times. Rebuild the player to ship this.
