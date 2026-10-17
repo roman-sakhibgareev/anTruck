@@ -7,6 +7,8 @@
 
 **v0.1.4 (2026-10-17):** tag `v0.1.4` (annotated); `Builds/TruckAnts_v0.1.4.zip` (254.1 MB, 214 entries, README_TEST.txt inside). Smoke-tested in slot 2 only (~2.5 min, no Exception/Error), gameplay not looked at.
 
+**v0.1.6 (2026-10-17):** tag `v0.1.6` (annotated, on `d9ffc4e`); `Builds/TruckAnts_v0.1.6.zip` (243.1 MB, 214 entries, README_TEST.txt inside). v0.1.5 was zipped (`TruckAnts_v0.1.5.zip`) but never tagged. Smoke-tested in slot 2 only, no Exception/Error; the game window was covered by another app, so the menu version and visuals were not seen this time (BuildInfo and player data do carry 0.1.6 / d9ffc4e).
+
 ## Black screen: cause and fix
 - **Cause:** `PC_Renderer` held a `ScreenSpaceAmbientOcclusion` renderer feature (inactive). URP's global settings had dropped the SSAO resource entries (inactive feature, so the editor did not serialize them). In the player `ScreenSpaceAmbientOcclusion.Create()` still runs, found no resources, threw NullReference, the render pipeline failed to create, and the screen stayed black after the splash. Player log: "Couldn't find the required resources for the ScreenSpaceAmbientOcclusion render feature" followed by ~800k "Blitter is already initialized" exceptions.
 - **Fix:** removed the SSAO feature from `Assets/Settings/PC_Renderer.asset` (`m_RendererFeatures: []`). PS1 mode owns SSAO anyway (off); `GraphicsApplier`/`Ps1Atmosphere` iterate `FindObjectsOfTypeAll<ScreenSpaceAmbientOcclusion>()`, so with no feature they simply do nothing. The Settings "SSAO" toggle is now a no-op.
@@ -58,6 +60,7 @@ Editor open on the project: `unity command menu --path "Tools/Truck Prototype/Bu
 - 2026-10-17: rebuilt scene and player, smoke test, new zip + README_TEST.txt.
 - 2026-10-17: v0.1.3 tag, rebuild, smoke test, `TruckAnts_v0.1.3.zip`.
 - 2026-10-17: v0.1.4 tag, rebuild, smoke test, `TruckAnts_v0.1.4.zip`.
+- 2026-10-17: v0.1.5 zip (no tag), v0.1.6 tag + zip; version bump committed index-only, build from working scene, Unity lock used.
 
 ## v0.1.4 release (2026-10-17)
 - Editor pipeline was hung at first; after the user restarted the editor it answered. No compile errors (kill streak code from cca3f38 compiled clean after refresh).
