@@ -204,10 +204,12 @@ public class TruckAmmo : MonoBehaviour
     }
 
     // A mount is about to fire: which kind goes out, and uses up one round. An empty kind falls back to standard.
-    public AmmoType Resolve(int mount)
+    // 'weapon' refuses some kinds (WeaponDefinition.ammoBlockMask): those go out as standard and no round is used.
+    public AmmoType Resolve(int mount, WeaponDefinition weapon = null)
     {
         var want = Selected(mount);
         if (want == AmmoType.Standard) return want;
+        if (weapon != null && !weapon.Accepts(want)) return AmmoType.Standard;
         if (TryConsume(want)) return want;
         Select(mount, AmmoType.Standard);
         LastFallback = Time.time;

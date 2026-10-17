@@ -360,6 +360,9 @@ public class ProjectileSystem : MonoBehaviour
             Vector3 away = b.AimPoint - point;
             away.y = Mathf.Max(away.y, 0.3f);
             Blood.Hit(b.AimPoint, away, damage, !b.alive);
+            // Shell bursts carry the pack's status too (poison / fire / cold / shock on every ant in the blast).
+            if (p.ammo == AmmoType.Poison || p.ammo == AmmoType.Fire || p.ammo == AmmoType.Frozen) ants.ApplyStatus(b, p.ammo, p.ownerId);
+            else if (p.ammo == AmmoType.Electric) ants.Shock(b, damage, p.ownerId);
         }
         AntManager.ExplosiveDamage = false;
         DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;

@@ -66,3 +66,6 @@ No scene rebuild needed (assets edited directly). Existing saves keep their pack
 | `weapon_cannon30` price 250 -> 500 | Requested (2x). Single source: `TruckPart.price` (builder `WeaponPart(...)`), shown by `GarageView` from `part.price`; nothing hard-coded. |
 | `weapon_cannon30_twin` upgrade price 480 -> 960 | Twin price is an independent upgrade price; `WorldActions.WeaponCost` adds the single's price when no single is at hand. Doubled too so the ratio (~1.9x) holds; full price from scratch is now 1460 (was 730). If only the single was meant, set the twin back to 480. |
 Known gaps: not balanced or play-tested; 20 mm at 45% free pierce is a big DPS jump vs crowds.
+
+## New guns (2026-10-17)
+Six more guns (minigun, 50 mm, naval canister, 80 mm, 122 and 152 mm howitzers) follow the same rules: common 40 m range, spread x1.5 for non-SPAS, twins = rate x2. Full table with DPS, prices, chassis weight gates and ammo rules: `NEW_GUNS.md`. Notable: minigun 30 shots/s (twin 60), howitzers 0.8 / 0.5 shots/s with 5 / 7 m full-damage bursts.

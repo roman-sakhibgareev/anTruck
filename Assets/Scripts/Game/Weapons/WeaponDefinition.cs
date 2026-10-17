@@ -52,6 +52,12 @@ public class WeaponDefinition : ScriptableObject
     [Tooltip("Chance per projectile (0-1) to be a free piercing round that flies through one ant, whatever pack is selected. Set by the scene builder (20 mm cannons: 0.2).")]
     [Range(0f, 1f)] public float piercingChance = 0f;
 
+    [Header("Fit and ammo rules (Docs/Design/NEW_GUNS.md)")]
+    [Tooltip("The chassis must weigh at least this much (TruckSpec.massKg) to carry the gun; 0 = any truck.")]
+    public float minChassisMassKg = 0f;
+    [Tooltip("Bit per AmmoType (1 << (int)type) of ammo packs this gun cannot use: heavy shells already burst, so explosive / piercing packs are refused.")]
+    public int ammoBlockMask = 0;
+
     [Header("Projectile / effects")]
     public float projectileSpeed = 100f;
     [Tooltip("Projectile model (Assets/Models/Projectiles, flight along local +Y). Empty = stretched tracer box.")]
@@ -71,6 +77,10 @@ public class WeaponDefinition : ScriptableObject
 
     // Targeting / fire radius shared by all truck weapons (the weapon type does not define it).
     public const float CommonRange = 40f;
+
+    public bool Accepts(AmmoType t) => (ammoBlockMask & (1 << (int)t)) == 0;
+    public bool FitsChassis(TruckSpec s) => s == null || s.massKg >= minChassisMassKg;
+    public static int Mask(params AmmoType[] types) { int m = 0; foreach (var t in types) m |= 1 << (int)t; return m; }
 
     public float TurnSpeed => baseTurnSpeed * turnSpeedMultiplier;
 

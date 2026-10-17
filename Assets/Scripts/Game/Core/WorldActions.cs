@@ -129,6 +129,13 @@ public static class WorldActions
         if (truck == null || truck.Chassis == null || truck.Health.IsDead || !truck.InGarage) return false;
         if (!game.baseController.IsTruckUnlocked(chassisId) || truck.Chassis.Current == chassisId) return false;
         truck.Chassis.Select(chassisId);
+        // Guns too heavy for the new chassis go to storage (WeaponDefinition.minChassisMassKg).
+        var spec = TruckSpecs.Get(chassisId);
+        for (int m = 0; m < truck.Weapons.MountCount; m++)
+        {
+            var on = truck.Loadout.GetWeapon(m);
+            if (on != null && on.weapon != null && !on.weapon.FitsChassis(spec)) truck.Loadout.InstallWeapon(m, null);
+        }
         game.Save();
         return true;
     }
@@ -182,6 +189,7 @@ public static class WorldActions
         if (part.slot == PartSlot.Weapon)
         {
             if (mountIndex < 0 || mountIndex >= truck.Weapons.MountCount) return false;
+            if (part.weapon != null && !part.weapon.FitsChassis(TruckSpecs.Get(loadout.CommittedChassis))) return false;
             loadout.EnsureStock(); // what is on the mounts now is owned, so replacing it moves it to storage
             int cost = WeaponCost(loadout, part, mountIndex, out bool fromStorage, out bool usesSingle);
             if (!game.baseController.TrySpend(cost)) return false;

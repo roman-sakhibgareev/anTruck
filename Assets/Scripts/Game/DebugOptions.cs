@@ -347,6 +347,25 @@ public class DebugOptions : MonoBehaviour
     }
 
     // Puts any weapon on the local truck's first mount, free of charge.
+    // Weapon parts of the catalog by index (debug overlay stepper); ignores the chassis weight rule.
+    public string WeaponName(int index)
+    {
+        var list = Truck != null ? Truck.Loadout.catalog.ForSlot(PartSlot.Weapon) : null;
+        return list != null && list.Count > 0 ? list[Mathf.Clamp(index, 0, list.Count - 1)].displayName : "-";
+    }
+
+    public int StepWeapon(int index, int dir)
+    {
+        var list = Truck != null ? Truck.Loadout.catalog.ForSlot(PartSlot.Weapon) : null;
+        return list == null || list.Count == 0 ? 0 : ((index + dir) % list.Count + list.Count) % list.Count;
+    }
+
+    public void GiveWeaponIndex(int index)
+    {
+        var list = Truck != null ? Truck.Loadout.catalog.ForSlot(PartSlot.Weapon) : null;
+        if (list != null && list.Count > 0) Truck.Loadout.InstallWeapon(0, list[Mathf.Clamp(index, 0, list.Count - 1)]);
+    }
+
     public void GiveWeapon(string partId)
     {
         if (Truck == null) return;

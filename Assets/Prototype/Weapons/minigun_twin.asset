@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b27839f12ff687f468f744d2ff1a3917, type: 3}
+  m_Name: minigun_twin
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
+  id: minigun_twin
+  displayName: "\u041C\u0438\u043D\u0438\u0433\u0430\u043D \u0441\u0434\u0432\u043E\u0435\u043D\u043D\u044B\u0439"
+  model: {fileID: 919132149155446097, guid: b95beaee3c0a9254aa939459e2ec0553, type: 3}
+  spacerClass: S
+  barrelAxisHeight: 1.65
+  barrelReach: 0.62
+  damage: 2.4
+  pellets: 1
+  fireRate: 60
+  range: 30
+  fixedRange: 0
+  spread: 6.8999996
+  turnSpeedMultiplier: 0.80999994
+  baseTurnSpeed: 120
+  pitchSpeedFactor: 0.75
+  falloffStart: 0
+  falloffEnd: 0
+  falloffMinFactor: 1
+  splashRadius: 0
+  piercingChance: 0
+  minChassisMassKg: 0
+  ammoBlockMask: 0
+  projectileSpeed: 130
+  projectileModel: {fileID: 919132149155446097, guid: 15d27d0825971bf449e08abc4e749ffc, type: 3}
+  tracerLength: 1.4
+  tracerWidth: 0.07
+  muzzleFlashSize: 0.4
+  recoil: 0.048
+  minElevation: -40
+  maxElevation: 40
+  baseProfile:
+  - {x: 0, y: 0.1, z: 0.28441674}
+  - {x: 0.1, y: 0.2, z: 0.17443225}
+  - {x: 0.2, y: 0.3, z: 0.14012851}
+  - {x: 0.3, y: 0.4, z: 0.1615318}
+  - {x: 0.6, y: 0.7, z: 0.2830114}
+  - {x: 0.7, y: 0.8, z: 0.21225853}
+  - {x: 0.8, y: 0.90000004, z: 0.51089966}
+  - {x: 1.1, y: 1.2, z: 0.5108997}
+  - {x: 1.2, y: 1.3000001, z: 0.4604346}
+  - {x: 1.4, y: 1.5, z: 0.30805844}
+  - {x: 1.5, y: 1.6, z: 0.04981898}
+  - {x: 1.6, y: 1.7, z: 0.30930156}

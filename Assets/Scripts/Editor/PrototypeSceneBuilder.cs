@@ -370,6 +370,9 @@ public static class PrototypeSceneBuilder
         public float reach, damage, rate, range, spread, turn, speed, tracer, width, flash, recoil;
         public int pellets;
         public float falloffStart, falloffEnd, falloffMin, splash, piercing;
+        public string twinModel;        // null = no twin version exists (no model)
+        public float minMass;           // WeaponDefinition.minChassisMassKg
+        public int blockAmmo;           // WeaponDefinition.ammoBlockMask
     }
 
     static WeaponDefinition[] BuildWeapons()
@@ -377,26 +380,45 @@ public static class PrototypeSceneBuilder
         EnsureFolder(Root, "Weapons");
         var specs = new[]
         {
-            new WeaponSpec { id = "hmg127", name = "Пулемёт 12,7 мм", projectile = "P02_Bullet_HMG", model = "W03_HMG_12_7", spacerClass = "S", reach = 1.27f,
+            new WeaponSpec { id = "hmg127", name = "Пулемёт 12,7 мм", projectile = "P02_Bullet_HMG", model = "W03_HMG_12_7", twinModel = "W04_HMG_12_7_Twin", spacerClass = "S", reach = 1.27f,
                 damage = 3.6f, pellets = 1, rate = 10f, range = 30f, spread = 4.5f, turn = 1.2f, speed = 120f, tracer = 1.6f, width = 0.08f, flash = 0.45f, recoil = 0.06f },
-            new WeaponSpec { id = "spas12", name = "SPAS-12", projectile = "P01_Pellet", model = "W01_SPAS12", spacerClass = "S", reach = 0.87f,
+            new WeaponSpec { id = "spas12", name = "SPAS-12", projectile = "P01_Pellet", model = "W01_SPAS12", twinModel = "W02_SPAS12_Twin", spacerClass = "S", reach = 0.87f,
                 damage = 2.4f, pellets = 8, rate = 2.5f, range = 40f, spread = 15f, turn = 1.5f, speed = 70f, tracer = 0.5f, width = 0.05f, flash = 0.8f, recoil = 0.15f,
                 falloffStart = 6f, falloffEnd = 35f, falloffMin = 0.3f },
-            new WeaponSpec { id = "cannon20", name = "Пушка 20 мм", projectile = "P04_Shell_20mm", model = "W07_Cannon_20mm", spacerClass = "M", reach = 1.67f,
+            new WeaponSpec { id = "cannon20", name = "Пушка 20 мм", projectile = "P04_Shell_20mm", model = "W07_Cannon_20mm", twinModel = "W08_Cannon_20mm_Twin", spacerClass = "M", reach = 1.67f,
                 damage = 6.25f, pellets = 1, rate = 10f, range = 35f, spread = 3f, turn = 1f, speed = 110f, tracer = 1.8f, width = 0.16f, flash = 0.7f, recoil = 0.18f, piercing = 0.45f },
-            new WeaponSpec { id = "cannon30", name = "Пушка 30 мм", projectile = "P05_Shell_30mm", model = "W09_Cannon_30mm", spacerClass = "M", reach = 2f,
+            new WeaponSpec { id = "cannon30", name = "Пушка 30 мм", projectile = "P05_Shell_30mm", model = "W09_Cannon_30mm", twinModel = "W10_Cannon_30mm_Twin", spacerClass = "M", reach = 2f,
                 damage = 12f, pellets = 1, rate = 5f, range = 40f, spread = 2.25f, turn = 0.7f, speed = 90f, tracer = 2f, width = 0.22f, flash = 1.1f, recoil = 0.3f,
                 splash = 2.5f },
+            // ---- Guns from Docs/Design/NEW_GUNS.md (damage x rate = DPS: minigun 72, 50 mm 108, canister 144 at point blank, 80 mm 144, 122 mm 176, 152 mm 240;
+            // the shells add a burst, heavy ones are slow to turn). Spread = hand-set base x1.5 (the non-SPAS rule).
+            new WeaponSpec { id = "minigun", name = "Миниган", projectile = "P03_Bullet_Minigun", model = "W05_Minigun", twinModel = "W06_Minigun_Twin", spacerClass = "S", reach = 0.62f,
+                damage = 2.4f, pellets = 1, rate = 30f, range = 30f, spread = 6f, turn = 0.9f, speed = 130f, tracer = 1.4f, width = 0.07f, flash = 0.4f, recoil = 0.04f },
+            new WeaponSpec { id = "gun50", name = "Пушка 50 мм", projectile = "P06_Shell_50mm", model = "W11_Gun_50mm", twinModel = "W12_Gun_50mm_Twin", spacerClass = "L", reach = 2.89f,
+                damage = 36f, pellets = 1, rate = 3f, range = 40f, spread = 1.8f, turn = 0.55f, speed = 100f, tracer = 2.2f, width = 0.26f, flash = 1.3f, recoil = 0.4f,
+                splash = 3f, minMass = 4000f, blockAmmo = (1 << (int)AmmoType.Explosive) | (1 << (int)AmmoType.Piercing) },
+            new WeaponSpec { id = "canister", name = "Морская картечница", projectile = "P07_Canister", model = "W13_Naval_Canister", spacerClass = "L", reach = 1.27f,
+                damage = 6f, pellets = 20, rate = 1.2f, range = 40f, spread = 21f, turn = 0.6f, speed = 75f, tracer = 0.6f, width = 0.07f, flash = 1.5f, recoil = 0.5f,
+                falloffStart = 6f, falloffEnd = 30f, falloffMin = 0.2f, minMass = 6000f, blockAmmo = 1 << (int)AmmoType.Explosive },
+            new WeaponSpec { id = "gun80", name = "Орудие 80 мм", projectile = "P08_Shell_80mm", model = "W14_Gun_80mm", twinModel = "W15_Gun_80mm_Twin", spacerClass = "L", reach = 3.3f,
+                damage = 90f, pellets = 1, rate = 1.6f, range = 40f, spread = 1.5f, turn = 0.4f, speed = 95f, tracer = 2.6f, width = 0.32f, flash = 1.6f, recoil = 0.6f,
+                splash = 4f, minMass = 6000f, blockAmmo = (1 << (int)AmmoType.Explosive) | (1 << (int)AmmoType.Piercing) },
+            new WeaponSpec { id = "howitzer122", name = "Гаубица 122 мм", projectile = "P09_Shell_122mm", model = "W16_Howitzer_122mm", twinModel = "W17_Howitzer_122mm_Twin", spacerClass = "XL", reach = 4.28f,
+                damage = 220f, pellets = 1, rate = 0.8f, range = 40f, spread = 1.2f, turn = 0.28f, speed = 85f, tracer = 3f, width = 0.4f, flash = 2.2f, recoil = 0.9f,
+                splash = 5f, minMass = 7000f, blockAmmo = (1 << (int)AmmoType.Explosive) | (1 << (int)AmmoType.Piercing) },
+            new WeaponSpec { id = "howitzer152", name = "Гаубица 152 мм", projectile = "P10_Shell_152mm", model = "W18_Howitzer_152mm", twinModel = "W19_Howitzer_152mm_Twin", spacerClass = "XL", reach = 5.17f,
+                damage = 480f, pellets = 1, rate = 0.5f, range = 40f, spread = 1.2f, turn = 0.2f, speed = 80f, tracer = 3.4f, width = 0.5f, flash = 2.8f, recoil = 1.2f,
+                splash = 7f, minMass = 10000f, blockAmmo = (1 << (int)AmmoType.Explosive) | (1 << (int)AmmoType.Piercing) },
         };
         // Twin versions: same mount, two barrels firing alternately, so the fire rate is doubled.
         var all = new System.Collections.Generic.List<WeaponSpec>(specs);
         foreach (var single in specs)
         {
+            if (single.twinModel == null) continue;
             var twin = single;
             twin.id = single.id + "_twin";
             twin.name = single.name + " сдвоенный";
-            twin.model = single.model.Replace("W01_SPAS12", "W02_SPAS12_Twin").Replace("W03_HMG_12_7", "W04_HMG_12_7_Twin")
-                .Replace("W07_Cannon_20mm", "W08_Cannon_20mm_Twin").Replace("W09_Cannon_30mm", "W10_Cannon_30mm_Twin");
+            twin.model = single.twinModel;
             twin.rate = single.rate * 2f;
             twin.spread = single.spread * 1.15f;
             twin.turn = single.turn * 0.9f;
@@ -432,6 +454,8 @@ public static class PrototypeSceneBuilder
                 AssetDatabase.CreateAsset(def, path);
             }
             // Model and mounting data always follow the spec.
+            def.minChassisMassKg = w.minMass;
+            def.ammoBlockMask = w.blockAmmo;
             def.piercingChance = w.piercing;   // always follows the spec (assets built before this field existed get it too)
             def.id = w.id;
             def.displayName = w.name;
@@ -509,7 +533,7 @@ public static class PrototypeSceneBuilder
     {
         var catalog = LoadOrCreate<SpacerCatalog>("SpacerCatalog");
         var list = new System.Collections.Generic.List<SpacerCatalog.Spacer>();
-        foreach (var (cls, radius) in new[] { ("S", 0.3f), ("M", 0.5f) })
+        foreach (var (cls, radius) in new[] { ("S", 0.3f), ("M", 0.5f), ("L", 0.72f), ("XL", 1.2f) })
         {
             foreach (var (suffix, height) in new[] { ("025", 0.25f), ("050", 0.5f), ("100", 1f) })
             {
@@ -531,23 +555,29 @@ public static class PrototypeSceneBuilder
         // The old placeholder cannon / machine gun are replaced by the blenderAgentDirectory weapons.
         AssetDatabase.DeleteAsset($"{Root}/Parts/weapon_cannon.asset");
         AssetDatabase.DeleteAsset($"{Root}/Parts/weapon_machinegun.asset");
-        var weaponParts = new[]
+        // Ladder, cheap to heavy: (single id, price, twin upgrade price; 0 = no twin model). A twin's price is the
+        // upgrade price; buying it straight adds the single's price (WorldActions.WeaponCost). Docs/Design/NEW_GUNS.md.
+        var ladder = new[]
         {
-            WeaponPart("weapon_hmg127", weapons[0], 0, true),
-            WeaponPart("weapon_spas12", weapons[1], 60, false),
-            WeaponPart("weapon_cannon20", weapons[2], 120, false),
-            WeaponPart("weapon_cannon30", weapons[3], 500, false),
-            // Twin upgrades (index i+4 is the twin of i); the price is the upgrade price.
-            WeaponPart("weapon_hmg127_twin", weapons[4], 150, false),
-            WeaponPart("weapon_spas12_twin", weapons[5], 130, false),
-            WeaponPart("weapon_cannon20_twin", weapons[6], 260, false),
-            WeaponPart("weapon_cannon30_twin", weapons[7], 960, false),
+            ("hmg127", 0, 150), ("spas12", 60, 130), ("cannon20", 120, 260), ("minigun", 200, 380), ("cannon30", 500, 960),
+            ("gun50", 800, 1500), ("canister", 1100, 0), ("gun80", 1600, 3000), ("howitzer122", 2600, 4900), ("howitzer152", 4000, 7600),
         };
-        for (int i = 0; i < 4; i++)
+        var byId = new System.Collections.Generic.Dictionary<string, WeaponDefinition>();
+        foreach (var w in weapons) byId[w.id] = w;
+        var weaponList = new System.Collections.Generic.List<TruckPart>();
+        var twinList = new System.Collections.Generic.List<TruckPart>();
+        foreach (var (id, price, twinPrice) in ladder)
         {
-            weaponParts[i + 4].upgradeOf = weaponParts[i];
-            EditorUtility.SetDirty(weaponParts[i + 4]);
+            var single = WeaponPart("weapon_" + id, byId[id], price, id == "hmg127");
+            weaponList.Add(single);
+            if (twinPrice <= 0) continue;
+            var twin = WeaponPart("weapon_" + id + "_twin", byId[id + "_twin"], twinPrice, false);
+            twin.upgradeOf = single;
+            EditorUtility.SetDirty(twin);
+            twinList.Add(twin);
         }
+        weaponList.AddRange(twinList);
+        var weaponParts = weaponList.ToArray();
         // Tire ladder (Docs/Design/TIRES.md): every step removes more of the soft-ground penalty.
         var wheelsBasic = TirePart("wheels_basic", "Базовые колёса", 0, true, null,
             new TireProfile { tier = 1 });
@@ -563,8 +593,7 @@ public static class PrototypeSceneBuilder
         {
             wheelsBasic, wheelsReinforced, wheelsOffroad, wheelsMud, wheelsChains,
 
-            weaponParts[0], weaponParts[1], weaponParts[2], weaponParts[3],
-            weaponParts[4], weaponParts[5], weaponParts[6], weaponParts[7],
+            // (weapon parts are inserted below)
 
             Part("armor_none", PartSlot.Armor, "Без брони", 0, true, PartVisual.None),
             Part("armor_light", PartSlot.Armor, "Лёгкая броня", 50, false, PartVisual.LightArmor,
@@ -592,7 +621,9 @@ public static class PrototypeSceneBuilder
                 new StatModifier(StatType.Capacity, ModifierKind.Flat, 180f)),  // -> 260
         };
         var catalog = LoadOrCreate<PartCatalog>("PartCatalog");
-        catalog.parts = parts;
+        var withWeapons = new System.Collections.Generic.List<TruckPart>(parts);
+        withWeapons.InsertRange(5, weaponParts);   // after the five wheel parts, as before
+        catalog.parts = withWeapons.ToArray();
         EditorUtility.SetDirty(catalog);
         return catalog;
     }

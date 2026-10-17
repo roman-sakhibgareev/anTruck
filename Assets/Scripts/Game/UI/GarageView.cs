@@ -135,6 +135,7 @@ public class GarageView : MonoBehaviour
     void Select(Place p, int mountIndex = 0)
     {
         CancelPreview();
+        if (p != place) listScroll = 0;
         place = p;
         if (p == Place.Ammo) ammoSlot = Mathf.Clamp(mountIndex, 0, AmmoInfo.Slots - 1);
         else mount = mountIndex;
@@ -143,6 +144,9 @@ public class GarageView : MonoBehaviour
     }
 
     // ---------- Options ----------
+
+    // First option shown in the list (the weapon list has more entries than rows: wheel over the list scrolls it).
+    int listScroll;
 
     void RebuildOptions()
     {
@@ -173,9 +177,11 @@ public class GarageView : MonoBehaviour
                 foreach (var t in AmmoInfo.Special) options.Add(new Option { isAmmo = true, ammo = t });
                 break;
         }
+        listScroll = Mathf.Clamp(listScroll, 0, Mathf.Max(0, options.Count - rows.Count));
         for (int i = 0; i < rows.Count; i++)
         {
-            rows[i].option = i < options.Count ? options[i] : null;
+            int at = i + listScroll;
+            rows[i].option = at < options.Count ? options[at] : null;
             rows[i].button.gameObject.SetActive(rows[i].option != null);
         }
     }
@@ -243,6 +249,8 @@ public class GarageView : MonoBehaviour
         Func<bool> buy = () => WorldActions.TryPurchasePart(pid, part.id, m);
         if (part.slot == PartSlot.Weapon)
         {
+            if (part.weapon != null && !part.weapon.FitsChassis(TruckSpecs.Get(Loadout.CommittedChassis)))
+                return new Deal { label = $"Нужна машина от {part.weapon.minChassisMassKg / 1000f:0.#} т", enabled = false };
             int cost = WorldActions.WeaponCost(Loadout, part, m, out bool fromStorage, out _);
             if (fromStorage) return new Deal { label = "Установить со склада — бесплатно", enabled = true, run = buy };
             if (cost <= 0) return new Deal { label = "Установить — бесплатно", enabled = true, run = buy };
@@ -322,7 +330,14 @@ public class GarageView : MonoBehaviour
             pressPosition = pos;
             dragging = !overUi;
         }
-        float scroll = overUi ? 0f : mouse.scroll.ReadValue().y;
+        float wheel = mouse.scroll.ReadValue().y;
+        if (overUi && wheel != 0f && options.Count > rows.Count && pos.x > Screen.width - 660f)
+        {
+            listScroll += wheel > 0f ? -1 : 1;
+            RebuildOptions();
+            Refresh();
+        }
+        float scroll = overUi ? 0f : wheel;
         Vector2 delta = Vector2.zero;
         if (dragging && (mouse.leftButton.isPressed || mouse.rightButton.isPressed)) delta = mouse.delta.ReadValue();
         else dragging = false;
@@ -528,6 +543,13 @@ public class GarageView : MonoBehaviour
     }
 
     string PlaceTitle()
+    {
+        string t = PlaceTitleBase();
+        if (options.Count > rows.Count) t += $"  <size=15>{listScroll + 1}–{Mathf.Min(options.Count, listScroll + rows.Count)}/{options.Count} ↕</size>";
+        return t;
+    }
+
+    string PlaceTitleBase()
     {
         switch (place)
         {

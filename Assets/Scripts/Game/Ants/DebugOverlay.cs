@@ -24,6 +24,7 @@ public class DebugOverlay : MonoBehaviour
     int debugTier = -1; // -1 = natural odds
     CardTier? DebugTier => debugTier < 0 ? (CardTier?)null : (CardTier)debugTier;
     int debugAffix;
+    int debugWeapon;
     int debugHidden;
 
     public bool IsVisible => visible;
@@ -126,6 +127,8 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Оружие: SPAS-12", () => options.GiveWeapon("weapon_spas12"));
         AddButton(() => "Оружие: пушка 20 мм", () => options.GiveWeapon("weapon_cannon20"));
         AddButton(() => "Оружие: пушка 30 мм", () => options.GiveWeapon("weapon_cannon30"));
+        AddStepper(() => "Любое оружие: " + options.WeaponName(debugWeapon), () => debugWeapon = options.StepWeapon(debugWeapon, -1), () => debugWeapon = options.StepWeapon(debugWeapon, 1));
+        AddButton(() => "Поставить это оружие (на крепление 0)", () => options.GiveWeaponIndex(debugWeapon));
         AddButton(() => "+ Болванка грузовика", () => options.SpawnDummyTruck());
         AddButton(() => "Убрать болванки", options.RemoveDummyTrucks);
         AddButton(() => "Склад +100 / кузов +10", () => { options.AddStorage(100); options.AddCargo(10); });

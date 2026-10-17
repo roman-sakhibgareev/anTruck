@@ -32,6 +32,8 @@ MonoBehaviour:
   falloffMinFactor: 1
   splashRadius: 0
   piercingChance: 0.45
+  minChassisMassKg: 0
+  ammoBlockMask: 0
   projectileSpeed: 110
   projectileModel: {fileID: 919132149155446097, guid: cf2a489415a3a0d44aedff0c4a7b769a, type: 3}
   tracerLength: 1.8

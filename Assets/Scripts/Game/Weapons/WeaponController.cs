@@ -398,7 +398,7 @@ public class WeaponController : MonoBehaviour
         if (truckWeapon)
         {
             var truck = TruckEntity.Find(ownerId);
-            if (truck != null && truck.Ammo != null) ammo = truck.Ammo.Resolve(mountIndex);
+            if (truck != null && truck.Ammo != null) ammo = truck.Ammo.Resolve(mountIndex, weapon);
             if (truck != null) cards = truck.Stats;
         }
         float damage = Stats.Damage;

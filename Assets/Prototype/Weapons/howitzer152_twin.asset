@@ -1,0 +1,56 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b27839f12ff687f468f744d2ff1a3917, type: 3}
+  m_Name: howitzer152_twin
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
+  id: howitzer152_twin
+  displayName: "\u0413\u0430\u0443\u0431\u0438\u0446\u0430 152 \u043C\u043C \u0441\u0434\u0432\u043E\u0435\u043D\u043D\u044B\u0439"
+  model: {fileID: 919132149155446097, guid: cd9e00e7f3d756742ae4ac645554822e, type: 3}
+  spacerClass: XL
+  barrelAxisHeight: 1.65
+  barrelReach: 5.17
+  damage: 480
+  pellets: 1
+  fireRate: 1
+  range: 40
+  fixedRange: 0
+  spread: 1.38
+  turnSpeedMultiplier: 0.17999999
+  baseTurnSpeed: 120
+  pitchSpeedFactor: 0.75
+  falloffStart: 0
+  falloffEnd: 0
+  falloffMinFactor: 1
+  splashRadius: 7
+  piercingChance: 0
+  minChassisMassKg: 10000
+  ammoBlockMask: 6
+  projectileSpeed: 80
+  projectileModel: {fileID: 919132149155446097, guid: b932be1c622e2b54f92357f39781b4b5, type: 3}
+  tracerLength: 3.4
+  tracerWidth: 0.5
+  muzzleFlashSize: 2.8
+  recoil: 1.44
+  minElevation: -40
+  maxElevation: 40
+  baseProfile:
+  - {x: 0, y: 0.1, z: 1.1564617}
+  - {x: 0.1, y: 0.2, z: 0.64400005}
+  - {x: 0.2, y: 0.3, z: 0.74750006}
+  - {x: 0.3, y: 0.4, z: 1.1564617}
+  - {x: 0.7, y: 0.8, z: 0.636745}
+  - {x: 1, y: 1.1, z: 1.1985408}
+  - {x: 1.5, y: 1.6, z: 1.028582}
+  - {x: 1.6, y: 1.7, z: 1.032952}
+  - {x: 1.7, y: 1.8000001, z: 1.0275882}
+  - {x: 1.8000001, y: 1.9, z: 1.0746577}
+  - {x: 1.9, y: 2, z: 0.98}
