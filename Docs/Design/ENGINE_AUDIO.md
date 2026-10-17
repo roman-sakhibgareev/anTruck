@@ -1,35 +1,43 @@
 # Engine audio and sound volumes
 
-**Status:** built, compiles, verified by log in Play Mode (pitch/volume per frame through gear shifts). Not heard by ear (no audio on the CLI): the pitch/volume numbers below are guesses to be tuned by ear.
+**Status:** built, compiles, verified by log in Play Mode (synth state per frame through gear shifts, audio-thread callbacks and level). Not heard by ear (no audio on the CLI): every number below is a guess to be tuned by ear.
 
 ## Where the code is
 | What | File |
 |---|---|
-| Engine voice (pitch from gearbox rpm, shift dip), all synthesized effects, `Sfx.MasterVolume` (effects), `Sfx.EngineVolume`, `Sfx.EngineLog` (test recorder) | `Assets/Scripts/Game/Sfx.cs` |
+| Diesel engine synthesizer (audio thread, `OnAudioFilterRead`) | `Assets/Scripts/Game/EngineSynth.cs` |
+| Engine voice control (rpm mapping, shift dip, load), all synthesized effects, `Sfx.MasterVolume` (effects), `Sfx.EngineVolume`, `Sfx.EngineLog` (test recorder) | `Assets/Scripts/Game/Sfx.cs` |
 | Saved prefs `audio.effects`, `audio.engine` (old `audio.volume` = migration source) | `Assets/Scripts/Game/GameSettings.cs` (`EffectsVolume`, `EngineVolume`) |
 | Settings sliders "Громкость эффектов" / "Громкость двигателя" | `Assets/Scripts/Game/UI/MenuUI.cs` (`BuildSettings`) |
 | Shift progress for the dip | `Drivetrain.ShiftProgress` -> `CarController.ShiftProgress` |
 
 ## How it works
-- **Two volumes.** Effects (guns, impacts, ants, UI, and the weather rain/thunder, which already used `Sfx.MasterVolume`) and Engine (only the truck engine loop). Engine volume = base gain x shift dip x engine slider.
-- **Migration.** `EffectsVolume`/`EngineVolume` read their own key; when it was never saved they fall back to the old `audio.volume`. So an old save of 25% gives 25% on both until the player moves a slider. The old key is left in place (harmless).
-- **Pitch follows rpm.** `pitch = lerp(0.62, 1.75, (rpm-idle)/(redline-idle))`, rpm = `CarController.Rpm`. The gearbox rpm already falls at an upshift (wheel-driven revs through the new, longer gear) and rises at a downshift, so the sound does too; revs climb inside a gear with speed. Pitch smoothing is fast (time constant 70 ms) so the fall is audible.
-- **Shift dip.** During a shift the volume drops up to 50% and the pitch a further 7%, on a half-sine of `ShiftProgress` (0..1 over the shift). The shift time is the gearbox's, so the dip follows it automatically (also when changed in F3).
-- Volume also grows a little with rpm and the throttle pedal.
+- **Two volumes.** Effects (guns, impacts, ants, UI, and the weather rain/thunder, which already used `Sfx.MasterVolume`) and Engine (only the truck engine). Engine volume = base gain x shift dip x engine slider.
+- **Migration.** `EffectsVolume`/`EngineVolume` read their own key; when it was never saved they fall back to the old `audio.volume`. The old key is left in place.
+- **Diesel synth (2026-10-17, replaces the pitch-shifted sine loop).** No clip: `EngineSynth` writes samples live. Gearbox rpm (`CarController.Rpm`, idle 900..redline 3800) is rescaled to a *feel* rpm 700..2600 (diesel: low idle, low redline). Firing rate = feel rpm / 120 x cylinders (4 cyl <3 t, 6 cyl 3-7 t, 8 cyl >7 t; truck mass from the profile). At 700 rpm on 4 cylinders that is 23 Hz: a slow lumpy chug; at 2600 rpm 87 Hz.
+- Per firing stroke: **thump** (sine 48..72 Hz, decay 34..60 /s) + **clatter** (white noise through a one-pole low-pass, ~1.5 kHz, 4 ms envelope, loudest at idle and without load). Each stroke has a random amplitude (up to 45% lower at idle, 12% at redline) and the first stroke of each cycle is weaker: that is the lumpy idle. Plus a half-firing-rate body rumble. Soft-clipped.
+- **Load:** the throttle pedal raises thump strength and volume (chug rises under load) and slightly lowers the clatter share.
+- **Turbo:** only trucks over 7 t (Урал, КамАЗ, КрАЗ) get a faint whistle (1.5..4 kHz sine, scaled by load x rpm). Turbo-less otherwise.
+- **Shift dip.** The feel rpm is lowered 7% and the volume up to 50% over a half sine of `ShiftProgress` (0..1 over the shift), so it follows the (tunable) shift time. Revs fall at an upshift because the gearbox rpm does.
+- Controls are smoothed per sample (~15 ms) inside the audio thread to avoid clicks.
 
 ## Decisions and deviations
 | Decision | Why |
 |---|---|
 | Effects slider keeps feeding `Sfx.MasterVolume` | Weather and the F1 debug stepper already use that static; renaming would have touched unrelated files. |
-| Pitch from drivetrain rpm instead of speed | Speed-based pitch cannot show a drop at a shift (speed does not change). |
+| Rpm from the drivetrain, not speed | Speed cannot show a drop at a shift. |
+| Live synth instead of pitch-shifting a loop | Pitching any loop up with rpm gives a high whine (the petrol V6 feel the user disliked); a diesel is a train of pulses whose *rate* changes while the pulse timbre stays low. |
+| Cylinders from truck mass, not real engine data | Cheap, and heavier trucks sound busier; real data (V8, inline-6) not wired. |
 | Dip shaped by `ShiftProgress` (not a fixed-time envelope) | Keeps the dip in step with the x2 longer shift and with the F3 slider. |
 | `Sfx.EngineLog` recorder left in code (null unless a test sets it) | Needed to verify audio without ears; costs one null check per frame. |
 | Old key `audio.volume` not deleted | Rollback-safe, and the fallback needs it until a slider is moved. |
 
 ## Known gaps
-- Never listened to: pitch range (0.62..1.75), dip depth, and the engine clip itself (one synthesized loop) are untuned.
-- Downshift with rising revs at speed was not observed in the test run: the test truck drove into a scenery wall at ~8 s; only stationary downshifts (4->3->2->1) were logged. They show the dip but, at idle, no rise. The rise follows from `Drivetrain.Rpm` (wheel-driven) and was not separately logged.
-- Settings screen layout was not captured (one more row; the plate has room by calculation: last button bottom -423 of -480).
+- Never listened to: all constants (thump/clatter balance, rpm range, lump depth, turbo level) are untuned. Risk: the thump may be too quiet on small speakers (fundamental 48-72 Hz; the 2nd harmonics come only from the soft clip).
+- Downshift at speed (revs rising) was not logged; the test truck hit scenery at ~8 s.
+- Heavy trucks (8 cyl + turbo) not run in the test: only the ГАЗ-АА (4 cyl).
+- The audio-thread work is per sample with `System.Random` and `Mathf` calls: fine on desktop, not profiled.
+- Settings screen layout was not captured.
 
 ## Process notes
 - No scene rebuild needed.
@@ -37,3 +45,4 @@
 
 ## Implementation log
 - 2026-10-17: split volume (Effects / Engine, migrated from the old value), engine pitch/volume driven by gearbox rpm with shift dip, shift time x2 (see `DRIVING.md`). Test log, ГАЗ-АА full throttle, shiftTime 0.6: upshift 1->2 pitch 1.30 -> 0.97 over the shift (rpm 2840 -> 1838), volume 0.051 -> 0.025 at mid-shift; 2->3 pitch 1.66 -> 1.22; coasting upshift 3->4 pitch 1.39 -> 1.06.
+- 2026-10-17 (diesel): replaced the looped sine + pitch with `EngineSynth`. Test log (ГАЗ-АА, 4 cyl, full throttle, shift 0.6 s), feel rpm / firing Hz: idle 700 / 23 Hz; gear 1 at 2216 gear-rpm 1562 / 52; gear 2 climbs 1404 / 47 -> 2435 / 81; upshift 2->3 drops to 1817 / 61 (clatter share 0.40 -> 0.54), volume at mid-shift 0.122 vs 0.227; 3rd 1733 / 58 -> 2389 / 80. Audio-thread callbacks counted (cb) and synth level rms 0.2-0.3, peak <0.47 (no clipping); `AudioListener.GetOutputData` rms 0.24.

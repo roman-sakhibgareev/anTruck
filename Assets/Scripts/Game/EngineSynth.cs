@@ -1,0 +1,101 @@
+using UnityEngine;
+
+// Real-time diesel truck engine, written straight into the audio buffer (OnAudioFilterRead). No clip: a clip would only be
+// pitch-shifted, which sounds like a petrol whine. Per firing stroke it makes a low "thump" (sine burst around 50-70 Hz) plus a
+// short filtered-noise "clatter" (diesel knock, loudest at idle), with random per-stroke amplitude so the idle is lumpy.
+// Heavier trucks get more cylinders (faster firing) and a faint turbo whistle under load. See ENGINE_AUDIO.md.
+public class EngineSynth : MonoBehaviour
+{
+    // Written by the main thread (Sfx.Update), read by the audio thread.
+    volatile float rpmTarget = 700f;
+    volatile float loadTarget;
+    volatile int cylinderCount = 4;
+    volatile bool turbo;
+
+    public float FeelRpm { get; private set; }
+    public float FireHz => FeelRpm / 120f * cylinderCount;
+    public float Clatter { get; private set; }
+    // Tests: audio-thread callback count and the peak / mean square of what was written (no ears on the CLI).
+    public volatile int Callbacks;
+    public volatile float Peak, MeanSquare;
+
+    // Audio thread state.
+    System.Random rng = new System.Random(11);
+    float rpm = 700f, load, phase, thumpPhase, thumpEnv, thumpAmp, clatterEnv, clatterAmp, lp, turboPhase, drift;
+    int stroke;
+    int sampleRate = 48000;
+
+    public void Set(float feelRpm, float loadValue, int cylinders, bool hasTurbo)
+    {
+        rpmTarget = feelRpm; loadTarget = loadValue; cylinderCount = cylinders; turbo = hasTurbo;
+        FeelRpm = feelRpm;
+        // Knock is strongest at low revs and without load, as on a real diesel.
+        Clatter = Mathf.Lerp(1f, 0.45f, Mathf.InverseLerp(700f, 2600f, feelRpm)) * Mathf.Lerp(1f, 0.8f, loadValue);
+    }
+
+    void Awake() { sampleRate = AudioSettings.outputSampleRate; }
+
+    float Rand() { return (float)rng.NextDouble(); }
+
+    void OnAudioFilterRead(float[] data, int channels)
+    {
+        float tgtRpm = rpmTarget, tgtLoad = loadTarget;
+        int cyl = Mathf.Max(1, cylinderCount);
+        bool hasTurbo = turbo;
+        float dt = 1f / sampleRate;
+        float pk = 0f, sq = 0f;
+        for (int i = 0; i < data.Length; i += channels)
+        {
+            // Smooth the controls per sample (about 15 ms): fast enough to hear a shift, slow enough to avoid clicks.
+            rpm += (tgtRpm - rpm) * 0.0014f;
+            load += (tgtLoad - load) * 0.0007f;
+            float rpm01 = Mathf.Clamp01((rpm - 700f) / 1900f);
+
+            float fireHz = rpm / 120f * cyl;
+            phase += fireHz * dt;
+            if (phase >= 1f)
+            {
+                phase -= 1f;
+                stroke++;
+                // Lumpy: each stroke differs; the whole thing steadies with revs.
+                float lump = Mathf.Lerp(0.45f, 0.12f, rpm01);
+                float a = 1f - lump * Rand();
+                if (stroke % cyl == 0) a *= Mathf.Lerp(0.55f, 0.9f, rpm01);   // the stroke that starts a new cycle is weaker
+                thumpAmp = a * (0.7f + 0.3f * load);
+                thumpEnv = 1f;
+                thumpPhase = 0f;
+                clatterAmp = a * Mathf.Lerp(0.5f, 0.2f, rpm01) * Mathf.Lerp(1f, 0.8f, load);
+                clatterEnv = 1f;
+            }
+            // Thump: 48..72 Hz sine, decays in ~30 ms, slightly longer when the strokes are slower.
+            float f0 = 48f + 24f * rpm01;
+            thumpPhase += f0 * dt;
+            float thump = Mathf.Sin(thumpPhase * 6.2831853f) * thumpEnv * thumpAmp;
+            thumpEnv *= 1f - dt * Mathf.Lerp(34f, 60f, rpm01);
+            // Clatter: white noise through a one-pole low-pass (~1.5 kHz), very short envelope.
+            float noise = Rand() * 2f - 1f;
+            lp += (noise - lp) * 0.18f;
+            float clat = lp * clatterEnv * clatterAmp;
+            clatterEnv *= 1f - dt * 260f;
+            // Slow body rumble at half the firing rate.
+            drift += fireHz * 0.5f * dt;
+            if (drift > 1f) drift -= 1f;
+            float rumble = Mathf.Sin(drift * 6.2831853f) * 0.12f * (0.5f + load);
+            float s = thump * 0.9f + clat * 0.55f + rumble;
+            if (hasTurbo)
+            {
+                turboPhase += (1500f + 2500f * rpm01) * dt;
+                if (turboPhase > 1f) turboPhase -= 1f;
+                s += Mathf.Sin(turboPhase * 6.2831853f) * 0.025f * load * rpm01;
+            }
+            s = s / (1f + Mathf.Abs(s));   // soft clip
+            for (int c = 0; c < channels; c++) data[i + c] = s;
+            float abs = s < 0f ? -s : s;
+            if (abs > pk) pk = abs;
+            sq += s * s;
+        }
+        Callbacks++;
+        Peak = pk;
+        MeanSquare = sq / Mathf.Max(1, data.Length / channels);
+    }
+}
