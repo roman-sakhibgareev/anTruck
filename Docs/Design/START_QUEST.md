@@ -25,6 +25,8 @@ A squad counts when its `Population` reaches 0 through a kill (`AntManager.Group
 
 **HUD:** `StartQuestHud` (top left under the kill-streak block, SovietUI panel): title, one "where" line, checklist `[ ]` / `[x]` with counts and each open stage's payout at the current level, total line. After completion it shows "ЗАДАНИЕ ВЫПОЛНЕНО", stays 8 s and fades over 2 s. A save loaded with a completed quest shows nothing. A toast announces each first squad; each finished stage toasts its payout; the end toasts "Задание выполнено!".
 
+**J key:** shows / hides the quest panel (`StartQuestHud.Visible`, default visible, remembered for the session only, not in prefs; ignored while paused). Listed on the pause menu Help page, Interface column. J was unused before.
+
 **Save:** `SaveData.quest` (`StartQuestSave`: targetId, targetPos, hillDone, capture, gather, completed). `null` in old saves (and in new-game saves made before this build): `StartQuest.Restore(null)` leaves no quest, so old saves never get one, only `NewGame` does. Continue / Load / pause-menu load all go through `ApplySave`.
 
 ## Where the code is
@@ -64,6 +66,10 @@ No scene rebuild needed (HUD is built in code). New files: `Quests/StartQuest.cs
 ## Verified (reward rework, Play Mode at the F1 polygon)
 Level 5: stage = 17 XP / 48 bio; advancing the three stages paid bio +48, +52, +55 (level rose 5 -> 7 -> 9 -> 11 from the XP), quest completed. HUD shows per-stage payout and the full total; captured at the polygon. Not tested: loading a save mid-stage with `paid` flags (logic only; completed saves are forced to paid).
 
+## Verified (J key)
+At the F1 polygon a queued J key event hid the panel (capture shows no panel). Later injected presses did not toggle it again: key injection from the editor in the background proved unreliable (state showed pressed, no `wasPressedThisFrame`), so the show/hide-again path is untested by injection; the code is one line in `StartQuestHud.Update`. Test the key by hand once.
+
 ## Implementation log
 - 2026-10-17: reward reworked to level-scaled thirds per stage (`paid` bitmask in the save), HUD shows payouts.
 - 2026-10-17: built; first reward 150 XP gave level 15 in the test, cut to 30 XP; quest marker enlarged after the first map capture.
+- 2026-10-17: J key toggle for the panel + Help line.

@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 // HUD panel of the opening quest (StartQuest): title, one line telling where the hill is, a checklist with
@@ -7,6 +8,9 @@ using UnityEngine.UI;
 public class StartQuestHud
 {
     const float HoldAfterDone = 8f, FadeTime = 2f;
+
+    // J shows / hides the panel; the choice lasts for the session (static, survives a new game).
+    public static bool Visible = true;
 
     readonly GameObject root;
     readonly CanvasGroup group;
@@ -49,8 +53,11 @@ public class StartQuestHud
 
     public void Update(AnthillSystem hills, Vector3 truckPos)
     {
+        var kb = Keyboard.current;
+        var gm = GameManager.Instance;
+        if (kb != null && kb.jKey.wasPressedThisFrame && (gm == null || !gm.IsPaused)) Visible = !Visible;
         float alpha = 1f;
-        bool show = StartQuest.Active;
+        bool show = StartQuest.Active && Visible;
         if (show && StartQuest.Completed)
         {
             // A quest finished in an earlier session (loaded save) has no completion time: hidden.
