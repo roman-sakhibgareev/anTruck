@@ -1,0 +1,62 @@
+# Kill streaks (Devil May Cry style)
+
+**Status:** code written and committed, NOT yet compiled in the Editor and never seen in Play Mode (Editor pipeline hung during the session). Balance untested.
+
+A streak counts kills by the local truck. Each kill refreshes a 4 s timer; no kill in 4 s ends the streak. Ranks D..SSS appear from 5 kills and give a bonus to the XP orb of each kill (not to bio).
+
+## Where the code is
+
+| File | Role |
+|---|---|
+| `Assets/Scripts/Game/Core/KillStreak.cs` | Logic + tuning tables (thresholds, letters, words, XP multipliers, `Window`). Plain class, events `Killed` / `RankChanged`. |
+| `Assets/Scripts/Game/UI/KillStreakHud.cs` | HUD block (badge, word, counter, "x1.4 опыта", timer bar), pop/shake animation. Built by `GameUI.Build`, updated in `GameUI.Update`. |
+| `GameManager.OnAntKilled` | Feeds the streak, multiplies the XP orb value (`xpBonus`), updates `Stats.bestStreak`. `Update` ticks the timer (scaled time: pauses stop it). `OnTruckDied` and `StartGame` reset it. `GameManager.Streak` exposes it. |
+| `WorldStats.bestStreak` (`GameState.cs`) | Best streak, saved in `SaveData.stats`; old saves lack the field and read 0. Shown on the Stats screen ("Лучшая серия убийств"). |
+| `GameSettings.KillStreakHud` | Graphics page toggle "Серия убийств" (PlayerPrefs `ui.killStreak`). Hides the HUD only; the XP bonus stays. |
+
+## Rank table
+
+| Rank | Letter | Word | Kills | XP multiplier |
+|---|---|---|---|---|
+| 0 | – | Серия | 2-4 | x1.0 (not shown) |
+| 1 | D | Неплохо | 5 | x1.1 |
+| 2 | C | Хорошо | 10 | x1.2 |
+| 3 | B | Жарко | 20 | x1.35 |
+| 4 | A | Бешено | 35 | x1.5 |
+| 5 | S | Сокрушительно | 55 | x1.7 |
+| 6 | SS | Беспощадно | 80 | x1.85 |
+| 7 | SSS | Мясорубка | 120 | x2.0 |
+
+Tune in the static arrays at the top of `KillStreak.cs`. The multiplier is applied to the XP orb value at drop time (before `xpDropMultiplier` and the XP-gain card, which both still apply on pickup/drop as before).
+
+## Decisions and deviations
+
+| Decision | Why |
+|---|---|
+| Only kills where `TruckEntity.Find(killerId) == localTruck` count. Guns and ramming pass the truck id, so both count. | Matches how `State.kills` is already attributed. |
+| Base towers do not count. | Their kills have no killer truck (id not a truck); counting them would reward standing in the base. Trivial to add later in `OnAntKilled`. |
+| Suicide ants (burst on a truck) do not count. | `OnAntKilled` already returns early for them. |
+| Timer is a flat 4 s, not shorter at higher ranks. | Simplest; the table could grow a per-rank window. |
+| Timer uses scaled `Time.deltaTime`; animation uses unscaled time. | Pause/level-up/menu must not burn the streak; pops still play at any game speed. |
+| Streak is not saved. | It lasts seconds; a load starts at 0. |
+| HUD appears from 2 kills, fades in/out. Under the cargo bar at top-left. | Out of the way; one kill is not a streak. |
+| No new sound: rank-up reuses `Sfx.Id.LevelUp` pitched up. | Sfx clips are procedural; a new clip not worth it. |
+| Help page not changed. | No key or mouse binding was added. |
+| Bonus shown as "x1.4 опыта" (multiplier, 2 decimals max). | Task asked for the 'x1.4 XP' form. |
+
+## Known gaps
+
+- Not compiled by Unity and not captured in Play Mode: first thing to do is recompile and run the debug test below.
+- Nothing here was balanced; +100% XP at 120 kills in a row may be too much or too little.
+- Layout of the extra Graphics row and the extra Stats row not checked on small resolutions.
+- Rank-up sound is the level-up beep, quieter and higher; not listened to.
+- Orb merging (see ORBS.md) combines orbs; the multiplier is baked into each orb's value, so nothing changes there.
+
+## Process notes
+
+- No scene rebuild needed (HUD is created in code).
+- Debug test: `GameManager.Instance.Streak.RegisterKill()` in a loop drives the HUD without real kills (no XP effect).
+
+## Implementation log
+
+- 2026-10-17: KillStreak logic, HUD, XP bonus, bestStreak stat, graphics toggle, doc.

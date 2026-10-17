@@ -67,6 +67,7 @@ public class GameManager : MonoBehaviour
     // The HQ was destroyed: the game is over.
     public bool IsDefeated { get; private set; }
     public WorldStats Stats { get; private set; } = new WorldStats();
+    public KillStreak Streak { get; } = new KillStreak();
     BaseDefense Defense => baseController.defense;
     public float TruckLifetime => localTruck.State.lifetime;
     public bool IsPaused => pause != PauseReason.None;
@@ -154,6 +155,7 @@ public class GameManager : MonoBehaviour
         if (!IsStarted) return;
         float dt = Time.deltaTime;
         GameTime += dt;
+        Streak.Tick(dt);
         foreach (var truck in TruckEntity.All)
             if (truck.PlayerId != 0 && truck.IsAlive) truck.State.lifetime += dt;
         TrackDistance();
@@ -263,6 +265,7 @@ public class GameManager : MonoBehaviour
     void StartGame(bool load)
     {
         IsStarted = true;
+        Streak.Reset();
         menu.HideMainMenu();
         EntityIds.Reset();
 
@@ -463,6 +466,7 @@ public class GameManager : MonoBehaviour
         }
 
         bool local = truck == localTruck;
+        if (local) Streak.Reset();
         Stats.deaths++;
         Stats.longestLife = Mathf.Max(Stats.longestLife, truck.State.lifetime);
         Stats.bestLevel = Mathf.Max(Stats.bestLevel, truck.Experience.Level);
@@ -587,13 +591,21 @@ public class GameManager : MonoBehaviour
         var killer = TruckEntity.Find(killerId);
         if (killer != null && killer.Experience != null && killer.PlayerId != 0)
             killer.State.kills++;
+        // Kill streak: only kills by the local truck (guns, ramming); towers have no killer truck and do not count.
+        float xpBonus = 1f;
+        if (killer != null && killer == localTruck)
+        {
+            Streak.RegisterKill();
+            if (Streak.Count > Stats.bestStreak) Stats.bestStreak = Streak.Count;
+            xpBonus = Streak.XpMultiplier;
+        }
         // Elites pay more for every affix.
         float reward = 1f;
         if (ant.affixes != EliteAffix.None)
             reward += (anthills != null ? anthills.settings.eliteRewardPerAffix : 0.75f) * Elites.Count(ant.affixes);
         // One bio orb (kill reward + any loot the thief carried) and one XP orb per ant.
         biomass.Drop(ant.position, Mathf.RoundToInt(ant.role.biomass * reward * biomass.economy.biomassDropMultiplier) + Mathf.Max(0, ant.stolen));
-        biomass.DropXp(ant.position, Mathf.RoundToInt(ant.role.xp * reward * biomass.economy.xpDropMultiplier));
+        biomass.DropXp(ant.position, Mathf.RoundToInt(ant.role.xp * reward * xpBonus * biomass.economy.xpDropMultiplier));
     }
 
     // XP and biomass for the queen come with her death (AntKilled); here only the message.

@@ -21,7 +21,7 @@ public class MenuUI : MonoBehaviour
     readonly Text[] slotLabels = new Text[SaveSystem.SlotCount];
     readonly Button[] slotDeletes = new Button[SaveSystem.SlotCount];
     Text statsLabel, followLabel, fullscreenLabel, resolutionLabel, invertLabel, invertManualLabel;
-    Text gfxMasterLabel, gfxShadowsLabel, gfxAaLabel, gfxStpLabel, gfxScaleValue, gfxSsaoLabel, gfxBloomLabel, gfxBlurLabel, gfxVignetteLabel, gfxFogValue, gfxViewDistValue, gfxDamageNumbersLabel;
+    Text gfxMasterLabel, gfxShadowsLabel, gfxAaLabel, gfxStpLabel, gfxScaleValue, gfxSsaoLabel, gfxBloomLabel, gfxBlurLabel, gfxVignetteLabel, gfxFogValue, gfxViewDistValue, gfxDamageNumbersLabel, gfxStreakLabel;
     MenuBackdrop backdrop;
 
     const float PanelX = 340f;          // centre of the left column
@@ -503,6 +503,7 @@ public class MenuUI : MonoBehaviour
             Row("Смертей", s.deaths.ToString()) +
             Row("Лучший заезд", Dur(s.longestLife)) +
             Row("Высший уровень", Mathf.Max(1, s.bestLevel).ToString()) +
+            Row("Лучшая серия убийств", Mathf.Max(0, s.bestStreak).ToString()) +
             Row("Проехано", s.distanceM >= 1000f ? $"{s.distanceM / 1000f:0.0} км" : $"{s.distanceM:0} м") +
             Row("Собрано биомассы", s.bioCollected.ToString("N0")) +
             Row("Собрано опыта", s.xpCollected.ToString("N0")) +
@@ -554,6 +555,7 @@ public class MenuUI : MonoBehaviour
         gfxFogValue = StepperRow(t, "Туман и дымка", y -= pitch, d => GameSettings.FogHalves += d);
         gfxViewDistValue = StepperRow(t, "Дальность видимости днём", y -= pitch, d => GameSettings.ViewDistHalves += d);
         ToggleRow(t, "Цифры урона", y -= pitch, () => GameSettings.DamageNumbers = !GameSettings.DamageNumbers, out gfxDamageNumbersLabel);
+        ToggleRow(t, "Серия убийств", y -= pitch, () => GameSettings.KillStreakHud = !GameSettings.KillStreakHud, out gfxStreakLabel);
         SliderRow(t, "Дальность видимости врагов", y -= pitch, GameSettings.MinAntView, GameSettings.MaxAntView, 1f,
             () => GameSettings.AntViewRaw, v => GameSettings.AntViewRaw = Mathf.RoundToInt(v), v => $"x{Mathf.RoundToInt(v)}");
 
@@ -755,6 +757,7 @@ public class MenuUI : MonoBehaviour
         gfxBlurLabel.text = OnOff(GameSettings.MotionBlur);
         gfxVignetteLabel.text = OnOff(GameSettings.Vignette);
         gfxDamageNumbersLabel.text = OnOff(GameSettings.DamageNumbers);
+        gfxStreakLabel.text = OnOff(GameSettings.KillStreakHud);
         gfxViewDistValue.text = $"x{GameSettings.ViewDistHalves * 0.5f:0.#}";
         gfxFogValue.text = GameSettings.FogHalves == 0 ? "нет" : $"x{GameSettings.FogHalves * 0.5f:0.#}";
     }

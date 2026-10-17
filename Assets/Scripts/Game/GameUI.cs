@@ -23,6 +23,7 @@ public class GameUI : MonoBehaviour
     static readonly Color CargoFullColor = new Color(1f, 0.55f, 0.1f);
 
     GameObject hud;
+    KillStreakHud streakHud;
     DriveGauges gauges;
     RectTransform hpFill, xpFill, cargoFill;
     Image cargoFillImage;
@@ -86,6 +87,7 @@ public class GameUI : MonoBehaviour
         hud.SetActive(game.IsStarted && !garage);
         if (!game.IsStarted || garage) return;
 
+        if (streakHud != null) { if (game.Streak != null) streakHud.Bind(game.Streak); streakHud.Update(); }
         hpFill.anchorMax = new Vector2(health.Max > 0f ? health.Current / health.Max : 0f, 1f);
         string status = Truck != null ? (Truck.Venomed ? "  " + SovietUI.Rich.Ok("ЯД") : "") + (Truck.Slowed ? "  " + SovietUI.Rich.Hi("ЗАМЕДЛЕН") : "") : "";
         hpText.text = $"Прочность  {Mathf.CeilToInt(health.Current)} / {Mathf.CeilToInt(health.Max)}{status}";
@@ -529,6 +531,7 @@ public class GameUI : MonoBehaviour
         aimModeText = SovietUI.Label("AimMode", h, 26, TextAnchor.MiddleCenter);
         UIFactory.Place(aimModeText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-520f, 100f), new Vector2(520f, 140f));
 
+        streakHud = new KillStreakHud(h);
         gauges = new DriveGauges(h);
         BuildLevelUpPanel(h);
         BuildDeathPanel(h);

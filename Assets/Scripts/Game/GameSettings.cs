@@ -139,6 +139,13 @@ public static class GameSettings
         set { PlayerPrefs.SetInt("ui.damageNumbers", value ? 1 : 0); PlayerPrefs.Save(); DamageNumbersFx.Enabled = value; }
     }
 
+    // Kill streak block on the HUD (Docs/Design/KILL_STREAKS.md); the XP bonus works either way.
+    public static bool KillStreakHud
+    {
+        get => PlayerPrefs.GetInt("ui.killStreak", 1) != 0;
+        set { PlayerPrefs.SetInt("ui.killStreak", value ? 1 : 0); PlayerPrefs.Save(); KillStreak.HudEnabled = value; }
+    }
+
     // Weather fog / haze density multiplier in halves (0 = no weather fog, 2 = original, 4 = double).
     public static int FogHalves { get => GfxInt("gfx.fog", 2, 0, 4); set => SetGfxInt("gfx.fog", value, 0, 4); }
     public static float FogScale => GfxEnhanced ? FogHalves * 0.5f : 1f;

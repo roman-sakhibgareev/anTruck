@@ -65,6 +65,7 @@ public class WorldStats
     public long xpCollected;
     public int bestLevel;
     public float longestLife;                            // seconds the local truck lived at best
+    public int bestStreak;                               // most kills in one streak (KILL_STREAKS.md); old saves: 0
 
     public int KillsOf(int role) => killsByRole != null && role >= 0 && role < killsByRole.Length ? killsByRole[role] : 0;
 
