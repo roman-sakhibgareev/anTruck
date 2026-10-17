@@ -83,9 +83,14 @@ public static partial class CountrysideBuilder
             }
             float r = R();
             float ba = R(0f, Mathf.PI * 2f);
-            if (r < 0.25f) Place("Rowboat_Wooden", x + Mathf.Cos(ba) * rad * 0.95f, z + Mathf.Sin(ba) * rad * 0.95f, R(0f, 360f));
+            if (r < 0.25f) Place("Rowboat_Wooden", x + Mathf.Cos(ba) * rad * 0.95f, z + Mathf.Sin(ba) * rad * 0.95f, R(0f, 360f), 1f, true, 0f, 0.8f);
             else if (r < 0.4f) Place("Dock_Wooden", x + Mathf.Cos(ba) * rad * 0.8f, z + Mathf.Sin(ba) * rad * 0.8f, ba * Mathf.Rad2Deg);
-            if (R() < 0.5f) Place(Pick("Tree_Willow", "Tree_Willow", "Tree_Birch_A"), x + Mathf.Cos(ba + 2.5f) * rad * 1.3f, z + Mathf.Sin(ba + 2.5f) * rad * 1.3f, R(0f, 360f), R(0.9f, 1.2f), false, -0.1f);
+            if (R() < 0.5f)
+            {
+                float tx = x + Mathf.Cos(ba + 2.5f) * rad * 1.3f, tz = z + Mathf.Sin(ba + 2.5f) * rad * 1.3f, ts = R(0.9f, 1.2f);
+                Place(Pick("Tree_Willow", "Tree_Willow", "Tree_Birch_A"), tx, tz, R(0f, 360f), ts, false, -0.1f);
+                SolidPost(tx, tz, 0.4f * ts, 5f);
+            }
         }
 
         // Streams: 3-6 tiles in a (mostly) straight line, a footbridge across the middle.
@@ -140,7 +145,7 @@ public static partial class CountrysideBuilder
         }
         // Crows over the fields.
         foreach (var f in lay.fields)
-            if (R() < 0.35f)
+            if (SpawnAnimals && R() < 0.35f)
             {
                 Quaternion q = Quaternion.Euler(0f, f.yaw, 0f);
                 Vector3 w = q * new Vector3(R(-f.half.x, f.half.x) * 0.7f, 0f, R(-f.half.y, f.half.y) * 0.7f);
@@ -194,7 +199,7 @@ public static partial class CountrysideBuilder
                 var a1 = At(9f, -2f);
                 Place("Ammo_Crates_Stack", a1.x, a1.y, R(0f, 360f), 1f, true, 0f, 0.9f);
                 var a2 = At(9.5f, -4.5f);
-                Place("Jerrycans_Group", a2.x, a2.y, R(0f, 360f));
+                Place("Jerrycans_Group", a2.x, a2.y, R(0f, 360f), 1f, true, 0f, 0.85f);
             }
             if (R() < 0.3f)
             {
@@ -291,16 +296,17 @@ public static partial class CountrysideBuilder
                 // Hunters' camp.
                 var t = At(0f, 3f); var c = At(0f, -1f);
                 Place("Tent_Military", t.x, t.y, R(0f, 360f), 1f, true, 0f, 0.85f);
-                Place("Campfire_Logs", c.x, c.y, R(0f, 360f));
+                Place("Campfire_Logs", c.x, c.y, R(0f, 360f), 1f, true, 0f, 0.7f);
                 var s1 = At(2.5f, -1.5f); var s2 = At(-2.5f, -1.5f);
                 Place("Stump", s1.x, s1.y, R(0f, 360f)); Place("Stump", s2.x, s2.y, R(0f, 360f));
+                SolidPost(s1.x, s1.y, 0.35f, 0.6f); SolidPost(s2.x, s2.y, 0.35f, 0.6f);
             }
             else if (r < 0.5f)
             {
                 // Logging site.
                 var l = At(0f, 0f);
                 Place("Log_Pile_Fallen", l.x, l.y, R(0f, 360f), 1.2f, true, 0f, 0.8f);
-                for (int k = 0; k < 3; k++) { var s = At(R(-6f, 6f), R(-6f, 6f)); Place("Stump", s.x, s.y, R(0f, 360f)); }
+                for (int k = 0; k < 3; k++) { var s = At(R(-6f, 6f), R(-6f, 6f)); Place("Stump", s.x, s.y, R(0f, 360f)); SolidPost(s.x, s.y, 0.35f, 0.6f); }
                 var tr = At(7f, 2f);
                 Place(Pick("Tractor_Old", "Trailer_Farm", "Cart_Horse_Wooden"), tr.x, tr.y, R(0f, 360f), 1f, true, 0f, 0.9f);
             }
@@ -317,20 +323,25 @@ public static partial class CountrysideBuilder
                 // Abandoned vehicle with its junk.
                 Place(Pick("Car_Wreck_Rusty", "Car_VAZ2101_Rusty", "Van_UAZ452_Wreck", "Car_ZAZ965_Rusty"), end.x, end.y, R(0f, 360f), 1f, true, 0f, 0.95f);
                 var b1 = At(4f, 1f);
-                Place(Pick("Tires_Stack", "Barrels_Rusty", "Crates_Stack"), b1.x, b1.y, R(0f, 360f));
+                Place(Pick("Tires_Stack", "Barrels_Rusty", "Crates_Stack"), b1.x, b1.y, R(0f, 360f), 1f, true, 0f, 0.85f);
             }
             else
             {
                 // Shrine of the road: a lone cross among birches.
-                Place("Graveyard_Crosses", end.x, end.y, R(0f, 360f));
+                Place("Graveyard_Crosses", end.x, end.y, R(0f, 360f), 1f, true, 0f, 0.6f);
                 for (int k = 0; k < 3; k++) { var tp = At(R(-9f, 9f), R(-9f, 9f)); if (!Blocked(tp.x, tp.y)) Tree(tp.x, tp.y, TreeKind.Birch); }
             }
         }
     }
 
+    // The static animal props (cows, horses, sheep, goats, geese, hens, dogs, crows) are switched off:
+    // they only stood around. Set to true and rebuild the scene to bring them back.
+    const bool SpawnAnimals = false;
+
     // A small herd / flock of animals around (x, z).
     static void VarietyAnimals(float x, float z, float spread)
     {
+        if (!SpawnAnimals) return;
         float r = R();
         string kind = r < 0.2f ? "Cow" : r < 0.34f ? "Horse_Bay" : r < 0.52f ? "Sheep_Flock" : r < 0.64f ? "Goat_Pair" : r < 0.76f ? "Geese_Group" : r < 0.88f ? "Hens_Group" : "Dog_Stray";
         if (kind == "Cow")
@@ -390,7 +401,7 @@ public static partial class CountrysideBuilder
         if (index % 5 == 2)
         {
             Vector2 p = v.center + normal * (R() < 0.5f ? -1f : 1f) * R(34f, 44f) + dir * R(-10f, 10f);
-            if (!Blocked(p.x, p.y, 3f)) Place("Graveyard_Crosses", p.x, p.y, YawOf(dir));
+            if (!Blocked(p.x, p.y, 3f)) Place("Graveyard_Crosses", p.x, p.y, YawOf(dir), 1f, true, 0f, 0.6f);
         }
         // Collective farm industry: water tower, silo, substation, fuel tank.
         if (index % 3 == 1)

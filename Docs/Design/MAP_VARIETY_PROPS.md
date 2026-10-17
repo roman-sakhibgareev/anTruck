@@ -1,6 +1,6 @@
 # Map variety props (66 Blender props, 2026-10-08)
 
-**Status:** imported and placed by the map builder; scene rebuilt, no missing-prop warnings. Not looked at in Play Mode yet (see Known gaps).
+**Status:** imported and placed by the map builder. 2026-10-17: static animals switched off, fences verified upright, colliders added to most solid scenery; drive-tested in Play Mode (see below).
 
 ## Where the code is
 - FBX: `Assets/Models/Props/{Animals,Water,Wild,Village,Memorial,Industrial,Military,Camp,Junk,Wreck}` plus `Rocks/Rock_Mossy_Large`, `Trees/Tree_Maple_Autumn`, `Vehicles/Combine_Harvester_Rusty`. Source copy in `fromBlender/Props` (untracked), Blender source `F:\projects\blenderStuff\Props` (commit `88d5859`, README `PROPS_README.md`).
@@ -19,12 +19,23 @@
 |---|---|
 | No colliders for ponds, streams, puddles, litter, ferns, flowers, path, stepping stones, wire-less decoration; solid boxes (shrunk 0.6-0.9) for buildings, vehicles, monuments, junk, military | follows the blender README; the builder only bakes solid boxes, so ponds/streams are visual only instead of the suggested triggers |
 | Animals are static, one prop = a small group | as delivered (no rig) |
+| **2026-10-17: static animals removed** (`SpawnAnimals = false` in `CountrysideVariety.cs`: grazing herds, yard animals, crows) | they only stood around. Flag kept (const, rebuild needed). The animal FBX stay in the project. Side effect: the random sequence shifts, so all later props (trees, rocks...) land in different places than before the rebuild |
+| **Fences checked, no fix needed** | baked bounds: length along X, base at y=0, upright (e.g. Fence_Picket_Section 2.56 x 1.20 x 0.13, root rotation 0); placement yaw `atan2(-dir.y, dir.x)` maps X onto the fence line; sections sit on `Ground()` per section. Play Mode capture of a village showed upright fences following the terrain |
+| **Colliders on fences, posts, guardrails, culverts, hay bales, small rocks, log piles, cans/tyres/crates stacks, graveyard crosses, rowboats** (boxes via `Place(solid)`) and **post prisms** (`SolidPost`) for streetlamps, signs, km posts, bus-sign poles, scarecrows, stumps, dead trees, pond trees | houses, barns, cars, towers, trees, rocks, wells, haystacks, poles, monuments etc. already had colliders; fences and the small things listed here did not |
+| Every solid box is at least 0.3 m thick in x/z (`Place`) | fence boards are 0.1-0.2 m; thinner than the truck's step per physics tick would let it tunnel |
+| Gates (`Gate_*`) stay without colliders | they act as the gap in a fence line |
+| Same mechanism as before: one baked `Solid` MeshCollider per chunk on layer 30 (Scenery); no per-object colliders | cheap on a 6400 m map. Fence sections add 12 triangles each |
+| Bushes, grass, flowers, ferns, weeds, crops, puddles, ponds, streams, litter stay non-colliding | as requested |
 | Stream/path/bridge orientation computed from the baked bounds (`LongAxisYaw`) | the FBX axis convention was not checked in Unity, so alignment is derived from the longer horizontal extent |
 | Ponds need flat ground (`FlatEnough`, 1.2 m) and a clear radius | otherwise the water plane floats/clips on slopes; this is why only 2 large ponds were placed |
 | Counts are fixed caps (22 ponds, 14 military, 16 dumps, 20 landmarks) | a first pass; cost was +0.4M triangles (4.5M -> 4.92M total) |
 | Not themed to ant infestation | no infested variants exist for the new props |
 
 ## Known gaps
+- Collision: ants do not use physics against scenery (custom movement), so they walk through fences/houses as before; only the truck and bullets feel the colliders. Bullets (`ProjectileSystem` linecast on layer 30) now also stop on fences (1.2-2.5 m high), including the see-through wire mesh and picket types; houses/barns use their bounding boxes (96% / 90%), so shots stop on the empty corners of the box too.
+- Drive test (Play Mode, scripted throttle straight at the target, 22 m run-up): truck stopped at 2.2-2.8 m from the face for houses/tall walls (4 of 4), fences (3 of 3) and tree trunks/boulders; one low (~1.1 m) face was driven over once (not identified; may be a rock box the truck climbed). A trunk-only test was by position, not by prop name. Not tested: base walls/gates (code untouched, new colliders are only in the scenery chunks) and driving through a gate gap.
+- Low props with no collider on purpose: Rock_Flat_Slab, benches/bins are solid but tiny things (bicycle, rain barrel under 0.8-1.2 m) still are not.
+- The Play Mode test used `NewGame()` which wipes the current save slot: slot 2 was overwritten (slots 1 and 3 untouched).
 - Not viewed in Play Mode: orientation of streams/paths/bridges/docks and the pond edge fit are unverified. Hedgehog and tank wreck were flagged by the Blender author as likely to need tweaks.
 - Ants and trucks ignore ponds/streams (driving through water is allowed).
 - Tri budget +9%; not profiled on a build.
@@ -36,4 +47,5 @@
 - The Blender author left `.git/stale-HEAD-lock-0` and temp files in `F:\projects\blenderStuff\.git/objects` (harmless).
 
 ## Implementation log
+- 2026-10-17: removed static animals (flag), verified fence orientation, added colliders to fences and other solids (`SolidPost`, `Place` min thickness), rebuilt the scene (animal counts 0), drive-tested house/fence/tree/rock walls. Committed code and doc only; `SampleScene.unity` and chunks left out (others' changes / gitignored).
 - 2026-10-08: copied the 66 FBX, added `CountrysideVariety.cs`, hooked into `PropScatter`/`PropVillage`, rebuilt the scene (all 66 placed at least twice, no warnings).

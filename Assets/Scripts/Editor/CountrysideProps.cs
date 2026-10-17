@@ -160,9 +160,23 @@ public static partial class CountrysideBuilder
         if (solid)
         {
             Vector3 c = origin + q * (p.bounds.center * scale);
-            Box(chunk.solid, c, p.size * (scale * solidShrink), yaw);
+            Vector3 sz = p.size * (scale * solidShrink);
+            // Never thinner than 0.3 m (fence boards), so the truck cannot tunnel through.
+            sz.x = Mathf.Max(sz.x, 0.3f); sz.z = Mathf.Max(sz.z, 0.3f);
+            Box(chunk.solid, c, sz, yaw);
         }
         return true;
+    }
+
+    // Upright post / trunk collider (lamps, signs, stumps): a thin prism from the ground up.
+    static void SolidPost(float x, float z, float radius, float height)
+        => Prism(ChunkAt(x, z).solid, new Vector3(x, Ground(x, z), z), radius, height, 4);
+
+    // Box collider for a small prop only when it is tall enough to matter for the truck.
+    static bool SolidIfTall(string name, float minHeight = 0.7f)
+    {
+        var p = Prop(name);
+        return p != null && p.size.y >= minHeight;
     }
 
     static string Pick(params string[] names) => names[rng.Next(names.Length)];
@@ -234,7 +248,7 @@ public static partial class CountrysideBuilder
         string name = r < 0.62f ? "Pole_Wood_Power" : r < 0.72f ? "Pole_Wood_Leaning" : "Pole_Concrete_Power";
         if (R() < 0.04f) name = "Pole_Wood_Infested";
         Place(name, x, z, yaw);
-        Prism(ChunkAt(x, z).solid, new Vector3(x, Ground(x, z), z), 0.3f, 4f, 4);
+        SolidPost(x, z, 0.3f, 4f);
         return true;
     }
 
@@ -292,14 +306,14 @@ public static partial class CountrysideBuilder
             if (Blocked(p.x, p.y)) continue;
             if (gateAt >= 0f && Mathf.Abs(t - gateAt) < 0.5f / n)
             {
-                if (!gatePlaced) { Place(gateName, p.x, p.y, yaw, 1f); gatePlaced = true; }
+                if (!gatePlaced) { Place(gateName, p.x, p.y, yaw, 1f); gatePlaced = true; }   // gates stay open (no collider)
                 continue;
             }
-            Place(style, p.x, p.y, yaw, scaleX);
+            Place(style, p.x, p.y, yaw, scaleX, true, 0f, 1f);
         }
         // Posts at the ends.
-        Place("Fence_Post_Wood", a.x, a.y, 0f);
-        Place("Fence_Post_Wood", b.x, b.y, 0f);
+        Place("Fence_Post_Wood", a.x, a.y, 0f, 1f, true);
+        Place("Fence_Post_Wood", b.x, b.y, 0f, 1f, true);
         return true;
     }
 
@@ -335,7 +349,7 @@ public static partial class CountrysideBuilder
             Vector2 p = v.center + dir * (s + R(-5f, 5f)) + normal * (side * (name.StartsWith("Barn") ? R(26f, 31f) : R(19f, 24f)));
             var pd = Prop(name);
             if (pd != null && FootprintFree(p.x, p.y, yaw, new Vector2(pd.size.x, pd.size.z) * 0.5f, 0.5f))
-                Place(name, p.x, p.y, yaw + (R() < 0.5f ? 0f : 90f) + R(-10f, 10f), 1f, pd.size.y > 1.5f, 0f, 0.9f);
+                Place(name, p.x, p.y, yaw + (R() < 0.5f ? 0f : 90f) + R(-10f, 10f), 1f, pd.size.y > 0.8f, 0f, 0.9f);
         }
         // Garden in front of the house.
         if (R() < 0.6f)
@@ -365,7 +379,7 @@ public static partial class CountrysideBuilder
         for (int e = -1; e <= 1; e += 2)
         {
             Vector2 p = v.center + dir * (e * (half + 6f)) + normal * 5.4f;
-            if (!Blocked(p.x, p.y)) Place("Sign_Village_Name", p.x, p.y, YawOf(normal) + 180f + (e > 0 ? 0f : 0f) + R(-8f, 8f));
+            if (!Blocked(p.x, p.y)) { Place("Sign_Village_Name", p.x, p.y, YawOf(normal) + 180f + R(-8f, 8f), 1f, true, 0f, 0.5f); }
         }
         if (index % 2 == 0)
         {
@@ -374,6 +388,7 @@ public static partial class CountrysideBuilder
             {
                 Place(villageInfest > 0f && R() < 0.5f ? "BusStop_Infested" : "Bus_Stop_Soviet", p.x, p.y, YawOf(normal), 1f, true, 0f, 0.8f);
                 Place("Bus_Sign_Pole", p.x + dir.x * 3.5f, p.y + dir.y * 3.5f, YawOf(normal));
+                SolidPost(p.x + dir.x * 3.5f, p.y + dir.y * 3.5f, 0.15f, 3f);
             }
         }
         // Street lamps and benches.
@@ -381,12 +396,12 @@ public static partial class CountrysideBuilder
         {
             int sd = R() < 0.5f ? -1 : 1;
             Vector2 p = v.center + dir * t + normal * (sd * 5.2f);
-            if (!Blocked(p.x, p.y)) Place(R() < 0.6f ? "Streetlamp_Farm_Wood" : "Streetlamp_Soviet", p.x, p.y, YawOf(normal) * 1f + (sd > 0 ? 0f : 180f));
+            if (!Blocked(p.x, p.y)) { Place(R() < 0.6f ? "Streetlamp_Farm_Wood" : "Streetlamp_Soviet", p.x, p.y, YawOf(normal) * 1f + (sd > 0 ? 0f : 180f)); SolidPost(p.x, p.y, 0.2f, 5f); }
         }
         for (int k = 0; k < 2; k++)
         {
             Vector2 p = v.center + dir * R(-half, half) + normal * (R() < 0.5f ? -5.3f : 5.3f);
-            if (!Blocked(p.x, p.y)) Place(Pick("Bench_Wooden", "Trash_Bin_Metal", "Mailbox_Post", "Km_Post"), p.x, p.y, YawOf(normal) + R(-20f, 20f));
+            if (!Blocked(p.x, p.y)) { string st = Pick("Bench_Wooden", "Trash_Bin_Metal", "Mailbox_Post", "Km_Post"); Place(st, p.x, p.y, YawOf(normal) + R(-20f, 20f), 1f, true, 0f, 0.8f); }
         }
         // Weeds along the edges.
         for (int k = 0; k < 10; k++)
@@ -411,7 +426,7 @@ public static partial class CountrysideBuilder
                     if (Blocked(p.x, p.y)) continue;
                     string item = Pick("Tractor_Old", "Trailer_Farm", "Trailer_Tank_Rusty", "Cart_Horse_Wooden", "Hay_Bales_Stack", "Haystack", "Barrels_Rusty", "Tires_Stack", "Concrete_Slabs_Stack", "Crates_Stack", "Pallets_Stack");
                     var pd = Prop(item);
-                    if (pd != null) Place(item, p.x, p.y, R(0f, 360f), 1f, pd.size.y > 1.2f, 0f, 0.9f);
+                    if (pd != null) Place(item, p.x, p.y, R(0f, 360f), 1f, pd.size.y > 0.8f, 0f, 0.9f);
                 }
             }
         }
@@ -482,7 +497,7 @@ public static partial class CountrysideBuilder
             else if (r < 0.55f) Place("Rocks_Cluster", x, z, R(0f, 360f), R(0.9f, 1.4f), true, -0.05f, 0.7f);
             else if (r < 0.7f) Place("Rock_Flat_Slab", x, z, R(0f, 360f), R(0.9f, 1.5f), false);
             else if (r < 0.88f) Place("Rock_Medium", x, z, R(0f, 360f), R(0.8f, 1.5f), true, -0.05f, 0.7f);
-            else Place("Rock_Small", x, z, R(0f, 360f), R(0.8f, 1.6f));
+            else Place("Rock_Small", x, z, R(0f, 360f), R(0.8f, 1.6f), true, -0.05f, 0.7f);
         }
 
         // Wild plants, stumps, logs, dead trees.
@@ -492,7 +507,10 @@ public static partial class CountrysideBuilder
             if (lay.Occupied(x, z) || Blocked(x, z)) continue;
             float r = R();
             string name = r < 0.35f ? "Weeds_Burdock" : r < 0.55f ? "Grass_Tuft" : r < 0.7f ? "Flowers_Hollyhock" : r < 0.8f ? "Stump" : r < 0.9f ? "Log_Pile_Fallen" : "Tree_Dead";
-            Place(name, x, z, R(0f, 360f), R(0.8f, 1.5f), name == "Tree_Dead", -0.05f, 0.3f);
+            float ws = R(0.8f, 1.5f);
+            Place(name, x, z, R(0f, 360f), ws, name == "Log_Pile_Fallen", -0.05f, 0.8f);
+            if (name == "Tree_Dead") SolidPost(x, z, 0.3f * ws, 5f);
+            else if (name == "Stump") SolidPost(x, z, 0.35f * ws, 0.6f);
         }
 
         // Infested sites out in the wild: the ants dragged their dirt over everything.
@@ -532,7 +550,7 @@ public static partial class CountrysideBuilder
                         : r < 0.78f ? "Trailer_Farm" : r < 0.84f ? "Cart_Horse_Wooden" : r < 0.9f ? "Tractor_Old" : "Trailer_Tank_Rusty";
                     float yaw = YawOf(dir) + (R() < 0.5f ? 0f : 180f) + R(-14f, 14f);
                     Place(car, p.x, p.y, yaw, 1f, true, 0f, 0.95f);
-                    if (R() < 0.3f) Place(Pick("Tires_Stack", "Barrels_Rusty", "Crates_Stack"), p.x + nrm.x * sd * 3f, p.y + nrm.y * sd * 3f, R(0f, 360f));
+                    if (R() < 0.3f) Place(Pick("Tires_Stack", "Barrels_Rusty", "Crates_Stack"), p.x + nrm.x * sd * 3f, p.y + nrm.y * sd * 3f, R(0f, 360f), 1f, true, 0f, 0.85f);
                 }
                 next -= len;
             }
@@ -551,11 +569,11 @@ public static partial class CountrysideBuilder
                     if (!Blocked(p.x, p.y))
                     {
                         float r = R();
-                        if (r < 0.35f) Place("Km_Post", p.x, p.y, YawOf(nrm));
-                        else if (r < 0.55f) Place(Pick("Sign_Warning_Triangle", "Sign_Round_Blue", "Sign_Stop", "Sign_Direction_Post"), p.x, p.y, YawOf(-nrm) + R(-10f, 10f));
-                        else if (r < 0.7f) Place("Guardrail_Section", p.x - dir.x * 2f, p.y - dir.y * 2f, Mathf.Atan2(-dir.y, dir.x) * Mathf.Rad2Deg);
-                        else if (r < 0.78f) Place("Guardrail_Broken", p.x, p.y, Mathf.Atan2(-dir.y, dir.x) * Mathf.Rad2Deg);
-                        else if (r < 0.86f) Place("Culvert_Pipe", p.x, p.y, YawOf(nrm));
+                        if (r < 0.35f) { Place("Km_Post", p.x, p.y, YawOf(nrm)); SolidPost(p.x, p.y, 0.2f, 1.6f); }
+                        else if (r < 0.55f) { Place(Pick("Sign_Warning_Triangle", "Sign_Round_Blue", "Sign_Stop", "Sign_Direction_Post"), p.x, p.y, YawOf(-nrm) + R(-10f, 10f)); SolidPost(p.x, p.y, 0.15f, 2.5f); }
+                        else if (r < 0.7f) Place("Guardrail_Section", p.x - dir.x * 2f, p.y - dir.y * 2f, Mathf.Atan2(-dir.y, dir.x) * Mathf.Rad2Deg, 1f, true);
+                        else if (r < 0.78f) Place("Guardrail_Broken", p.x, p.y, Mathf.Atan2(-dir.y, dir.x) * Mathf.Rad2Deg, 1f, true);
+                        else if (r < 0.86f) Place("Culvert_Pipe", p.x, p.y, YawOf(nrm), 1f, true, 0f, 0.8f);
                         else Place("Weeds_Burdock", p.x, p.y, R(0f, 360f), 1.3f);
                     }
                 }
@@ -575,12 +593,12 @@ public static partial class CountrysideBuilder
             {
                 Vector3 w = q * new Vector3(R(-f.half.x, f.half.x) * 0.85f, 0f, R(-f.half.y, f.half.y) * 0.85f);
                 if (Blocked(f.center.x + w.x, f.center.y + w.z)) continue;
-                Place(R() < 0.7f ? "Hay_Bale_Round" : "Hay_Bales_Stack", f.center.x + w.x, f.center.y + w.z, R(0f, 360f));
+                Place(R() < 0.7f ? "Hay_Bale_Round" : "Hay_Bales_Stack", f.center.x + w.x, f.center.y + w.z, R(0f, 360f), 1f, true, 0f, 0.85f);
             }
             if (R() < 0.45f)
             {
                 Vector3 w = q * new Vector3(R(-f.half.x, f.half.x) * 0.6f, 0f, R(-f.half.y, f.half.y) * 0.6f);
-                if (!Blocked(f.center.x + w.x, f.center.y + w.z)) Place("Scarecrow", f.center.x + w.x, f.center.y + w.z, R(0f, 360f));
+                if (!Blocked(f.center.x + w.x, f.center.y + w.z)) { Place("Scarecrow", f.center.x + w.x, f.center.y + w.z, R(0f, 360f)); SolidPost(f.center.x + w.x, f.center.y + w.z, 0.3f, 2.4f); }
             }
             string crop = f.kind == 2 ? "Sunflowers" : f.kind == 1 ? "Wheat_Patch" : "Corn_Patch";
             for (int k = 0; k < 3; k++)
