@@ -54,7 +54,15 @@ No scene rebuild needed (assets edited directly). Existing saves keep their pack
 
 ## 20 mm free piercing shot (2026-10-17)
 **Status:** built, compiles (0 errors), asset value checked via eval (0.2 on `cannon20_twin`); never fired in play, tracer look unseen.
-- `WeaponDefinition.piercingChance` (0-1, per projectile). Set to 0.2 for `cannon20` and `cannon20_twin` (`WeaponSpec.piercing` in `PrototypeSceneBuilder`; twins copy the single). Unlike other balance values it is written on every scene build (not only on asset creation) so older assets get it; the two `.asset` files were also edited directly.
+- `WeaponDefinition.piercingChance` (0-1, per projectile). Set to 0.45 (was 0.2) for `cannon20` and `cannon20_twin` (`WeaponSpec.piercing` in `PrototypeSceneBuilder`; twins copy the single). Unlike other balance values it is written on every scene build (not only on asset creation) so older assets get it; the two `.asset` files were also edited directly.
 - Rolled per projectile in `WeaponController.Fire` (own RNG), then `ProjectileSystem.Fire(..., freePierce)`. Details of stacking and the cue: see AMMO_PACKS.md "Free piercing shot".
-- Garage: highlighted amber bold line "20% — пробивающий выстрел" in the weapon list row summary and in the stat panel (current and preview comparison), `GarageView.PierceTip`.
+- Garage: highlighted amber bold line "45% — пробивающий выстрел" (read from the field) in the weapon list row summary and in the stat panel (current and preview comparison), `GarageView.PierceTip`.
 - Gap: cannon30 and other weapons have 0; towers untouched.
+
+## Tuning 2026-10-17: 20 mm pierce 45%, 30 mm price x2
+| Change | Why / note |
+|---|---|
+| `piercingChance` 0.2 -> 0.45 on `cannon20` / `cannon20_twin` (builder spec `piercing`, assets edited directly) | Requested. Garage tip is `GarageView.PierceTip` and reads the field, so it shows 45% with no code change. |
+| `weapon_cannon30` price 250 -> 500 | Requested (2x). Single source: `TruckPart.price` (builder `WeaponPart(...)`), shown by `GarageView` from `part.price`; nothing hard-coded. |
+| `weapon_cannon30_twin` upgrade price 480 -> 960 | Twin price is an independent upgrade price; `WorldActions.WeaponCost` adds the single's price when no single is at hand. Doubled too so the ratio (~1.9x) holds; full price from scratch is now 1460 (was 730). If only the single was meant, set the twin back to 480. |
+Known gaps: not balanced or play-tested; 20 mm at 45% free pierce is a big DPS jump vs crowds.

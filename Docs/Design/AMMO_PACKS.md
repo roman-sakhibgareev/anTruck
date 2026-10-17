@@ -74,6 +74,7 @@ Damage over time ticks every 0.5 s through `AntManager.Damage` (so shields, armo
 - 2026-10-17: electric and frozen packs added (enum values 5, 6 appended so saves stay valid; `SaveSystem.Version` unchanged). Prices 120 / 60.
 
 ## Free piercing shot (2026-10-17)
+**Update:** chance raised 20% -> 45% for the 20 mm cannons (see WEAPON_FIRE_RATES.md).
 **Status:** built, compiles; not play-tested (tracer look, pierce through a real ant).
 **Code:** `WeaponDefinition.piercingChance`; roll in `WeaponController.Fire`; `ProjectileSystem.Fire(..., freePierce)` / `Projectile.freePierce`, `FreePierceScale`; tip `GarageView.PierceTip`.
 **Decisions:**

@@ -383,7 +383,7 @@ public static class PrototypeSceneBuilder
                 damage = 2.4f, pellets = 8, rate = 2.5f, range = 40f, spread = 15f, turn = 1.5f, speed = 70f, tracer = 0.5f, width = 0.05f, flash = 0.8f, recoil = 0.15f,
                 falloffStart = 6f, falloffEnd = 35f, falloffMin = 0.3f },
             new WeaponSpec { id = "cannon20", name = "Пушка 20 мм", projectile = "P04_Shell_20mm", model = "W07_Cannon_20mm", spacerClass = "M", reach = 1.67f,
-                damage = 6.25f, pellets = 1, rate = 10f, range = 35f, spread = 3f, turn = 1f, speed = 110f, tracer = 1.8f, width = 0.16f, flash = 0.7f, recoil = 0.18f, piercing = 0.2f },
+                damage = 6.25f, pellets = 1, rate = 10f, range = 35f, spread = 3f, turn = 1f, speed = 110f, tracer = 1.8f, width = 0.16f, flash = 0.7f, recoil = 0.18f, piercing = 0.45f },
             new WeaponSpec { id = "cannon30", name = "Пушка 30 мм", projectile = "P05_Shell_30mm", model = "W09_Cannon_30mm", spacerClass = "M", reach = 2f,
                 damage = 12f, pellets = 1, rate = 5f, range = 40f, spread = 2.25f, turn = 0.7f, speed = 90f, tracer = 2f, width = 0.22f, flash = 1.1f, recoil = 0.3f,
                 splash = 2.5f },
@@ -536,12 +536,12 @@ public static class PrototypeSceneBuilder
             WeaponPart("weapon_hmg127", weapons[0], 0, true),
             WeaponPart("weapon_spas12", weapons[1], 60, false),
             WeaponPart("weapon_cannon20", weapons[2], 120, false),
-            WeaponPart("weapon_cannon30", weapons[3], 250, false),
+            WeaponPart("weapon_cannon30", weapons[3], 500, false),
             // Twin upgrades (index i+4 is the twin of i); the price is the upgrade price.
             WeaponPart("weapon_hmg127_twin", weapons[4], 150, false),
             WeaponPart("weapon_spas12_twin", weapons[5], 130, false),
             WeaponPart("weapon_cannon20_twin", weapons[6], 260, false),
-            WeaponPart("weapon_cannon30_twin", weapons[7], 480, false),
+            WeaponPart("weapon_cannon30_twin", weapons[7], 960, false),
         };
         for (int i = 0; i < 4; i++)
         {
