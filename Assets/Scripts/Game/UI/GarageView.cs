@@ -184,6 +184,60 @@ public class GarageView : MonoBehaviour
             rows[i].option = at < options.Count ? options[at] : null;
             rows[i].button.gameObject.SetActive(rows[i].option != null);
         }
+        UpdateScrollbar();
+    }
+
+    // ---------- Scrollbar ----------
+
+    Image scrollTrack, scrollHandle;
+    bool scrollDragging;
+    float scrollGrab;                  // where on the handle (0..1 of its height) the drag took hold
+
+    int MaxScroll => Mathf.Max(0, options.Count - rows.Count);
+
+    void UpdateScrollbar()
+    {
+        if (scrollTrack == null) return;
+        bool needed = MaxScroll > 0;
+        if (scrollTrack.gameObject.activeSelf != needed) scrollTrack.gameObject.SetActive(needed);
+        if (!needed) return;
+        float h = scrollTrack.rectTransform.rect.height;
+        float handleH = Mathf.Max(48f, h * rows.Count / options.Count);
+        float t = listScroll / (float)MaxScroll;
+        var rt = scrollHandle.rectTransform;
+        rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
+        rt.pivot = new Vector2(0.5f, 1f);
+        rt.sizeDelta = new Vector2(scrollTrack.rectTransform.rect.width - 4f, handleH);
+        rt.anchoredPosition = new Vector2(0f, -2f - t * (h - handleH - 4f));
+    }
+
+    // Press on the track starts a drag (a press off the handle centres it there); the wheel keeps working too.
+    void HandleScrollbar(Mouse mouse, Vector2 pos)
+    {
+        if (scrollTrack == null || !scrollTrack.gameObject.activeSelf) { scrollDragging = false; return; }
+        var track = scrollTrack.rectTransform;
+        if (mouse.leftButton.wasPressedThisFrame && RectTransformUtility.RectangleContainsScreenPoint(track, pos, null))
+        {
+            scrollDragging = true;
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(track, pos, null, out var local);
+            float h = track.rect.height, handleH = scrollHandle.rectTransform.rect.height;
+            float top = -scrollHandle.rectTransform.anchoredPosition.y - 2f;   // handle top below the track top
+            float fromTop = track.rect.yMax - local.y;
+            scrollGrab = fromTop >= top && fromTop <= top + handleH ? fromTop - top : handleH * 0.5f;
+        }
+        if (!scrollDragging) return;
+        if (!mouse.leftButton.isPressed) { scrollDragging = false; return; }
+        RectTransformUtility.ScreenPointToLocalPointInRectangle(track, pos, null, out var p);
+        float trackH = track.rect.height, hh = scrollHandle.rectTransform.rect.height;
+        float handleTop = track.rect.yMax - p.y - scrollGrab - 2f;
+        float tt = Mathf.Clamp01(handleTop / Mathf.Max(1f, trackH - hh - 4f));
+        int want = Mathf.RoundToInt(tt * MaxScroll);
+        if (want != listScroll)
+        {
+            listScroll = want;
+            RebuildOptions();
+            Refresh();
+        }
     }
 
     void AddSlot(PartSlot slot)
@@ -330,6 +384,8 @@ public class GarageView : MonoBehaviour
             pressPosition = pos;
             dragging = !overUi;
         }
+        HandleScrollbar(mouse, pos);
+        if (scrollDragging) dragging = false;
         float wheel = mouse.scroll.ReadValue().y;
         if (overUi && wheel != 0f && options.Count > rows.Count && pos.x > Screen.width - 660f)
         {
@@ -772,7 +828,7 @@ public class GarageView : MonoBehaviour
             row.button = SovietUI.FlatButton("Option" + i, right.transform, () => { if (rows[index].option != null) Preview(rows[index].option); }, out var dummy, 18);
             dummy.text = "";
             row.bg = row.button.GetComponent<Image>();
-            UIFactory.Place((RectTransform)row.button.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, ry - 58f), new Vector2(-10f, ry));
+            UIFactory.Place((RectTransform)row.button.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, ry - 58f), new Vector2(-34f, ry));
             row.name = SovietUI.Body("Name", row.button.transform, 20, TextAnchor.MiddleLeft);
             UIFactory.Place(row.name.rectTransform, Vector2.zero, Vector2.one, new Vector2(12f, 2f), new Vector2(-150f, -2f));
             row.tag = SovietUI.Body("Tag", row.button.transform, 18, TextAnchor.MiddleRight);
@@ -781,6 +837,14 @@ public class GarageView : MonoBehaviour
             rows.Add(row);
             ry -= 62f;
         }
+
+        // Scrollbar of the option list: a dark groove on the right edge with a plate handle (shown only when the list is longer than its rows).
+        float listTop = -58f, listBottom = ry + 4f;
+        scrollTrack = UIFactory.Image("ScrollTrack", right.transform, new Color(0.03f, 0.04f, 0.02f, 0.75f));
+        UIFactory.Place(scrollTrack.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-28f, listBottom), new Vector2(-10f, listTop));
+        scrollHandle = UIFactory.Image("Handle", scrollTrack.transform, SovietUI.Amber);
+        scrollHandle.raycastTarget = false;
+        scrollTrack.gameObject.SetActive(false);
 
         var detailBg = SovietUI.Inset("Details", right.transform);
         UIFactory.Place(detailBg.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(10f, 70f), new Vector2(-10f, 300f));

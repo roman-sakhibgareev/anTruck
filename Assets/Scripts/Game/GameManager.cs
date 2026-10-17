@@ -152,6 +152,10 @@ public class GameManager : MonoBehaviour
 
     void Update()
     {
+        // Safety net: the garage slow-down never outlives the garage (death, defeat, any close path).
+        if (garage != null && garage.IsOpen && (IsDefeated || (IsStarted && IsTruckDead))) garage.Close();
+        float wanted = WantedTimeScale();
+        if (!Mathf.Approximately(Time.timeScale, wanted)) Time.timeScale = wanted;
         if (!IsStarted) return;
         float dt = Time.deltaTime;
         GameTime += dt;
@@ -222,7 +226,16 @@ public class GameManager : MonoBehaviour
         if (menu != null) menu.SetPauseMenuVisible((pause & PauseReason.Escape) != 0);
     }
 
-    void ApplyTimeScale() => Time.timeScale = IsPaused ? 0f : TimeSpeed;
+    // While the garage is open the world runs at this fraction of its speed (pause still wins: 0).
+    public const float GarageTimeFactor = 0.2f;
+
+    float WantedTimeScale()
+    {
+        if (IsPaused) return 0f;
+        return TimeSpeed * (garage != null && garage.IsOpen ? GarageTimeFactor : 1f);
+    }
+
+    void ApplyTimeScale() => Time.timeScale = WantedTimeScale();
 
     // ---------- Starting / saving ----------
 
@@ -562,6 +575,7 @@ public class GameManager : MonoBehaviour
     public void SetDrivingEnabled(bool enabled)
     {
         localTruck.Car.inputEnabled = enabled && !IsTruckDead;
+        ApplyTimeScale();   // the garage opening / closing changes the world speed
     }
 
     // Puts a stuck/overturned truck back upright, keeping its heading.

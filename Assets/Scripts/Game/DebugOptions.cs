@@ -274,7 +274,13 @@ public class DebugOptions : MonoBehaviour
     public void TowersLevelUp()
     {
         var t = BaseDefense.Instance != null ? BaseDefense.Instance.Towers : null;
-        if (t != null) t.SetLevel(t.Level >= t.MaxLevel ? 1 : t.Level + 1);
+        if (t != null) t.SetTier(t.Tier >= t.MaxTier ? 1 : t.Tier + 1);
+    }
+
+    public void WallsTierUp()
+    {
+        var d = BaseDefense.Instance;
+        if (d != null) d.SetWallTier(d.WallTier >= d.MaxWallTier ? 1 : d.WallTier + 1);
     }
 
     public void RepairBase()
@@ -688,7 +694,7 @@ public class DebugOptions : MonoBehaviour
         var ants = AntManager.Instance;
         var anthills = AnthillSystem.Instance;
         var game = GameManager.Instance;
-        string s = $"t={(game != null ? game.GameTime : 0f) / 60f:0.0}min x{Time.timeScale:0} fps={1f / Mathf.Max(Time.unscaledDeltaTime, 0.0001f):0}";
+        string s = $"t={(game != null ? game.GameTime : 0f) / 60f:0.0}min x{Time.timeScale:0.##} fps={1f / Mathf.Max(Time.unscaledDeltaTime, 0.0001f):0}";
         if (game != null)
         {
             var t = game.LocalTruck;
