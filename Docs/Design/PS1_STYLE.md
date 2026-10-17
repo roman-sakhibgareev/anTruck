@@ -288,3 +288,7 @@ Look: 6 hard gradient bands, blocky 2-tone cloud cells on a flat deck that drift
 | Move vignette instead of lowering `PostVignette` or restoring dither | Keeps the light vignette and the dither-free look the user asked for. |
 **Verified:** shader recompiles, Play Mode frame at 12:01 shows no rings and a smooth edge falloff. Exact gate screenshot not reproduced (the shared editor was mid-game in someone else's run; no before/after pair of the same view).
 **Known gaps:** the vignette is now 8-bit smooth, not 4-bit banded, so its edge is slightly "cleaner" than the rest of the image; the same banding pattern could still appear in other smooth gradients (sky, fog) through Ps1Lit/Ps1Sky quantise: not seen, not checked.
+
+## 2026-10-17 Pixelation is now a player option
+Render scale (`PixelScale`), colour bits and ground texel size are driven by `GameSettings.Pixelation` (Выкл/Низкая/Средняя/Высокая, default Средняя = previous behaviour). Audit of what made 0.1.6 look more pixelated and the level table: see GRAPHICS_OPTIONS.md (section "Pixelation option"). `Ps1Style.PixelScale` const is now only the documented default.
+

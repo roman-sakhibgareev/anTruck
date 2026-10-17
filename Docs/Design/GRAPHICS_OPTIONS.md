@@ -64,3 +64,21 @@ Reading: the frame is CPU-bound in the editor (fps 84-118), so compare GPU ms. S
 
 ## PS1 style
 PS1 look is permanent (no toggle). It overrides render scale, upscaler, AA, SSAO, bloom, motion blur and vignette rows on this page (now ineffective). See PS1_STYLE.md.
+
+## 2026-10-17 Pixelation option (replaces the dead "Масштаб рендера" row)
+**Status:** built, compiled, checked in Play Mode at open ground (300,300) at all four levels.
+**Why:** a player on v0.1.6 asked how to turn pixelation off. The old render-scale row did nothing (PS1 look forced `Ps1Style.PixelScale` = 0.5), so there was no control at all.
+**What changed 0.1.4 -> 0.1.6 (audit):** render scale 0.5 and 64 px world texture cap did NOT change. Changed: 4x4 Bayer dither removed from `Ps1Lit`/`Ps1Post` (492524c) so the 4-bit colour quantise now shows as hard colour bands, which reads as more "posterised"; ground texels doubled (32 -> 16 per tile, 30154aa) so the ground is chunkier; vignette moved after the quantise (de58ad0). So the overall look is slightly more pixelated mostly because of the visible banding and bigger ground texels, not a lower resolution.
+**Where the code is:** `GameSettings.Pixelation` (`gfx.pixel`, 0..3, default 2); tables `Ps1Style.PixelNames/PixelScales/PixelBits/PixelGroundRes`; `GraphicsApplier.ApplyNow` applies scale + `Ps1Style.ColorBits` + `Ps1WorldApplier.SetGround(res)` (rebuilds the terrain layer clones live); menu row "Пикселизация" in `MenuUI` Graphics page.
+| Level | Render scale | Colour bits | Ground texels / 6 m tile |
+|---|---|---|---|
+| Выкл (0) | 1.0 | 8 | 64 |
+| Низкая (1) | 0.75 | 5 | 32 |
+| Средняя (2, default) | 0.5 | 4 | 16 |
+| Высокая (3) | 0.35 | 4 | 8 |
+| Decision | Why |
+|---|---|
+| Default = Средняя (the current 0.1.6 look) | Dither stays removed (user hated the dots); no way to get back the old look except lower levels. Low is the closest to the pre-banding feel. |
+| `RenderScaleTenths` property kept | PerfTest still uses it; it is not shown in the menu any more. |
+**Known gaps:** World (prop/vehicle) textures keep the 64 px cap at every level (not scaled by the option); sky pixel clouds and the menu backdrop ground are not affected; HUD/UI never pixelated. Level 0 still uses flat PS1 lighting and point-filtered 64 px textures, so it is "less pixelated", not a realistic look. Not seen in a built player; dusk/night not captured; no per-level performance numbers (lower scale should be cheaper).
+

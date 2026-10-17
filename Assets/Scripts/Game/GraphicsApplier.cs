@@ -90,7 +90,10 @@ public class GraphicsApplier : MonoBehaviour
 
         // Render scale + STP upscaler.
         // PS1 look: fixed internal resolution (Ps1Style.PixelScale), point (nearest) upscale, UI overlay stays full-res.
-        urp.renderScale = Ps1Style.PixelScale;
+        int pix = GameSettings.Pixelation;
+        urp.renderScale = Ps1Style.PixelScales[pix];
+        Ps1Style.ColorBits = Ps1Style.PixelBits[pix];
+        Ps1WorldApplier.SetGround(Ps1Style.PixelGroundRes[pix]);
 #pragma warning disable CS0618
         urp.upscalingFilter = UpscalingFilterSelection.Point;
 #pragma warning restore CS0618

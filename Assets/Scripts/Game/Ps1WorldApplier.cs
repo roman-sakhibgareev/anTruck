@@ -206,6 +206,37 @@ public class Ps1WorldApplier : MonoBehaviour
     }
 #endif
 
+    TerrainLayer[] CloneLayers(TerrainLayer[] layers)
+    {
+        var cloned = new TerrainLayer[layers.Length];
+        for (int i = 0; i < layers.Length; i++)
+        {
+            if (layers[i] == null) continue;
+            var src = layers[i].diffuseTexture as Texture2D;
+            var copy = Instantiate(layers[i]);
+            if (src != null) copy.diffuseTexture = ChunkyGround(src, i);
+            copy.normalMapTexture = null;
+            copy.maskMapTexture = null;
+            cloned[i] = copy;
+        }
+        return cloned;
+    }
+
+    // Pixelation option: texels per 6 m tile. Rebuilds the clones of already swept terrains from the saved originals.
+    public static void SetGround(int res)
+    {
+        if (res == GroundRes) return;
+        GroundRes = res;
+        if (inst == null) return;
+        foreach (var b in inst.backups)
+        {
+            if (b.data == null) continue;
+            var old = b.data.terrainLayers;
+            b.data.terrainLayers = inst.CloneLayers(b.layers);
+            if (old != null) foreach (var l in old) if (l != null) { if (l.diffuseTexture != null) Destroy(l.diffuseTexture); Destroy(l); }
+        }
+    }
+
     // Terrain keeps URP Terrain/Lit (splat blending) but gets point-filtered layer textures and a coarser mesh.
     void SweepTerrain()
     {
@@ -223,18 +254,7 @@ public class Ps1WorldApplier : MonoBehaviour
             // variation. Clone the layers so the project assets are not edited.
             backups.Add(new TerrainBackup { t = t, data = t.terrainData, layers = layers, pixelError = t.heightmapPixelError,
                 detailDist = t.detailObjectDistance, detailDensity = t.detailObjectDensity });
-            var cloned = new TerrainLayer[layers.Length];
-            for (int i = 0; i < layers.Length; i++)
-            {
-                if (layers[i] == null) continue;
-                var src = layers[i].diffuseTexture as Texture2D;
-                var copy = Instantiate(layers[i]);
-                if (src != null) copy.diffuseTexture = ChunkyGround(src, i);
-                copy.normalMapTexture = null;
-                copy.maskMapTexture = null;
-                cloned[i] = copy;
-            }
-            t.terrainData.terrainLayers = cloned;
+            t.terrainData.terrainLayers = CloneLayers(layers);
             foreach (var amap in t.terrainData.alphamapTextures)
                 if (amap != null) { amap.filterMode = FilterMode.Point; amap.anisoLevel = 0; }
             t.heightmapPixelError = Mathf.Max(t.heightmapPixelError, 8f);

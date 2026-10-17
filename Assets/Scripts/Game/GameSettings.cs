@@ -140,6 +140,9 @@ public static class GameSettings
 
     // Render scale in tenths (5..10); STP upscaler on = the lower resolution is reconstructed instead of stretched.
     public static int RenderScaleTenths { get => GfxInt("gfx.scale", 10, 5, 10); set => SetGfxInt("gfx.scale", value, 5, 10); }
+    // Pixelation 0..3 (Ps1Style.PixelNames): render scale, colour bits and ground texel size together. 2 = default (the 0.1.6 look).
+    public const int MaxPixelation = 3;
+    public static int Pixelation { get => GfxInt("gfx.pixel", 2, 0, MaxPixelation); set => SetGfxInt("gfx.pixel", value, 0, MaxPixelation); }
     public static bool UpscalerStp { get => GfxBool("gfx.stp", false); set => SetGfxBool("gfx.stp", value); }
 
     public static bool Ssao { get => GfxBool("gfx.ssao", true); set => SetGfxBool("gfx.ssao", value); }
