@@ -299,14 +299,13 @@ public static partial class CountrysideBuilder
                 Place("Campfire_Logs", c.x, c.y, R(0f, 360f), 1f, true, 0f, 0.7f);
                 var s1 = At(2.5f, -1.5f); var s2 = At(-2.5f, -1.5f);
                 Place("Stump", s1.x, s1.y, R(0f, 360f)); Place("Stump", s2.x, s2.y, R(0f, 360f));
-                SolidPost(s1.x, s1.y, 0.35f, 0.6f); SolidPost(s2.x, s2.y, 0.35f, 0.6f);
             }
             else if (r < 0.5f)
             {
                 // Logging site.
                 var l = At(0f, 0f);
                 Place("Log_Pile_Fallen", l.x, l.y, R(0f, 360f), 1.2f, true, 0f, 0.8f);
-                for (int k = 0; k < 3; k++) { var s = At(R(-6f, 6f), R(-6f, 6f)); Place("Stump", s.x, s.y, R(0f, 360f)); SolidPost(s.x, s.y, 0.35f, 0.6f); }
+                for (int k = 0; k < 3; k++) { var s = At(R(-6f, 6f), R(-6f, 6f)); Place("Stump", s.x, s.y, R(0f, 360f)); }
                 var tr = At(7f, 2f);
                 Place(Pick("Tractor_Old", "Trailer_Farm", "Cart_Horse_Wooden"), tr.x, tr.y, R(0f, 360f), 1f, true, 0f, 0.9f);
             }

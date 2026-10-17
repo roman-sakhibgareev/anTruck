@@ -1,6 +1,6 @@
 # Map variety props (66 Blender props, 2026-10-08)
 
-**Status:** imported and placed by the map builder. 2026-10-17: static animals switched off, fences verified upright, colliders added to most solid scenery; drive-tested in Play Mode (see below).
+**Status:** imported and placed by the map builder. 2026-10-17: tight per-prop colliders + Walnut tree fix (second pass, see log); static animals switched off, fences verified upright, colliders added to most solid scenery; drive-tested in Play Mode (see below).
 
 ## Where the code is
 - FBX: `Assets/Models/Props/{Animals,Water,Wild,Village,Memorial,Industrial,Military,Camp,Junk,Wreck}` plus `Rocks/Rock_Mossy_Large`, `Trees/Tree_Maple_Autumn`, `Vehicles/Combine_Harvester_Rusty`. Source copy in `fromBlender/Props` (untracked), Blender source `F:\projects\blenderStuff\Props` (commit `88d5859`, README `PROPS_README.md`).
@@ -25,6 +25,9 @@
 | Every solid box is at least 0.3 m thick in x/z (`Place`) | fence boards are 0.1-0.2 m; thinner than the truck's step per physics tick would let it tunnel |
 | Gates (`Gate_*`) stay without colliders | they act as the gap in a fence line |
 | Same mechanism as before: one baked `Solid` MeshCollider per chunk on layer 30 (Scenery); no per-object colliders | cheap on a 6400 m map. Fence sections add 12 triangles each |
+| **Collider pass 2 (2026-10-17):** `AddSolid` in `CountrysideProps.cs`. Props under 0.75 m high get no collider (low rocks, rock clusters, small rocks, sandbag nest, campfire ring, jerrycans, ammo/crates stacks, stumps, rowboat): the truck rolls over them. Rocks, boulders, scrap heaps, infest mounds = 8-sided frustum (base 0.85 x half the smaller footprint side, top 0.45 of the base, 0.85 of the height): sloped so the truck can climb a little | user screenshots: a low rock pile acted as a wall |
+| Tent = low gable collider from the canvas only (half width 2.0, half length 1.5, height 1.55, ridge along local z); log pile = gable along its long side | the tent bounds (5.2 x 6.0) include poles and guy lines, so the box was far bigger than the canvas |
+| Tree_Walnut: trunk extended in `PropTree` (`WalnutTrunk`: tapering 6-sided prism, bark colour, from 2.6 m up to 5.4 m x scale) | FBX bug: bark ends at 2.8 m, crown starts at 3.1 m, so ~45% of all generic trees were a thick stub with a floating crown. Checked all 15 tree FBX (bark top vs crown bottom): only Walnut has a gap. Procedural fallback trees (`Tree()` when no props) have a similar 0.8 m gap but are never used while the props exist |
 | Bushes, grass, flowers, ferns, weeds, crops, puddles, ponds, streams, litter stay non-colliding | as requested |
 | Stream/path/bridge orientation computed from the baked bounds (`LongAxisYaw`) | the FBX axis convention was not checked in Unity, so alignment is derived from the longer horizontal extent |
 | Ponds need flat ground (`FlatEnough`, 1.2 m) and a clear radius | otherwise the water plane floats/clips on slopes; this is why only 2 large ponds were placed |
@@ -42,10 +45,13 @@
 - Animals do not move; crows do not fly.
 
 ## Process notes
+- Blender request (not logged in `Docs/Blender/REQUESTS.md` / its mirror because both files hold other sessions' uncommitted edits): `Tree_Walnut.fbx` should get a real trunk up into the crown (bark to ~5 m, a few branches). When delivered, remove `WalnutTrunk` from `PropTree`.
+- Debug view used for the collider audit (not committed): in Play Mode add a MeshRenderer with a red `Sprites/Default` material to every `Solid` object (layer 30) and capture.
 - Rebuild with Tools > Truck Prototype > Build Scene after changing the placement.
 - Committed with the rebuilt `Assets/Prototype/Scenery/Chunk_*` outputs. Left out on purpose: pre-existing local changes to `AntAnimator.controller`, `MapTerrain.asset`, `AnthillSettings.asset`, `.mcp.json`, `fromBlender/`.
 - The Blender author left `.git/stale-HEAD-lock-0` and temp files in `F:\projects\blenderStuff\.git/objects` (harmless).
 
 ## Implementation log
+- 2026-10-17 (pass 2): colliders fitted per prop (see Decisions), min height rule, tent/log gables, rock frustums; Walnut trunk fix. Audited in Play Mode with a red collider overlay: tent gable sits on the canvas, sandbag walls/barriers/fences/houses are tight boxes (houses include the porch), trees show a trunk up to the crown. Not re-driven after pass 2 (frustum climbability untested).
 - 2026-10-17: removed static animals (flag), verified fence orientation, added colliders to fences and other solids (`SolidPost`, `Place` min thickness), rebuilt the scene (animal counts 0), drive-tested house/fence/tree/rock walls. Committed code and doc only; `SampleScene.unity` and chunks left out (others' changes / gitignored).
 - 2026-10-08: copied the 66 FBX, added `CountrysideVariety.cs`, hooked into `PropScatter`/`PropVillage`, rebuilt the scene (all 66 placed at least twice, no warnings).

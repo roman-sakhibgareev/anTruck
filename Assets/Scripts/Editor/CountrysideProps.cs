@@ -157,15 +157,59 @@ public static partial class CountrysideBuilder
             }
             for (int i = 0; i < part.t.Count; i++) buf.t.Add(part.t[i] + offset);
         }
-        if (solid)
-        {
-            Vector3 c = origin + q * (p.bounds.center * scale);
-            Vector3 sz = p.size * (scale * solidShrink);
-            // Never thinner than 0.3 m (fence boards), so the truck cannot tunnel through.
-            sz.x = Mathf.Max(sz.x, 0.3f); sz.z = Mathf.Max(sz.z, 0.3f);
-            Box(chunk.solid, c, sz, yaw);
-        }
+        if (solid) AddSolid(chunk, p, origin, q, yaw, scale, solidShrink);
         return true;
+    }
+
+    // ---------- Colliders (all baked into the chunk's single Solid mesh) ----------
+
+    // Props lower than this are not given a collider: the truck rolls over them.
+    const float MinSolidHeight = 0.75f;
+
+    // Collider shape of one placed prop: tight per-prop shapes where the bounding box would be wrong
+    // (rocks, heaps = sloped frustum the truck can climb a bit; tent, log pile = low gable), else a box.
+    static void AddSolid(Chunk chunk, PropData p, Vector3 origin, Quaternion q, float yaw, float scale, float shrink)
+    {
+        float h = p.size.y * scale;
+        if (h < MinSolidHeight) return;
+        Vector3 c = origin + q * (p.bounds.center * scale);
+        float baseY = origin.y + p.bounds.min.y * scale;
+        string n = p.name;
+        if (n == "Tent_Military")
+        {
+            // Canvas only (poles and guy lines stick out of the bounds): A-frame, ridge along local z.
+            Gable(chunk.solid, new Vector3(origin.x, origin.y, origin.z), q, 2.0f * scale, 1.5f * scale, 1.55f * scale);
+            return;
+        }
+        if (n == "Log_Pile_Fallen")
+        {
+            Quaternion qx = q * Quaternion.Euler(0f, 90f, 0f);   // ridge along the long (x) side
+            Gable(chunk.solid, new Vector3(c.x, baseY, c.z), qx, 0.5f * p.size.z * scale, 0.5f * p.size.x * scale * 0.95f, p.size.y * scale * 0.9f);
+            return;
+        }
+        if (n.StartsWith("Rock") || n.StartsWith("Boulder") || n == "Scrap_Heap" || n.StartsWith("Infest_Mound") || n == "Mound")
+        {
+            float r = 0.5f * Mathf.Min(p.size.x, p.size.z) * scale * 0.85f;
+            Prism(chunk.solid, new Vector3(c.x, baseY, c.z), r, h * 0.85f, 8, r * 0.45f);
+            return;
+        }
+        Vector3 sz = p.size * (scale * shrink);
+        // Never thinner than 0.3 m (fence boards), so the truck cannot tunnel through.
+        sz.x = Mathf.Max(sz.x, 0.3f); sz.z = Mathf.Max(sz.z, 0.3f);
+        Box(chunk.solid, c, sz, yaw);
+    }
+
+    // Triangular prism (tent / low pile): base 2*halfW x 2*halfL on the ground at 'pos', ridge along local z at height h.
+    static void Gable(Buf b, Vector3 pos, Quaternion q, float halfW, float halfL, float h)
+    {
+        Vector3 P(float x, float y, float z) => pos + q * new Vector3(x, y, z);
+        Vector3 a = P(-halfW, 0f, -halfL), bb = P(halfW, 0f, -halfL), c = P(halfW, 0f, halfL), d = P(-halfW, 0f, halfL);
+        Vector3 r0 = P(0f, h, -halfL), r1 = P(0f, h, halfL);
+        Vector3 mid = P(0f, h * 0.4f, 0f);
+        Quad(b, a, r0, r1, d, P(-1f, 1f, 0f) - pos);     // -x slope
+        Quad(b, bb, c, r1, r0, P(1f, 1f, 0f) - pos);     // +x slope
+        Tri(b, a, bb, r0, P(0f, 0.3f, -1f) - pos);       // -z end
+        Tri(b, c, d, r1, P(0f, 0.3f, 1f) - pos);         // +z end
     }
 
     // Upright post / trunk collider (lamps, signs, stumps): a thin prism from the ground up.
@@ -217,9 +261,20 @@ public static partial class CountrysideBuilder
         // Infested village: a tree here and there.
         if (villageInfest > 0f && R() < villageInfest * 0.15f) name = r < 0.5f ? "Tree_Birch_Infested" : "Tree_Dead_Infested";
         float s = scale * R(0.85f, 1.25f);
-        Place(name, x, z, R(0f, 360f), s, false, -0.1f);
+        float yaw = R(0f, 360f);
+        Place(name, x, z, yaw, s, false, -0.1f);
+        if (name == "Tree_Walnut") WalnutTrunk(x, z, s);
         Prism(ChunkAt(x, z).solid, new Vector3(x, Ground(x, z) - 0.2f, z), trunk * s, 5f, 4);
         return true;
+    }
+
+    // Tree_Walnut's FBX trunk stops at 2.8 m while its crown starts at 3.1 m: the crown floated above a
+    // stub. Extend the trunk up into the crown (tapering, same bark colour).
+    static void WalnutTrunk(float x, float z, float s)
+    {
+        var chunk = ChunkAt(x, z);
+        Vector3 b = new Vector3(x, Ground(x, z) - 0.1f + 2.6f * s, z);
+        Prism(Mat(chunk, "P_Bark"), b, 0.31f * s, 2.8f * s, 6, 0.2f * s);
     }
 
     static bool PropBush(float x, float z)
@@ -510,7 +565,6 @@ public static partial class CountrysideBuilder
             float ws = R(0.8f, 1.5f);
             Place(name, x, z, R(0f, 360f), ws, name == "Log_Pile_Fallen", -0.05f, 0.8f);
             if (name == "Tree_Dead") SolidPost(x, z, 0.3f * ws, 5f);
-            else if (name == "Stump") SolidPost(x, z, 0.35f * ws, 0.6f);
         }
 
         // Infested sites out in the wild: the ants dragged their dirt over everything.
