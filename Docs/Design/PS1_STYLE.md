@@ -206,3 +206,14 @@ Checked and ruled out: fog mode/colour overwritten by DayNightCycle (its Update 
 **Fix (`Ps1WorldApplier.cs`):** keep a backup per terrain (original layers, `heightmapPixelError`, detail distance/density); `OnDestroy` restores them. Also fixes `detailObjectDensity *= 0.5f` compounding on the persistent Terrain across sessions. For an Editor already in the broken state: reassign the 5 `.terrainlayer` assets (Ground, Dirt, Road, Wheat, Sunflower) to `MapTerrain.asset.terrainLayers`, or rebuild the scene.
 **Verified:** Edit Mode: layers null -> reassigned; Play 1: layers `*_ps1` chunky, capture shows square texels; Stop: layers back to the 5 originals; Play 2: layers `*_ps1` again, capture correct. Captures were dark (hangar/early light), grass only.
 **Known gaps:** built player not run (builds load the scene's own TerrainData, so they should not hit this; unverified). If the user saw something other than grey checker ground in a build, it is not this bug. Other layers (road/dirt/field) not captured. Sweeping in a build still mutates the loaded TerrainData in memory only. Recompiling while another session was in Play Mode reset that session's statics (one WeatherSystem NRE in the console).
+
+## 2026-10-17 Ripple removed: fog "breathing"
+User: "remove the ripple filter; pixelated is okay". Audit of everything that animates or warps the image: `Ps1Post.shader` (barrel 0, chroma 0, grain/scanline 0 already, `_Time` only used by grain), `Ps1Lit` (no vertex snap/affine), `DefaultVolumeProfile` LensDistortion intensity 0, `Ps1Sky` (static). The only animated term was in `Ps1Atmosphere.Apply`: `fogEnd *= 1 + 0.07 sin(0.35t) + 0.04 sin(0.93t)`, so the fog edge pulsed +-11% and distant geometry faded in and out in waves over a still camera. Removed (fog end is now constant per weather/time of day). Camera damage shake (`CameraFollow.Shake`) is a gameplay effect and was left.
+
+| Decision | Why |
+|---|---|
+| Removed only the fog breathing | It is the single time-varying image effect left; everything else was already static. |
+| Left the Bayer dither (Ps1Lit + Ps1Post, 4 bits, strength 1) | Static, part of the pixel look, but if the user means the fine mesh pattern crawling over gradients while moving, set `Ps1Style.DitherStrength` to 0 (or lower). Dither is applied twice (lit pass and post). |
+
+Known gaps: verified compile only (0 errors); the play-mode check of two captures a second apart was not achieved (Time.time stayed 0 in the test run, fog end read a constant 70 on the menu). Needs a player rebuild to reach the build. No Graphics toggle existed for this.
+

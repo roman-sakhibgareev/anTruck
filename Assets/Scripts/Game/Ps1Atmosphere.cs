@@ -78,7 +78,7 @@ public class Ps1Atmosphere : MonoBehaviour
         float fogEnd = Mathf.Lerp(FogEndNight, FogEndDay * GameSettings.ViewDistScale, glow);   // only the clear-day end is scaled
         fogEnd = Mathf.Lerp(fogEnd, FogEndStorm, Mathf.Clamp01(rain + cloud * 0.5f));
         fogEnd = Mathf.Lerp(fogEnd, FogEndThick, thick);
-        fogEnd *= 1f + 0.07f * Mathf.Sin(Time.time * 0.35f) + 0.04f * Mathf.Sin(Time.time * 0.93f);       // the murk slowly breathes
+        // (the fog end used to "breathe" with two sines; removed 2026-10-17: the fog edge rippled over a still camera)
         fogEnd /= Mathf.Max(0.25f, GameSettings.FogScale);
         float fogStart = Mathf.Min(FogStartDay, fogEnd * 0.15f);
 
