@@ -21,9 +21,9 @@ A squad counts when its `Population` reaches 0 through a kill (`AntManager.Group
 
 **Map hint:** at the start `FogOfWar.RevealDisc(hill, 380 m)` reveals the hill's surroundings (the big map and the minimap), and `MinimapUI` draws a pulsing amber ring + star on it until the hill is down (ignores the fog like the base marker). The HUD text names the compass direction from the base (north = +Z, the map's "С") and the live distance to the target.
 
-**Reward** (on the last objective, `Experience.Add` + `BaseController.Storage`): `RewardXp = 30`, `RewardBio = 120`. Numbers: ant XP orb = role xp x `xpDropMultiplier` 2 (worker 2, soldier 6, queen 120); bio orb = role biomass x 4 (worker 4, soldier 8, queen 160). XP to next level = 2 + 0.7*(L-1)^1.3 (level 1: 2, 5: ~8, 10: ~14), so cumulative XP to level 8 is ~37: 30 XP gives about 7 levels from a fresh start (a first 150 XP version gave level 15, far too much: correction after the test). A queen kill alone drops 120 XP. 120 bio ~ one cheap part. Both are before the XP-gain card multiplier (Experience.Add applies it).
+**Reward (reworked 2026-10-17, level-scaled, three stages):** full reward = `XP 10 x level` and `bio 120 + 5 x level`, read at payout. It is paid in three equal parts, one per stage (hill / capture squads 2/2 / forager squads 2/2): each stage pays `round(XP/3)` and `round(bio/3)` **when that stage finishes, at the player's level at that moment** (`StartQuest.StageXp/StageBio`). Completion of the quest pays nothing extra, so there is no double pay; the sum of the three parts is about the full reward (rounding and level-ups between stages shift it by a few points: leveling up from the first payout makes later thirds slightly bigger). XP goes through `Experience.Add` (XP-gain card applies), bio to base storage. Payout state is the `paid` bitmask in the save so a load never pays twice. Old numbers (flat 30 XP + 120 bio, first 150 XP) are superseded. Example at level 5: stage = 17 XP + 48 bio. XP is cheap at low levels (XP to next level 2 + 0.7*(L-1)^1.3), so 10 x level is a few levels early, little later; bio is modest next to a queen kill (160 bio).
 
-**HUD:** `StartQuestHud` (top left under the kill-streak block, SovietUI panel): title, one "where" line, checklist `[ ]` / `[x]` with counts, reward line. After completion it shows "ЗАДАНИЕ ВЫПОЛНЕНО", stays 8 s and fades over 2 s. A save loaded with a completed quest shows nothing. A toast announces each squad / the hill; the final toast shows the reward.
+**HUD:** `StartQuestHud` (top left under the kill-streak block, SovietUI panel): title, one "where" line, checklist `[ ]` / `[x]` with counts and each open stage's payout at the current level, total line. After completion it shows "ЗАДАНИЕ ВЫПОЛНЕНО", stays 8 s and fades over 2 s. A save loaded with a completed quest shows nothing. A toast announces each first squad; each finished stage toasts its payout; the end toasts "Задание выполнено!".
 
 **Save:** `SaveData.quest` (`StartQuestSave`: targetId, targetPos, hillDone, capture, gather, completed). `null` in old saves (and in new-game saves made before this build): `StartQuest.Restore(null)` leaves no quest, so old saves never get one, only `NewGame` does. Continue / Load / pause-menu load all go through `ApplySave`.
 
@@ -61,5 +61,9 @@ No scene rebuild needed (HUD is built in code). New files: `Quests/StartQuest.cs
 - Save then `ContinueGame`: progress restored (hill done, 1/2, 1/2). Old-save path (no `quest` field -> no quest) is by construction (`Restore(null)`), not run on a real old file.
 - Test caveat: `NewGame(9)` clamps to slot 3 (`SaveSystem.SlotCount`), so the test overwrote slot 3, the usual test slot.
 
+## Verified (reward rework, Play Mode at the F1 polygon)
+Level 5: stage = 17 XP / 48 bio; advancing the three stages paid bio +48, +52, +55 (level rose 5 -> 7 -> 9 -> 11 from the XP), quest completed. HUD shows per-stage payout and the full total; captured at the polygon. Not tested: loading a save mid-stage with `paid` flags (logic only; completed saves are forced to paid).
+
 ## Implementation log
+- 2026-10-17: reward reworked to level-scaled thirds per stage (`paid` bitmask in the save), HUD shows payouts.
 - 2026-10-17: built; first reward 150 XP gave level 15 in the test, cut to 30 XP; quest marker enlarged after the first map capture.

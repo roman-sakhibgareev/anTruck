@@ -10,7 +10,8 @@ public class StartQuestSave
     public bool hillDone;
     public int capture;           // enemy raid squads wiped out
     public int gather;            // forager columns wiped out
-    public bool completed;        // all three done, reward paid
+    public bool completed;        // all three stages done
+    public int paid;              // bit per stage (0 hill, 1 capture, 2 gather) whose third of the reward was paid
 }
 
 // The opening quest (Docs/Design/START_QUEST.md): at the start of every NEW game the player is told to
@@ -21,8 +22,10 @@ public static class StartQuest
 {
     public const int CaptureGoal = 2;
     public const int GatherGoal = 2;
-    public const int RewardXp = 30;
-    public const int RewardBio = 120;
+    // Full reward = what the three stages pay together, each a third at the player's level at that moment.
+    public const int XpPerLevel = 10;
+    public const int BioBase = 120;
+    public const int BioPerLevel = 5;
     public const float RevealRadius = 380f;
 
     static bool active;
@@ -79,6 +82,7 @@ public static class StartQuest
         if (saved == null) return;
         active = true;
         state = saved;
+        if (saved.completed) saved.paid = 7;   // placeholder
         Poll(hills);
     }
 
@@ -100,7 +104,6 @@ public static class StartQuest
     {
         if (!active || state.hillDone || hill.id != state.targetId) return;
         state.hillDone = true;
-        Announce("Задание: муравейник разрушен");
         Check();
     }
 
@@ -110,12 +113,12 @@ public static class StartQuest
         if (group is Raid r && !r.hunter && state.capture < CaptureGoal)
         {
             state.capture++;
-            Announce($"Задание: отряды захвата {state.capture}/{CaptureGoal}");
+            if (state.capture < CaptureGoal) Announce($"Задание: отряды захвата {state.capture}/{CaptureGoal}");
         }
         else if (group is Forager && state.gather < GatherGoal)
         {
             state.gather++;
-            Announce($"Задание: отряды сборщиков {state.gather}/{GatherGoal}");
+            if (state.gather < GatherGoal) Announce($"Задание: отряды сборщиков {state.gather}/{GatherGoal}");
         }
         else return;
         Check();
@@ -124,21 +127,52 @@ public static class StartQuest
     static void Announce(string text)
     {
         var gm = GameManager.Instance;
-        bool all = state.hillDone && state.capture >= CaptureGoal && state.gather >= GatherGoal;
-        if (gm != null && gm.ui != null && !all) gm.ui.ShowToast(text);
+        if (gm != null && gm.ui != null) gm.ui.ShowToast(text);
     }
 
     static void Check()
     {
+        PayStages();
         if (state.completed || !state.hillDone || state.capture < CaptureGoal || state.gather < GatherGoal) return;
         state.completed = true;
         completedAt = Time.unscaledTime;
         var gm = GameManager.Instance;
+        if (gm != null && gm.ui != null) gm.ui.ShowToast("Задание выполнено!");
+    }
+
+    public static int Level
+    {
+        get
+        {
+            var gm = GameManager.Instance;
+            return gm != null && gm.localTruck != null && gm.localTruck.Experience != null ? gm.localTruck.Experience.Level : 1;
+        }
+    }
+
+    // One stage's payout at the current level: a third of XP = 10 x level, bio = 120 + 5 x level.
+    public static int StageXp => Mathf.Max(1, Mathf.RoundToInt(XpPerLevel * Level / 3f));
+    public static int StageBio => Mathf.RoundToInt((BioBase + BioPerLevel * Level) / 3f);
+    public static int FullXp => XpPerLevel * Level;
+    public static int FullBio => BioBase + BioPerLevel * Level;
+
+    static bool StageDone(int stage) => stage == 0 ? state.hillDone : stage == 1 ? state.capture >= CaptureGoal : state.gather >= GatherGoal;
+    public static bool StagePaid(int stage) => (state.paid & (1 << stage)) != 0;
+
+    // Pays every finished stage that has not been paid yet (level read now). Called after each change.
+    static void PayStages()
+    {
+        var gm = GameManager.Instance;
         if (gm == null) return;
-        if (gm.localTruck != null && gm.localTruck.Experience != null) gm.localTruck.Experience.Add(RewardXp);
-        if (gm.baseController != null) gm.baseController.Storage += RewardBio;
-        if (gm.ui != null) gm.ui.ShowToast($"Задание выполнено! +{RewardXp} опыта, +{RewardBio} био на склад");
-        Sfx.Play2D(Sfx.Id.LevelUp);   // saved by the next autosave
+        for (int stage = 0; stage < 3; stage++)
+        {
+            if (!StageDone(stage) || StagePaid(stage)) continue;
+            state.paid |= 1 << stage;
+            int xp = StageXp, bio = StageBio;
+            if (gm.baseController != null) gm.baseController.Storage += bio;
+            if (gm.localTruck != null && gm.localTruck.Experience != null) gm.localTruck.Experience.Add(xp);   // may level up
+            if (gm.ui != null) gm.ui.ShowToast($"Задание: этап выполнен. +{xp} опыта, +{bio} био на склад");
+            Sfx.Play2D(Sfx.Id.LevelUp);   // saved by the next autosave
+        }
     }
 
     // Debug helper (DebugOptions / eval): finish one objective (0 hill, 1 capture squad, 2 forager column).

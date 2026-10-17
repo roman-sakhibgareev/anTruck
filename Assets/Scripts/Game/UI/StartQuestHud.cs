@@ -19,7 +19,7 @@ public class StartQuestHud
         group = root.GetComponent<CanvasGroup>();
         group.blocksRaycasts = false;
         group.interactable = false;
-        UIFactory.Place((RectTransform)root.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -590f), new Vector2(470f, -350f));
+        UIFactory.Place((RectTransform)root.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -590f), new Vector2(540f, -350f));
 
         var plate = SovietUI.Panel("Plate", root.transform);
         plate.raycastTarget = false;
@@ -32,7 +32,7 @@ public class StartQuestHud
         where = SovietUI.Label("Where", root.transform, 18, TextAnchor.UpperLeft, false, SovietUI.Muted, false);
         UIFactory.Place(where.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(18f, -92f), new Vector2(-12f, -44f));
 
-        lines = SovietUI.Label("Lines", root.transform, 22, TextAnchor.UpperLeft, false, null, false);
+        lines = SovietUI.Label("Lines", root.transform, 20, TextAnchor.UpperLeft, false, null, false);
         UIFactory.Place(lines.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(18f, 32f), new Vector2(-12f, -96f));
         lines.lineSpacing = 1.1f;
 
@@ -41,7 +41,11 @@ public class StartQuestHud
         root.SetActive(false);
     }
 
-    static string Line(bool done, string text) => done ? SovietUI.Rich.Ok("[x] " + text) : "[ ] " + text;
+    static string Line(int stage, bool done, string text)
+    {
+        string pay = $" +{StartQuest.StageXp} оп +{StartQuest.StageBio} био";
+        return done ? SovietUI.Rich.Ok("[x] " + text) : "[ ] " + text + SovietUI.Rich.Mute(SovietUI.Rich.Small(pay, 15));
+    }
 
     public void Update(AnthillSystem hills, Vector3 truckPos)
     {
@@ -71,9 +75,9 @@ public class StartQuestHud
             where.text = $"Разведка нашла гнездо к {StartQuest.DirectionFromBase(basePos, target)} от базы (отмечено на карте). До цели {Mathf.RoundToInt(Mathf.Sqrt(dx * dx + dz * dz))} м.";
         }
         lines.text =
-            Line(StartQuest.HillDone, "Разрушить ближайший муравейник") + "\n" +
-            Line(StartQuest.CaptureCount >= StartQuest.CaptureGoal, $"Отряды захвата {StartQuest.CaptureCount}/{StartQuest.CaptureGoal}") + "\n" +
-            Line(StartQuest.GatherCount >= StartQuest.GatherGoal, $"Отряды сборщиков {StartQuest.GatherCount}/{StartQuest.GatherGoal}");
-        reward.text = (done ? "Награда получена: " : "Награда: ") + $"{StartQuest.RewardXp} опыта, {StartQuest.RewardBio} био";
+            Line(0, StartQuest.HillDone, "Разрушить гнездо") + "\n" +
+            Line(1, StartQuest.CaptureCount >= StartQuest.CaptureGoal, $"Отряды захвата {StartQuest.CaptureCount}/{StartQuest.CaptureGoal}") + "\n" +
+            Line(2, StartQuest.GatherCount >= StartQuest.GatherGoal, $"Отряды сборщиков {StartQuest.GatherCount}/{StartQuest.GatherGoal}");
+        reward.text = done ? "Все награды получены" : $"За три этапа: {StartQuest.FullXp} опыта, {StartQuest.FullBio} био";
     }
 }
