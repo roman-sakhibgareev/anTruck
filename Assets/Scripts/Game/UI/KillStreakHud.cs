@@ -1,7 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-// Small kill-streak block under the cargo bar: rank badge, word, counter, XP bonus and a shrinking timer.
+// Small kill-streak block (own row each: word, counter, XP bonus, timer; bonus never shares a line with the counter) under the cargo bar: rank badge, word, counter, XP bonus and a shrinking timer.
 // Built by GameUI, driven by Update(); pop/shake use unscaled time so they play at any game speed.
 public class KillStreakHud
 {
@@ -32,7 +32,7 @@ public class KillStreakHud
         group.blocksRaycasts = false;
         group.interactable = false;
         var rt = (RectTransform)root.transform;
-        UIFactory.Place(rt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -300f), new Vector2(440f, -184f));
+        UIFactory.Place(rt, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -334f), new Vector2(440f, -184f));
 
         var plate = SovietUI.RedPlate("Badge", root.transform);
         plate.raycastTarget = false;
@@ -44,20 +44,20 @@ public class KillStreakHud
         letter.horizontalOverflow = HorizontalWrapMode.Overflow;
 
         word = SovietUI.Label("Word", root.transform, 30, TextAnchor.MiddleLeft);
-        UIFactory.Place(word.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(116f, 8f), new Vector2(0f, 54f));
+        UIFactory.Place(word.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(116f, 29f), new Vector2(0f, 75f));
         word.horizontalOverflow = HorizontalWrapMode.Overflow;
 
         count = SovietUI.Label("Count", root.transform, 26, TextAnchor.MiddleLeft, false);
-        UIFactory.Place(count.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(116f, -20f), new Vector2(-130f, 14f));
+        UIFactory.Place(count.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(116f, 0f), new Vector2(0f, 32f));
         count.horizontalOverflow = HorizontalWrapMode.Overflow;
 
-        bonus = SovietUI.Label("Bonus", root.transform, 26, TextAnchor.MiddleRight, false);
-        UIFactory.Place(bonus.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(220f, -20f), new Vector2(0f, 14f));
+        bonus = SovietUI.Label("Bonus", root.transform, 26, TextAnchor.MiddleLeft, false);
+        UIFactory.Place(bonus.rectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(116f, -32f), new Vector2(0f, 0f));
         bonus.horizontalOverflow = HorizontalWrapMode.Overflow;
 
         timerFill = SovietUI.Bar("Timer", root.transform, SovietUI.Amber, out var barLabel, out timerImage);
         barLabel.gameObject.SetActive(false);
-        UIFactory.Place(timerFill.parent.parent as RectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(116f, -50f), new Vector2(0f, -28f));
+        UIFactory.Place(timerFill.parent.parent as RectTransform, new Vector2(0f, 0.5f), new Vector2(1f, 0.5f), new Vector2(116f, -62f), new Vector2(0f, -40f));
         root.SetActive(false);
     }
 
