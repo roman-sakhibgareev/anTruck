@@ -335,7 +335,7 @@ public class Hangar : MonoBehaviour
         if (DayNightCycle.Instance != null) { DayNightCycle.Instance.IndoorFade = sunFade; return; }
         if (sunFade > 0f || sunFaded)
         {
-            sun.intensity = Mathf.Lerp(sunBaseIntensity, 0f, sunFade);
+            sun.intensity = Mathf.Lerp(sunBaseIntensity, sunBaseIntensity * 0.45f, sunFade); // not 0: the procedural sky is tinted by the sun light
             sunFaded = sunFade > 0f;
         }
         else sunBaseIntensity = sun.intensity;

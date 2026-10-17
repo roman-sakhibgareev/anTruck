@@ -118,7 +118,9 @@ public class DayNightCycle : MonoBehaviour
         bool sunUp = toSun.y >= -0.30f;
 
         float dim = 1f - 0.72f * cloud - 0.1f * rain;
-        float indoor = 1f - Mathf.Clamp01(IndoorFade);
+        // The procedural skybox is tinted by the sun light's colour*intensity, so the sun must not reach 0
+        // indoors (sky and everything outside went black). It keeps 45 % and loses its shadows instead.
+        float indoor = 1f - 0.55f * Mathf.Clamp01(IndoorFade);
         Vector3 toLight = sunUp ? new Vector3(toSun.x, Mathf.Max(toSun.y, 0.06f), toSun.z).normalized : -toSun;
         sun.transform.rotation = Quaternion.LookRotation(-toLight, Vector3.up);
         float horizon = 1f - Mathf.Clamp01(toSun.y * 3f);
@@ -136,7 +138,7 @@ public class DayNightCycle : MonoBehaviour
             sun.intensity = moonIntensity * moonUp * (1f - 0.7f * cloud) * indoor;
         }
         sun.intensity += flash * 1.5f * indoor;
-        sun.shadows = (sun.intensity > 0.02f) ? origShadows : LightShadows.None;
+        sun.shadows = (sun.intensity > 0.02f && IndoorFade < 0.99f) ? origShadows : LightShadows.None;
 
         // Ambient: dim at night and under cloud, warm at the horizon, lightning punches it up.
         // Sky glow outlasts direct sun: ambient and sky follow sqrt(day), so twilight stays readable.
@@ -145,6 +147,8 @@ public class DayNightCycle : MonoBehaviour
         amb = Color.Lerp(amb, amb * new Color(1.15f, 0.85f, 0.7f), horizon * day * 0.5f);
         amb *= 1f - 0.35f * cloud;
         amb += new Color(0.6f, 0.65f, 0.8f) * flash;
+        // Hall interior: lift the flat ambient so it reads as a lit room, smoothly with the fade.
+        amb = Color.Lerp(amb, new Color(Mathf.Max(amb.r, 0.52f), Mathf.Max(amb.g, 0.53f), Mathf.Max(amb.b, 0.56f)), Mathf.Clamp01(IndoorFade));
         RenderSettings.ambientMode = AmbientMode.Flat;
         RenderSettings.ambientLight = amb;
 
