@@ -62,6 +62,7 @@ public class GameUI : MonoBehaviour
     readonly List<Image> choiceImages = new List<Image>();
     readonly List<Outline> choiceOutlines = new List<Outline>();
     readonly List<Text> choiceTiers = new List<Text>();
+    readonly List<Image> choiceHeaders = new List<Image>();
     CardPick[] deathCards = new CardPick[0];
     Text deathCardsLabel;
     float lastHealth;
@@ -291,6 +292,7 @@ public class GameUI : MonoBehaviour
             var tierColor = Cards.TierColor(o.tier);
             // Paper tinted by category; a coloured frame and tier name for anything above Common.
             choiceImages[i].color = Color.Lerp(Color.white, Cards.CategoryColor(o.category), 0.5f);
+            choiceHeaders[i].color = Cards.HeaderColor(o.category);
             choiceOutlines[i].enabled = o.tier != CardTier.Common;
             choiceOutlines[i].effectColor = tierColor;
             choiceTiers[i].text = $"{Cards.CategoryName(o.category)} · {Cards.TierName(o.tier).ToUpperInvariant()}";
@@ -572,9 +574,14 @@ public class GameUI : MonoBehaviour
 
         var banner = SovietUI.RedPlate("Banner", dim.transform);
         UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 275f), new Vector2(880f, 150f));
+        // Two separate labels (one multi-line label with a <size> tag sat off-centre): heading in the
+        // upper part, hint in the lower part, both middle-centred so padding is equal at any UI scale.
         var title = SovietUI.Label("Title", banner.transform, 64, TextAnchor.MiddleCenter);
-        title.text = "НОВЫЙ УРОВЕНЬ!\n<size=26>Выберите улучшение (мышь или 1 / 2 / 3)</size>";
-        UIFactory.Place(title.rectTransform, Vector2.zero, Vector2.one, new Vector2(16f, 8f), new Vector2(-16f, -8f));
+        title.text = "НОВЫЙ УРОВЕНЬ!";
+        UIFactory.Place(title.rectTransform, new Vector2(0f, 0.42f), Vector2.one, new Vector2(16f, 0f), new Vector2(-16f, -12f));
+        var hint = SovietUI.Label("Hint", banner.transform, 26, TextAnchor.MiddleCenter);
+        hint.text = "Выберите улучшение (мышь или 1 / 2 / 3)";
+        UIFactory.Place(hint.rectTransform, Vector2.zero, new Vector2(1f, 0.42f), new Vector2(16f, 12f), new Vector2(-16f, 0f));
 
         for (int i = 0; i < 3; i++)
         {
@@ -588,6 +595,12 @@ public class GameUI : MonoBehaviour
             outline.effectDistance = new Vector2(5f, -5f);
             outline.enabled = false;
             choiceOutlines.Add(outline);
+            // The card sprite has a baked red header; a category-coloured plate covers it (under the title text).
+            var head = UIFactory.Image("Header", button.transform, Cards.HeaderColor(CardCategory.Firepower));
+            head.raycastTarget = false;
+            UIFactory.Place(head.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(2f, -55f), new Vector2(-2f, -2f));
+            head.transform.SetSiblingIndex(0);
+            choiceHeaders.Add(head);
             // Category · tier line on a dark strip under the title (readable on every tint).
             var strip = SovietUI.Inset("TierStrip", button.transform);
             UIFactory.Place(strip.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(14f, -90f), new Vector2(-14f, -60f));

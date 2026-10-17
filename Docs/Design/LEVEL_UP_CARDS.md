@@ -1,6 +1,6 @@
 # Level-up cards
 
-**Status:** Built and compiled; stats, panels and rolls checked in Play Mode via debug. Not play-tested for feel or balance. 21 card kinds in 3 categories, 5 rarity tiers with rolled values, a card viewer (C / pause menu / death screen).
+**Status:** Built and compiled; level-up screen header colours and banner centring fixed and seen in Play Mode (2026-10-17); stats, panels and rolls checked in Play Mode via debug. Not play-tested for feel or balance. 21 card kinds in 3 categories, 5 rarity tiers with rolled values, a card viewer (C / pause menu / death screen).
 
 ## Where the code is
 - `Assets/Scripts/Game/Cards/CardDefs.cs` — `CardCategory`, `CardTier`, `CardPick`, static `Cards` (category lists, tier odds/ranges/colours, rolling, titles, description text).
@@ -39,8 +39,19 @@ Tiers (value range / drop chance): Common white 1–3 % / 80.5 %, Uncommon green
 | Card pieces no longer add truck mass (`TruckUpgradeVisuals.CardsAddMass = false`); the "+N кг" line is gone from card text | User: the mass debuff is bad. Pieces stay cosmetic; the flag restores the old behaviour. `MassAtLevel` is left in as unused helper. |
 | New card `UpgradeType.XpGain` "Бонус к опыту" (Defence = the survival category), `+p% к получаемому опыту`, summed like other % cards, applied in `Experience.Add` with a carried fractional remainder | Small rolls (1-3 %) would otherwise round to nothing on 1-XP kills. |
 | XP curve 5+4(L-1) -> 3+2(L-1) -> `round(2 + 0.7·(L-1)^1.3)` (min 2; fields `baseXp/growth/exponent`, scene values changed too) | Levelling felt too slow; user wanted faster first 20-30 levels. Costs old->new: L5 11->6, L10 21->14, L20 41->34, L30 61->58, L50 101->112; ~20 % fewer XP to reach L30, crossover ~L35. Untuned. |
+| Level-up card header colour follows the category (`Cards.HeaderColor`: red / green / blue, darker than the body tint), drawn as a `Header` plate under the title text | The card sprite has a baked red header and the body tint multiplies the whole image, so headers stayed red. A plate over the baked header is the smallest fix (no new sprite per category); it loses the header's paper-noise texture. |
+| Level-up banner uses two labels (heading top 58 %, hint bottom 42 %, each middle-centred) instead of one two-line label with a `<size>` tag | The single label sat off-centre (line box of the small second line plus `TextNudge`). Measured on a 1280x720 capture: gap above heading cap-line ≈ 33 px, below hint ≈ 38 px (zoomed 3x), roughly equal. |
 
 - 2026-10-17: truck skill cards (11 kinds, offered only after the skill is bought) are added to the pool, see `Docs/Design/SKILLS.md`; they are not in the three category lists above.
+
+### Card pool and the damage-bonus question (2026-10-17)
+**Yes, a general damage-bonus card exists:** `UpgradeType.Damage`, titled **"Калибр"**, text "+p% к урону", Firepower, summed like other % cards and applied to every truck weapon's damage (`TruckStats.Damage` → `WeaponController`). No new card was needed; the title is just not the literal word "урон" (a rename is possible, left alone). Another session is extending it to special-ammo damage over time; not touched here.
+
+| Category (header colour) | Always in pool | Skill cards (only after the skill is bought) |
+|---|---|---|
+| Firepower (red) | Дальнобойность (+% radius), Калибр (+% damage), Скорострельность, Поворотный механизм, Точность (−% spread), Двойной выстрел, Шанс крита, Урон крита | Шипы: перезарядка/урон/длительность, Гром: перезарядка/урон/радиус, Огонь: перезарядка/урон/радиус/длительность |
+| Mobility (green) | Сцепление, Лошадиные силы, Трансмиссия, Макс. скорость, Ёмкость кузова, Биомагнит, Магнит опыта, Экономия топлива | Нитро: перезарядка/длительность |
+| Defence (blue) | Прочность корпуса, Авторемонт, Бронеплиты, Таран, Бонус к опыту | Лёд: перезарядка/радиус/длительность |
 
 ## Known gaps
 - New offer roll: simulated 20 000 offers of the same draw (21 kinds, 3 without replacement) in the Editor: 9.6 % all one category, 66.5 % 2+1, 23.9 % 1+1+1, 0 duplicates. `RollOffer` itself and the UI were not exercised in Play Mode; the offer UI already had no per-category logic. Defence (5 kinds) shows up less often than the others; no category balancing.
@@ -54,6 +65,9 @@ Tiers (value range / drop chance): Common white 1–3 % / 80.5 %, Uncommon green
 - No Blender assets: the new cards have no truck visuals.
 - Card ideas not built: pierce chance, explosion radius, ammo-pack capacity, bio-drop bonus, thorns, overheal/shield, revive once, magnet pull speed, headlight range.
 
+- Banner/header checked only at 1280x720 (UI scale 1) and with Common cards; other window sizes/UI scales and the skill-card (Fire/Thunder/Frost) headers were not looked at, but they use the same category lookup.
+- Header plate is a flat colour; the baked red header's grain is hidden under it.
+
 ## Process notes
 - No scene rebuild needed (UI is built at runtime). Reset cards via F1 → "Сбросить карточки"; the F1 menu has a tier selector for added cards.
 - The test run used `NewGame()` and overwrote save slot 1 (see the work summary).
@@ -65,3 +79,4 @@ Tiers (value range / drop chance): Common white 1–3 % / 80.5 %, Uncommon green
 - 2026-10-10: categories, 5 tiers with rolled values, one offer per category, 11 new kinds, viewer panel, death-screen list, debug tier selector; this doc rewritten.
 - 2026-10-16: offer no longer one-per-category (`RollOffer`, free draw of 3 distinct kinds); removed `Roll(category)`.
 - 2026-10-17: stamp wording "УЖЕ: n" -> "НА ГРУЗОВИКЕ: n" (`GameUI.ShowLevelUp`, `SovietUI.Card`); compiled, not seen on screen.
+- 2026-10-17: category-coloured card headers, banner re-laid out as two centred labels, pool/damage-card answer added to this doc.
