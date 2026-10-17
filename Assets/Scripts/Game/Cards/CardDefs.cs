@@ -50,6 +50,7 @@ public static class Cards
     {
         UpgradeType.CaltropsCooldown, UpgradeType.CaltropsDamage, UpgradeType.CaltropsDuration,
         UpgradeType.ThunderCooldown, UpgradeType.ThunderDamage, UpgradeType.ThunderRadius,
+        UpgradeType.FireCooldown, UpgradeType.FireDamage, UpgradeType.FireRadius, UpgradeType.FireDuration,
     };
     public static readonly UpgradeType[] SkillMobility = { UpgradeType.NitroCooldown, UpgradeType.NitroDuration };
     public static readonly UpgradeType[] SkillDefence = { UpgradeType.FrostCooldown, UpgradeType.FrostRadius, UpgradeType.FrostDuration };
@@ -69,6 +70,10 @@ public static class Cards
 
     public static Color CategoryColor(CardCategory c) =>
         c == CardCategory.Firepower ? new Color(0.88f, 0.3f, 0.25f) : c == CardCategory.Mobility ? new Color(0.35f, 0.75f, 0.35f) : new Color(0.35f, 0.55f, 0.92f);
+
+    // Darker poster-ink version of the category colour for card headers (cream title text on top).
+    public static Color HeaderColor(CardCategory c) =>
+        c == CardCategory.Firepower ? new Color(0.64f, 0.10f, 0.07f) : c == CardCategory.Mobility ? new Color(0.17f, 0.45f, 0.16f) : new Color(0.14f, 0.30f, 0.62f);
 
     // ---------- Tiers ----------
 
@@ -183,6 +188,10 @@ public static class Cards
             case UpgradeType.ThunderRadius: return "Гром: радиус";
             case UpgradeType.NitroCooldown: return "Нитро: перезарядка";
             case UpgradeType.NitroDuration: return "Нитро: длительность";
+            case UpgradeType.FireCooldown: return "Огонь: перезарядка";
+            case UpgradeType.FireDamage: return "Огонь: урон";
+            case UpgradeType.FireRadius: return "Огонь: радиус";
+            case UpgradeType.FireDuration: return "Огонь: длительность";
             default: return t.ToString();
         }
     }
@@ -216,7 +225,7 @@ public static class Cards
             case UpgradeType.Plating: return $"−{p}% получаемого урона";
             case UpgradeType.Ram: return $"+{p}% к урону тарана";
             case UpgradeType.XpGain: return $"+{p}% к получаемому опыту";
-            case UpgradeType.CaltropsCooldown: case UpgradeType.FrostCooldown: case UpgradeType.ThunderCooldown: case UpgradeType.NitroCooldown:
+            case UpgradeType.CaltropsCooldown: case UpgradeType.FrostCooldown: case UpgradeType.ThunderCooldown: case UpgradeType.NitroCooldown: case UpgradeType.FireCooldown:
                 return $"−{p}% времени перезарядки умения";
             case UpgradeType.CaltropsDamage: return $"+{p}% к урону шипов и кровотечения";
             case UpgradeType.ThunderDamage: return $"+{p}% к урону грома";
@@ -225,6 +234,9 @@ public static class Cards
             case UpgradeType.ThunderRadius: return $"+{p}% к радиусу грома";
             case UpgradeType.FrostDuration: return $"+{p}% ко времени заморозки и замедления";
             case UpgradeType.NitroDuration: return $"+{p}% ко времени действия нитро";
+            case UpgradeType.FireDamage: return $"+{p}% к урону горения огненной волны";
+            case UpgradeType.FireRadius: return $"+{p}% к радиусу огненной волны";
+            case UpgradeType.FireDuration: return $"+{p}% ко времени горения";
             default: return $"+{p}%";
         }
     }

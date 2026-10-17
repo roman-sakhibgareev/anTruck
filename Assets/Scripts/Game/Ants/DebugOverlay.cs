@@ -148,6 +148,7 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Умение: ледяная волна (V)", () => options.UseSkill(SkillType.FrostNova));
         AddButton(() => "Умение: гром (G)", () => options.UseSkill(SkillType.Thunder));
         AddButton(() => "Умение: нитро (B)", () => options.UseSkill(SkillType.Nitro));
+        AddButton(() => "Умение: огненная волна (N)", () => options.UseSkill(SkillType.FireNova));
         AddButton(() => "→ на базу", options.TeleportToBase);
         AddButton(() => "→ в ангар + гараж", options.OpenGarage);
         AddButton(() => "→ полигон (плоская сетка)", () => TestPolygon.TeleportTruck(options));

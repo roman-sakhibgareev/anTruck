@@ -101,7 +101,7 @@ public class TruckSkills : MonoBehaviour
     float CooldownFactor(SkillType t)
     {
         UpgradeType card = t == SkillType.Caltrops ? UpgradeType.CaltropsCooldown : t == SkillType.FrostNova ? UpgradeType.FrostCooldown
-                         : t == SkillType.Thunder ? UpgradeType.ThunderCooldown : UpgradeType.NitroCooldown;
+                         : t == SkillType.Thunder ? UpgradeType.ThunderCooldown : t == SkillType.FireNova ? UpgradeType.FireCooldown : UpgradeType.NitroCooldown;
         return Stats != null ? Stats.SkillCooldownFactor(card) : 1f;
     }
 
@@ -113,6 +113,9 @@ public class TruckSkills : MonoBehaviour
     public float FrostFactor => 1f + Sum(UpgradeType.FrostDuration);
     public float ThunderRadius => SkillInfo.ThunderRadius * (1f + Sum(UpgradeType.ThunderRadius));
     public float ThunderDamage => SkillInfo.ThunderDamage * (1f + Sum(UpgradeType.ThunderDamage));
+    public float FireNovaRadius => SkillInfo.FireNovaRadius * (1f + Sum(UpgradeType.FireRadius));
+    public float FireNovaSeconds => SkillInfo.FireNovaSeconds * (1f + Sum(UpgradeType.FireDuration));
+    public float FireNovaDamageFactor => 1f + Sum(UpgradeType.FireDamage);   // TODO: also the truck's damage bonus once the ammo-belt work lands
     public float NitroSeconds => SkillInfo.NitroSeconds * (1f + Sum(UpgradeType.NitroDuration));
 
     // ---------- Frame ----------
@@ -148,6 +151,7 @@ public class TruckSkills : MonoBehaviour
         if (kb.vKey.wasPressedThisFrame) Activate(SkillType.FrostNova);
         if (kb.gKey.wasPressedThisFrame) Activate(SkillType.Thunder);
         if (kb.bKey.wasPressedThisFrame) Activate(SkillType.Nitro);
+        if (kb.nKey.wasPressedThisFrame) Activate(SkillType.FireNova);
     }
 
     // Uses the skill if it is bought, off cooldown and the truck is free to act. Returns true when it fired.
@@ -162,6 +166,7 @@ public class TruckSkills : MonoBehaviour
                 dropped = false;
                 break;
             case SkillType.FrostNova: CastFrost(); break;
+            case SkillType.FireNova: CastFireNova(); break;
             case SkillType.Thunder: CastThunder(); break;
             case SkillType.Nitro:
                 if (nitroLeft > 0f) return false;
@@ -263,6 +268,26 @@ public class TruckSkills : MonoBehaviour
             ants.ApplyStun(a, SkillInfo.FrostStun * f);
             ants.ApplySlow(a, (SkillInfo.FrostStun + SkillInfo.FrostSlow) * f);   // the slow starts with the freeze and outlasts the stun
             SkillFx.IceChunk(a.position, a.role.Height);
+        }
+    }
+
+    // ---------- Fire nova ----------
+
+    void CastFireNova()
+    {
+        var ants = AntManager.Instance;
+        float radius = FireNovaRadius;
+        Vector3 center = transform.position;
+        SkillFx.Nova(center, radius, new Color(1f, 0.45f, 0.1f, 0.6f), 0.8f);
+        SkillFx.Nova(center, radius * 0.6f, new Color(1f, 0.15f, 0.05f, 0.5f), 0.55f);
+        if (ants == null) return;
+        hits.Clear();
+        ants.QueryRadius(center, radius, hits);
+        float seconds = FireNovaSeconds, scale = FireNovaDamageFactor;
+        foreach (var a in hits)
+        {
+            if (!a.alive || a.Hidden) continue;
+            ants.ApplyBurn(a, seconds, scale, Entity.Id);
         }
     }
 

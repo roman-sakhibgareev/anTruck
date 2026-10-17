@@ -104,6 +104,7 @@ public partial class AntManager : MonoBehaviour
         public float stunUntil, slowUntil;      // electric stun / frozen slow end times
         public float bleedUntil, dazeUntil, bleedTick;   // truck skills (SKILLS.md): bleeding DoT, dazed (slowed)
         public int bleedSource;
+        public float fireScale = 1f;             // fire nova damage factor (cards); 1 for fire ammo
         public float buff = 1f;                  // Commander aura: speed / damage factor
         public float shellHp, shellMax;          // Shielded
         public float fuseTimer;                  // Exploder: lit fuse
@@ -2627,6 +2628,17 @@ public partial class AntManager : MonoBehaviour
     public void ApplyStun(Ant a, float seconds)
     {
         if (!a.alive || a.role.type == AntRoleType.Shield) return;
+    // Fire nova: one burning stack (the fire-ammo DoT) for 'seconds', damage times 'scale'.
+    public void ApplyBurn(Ant a, float seconds, float scale, int sourceId)
+    {
+        if (!a.alive) return;
+        a.dotSource = sourceId;
+        a.fireStacks = Mathf.Max(a.fireStacks, 1);
+        a.fireUntil = Mathf.Max(a.fireUntil, Time.time + seconds);
+        a.fireScale = Mathf.Max(a.fireScale, scale);
+        if (a.dotTick <= 0f) a.dotTick = AmmoInfo.DotTick;
+    }
+
         a.stunUntil = Mathf.Max(a.stunUntil, Time.time + seconds);
         a.moveSpeed = 0f;
         if (a.actionTimer > 0f) a.actionTimer = 0f;
@@ -2665,7 +2677,7 @@ public partial class AntManager : MonoBehaviour
     void UpdateStatus(Ant a, float dt)
     {
         if (a.poisonStacks > 0 && Time.time >= a.poisonUntil) a.poisonStacks = 0;
-        if (a.fireStacks > 0 && Time.time >= a.fireUntil) a.fireStacks = 0;
+        if (a.fireStacks > 0 && Time.time >= a.fireUntil) { a.fireStacks = 0; a.fireScale = 1f; }
         if (a.bleedUntil > 0f)
         {
             if (Time.time >= a.bleedUntil) a.bleedUntil = 0f;
@@ -2686,7 +2698,7 @@ public partial class AntManager : MonoBehaviour
         a.dotTick -= dt;
         if (a.dotTick > 0f) return;
         a.dotTick = AmmoInfo.DotTick;
-        float dps = a.poisonStacks * AmmoInfo.PoisonDps + a.fireStacks * AmmoInfo.FireDps;
+        float dps = a.poisonStacks * AmmoInfo.PoisonDps + a.fireStacks * AmmoInfo.FireDps * a.fireScale;
         DamageNumbersFx.Context = a.fireStacks * AmmoInfo.FireDps >= a.poisonStacks * AmmoInfo.PoisonDps ? DamageNumbersFx.Kind.Fire : DamageNumbersFx.Kind.Poison;
         Damage(a, dps * AmmoInfo.DotTick, a.dotSource);
         DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;
@@ -2986,6 +2998,7 @@ public partial class AntManager : MonoBehaviour
         a.fuseLit = a.fuseFlash = false;
         a.suicide = false;
         a.stolen = 0;
+        a.fireScale = 1f;
         a.thiefLoot = null;
         a.burrow = 0;
         a.inside = false;

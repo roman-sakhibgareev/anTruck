@@ -11,6 +11,7 @@ public enum UpgradeType
     // Truck skill cards (SKILLS.md): only offered once the skill is bought.
     CaltropsCooldown, CaltropsDamage, CaltropsDuration, FrostCooldown, FrostRadius, FrostDuration,
     ThunderCooldown, ThunderDamage, ThunderRadius, NitroCooldown, NitroDuration,
+    FireCooldown, FireDamage, FireRadius, FireDuration,
 }
 
 // Final truck characteristics. Each stat is

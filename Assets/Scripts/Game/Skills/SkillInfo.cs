@@ -2,11 +2,11 @@ using UnityEngine;
 
 // The four truck skills bought in the garage ("Умения") and used with a hotkey. All numbers live here
 // (first guesses, see Docs/Design/SKILLS.md). TruckSkills runs them.
-public enum SkillType { Caltrops, FrostNova, Thunder, Nitro }
+public enum SkillType { Caltrops, FrostNova, Thunder, Nitro, FireNova }
 
 public static class SkillInfo
 {
-    public const int Count = 4;
+    public const int Count = 5;
 
     // ---------- Shared with the ant side (AntManager statuses) ----------
     public const float BleedDps = 2f;           // bleeding debuff of the caltrops
@@ -26,6 +26,12 @@ public static class SkillInfo
     public const float FrostStun = 2f;
     public const float FrostSlow = 5f;              // after the stun
 
+    // ---------- Fire nova ----------
+    public const float FireNovaRadius = 5.2f;       // same circle as the frost nova
+    public const float FireNovaSeconds = 5f;        // burn time (fire ammo burns 3 s); damage per second = AmmoInfo.FireDps (1 stack)
+    public const float FireNovaCooldownFactor = 1.25f;   // x the frost nova cooldown
+    public const float FireNovaPriceFactor = 1.25f;      // x the frost nova price
+
     // ---------- Truck thunder ----------
     public const float ThunderRadius = 15.6f;       // about three truck lengths
     public const float ThunderDamage = 100f;
@@ -43,6 +49,7 @@ public static class SkillInfo
             case SkillType.Caltrops: return "Шипы-«ежи»";
             case SkillType.FrostNova: return "Ледяная волна";
             case SkillType.Thunder: return "Грузовой гром";
+            case SkillType.FireNova: return "Огненная волна";
             default: return "Нитро";
         }
     }
@@ -55,6 +62,7 @@ public static class SkillInfo
             case SkillType.Caltrops: return "ШИПЫ";
             case SkillType.FrostNova: return "ЛЁД";
             case SkillType.Thunder: return "ГРОМ";
+            case SkillType.FireNova: return "ОГОНЬ";
             default: return "НИТРО";
         }
     }
@@ -66,6 +74,7 @@ public static class SkillInfo
             case SkillType.Caltrops: return "Z";
             case SkillType.FrostNova: return "V";
             case SkillType.Thunder: return "G";
+            case SkillType.FireNova: return "N";
             default: return "B";
         }
     }
@@ -77,11 +86,12 @@ public static class SkillInfo
             case SkillType.Caltrops: return 300;
             case SkillType.FrostNova: return 400;
             case SkillType.Thunder: return 800;
+            case SkillType.FireNova: return Mathf.RoundToInt(Price(SkillType.FrostNova) * FireNovaPriceFactor);
             default: return 350;
         }
     }
 
-    public static float BaseCooldown(SkillType t) => t == SkillType.Thunder ? 240f : 120f;
+    public static float BaseCooldown(SkillType t) => t == SkillType.Thunder ? 240f : t == SkillType.FireNova ? 120f * FireNovaCooldownFactor : 120f;
 
     public static Color Color(SkillType t)
     {
@@ -90,6 +100,7 @@ public static class SkillInfo
             case SkillType.Caltrops: return new Color(0.85f, 0.35f, 0.25f);
             case SkillType.FrostNova: return new Color(0.5f, 0.85f, 1f);
             case SkillType.Thunder: return new Color(0.75f, 0.7f, 1f);
+            case SkillType.FireNova: return new Color(1f, 0.4f, 0.1f);
             default: return new Color(1f, 0.6f, 0.15f);
         }
     }
@@ -104,6 +115,8 @@ public static class SkillInfo
             case SkillType.FrostNova:
                 return $"Вмораживает в землю муравьёв вокруг (радиус {FrostRadius:0.#} м, диаметр ≈ 2 длины грузовика): " +
                        $"{FrostStun:0} с не могут двигаться, затем {FrostSlow:0} с замедлены. Перезарядка {BaseCooldown(t) / 60f:0} мин.";
+            case SkillType.FireNova:
+                return $"Поджигает муравьёв вокруг (радиус {FireNovaRadius:0.#} м, как у ледяной волны): горение {AmmoInfo.FireDps:0} урона/с на {FireNovaSeconds:0} с, как у огненных патронов. Перезарядка {BaseCooldown(t) / 60f:0.##} мин.";
             case SkillType.Thunder:
                 return $"Молния бьёт по муравьям в радиусе {ThunderRadius:0} м (≈ 3 грузовика): {ThunderDamage:0} урона сразу, " +
                        $"оглушение {ThunderStun:0} с, ошеломление (медленнее ×{DazeSpeed:0.#}) {ThunderDaze:0} с. Перезарядка {BaseCooldown(t) / 60f:0} мин.";
@@ -120,6 +133,7 @@ public static class SkillInfo
             case SkillType.Caltrops: return new[] { UpgradeType.CaltropsCooldown, UpgradeType.CaltropsDamage, UpgradeType.CaltropsDuration };
             case SkillType.FrostNova: return new[] { UpgradeType.FrostCooldown, UpgradeType.FrostRadius, UpgradeType.FrostDuration };
             case SkillType.Thunder: return new[] { UpgradeType.ThunderCooldown, UpgradeType.ThunderDamage, UpgradeType.ThunderRadius };
+            case SkillType.FireNova: return new[] { UpgradeType.FireCooldown, UpgradeType.FireDamage, UpgradeType.FireRadius, UpgradeType.FireDuration };
             default: return new[] { UpgradeType.NitroCooldown, UpgradeType.NitroDuration };
         }
     }

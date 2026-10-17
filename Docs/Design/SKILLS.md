@@ -1,15 +1,16 @@
-# Truck skills (caltrops, frost nova, truck thunder, nitro)
+# Truck skills (caltrops, frost nova, truck thunder, nitro, fire nova)
 
 **Status:** built, compiles, checked in Play Mode through the debug hooks (buy, use, effects on ants, save/reload, level-up pool, HUD, garage page, Help page). Not play-tested for feel or balance; numbers and prices are first guesses.
 
 ## What it does
-- Four skills, bought **once each** in the garage (new left-panel place **«Умения»**, same preview → buy flow as the other places) with base biomass, used with a hotkey in play:
+- Five skills (fire nova added 2026-10-17), bought **once each** in the garage (new left-panel place **«Умения»**, same preview → buy flow as the other places) with base biomass, used with a hotkey in play:
 
 | Skill | Key | Price | Cooldown | Effect |
 |---|---|---|---|---|
 | Шипы-«ежи» (caltrops) | **Z** | 300 | 120 s | 5 s the truck drops spike patches from the rear (one every 1.8 m of travel). Each patch lies 10 s, radius 1.6 m. An ant on a patch takes 2 dmg/s (tick 0.5 s) and gets **bleeding** (2 dmg/s for 5 s, refreshed while it stands there) |
 | Ледяная волна (frost nova) | **V** | 400 | 120 s | Ants within 5.2 m (≈ one truck length, diameter ≈ 2 lengths): stunned 2 s, then slowed (×0.45, the Frozen-ammo factor) for 5 s more. Placeholder: blue disc + ice slabs on each ant |
 | Грузовой гром (thunder) | **G** | 800 | 240 s | Ants within 15.6 m (≈ 3 lengths): 100 damage at once, stun 1 s, **daze** (speed ×0.5) until 2 s after the stun. Placeholder: slanted white bolt per ant (nearest 14), flash discs, lavender ground disc |
+| Огненная волна (fire nova) | **N** | 500 (1.25x frost) | 150 s (1.25x frost) | Same circle as the frost nova (5.2 m): every ant gets one burning stack, the fire-ammo DoT (6 dmg/s, ticks 0.5 s) for 5 s. Placeholder: orange + red expanding discs, no per-ant flames |
 | Нитро (nitro) | **B** | 350 | 120 s | 5 s: engine power ×1.3 (gearing top speed and torque curve, so about +30 % at the wheels), rev limiter and speed cap off. Eased in/out over 0.4 s. Orange trail + light at the rear |
 
 - **HUD:** one small plate per **bought** skill at the bottom centre: key letter, short name, dark radial sweep and seconds while recharging (amber with the effect time while caltrops/nitro run), green tint when ready. No tip text.
@@ -20,6 +21,7 @@
 | Caltrops | cooldown (−%), damage (+% to patch and bleed damage), duration (+% drop time) |
 | Frost nova | cooldown, radius (+%), duration (+% to stun and slow time) |
 | Thunder | cooldown, damage (+%), radius (+%) |
+| Fire nova | cooldown, damage (+% burn damage), radius (+%), duration (+% burn time); red tag (Firepower) |
 | Nitro | cooldown, duration (+%) |
 
   Cooldown cards multiply (Π(1−v)), at most 60 % shorter. Damage/radius/duration cards add up. Nitro has no damage/radius card (nothing to scale); caltrops/thunder/nitro have no "power" card; frost has no damage card (it deals none).
@@ -27,6 +29,7 @@
 
 ## Where the code is
 - `Scripts/Game/Skills/SkillInfo.cs`: enum `SkillType`, all numbers, names, keys, prices, descriptions, card lists.
+- Fire nova: `TruckSkills.CastFireNova`, `AntManager.ApplyBurn` (+ ant field `fireScale`, used in `UpdateStatus`).
 - `Skills/TruckSkills.cs`: per-truck component (added in `TruckEntity.Awake`, `truck.Skills`): ownership, cooldowns, input (Z/V/G/B), the four effects, caltrop patch list. `Report()` for tests.
 - `Skills/SkillFx.cs`: all placeholder visuals (procedural spike mesh, discs, ice slabs, bolt line renderers, nitro trail). `DebugLifeScale` makes them last longer for screenshots.
 - `Skills/SkillHud.cs`: HUD plates (self-installing, own canvas sort 4).
@@ -57,7 +60,11 @@
 | Skill cards use the existing three categories for colour/tag (caltrops+thunder red, nitro green, frost blue); they are not in `Cards.Firepower/Mobility/Defence` | Those lists feed the base pool; skill cards are added per bought skill. A 4th "skills" category would touch the card UI |
 | Slot machine pool includes skill cards of bought skills | It uses the same pool function; spins stay "any card" |
 
+| Fire nova uses `AntManager.fireStacks/fireUntil` (1 stack) with a per-ant `fireScale` for the damage card; price and cooldown are computed from the frost nova's (`FireNovaPriceFactor`, `FireNovaCooldownFactor`) | Request: 1.25x of frost nova; reuses the fire-ammo burn. The truck's own damage bonus (ammo-belt work) is not applied yet (marked TODO in `TruckSkills.FireNovaDamageFactor`); only the fire-nova damage card scales it |
+| Key N | Free (checked all `Key` uses) |
+
 ## Known gaps
+- Fire nova: tested on giants only (stack, 5 s burn and falling HP seen); no flames on ants (AmmoVfx burning-attach API did not exist yet: switch `CastFireNova` to it when it lands). A fire-ammo hit on a burning ant shortens the burn to 3 s and keeps the nova's damage scale until the burn ends. Fire damage numbers use the existing Fire colour.
 - **Balance is untested**: prices, cooldowns, damage 2 dps / 100, radii, nitro +30 % are the numbers from the request or guesses; nothing was played for a real session.
 - Tested only via debug calls and a scripted drive on the flat test polygon; the Z/V/G/B key presses themselves were not sent (input code is trivial, `wasPressedThisFrame` like the other keys).
 - Visuals are placeholders and not tuned: nova discs are plain translucent circles, ice slabs are boxes (capped at 40), bolts are single lines (cap 14), no sound except the explosion sample for thunder, no frost tint on ants, no bleeding visual (only red damage numbers). Nitro has no engine sound change and no screen effect.
@@ -74,4 +81,5 @@
 - Blender: request #22 in `Docs/Blender/REQUESTS.md` (optional models for the placeholders), mirrored in `blenderAgentDirectory/REQUESTS_FROM_UNITY.md`.
 
 ## Implementation log
+- 2026-10-17: fire nova (5th skill, key N, 4 cards) added; `SkillType` appended so saves stay valid (`skillsOwned` bit 4, cooldown array resized on load).
 - 2026-10-17: everything above built in one pass (skills, ant statuses, nitro, shop page, HUD, 11 cards, save fields, Help page, debug hooks, placeholder FX). Fixed during testing: nitro too weak (torque only → power factor), skills blocked on the garage pad (`InGarage` check removed), lightning invisible from the top-down camera (slanted bolt + impact flash), Help page columns overlapping (three columns).
