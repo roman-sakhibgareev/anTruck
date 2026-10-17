@@ -28,3 +28,12 @@ Blender MCP is set up (see `Docs/Blender/BLENDER_MCP.md`; do not reinstall). For
 ## Keep the Help page current
 
 When adding or changing a key/mouse binding, add it to the pause menu's Help page in the same piece of work (`MenuUI.HelpDriving` / `HelpCombat` / `HelpInterface`). Do not add new always-on tip lines to the HUD.
+
+## Unity lock (shared editor)
+
+Several sessions drive the same Unity editor; take the lock before touching it (recompile, Play Mode, eval, menu builds, tests). Full details: `Docs/Design/UNITY_LOCK.md`.
+
+- One command: `bash Tools/unity-lock.sh run <session-name> -- unity command ...`
+- A whole sequence (edit -> recompile -> play -> test -> stop): `bash Tools/unity-lock.sh acquire <session-name>` ... `bash Tools/unity-lock.sh release <session-name>` (lease 20 min, re-run `acquire` to extend; always release, also on failure).
+- `bash Tools/unity-lock.sh status` shows who holds it. Waiting is automatic (default 15 min); never `--force` release another session's live lock, never kill Unity.
+- Read-only things that do not touch the editor (editing .cs/docs, git) need no lock, but do not edit .cs files while someone else holds the lock in Play Mode.
