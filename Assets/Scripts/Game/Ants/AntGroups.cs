@@ -89,6 +89,7 @@ public abstract class AntGroup
     // Scratch values of the materializer, refreshed every frame.
     public float playerDistance;
     public int desired;
+    public bool holdAnts;   // anchor out of range but ants near the truck: neither spawn nor despawn
 
     public abstract GroupKind Kind { get; }
     public int Workers => counts[(int)AntRoleType.Worker];

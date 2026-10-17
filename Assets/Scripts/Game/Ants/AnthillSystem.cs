@@ -1533,9 +1533,26 @@ public partial class AnthillSystem : MonoBehaviour
             AntGroup g = groups[i];
             g.playerDistance = AntManager.DistanceToPlayers(g.position);
             g.desired = 0;
+            g.holdAnts = false;
             bool shown = g.Materialized > 0 || g.queenAnt != null;
             float radius = shown ? exit : enter;
-            if ((g.Population > 0 || g.hasQueen) && g.playerDistance < radius) candidates.Add(g);
+            if (!(g.Population > 0 || g.hasQueen)) continue;
+            if (g.playerDistance < radius)
+            {
+                candidates.Add(g);
+            }
+            else if (shown)
+            {
+                // The anchor (a hill) is out of range but some of its ants still chase the truck
+                // nearby: keep exactly those, spawn nothing new (ANT_VANISH.md).
+                float nearest = NearestMaterializedDistance(g);
+                if (nearest < exit)
+                {
+                    g.holdAnts = true;
+                    g.playerDistance = nearest;
+                    candidates.Add(g);
+                }
+            }
         }
 
         // Closest groups get their ants first (a queen before her ants); the global cap cuts
@@ -1546,6 +1563,12 @@ public partial class AnthillSystem : MonoBehaviour
         for (int i = 0; i < candidates.Count; i++)
         {
             AntGroup g = candidates[i];
+            if (g.holdAnts)
+            {
+                g.desired = g.Materialized;
+                budget -= g.desired + (g.queenAnt != null ? 1 : 0);
+                continue;
+            }
             if (g.hasQueen && g.QueenShown && budget > 0)
             {
                 wantQueen.Add(g);
@@ -1559,6 +1582,7 @@ public partial class AnthillSystem : MonoBehaviour
         for (int i = 0; i < groups.Count && despawns > 0; i++)
         {
             AntGroup g = groups[i];
+            if (g.holdAnts) continue;
             if (g.queenAnt != null && !wantQueen.Contains(g))
             {
                 ants.Despawn(g.queenAnt);
@@ -1580,6 +1604,7 @@ public partial class AnthillSystem : MonoBehaviour
         for (int i = 0; i < candidates.Count && spawns > 0; i++)
         {
             AntGroup g = candidates[i];
+            if (g.holdAnts) continue;
             if (wantQueen.Contains(g) && g.queenAnt == null && ants.AliveCount < settings.maxMaterializedAnts)
             {
                 SpawnQueen(g);
@@ -1596,6 +1621,15 @@ public partial class AnthillSystem : MonoBehaviour
                 }
             }
         }
+    }
+
+    // Distance from the nearest player truck to the group's closest materialized ant (queen included).
+    static float NearestMaterializedDistance(AntGroup g)
+    {
+        float best = float.MaxValue;
+        for (int i = 0; i < g.ants.Count; i++) best = Mathf.Min(best, AntManager.DistanceToPlayers(g.ants[i].position));
+        if (g.queenAnt != null) best = Mathf.Min(best, AntManager.DistanceToPlayers(g.queenAnt.position));
+        return best;
     }
 
     // Materialized share of one role: the group's desired number split by its composition.
