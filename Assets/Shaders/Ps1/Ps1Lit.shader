@@ -223,7 +223,11 @@ Shader "Ps1/Lit"
                     // quantise in gamma space so the banding looks like 15-bit output
                     half3 g = LinearToSRGB(saturate(c));
                     float levels = exp2(_Ps1_Colour.x) - 1.0;
-                    g = floor(g * levels + 0.5) / levels;   // plain banding, no dither (dotted grain removed 2026-10-17)
+                    // Brightness banding only: quantise the brightest channel and scale the others with it. Per-channel
+                    // rounding gave smooth light gradients on neutral ground purple/olive/red bands (channels crossing
+                    // their steps at different spots; BASE_GROUND.md, 2026-10-17).
+                    float mx = max(g.r, max(g.g, g.b));
+                    g *= floor(mx * levels + 0.5) / levels / max(mx, 1e-4);
                     c = SRGBToLinear(saturate(g));
                 }
                 return half4(c, saturate(alpha));

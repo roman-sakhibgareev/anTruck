@@ -41,7 +41,9 @@ Shader "Ps1/Post"
 
                 // quantise, no dither
                 float levels = exp2(_Ps1_Colour.x) - 1.0;
-                g = floor(saturate(g) * levels + 0.5) / levels;
+                g = saturate(g);
+                float mx = max(g.r, max(g.g, g.b));   // hue-preserving: see Ps1Lit.shader / BASE_GROUND.md
+                g *= floor(mx * levels + 0.5) / levels / max(mx, 1e-4);
 
                 // vignette AFTER the quantise: a smooth radial gradient run through 4-bit banding without dither
                 // showed as concentric ellipses over the whole screen (2026-10-17)
