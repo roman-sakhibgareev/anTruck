@@ -144,12 +144,14 @@ public class Sfx : MonoBehaviour
             }
         }
         engineVolume = Mathf.MoveTowards(engineVolume, target, Time.unscaledDeltaTime * 0.5f);
-        engine.volume = engineVolume * gain * EngineVolume;
-        synth.Set(feel, load, cyl, turbo);
+        float outGain = engineVolume * gain * EngineVolume;
+        engine.volume = 1f;   // the volume is applied inside the synth (see EngineSynth)
+        engine.mute = outGain < 0.0005f;
+        synth.Set(feel, load, cyl, turbo, outGain);
         if (EngineLog != null && game != null && game.LocalTruck != null && game.LocalTruck.Car != null)
         {
             var c = game.LocalTruck.Car;
-            EngineLog.Add($"{Time.time:0.00} g{c.Gear} {(c.Shifting ? "S" : "-")} rpm{c.Rpm:0} km/h{c.SpeedKmh:0.0} thr{c.Throttle:0.0} feel{feel:0} fireHz{synth.FireHz:0.0} clat{synth.Clatter:0.00} cyl{cyl} cb{synth.Callbacks} peak{synth.Peak:0.000} rms{Mathf.Sqrt(synth.MeanSquare):0.000} vol{engine.volume:0.000}");
+            EngineLog.Add($"{Time.time:0.00} g{c.Gear} {(c.Shifting ? "S" : "-")} rpm{c.Rpm:0} km/h{c.SpeedKmh:0.0} thr{c.Throttle:0.0} feel{feel:0} fireHz{synth.FireHz:0.0} clat{synth.Clatter:0.00} cyl{cyl} cb{synth.Callbacks} peak{synth.Peak:0.000} rms{Mathf.Sqrt(synth.MeanSquare):0.000} vol{outGain:0.000}");
         }
     }
 

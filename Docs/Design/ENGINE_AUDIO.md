@@ -19,6 +19,7 @@
 - **Load:** the throttle pedal raises thump strength and volume (chug rises under load) and slightly lowers the clatter share.
 - **Turbo:** only trucks over 7 t (Урал, КамАЗ, КрАЗ) get a faint whistle (1.5..4 kHz sine, scaled by load x rpm). Turbo-less otherwise.
 - **Shift dip.** The feel rpm is lowered 7% and the volume up to 50% over a half sine of `ShiftProgress` (0..1 over the shift), so it follows the (tunable) shift time. Revs fall at an upshift because the gearbox rpm does.
+- **Volume lives in the synth.** `AudioSource.volume` does not scale what `OnAudioFilterRead` writes (measured: the output level ignored the volume), so `Sfx.Update` passes the final gain (engine ramp x shift dip x Engine slider) to `EngineSynth.Set`, which multiplies it in (smoothed) and `Sfx` also mutes the source below 0.0005. This is what keeps the engine silent in the main menu, paused (Esc / level-up / menu), and with a dead truck (same condition as before: started, not paused, local truck alive). The garage slowdown is not a pause, so it still plays.
 - Controls are smoothed per sample (~15 ms) inside the audio thread to avoid clicks.
 
 ## Decisions and deviations
@@ -46,3 +47,4 @@
 ## Implementation log
 - 2026-10-17: split volume (Effects / Engine, migrated from the old value), engine pitch/volume driven by gearbox rpm with shift dip, shift time x2 (see `DRIVING.md`). Test log, ГАЗ-АА full throttle, shiftTime 0.6: upshift 1->2 pitch 1.30 -> 0.97 over the shift (rpm 2840 -> 1838), volume 0.051 -> 0.025 at mid-shift; 2->3 pitch 1.66 -> 1.22; coasting upshift 3->4 pitch 1.39 -> 1.06.
 - 2026-10-17 (diesel): replaced the looped sine + pitch with `EngineSynth`. Test log (ГАЗ-АА, 4 cyl, full throttle, shift 0.6 s), feel rpm / firing Hz: idle 700 / 23 Hz; gear 1 at 2216 gear-rpm 1562 / 52; gear 2 climbs 1404 / 47 -> 2435 / 81; upshift 2->3 drops to 1817 / 61 (clatter share 0.40 -> 0.54), volume at mid-shift 0.122 vs 0.227; 3rd 1733 / 58 -> 2389 / 80. Audio-thread callbacks counted (cb) and synth level rms 0.2-0.3, peak <0.47 (no clipping); `AudioListener.GetOutputData` rms 0.24.
+- 2026-10-17 (bug fix): the diesel synth was audible in the main menu and when paused because the source volume (0) was ignored by the filter. Gain is now applied inside the synth plus `mute`. Verified in Play Mode: menu peak 0, driving peak 0.09, paused peak ~0 (muted), resumed 0.09.

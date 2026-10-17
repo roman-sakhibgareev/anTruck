@@ -11,6 +11,9 @@ public class EngineSynth : MonoBehaviour
     volatile float loadTarget;
     volatile int cylinderCount = 4;
     volatile bool turbo;
+    // Output gain, applied here: AudioSource.volume does NOT scale what OnAudioFilterRead writes (measured), so the
+    // menu / pause silence and the Engine slider must be applied by the synth itself.
+    volatile float gainTarget;
 
     public float FeelRpm { get; private set; }
     public float FireHz => FeelRpm / 120f * cylinderCount;
@@ -21,13 +24,13 @@ public class EngineSynth : MonoBehaviour
 
     // Audio thread state.
     System.Random rng = new System.Random(11);
-    float rpm = 700f, load, phase, thumpPhase, thumpEnv, thumpAmp, clatterEnv, clatterAmp, lp, turboPhase, drift;
+    float rpm = 700f, gain, load, phase, thumpPhase, thumpEnv, thumpAmp, clatterEnv, clatterAmp, lp, turboPhase, drift;
     int stroke;
     int sampleRate = 48000;
 
-    public void Set(float feelRpm, float loadValue, int cylinders, bool hasTurbo)
+    public void Set(float feelRpm, float loadValue, int cylinders, bool hasTurbo, float outputGain)
     {
-        rpmTarget = feelRpm; loadTarget = loadValue; cylinderCount = cylinders; turbo = hasTurbo;
+        rpmTarget = feelRpm; loadTarget = loadValue; cylinderCount = cylinders; turbo = hasTurbo; gainTarget = outputGain;
         FeelRpm = feelRpm;
         // Knock is strongest at low revs and without load, as on a real diesel.
         Clatter = Mathf.Lerp(1f, 0.45f, Mathf.InverseLerp(700f, 2600f, feelRpm)) * Mathf.Lerp(1f, 0.8f, loadValue);
@@ -39,7 +42,7 @@ public class EngineSynth : MonoBehaviour
 
     void OnAudioFilterRead(float[] data, int channels)
     {
-        float tgtRpm = rpmTarget, tgtLoad = loadTarget;
+        float tgtRpm = rpmTarget, tgtLoad = loadTarget, tgtGain = gainTarget;
         int cyl = Mathf.Max(1, cylinderCount);
         bool hasTurbo = turbo;
         float dt = 1f / sampleRate;
@@ -49,6 +52,7 @@ public class EngineSynth : MonoBehaviour
             // Smooth the controls per sample (about 15 ms): fast enough to hear a shift, slow enough to avoid clicks.
             rpm += (tgtRpm - rpm) * 0.0014f;
             load += (tgtLoad - load) * 0.0007f;
+            gain += (tgtGain - gain) * 0.002f;
             float rpm01 = Mathf.Clamp01((rpm - 700f) / 1900f);
 
             float fireHz = rpm / 120f * cyl;
@@ -88,7 +92,7 @@ public class EngineSynth : MonoBehaviour
                 if (turboPhase > 1f) turboPhase -= 1f;
                 s += Mathf.Sin(turboPhase * 6.2831853f) * 0.025f * load * rpm01;
             }
-            s = s / (1f + Mathf.Abs(s));   // soft clip
+            s = s / (1f + Mathf.Abs(s)) * gain;   // soft clip, then the output gain
             for (int c = 0; c < channels; c++) data[i + c] = s;
             float abs = s < 0f ? -s : s;
             if (abs > pk) pk = abs;
