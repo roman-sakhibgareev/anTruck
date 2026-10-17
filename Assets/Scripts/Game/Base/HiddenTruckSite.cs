@@ -15,6 +15,10 @@ public class HiddenTruckSite : MonoBehaviour
     public BoxCollider coverBox;
     public BoxCollider truckBox;
 
+    // Heading of the parked truck (set by HiddenTruckPlacer), and why the spot was chosen (debug).
+    public float Yaw { get; set; }
+    public string PlacementNote { get; set; }
+
     public Phase PhaseNow { get; private set; }
     public TruckSpec Spec => TruckSpecs.Get(truckId);
 
@@ -24,6 +28,7 @@ public class HiddenTruckSite : MonoBehaviour
 
     void Awake()
     {
+        Yaw = transform.eulerAngles.y;
         if (cover != null)
         {
             coverScale = cover.localScale;

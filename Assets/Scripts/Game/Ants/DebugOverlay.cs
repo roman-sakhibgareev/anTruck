@@ -24,6 +24,7 @@ public class DebugOverlay : MonoBehaviour
     int debugTier = -1; // -1 = natural odds
     CardTier? DebugTier => debugTier < 0 ? (CardTier?)null : (CardTier)debugTier;
     int debugAffix;
+    int debugHidden;
 
     public bool IsVisible => visible;
     float fps;
@@ -142,6 +143,10 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "→ на базу", options.TeleportToBase);
         AddButton(() => "→ в ангар + гараж", options.OpenGarage);
         AddButton(() => "→ полигон (плоская сетка)", () => TestPolygon.TeleportTruck(options));
+        AddStepper(() => options.HiddenTruckLabel(debugHidden),
+            () => debugHidden = (debugHidden + 6) % 7, () => debugHidden = (debugHidden + 1) % 7);
+        AddButton(() => "→ к скрытому грузовику", () => options.TeleportToHiddenTruck(debugHidden));
+        AddButton(() => "Скрытые грузовики → лог", options.LogHiddenTrucks);
         AddButton(() => "Убить грузовик", options.KillTruck);
 
         Group("Муравьи");

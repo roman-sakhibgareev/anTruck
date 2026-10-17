@@ -264,9 +264,11 @@ public class GameManager : MonoBehaviour
         EntityIds.Reset();
 
         bool loaded = false;
+        HiddenTruckSave[] savedSpots = null;
         if (load && SaveSystem.TryLoad(out SaveData data))
         {
             loaded = true;
+            savedSpots = data.hiddenTrucks;
             ApplySave(data);
         }
         else
@@ -294,7 +296,8 @@ public class GameManager : MonoBehaviour
         upgrades.SetSeed(Seed);
         PlaceTruckAtBase(localTruck);
         SetTruckActive(localTruck, true);
-        if (hiddenTrucks != null) hiddenTrucks.Refresh();
+        if (hiddenTrucks != null) hiddenTrucks.Arrange(savedSpots);
+        if (!loaded && hiddenTrucks != null) Save();   // the first save above ran before the spots were rolled
         if (cameraFollow != null) cameraFollow.target = localTruck.transform;
         Evolution.Sync();
         Blood.Clear();
@@ -353,6 +356,7 @@ public class GameManager : MonoBehaviour
             stats = Stats,
             world = anthills.CaptureState(),
             fog = FogOfWar.Encode(),
+            hiddenTrucks = hiddenTrucks != null ? hiddenTrucks.CaptureSpots() : null,
         };
         foreach (var p in players)
         {

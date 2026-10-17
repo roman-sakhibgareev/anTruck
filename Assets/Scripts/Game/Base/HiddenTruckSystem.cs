@@ -41,6 +41,20 @@ public class HiddenTruckSystem : MonoBehaviour
         sites = FindObjectsByType<HiddenTruckSite>(FindObjectsInactive.Include);
     }
 
+    // New game / loaded save: put every truck on its spot (saved ones where they were, the rest
+    // rolled from the game's seed), then reset the phases like Refresh.
+    public void Arrange(HiddenTruckSave[] saved)
+    {
+        HiddenTruckPlacer.Arrange(sites, saved, game);
+        arranged = true;
+        Refresh();
+    }
+
+    bool arranged;
+
+    // Null before the first Arrange (the scene positions are not a game's spots).
+    public HiddenTruckSave[] CaptureSpots() => arranged ? HiddenTruckPlacer.Capture(sites) : null;
+
     // After a new game / a loaded save: delivered trucks are gone, the rest are hidden again.
     public void Refresh()
     {

@@ -157,6 +157,37 @@ public class DebugOptions : MonoBehaviour
         TeleportTruck(nearest.position + dir.normalized * (nearest.radius + 30f));
     }
 
+    List<HiddenTruckSite> HiddenSorted()
+    {
+        var system = game != null ? game.hiddenTrucks : null;
+        var list = new List<HiddenTruckSite>();
+        if (system != null) list.AddRange(system.Sites);
+        list.Sort((a, b) => a.transform.position.magnitude.CompareTo(b.transform.position.magnitude));
+        return list;
+    }
+
+    // Overlay label for hidden truck 'index' (by distance from the base): model, spot, phase.
+    public string HiddenTruckLabel(int index)
+    {
+        var list = HiddenSorted();
+        if (index < 0 || index >= list.Count) return "Скрытый грузовик: —";
+        var s = list[index];
+        var p = s.transform.position;
+        return $"Скрытый {index + 1}: {s.truckId} ({p.x:0}, {p.z:0}) {p.magnitude:0} м, {s.PhaseNow}";
+    }
+
+    // Writes every hidden truck's spot and why it was chosen to the console.
+    public void LogHiddenTrucks()
+    {
+        var list = HiddenSorted();
+        for (int i = 0; i < list.Count; i++)
+        {
+            var s = list[i];
+            var p = s.transform.position;
+            Debug.Log($"Hidden truck {i + 1}: {s.truckId} at ({p.x:0.0}, {p.y:0.0}, {p.z:0.0}), {p.magnitude:0} m from base, yaw {s.Yaw:0}, cover {s.coverName}, {s.PhaseNow} [{s.PlacementNote}]");
+        }
+    }
+
     // Puts the truck in front of hidden truck 'index' (0 = nearest to the base), facing the same way,
     // with the rear hitch about 'gap' metres from the truck's front eyes.
     public void TeleportToHiddenTruck(int index, float gap = 6f)
