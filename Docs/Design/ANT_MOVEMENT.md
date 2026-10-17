@@ -70,3 +70,11 @@
 - 2026-10-10: v3 - dodge reads the weapon aim line instead of scanning bullets, gated by "recently hit", reaction interval and a per-ant reflex share. Removed `dodgeLookAhead`/`dodgeMinTime`; added `dodgeAlertTime`, `dodgeChance`, `dodgeCheckInterval`.
 - 2026-10-17: legless ants cannot move; worker cargo 3x with bob/sway.
 - 2026-10-17: limb loss 2x harder (`limbChanceScale`); leg slowdown only under 25% HP.
+- 2026-10-17: all ants turn 2x as fast (`AntRole.TurnRateMultiplier`), shield ants excluded. See "Turn rate" below and [TRUCK_RAMMING.md](TRUCK_RAMMING.md).
+
+## Turn rate x2 (2026-10-17)
+**Status:** built, compiles; turning feel not judged by eye.
+- `AntRole.TurnSpeed` = (role `turnSpeed` or `nativeTurnSpeed`) x `TurnRateMultiplier` (2), except `AntRoleType.Shield` (x1). One place, so workers, soldiers, hoppers, exploders, leafcutters, burrowers, spitters, queens, giants, hunters/elites and raid ants all follow; no per-role asset edits.
+- Affects every `TurnTowards(..., role.TurnSpeed * dt)` caller: in-place turn, moving turn (`movingTurnFactor`), bite facing, hopper jump turn, shield wall slots (shield stays at the old rate).
+- Not changed: `nativeTurnSpeed` (the Turn_L/R clip's native rate, used for animation speed `|w|/nativeTurnSpeed`, so the turn clip now plays up to 2x faster to match), the emerge `Slerp` (8/s, path-following), and ground-tilt `Slerp`.
+- Gaps: charge/strafe/dodge (`Approach`) use heading only through the same `TurnTowards`, so they just track the wanted direction tighter; a 2x turn rate can make the dodge sidestep and the wavy march look snappier. Not play-checked for foot sliding at 2x turn clip speed.

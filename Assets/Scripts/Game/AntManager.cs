@@ -183,6 +183,16 @@ public partial class AntManager : MonoBehaviour
     [Tooltip("…for this much damage at roadkillSpeed (grows with speed); queens are too big to ram.")]
     public float roadkillDamage = 40f;
     public float roadkillCooldown = 0.5f;
+    [Header("Ramming (Docs/Design/TRUCK_RAMMING.md)")]
+    [Tooltip("Stun of a rammed ant at roadkillSpeed and at ramFullSpeed (s), linear in between.")]
+    public float ramStunMin = 0.5f;
+    public float ramStunMax = 1.5f;
+    [Tooltip("Impact speed (m/s) that gives the longest stun and the full truck damage ramp.")]
+    public float ramFullSpeed = 25f;
+    [Tooltip("Damage the truck takes ramming a size-1 ant at roadkillSpeed (grows linearly with speed; x ram weight of the role).")]
+    public float ramTruckDamage = 3f;
+    [Tooltip("Ram damage to a giant, as a share of the normal ram damage (queens are never rammed).")]
+    public float ramGiantDamageFactor = 0.25f;
 
     [Header("Roles")]
     [Tooltip("Workers of an attacking group only bite a truck this close to them; the rest keep working.")]
@@ -1219,9 +1229,10 @@ public partial class AntManager : MonoBehaviour
 
         if (dist < r)
         {
-            if (truck.Speed >= roadkillSpeed && a.Role != AntRoleType.Queen && !a.role.IsGiant && a.rammedTimer <= 0f)
+            if (truck.Speed >= roadkillSpeed && a.Role != AntRoleType.Queen && a.rammedTimer <= 0f)
             {
                 a.rammedTimer = roadkillCooldown;
+                RamImpact(a, truck, closest);
                 if ((a.affixes & EliteAffix.Spiked) != 0)
                 {
                     WorldActions.ApplyDamage(truck.Id, settings.spikeDamage, a.id);
@@ -1229,7 +1240,7 @@ public partial class AntManager : MonoBehaviour
                 }
                 Blood.Hit(a.AimPoint, truck.transform.forward + Vector3.up * 0.3f, roadkillDamage, false);
                 Sfx.Play(Sfx.Id.Squash, a.position);
-                WorldActions.ApplyDamage(a.id, roadkillDamage * truck.Speed / roadkillSpeed * (truck.Stats != null ? truck.Stats.RamMultiplier : 1f), truck.Id);
+                WorldActions.ApplyDamage(a.id, roadkillDamage * truck.Speed / roadkillSpeed * (truck.Stats != null ? truck.Stats.RamMultiplier : 1f) * (a.role.IsGiant ? ramGiantDamageFactor : 1f), truck.Id);
                 if (!a.alive) return true;
             }
             Vector3 normal = dist > 0.001f ? delta / dist : t.right * (Vector3.Dot(a.position - t.position, t.right) >= 0f ? 1f : -1f);
@@ -1241,6 +1252,7 @@ public partial class AntManager : MonoBehaviour
         }
 
         if (truck != attackTarget || truck.IgnoredByAnts || dist > reach) return false;
+        if (Time.time < a.stunUntil) return false;      // stunned (ram, shock): no bite until it comes round
         a.biteTimer -= dt;
         if (a.biteTimer <= 0f && a.actionTimer <= 0f)
         {
@@ -1258,6 +1270,39 @@ public partial class AntManager : MonoBehaviour
             BiteFx(a, closest, ImpactFx.Surface.Metal);
         }
         return false;
+    }
+
+    // Weight of an ant in a collision with the truck (size 1 = a soldier).
+    static float RamWeight(AntRole r)
+    {
+        switch (r.type)
+        {
+            case AntRoleType.Worker: return 0.5f;
+            case AntRoleType.Shield: return 0.5f;
+            case AntRoleType.Giant: return 5f;
+            case AntRoleType.GiantTitan: return 8f;
+            case AntRoleType.GiantHorror: return 10f;
+            default: return 1f;
+        }
+    }
+
+    // The truck hits an ant at speed: the ant is stunned (longer the faster), the truck takes damage
+    // by speed and ant weight. Shield ants stay in the wall (no stun, light impact); giants stun briefly.
+    void RamImpact(Ant a, TruckEntity truck, Vector3 point)
+    {
+        float speed = truck.Speed;
+        float k = Mathf.InverseLerp(roadkillSpeed, Mathf.Max(roadkillSpeed + 1f, ramFullSpeed), speed);
+        if (a.role.type != AntRoleType.Shield)
+        {
+            float stun = Mathf.Lerp(ramStunMin, ramStunMax, k) * (a.role.IsGiant ? 0.5f : 1f);
+            a.stunUntil = Mathf.Max(a.stunUntil, Time.time + stun);
+            a.moveSpeed = 0f;
+            if (a.actionTimer > 0f) a.actionTimer = 0f;     // a bite in progress is knocked off
+        }
+        float dmg = ramTruckDamage * speed / roadkillSpeed * RamWeight(a.role);
+        if (dmg <= 0f || truck.IgnoredByAnts) return;
+        DamageNumbersFx.Show(truck.Id, truck.transform.position + Vector3.up * 2.5f, dmg, DamageNumbersFx.Kind.Explosion, false);
+        WorldActions.ApplyDamage(truck.Id, dmg, a.id);
     }
 
     // Small impact puff where a biting ant meets a wall or the truck; skipped when far from the camera.

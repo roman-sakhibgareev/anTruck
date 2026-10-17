@@ -102,7 +102,9 @@ public class AntRole : ScriptableObject
     public float NativeCripple => nativeCrippleSpeed * scale;
     public float WalkSpeed => walkSpeed > 0f ? walkSpeed : NativeWalk;
     public float RunSpeed => runSpeed > 0f ? runSpeed : NativeRun;
-    public float TurnSpeed => turnSpeed > 0f ? turnSpeed : nativeTurnSpeed;
+    // All ants turn twice as fast as their base rate (Docs/Design/ANT_MOVEMENT.md); shield ants keep the old one.
+    public const float TurnRateMultiplier = 2f;
+    public float TurnSpeed => (turnSpeed > 0f ? turnSpeed : nativeTurnSpeed) * (type == AntRoleType.Shield ? 1f : TurnRateMultiplier);
     public float Radius => collisionRadius * scale;
     public float Height => modelSize.y * scale;
     public float Length => modelSize.z * scale;
