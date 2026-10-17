@@ -42,7 +42,20 @@ public class WeaponController : MonoBehaviour
     [Tooltip("Index of the truck mount (which weapons obey manual mode is chosen per mount in the pause menu).")]
     public int mountIndex;
 
+    [Tooltip("Seconds between target searches while the weapon has no target (and for tower selectors).")]
     public float retargetInterval = 0.15f;
+    [Tooltip("Truck weapons with a live target: seconds between 'is there a clearly better target' checks.")]
+    public float recheckInterval = 0.45f;
+    [Tooltip("A locked target is kept at least this long unless it dies / leaves range / is blocked.")]
+    public float minLockTime = 0.6f;
+    [Tooltip("Closest mode: switch only if the new ant is this fraction closer than the current one...")]
+    public float switchCloserRatio = 0.25f;
+    [Tooltip("...and at least this many metres closer.")]
+    public float switchCloserMeters = 3f;
+    [Tooltip("Fattest/weakest modes: switch only if the new ant's HP is this factor higher (fattest) / lower (weakest).")]
+    public float switchHpFactor = 1.5f;
+    [Tooltip("After a switch, keep firing at the old ant while the barrel still points at it, for this long (s).")]
+    public float slewFireWindow = 0.5f;
     [Tooltip("Fires when the barrel is within max(this, spread/2) degrees of the aim point.")]
     public float aimTolerance = 3f;
     public float idleReturnDelay = 1.5f;
@@ -74,6 +87,10 @@ public class WeaponController : MonoBehaviour
     int antTargetId;
     int seenModeVersion;
     float retargetTimer;
+    float lockTime;
+    AntManager.Ant prevTarget;
+    int prevTargetId;
+    float prevUntil;
     float cooldown;
     float idleTime;
     float recoil;
@@ -145,21 +162,24 @@ public class WeaponController : MonoBehaviour
                 var forced = TargetSwitch.Current;
                 if (forced != null && forced != antTarget && CanEngage(forced.AimPoint, range))
                 {
-                    antTarget = forced;
-                    antTargetId = forced.id;
-                    hillTarget = null;
+                    SetTarget(forced);
                 }
             }
         }
         retargetTimer -= dt;
+        lockTime += dt;
+        if (antTarget == null && retargetTimer > retargetInterval) retargetTimer = retargetInterval;
         if (!manual && retargetTimer <= 0f)
         {
             retargetTimer = retargetInterval;
             // Keep the current ant while it's valid (unless priorities decide).
             // Truck weapons re-pick every interval in every mode (closest too), so the lock follows the current nearest/fattest/weakest
             // ant instead of sticking to one until it dies. A Tab-forced target is kept.
-            if (antTarget == null || TargetSelector != null || (truckWeapon && !(TargetSwitch.Current != null && TargetSwitch.Current == antTarget))) FindTarget(ants, range);
+            if (antTarget == null || TargetSelector != null) FindTarget(ants, range);
+            else if (truckWeapon && lockTime >= minLockTime && !(TargetSwitch.Current != null && TargetSwitch.Current == antTarget)) RetargetIfClearlyBetter(ants, range);
             if (antTarget == null && hillTarget == null) FindHill(range);
+            // With a target, re-check less often; without one, search at the short interval (no pause after a kill).
+            if (antTarget != null && truckWeapon && TargetSelector == null) retargetTimer = recheckInterval;
         }
 
         float turn = Stats.TurnSpeed;
@@ -192,7 +212,12 @@ public class WeaponController : MonoBehaviour
 
             Vector3 toAim = point - PivotPosition;
             float error = Vector3.Angle(pitchPivot.forward, toAim);
-            if (cooldown <= 0f && error <= FireTolerance)
+            bool canFire = error <= FireTolerance;
+            // Slewing to a new target: keep shooting at the old one while the barrel still points at it.
+            if (!canFire && prevTarget != null && Time.time < prevUntil && prevTarget.alive && prevTarget.id == prevTargetId
+                && CanEngage(prevTarget.AimPoint, range))
+                canFire = Vector3.Angle(pitchPivot.forward, prevTarget.AimPoint - PivotPosition) <= FireTolerance;
+            if (cooldown <= 0f && canFire)
             {
                 Fire(range);
                 cooldown += 1f / Mathf.Max(0.01f, Stats.FireRate);
@@ -277,19 +302,51 @@ public class WeaponController : MonoBehaviour
             hillTarget = null;
     }
 
+    AntManager.Ant PickCandidate(AntManager ants, float range)
+    {
+        Func<AntManager.Ant, bool> reachable = b => CanEngage(b.AimPoint, range);
+        if (TargetSelector != null) return TargetSelector(PivotPosition, range, reachable);
+        if (truckWeapon && TargetModes.Current != TargetMode.Closest)
+            return ants.FindByHealth(PivotPosition, range, reachable, TargetModes.Current == TargetMode.Fattest);
+        return ants.FindNearest(PivotPosition, range, reachable);
+    }
+
     void FindTarget(AntManager ants, float range)
     {
         if (Ignoring || ants == null) return;
-        Func<AntManager.Ant, bool> reachable = b => CanEngage(b.AimPoint, range);
-        AntManager.Ant ant;
-        if (TargetSelector != null) ant = TargetSelector(PivotPosition, range, reachable);
-        else if (truckWeapon && TargetModes.Current != TargetMode.Closest)
-            ant = ants.FindByHealth(PivotPosition, range, reachable, TargetModes.Current == TargetMode.Fattest);
-        else ant = ants.FindNearest(PivotPosition, range, reachable);
+        var ant = PickCandidate(ants, range);
         if (ant == null) return;
+        SetTarget(ant);
+    }
+
+    void SetTarget(AntManager.Ant ant)
+    {
+        if (ant == antTarget) return;
+        if (antTarget != null) { prevTarget = antTarget; prevTargetId = antTargetId; prevUntil = Time.time + slewFireWindow; }
         antTarget = ant;
         antTargetId = ant.id;
         hillTarget = null;
+        lockTime = 0f;
+    }
+
+    // Truck weapons keep their lock; they only switch when the new candidate is clearly better (hysteresis, Docs/Design/TARGET_MODES.md).
+    void RetargetIfClearlyBetter(AntManager ants, float range)
+    {
+        if (Ignoring || ants == null || antTarget == null) return;
+        var cand = PickCandidate(ants, range);
+        if (cand == null || cand == antTarget) return;
+        bool better;
+        var mode = TargetModes.Current;
+        if (mode == TargetMode.Closest)
+        {
+            float cur = Vector3.Distance(PivotPosition, antTarget.AimPoint);
+            float neu = Vector3.Distance(PivotPosition, cand.AimPoint);
+            float gain = cur - neu;
+            better = gain >= cur * switchCloserRatio && gain >= switchCloserMeters;
+        }
+        else if (mode == TargetMode.Fattest) better = cand.health >= antTarget.health * switchHpFactor;
+        else better = cand.health * switchHpFactor <= antTarget.health;
+        if (better) SetTarget(cand);
     }
 
     // Nearest anthill whose dome can be hit (truck weapons only; ants come first).

@@ -46,3 +46,20 @@ The chosen mode is no longer saved in PlayerPrefs (`combat.targetMode` was stick
 ## Change 2026-10-17 (live retarget)
 
 Truck weapons now re-pick every `retargetInterval` (0.15 s) in all three modes, including Closest, so the lock moves to a nearer ant at once instead of staying on one until it dies (`WeaponController`, retarget block). A Tab-forced target is still kept. Non-truck weapons (towers) keep the old sticky behaviour. Cost: one nearest search per truck weapon per 0.15 s (was only on target loss); not profiled. Compile checked only, not seen in Play Mode.
+
+## Change 2026-10-17 (hysteresis; supersedes the "re-pick every 0.15 s" entry above)
+
+The 0.15 s re-pick made guns re-aim constantly and fire less. Now (`WeaponController`, public fields, all tunable):
+
+| Setting | Default | Meaning |
+|---|---|---|
+| `retargetInterval` | 0.15 s | search rate while there is no target (and tower selectors, unchanged) |
+| `recheckInterval` | 0.45 s | truck weapon with a target: how often to look for a clearly better one |
+| `minLockTime` | 0.6 s | a lock is kept this long unless the target dies / leaves range / loses LOS (those still drop it at once) |
+| `switchCloserRatio` / `switchCloserMeters` | 25 % / 3 m | Closest: switch only if the new ant is both this fraction and this many metres closer |
+| `switchHpFactor` | 1.5 | Fattest: new HP >= 1.5x current; Weakest: new HP <= current / 1.5 |
+| `slewFireWindow` | 0.5 s | after a switch the gun keeps firing while the barrel still points at the old (live) ant, instead of holding fire until the new one is in the cone |
+
+After a kill the next target is picked within 0.15 s (no wait for the 0.45 s check). Tab-forced targets are kept and bypass hysteresis. Applies to every truck weapon/mount incl. trailer guns (same controller); towers unchanged.
+
+**Known gaps:** compiled only; not run in Play Mode, no shots-per-second or time-not-firing measurement before/after. Turn speed / aim tolerance were not retuned. Numbers are first guesses.
