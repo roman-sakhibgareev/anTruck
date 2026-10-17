@@ -51,6 +51,7 @@ public class TruckEntity : MonoBehaviour
     public TruckAmmo Ammo { get; private set; }
     public TruckSkills Skills { get; private set; }
     public TruckTrailers Trailers { get; private set; }
+    public TruckEngine Engine { get; private set; }
 
     public bool IsAlive => Health != null && !Health.IsDead && isActiveAndEnabled;
     // Ants neither chase nor bite a dead truck. Inside the base a truck is only safe while the
@@ -112,6 +113,8 @@ public class TruckEntity : MonoBehaviour
         Ammo = GetComponent<TruckAmmo>() ?? gameObject.AddComponent<TruckAmmo>();
         Skills = GetComponent<TruckSkills>() ?? gameObject.AddComponent<TruckSkills>();
         Trailers = GetComponent<TruckTrailers>() ?? gameObject.AddComponent<TruckTrailers>();
+        Engine = GetComponent<TruckEngine>() ?? gameObject.AddComponent<TruckEngine>();
+        if (GetComponent<EngineVisuals>() == null) gameObject.AddComponent<EngineVisuals>();
         if (GetComponent<AmmoPackVisuals>() == null) gameObject.AddComponent<AmmoPackVisuals>();
         if (Id == 0) SetId(EntityIds.Next());
     }

@@ -221,7 +221,16 @@ public class TruckStats : MonoBehaviour
     public float DamageTakenMultiplier => Mathf.Max(0.4f, cardKeep[(int)UpgradeType.Plating]);
     // Skill cooldown cards: Π(1 − value), at most 60% shorter.
     public float SkillCooldownFactor(UpgradeType card) => Mathf.Max(0.4f, cardKeep[(int)card]);
-    public float FuelBurnMultiplier => Mathf.Max(0.3f, cardKeep[(int)UpgradeType.FuelEfficiency]) * Tire.fuelMul;
+    public float FuelBurnMultiplier => Mathf.Max(0.3f, cardKeep[(int)UpgradeType.FuelEfficiency]) * Tire.fuelMul * Engine.fuel;
+
+    // Garage engine upgrades (TruckEngine / ENGINE_UPGRADES.md): torque and top speed multipliers join the card ones.
+    public EngineBoost Engine { get; private set; } = EngineBoost.None;
+
+    public void SetEngine(EngineBoost engine)
+    {
+        Engine = engine;
+        Recalculate();
+    }
 
     // Installed tire (Wheels slot); drives the car's soft-ground grip and the slow resistance.
     public TireProfile Tire { get; private set; } = TireProfile.None;
@@ -233,8 +242,8 @@ public class TruckStats : MonoBehaviour
     }
     public float XpGainMultiplier => 1f + CardSum(UpgradeType.XpGain);
     public float RamMultiplier => 1f + CardSum(UpgradeType.Ram);
-    public float TorqueCardMult => 1f + CardSum(UpgradeType.Horsepower);
-    public float TopSpeedCardMult => 1f + CardSum(UpgradeType.Speed);
+    public float TorqueCardMult => (1f + CardSum(UpgradeType.Horsepower)) * Engine.torque;
+    public float TopSpeedCardMult => (1f + CardSum(UpgradeType.Speed)) * Engine.speed;
     public float ShiftCardMult => 1f + CardSum(UpgradeType.Transmission);
     // Max speed as the HUD shows it: the Speed stat (chassis, parts) with the max-speed cards.
     public float TopSpeed => Speed * TopSpeedCardMult;

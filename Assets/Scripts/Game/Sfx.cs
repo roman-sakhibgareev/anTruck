@@ -141,6 +141,8 @@ public class Sfx : MonoBehaviour
                 float mass = car.Profile.mass;
                 cyl = mass > 7000f ? 8 : mass > 3000f ? 6 : 4;
                 turbo = mass > 7000f;
+                var upgrade = game.LocalTruck.Engine;
+                if (upgrade != null) { cyl = Mathf.Min(8, cyl + upgrade.ExtraCylinders); turbo |= upgrade.HasTurbo; }   // ENGINE_UPGRADES.md
             }
         }
         engineVolume = Mathf.MoveTowards(engineVolume, target, Time.unscaledDeltaTime * 0.5f);

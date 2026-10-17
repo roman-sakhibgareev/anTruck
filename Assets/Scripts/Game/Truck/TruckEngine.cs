@@ -1,0 +1,163 @@
+using UnityEngine;
+
+// What the engine adds to the truck: multipliers on top of the chassis' own engine (1 = stock).
+public struct EngineBoost
+{
+    public float torque;   // engine torque (the garage shows it as power, hp)
+    public float speed;    // top speed (gearing)
+    public float fuel;     // fuel burn
+    public float mass;     // extra kg carried at the front
+
+    public static readonly EngineBoost None = new EngineBoost { torque = 1f, speed = 1f, fuel = 1f, mass = 0f };
+}
+
+// ALL numbers of the Engine garage category live here (ENGINE_UPGRADES.md). Change prices / bonuses in this class only.
+// A stage bonus is additive on top of the engine's base, and stages add up: after stage 3 the stock engine is
+// torque x(1 + 0.10 + 0.15 + 0.25) = x1.5, top speed x(1 + 0 + 0.10 + 0.20) = x1.3.
+public static class EngineConfig
+{
+    public class EngineDef
+    {
+        public string name;
+        public float torque, speed, fuel, mass;     // base multipliers of this engine (stock = 1, 1, 1, 0)
+        public int swapPrice;                       // price of switching TO this engine (0 = the stock one)
+        public int extraCylinders;                  // engine sound: cylinders added to the weight-class guess (EngineSynth)
+        public bool turboSound;                     // engine sound: turbo hum even without stage 3
+    }
+
+    public class StageDef
+    {
+        public string name, what;
+        public int price;
+        public float torque, speed, fuel, mass;     // additive deltas (fuel and mass are added to the engine's)
+        public bool turbo;                          // placeholder turbo + whistle in the engine sound
+    }
+
+    public static readonly EngineDef[] Engines =
+    {
+        new EngineDef { name = "Штатный двигатель", torque = 1f, speed = 1f, fuel = 1f, mass = 0f, swapPrice = 0 },
+        new EngineDef { name = "Дизель ТД-8 «Мамонт»", torque = 1.40f, speed = 1.08f, fuel = 1.18f, mass = 180f, swapPrice = 700, extraCylinders = 2, turboSound = false },
+    };
+
+    public static readonly StageDef[] Stages =
+    {
+        new StageDef { name = "Ступень 1 — доводка", what = "расточка, форсунки, фильтр", price = 50, torque = 0.10f, speed = 0f, fuel = 0.03f, mass = 0f },
+        new StageDef { name = "Ступень 2 — впуск и выхлоп", what = "свободный впуск и прямоточный выхлоп", price = 120, torque = 0.15f, speed = 0.10f, fuel = 0.05f, mass = 10f },
+        new StageDef { name = "Ступень 3 — турбонаддув", what = "турбина, интеркулер", price = 250, torque = 0.25f, speed = 0.20f, fuel = 0.08f, mass = 40f, turbo = true },
+    };
+
+    public static int StageCount => Stages.Length;
+    public static int EngineCount => Engines.Length;
+
+    // The engine 'engine' with 'stage' stages installed (0..StageCount).
+    public static EngineBoost Boost(int engine, int stage)
+    {
+        var e = Engines[Mathf.Clamp(engine, 0, Engines.Length - 1)];
+        float t = 0f, s = 0f, f = 0f, m = 0f;
+        for (int i = 0; i < Mathf.Clamp(stage, 0, Stages.Length); i++)
+        {
+            t += Stages[i].torque; s += Stages[i].speed; f += Stages[i].fuel; m += Stages[i].mass;
+        }
+        return new EngineBoost { torque = e.torque * (1f + t), speed = e.speed * (1f + s), fuel = e.fuel + f, mass = e.mass + m };
+    }
+}
+
+// The truck's engine upgrades (garage category "Двигатель", ENGINE_UPGRADES.md). State is TruckState.engineIndex /
+// engineStages (stages are counted per engine, buying the next engine starts its stages from 0); the state is read
+// lazily so save loads and new games need no hook. Lost with the truck (GameManager.ResetTruck -> Clear), like parts
+// and skills. Added to the truck by TruckEntity.Awake, no scene rebuild.
+public class TruckEngine : MonoBehaviour
+{
+    TruckEntity entity;
+    TruckEntity Entity => entity != null ? entity : entity = GetComponent<TruckEntity>();
+    TruckState State => Entity.State;
+
+    int appliedEngine = -1, appliedStage = -1;
+    string appliedChassis;
+    TruckState appliedState;
+
+    public event System.Action Changed;
+
+    public int EngineIndex => Mathf.Clamp(State.engineIndex, 0, EngineConfig.EngineCount - 1);
+    public EngineConfig.EngineDef Def => EngineConfig.Engines[EngineIndex];
+
+    public int Stage
+    {
+        get
+        {
+            var s = State.engineStages;
+            int i = EngineIndex;
+            return s != null && i < s.Length ? Mathf.Clamp(s[i], 0, EngineConfig.StageCount) : 0;
+        }
+    }
+
+    public EngineBoost Boost => EngineConfig.Boost(EngineIndex, Stage);
+    public bool HasNextEngine => EngineIndex + 1 < EngineConfig.EngineCount;
+    public bool HasTurbo => Def.turboSound || Stage >= EngineConfig.StageCount;
+    public int ExtraCylinders => Def.extraCylinders;
+
+    // Real power of the model on this chassis with the engine, hp (display only).
+    public float Horsepower(EngineBoost b)
+    {
+        var spec = TruckSpecs.Get(Entity.Chassis != null ? Entity.Chassis.Current : null);
+        return spec.powerHp * b.torque;
+    }
+
+    // No payment here: WorldActions does that.
+    public void GrantStage()
+    {
+        EnsureArray();
+        int i = EngineIndex;
+        State.engineStages[i] = Mathf.Min(EngineConfig.StageCount, State.engineStages[i] + 1);
+        Apply();
+        Changed?.Invoke();
+    }
+
+    // Replaces the engine with the next one; its stages start from zero (the old engine's stages are gone).
+    public void SwapToNext()
+    {
+        if (!HasNextEngine) return;
+        EnsureArray();
+        State.engineIndex = EngineIndex + 1;
+        State.engineStages[State.engineIndex] = 0;
+        Apply();
+        Changed?.Invoke();
+    }
+
+    public void Clear()
+    {
+        State.engineIndex = 0;
+        State.engineStages = new int[EngineConfig.EngineCount];
+        Apply();
+        Changed?.Invoke();
+    }
+
+    void EnsureArray()
+    {
+        if (State.engineStages == null || State.engineStages.Length < EngineConfig.EngineCount)
+            System.Array.Resize(ref State.engineStages, EngineConfig.EngineCount);
+    }
+
+    void Update()
+    {
+        // The state object is swapped by a save load / new game; the chassis changes the mount point of the weight.
+        string chassis = Entity.Chassis != null ? Entity.Chassis.Current : null;
+        if (appliedState != State || appliedEngine != EngineIndex || appliedStage != Stage || appliedChassis != chassis) Apply();
+    }
+
+    void Apply()
+    {
+        appliedState = State;
+        appliedEngine = EngineIndex;
+        appliedStage = Stage;
+        appliedChassis = Entity.Chassis != null ? Entity.Chassis.Current : null;
+        var b = Boost;
+        if (Entity.Stats != null) Entity.Stats.SetEngine(b);
+        if (Entity.Car != null)
+        {
+            var spec = TruckSpecs.Get(appliedChassis);
+            Entity.Car.SetPayload("engine", b.mass, new Vector3(0f, 1.0f, spec.zFront - 1.2f));
+        }
+        Changed?.Invoke();
+    }
+}

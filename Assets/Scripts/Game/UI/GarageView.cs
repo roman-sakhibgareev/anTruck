@@ -20,7 +20,7 @@ public class GarageView : MonoBehaviour
     public CameraFollow cameraFollow;
     public Action BaseRequested, CloseRequested;
 
-    enum Place { Mount, Platform, Wheels, Armor, Cargo, Fuel, Chassis, Ammo, Skills, Trailers }
+    enum Place { Mount, Platform, Wheels, Armor, Cargo, Fuel, Engine, Chassis, Ammo, Skills, Trailers }
 
     class Option
     {
@@ -34,6 +34,8 @@ public class GarageView : MonoBehaviour
         public SkillType skill;
         public bool isTrailer;          // gun trailer (TRAILERS.md)
         public int trailer;             // 0 = first (hangs on the truck), 1 = second (behind the first)
+        public bool isEngine;           // engine upgrade (ENGINE_UPGRADES.md): engineStage 0..2 = stage, -1 = swap to the next engine
+        public int engineStage;
     }
 
     struct Deal
@@ -188,6 +190,10 @@ public class GarageView : MonoBehaviour
             case Place.Trailers:
                 for (int t = 0; t < TruckTrailers.Max; t++) options.Add(new Option { isTrailer = true, trailer = t });
                 break;
+            case Place.Engine:
+                for (int s = 0; s < EngineConfig.StageCount; s++) options.Add(new Option { isEngine = true, engineStage = s });
+                if (Truck.Engine.HasNextEngine) options.Add(new Option { isEngine = true, engineStage = -1 });
+                break;
         }
         listScroll = Mathf.Clamp(listScroll, 0, Mathf.Max(0, options.Count - rows.Count));
         for (int i = 0; i < rows.Count; i++)
@@ -273,6 +279,7 @@ public class GarageView : MonoBehaviour
         if (o.chassis != null) return o.chassis.name;
         if (o.set >= 0) return Truck.Weapons.mountSets[o.set].name;
         if (o.isTrailer) return o.trailer == 0 ? "Прицеп с орудием" : "Второй прицеп (за первым)";
+        if (o.isEngine) return o.engineStage < 0 ? "Замена: " + EngineConfig.Engines[Truck.Engine.EngineIndex + 1].name : EngineConfig.Stages[o.engineStage].name;
         if (o.isSkill) return $"{SkillInfo.Name(o.skill)}  [{SkillInfo.KeyName(o.skill)}]";
         if (o.isAmmo) return AmmoInfo.Name(o.ammo);
         string owned = "";
@@ -290,6 +297,7 @@ public class GarageView : MonoBehaviour
         if (o.chassis != null) return o.chassis.id == (Loadout.CommittedChassis ?? TruckSpecs.StartingTruck);
         if (o.set >= 0) return o.set == Loadout.CommittedMountSet;
         if (o.isTrailer) return o.trailer < Loadout.CommittedTrailerCount;
+        if (o.isEngine) return o.engineStage >= 0 && o.engineStage < Truck.Engine.Stage;
         if (o.isSkill) return Truck.Skills.Owns(o.skill);
         if (o.isAmmo) return false;   // repeatable: a slot can be bought up to 4 times, see DealFor
         if (o.part.slot == PartSlot.Weapon) return Loadout.CommittedWeapon(mount) == o.part;
@@ -298,13 +306,13 @@ public class GarageView : MonoBehaviour
 
     bool SameOption(Option a, Option b) => a != null && b != null && a.part == b.part && a.set == b.set && a.chassis == b.chassis
                                            && a.isAmmo == b.isAmmo && a.ammo == b.ammo && a.isSkill == b.isSkill && a.skill == b.skill
-                                           && a.isTrailer == b.isTrailer && a.trailer == b.trailer;
+                                           && a.isTrailer == b.isTrailer && a.trailer == b.trailer && a.isEngine == b.isEngine && a.engineStage == b.engineStage;
 
     // What buying / installing the option costs and does (run after the preview is undone).
     Deal DealFor(Option o)
     {
         int pid = PlayerId;
-        if ((o.isSkill || o.isTrailer) && IsCommitted(o)) return new Deal { label = o.isTrailer ? "Куплен" : "Куплено", enabled = false };
+        if ((o.isSkill || o.isTrailer || o.isEngine) && IsCommitted(o)) return new Deal { label = o.isTrailer ? "Куплен" : "Куплено", enabled = false };
         if (IsCommitted(o)) return new Deal { label = "Установлено", enabled = false };
         if (o.isTrailer)
         {
@@ -312,6 +320,18 @@ public class GarageView : MonoBehaviour
             if (o.trailer > owned) return new Deal { label = "Сначала купи первый прицеп", enabled = false };
             int cost = WorldActions.TrailerPrice(owned);
             return new Deal { label = $"Купить — {cost} био", enabled = Storage >= cost, run = () => WorldActions.TryBuyTrailer(pid) };
+        }
+        if (o.isEngine)
+        {
+            var eng = Truck.Engine;
+            if (o.engineStage < 0)
+            {
+                int swapCost = EngineConfig.Engines[eng.EngineIndex + 1].swapPrice;
+                return new Deal { label = $"Заменить двигатель — {swapCost} био", enabled = Storage >= swapCost, run = () => WorldActions.TryBuyEngineSwap(pid) };
+            }
+            if (o.engineStage > eng.Stage) return new Deal { label = "Сначала купи предыдущую ступень", enabled = false };
+            int stageCost = EngineConfig.Stages[o.engineStage].price;
+            return new Deal { label = $"Купить — {stageCost} био", enabled = Storage >= stageCost, run = () => WorldActions.TryBuyEngineStage(pid) };
         }
         if (o.isSkill)
         {
@@ -365,7 +385,7 @@ public class GarageView : MonoBehaviour
     {
         if (SameOption(o, previewing)) return;
         CancelPreview();
-        if (o.isSkill || o.isAmmo)
+        if (o.isSkill || o.isAmmo || o.isEngine)
         {
             // Nothing goes on the truck; the option is only selected so the details and the buy button show.
             previewing = o;
@@ -568,6 +588,7 @@ public class GarageView : MonoBehaviour
             AddHotspot(Place.Armor);
             AddHotspot(Place.Cargo);
             AddHotspot(Place.Fuel);
+            AddHotspot(Place.Engine);
             AddHotspot(Place.Chassis);
         }
 
@@ -607,6 +628,7 @@ public class GarageView : MonoBehaviour
             case Place.Armor: return "Броня";
             case Place.Cargo: return "Кузов";
             case Place.Fuel: return "Бак";
+            case Place.Engine: return "Двигатель";
             default: return "Шасси";
         }
     }
@@ -647,6 +669,7 @@ public class GarageView : MonoBehaviour
             case Place.Armor: return t.TransformPoint(new Vector3(spec.halfWidth + 0.4f, spec.cabRoof * 0.6f, (spec.cabRear + spec.windshield) * 0.5f));
             case Place.Cargo: return t.TransformPoint(new Vector3(spec.halfWidth + 0.4f, spec.platformHeight + 0.4f, spec.zRear + 0.8f));
             case Place.Fuel: return t.TransformPoint(new Vector3(-spec.halfWidth - 0.3f, 0.75f, (spec.cabRear + spec.rearAxleZ) * 0.5f));
+            case Place.Engine: return t.TransformPoint(new Vector3(0f, spec.height * 0.85f, spec.zFront - 1.0f));
             default: return t.TransformPoint(new Vector3(0f, spec.height * 0.55f, spec.zFront + 0.6f));
         }
     }
@@ -676,7 +699,7 @@ public class GarageView : MonoBehaviour
             var deal = DealFor(o);
             row.name.text = (o.chassis != null && !game.baseController.IsTruckUnlocked(o.chassis.id) ? "<color=#" + SovietUI.Hex(SovietUI.Muted) + ">" + OptionName(o) + "</color>" : "" + OptionName(o) + "")
                             + "\n<size=16>" + Summary(o) + "</size>";
-            row.tag.text = committed ? (o.isSkill ? "куплено" : "установлено") : shown && !o.isAmmo ? "<color=#" + SovietUI.Hex(SovietUI.Amber) + ">просмотр</color>" : PriceTag(o, deal);
+            row.tag.text = committed ? (o.isSkill || o.isEngine ? "куплено" : "установлено") : shown && !o.isAmmo ? "<color=#" + SovietUI.Hex(SovietUI.Amber) + ">просмотр</color>" : PriceTag(o, deal);
             row.bg.color = committed ? Installed : shown ? Previewed : ownedAmmo ? Installed : Color.white;
         }
 
@@ -710,8 +733,8 @@ public class GarageView : MonoBehaviour
         float y = -12f;
         for (int i = 0; i < placeButtons.Count; i++)
         {
-            UIFactory.Place((RectTransform)placeButtons[i].transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, y - 50f), new Vector2(-10f, y));
-            y -= 56f;
+            UIFactory.Place((RectTransform)placeButtons[i].transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, y - 46f), new Vector2(-10f, y));
+            y -= 52f;
             if (i != (int)Place.Mount) continue;
             for (int m = 0; m < Mathf.Min(count, mountButtons.Count); m++)
             {
@@ -751,6 +774,7 @@ public class GarageView : MonoBehaviour
             case Place.Armor: return "Броня";
             case Place.Cargo: return "Кузов  <size=18>— сколько биомассы везти</size>";
             case Place.Fuel: return "Топливный бак  <size=18>— дальность поездки, заправка на базе</size>";
+            case Place.Engine: return "Двигатель  <size=18>— мощность и скорость, три ступени</size>";
             case Place.Skills: return "Умения  <size=18>— клавиши Z / V / G / B, перезарядка у каждого своя</size>";
             case Place.Ammo: return "Боеприпасы  <size=18>— лента из 4 слотов на каждое орудие</size>";
             default: return "Шасси  <size=18>— грузовики, привезённые на базу</size>";
@@ -765,6 +789,12 @@ public class GarageView : MonoBehaviour
             if (IsCommitted(o)) return "куплен";
             int tp = WorldActions.TrailerPrice(o.trailer);
             return (Storage >= tp ? "" : "<color=#" + SovietUI.Hex(SovietUI.Danger) + ">") + tp + " био" + (Storage >= tp ? "" : "</color>");
+        }
+        if (o.isEngine)
+        {
+            if (IsCommitted(o)) return "куплено";
+            int ep = o.engineStage < 0 ? EngineConfig.Engines[Truck.Engine.EngineIndex + 1].swapPrice : EngineConfig.Stages[o.engineStage].price;
+            return (Storage >= ep ? "" : "<color=#" + SovietUI.Hex(SovietUI.Danger) + ">") + ep + " био" + (Storage >= ep ? "" : "</color>");
         }
         if (o.isSkill)
         {
@@ -794,6 +824,7 @@ public class GarageView : MonoBehaviour
         if (o.chassis != null) return ChassisBonus(o.chassis);
         if (o.set >= 0) return $"креплений: {Truck.Weapons.mountSets[o.set].mounts.Length}";
         if (o.isTrailer) return o.trailer == 0 ? "одно орудие, цепляется к грузовику" : "ещё одно орудие, цепляется к первому прицепу";
+        if (o.isEngine) return EngineSummary(o);
         if (o.isSkill) return $"клавиша {SkillInfo.KeyName(o.skill)}, перезарядка {SkillInfo.BaseCooldown(o.skill) / 60f:0} мин";
         if (o.isAmmo) return $"куплено слотов: {Truck.Ammo.OwnedSlots(Loadout.GetWeapon(ammoMount), o.ammo)} из {AmmoInfo.BeltSlots}";
         var p = o.part;
@@ -841,6 +872,7 @@ public class GarageView : MonoBehaviour
         sb.Clear();
         var stats = Truck.Stats;
         if (place == Place.Skills) return SkillDetails();
+        if (place == Place.Engine) return EngineDetails();
         if (place == Place.Trailers) return TrailerDetails();
         if (place == Place.Ammo) return AmmoDetails();
         if (place == Place.Mount)
@@ -868,6 +900,60 @@ public class GarageView : MonoBehaviour
         if (place == Place.Platform || place == Place.Chassis)
             sb.Append($"<size=18>Креплений под оружие: {Truck.Weapons.MountCount}</size>\n");
         if (previewing == null) sb.Append("\n<size=17><color=#" + SovietUI.Hex(SovietUI.Muted) + ">Выбери вариант в списке — он встанет на грузовик для просмотра.</color></size>");
+        return sb.ToString();
+    }
+
+    // ---------- Engine place ----------
+
+    static string Pct(float v) => (v >= 0f ? "+" : "") + Mathf.RoundToInt(v * 100f) + "%";
+
+    // The boost the option would give (stage i: the installed engine with i + 1 stages; swap: the next engine, stage 0).
+    EngineBoost EngineAfter(Option o)
+    {
+        var eng = Truck.Engine;
+        return o.engineStage < 0 ? EngineConfig.Boost(eng.EngineIndex + 1, 0) : EngineConfig.Boost(eng.EngineIndex, o.engineStage + 1);
+    }
+
+    string EngineSummary(Option o)
+    {
+        if (o.engineStage < 0)
+        {
+            var d = EngineConfig.Engines[Truck.Engine.EngineIndex + 1];
+            return $"мощность {Pct(d.torque - 1f)}, скорость {Pct(d.speed - 1f)}, ступени заново";
+        }
+        var s = EngineConfig.Stages[o.engineStage];
+        return s.speed > 0f ? $"мощность +{Mathf.RoundToInt(s.torque * 100f)}%, скорость +{Mathf.RoundToInt(s.speed * 100f)}%"
+                            : $"мощность +{Mathf.RoundToInt(s.torque * 100f)}%";
+    }
+
+    void EngineLine(string name, string now, string after, bool compare, int better)
+    {
+        sb.Append("<size=19>").Append(name).Append(": ").Append(now);
+        if (compare && after != now)
+            sb.Append(" → <color=").Append(better > 0 ? "#90ff90" : better < 0 ? "#ff9090" : "#ffffff").Append('>').Append(after).Append("</color>");
+        sb.Append("</size>\n");
+    }
+
+    // Engine place: the installed engine and, for the picked option, now → after (power, top speed, fuel burn, weight).
+    string EngineDetails()
+    {
+        var eng = Truck.Engine;
+        var now = eng.Boost;
+        bool compare = previewing != null && previewing.isEngine && !IsCommitted(previewing);
+        var after = compare ? EngineAfter(previewing) : now;
+        float topNow = Truck.Stats.TopSpeed * 3.6f;
+        float topAfter = topNow / Mathf.Max(0.01f, now.speed) * after.speed;
+        sb.Append("<size=21><b>").Append(eng.Def.name).Append("</b></size>  <size=17>ступень ").Append(eng.Stage).Append(" из ").Append(EngineConfig.StageCount).Append("</size>\n");
+        EngineLine("Мощность", $"{eng.Horsepower(now):0} л.с.", $"{eng.Horsepower(after):0} л.с.", compare, after.torque > now.torque ? 1 : after.torque < now.torque ? -1 : 0);
+        EngineLine("Макс. скорость", $"{topNow:0} км/ч", $"{topAfter:0} км/ч", compare, after.speed > now.speed ? 1 : after.speed < now.speed ? -1 : 0);
+        EngineLine("Расход топлива", $"{Mathf.RoundToInt(now.fuel * 100f)}%", $"{Mathf.RoundToInt(after.fuel * 100f)}%", compare, after.fuel > now.fuel ? -1 : after.fuel < now.fuel ? 1 : 0);
+        EngineLine("Вес двигателя", $"+{now.mass:0} кг", $"+{after.mass:0} кг", compare, after.mass > now.mass ? -1 : after.mass < now.mass ? 1 : 0);
+        if (previewing != null && previewing.isEngine && previewing.engineStage >= 0)
+            sb.Append("<size=17>").Append(EngineConfig.Stages[previewing.engineStage].what).Append("</size>\n");
+        if (previewing != null && previewing.isEngine && previewing.engineStage < 0)
+            sb.Append("<size=17><color=#").Append(SovietUI.Hex(SovietUI.Danger)).Append(">Замена необратима: ступени старого двигателя пропадают, у нового они покупаются заново. Звук мотора станет гуще.</color></size>\n");
+        else if (previewing == null)
+            sb.Append("\n<size=17><color=#").Append(SovietUI.Hex(SovietUI.Muted)).Append(">Ступени покупаются по порядку и складываются. Двигатель пропадает вместе с грузовиком. Мощность и скорость показаны с картами уровня.</color></size>");
         return sb.ToString();
     }
 
@@ -1052,11 +1138,11 @@ public class GarageView : MonoBehaviour
         {
             var pp = p;
             var b = SovietUI.FlatButton("Place_" + p, left.transform, () => Select(pp, pp == Place.Mount ? mount : pp == Place.Ammo ? ammoMount : 0), out var label, 22);
-            label.text = p == Place.Skills ? "Умения" : p == Place.Platform ? "Платформа" : p == Place.Wheels ? "Колёса" : p == Place.Armor ? "Броня" : p == Place.Cargo ? "Кузов" : p == Place.Fuel ? "Топливный бак" : p == Place.Chassis ? "Шасси" : p == Place.Ammo ? "Боеприпасы" : p == Place.Trailers ? "Прицепы" : "Оружие";
-            UIFactory.Place((RectTransform)b.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, y - 50f), new Vector2(-10f, y));
+            label.text = p == Place.Skills ? "Умения" : p == Place.Platform ? "Платформа" : p == Place.Wheels ? "Колёса" : p == Place.Armor ? "Броня" : p == Place.Cargo ? "Кузов" : p == Place.Fuel ? "Топливный бак" : p == Place.Engine ? "Двигатель" : p == Place.Chassis ? "Шасси" : p == Place.Ammo ? "Боеприпасы" : p == Place.Trailers ? "Прицепы" : "Оружие";
+            UIFactory.Place((RectTransform)b.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, y - 46f), new Vector2(-10f, y));
             placeButtons.Add(b);
             placeLabels.Add(label);
-            y -= 56f;
+            y -= 52f;
             if (p == Place.Mount)
             {
                 for (int m = 0; m < 4 + TruckTrailers.Max; m++)

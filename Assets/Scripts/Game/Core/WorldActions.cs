@@ -148,6 +148,34 @@ public static class WorldActions
         return true;
     }
 
+    // Engine upgrades (ENGINE_UPGRADES.md). Price of the next stage of the installed engine, 0 when all are bought.
+    public static int EngineStagePrice(int stage) => stage >= 0 && stage < EngineConfig.StageCount ? EngineConfig.Stages[stage].price : 0;
+
+    // Buys the next stage (1 -> 2 -> 3, in order) of the installed engine.
+    public static bool TryBuyEngineStage(int playerId)
+    {
+        var game = GameManager.Instance;
+        var truck = game != null ? game.TruckOfPlayer(playerId) : null;
+        if (truck == null || truck.Engine == null || truck.Health.IsDead || truck.Loadout.Previewing) return false;
+        int stage = truck.Engine.Stage;
+        if (stage >= EngineConfig.StageCount || !game.baseController.TrySpend(EngineStagePrice(stage))) return false;
+        truck.Engine.GrantStage();
+        game.Save();
+        return true;
+    }
+
+    // Swaps the engine for the next, stronger one; the stages of the old engine are gone, the new one starts at stage 0.
+    public static bool TryBuyEngineSwap(int playerId)
+    {
+        var game = GameManager.Instance;
+        var truck = game != null ? game.TruckOfPlayer(playerId) : null;
+        if (truck == null || truck.Engine == null || truck.Health.IsDead || truck.Loadout.Previewing || !truck.Engine.HasNextEngine) return false;
+        if (!game.baseController.TrySpend(EngineConfig.Engines[truck.Engine.EngineIndex + 1].swapPrice)) return false;
+        truck.Engine.SwapToNext();
+        game.Save();
+        return true;
+    }
+
     // Puts the truck on an unlocked chassis (a truck model towed to the base). Free, in the garage.
     public static bool TrySelectChassis(int playerId, string chassisId)
     {

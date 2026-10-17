@@ -555,6 +555,7 @@ public class GameManager : MonoBehaviour
         if (truck.Fuel != null) truck.Fuel.Fill();
         if (truck.Ammo != null) truck.Ammo.Clear();
         if (truck.Skills != null) truck.Skills.Clear();
+        if (truck.Engine != null) truck.Engine.Clear();
         if (!truck.Health.IsDead) truck.Health.Revive();
     }
 
