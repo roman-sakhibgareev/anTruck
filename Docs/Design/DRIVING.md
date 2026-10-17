@@ -76,6 +76,8 @@ Likely reason it feels fast: the orbit camera is 8 m behind with 60 deg FOV and 
 - Roads are rare on the map (<1% of cells); gradient and grass drag dominate normal driving.
 - Gear 1 on grass still touches the rev limiter for a moment at launch.
 
+- Tracks inside the hangar are suppressed (see log 2026-10-17). Verified by calling `AddSegment` in Play Mode (inside: 0 quads, outside: 1); not verified by actually driving in and out, and the purge of old quads was not exercised in play.
+
 ## Process notes
 - F3 → sliders act live; **ЗАФИКСИРОВАТЬ** writes `Assets/Resources/DriveTuning.asset` (editor only). Commit that asset to keep the values. «Вернуть» restores the last locked set.
 - After changing defaults in `DriveTuning.cs` an existing asset keeps its old values: delete it or edit in F3.
@@ -98,3 +100,4 @@ Likely reason it feels fast: the orbit camera is 8 m behind with 60 deg FOV and 
 - 2026-10-09: KrAZ stalled near 22 km/h: wheelspin inflated engine revs and tripped the rev limiter while the gearbox (road-speed based) never upshifted. The limiter now uses road-speed revs +15% +150 rpm (`Drivetrain.Step`). **Not play-tested**; test on the polygon (`TEST_POLYGON_AND_FIXES.md`).
 - 2026-10-11: anti spin-out layer (grip-limited steer lock, yaw stabiliser, yaw cap); tires: see `TIRES.md`.
 - 2026-10-11: stability layer retuned (turning was heavy: `steerLateralG` 1.8, `minLockFraction`, yaw tolerance 0.6, cap 3); speed check + speed-based camera.
+- 2026-10-17: no tyre tracks on the hangar floor. `Hangar.Awake` registers its `InteriorBounds` (+0.6 m on X/Z) via `TyreTracks.RegisterNoTrackZone`; `AddSegment` drops (and consumes) pieces with either end in a zone, and `Purge()` removes already stored quads inside zones on registration and after `Read` (old saves). Chosen over a floor-surface check because `Surfaces` treats the whole base as Road, which outside the hangar must keep its faint trace. Zones are static and not removed on hangar destroy (hangar is fixed in the scene).

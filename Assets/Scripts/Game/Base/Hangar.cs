@@ -79,6 +79,7 @@ public class Hangar : MonoBehaviour
     void Awake()
     {
         Build();
+        TyreTracks.RegisterNoTrackZone(InteriorBounds);
     }
 
     // ---------- Building ----------

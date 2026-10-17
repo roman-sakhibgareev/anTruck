@@ -48,6 +48,46 @@ public class TyreTracks : MonoBehaviour
         go.AddComponent<TyreTracks>();
     }
 
+    // Areas where no track is ever laid (the hangar floor). Marks already inside are purged on Register and after a load.
+    static readonly List<Bounds> noTrack = new List<Bounds>();
+
+    public static void RegisterNoTrackZone(Bounds b)
+    {
+        b.Expand(new Vector3(0.6f, 0f, 0.6f));
+        noTrack.Add(b);
+        if (Instance != null) Instance.Purge();
+    }
+
+    static bool InNoTrack(Vector3 p)
+    {
+        for (int i = 0; i < noTrack.Count; i++)
+            if (noTrack[i].Contains(p)) return true;
+        return false;
+    }
+
+    void Purge()
+    {
+        if (noTrack.Count == 0) return;
+        var empty = new List<long>();
+        foreach (var pair in cells)
+        {
+            var cell = pair.Value;
+            for (int k = 0; k < Kinds; k++)
+            {
+                var arr = cell.quads[k];
+                int n = cell.count[k], w = 0;
+                for (int i = 0; i < n; i++)
+                {
+                    if (InNoTrack(arr[i].GetColumn(3))) { total--; continue; }
+                    arr[w++] = arr[i];
+                }
+                cell.count[k] = w;
+            }
+            if (cell.Total == 0) empty.Add(pair.Key);
+        }
+        foreach (long key in empty) cells.Remove(key);
+    }
+
     public static void Clear()
     {
         if (Instance == null) return;
@@ -141,6 +181,7 @@ public class TyreTracks : MonoBehaviour
     public bool AddSegment(Vector3 from, Vector3 to, Vector3 normal, Surface surface, bool heavy)
     {
         if (!Enabled) return false;
+        if (noTrack.Count > 0 && (InNoTrack(from) || InNoTrack(to))) return true;
         Vector3 d = Vector3.ProjectOnPlane(to - from, normal);
         float length = d.magnitude;
         if (length < MinSegment) return false;
@@ -215,6 +256,7 @@ public class TyreTracks : MonoBehaviour
             if (f.sqrMagnitude < 1e-4f) continue;
             Store(kind, Matrix4x4.TRS(p, Quaternion.LookRotation(f.normalized, normal), new Vector3(width, 1f, length)), p);
         }
+        Purge();
     }
 
     void EvictFarthest()
