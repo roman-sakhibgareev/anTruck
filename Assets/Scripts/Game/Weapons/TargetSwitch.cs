@@ -9,6 +9,9 @@ public class TargetSwitch : MonoBehaviour
     static TargetSwitch instance;
     public static AntManager.Ant Target { get; private set; }
     static int targetId;
+    static TruckEntity owner;
+    static int checkedFrame = -1;
+    const float DropRangeScale = 1.1f; // hysteresis: keep the pick a little past the weapons' range
 
     readonly List<AntManager.Ant> candidates = new List<AntManager.Ant>();
     LineRenderer ring;
@@ -20,17 +23,37 @@ public class TargetSwitch : MonoBehaviour
         get
         {
             if (Target != null && (!Target.alive || Target.id != targetId || Target.Hidden)) Target = null;
+            // Once per frame: drop the pick when no weapon can engage it any more (range +10%, elevation, walls).
+            // It is never re-selected on its own when it comes back.
+            if (Target != null && checkedFrame != Time.frameCount)
+            {
+                checkedFrame = Time.frameCount;
+                if (!InReach(Target)) Target = null;
+            }
             return Target;
         }
     }
 
     public static void Clear() => Target = null;
 
+    static bool InReach(AntManager.Ant ant)
+    {
+        if (owner == null || owner.Weapons == null) return false;
+        var weapons = owner.Weapons;
+        for (int m = 0; m < weapons.MountCount; m++)
+        {
+            var slot = weapons.GetSlot(m);
+            if (slot != null && slot.controller != null && slot.controller.CanTarget(ant, DropRangeScale)) return true;
+        }
+        return false;
+    }
+
     // Tab pressed: the next ant after the current one (nearest first) that some truck weapon can engage.
     public static void Next(TruckEntity truck)
     {
         var ants = AntManager.Instance;
         if (ants == null || truck == null || truck.Weapons == null) return;
+        owner = truck;
         var weapons = truck.Weapons;
         var controllers = new List<WeaponController>();
         float reach = 0f;

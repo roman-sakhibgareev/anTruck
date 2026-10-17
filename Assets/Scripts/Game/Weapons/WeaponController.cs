@@ -313,7 +313,7 @@ public class WeaponController : MonoBehaviour
     }
 
     // Target switch: could this weapon engage the ant right now (range, elevation limits, hangar)?
-    public bool CanTarget(AntManager.Ant ant) => weapon != null && Stats != null && !Ignoring && CanEngage(ant.AimPoint, Stats.Range);
+    public bool CanTarget(AntManager.Ant ant, float rangeScale = 1f) => weapon != null && Stats != null && !Ignoring && CanEngage(ant.AimPoint, Stats.Range * rangeScale);
 
     // Truck weapons cannot see through the base walls / a closed gate: no targets behind them unless
     // the line passes over the wall top (towers shoot from above, so they are not checked).
