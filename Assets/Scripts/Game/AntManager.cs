@@ -331,7 +331,7 @@ public partial class AntManager : MonoBehaviour
     public int CorpseCount => corpses.Count;
     public int FeralCount { get; private set; }
     public IReadOnlyList<Ant> Alive => alive;
-    public AntRole Role(AntRoleType type) => roles[(int)type];
+    public AntRole Role(AntRoleType type) => (int)type < roles.Length ? roles[(int)type] : null;
     // Giant of kind 0 Brute / 1 Titan / 2 Horror (null: not built).
     public AntRole GiantRole(int kind)
     {
@@ -341,6 +341,8 @@ public partial class AntManager : MonoBehaviour
 
     void Awake()
     {
+        // A scene saved before a role was added has a shorter list (the new role stays null until the scene is rebuilt).
+        if (roles != null && roles.Length < AntRole.Count) System.Array.Resize(ref roles, AntRole.Count);
         Instance = this;
         antRoot = new GameObject("Ants").transform;
         RemoveStrayAntModels();
@@ -631,6 +633,7 @@ public partial class AntManager : MonoBehaviour
         {
             case AntRoleType.Worker:
             case AntRoleType.Soldier:
+            case AntRoleType.Light:
             case AntRoleType.Hopper:
             case AntRoleType.Leafcutter:
                 break;
@@ -2830,7 +2833,7 @@ public partial class AntManager : MonoBehaviour
         {
             var special = variant == AntVariant.Hopper ? AntRoleType.Hopper : variant == AntVariant.Exploder ? AntRoleType.Exploder
                 : variant == AntVariant.Leafcutter ? AntRoleType.Leafcutter : variant == AntVariant.Burrower ? AntRoleType.Burrower
-                : variant == AntVariant.Shield ? AntRoleType.Shield : AntRoleType.Spitter;
+                : variant == AntVariant.Shield ? AntRoleType.Shield : variant == AntVariant.Light ? AntRoleType.Light : AntRoleType.Spitter;
             if ((int)special < roles.Length && roles[(int)special] != null) role = special;
         }
         Ant a = Spawn(pos, roles[(int)role]);

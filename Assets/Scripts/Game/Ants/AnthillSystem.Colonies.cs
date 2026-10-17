@@ -164,7 +164,7 @@ public partial class AnthillSystem
     {
         var level = settings.GetLevel(1);
         h.counts[(int)AntRoleType.Worker] = rng.Next(settings.startWorkers.x, settings.startWorkers.y + 1);
-        h.counts[(int)AntRoleType.Soldier] = rng.Next(settings.startSoldiers.x, settings.startSoldiers.y + 1);
+        h.counts[(int)AntRoleType.Soldier] = settings.StartSoldiers(rng);
         h.guardSoldiers = Mathf.Min(h.Soldiers, level.guardLimit);
         // Hills start at different stages so they don't all level up / give birth together.
         h.levelProgress = level.levelUpSupplies * (float)rng.NextDouble() * 0.4f;
@@ -542,7 +542,7 @@ public partial class AnthillSystem
             back.y = 0f;
             spot = c.center + back.normalized * settings.townRadius;
         }
-        var e = CreateExpedition(spot, spot, 0, settings.escortSoldiers, settings.escortWorkers, settings.GetLevel(1).queenHealth, 0, c.id, true);
+        var e = CreateExpedition(spot, spot, 0, settings.EscortSoldiers, settings.escortWorkers, settings.GetLevel(1).queenHealth, 0, c.id, true);
         StartBuilding(e);
         CompleteHive(e);
         UpdateColonies();

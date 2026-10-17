@@ -66,7 +66,7 @@ public partial class AntManager
     static bool CanBlock(Ant a)
     {
         AntRoleType r = a.role.type;
-        return (r == AntRoleType.Worker || r == AntRoleType.Soldier) && !IsExploder(a)
+        return (r == AntRoleType.Worker || r == AntRoleType.Soldier || r == AntRoleType.Light) && !IsExploder(a)
             && a.alive && !a.Hidden && a.jumpPhase == 0 && !a.carrying;
     }
 

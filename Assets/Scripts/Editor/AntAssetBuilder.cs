@@ -26,6 +26,8 @@ public static class AntAssetBuilder
     public static readonly string[] RoleNames = { "Worker", "Soldier", "Queen", "Hopper", "Giant", "GiantTitan", "GiantHorror" };
     // The shield ant (door-head wall defender) has its own model; role index AntRoleType.Shield.
     public const string ShieldModel = "A09_Shield", ShieldName = "Shield";
+    // The light soldier: a thin, fragile soldier with its own model (A10_SoldierLight); role index AntRoleType.Light.
+    public const string LightModel = "A10_SoldierLight", LightName = "SoldierLight";
     public static readonly string[] AnthillModels = { "H01_Anthill_L1", "H02_Anthill_L2", "H03_Anthill_L3", "H04_Anthill_L4" };
     // Abomination hives A / B / C (their giants: Brute / Titan / Horror); size from abominations_manifest.json.
     public static readonly string[] HiveModels = { "H05_Abomination_A", "H05_Abomination_B", "H05_Abomination_C" };
@@ -62,6 +64,17 @@ public static class AntAssetBuilder
             else if (System.IO.File.GetLastWriteTimeUtc(src) > System.IO.File.GetLastWriteTimeUtc(dst)) System.IO.File.Copy(src, dst, true);
             AssetDatabase.ImportAsset(dst, ImportAssetOptions.ForceUpdate);
             BuildAntPrefab(rigModel, ShieldName + "_Rig", overrides, ShieldModel);
+        }
+        if (AssetDatabase.LoadAssetAtPath<GameObject>(ModelFolder + LightModel + ".fbx") != null)
+        {
+            var overrides = BuildOverride(controller, LightModel, LightName);
+            BuildAntPrefab(LightModel, LightName, overrides, LightModel);
+            string rigModel = LightModel + "_Rig";
+            string src = ModelFolder + LightModel + ".fbx", dst = ModelFolder + rigModel + ".fbx";
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(dst) == null) AssetDatabase.CopyAsset(src, dst);
+            else if (System.IO.File.GetLastWriteTimeUtc(src) > System.IO.File.GetLastWriteTimeUtc(dst)) System.IO.File.Copy(src, dst, true);
+            AssetDatabase.ImportAsset(dst, ImportAssetOptions.ForceUpdate);
+            BuildAntPrefab(rigModel, LightName + "_Rig", overrides, LightModel);
         }
         for (int i = 0; i < AnthillModels.Length; i++) BuildAnthillPrefab(AnthillModels[i], "Anthill_L" + (i + 1));
         for (int i = 0; i < HiveModels.Length; i++) BuildAnthillPrefab(HiveModels[i], HivePrefabName(i));
@@ -252,6 +265,7 @@ public static class AntAssetBuilder
         all[(int)AntRoleType.Burrower] = BuildBurrowerRole(roles[(int)AntRoleType.Soldier]);
         all[(int)AntRoleType.Spitter] = BuildSpitterRole(roles[(int)AntRoleType.Worker]);
         all[(int)AntRoleType.Shield] = BuildShieldRole();
+        all[(int)AntRoleType.Light] = BuildLightRole(roles[(int)AntRoleType.Soldier]);
         return all;
     }
 
@@ -319,6 +333,62 @@ public static class AntAssetBuilder
     static AntRole BuildBurrowerRole(AntRole soldier) =>
         BuildVariantRole("Burrower", AntRoleType.Burrower, "Землерой", soldier, new Color(0.7f, 0.5f, 0.3f),
             120f, 9f, 4f, 1.1f, 0.7f, 3.2f, 7f, 4, 3);
+
+    // Light soldier tuning against the old soldier (Docs/Design/LIGHT_SOLDIER.md). Balance values are written
+    // when the role asset is created; change them on Role_SoldierLight.asset afterwards (or delete it to reset).
+    struct LightTuning
+    {
+        public float hp, speed, damage, biteInterval;
+        public int xp, biomass;
+    }
+    static readonly LightTuning LightVsSoldier = new LightTuning { hp = 0.35f, speed = 1.4f, damage = 0.5f, biteInterval = 1f, xp = 1, biomass = 1 };
+
+    // Light soldier (A10_SoldierLight): the soldier's skeleton and clips on a thin, small-headed body. Model data
+    // follows the files; the soldier's values are only the starting point of the balance table above.
+    static AntRole BuildLightRole(AntRole soldier)
+    {
+        string path = $"{Folder}/Role_{LightName}.asset";
+        var role = AssetDatabase.LoadAssetAtPath<AntRole>(path);
+        var t = LightVsSoldier;
+        if (role == null)
+        {
+            role = ScriptableObject.CreateInstance<AntRole>();
+            role.scale = 1f;
+            role.health = Mathf.Round(soldier.health * t.hp);
+            role.damageToUnits = Mathf.Round(soldier.damageToUnits * t.damage * 10f) / 10f;
+            role.damageToStructures = Mathf.Round(soldier.damageToStructures * t.damage * 10f) / 10f;
+            role.biteInterval = soldier.biteInterval * t.biteInterval;
+            role.attackReach = soldier.attackReach;
+            role.walkSpeed = Mathf.Round(soldier.WalkSpeed * t.speed * 100f) / 100f;
+            role.runSpeed = Mathf.Round(soldier.RunSpeed * t.speed * 100f) / 100f;
+            role.xp = t.xp;
+            role.biomass = t.biomass;
+            role.cubeColor = new Color(0.8f, 0.45f, 0.2f);
+            AssetDatabase.CreateAsset(role, path);
+        }
+        role.type = AntRoleType.Light;
+        role.displayName = "Лёгкий солдат";
+        role.modelV2 = true;
+        role.prefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{Folder}/Ant_{LightName}.prefab");
+        role.limbsPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{ModelFolder}{LightModel}_Limbs.fbx");
+        role.rigPrefab = AssetDatabase.LoadAssetAtPath<GameObject>($"{Folder}/Ant_{LightName}_Rig.prefab");
+        // Same skeleton and clips as the soldier (the legs only got thinner): native speeds and turn rate carry over.
+        role.modelSize = new Vector3(4.4f, 2.1f, 5.4f);
+        role.bodyCenterHeight = 0.95f;
+        role.hitRadius = 0.42f;
+        role.hitHalfLength = 1.55f;
+        role.collisionRadius = 1.45f;
+        role.nativeWalkSpeed = soldier.nativeWalkSpeed;
+        role.nativeRunSpeed = soldier.nativeRunSpeed;
+        role.nativeSprintSpeed = soldier.nativeSprintSpeed;
+        role.nativeCrippleSpeed = soldier.nativeCrippleSpeed;
+        role.nativeTurnSpeed = soldier.nativeTurnSpeed * 1.15f;
+        role.deathRestHeight = soldier.deathRestHeight;
+        var alert = Clip(LightModel, "Alert", false);
+        role.alertLength = alert != null ? alert.length : 0f;
+        EditorUtility.SetDirty(role);
+        return role;
+    }
 
     // Shield ant (A09_Shield): a soldier with a 3.5 m flat disc for a head. Sizes from shield_manifest.json
     // (Idle bbox 3.44 x 3.83 x 4.61 m, hold 1.6 m disc centre); balance values only on creation.

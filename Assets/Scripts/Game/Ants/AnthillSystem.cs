@@ -220,16 +220,16 @@ public partial class AnthillSystem : MonoBehaviour
         }
         h.expeditionTimer -= t;
         if (h.expeditionTimer > 0f) return false;
-        if (SpareSoldiers(h) < settings.escortSoldiers || h.Workers < settings.escortWorkers) return false;
+        if (SpareSoldiers(h) < settings.EscortSoldiers || h.Workers < settings.escortWorkers) return false;
         if (!PlanExpedition(h, out Vector3 spot, out int colonyId, out bool hive))
         {
             h.expeditionTimer = settings.expeditionRetry;
             return false;
         }
 
-        var e = CreateExpedition(h.position + RandomOffset(h.radius + 6f), spot, h.id, settings.escortSoldiers, settings.escortWorkers,
+        var e = CreateExpedition(h.position + RandomOffset(h.radius + 6f), spot, h.id, settings.EscortSoldiers, settings.escortWorkers,
             settings.GetLevel(1).queenHealth, 0, colonyId, hive);
-        h.counts[(int)AntRoleType.Soldier] -= settings.escortSoldiers;
+        h.counts[(int)AntRoleType.Soldier] -= settings.EscortSoldiers;
         h.counts[(int)AntRoleType.Worker] -= settings.escortWorkers;
         MoveExcess(h, e);
         h.queenReady = false;
@@ -392,7 +392,7 @@ public partial class AnthillSystem : MonoBehaviour
             toBase.y = 0f;
             spot = pos + toBase.normalized * Mathf.Min(120f, toBase.magnitude * 0.5f);
         }
-        return CreateExpedition(pos, spot, 0, settings.escortSoldiers, settings.escortWorkers, settings.GetLevel(1).queenHealth, 0,
+        return CreateExpedition(pos, spot, 0, settings.EscortSoldiers, settings.escortWorkers, settings.GetLevel(1).queenHealth, 0,
             CreateColony(spot).id);
     }
 
@@ -1640,7 +1640,9 @@ public partial class AnthillSystem : MonoBehaviour
         acc += settings.BurrowerShare(g.tier);
         if (r < acc) return AntVariant.Burrower;
         acc += settings.SpitterShare(g.tier);
-        return r < acc ? AntVariant.Spitter : AntVariant.None;
+        if (r < acc) return AntVariant.Spitter;
+        // A plain soldier is mostly the light one (LIGHT_SOLDIER.md).
+        return Range(0f, 1f) < settings.lightSoldierShare ? AntVariant.Light : AntVariant.None;
     }
 
     float HopperShare(int tier)

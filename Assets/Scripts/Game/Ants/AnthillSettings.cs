@@ -237,6 +237,18 @@ public class AnthillSettings : ScriptableObject
     [Tooltip("Share of an anthill's soldiers that are hoppers, per evolution tier 0..3.")]
     public float[] hopperShare = { 0.12f, 0.2f, 0.3f, 0.4f };
 
+    [Header("Light soldier (Docs/Design/LIGHT_SOLDIER.md)")]
+    [Tooltip("Share of the plain soldiers (after the mutants, shields, hunters, giants took theirs) that are light soldiers.")]
+    [Range(0f, 1f)] public float lightSoldierShare = 0.8f;
+    [Tooltip("Soldier counts (caps, guard, raids, start garrisons, escorts, surround size) are multiplied by this: the light soldier is weaker, so there are more of them.")]
+    public float lightSoldierCountMult = 2f;
+    [Tooltip("What a group's soldier is worth in fighting strength: 1 / lightSoldierCountMult keeps every strength threshold as it was.")]
+    public float SoldierStrength => 1f / Mathf.Max(0.1f, lightSoldierCountMult);
+    public int ScaleSoldiers(int n) => n <= 0 ? n : Mathf.Max(1, Mathf.RoundToInt(n * lightSoldierCountMult));
+    public int EscortSoldiers => ScaleSoldiers(escortSoldiers);
+    public int SurroundSoldiers => ScaleSoldiers(surroundSoldiers);
+    public int StartSoldiers(System.Random rng) => ScaleSoldiers(rng.Next(startSoldiers.x, startSoldiers.y + 1));
+
     [Header("Start population (level 1 anthills at the start of a game)")]
     public Vector2Int startWorkers = new Vector2Int(15, 25);
     public Vector2Int startSoldiers = new Vector2Int(10, 20);
@@ -558,7 +570,15 @@ public class AnthillSettings : ScriptableObject
         return best;
     }
 
-    public AnthillLevel GetLevel(int level) => levels[Mathf.Clamp(level, 1, levels.Length) - 1];
+    // Soldier numbers are scaled for the light soldier (lightSoldierCountMult); the stored table stays as tuned.
+    public AnthillLevel GetLevel(int level)
+    {
+        var l = levels[Mathf.Clamp(level, 1, levels.Length) - 1];
+        l.soldierCap = ScaleSoldiers(l.soldierCap);
+        l.guardLimit = ScaleSoldiers(l.guardLimit);
+        l.raidSoldiers = ScaleSoldiers(l.raidSoldiers);
+        return l;
+    }
     public int HiveVariants => hiveModels != null && hiveModels.Length > 0 ? hiveModels.Length : 1;
 
     // Which hive grows on a spot: fixed by the position (saves keep it without a field).

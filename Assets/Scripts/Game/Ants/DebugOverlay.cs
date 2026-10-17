@@ -164,6 +164,7 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "+ ужас (атакует)", () => options.SpawnFeralAnts(AntRoleType.GiantHorror, 1, 80f));
         AddButton(() => "+ 5 прыгунов (атакуют)", () => options.SpawnFeralAnts(AntRoleType.Hopper, 5, 40f));
         AddButton(() => "+ 6 солдат (атакуют)", () => options.SpawnFeralAnts(AntRoleType.Soldier, 6, 30f));
+        AddButton(() => "+ 12 лёгких солдат (атакуют)", () => options.SpawnFeralAnts(AntRoleType.Light, 12, 40f));
         AddButton(() => "Муравьям рядом: −2 лапы", () => options.MaimNearbyAnts(2));
         AddButton(() => "Муравьям рядом: −4 лапы (при смерти)", () => options.MaimNearbyAnts(4));
         AddButton(() => "Муравьям рядом: −левая средняя", () => options.MaimNearbyAnts("Leg_L2"));

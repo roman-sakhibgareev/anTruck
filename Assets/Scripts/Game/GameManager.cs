@@ -585,7 +585,7 @@ public class GameManager : MonoBehaviour
         // An ant that burst on a truck is nobody's kill.
         if (ant.suicide) return;
         Stats.antsKilled++;
-        Stats.AddKill((int)ant.Role);
+        Stats.AddKill(ant.role.type == AntRoleType.Light ? (int)AntRoleType.Light : (int)ant.Role);   // light soldiers have their own row on the Stats screen
         Evolution.RegisterKill(ant.Role);
         if (ant.Role == AntRoleType.Queen) Stats.queensKilled++;
         var killer = TruckEntity.Find(killerId);

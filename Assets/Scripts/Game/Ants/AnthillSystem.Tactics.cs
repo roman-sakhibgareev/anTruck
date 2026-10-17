@@ -192,7 +192,7 @@ public partial class AnthillSystem
     }
 
     // Fighting strength: soldiers count fully (a giant like a whole squad), workers a little.
-    float Strength(AntGroup g) => g.Soldiers * (g.giants ? 10f : g.hunter ? 6f : 1f) + g.Workers * settings.workerStrength;
+    float Strength(AntGroup g) => g.Soldiers * (g.giants ? 10f : g.hunter ? 6f : settings.SoldierStrength) + g.Workers * settings.workerStrength;
 
     // Is there a safe place (an anthill, or a group with soldiers) the group reaches before the
     // truck catches it? Workers only run when it is; a cornered group fights instead.
@@ -236,7 +236,7 @@ public partial class AnthillSystem
             if (h is Anthill hill && hill.IsRuins) continue;
             if (h is Raid r && (r.Storming || r.destination != null)) continue;
             if (FlatDistance(h.position, g.position) > settings.helpRadius) continue;
-            sum += h is Anthill ? h.Soldiers : Strength(h);
+            sum += h is Anthill ? h.Soldiers * settings.SoldierStrength : Strength(h);
         }
         return sum;
     }
@@ -284,7 +284,7 @@ public partial class AnthillSystem
                         return;
                     }
                 }
-                g.tactic = r.Soldiers >= settings.surroundSoldiers ? AntTactic.Surround : AntTactic.Assault;
+                g.tactic = r.Soldiers >= settings.SurroundSoldiers ? AntTactic.Surround : AntTactic.Assault;
                 return;
         }
     }

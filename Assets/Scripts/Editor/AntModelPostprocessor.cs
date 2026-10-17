@@ -16,7 +16,7 @@ public class AntModelPostprocessor : AssetPostprocessor
         "Sprint", "Carry_Sprint", "Crawl_NoLeg_L", "Crawl_NoLeg_R", "Crawl_NoFront", "Crawl_NoHind",
         "Shield_Hold_Low", "Shield_Hold_High" };
 
-    bool IsAnt => assetPath.StartsWith(Folder) && System.IO.Path.GetFileName(assetPath).StartsWith("A0") && !IsLimbs;
+    bool IsAnt => assetPath.StartsWith(Folder) && (System.IO.Path.GetFileName(assetPath).StartsWith("A0") || System.IO.Path.GetFileName(assetPath).StartsWith("A1")) && !IsLimbs;
     // *_Limbs.fbx: one static mesh per limb (flying gibs), no skeleton.
     bool IsLimbs => assetPath.StartsWith(Folder) && System.IO.Path.GetFileName(assetPath).Contains("_Limbs");
     bool IsAnthill => assetPath.StartsWith(Folder) && System.IO.Path.GetFileName(assetPath).StartsWith("H0");
