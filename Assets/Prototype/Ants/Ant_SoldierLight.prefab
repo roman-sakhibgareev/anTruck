@@ -52,13 +52,18 @@ PrefabInstance:
       propertyPath: m_Name
       value: Ant_SoldierLight
       objectReference: {fileID: 0}
+    - target: {fileID: 5866666021909216657, guid: 53f2965700fe6924fb7c45e5caac9a85, type: 3}
+      propertyPath: m_Controller
+      value: 
+      objectReference: {fileID: 22100000, guid: 4e8e224fc9402264ca5cff6678b64e5d, type: 2}
+    - target: {fileID: 5866666021909216657, guid: 53f2965700fe6924fb7c45e5caac9a85, type: 3}
+      propertyPath: m_CullingMode
+      value: 2
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
-    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 53f2965700fe6924fb7c45e5caac9a85, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 6854793287165705044}
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 53f2965700fe6924fb7c45e5caac9a85, type: 3}
       insertIndex: -1
       addedObject: {fileID: 416058643259367052}
@@ -68,28 +73,6 @@ GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 53f2965700fe6924fb7c45e5caac9a85, type: 3}
   m_PrefabInstance: {fileID: 1460432105996024570}
   m_PrefabAsset: {fileID: 0}
---- !u!95 &6854793287165705044
-Animator:
-  serializedVersion: 7
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1766843247893333931}
-  m_Enabled: 1
-  m_Avatar: {fileID: 0}
-  m_Controller: {fileID: 22100000, guid: 4e8e224fc9402264ca5cff6678b64e5d, type: 2}
-  m_CullingMode: 2
-  m_UpdateMode: 0
-  m_ApplyRootMotion: 0
-  m_LinearVelocityBlending: 0
-  m_StabilizeFeet: 0
-  m_AnimatePhysics: 0
-  m_WarningMessage: 
-  m_HasTransformHierarchy: 1
-  m_AllowConstantClipSamplingOptimization: 1
-  m_KeepAnimatorStateOnDisable: 0
-  m_WriteDefaultValuesOnDisable: 0
 --- !u!114 &416058643259367052
 MonoBehaviour:
   m_ObjectHideFlags: 0
