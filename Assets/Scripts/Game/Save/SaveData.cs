@@ -36,6 +36,8 @@ public class AntWorldSave
     public bool graceSkipped;
     public float ringRadius;
     public float ringPatienceTimer;
+    public float angerTime;      // ant rings (ANT_RINGS.md); 0 in old saves
+    public int bandsVersion;     // 0 = save from before the bands
     public int raidsLaunched;
     public List<AnthillSave> anthills = new List<AnthillSave>();
     public List<RaidSave> raids = new List<RaidSave>();

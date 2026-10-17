@@ -444,6 +444,37 @@ public class AnthillSettings : ScriptableObject
     [Tooltip("Hills outside the ring (further than its inner edge + this) hold their soldiers and do not raid, m. At the innermost ring everything raids.")]
     public float raidReach = 0f;
 
+    [Header("Ant rings (Docs/Design/ANT_RINGS.md). On = replaces the single tightening ring above.")]
+    [Tooltip("Concentric bands around the base, one every bandStep m: the innermost raids the base, the ones between expand inwards and cover the outer one, the outermost builds the horror hives.")]
+    public bool bandsEnabled = true;
+    [Tooltip("Radius of the innermost (raid) band's centre line, m.")]
+    public float bandFirst = 900f;
+    [Tooltip("Distance between two bands' centre lines, m. Beyond the orange one come green, purple, ... as far as the map goes.")]
+    public float bandStep = 900f;
+    [Tooltip("Number of bands; 0 = as many as fit up to the map's edge.")]
+    public int bandCount = 0;
+    [Tooltip("Free space kept to the map edge when counting the bands automatically, m.")]
+    public float bandEdgeMargin = 250f;
+    [Tooltip("A hill is placed this far (share of bandStep, both ways) off the band's centre line: never strictly on the circle.")]
+    [Range(0f, 0.5f)] public float bandJitter = 0.4f;
+    [Tooltip("Share of the far starting towns per band (index 0 = red/raid band; bands past the end get 1). Near towns always start in the red band.")]
+    public float[] startBandWeights = { 0f, 1f, 1.6f, 1f, 1f };
+    [Tooltip("Anger at which the ants reach full strength from time alone: seconds of play.")]
+    public float angerTimeFull = 2400f;
+    [Tooltip("...and from the player's ant kills (Evolution.Kills); both add up (max 1).")]
+    public float angerKillsFull = 700f;
+    [Tooltip("Anger at which the band after the red one wakes up (raids, steps inwards), and the extra each further band needs.")]
+    public float bandWakeFirst = 0.3f;
+    public float bandWakeStep = 0.25f;
+    [Tooltip("Over this much anger after waking, a band's raids ramp up from nothing to full.")]
+    public float bandWakeRamp = 0.15f;
+    [Tooltip("Share of its own band's sectors an expansion band must hold before it spends queens on the next band inwards.")]
+    [Range(0f, 1f)] public float bandInwardCoverage = 0.5f;
+    [Tooltip("Hives only in the outermost band, and only when that many hills of the next band inwards stand within hiveCoverArc degrees of the town. Off = the old shields rule anywhere.")]
+    public bool hiveOuterOnly = true;
+    public int hiveCoverHills = 3;
+    public float hiveCoverArc = 40f;
+
     [Header("Abomination (monster hive in the rear)")]
     [Tooltip("Towns shielded by this many towns in front of them build an abomination hive behind them.")]
     public int abominationShields = 2;

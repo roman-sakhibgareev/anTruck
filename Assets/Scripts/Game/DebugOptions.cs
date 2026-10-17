@@ -583,6 +583,8 @@ public class DebugOptions : MonoBehaviour
 
     public static string EncircleReport() => AnthillSystem.Instance != null ? AnthillSystem.Instance.EncircleReport() : "no anthills";
     public void TightenRing() { if (AnthillSystem.Instance != null) AnthillSystem.Instance.DebugTightenRing(); }
+    public static string BandReport() => AnthillSystem.Instance != null ? AnthillSystem.Instance.BandReport() : "no anthills";
+    public void AddAnger(float amount) { if (AnthillSystem.Instance != null) AnthillSystem.Instance.DebugAddAnger(amount); }
     public static string MoundReport() => AnthillSystem.Instance != null ? AnthillSystem.Instance.MoundReport() : "no anthills";
     public static string VillageReport() => AnthillSystem.Instance != null ? AnthillSystem.Instance.VillageReport() : "no anthills";
 

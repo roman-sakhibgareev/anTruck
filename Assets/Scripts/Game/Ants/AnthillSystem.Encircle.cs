@@ -68,7 +68,7 @@ public partial class AnthillSystem
 
     void UpdateRing(float t)
     {
-        if (!settings.ringEnabled || RingFinal) return;
+        if (BandsOn || !settings.ringEnabled || RingFinal) return;
         ringCoveredMask = RingMask(false);
         ringCoveredCount = Bits(ringCoveredMask);
         bool covered = ringCoveredCount >= Mathf.CeilToInt(settings.ringSectors * settings.ringCoverage);
@@ -88,6 +88,7 @@ public partial class AnthillSystem
     // May this hill send raids? Outside the ring's inner edge the soldiers stay home.
     bool MayRaid(Anthill h)
     {
+        if (BandsOn) return BandRaidAllowed(h);
         if (!settings.ringEnabled || RingFinal) return true;
         // (hills close to the base always may: the last rings must not be left without raiders)
         float gate = Mathf.Max(RingRadius - settings.ringBand, settings.ringMin + settings.ringBand * 2f);
@@ -99,7 +100,7 @@ public partial class AnthillSystem
     bool FindRingSpot(Vector3 from, out Vector3 spot)
     {
         spot = default;
-        if (!settings.ringEnabled) return false;
+        if (BandsOn || !settings.ringEnabled) return false;
         int n = settings.ringSectors;
         int taken = RingMask(true);
         int fromSector = SectorOf(from);

@@ -1,6 +1,6 @@
 # Big map (6400 m), road network and starting ant towns
 
-**Status:** built and scene rebuilt; start-town placement tested over 6 seeds in Play Mode, layout checked on a top-down render. Not driven or looked at in the game view yet (see Known gaps).
+**Status:** built (2026-10-17: far starting towns now pick a ring band, see ANT_RINGS.md); and scene rebuilt; start-town placement tested over 6 seeds in Play Mode, layout checked on a top-down render. Not driven or looked at in the game view yet (see Known gaps).
 
 ## What changed (2026-10-09)
 1. **Map 3200 m → 6400 m** (±3200 m, "x2" read as doubled side length, like the 1600 → 3200 step before it; area x4).

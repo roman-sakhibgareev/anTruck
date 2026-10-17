@@ -78,6 +78,7 @@ public partial class AnthillSystem
         for (int i = 0; i < total; i++)
         {
             bool isNear = i < near;
+            int startBand = !isNear && BandsOn ? PickStartBand(rng) : -1;
             Vector3 best = default, firstHill = default;
             bool found = false;
             // Some far towns are founded in the map's abandoned villages.
@@ -94,6 +95,8 @@ public partial class AnthillSystem
                 // Far towns: even per distance (the scattered single hills and the ring fill the rest).
                 float t = (float)rng.NextDouble();
                 var pos = BaseCenter + dir * Mathf.Lerp(minD, maxD, t);
+                // Band model: a random radial offset from the band's centre line, never on the circle.
+                if (startBand >= 0) pos = BaseCenter + dir * Mathf.Max(settings.colonyNearDistance.y, BandDistance(startBand, dir, rng));
                 pos.y = 0f;
                 if (!IsFreeSite(pos, settings.MaxDiameter * 0.5f, 0)) continue;
                 float room = float.MaxValue;
@@ -263,7 +266,7 @@ public partial class AnthillSystem
     }
 
     bool CanBuildHive(AntColony c) =>
-        c != null && c.hive == null && !c.hiveBuilding && c.shields >= settings.abominationShields
+        c != null && c.hive == null && !c.hiveBuilding && HiveProtected(c)
         && c.hills >= settings.abominationMinHills && HiveCount() < settings.maxAbominations;
 
     // ---------- Where young queens go ----------
@@ -282,6 +285,7 @@ public partial class AnthillSystem
             return true;
         }
         bool solo = c != null && c.solo;
+        if (BandsOn) return PlanBandExpedition(h, c, solo, out spot, out colonyId);
         // A single hill's queen founds another single hill on the ring; towns grow as before.
         if (solo && settings.ringEnabled && FindRingSpot(h.position, out spot))
         {

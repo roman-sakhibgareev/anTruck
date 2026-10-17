@@ -152,6 +152,7 @@ public partial class AnthillSystem : MonoBehaviour
         GraceSkipped = false;
         simTimer = 0f;
         ResetRing();
+        ResetBands();
     }
 
     float Range(float min, float max) => min + (float)rng.NextDouble() * (max - min);
@@ -169,6 +170,7 @@ public partial class AnthillSystem : MonoBehaviour
     {
         UpdateColonies();
         UpdateRing(t);
+        UpdateBands(t);
         UpdateHunters(t);
         UpdateTotals();
         UpdateRaids();
@@ -631,6 +633,7 @@ public partial class AnthillSystem : MonoBehaviour
     void TryLaunchRaid(Anthill h)
     {
         if (!MayRaid(h)) return;
+        if (BandsOn && !BandRaidRoll(h)) return;
         var level = LevelOf(h);
         int raidSoldiers = NightMods.RaidSoldiers(settings, level.raidSoldiers);   // night: smaller raids, sooner
         if (SpareSoldiers(h) < raidSoldiers || h.Workers < level.raidWorkers) return;
@@ -1281,6 +1284,8 @@ public partial class AnthillSystem : MonoBehaviour
         foreach (var c in colonies) save.colonies.Add(new ColonySave { id = c.id, center = c.center, solo = c.solo });
         save.ringRadius = RingRadius;
         save.ringPatienceTimer = ringPatienceTimer;
+        save.angerTime = angerTime;
+        save.bandsVersion = 1;
         return save;
     }
 
@@ -1371,6 +1376,9 @@ public partial class AnthillSystem : MonoBehaviour
         simTimer = save.simTimer;
         if (save.ringRadius > 0f) RingRadius = save.ringRadius;
         ringPatienceTimer = save.ringPatienceTimer;
+        // Saves from before the bands have no anger: it is rebuilt from the play time on the first tick.
+        if (save.bandsVersion >= 1) angerTime = save.angerTime;
+        else angerFromOldSave = true;
         // Hills of saves from before the towns are grouped into towns here.
         UpdateColonies();
     }

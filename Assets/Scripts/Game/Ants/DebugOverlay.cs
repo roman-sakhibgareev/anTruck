@@ -184,6 +184,8 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Насыпи вокруг ближайшего муравейника", () => options.BuildMounds(false));
         AddButton(() => "Насыпи вокруг ВСЕХ муравейников", () => options.BuildMounds(true));
         AddButton(() => "Кольцо осады: сузить на шаг", options.TightenRing);
+        AddButton(() => "Ярость муравьёв +10%", () => options.AddAnger(0.1f));
+        AddButton(() => "Ярость муравьёв +50%", () => options.AddAnger(0.5f));
         AddButton(() => "→ к ближайшей деревне", options.TeleportToVillage);
         AddButton(() => "Щитоносцы: стена 3 (ближайший холм)", () => options.ShieldWallNearest(3));
         AddButton(() => "Щитоносцы: пирамида 6 (ближайший холм)", () => options.ShieldWallNearest(6));
@@ -395,6 +397,17 @@ public class DebugOverlay : MonoBehaviour
                 if (c.hills > 0) front = Mathf.Min(front, c.baseDistance);
             }
             sb.Append($"Городов: {anthills.Colonies.Count} (под {settings.abominationShields}+ щитами {covered}), линия фронта {(front < float.MaxValue ? $"{front:0} м" : "—")} от базы, мерзостей {hives} (строится {hiveSites})\n");
+            if (anthills.BandsOn)
+            {
+                sb.Append($"Кольца: ярость {anthills.Anger:0.00} (время {anthills.AngerTime:0.00}, убийства {anthills.AngerKills:0.00}) |");
+                for (int b = 0; b < anthills.BandCount; b++)
+                {
+                    int bh = 0;
+                    foreach (var h in anthills.Anthills) if (!h.IsRuins && !h.abomination && anthills.BandOf(h.position) == b) bh++;
+                    sb.Append($" {anthills.BandName(b)} {anthills.BandRadius(b):0} м: {bh} {(anthills.BandAwake(b) ? "бодр." : "спит")} |");
+                }
+                sb.Append('\n');
+            }
 
             Anthill nearest = null;
             float best = float.MaxValue;
