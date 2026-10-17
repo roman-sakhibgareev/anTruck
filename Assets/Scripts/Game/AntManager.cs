@@ -441,6 +441,7 @@ public partial class AntManager : MonoBehaviour
         for (int i = alive.Count - 1; i >= 0; i--)
             UpdateAnt(alive[i], dt);
         ProcessSplits();
+        ProcessBlasts();
         UpdateCorpses(dt);
         UpdateLootPiles();
     }
@@ -2026,8 +2027,50 @@ public partial class AntManager : MonoBehaviour
         BlastFx.Spawn(a.position, radius, new Color(1f, 0.5f, 0.1f));
         Sfx.Play(Sfx.Id.Explosion, a.position, 0.8f);
         if (a.role.type == AntRoleType.Exploder) AcidPools.Spawn(a.position, settings.exploderPuddle, 5f);
+        // Friendly fire: queued, applied after the update loop (damaging other ants here would swap-remove them mid-iteration).
+        if (settings.exploderAntDamageShare > 0f)
+            blasts.Add(new Blast { position = a.position, radius = radius, damage = damage * settings.exploderAntDamageShare, sourceId = a.id });
         a.suicide = true;
         Kill(a, true, 0);
+    }
+
+    struct Blast
+    {
+        public Vector3 position;
+        public float radius, damage;
+        public int sourceId;
+    }
+    readonly List<Blast> blasts = new List<Blast>();
+    readonly List<Ant> blastHits = new List<Ant>();
+    // True while an exploding ant's blast hurts other ants: their deaths are nobody's kill (no XP, bio, streak, stats).
+    static bool friendlyBlast;
+
+    // Exploding-ant blast on other ants (same radius and falloff as on trucks, share = exploderAntDamageShare).
+    // Ants killed by it do NOT detonate (only a lit fuse does), so there are no chain reactions.
+    void ProcessBlasts()
+    {
+        if (blasts.Count == 0) return;
+        int n = Mathf.Min(blasts.Count, settings.maxBlastsPerFrame);
+        friendlyBlast = true;
+        ExplosiveDamage = true;
+        for (int k = 0; k < n; k++)
+        {
+            var b = blasts[k];
+            blastHits.Clear();
+            QueryRadius(b.position, b.radius, blastHits);
+            DamageNumbersFx.Context = DamageNumbersFx.Kind.Explosion;
+            for (int i = 0; i < blastHits.Count; i++)
+            {
+                var v = blastHits[i];
+                if (!v.alive) continue;   // the exploding ant is already dead, so it is never hit by its own blast
+                float d = Flat(v.position - b.position).magnitude;
+                Damage(v, b.damage * Mathf.Lerp(1f, 0.4f, Mathf.Clamp01(d / b.radius)), b.sourceId);
+            }
+        }
+        DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;
+        ExplosiveDamage = false;
+        friendlyBlast = false;
+        blasts.RemoveRange(0, n);
     }
 
     void BreakShell(Ant a)
@@ -2768,6 +2811,7 @@ public partial class AntManager : MonoBehaviour
         {
             // The killing blow tears limbs off.
             LoseLimbs(a, amount, sourceId, true);
+            if (friendlyBlast) a.suicide = true;   // killed by an exploding ant: no reward
             Kill(a, true, sourceId);
             return;
         }
