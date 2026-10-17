@@ -80,3 +80,9 @@ Burst damage is full to every ant in the radius (existing `Explode` rule), so th
 
 ## Implementation log
 - 2026-10-17: found 17 un-imported weapon FBX + 6 spacers, added 6 guns (+5 twins), ladder, fit rule, ammo refusal, shell statuses, scrolling garage list, debug weapon stepper. Compile verified; firing test with the 152 mm.
+
+## Fix: guns floated behind the truck (2026-10-17)
+**Cause:** the FBX of W05, W06, W11-W19 (and the L/XL spacers) were exported with their showroom-row position on the root node (e.g. W11 at x -19.9, z -16; W18 at -43, -16). `TruckWeapons.Build` instantiates the model with its local position, so the whole gun sat that far from the mount, off behind the truck. The older W01-W10 have root at 0, so they were fine. Yaw/Pitch/Muzzle nodes, scale and rotation were correct (checked: pitch at y 1.65, muzzle reach as in the spec).
+**Fix:** `BlenderModelPostprocessor` zeroes the root position for `Assets/Models/Weapons/` and `Assets/Models/Spacers/` on import; folders reimported. No change to `TruckWeapons`.
+**Verified:** in Play Mode, for all 8 chassis (GAZ-AA, GAZ-53, GAZ-66, ZIL-130, ZIL-131, Ural, KamAZ, KrAZ) with 12.7 mm, minigun, 50 mm twin, 152 mm and 152 mm twin: the pitch pivot sits exactly at x=0, z=0 over the mount, y = spacer stack + 1.65. A garage capture of the 152 mm on KrAZ shows it centred over the truck. Not captured per chassis (garage is dark, labels cover the truck); the numeric check covers it.
+**Gap:** if the Blender agent re-exports these files with a different root offset the postprocessor still zeroes it; if their origin is wrong inside the mesh, it would not be caught.

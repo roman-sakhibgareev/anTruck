@@ -17,6 +17,11 @@ public class BlenderModelPostprocessor : AssetPostprocessor
         foreach (var f in Folders) match |= assetPath.StartsWith(f);
         if (!match) return;
 
+        // Some deliveries (W05, W06, W11-W19, SP_L/XL) keep their showroom-row position on the root node:
+        // weapons would sit off the mount. The model origin must be the mount point.
+        if (assetPath.StartsWith("Assets/Models/Weapons/") || assetPath.StartsWith("Assets/Models/Spacers/"))
+            root.transform.localPosition = Vector3.zero;
+
         var fix = Matrix4x4.Rotate(Quaternion.Euler(-90f, 0f, 0f));
         Matrix4x4 rootInverse = root.transform.worldToLocalMatrix;
 
