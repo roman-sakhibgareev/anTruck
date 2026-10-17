@@ -11,12 +11,14 @@ public static class PrototypeSceneBuilder
     const float MapSize = 6400f;
     const float MapHeight = 30f;
     const float BaseLevel = 13f;      // terrain height (m) that ends up at world y = 0
-    const float BaseInner = 80f;      // inner size of the square base
-    const float FlatRadius = 52f;     // terrain is flat inside this (square) distance from the base
-    // Hangar (the garage) in the south-west of the base, door facing north into the yard.
-    static readonly Vector3 HangarCenter = new Vector3(-22f, 0f, -22f);
-    // Fuel station on the east side of the yard; local +X holds the pumps and the tank.
-    static readonly Vector3 FuelStationCenter = new Vector3(24f, 0f, -8f);
+    // The base is a 1:2 rectangle (BASE_LAYOUT.md): gates in the short (north / south) ends.
+    const float BaseInnerX = 64f;     // inner width across the gates
+    const float BaseInnerZ = 128f;    // inner length
+    const float FlatMarginX = 11f, FlatMarginZ = 11f;   // terrain is flat this far past the inner rectangle (blends over 40 m)
+    // Hangar (the garage): drive-through in the middle of the base, doors north and south in line with the gates.
+    static readonly Vector3 HangarCenter = Vector3.zero;
+    // Fuel station on the east side of the yard, south of the garage; local +X holds the pumps and the tank.
+    static readonly Vector3 FuelStationCenter = new Vector3(22.5f, 0f, -30f);
 
     [MenuItem("Tools/Truck Prototype/Build Scene")]
     public static void Build()
@@ -152,9 +154,8 @@ public static class PrototypeSceneBuilder
         var terrain = BuildTerrain();
         var defenseSettings = LoadOrCreate<BaseDefenseSettings>("BaseDefenseSettings");
         SetupTowers(defenseSettings);
-        var hqMat = Mat("Headquarters", new Color(0.3f, 0.42f, 0.55f));
         var rubbleMat = Mat("Rubble", new Color(0.38f, 0.36f, 0.33f));
-        var baseController = BuildBase(padMat, defenseSettings, wallMat, gateMat, hqMat, rubbleMat);
+        var baseController = BuildBase(padMat, defenseSettings, wallMat, gateMat, rubbleMat);
         BuildMapBounds(boundsMat);
         HiddenTruckBuilder.Build(terrain, CountrysideBuilder.LastLayout);
         // Where the villages are: the ants loot them and settle in them.
@@ -698,8 +699,9 @@ public static class PrototypeSceneBuilder
                     + Noise(wx, wz, 0.025f, 57.1f) * 2.5f    // smaller bumps
                     + Noise(wx, wz, 0.07f, 91.7f) * 0.3f;    // ground roughness
 
-            float fromBase = Mathf.Max(Mathf.Abs(wx), Mathf.Abs(wz));
-            h *= Mathf.SmoothStep(0f, 1f, (fromBase - FlatRadius) / 40f);
+            // Distance past the flat rectangle (inner base + margin), same blend as the old square.
+            float fromBase = Mathf.Max(Mathf.Abs(wx) - (BaseInnerX * 0.5f + FlatMarginX), Mathf.Abs(wz) - (BaseInnerZ * 0.5f + FlatMarginZ));
+            h *= Mathf.SmoothStep(0f, 1f, fromBase / 40f);
             // Villages, roads and fields lie on much gentler ground.
             h *= 1f - 0.93f * Mathf.SmoothStep(0f, 1f, layout.FlatAt(wx, wz));
 
@@ -775,18 +777,23 @@ public static class PrototypeSceneBuilder
 
     // ---------- Level geometry ----------
 
-    // Pad, hangar (garage), spawn point and the controllers. Walls, gate and HQ are built at
+    // Pad, hangar (garage), spawn point and the controllers. Walls, gates and the garage target are built at
     // runtime by BaseDefense from BaseDefenseSettings (their health and breaches live there),
     // the hangar by Hangar; both use the Blender models in Assets/Models/Base when present.
     static BaseController BuildBase(Material padMat, BaseDefenseSettings defenseSettings,
-        Material wallMat, Material gateMat, Material hqMat, Material rubbleMat)
+        Material wallMat, Material gateMat, Material rubbleMat)
     {
         var root = new GameObject("Base").transform;
-        float half = BaseInner * 0.5f;
-
-        var pad = Box("Pad", root, new Vector3(0f, 0.03f, 0f), new Vector3(BaseInner, 0.06f, BaseInner), padMat);
+        var pad = Box("Pad", root, new Vector3(0f, 0.03f, 0f), new Vector3(BaseInnerX, 0.06f, BaseInnerZ), padMat);
         Object.DestroyImmediate(pad.GetComponent<Collider>());
 
+        if (!defenseSettings.layoutV3Migrated)
+        {
+            // Rectangle base, two gates (same 10 m gate); the garage replaces the HQ as the objective.
+            defenseSettings.layoutV3Migrated = true;
+            defenseSettings.garageHealth = 8000f;
+            EditorUtility.SetDirty(defenseSettings);
+        }
         if (!defenseSettings.layoutV2Migrated)
         {
             // Bigger base (80 m), wider gate for the big trucks.
@@ -799,6 +806,10 @@ public static class PrototypeSceneBuilder
         hangarGo.transform.SetParent(root, false);
         hangarGo.transform.localPosition = HangarCenter;
         var hangar = hangarGo.AddComponent<Hangar>();
+        // Set explicitly: the scene serializes these, so changed code defaults would not apply.
+        hangar.outerSize = new Vector3(28f, 10f, 38f);
+        hangar.doorWidth = 14f;
+        hangar.spotLocal = new Vector3(0f, 0.12f, 0f);
         hangar.models = LoadModels("Assets/Models/Base/Hangar", "Hangar");
         hangar.wallMaterial = Mat("HangarWall", new Color(0.46f, 0.5f, 0.42f));
         hangar.floorMaterial = Mat("HangarFloor", new Color(0.36f, 0.36f, 0.35f));
@@ -810,12 +821,12 @@ public static class PrototypeSceneBuilder
         // Fallback spawn (the hangar turntable is used while the hangar exists).
         var spawn = new GameObject("SpawnPoint").transform;
         spawn.SetParent(root, false);
-        spawn.localPosition = new Vector3(0f, 0f, 14f);
+        spawn.localPosition = new Vector3(0f, 0f, 30f);
 
         var controller = root.gameObject.AddComponent<BaseController>();
         controller.spawnPoint = spawn;
         controller.hangar = hangar;
-        controller.innerHalfSize = new Vector2(half, half);
+        controller.innerHalfSize = new Vector2(BaseInnerX * 0.5f, BaseInnerZ * 0.5f);
 
         // Fuel station on the east side of the yard; pumps face the lane (+X side of the station).
         var stationGo = new GameObject("FuelStation");
@@ -839,14 +850,13 @@ public static class PrototypeSceneBuilder
         defense.baseController = controller;
         defense.wallMaterial = wallMat;
         defense.gateMaterial = gateMat;
-        defense.hqMaterial = hqMat;
         defense.rubbleMaterial = rubbleMat;
         AssignWallModels(defense, towers);
         controller.defense = defense;
         return controller;
     }
 
-    // Blender base kit (Assets/Models/Base/{Walls,Gate,Towers,HQ}); boxes stay for missing ones.
+    // Blender base kit (Assets/Models/Base/{Walls,Gate,Towers}); boxes stay for missing ones. The HQ models are no longer used.
     static void AssignWallModels(BaseDefense defense, BaseTowers towers)
     {
         GameObject M(string path) => AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Models/Base/{path}.fbx");
@@ -858,9 +868,6 @@ public static class PrototypeSceneBuilder
         defense.gateDamaged = M("Gate/Gate_Leaf_Damaged");
         defense.gateRubble = M("Gate/Gate_Leaf_Rubble");
         defense.gateFrame = M("Gate/Gate_Frame");
-        defense.hqIntact = M("HQ/HQ_Intact");
-        defense.hqDamaged = M("HQ/HQ_Damaged");
-        defense.hqRubble = M("HQ/HQ_Rubble");
         towers.towerIntact = M("Towers/Tower_Intact");
         towers.towerDamaged = M("Towers/Tower_Damaged");
         towers.towerRubble = M("Towers/Tower_Rubble");

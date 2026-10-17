@@ -84,13 +84,14 @@ public class BaseLights : MonoBehaviour
         var poolList = new System.Collections.Generic.List<Renderer>();
         var bulbList = new System.Collections.Generic.List<Renderer>();
 
-        float half = def.InnerHalf, t = def.settings.wallThickness;
+        float halfX = def.InnerHalfX, halfZ = def.InnerHalfZ, t = def.settings.wallThickness;
 
         // Corner towers: a lamp head just above the gun, spot aimed outward and down.
         foreach (var tw in def.Towers.Towers)
         {
             Vector3 c = tw.structure.center;
-            Vector3 outward = new Vector3(Mathf.Sign(c.x - def.transform.position.x), 0f, Mathf.Sign(c.z - def.transform.position.z)).normalized;
+            float oz = c.z - def.transform.position.z;
+            Vector3 outward = new Vector3(Mathf.Sign(c.x - def.transform.position.x), 0f, Mathf.Abs(oz) < 0.5f ? 0f : Mathf.Sign(oz)).normalized;
             Vector3 head = c + Vector3.up * (def.settings.towerHeight + 2.4f) + outward * 0.8f;
             Bulb(head, 0.55f, bulbMat, poleMat, bulbList, c + Vector3.up * def.settings.towerHeight, head);
             var spot = MakeLight(LightType.Spot, head, Quaternion.LookRotation(Quaternion.AngleAxis(0f, Vector3.up) * (outward + Vector3.down * 0.55f)), 130f, TowerSpotIntensity, lightList, intens);
@@ -98,22 +99,26 @@ public class BaseLights : MonoBehaviour
             spot.innerSpotAngle = 60f;
         }
 
-        // Floodlight over the headquarters.
-        Vector3 hq = def.transform.position + Vector3.up * (def.settings.hqSize.y + 7f);
+        // Floodlight over the garage.
+        var hangar = def.baseController != null ? def.baseController.hangar : null;
+        Vector3 hq = def.transform.position + Vector3.up * ((hangar != null ? hangar.outerSize.y + 3f : 10f) + 7f);
         MakeLight(LightType.Point, hq, Quaternion.identity, 55f, FloodIntensity, lightList, intens);
         Bulb(hq, 0.5f, bulbMat, poleMat, bulbList, hq - Vector3.up * 7f, hq);
 
-        // Gate approach: floodlight in front of the gate and two lamp posts beside it.
-        float wc = half + t * 0.5f;
-        Vector3 gate = def.transform.TransformPoint(new Vector3(0f, 9f, wc + 12f));
-        MakeLight(LightType.Point, gate, Quaternion.identity, 55f, FloodIntensity, lightList, intens);
+        // Gate approaches (north and south): floodlight in front of the gate and two lamp posts beside it.
+        float wc = halfZ + t * 0.5f;
         float gw = def.settings.gateWidth * 0.5f + 3.5f;
-        foreach (float sx in new[] { -gw, gw }) Post(def.transform.TransformPoint(new Vector3(sx, 0f, wc + 5f)), poolList, bulbList, poleMat);
+        foreach (float zs in new[] { 1f, -1f })
+        {
+            Vector3 gate = def.transform.TransformPoint(new Vector3(0f, 9f, zs * (wc + 12f)));
+            MakeLight(LightType.Point, gate, Quaternion.identity, 55f, FloodIntensity, lightList, intens);
+            foreach (float sx in new[] { -gw, gw }) Post(def.transform.TransformPoint(new Vector3(sx, 0f, zs * (wc + 5f))), poolList, bulbList, poleMat);
+        }
 
-        // Inner lamp posts (bulb + ground pool only).
-        float p = half * 0.6f;
-        foreach (float sx in new[] { -p, p })
-            foreach (float sz in new[] { -p, p })
+        // Inner lamp posts (bulb + ground pool only): the yards north and south of the garage.
+        float px = halfX * 0.6f;
+        foreach (float sx in new[] { -px, px })
+            foreach (float sz in new[] { -halfZ * 0.8f, -halfZ * 0.45f, halfZ * 0.45f, halfZ * 0.8f })
                 Post(def.transform.TransformPoint(new Vector3(sx, 0f, sz)), poolList, bulbList, poleMat);
 
         lights = lightList.ToArray();

@@ -198,9 +198,10 @@ public class MinimapUI : MonoBehaviour
         var defense = BaseDefense.Instance;
         bool baseAttacked = defense != null && gm != null && (gm.GameTime - defense.LastAttackTime < 10f || defense.Invaded);
         Vector3 basePos = defense != null ? defense.Center : settings != null ? settings.baseCenter : Vector3.zero;
-        float baseSize = Mathf.Max(8f, (defense != null ? defense.OuterHalf * 2f : 60f) * scale);
+        float baseSize = Mathf.Max(8f, (defense != null ? defense.OuterHalfX * 2f : 60f) * scale);
+        float baseSizeLong = Mathf.Max(16f, (defense != null ? defense.OuterHalfZ * 2f : 60f) * scale);
         alwaysShow = true;
-        Marker(basePos, baseSize, baseAttacked ? new Color(1f, 0.15f, 0.1f, pulse) : BaseColor, square);
+        Marker(basePos, baseSize, baseAttacked ? new Color(1f, 0.15f, 0.1f, pulse) : BaseColor, square, baseSizeLong);
         Marker(basePos, fullMap ? 26f : 19f, baseAttacked ? new Color(1f, 0.2f, 0.12f, 0.6f + 0.4f * pulse) : StarColor, star);
         alwaysShow = false;
 
@@ -276,7 +277,7 @@ public class MinimapUI : MonoBehaviour
         baseArrow.SetAsLastSibling();
     }
 
-    void Marker(Vector3 world, float pixels, Color color, Sprite sprite)
+    void Marker(Vector3 world, float pixels, Color color, Sprite sprite, float pixelsY = -1f)
     {
         // Unexplored ground shows nothing on the big map (the corner minimap is a local radar).
         if (fullMap && !alwaysShow && !FogOfWar.Revealed(world)) return;
@@ -295,7 +296,7 @@ public class MinimapUI : MonoBehaviour
         if (!img.gameObject.activeSelf) img.gameObject.SetActive(true);
         img.sprite = sprite;
         img.color = color;
-        img.rectTransform.sizeDelta = new Vector2(pixels, pixels);
+        img.rectTransform.sizeDelta = new Vector2(pixels, pixelsY > 0f ? pixelsY : pixels);
         img.rectTransform.anchoredPosition = ToMap(world);
     }
 

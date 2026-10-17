@@ -1,7 +1,7 @@
 using System;
 using UnityEngine;
 
-// Walls, gate and headquarters of the player's base (sizes and health). The base itself is
+// Walls, gates and the garage objective of the player's base (sizes and health). The base itself is
 // built at runtime by BaseDefense from these values around BaseController.innerHalfSize.
 [CreateAssetMenu(menuName = "Truck Prototype/Base Defense Settings", fileName = "BaseDefenseSettings")]
 public class BaseDefenseSettings : ScriptableObject
@@ -11,7 +11,7 @@ public class BaseDefenseSettings : ScriptableObject
     {
         [Tooltip("Biomass to reach this tier (tier 1 is free).")]
         public int price;
-        [Tooltip("Weapon of the four towers at this tier (single / twin 12.7 mm).")]
+        [Tooltip("Weapon of all towers at this tier (single / twin 12.7 mm).")]
         public WeaponDefinition weapon;
         [Tooltip("Stat modifiers over this weapon's base values (the towers' own handicap).")]
         public StatModifier[] modifiers;
@@ -41,18 +41,19 @@ public class BaseDefenseSettings : ScriptableObject
     [Range(0.3f, 1f)] public float damagedMinHeight = 0.75f;
 
     [Header("Gate")]
-    [Tooltip("Opening in the north wall: fits the biggest truck with room to spare.")]
+    [Tooltip("Opening in each short end wall (north and south): fits the biggest truck with room to spare.")]
     public float gateWidth = 10f;
     [HideInInspector] public bool layoutV2Migrated;   // 80 m base, 10 m gate
+    [HideInInspector] public bool layoutV3Migrated;   // 64 x 128 m rectangle, two gates, garage as target
     [Tooltip("The gate is made of this many segments.")]
     public int gateSegments = 2;
     public float gateSegmentHealth = 4000f;
     [Tooltip("An open gate this far down (0..1) lets ants through.")]
     public float gatePassableOpen = 0.7f;
 
-    [Header("Headquarters")]
-    public Vector3 hqSize = new Vector3(10f, 7f, 10f);
-    public float hqHealth = 8000f;
+    [Header("Garage (the ants' main objective; footprint = the Hangar)")]
+    [Tooltip("Destroyed = the base is lost. Formerly the HQ building's health (8000; field hqHealth is gone).")]
+    public float garageHealth = 8000f;
 
     [Header("Towers")]
     public float towerHealth = 2500f;

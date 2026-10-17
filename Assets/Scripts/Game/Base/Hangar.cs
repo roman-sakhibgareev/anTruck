@@ -1,7 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// The garage: a big hangar inside the base. The truck drives in through the sliding doors and
+// The garage: a big drive-through hangar in the middle of the base, a sliding door at each short
+// end (+Z / -Z, in line with the two gates). The truck drives in through either door and
 // parks on the turntable; E opens the 3D upgrade view (GarageView), whose camera orbits the
 // truck inside the hall. Built at runtime like the walls: from the Blender models (objects
 // found by name, see Docs/Blender/HANGAR_BASE_BRIEF.md) or from placeholder boxes while they
@@ -10,14 +11,16 @@ using UnityEngine;
 // switch to shadows-only, so the truck stays visible inside from any camera angle.
 public class Hangar : MonoBehaviour
 {
-    [Header("Dimensions (hangar-local, metres; door at +Z)")]
-    public Vector3 outerSize = new Vector3(24f, 10f, 30f);
+    [Header("Dimensions (hangar-local, metres; doors at +Z and -Z)")]
+    public Vector3 outerSize = new Vector3(28f, 10f, 38f);
     public float wallThickness = 0.4f;
-    public float doorWidth = 12f;
+    public float doorWidth = 14f;
     public float doorHeight = 9f;
     public float turntableRadius = 5.5f;
-    [Tooltip("Where the truck parks (turntable centre), facing the door.")]
-    public Vector3 spotLocal = new Vector3(0f, 0f, -3f);
+    [Tooltip("Where the truck parks (turntable centre), facing +Z.")]
+    public Vector3 spotLocal = new Vector3(0f, 0.12f, 0f);
+    [Tooltip("Size of the Blender hangar model (outside, X x Z). The model is stretched to outerSize and its front wall + doors are mirrored into a second exit (BASE_LAYOUT.md).")]
+    public Vector2 modelSize = new Vector2(24f, 30f);
 
     [Header("Door")]
     public float doorOpenSpeed = 9f; // 3x the old doorSpeed 3 m/s; renamed because the scene serialized 3
@@ -31,9 +34,19 @@ public class Hangar : MonoBehaviour
     public float doorEnemyRadius = 40f;
     [Tooltip("E next to a locked door keeps it open this long (seconds), enemies or not.")]
     public float doorManualSeconds = 8f;
-    float doorHoldTimer, doorEnemyTimer, doorManualTimer;
-    bool doorLocked;
     BaseController baseCtl;
+
+    // One sliding door (two leaves) in the +Z or -Z wall.
+    class Door
+    {
+        public float zSign;
+        public Transform l, r;
+        public Rigidbody bl, br;
+        public Vector3 cl, cr;
+        public float open, hold, enemyTimer, manual;
+        public bool locked;
+    }
+    readonly List<Door> doors = new List<Door>();
 
     [Header("Models (Assets/Models/Base/Hangar); placeholders when empty")]
     public GameObject[] models = new GameObject[0];
@@ -44,10 +57,7 @@ public class Hangar : MonoBehaviour
     public float lightIntensity = 6f;
     public float lightRange = 16f;
 
-    Transform doorL, doorR;
-    Rigidbody doorBodyL, doorBodyR;
-    Vector3 doorClosedL, doorClosedR;
-    float doorOpen;
+    Vector3 stretch = Vector3.one;     // model -> outerSize
     Transform spot;
     readonly List<Renderer> cutaway = new List<Renderer>();
     readonly HashSet<Renderer> hidden = new HashSet<Renderer>();
@@ -55,7 +65,7 @@ public class Hangar : MonoBehaviour
     bool sunFaded;
 
     public Transform Spot => spot;
-    public float DoorOpen => doorOpen;
+    public float DoorOpen { get { float m = 0f; foreach (var d in doors) m = Mathf.Max(m, d.open); return m; } }
     // Inside the walls, world space (the hangar is never rotated off the world axes in yaw steps other than 0/90).
     public Bounds InteriorBounds
     {
@@ -98,30 +108,32 @@ public class Hangar : MonoBehaviour
             go.name = m.name;
             fromModels = true;
         }
-        if (!fromModels) BuildPlaceholder(visuals);
+        if (fromModels) AdaptModel(visuals);
+        else BuildPlaceholder(visuals);
 
         float hx = outerSize.x * 0.5f, hz = outerSize.z * 0.5f, h = outerSize.y, t = wallThickness;
         var colliders = new GameObject("Colliders").transform;
         colliders.SetParent(transform, false);
-        // The model's COL_<name> empties are boxes (scale = half size); without them, the walls only.
-        bool authored = false;
+        // The model's COL_Prop_* empties are boxes (scale = half size), moved with the stretch. The
+        // walls are always boxes from the dimensions: the model's COL_Wall_* only fit one door.
         foreach (var c in GetComponentsInChildren<Transform>())
         {
-            if (!c.name.StartsWith("COL_")) continue;
-            authored = true;
+            if (!c.name.StartsWith("COL_Prop")) continue;
             var go = new GameObject(c.name);
             go.transform.SetParent(colliders, false);
-            go.transform.SetPositionAndRotation(c.position, c.rotation);
+            Vector3 lp = transform.InverseTransformPoint(c.position);
+            go.transform.SetPositionAndRotation(transform.TransformPoint(Vector3.Scale(lp, stretch)), c.rotation);
             go.AddComponent<BoxCollider>().size = c.localScale * 2f;
         }
-        if (!authored)
+        ColliderBox(colliders, "Left", new Vector3(-hx + t * 0.5f, h * 0.5f, 0f), new Vector3(t, h, outerSize.z));
+        ColliderBox(colliders, "Right", new Vector3(hx - t * 0.5f, h * 0.5f, 0f), new Vector3(t, h, outerSize.z));
+        float side = (outerSize.x - doorWidth) * 0.5f;
+        foreach (float zs in new[] { 1f, -1f })
         {
-            ColliderBox(colliders, "Back", new Vector3(0f, h * 0.5f, -hz + t * 0.5f), new Vector3(outerSize.x, h, t));
-            ColliderBox(colliders, "Left", new Vector3(-hx + t * 0.5f, h * 0.5f, 0f), new Vector3(t, h, outerSize.z));
-            ColliderBox(colliders, "Right", new Vector3(hx - t * 0.5f, h * 0.5f, 0f), new Vector3(t, h, outerSize.z));
-            float side = (outerSize.x - doorWidth) * 0.5f;
-            ColliderBox(colliders, "FrontL", new Vector3(-hx + side * 0.5f, h * 0.5f, hz - t * 0.5f), new Vector3(side, h, t));
-            ColliderBox(colliders, "FrontR", new Vector3(hx - side * 0.5f, h * 0.5f, hz - t * 0.5f), new Vector3(side, h, t));
+            ColliderBox(colliders, zs > 0f ? "FrontL" : "RearL", new Vector3(-hx + side * 0.5f, h * 0.5f, zs * (hz - t * 0.5f)), new Vector3(side, h, t));
+            ColliderBox(colliders, zs > 0f ? "FrontR" : "RearR", new Vector3(hx - side * 0.5f, h * 0.5f, zs * (hz - t * 0.5f)), new Vector3(side, h, t));
+            // Lintel above the opening.
+            ColliderBox(colliders, zs > 0f ? "FrontTop" : "RearTop", new Vector3(0f, (h + doorHeight) * 0.5f, zs * (hz - t * 0.5f)), new Vector3(doorWidth, Mathf.Max(0.1f, h - doorHeight), t));
         }
         // Wheels ride on the modelled floor slab and the turntable (a ramped disc), not through them.
         foreach (var name in new[] { "Hangar_Floor", "Hangar_Turntable" })
@@ -135,27 +147,80 @@ public class Hangar : MonoBehaviour
                 part.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
         }
 
-        doorL = FindPart("Hangar_Door_L");
-        doorR = FindPart("Hangar_Door_R");
-        SetupDoor(doorL, out doorBodyL, out doorClosedL);
-        SetupDoor(doorR, out doorBodyR, out doorClosedR);
+        doors.Clear();
+        AddDoor(1f, "Hangar_Door_L", "Hangar_Door_R");
+        AddDoor(-1f, "Hangar_Door_RL", "Hangar_Door_RR");
 
-        var marker = FindPart("Hangar_Spot");
         spot = new GameObject("Spot").transform;
         spot.SetParent(transform, false);
-        spot.localPosition = marker != null ? transform.InverseTransformPoint(marker.position) : spotLocal;
+        spot.localPosition = spotLocal;
         spot.localRotation = Quaternion.identity;
 
-        foreach (var name in new[] { "Hangar_Roof", "Hangar_Wall_Back", "Hangar_Wall_L", "Hangar_Wall_R", "Hangar_Wall_Front", "Hangar_DoorRail", "Hangar_Crane", "Hangar_Lamps" })
+        foreach (var name in new[] { "Hangar_Roof", "Hangar_Wall_Back", "Hangar_Wall_L", "Hangar_Wall_R", "Hangar_Wall_Front", "Hangar_Wall_Rear", "Hangar_DoorRail", "Hangar_DoorRail_Rear", "Hangar_Crane", "Hangar_Lamps" })
         {
             var part = FindPart(name);
             if (part != null) cutaway.AddRange(part.GetComponentsInChildren<Renderer>());
         }
-        if (doorL != null) cutaway.AddRange(doorL.GetComponentsInChildren<Renderer>());
-        if (doorR != null) cutaway.AddRange(doorR.GetComponentsInChildren<Renderer>());
+        foreach (var d in doors)
+        {
+            if (d.l != null) cutaway.AddRange(d.l.GetComponentsInChildren<Renderer>());
+            if (d.r != null) cutaway.AddRange(d.r.GetComponentsInChildren<Renderer>());
+        }
 
-        BuildLights();
+        BuildLights(fromModels);
     }
+
+    void AddDoor(float zSign, string nameL, string nameR)
+    {
+        var d = new Door { zSign = zSign, l = FindPart(nameL), r = FindPart(nameR) };
+        SetupDoor(d.l, out d.bl, out d.cl);
+        SetupDoor(d.r, out d.br, out d.cr);
+        doors.Add(d);
+    }
+
+    // The Blender hangar has one door (+Z) and a back wall. Stretch it to outerSize (parts of the
+    // hall scaled, the front wall group only widened and moved out) and mirror the front wall,
+    // door leaves and rail to the -Z end as the second exit. The turntable moves to the middle.
+    void AdaptModel(Transform visuals)
+    {
+        float sx = outerSize.x / modelSize.x, sz = outerSize.z / modelSize.y;
+        stretch = new Vector3(sx, 1f, sz);
+        Transform Wrap(string name, Vector3 scale, Vector3 pos, params string[] parts)
+        {
+            var w = new GameObject(name + "_Stretch").transform;
+            w.SetParent(visuals, false);
+            foreach (var p in parts)
+            {
+                var part = FindPart(p);
+                if (part != null) part.SetParent(w, true);
+            }
+            w.localScale = scale;
+            w.localPosition = pos;
+            return w;
+        }
+        Wrap("Hall", new Vector3(sx, 1f, sz), Vector3.zero, "Hangar_Floor", "Hangar_Wall_L", "Hangar_Wall_R", "Hangar_Roof", "Hangar_Props", "Hangar_Lamps");
+        Wrap("Crane", new Vector3(sx, 1f, 1f), Vector3.zero, "Hangar_Crane");
+        var crane = FindPart("Hangar_Crane");
+        if (crane != null) crane.position = new Vector3(crane.position.x, crane.position.y, crane.position.z * sz);
+        var back = FindPart("Hangar_Wall_Back");
+        if (back != null) back.gameObject.SetActive(false);
+        var table = FindPart("Hangar_Turntable");
+        if (table != null) table.position += new Vector3(0f, 0f, -modelSpotZ);
+        float dz = outerSize.z * 0.5f - modelSize.y * 0.5f;
+        var front = Wrap("Front", new Vector3(sx, 1f, 1f), new Vector3(0f, 0f, dz), "Hangar_Wall_Front", "Hangar_Door_L", "Hangar_Door_R", "Hangar_DoorRail");
+        var rear = Instantiate(front.gameObject, visuals, false).transform;
+        rear.name = "Rear_Stretch";
+        rear.localRotation = Quaternion.Euler(0f, 180f, 0f);
+        rear.localPosition = new Vector3(0f, 0f, -dz);
+        foreach (Transform c in rear)
+        {
+            if (c.name.StartsWith("Hangar_Wall_Front")) c.name = "Hangar_Wall_Rear";
+            else if (c.name.StartsWith("Hangar_Door_L")) c.name = "Hangar_Door_RL";
+            else if (c.name.StartsWith("Hangar_Door_R")) c.name = "Hangar_Door_RR";
+            else if (c.name.StartsWith("Hangar_DoorRail")) c.name = "Hangar_DoorRail_Rear";
+        }
+    }
+    const float modelSpotZ = -3f;     // turntable centre in the Blender model
 
     Transform FindPart(string name) => TruckWeapons.FindDeep(transform, name);
 
@@ -191,20 +256,20 @@ public class Hangar : MonoBehaviour
         box.size = size;
     }
 
-    void BuildLights()
+    void BuildLights(bool fromModels)
     {
         var markers = new List<Vector3>();
         for (int i = 1; i <= 16; i++)
         {
             var m = FindPart("Hangar_Light_" + i);
-            if (m != null) markers.Add(transform.InverseTransformPoint(m.position));
+            if (m != null) markers.Add(Vector3.Scale(transform.InverseTransformPoint(m.position), stretch));
         }
         if (markers.Count == 0)
         {
-            // Two rows of three over the hall.
+            // Two rows of four over the hall.
             float y = outerSize.y - 2.2f;
             foreach (float x in new[] { -5.5f, 5.5f })
-                foreach (float z in new[] { -9f, -1f, 7f })
+                foreach (float z in new[] { -12f, -4f, 4f, 12f })
                     markers.Add(new Vector3(x, y, z));
         }
         var root = new GameObject("Lights").transform;
@@ -229,15 +294,25 @@ public class Hangar : MonoBehaviour
         float hx = outerSize.x * 0.5f, hz = outerSize.z * 0.5f, h = outerSize.y, t = wallThickness;
         var wall = wallMaterial;
         Box(root, "Hangar_Floor", new Vector3(0f, 0.06f, 0f), new Vector3(outerSize.x, 0.04f, outerSize.z), floorMaterial);
-        Box(root, "Hangar_Wall_Back", new Vector3(0f, h * 0.5f, -hz + t * 0.5f), new Vector3(outerSize.x, h, t), wall);
         Box(root, "Hangar_Wall_L", new Vector3(-hx + t * 0.5f, h * 0.5f, 0f), new Vector3(t, h, outerSize.z), wall);
         Box(root, "Hangar_Wall_R", new Vector3(hx - t * 0.5f, h * 0.5f, 0f), new Vector3(t, h, outerSize.z), wall);
-        var front = new GameObject("Hangar_Wall_Front").transform;
-        front.SetParent(root, false);
         float side = (outerSize.x - doorWidth) * 0.5f;
-        Box(front, "Left", new Vector3(-hx + side * 0.5f, h * 0.5f, hz - t * 0.5f), new Vector3(side, h, t), wall);
-        Box(front, "Right", new Vector3(hx - side * 0.5f, h * 0.5f, hz - t * 0.5f), new Vector3(side, h, t), wall);
-        Box(front, "Lintel", new Vector3(0f, (h + doorHeight) * 0.5f, hz - t * 0.5f), new Vector3(doorWidth, h - doorHeight, t), wall);
+        float leaf = doorWidth * 0.5f + 0.05f;
+        // Both ends: wall with the door opening, door leaves just outside, rail.
+        foreach (float zs in new[] { 1f, -1f })
+        {
+            var front = new GameObject(zs > 0f ? "Hangar_Wall_Front" : "Hangar_Wall_Rear").transform;
+            front.SetParent(root, false);
+            Box(front, "Left", new Vector3(-hx + side * 0.5f, h * 0.5f, zs * (hz - t * 0.5f)), new Vector3(side, h, t), wall);
+            Box(front, "Right", new Vector3(hx - side * 0.5f, h * 0.5f, zs * (hz - t * 0.5f)), new Vector3(side, h, t), wall);
+            Box(front, "Lintel", new Vector3(0f, (h + doorHeight) * 0.5f, zs * (hz - t * 0.5f)), new Vector3(doorWidth, h - doorHeight, t), wall);
+            foreach (float s in new[] { -1f, 1f })
+            {
+                string n = zs > 0f ? (s < 0f ? "Hangar_Door_L" : "Hangar_Door_R") : (s < 0f ? "Hangar_Door_RL" : "Hangar_Door_RR");
+                Box(root, n, new Vector3(s * leaf * 0.5f, (doorHeight + 0.1f) * 0.5f, zs * (hz + 0.2f)), new Vector3(leaf, doorHeight + 0.1f, 0.25f), doorMaterial);
+            }
+            Box(root, zs > 0f ? "Hangar_DoorRail" : "Hangar_DoorRail_Rear", new Vector3(0f, doorHeight + 0.25f, zs * (hz + 0.25f)), new Vector3(outerSize.x, 0.25f, 0.3f), accentMaterial);
+        }
 
         // Low gable roof: two slabs.
         var roof = new GameObject("Hangar_Roof").transform;
@@ -250,7 +325,7 @@ public class Hangar : MonoBehaviour
             var r = Box(roof, s < 0f ? "West" : "East", new Vector3(s * halfSpan * 0.5f, h + rise * 0.5f, 0f), new Vector3(slab, 0.25f, outerSize.z + 0.8f), roofMaterial);
             r.transform.localRotation = Quaternion.Euler(0f, 0f, -s * slope);
         }
-        // Gable triangles approximated by a stepped fill front and back.
+        // Gable triangles approximated by a stepped fill at both ends.
         for (int i = 0; i < 4; i++)
         {
             float k = (i + 0.5f) / 4f;
@@ -260,39 +335,30 @@ public class Hangar : MonoBehaviour
             Box(roof, "GableB" + i, new Vector3(0f, y - rise / 8f, -hz + t * 0.5f), new Vector3(w, rise / 4f, t), wall);
         }
 
-        // Door leaves: closed, meeting in the middle just outside the front wall.
-        float leaf = doorWidth * 0.5f + 0.05f;
-        foreach (float s in new[] { -1f, 1f })
-        {
-            Box(root, s < 0f ? "Hangar_Door_L" : "Hangar_Door_R", new Vector3(s * leaf * 0.5f, (doorHeight + 0.1f) * 0.5f, hz + 0.2f),
-                new Vector3(leaf, doorHeight + 0.1f, 0.25f), doorMaterial);
-        }
-        Box(root, "Hangar_DoorRail", new Vector3(0f, doorHeight + 0.25f, hz + 0.25f), new Vector3(outerSize.x, 0.25f, 0.3f), accentMaterial);
-
         var table = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
         table.name = "Hangar_Turntable";
         Destroy(table.GetComponent<Collider>());
         table.transform.SetParent(root, false);
-        table.transform.localPosition = spotLocal + Vector3.up * 0.05f;
+        table.transform.localPosition = new Vector3(spotLocal.x, 0.05f, spotLocal.z);
         table.transform.localScale = new Vector3(turntableRadius * 2f, 0.03f, turntableRadius * 2f);
         if (accentMaterial != null) table.GetComponent<Renderer>().sharedMaterial = accentMaterial;
 
         // Crane beam across the hall and a few wall-side blocks (benches, drums).
         var crane = new GameObject("Hangar_Crane").transform;
         crane.SetParent(root, false);
-        Box(crane, "Beam", new Vector3(0f, 8.6f, -6f), new Vector3(outerSize.x - 1f, 0.6f, 0.7f), accentMaterial);
-        Box(crane, "Hoist", new Vector3(2f, 8.1f, -6f), new Vector3(0.9f, 0.6f, 0.9f), doorMaterial);
+        Box(crane, "Beam", new Vector3(0f, 8.6f, -8f), new Vector3(outerSize.x - 1f, 0.6f, 0.7f), accentMaterial);
+        Box(crane, "Hoist", new Vector3(2f, 8.1f, -8f), new Vector3(0.9f, 0.6f, 0.9f), doorMaterial);
         var props = new GameObject("Hangar_Props").transform;
         props.SetParent(root, false);
         for (int i = 0; i < 4; i++)
         {
-            Box(props, "BenchL" + i, new Vector3(-hx + 1.2f, 0.5f, -11f + i * 5f), new Vector3(1.6f, 1f, 3f), doorMaterial);
-            Box(props, "BenchR" + i, new Vector3(hx - 1.2f, 0.5f, -11f + i * 5f), new Vector3(1.6f, 1f, 3f), doorMaterial);
+            Box(props, "BenchL" + i, new Vector3(-hx + 1.2f, 0.5f, -12f + i * 8f), new Vector3(1.6f, 1f, 3f), doorMaterial);
+            Box(props, "BenchR" + i, new Vector3(hx - 1.2f, 0.5f, -12f + i * 8f), new Vector3(1.6f, 1f, 3f), doorMaterial);
         }
         var lamps = new GameObject("Hangar_Lamps").transform;
         lamps.SetParent(root, false);
         foreach (float x in new[] { -5.5f, 5.5f })
-            foreach (float z in new[] { -9f, -1f, 7f })
+            foreach (float z in new[] { -12f, -4f, 4f, 12f })
                 Box(lamps, "Lamp", new Vector3(x, h - 2.2f, z), new Vector3(0.8f, 0.25f, 0.8f), lampMaterial);
     }
 
@@ -346,75 +412,88 @@ public class Hangar : MonoBehaviour
         if (sunFaded && RenderSettings.sun != null) RenderSettings.sun.intensity = sunBaseIntensity;
     }
 
+    Vector3 DoorCenter(Door d) => new Vector3(0f, 0f, d.zSign * outerSize.z * 0.5f);
+
     void UpdateDoor(float dt)
     {
-        bool want = false;
-        Vector3 doorCenter = new Vector3(0f, 0f, outerSize.z * 0.5f);
-        doorEnemyTimer -= dt;
-        if (doorEnemyTimer <= 0f) RefreshDoorLock(doorCenter);
-        if (doorManualTimer > 0f) { doorManualTimer -= dt; want = true; }
-        foreach (var truck in TruckEntity.All)
-        {
-            if (!truck.IsAlive) continue;
-            Vector3 l = transform.InverseTransformPoint(truck.transform.position) - doorCenter;
-            float speed = truck.Car != null ? truck.Car.SpeedKmh / 3.6f : 0f;
-            float margin = doorOpen > 0f ? 2f : 0f; // no flicker on the zone edge while moving
-            bool near = Mathf.Abs(l.x) < doorWidth * 0.5f + 4f + speed * 0.25f + margin
-                && Mathf.Abs(l.z) < doorApproachDepth + speed * doorLeadSeconds + margin;
-            // A truck standing in the doorway keeps it open even when locked (never crush it).
-            bool inDoorway = Mathf.Abs(l.x) < doorWidth * 0.5f + 1f && Mathf.Abs(l.z) < 4f;
-            if (inDoorway || (near && !doorLocked)) want = true;
-        }
-        if (want) doorHoldTimer = doorCloseDelay;
-        else { doorHoldTimer -= dt; want = doorHoldTimer > 0f; }
         float leaf = doorWidth * 0.5f + 0.05f;
-        doorOpen = Mathf.MoveTowards(doorOpen, want ? 1f : 0f, doorOpenSpeed / leaf * dt);
-        MoveLeaf(doorL, doorBodyL, doorClosedL, leaf);
-        MoveLeaf(doorR, doorBodyR, doorClosedR, leaf);
+        foreach (var d in doors)
+        {
+            bool want = false;
+            Vector3 doorCenter = DoorCenter(d);
+            d.enemyTimer -= dt;
+            if (d.enemyTimer <= 0f) RefreshDoorLock(d);
+            if (d.manual > 0f) { d.manual -= dt; want = true; }
+            foreach (var truck in TruckEntity.All)
+            {
+                if (!truck.IsAlive) continue;
+                Vector3 l = transform.InverseTransformPoint(truck.transform.position) - doorCenter;
+                float speed = truck.Car != null ? truck.Car.SpeedKmh / 3.6f : 0f;
+                float margin = d.open > 0f ? 2f : 0f; // no flicker on the zone edge while moving
+                bool near = Mathf.Abs(l.x) < doorWidth * 0.5f + 4f + speed * 0.25f + margin
+                    && Mathf.Abs(l.z) < doorApproachDepth + speed * doorLeadSeconds + margin;
+                // A truck standing in the doorway keeps it open even when locked (never crush it).
+                bool inDoorway = Mathf.Abs(l.x) < doorWidth * 0.5f + 1f && Mathf.Abs(l.z) < 4f;
+                if (inDoorway || (near && !d.locked)) want = true;
+            }
+            if (want) d.hold = doorCloseDelay;
+            else { d.hold -= dt; want = d.hold > 0f; }
+            d.open = Mathf.MoveTowards(d.open, want ? 1f : 0f, doorOpenSpeed / leaf * dt);
+            MoveLeaf(d.l, d.bl, d.cl, leaf, d.open);
+            MoveLeaf(d.r, d.br, d.cr, leaf, d.open);
+        }
     }
 
-    // The door is locked by enemies and the truck (outside the garage) stands in its approach zone: HUD shows "E - open".
-    public bool CanManualOpen(TruckEntity truck)
+    // A door is locked by enemies and the truck (outside the garage) stands in its approach zone: HUD shows "E - open".
+    Door ManualDoorFor(TruckEntity truck)
     {
-        if (truck == null || !truck.IsAlive || !doorLocked || doorOpen > 0.05f || truck.InGarage) return false;
-        Vector3 l = transform.InverseTransformPoint(truck.transform.position) - new Vector3(0f, 0f, outerSize.z * 0.5f);
-        return Mathf.Abs(l.x) < doorWidth * 0.5f + 4f && Mathf.Abs(l.z) < doorApproachDepth;
+        if (truck == null || !truck.IsAlive || truck.InGarage) return null;
+        foreach (var d in doors)
+        {
+            if (!d.locked || d.open > 0.05f) continue;
+            Vector3 l = transform.InverseTransformPoint(truck.transform.position) - DoorCenter(d);
+            if (Mathf.Abs(l.x) < doorWidth * 0.5f + 4f && Mathf.Abs(l.z) < doorApproachDepth) return d;
+        }
+        return null;
     }
+
+    public bool CanManualOpen(TruckEntity truck) => ManualDoorFor(truck) != null;
 
     public bool TryManualOpen(TruckEntity truck)
     {
-        if (!CanManualOpen(truck)) return false;
-        doorManualTimer = doorManualSeconds;
+        var d = ManualDoorFor(truck);
+        if (d == null) return false;
+        d.manual = doorManualSeconds;
         return true;
     }
 
     // Enemies near the door (or inside the walls) keep it shut. Same idea as the base gate, with its own radius and hysteresis.
-    void RefreshDoorLock(Vector3 doorLocal)
+    void RefreshDoorLock(Door d)
     {
-        doorEnemyTimer = 0.2f;
-        bool was = doorLocked;
-        doorLocked = false;
+        d.enemyTimer = 0.2f;
+        bool was = d.locked;
+        d.locked = false;
         if (baseCtl == null) baseCtl = GetComponentInParent<BaseController>() ?? FindFirstObjectByType<BaseController>();
         var bc = baseCtl;
-        if (bc != null && bc.Invaded) { doorLocked = true; return; }
+        if (bc != null && bc.Invaded) { d.locked = true; return; }
         var ants = AntManager.Instance;
         if (ants == null) return;
-        Vector3 c = transform.TransformPoint(doorLocal);
+        Vector3 c = transform.TransformPoint(DoorCenter(d));
         float r = doorEnemyRadius + (was ? 10f : 0f);
         var list = ants.Alive;
         for (int i = 0; i < list.Count; i++)
         {
-            Vector3 d = list[i].position - c;
-            if (d.x * d.x + d.z * d.z < r * r) { doorLocked = true; return; }
+            Vector3 dd = list[i].position - c;
+            if (dd.x * dd.x + dd.z * dd.z < r * r) { d.locked = true; return; }
         }
     }
 
     // Each leaf slides away from the middle of the opening (whichever side its name says).
-    void MoveLeaf(Transform leaf, Rigidbody body, Vector3 closed, float width)
+    void MoveLeaf(Transform leaf, Rigidbody body, Vector3 closed, float width, float open)
     {
         if (leaf == null) return;
         float dir = closed.x >= 0f ? 1f : -1f;
-        Vector3 target = transform.TransformPoint(closed + Vector3.right * dir * width * Mathf.SmoothStep(0f, 1f, doorOpen));
+        Vector3 target = transform.TransformPoint(closed + Vector3.right * dir * width * Mathf.SmoothStep(0f, 1f, open));
         if (body != null) body.MovePosition(target);
         else leaf.position = target;
     }

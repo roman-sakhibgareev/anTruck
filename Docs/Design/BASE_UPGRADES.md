@@ -39,3 +39,6 @@ Damage per bullet stays equal to the truck gun (parity from [BASE_TOWERS.md](BAS
 
 ## Implementation log
 - 2026-10-17: tiers replace the 5-level tower ladder; wall tier 2 + twin tower gun; UI blocks; save migration; doc.
+
+## Update 2026-10-17: new base layout
+The base is now a 64 x 128 m rectangle with two gates, the HQ building is gone and the hangar (28 x 38 m, drive-through) is the ants' objective. Tower gun tier applies to all **six** towers and needs all six standing (GarageUI text updated). See [BASE_LAYOUT.md](BASE_LAYOUT.md). Older text above that says "HQ", "square" or "24x30 hangar" is superseded.

@@ -44,3 +44,6 @@ Before: a chasing raid that lost its target (truck dead, hidden, out of the leas
 ## Implementation log
 - 2026-10-10: storming ants focus a nearby outside truck (`siegeFocusRadius`, AntManager.GroupIntent); not compiled/tested.
 - 2026-10-10: built verdict + hooks + settings; console shows no errors; not play-tested.
+
+## Update 2026-10-17: new base layout
+The base is now a 64 x 128 m rectangle with two gates, the HQ building is gone and the hangar (28 x 38 m, drive-through) is the ants' objective. The verdict only counts live towers (now up to six, so `live * baseJudgeStrengthPerTower` is higher and raids break off a bit sooner than with four); "HQ lost" means the garage lost. Inside the walls soldiers go for the garage unless a tower is within 30 m; the abstract siege splits soldier bites half tower / half garage. See [BASE_LAYOUT.md](BASE_LAYOUT.md). Older text above that says "HQ", "square" or "24x30 hangar" is superseded.

@@ -43,3 +43,6 @@
 
 ## Implementation log
 - 2026-10-17: capsule-aware ant standoff, hangar footprint blocking, sub-stepped blocking, analytic weapon LOS against base walls; doc.
+
+## Update 2026-10-17: new base layout
+The base is now a 64 x 128 m rectangle with two gates, the HQ building is gone and the hangar (28 x 38 m, drive-through) is the ants' objective. Wall runs: north / south (gates in the middle) 66.4 m, east / west 128 m; `Block` / `LineBlocked` use the rectangle; the hangar footprint (28 x 38 + 0.3 m) and the garage structure both block ants. See [BASE_LAYOUT.md](BASE_LAYOUT.md). Older text above that says "HQ", "square" or "24x30 hangar" is superseded.

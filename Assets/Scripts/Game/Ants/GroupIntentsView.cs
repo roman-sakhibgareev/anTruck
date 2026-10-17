@@ -3,7 +3,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 // Debug (F1 → "Намерения групп"): for every ant group an arrow from its anchor to where it is
-// going (raid waypoint, chased truck, storm point / HQ, expedition target, reinforcement
+// going (raid waypoint, chased truck, storm point / garage, expedition target, reinforcement
 // destination) and a label with its kind, state and numbers.
 public class GroupIntentsView : MonoBehaviour
 {

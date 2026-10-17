@@ -78,3 +78,6 @@ Regression from a156b20: the E prompt was removed ("E no longer needed") and `Tr
 
 **Known gaps:** a truck inside the hangar with ants near the door cannot open the door with E (garage menu takes the key); hangar door E untested in play; ants can follow the truck through during the 8 s window.
 Test: truck 6 m inside gate, one ant 20 m outside: prompt CanOpen, E true, gate open = 1, prompt None. (The test ant was left in the shared editor's session.)
+
+## Update 2026-10-17: new base layout
+The base is now a 64 x 128 m rectangle with two gates, the HQ building is gone and the hangar (28 x 38 m, drive-through) is the ants' objective. Two gates (north and south), each with its own open state, enemy lock (45 m) and E key: `BaseController.GateRun`, `GateOpenAt(i)`. `GateOpen` is the larger of the two. The hangar has a door in each short wall, locked separately (40 m). See [BASE_LAYOUT.md](BASE_LAYOUT.md). Older text above that says "HQ", "square" or "24x30 hangar" is superseded.

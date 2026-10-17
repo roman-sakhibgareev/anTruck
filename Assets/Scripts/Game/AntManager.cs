@@ -1078,7 +1078,9 @@ public partial class AntManager : MonoBehaviour
         BaseStructure target;
         if (inside)
         {
+            // The garage is the objective: a soldier only turns on a tower that is close (BASE_LAYOUT.md).
             target = soldier ? bd.Nearest(a.position, false, true, false) : null;
+            if (target != null && target.FlatDistance(a.position) > 30f) target = null;
             if (target == null) target = bd.Headquarters;
         }
         else

@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-// The four corner towers of the base: a column with the weapon component of the trucks
+// The six towers of the base (four corners, two on the middle of the long walls): a column with the weapon component of the trucks
 // (WeaponController + the 12.7 mm model) on top. They fire at ants on their own, also outside
 // the walls, by priority: queens → workers at the walls → soldiers → anything else. A tower
 // is a BaseStructure (ants bite it, a destroyed one is silent). All four share one upgrade
@@ -60,8 +60,9 @@ public class BaseTowers : MonoBehaviour
     {
         defense = owner;
         Stats = new TowerStats { owner = this };
-        float c = defense.InnerHalf + settings.wallThickness * 0.5f;
-        var corners = new[] { new Vector3(-c, 0f, c), new Vector3(c, 0f, c), new Vector3(c, 0f, -c), new Vector3(-c, 0f, -c) };
+        float cx = defense.InnerHalfX + settings.wallThickness * 0.5f, cz = defense.InnerHalfZ + settings.wallThickness * 0.5f;
+        // Corners, then the middle of the east and west walls (the long walls would be out of the corner guns' reach).
+        var corners = new[] { new Vector3(-cx, 0f, cz), new Vector3(cx, 0f, cz), new Vector3(cx, 0f, -cz), new Vector3(-cx, 0f, -cz), new Vector3(cx, 0f, 0f), new Vector3(-cx, 0f, 0f) };
         for (int i = 0; i < corners.Length; i++) towers.Add(BuildTower(i, corners[i]));
         owner.TowerVisual = ApplyVisual;
     }
@@ -73,7 +74,7 @@ public class BaseTowers : MonoBehaviour
         root.SetParent(transform, false);
         root.localPosition = local;
         // Barrel rests pointing away from the base.
-        Vector3 outward = new Vector3(Mathf.Sign(local.x), 0f, Mathf.Sign(local.z)).normalized;
+        Vector3 outward = new Vector3(Mathf.Sign(local.x), 0f, Mathf.Abs(local.z) < 0.01f ? 0f : Mathf.Sign(local.z)).normalized;
         root.localRotation = Quaternion.LookRotation(outward);
 
         var column = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -175,7 +176,7 @@ public class BaseTowers : MonoBehaviour
         AntManager.Ant best = null;
         int bestClass = int.MaxValue;
         float bestSq = range * range;
-        float wallZone = defense.OuterHalf + settings.wallThreatDistance;
+        float wallZone = defense.OuterHalf + settings.wallThreatDistance;   // cheap pre-check; NearBase below is exact
         for (int i = 0; i < ants.Alive.Count; i++)
         {
             var a = ants.Alive[i];

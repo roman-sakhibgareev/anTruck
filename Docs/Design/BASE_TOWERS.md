@@ -30,3 +30,6 @@ See also [BASE_WALLS.md](BASE_WALLS.md) (walls: ant standoff, hangar blocking, w
 
 ## Implementation log
 - 2026-10-17: damage parity, −90° minimum elevation, own-structure skip in projectile raycast.
+
+## Update 2026-10-17: new base layout
+The base is now a 64 x 128 m rectangle with two gates, the HQ building is gone and the hangar (28 x 38 m, drive-through) is the ants' objective. Towers: 6 now (4 corners + the middle of the east and west walls); "four towers" in the text above is now six. The HQ target is the garage. See [BASE_LAYOUT.md](BASE_LAYOUT.md). Older text above that says "HQ", "square" or "24x30 hangar" is superseded.

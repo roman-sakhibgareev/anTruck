@@ -2,9 +2,9 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-public enum StructureKind { Wall, Gate, Tower, Headquarters }
+public enum StructureKind { Wall, Gate, Tower, Garage }   // Garage = the hangar, the ants' main objective (was the HQ building)
 
-// Something of the base the ants can bite: a wall or gate segment, a tower, the HQ. Footprint
+// Something of the base the ants can bite: a wall or gate segment, a tower, the garage. Footprint
 // is a box on the ground (centre, half size along its own right / forward, yaw).
 public class BaseStructure : IDamageable
 {
@@ -13,7 +13,7 @@ public class BaseStructure : IDamageable
     public StructureKind kind;
     public int index;                  // in BaseDefense.Structures
     public int side = -1;              // walls / gate: 0 north, 1 east, 2 south, 3 west
-    public Transform visual;           // scaled box (walls, gate, HQ) or root (tower / modelled wall)
+    public Transform visual;           // scaled box (walls, gate) or root (tower / modelled wall); null for the garage (the Hangar draws itself)
     public GameObject intactModel, damagedModel;   // modelled walls / gate: swapped by health instead of sinking
     public Collider collider;
     public Renderer[] renderers = new Renderer[0];
@@ -63,11 +63,12 @@ public class Breach
     public int side;
 }
 
-// Walls, gate and headquarters of the player's base, built at runtime around
-// BaseController.innerHalfSize from BaseDefenseSettings. Walls are split into segments with
+// Walls, two gates and the garage target of the player's base, built at runtime around
+// BaseController.innerHalfSize (a 1:2 rectangle, gates in the short ends) from BaseDefenseSettings. Walls are split into segments with
 // their own health: a damaged segment darkens and sinks, a destroyed one leaves low rubble and
 // a breach. Only intact segments (and a closed gate) stop the ants (Block); an ant fits through
-// a breach wider than its body (Route). Destroying the HQ loses the base. Also answers the
+// a breach wider than its body (Route). Destroying the garage (the Hangar footprint registered as a
+// structure) loses the base. Also answers the
 // ants' questions during an assault: what to bite, how to get in, is anyone inside.
 public class BaseDefense : MonoBehaviour
 {
@@ -77,7 +78,6 @@ public class BaseDefense : MonoBehaviour
     public BaseController baseController;
     public Material wallMaterial;
     public Material gateMaterial;
-    public Material hqMaterial;
     public Material rubbleMaterial;
 
     [Header("Models (Assets/Models/Base/Walls); boxes when missing")]
@@ -85,7 +85,6 @@ public class BaseDefense : MonoBehaviour
     public float modelSegmentLength = 5f;
     public GameObject wallIntact, wallIntactB, wallDamaged, wallRubble;
     public GameObject gateIntact, gateDamaged, gateRubble, gateFrame;
-    public GameObject hqIntact, hqDamaged, hqRubble;
     [Tooltip("Modelled segments switch to the damaged model at or below this share of health.")]
     [Range(0f, 1f)] public float damagedModelBelow = 0.5f;
 
@@ -95,15 +94,27 @@ public class BaseDefense : MonoBehaviour
     readonly List<BaseStructure>[] sides = { new List<BaseStructure>(), new List<BaseStructure>(), new List<BaseStructure>(), new List<BaseStructure>() };
     MaterialPropertyBlock block;
     bool breachesDirty = true;
-    bool gatePassable;
-    float half;                        // inner half size
+    float halfX, halfZ;                // inner half size (x across the short ends, z along the long walls)
+    readonly bool[] sidePassable = new bool[4];   // an open gate lets ants through on that side
+    readonly List<GateUnit> gates = new List<GateUnit>();
     int wallTier = 1;
     static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
-    public Transform GateRoot { get; private set; }
+    // A gate in a short end of the walls: leaves sink into the ground (BaseController moves root).
+    public class GateUnit
+    {
+        public Transform root;
+        public Rigidbody body;
+        public int side;                   // 0 north (+Z), 2 south (-Z)
+        public Vector3 closedLocal;        // root local position when closed
+        public float centerX, wallLocalZ;  // gate centre line in base-local space
+        public Bounds closedBounds;
+    }
+    public IReadOnlyList<GateUnit> Gates => gates;
     public BaseTowers Towers { get; private set; }
-    public Bounds GateClosedBounds { get; private set; }
+    // The garage as a target (named Headquarters while the HQ building existed; the API kept its name).
     public BaseStructure Headquarters { get; private set; }
+    public BaseStructure Garage => Headquarters;
     public IReadOnlyList<BaseStructure> Structures => structures;
     public int WallTier => wallTier;
     public int MaxWallTier => Mathf.Max(1, settings.wallTiers.Length);
@@ -183,8 +194,13 @@ public class BaseDefense : MonoBehaviour
     public IReadOnlyList<BaseStructure> Walls => walls;
     public IReadOnlyList<Breach> Breaches { get { UpdateBreaches(); return breaches; } }
     public Vector3 Center => transform.position;
-    public float InnerHalf => half;
-    public float OuterHalf => half + settings.wallThickness;
+    public float InnerHalfX => halfX;
+    public float InnerHalfZ => halfZ;
+    public float OuterHalfX => halfX + settings.wallThickness;
+    public float OuterHalfZ => halfZ + settings.wallThickness;
+    // The larger half size, for code that only needs a radius-like number.
+    public float InnerHalf => Mathf.Max(halfX, halfZ);
+    public float OuterHalf => Mathf.Max(OuterHalfX, OuterHalfZ);
     // Materialized ants inside the walls, plus abstract storming raids already through.
     public int AntsInside { get; private set; }
     public int AbstractAntsInside { get; set; }
@@ -211,83 +227,70 @@ public class BaseDefense : MonoBehaviour
 
     void Build()
     {
-        half = baseController.innerHalfSize.x;
+        halfX = baseController.innerHalfSize.x;
+        halfZ = baseController.innerHalfSize.y;
         float t = settings.wallThickness;
         float h = settings.wallHeight;
-        float wc = half + t * 0.5f;           // wall centre line
-        float outer = half * 2f + t * 2f;
+        float wcX = halfX + t * 0.5f, wcZ = halfZ + t * 0.5f;      // wall centre lines
+        float outerX = halfX * 2f + t * 2f;
         var root = new GameObject("Walls").transform;
         root.SetParent(transform, false);
 
-        // North: left part, gate, right part (west → east).
+        // North (side 0) and south (side 2): left part, gate, right part. The corners belong to them.
         float gw = settings.gateWidth;
-        float partLen = (outer - gw) * 0.5f;
-        AddWallRun(root, 0, new Vector3(-outer * 0.5f, 0f, wc), Vector3.right, partLen, settings.segmentLength, StructureKind.Wall);
-        GateRoot = new GameObject("Gate").transform;
-        GateRoot.SetParent(root, false);
-        var gateBody = GateRoot.gameObject.AddComponent<Rigidbody>();
-        gateBody.isKinematic = true;
-        gateBody.interpolation = RigidbodyInterpolation.Interpolate;
-        AddWallRun(GateRoot, 0, new Vector3(-gw * 0.5f, 0f, wc), Vector3.right, gw, gw / Mathf.Max(1, settings.gateSegments), StructureKind.Gate);
-        AddWallRun(root, 0, new Vector3(gw * 0.5f, 0f, wc), Vector3.right, partLen, settings.segmentLength, StructureKind.Wall);
-        // East (north → south), south (east → west), west (south → north): corners belong to N / S.
-        AddWallRun(root, 1, new Vector3(wc, 0f, half), Vector3.back, half * 2f, settings.segmentLength, StructureKind.Wall);
-        AddWallRun(root, 2, new Vector3(outer * 0.5f, 0f, -wc), Vector3.left, outer, settings.segmentLength, StructureKind.Wall);
-        AddWallRun(root, 3, new Vector3(-wc, 0f, -half), Vector3.forward, half * 2f, settings.segmentLength, StructureKind.Wall);
-        GateClosedBounds = new Bounds(transform.TransformPoint(new Vector3(0f, h * 0.5f, wc)), new Vector3(gw, h, t));
+        float partLen = (outerX - gw) * 0.5f;
+        AddGatedRun(root, 0, wcZ, outerX, gw, partLen);
+        AddGatedRun(root, 2, -wcZ, outerX, gw, partLen);
+        // East (north → south) and west (south → north) walls between the corners.
+        AddWallRun(root, 1, new Vector3(wcX, 0f, halfZ), Vector3.back, halfZ * 2f, settings.segmentLength, StructureKind.Wall);
+        AddWallRun(root, 3, new Vector3(-wcX, 0f, -halfZ), Vector3.forward, halfZ * 2f, settings.segmentLength, StructureKind.Wall);
+
+        // The garage: the hangar footprint is the ants' main objective. It has no model of its own
+        // here (the Hangar draws itself and blocks the truck), only health and a footprint.
+        var hangar = baseController.hangar;
+        Vector3 gc = hangar != null ? hangar.transform.position : transform.position;
+        Vector3 gr = hangar != null ? hangar.transform.right : transform.right;
+        Vector3 gf = hangar != null ? hangar.transform.forward : transform.forward;
+        Vector2 gh = hangar != null ? new Vector2(hangar.outerSize.x, hangar.outerSize.z) * 0.5f : new Vector2(14f, 19f);
+        var garage = new BaseStructure
+        {
+            kind = StructureKind.Garage,
+            center = gc,
+            right = gr,
+            forward = gf,
+            half = gh,
+            height = hangar != null ? hangar.outerSize.y : 10f,
+            maxHealth = settings.garageHealth,
+            color = Color.gray,
+        };
+        Headquarters = garage;
+        Register(garage);
+    }
+
+    // A wall along X at local z with the gate in the middle (west → east on the north side, east → west on the south).
+    void AddGatedRun(Transform root, int side, float z, float outerX, float gw, float partLen)
+    {
+        float dirSign = side == 0 ? 1f : -1f;                    // direction along the run
+        Vector3 dir = Vector3.right * dirSign;
+        AddWallRun(root, side, new Vector3(-dirSign * outerX * 0.5f, 0f, z), dir, partLen, settings.segmentLength, StructureKind.Wall);
+        var unit = new GateUnit { side = side, centerX = 0f, wallLocalZ = z };
+        unit.root = new GameObject(side == 0 ? "Gate_N" : "Gate_S").transform;
+        unit.root.SetParent(root, false);
+        unit.body = unit.root.gameObject.AddComponent<Rigidbody>();
+        unit.body.isKinematic = true;
+        unit.body.interpolation = RigidbodyInterpolation.Interpolate;
+        AddWallRun(unit.root, side, new Vector3(-dirSign * gw * 0.5f, 0f, z), dir, gw, gw / Mathf.Max(1, settings.gateSegments), StructureKind.Gate);
+        AddWallRun(root, side, new Vector3(dirSign * gw * 0.5f, 0f, z), dir, partLen, settings.segmentLength, StructureKind.Wall);
+        unit.closedLocal = unit.root.localPosition;
+        unit.closedBounds = new Bounds(transform.TransformPoint(new Vector3(0f, settings.wallHeight * 0.5f, z)), new Vector3(gw, settings.wallHeight, settings.wallThickness));
         if (gateFrame != null)
         {
             var frame = Instantiate(gateFrame, root, false);
-            frame.name = "GateFrame";
-            frame.transform.localPosition = new Vector3(0f, 0f, wc);
+            frame.name = side == 0 ? "GateFrame_N" : "GateFrame_S";
+            frame.transform.localPosition = new Vector3(0f, 0f, z);
+            frame.transform.localRotation = Quaternion.Euler(0f, side == 0 ? 0f : 180f, 0f);
         }
-
-        // Headquarters in the middle.
-        var hq = new BaseStructure
-        {
-            kind = StructureKind.Headquarters,
-            center = transform.position,
-            half = new Vector2(settings.hqSize.x, settings.hqSize.z) * 0.5f,
-            height = settings.hqSize.y,
-            maxHealth = settings.hqHealth,
-            color = hqMaterial != null ? hqMaterial.GetColor(BaseColorId) : Color.gray,
-        };
-        if (hqIntact != null)
-        {
-            // Collider box on the root, intact / damaged models under it, rubble beside it.
-            var hqGo = new GameObject("Headquarters");
-            hqGo.transform.SetParent(transform, false);
-            var box = hqGo.AddComponent<BoxCollider>();
-            box.center = Vector3.up * hq.height * 0.5f;
-            box.size = settings.hqSize;
-            hq.intactModel = Model(hqIntact, hqGo.transform, 1f);
-            if (hqDamaged != null)
-            {
-                hq.damagedModel = Model(hqDamaged, hqGo.transform, 1f);
-                hq.damagedModel.SetActive(false);
-            }
-            hq.visual = hqGo.transform;
-            hq.collider = box;
-            hq.renderers = new Renderer[0];
-            var rubble = new GameObject("Rubble");
-            rubble.transform.SetParent(transform, false);
-            if (hqRubble != null) Model(hqRubble, rubble.transform, 1f);
-            else Box("Heap", rubble.transform, new Vector3(0f, settings.rubbleHeight * 0.5f, 0f), new Vector3(settings.hqSize.x * 1.1f, settings.rubbleHeight * 1.5f, settings.hqSize.z * 1.1f), rubbleMaterial, false);
-            hq.rubble = rubble.transform;
-        }
-        else
-        {
-            var hqGo = Box("Headquarters", transform, new Vector3(0f, hq.height * 0.5f, 0f), settings.hqSize, hqMaterial, true);
-            var roof = Box("Roof", hqGo.transform, new Vector3(0f, 0.55f, 0f), new Vector3(1.1f, 0.1f, 1.1f), wallMaterial, false);
-            var mast = Box("Mast", hqGo.transform, new Vector3(0.3f, 0.95f, 0.3f), new Vector3(0.03f, 0.8f, 0.03f), wallMaterial, false);
-            hq.visual = hqGo.transform;
-            hq.collider = hqGo.GetComponent<Collider>();
-            hq.renderers = new[] { hqGo.GetComponent<Renderer>(), roof.GetComponent<Renderer>(), mast.GetComponent<Renderer>() };
-            hq.rubble = Box("Rubble", transform, new Vector3(0f, settings.rubbleHeight * 0.5f, 0f), new Vector3(settings.hqSize.x * 1.1f, settings.rubbleHeight * 1.5f, settings.hqSize.z * 1.1f), rubbleMaterial, false).transform;
-        }
-        hq.rubble.gameObject.SetActive(false);
-        Headquarters = hq;
-        Register(hq);
+        gates.Add(unit);
     }
 
     void AddWallRun(Transform parent, int side, Vector3 startLocal, Vector3 dir, float length, float segLen, StructureKind kind)
@@ -472,7 +475,7 @@ public class BaseDefense : MonoBehaviour
         if (s.destroyed != wasDestroyed) breachesDirty = true;
         if (s.destroyed && !wasDestroyed)
         {
-            StructureViews.Burst(s.center + Vector3.up * s.height * 0.4f, Mathf.Max(s.half.x, s.half.y), rubbleMaterial, s.kind == StructureKind.Headquarters ? 30 : 10);
+            StructureViews.Burst(s.center + Vector3.up * s.height * 0.4f, Mathf.Max(s.half.x, s.half.y), rubbleMaterial, s.kind == StructureKind.Garage ? 40 : 10);
             Destroyed?.Invoke(s);
             if (s == Headquarters) HeadquartersDestroyed?.Invoke();
         }
@@ -518,11 +521,14 @@ public class BaseDefense : MonoBehaviour
 
     void Update()
     {
-        bool passable = baseController != null && baseController.GateOpen >= settings.gatePassableOpen;
-        if (passable != gatePassable)
+        for (int i = 0; i < gates.Count; i++)
         {
-            gatePassable = passable;
-            breachesDirty = true;
+            bool passable = baseController != null && baseController.GateOpenAt(i) >= settings.gatePassableOpen;
+            if (passable != sidePassable[gates[i].side])
+            {
+                sidePassable[gates[i].side] = passable;
+                breachesDirty = true;
+            }
         }
         var ants = AntManager.Instance;
         int inside = 0;
@@ -537,24 +543,23 @@ public class BaseDefense : MonoBehaviour
     public bool IsInside(Vector3 p)
     {
         Vector3 l = p - Center;
-        return Mathf.Abs(l.x) < half && Mathf.Abs(l.z) < half;
+        return Mathf.Abs(l.x) < halfX && Mathf.Abs(l.z) < halfZ;
     }
 
     public bool NearBase(Vector3 p, float margin)
     {
         Vector3 l = p - Center;
-        float r = OuterHalf + margin;
-        return Mathf.Abs(l.x) < r && Mathf.Abs(l.z) < r;
+        return Mathf.Abs(l.x) < OuterHalfX + margin && Mathf.Abs(l.z) < OuterHalfZ + margin;
     }
 
     bool Blocks(BaseStructure s)
     {
         if (s.destroyed) return false;
-        if (s.kind == StructureKind.Gate && gatePassable) return false;
+        if (s.kind == StructureKind.Gate && sidePassable[s.side]) return false;
         return true;
     }
 
-    // Pushes an ant body out of every intact wall segment, the closed gate, towers, the HQ and the
+    // Pushes an ant body out of every intact wall segment, the closed gates, towers, the garage and the
     // hangar. The body is a circle (radius) stretched along its heading: the nose (or tail) points
     // into the wall by up to halfLength, so an ant facing a wall stops with its head at the wall
     // surface instead of half inside it. Returns true if it touched something.
@@ -619,10 +624,10 @@ public class BaseDefense : MonoBehaviour
     // segment crosses a wall footprint below the wall top. Analytic, no physics query.
     public bool LineBlocked(Vector3 from, Vector3 to)
     {
-        // Quick reject: the segment must reach the wall ring (outer square) at all.
-        float r = OuterHalf;
+        // Quick reject: the segment must reach the wall ring (outer rectangle) at all.
+        float rx = OuterHalfX, rz = OuterHalfZ;
         Vector3 a = from - Center, b = to - Center;
-        if ((a.x > r && b.x > r) || (a.x < -r && b.x < -r) || (a.z > r && b.z > r) || (a.z < -r && b.z < -r)) return false;
+        if ((a.x > rx && b.x > rx) || (a.x < -rx && b.x < -rx) || (a.z > rz && b.z > rz) || (a.z < -rz && b.z < -rz)) return false;
         for (int i = 0; i < walls.Count; i++)
         {
             var s = walls[i];
@@ -748,14 +753,14 @@ public class BaseDefense : MonoBehaviour
     }
 
     // Nearest intact structure of the given kinds to 'from' (flat distance to its footprint).
-    public BaseStructure Nearest(Vector3 from, bool walls, bool towers, bool hq)
+    public BaseStructure Nearest(Vector3 from, bool walls, bool towers, bool garage)
     {
         BaseStructure best = null;
         float bestDist = float.MaxValue;
         foreach (var s in structures)
         {
             if (s.destroyed) continue;
-            bool ok = s.IsWall ? walls : s.kind == StructureKind.Tower ? towers : hq;
+            bool ok = s.IsWall ? walls : s.kind == StructureKind.Tower ? towers : garage;
             if (!ok) continue;
             float d = s.FlatDistance(from);
             if (d < bestDist)

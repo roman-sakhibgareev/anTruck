@@ -32,7 +32,7 @@ using UnityEngine;
 // the towers in range of the raid deal their damage per second to it (workers die first,
 // they are the ones at the walls), the raid's bites per second go to the nearest wall / gate
 // segment (workers ×3 by their role values, soldiers bite a tower in reach first); once
-// through, soldiers bite the towers and workers the HQ. The walls, towers and HQ take the
+// through, soldiers bite the towers and workers the garage. The walls, towers and garage take the
 // damage for real (BaseDefense), so a player arriving later finds the base as it is and the
 // raid materializes with its current numbers where it stands (inside, if it got through).
 //
@@ -699,8 +699,12 @@ public partial class AnthillSystem : MonoBehaviour
         Vector3 fromBase = r.position - BaseCenter;
         fromBase.y = 0f;
         if (fromBase.sqrMagnitude < 1f) fromBase = Vector3.forward;
-        float half = baseController != null ? Mathf.Max(baseController.innerHalfSize.x, baseController.innerHalfSize.y) : 20f;
-        Vector3 p = BaseCenter + fromBase.normalized * (half + 16f);
+        // The base is a 1:2 rectangle: the gathering point is where the ray from the centre crosses the rectangle grown by 16 m.
+        Vector2 half = baseController != null ? baseController.innerHalfSize : new Vector2(20f, 20f);
+        Vector3 dir = fromBase.normalized;
+        float tx = Mathf.Abs(dir.x) < 1e-4f ? float.MaxValue : (half.x + 16f) / Mathf.Abs(dir.x);
+        float tz = Mathf.Abs(dir.z) < 1e-4f ? float.MaxValue : (half.y + 16f) / Mathf.Abs(dir.z);
+        Vector3 p = BaseCenter + dir * Mathf.Min(tx, tz);
         p.y = ants.GroundHeight(p);
         return p;
     }
@@ -856,9 +860,14 @@ public partial class AnthillSystem : MonoBehaviour
             bd.Damage(wall, workerDps * t, 0);
             return;
         }
-        // Inside: soldiers on the towers (then the HQ), workers on the HQ.
+        // Inside: soldiers on the towers (then the garage), workers on the garage.
+        // The garage is the objective: half of the soldiers' bites go to it, the rest to the towers (BASE_LAYOUT.md).
         var target = bd.Nearest(r.position, false, true, false);
-        if (target != null) bd.Damage(target, soldierDps * t, 0);
+        if (target != null)
+        {
+            bd.Damage(target, soldierDps * 0.5f * t, 0);
+            workerDps += soldierDps * 0.5f;
+        }
         else workerDps += soldierDps;
         bd.Damage(bd.Headquarters, workerDps * t, 0);
     }

@@ -99,7 +99,7 @@ public static partial class CountrysideBuilder
         // trunk roads (wider, poles and alleys); the branches get narrower, and a lone far-off
         // leaf may get only a dirt track. Loops are rare (one in five villages), so most of the
         // network is a tree with dead ends rather than a mesh.
-        var nodes = new List<Vector2> { new Vector2(0f, 60f) };
+        var nodes = new List<Vector2> { new Vector2(0f, 84f) };    // north gate (the base wall is at z = 65)
         foreach (var v in L.villages) nodes.Add(v.center);
         int n = nodes.Count;
         var parent = new int[n];
@@ -161,6 +161,24 @@ public static partial class CountrysideBuilder
             street.points.Add(v.center - v.dir * v.length * 0.5f);
             street.points.Add(v.center + v.dir * v.length * 0.5f);
             L.roads.Add(street);
+        }
+        // The south gate: a road to the nearest village in the south (none if there is no village there).
+        {
+            var southGate = new Vector2(0f, -84f);
+            int bj = -1;
+            float bd = float.MaxValue;
+            for (int j = 1; j < n; j++)
+            {
+                if (nodes[j].y > -150f) continue;
+                float d = Vector2.Distance(southGate, nodes[j]);
+                if (d < bd) { bd = d; bj = j; }
+            }
+            if (bj > 0)
+            {
+                var southRoad = new Road { halfWidth = 2.6f, main = false };
+                southRoad.points = WavyPath(southGate, nodes[bj], rng, 0.07f, 35f, 1.5f);
+                L.roads.Add(southRoad);
+            }
         }
         foreach (var e in edges)
         {
@@ -497,7 +515,7 @@ public static partial class CountrysideBuilder
             int gx = x * (Grid - 1) / (res - 1), gz = z * (Grid - 1) / (res - 1);
             if (L.road[gz, gx] > 0.05f || L.trail[gz, gx] > 0.05f || L.field[gz, gx] != 0) continue;
             float wx = L.World(gx), wz = L.World(gz);
-            if (Mathf.Abs(wx) < 56f && Mathf.Abs(wz) < 56f) continue;   // the base
+            if (Mathf.Abs(wx) < 56f && Mathf.Abs(wz) < 80f) continue;   // the base
             float patch = Mathf.PerlinNoise(wx * 0.02f + 3f, wz * 0.02f + 9f);
             int count = patch > 0.35f ? (int)(2 + patch * 5f) : 0;
             layer[z, x] = count + (rng.NextDouble() < 0.3 ? 1 : 0);

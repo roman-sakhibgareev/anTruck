@@ -27,7 +27,7 @@ public class DebugOptions : MonoBehaviour
     public bool infiniteFuel;
     [Tooltip("Obsolete since the ammo belt (no rounds are counted); kept so debug presets still load.")]
     public bool infiniteAmmo;
-    [Tooltip("Walls, gate, towers and HQ take no damage.")]
+    [Tooltip("Walls, gates, towers and the garage take no damage.")]
     public bool baseInvincible;
     [Tooltip("Raids never storm the base (sieging raids go back to roaming).")]
     public bool antsIgnoreBase;

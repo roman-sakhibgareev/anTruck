@@ -66,7 +66,7 @@ public class AntRole : ScriptableObject
     public float health = 20f;
     [Tooltip("Bite damage to trucks.")]
     public float damageToUnits = 5f;
-    [Tooltip("Bite damage to walls, gates, towers, HQ.")]
+    [Tooltip("Bite damage to walls, gates, towers, the garage.")]
     public float damageToStructures = 5f;
     [Tooltip("Seconds between bites.")]
     public float biteInterval = 1f;

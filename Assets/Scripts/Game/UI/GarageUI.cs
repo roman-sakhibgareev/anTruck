@@ -5,7 +5,7 @@ using UnityEngine.UI;
 // The garage, opened with E inside the hangar. Every truck upgrade (weapons, platforms, wheels,
 // armor, bed, chassis) is done in the 3D view (GarageView: preview first, then buy). This class
 // opens / closes it and owns the base window ("База" button): repair and restore walls, gate,
-// towers and HQ (price per health point; not while ants are inside) and the tower upgrade. The
+// towers and the garage building (price per health point; not while ants are inside) and the tower upgrade. The
 // game keeps running while the garage is open (the truck just stands still).
 public class GarageUI : MonoBehaviour
 {
@@ -92,7 +92,7 @@ public class GarageUI : MonoBehaviour
             case StructureKind.Wall: return "Стены";
             case StructureKind.Gate: return "Ворота";
             case StructureKind.Tower: return "Башни";
-            default: return "Штаб";
+            default: return "Гараж";
         }
     }
 
@@ -162,7 +162,7 @@ public class GarageUI : MonoBehaviour
             sb.Append("</size>\n");
         }
         bool standing = towers.AllStanding;
-        if (!maxed && !standing) sb.Append("<color=#" + SovietUI.Hex(SovietUI.Danger) + ">Нужны все четыре башни целыми — восстановите их выше.</color>");
+        if (!maxed && !standing) sb.Append("<color=#" + SovietUI.Hex(SovietUI.Danger) + ">Нужны все башни целыми — восстановите их выше.</color>");
         towerText.text = sb.ToString();
         int price = maxed ? 0 : towers.settings.towerTiers[tier].price;
         upgradeButton.interactable = !maxed && standing && storage >= price;
@@ -200,7 +200,7 @@ public class GarageUI : MonoBehaviour
         var tab = panel.transform;
         baseWarning = SovietUI.Body("Warning", tab, 24, TextAnchor.MiddleLeft);
         UIFactory.Place(baseWarning.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(30f, -126f), new Vector2(-30f, -80f));
-        StructureKind[] kinds = { StructureKind.Wall, StructureKind.Gate, StructureKind.Tower, StructureKind.Headquarters };
+        StructureKind[] kinds = { StructureKind.Wall, StructureKind.Gate, StructureKind.Tower, StructureKind.Garage };
         float y = -134f;
         foreach (var kind in kinds)
         {

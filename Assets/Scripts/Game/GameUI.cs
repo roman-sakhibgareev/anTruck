@@ -415,17 +415,17 @@ public class GameUI : MonoBehaviour
         queenTexts.Add(label);
     }
 
-    // HQ health bar and the "base under attack" alert with direction and distance.
+    // Garage (base objective) health bar and the "base under attack" alert with direction and distance.
     void UpdateBase(BaseDefense defense)
     {
         if (defense == null || defense.Headquarters == null) return;
         var hq = defense.Headquarters;
         hqFill.anchorMax = new Vector2(hq.Fraction, 1f);
-        // Base HP is only worth showing once it is damaged (or the HQ is gone).
+        // Base HP is only worth showing once it is damaged (or the garage is gone).
         bool hqShown = hq.destroyed || hq.Fraction < 0.999f;
         var hqBar = hqFill.parent.parent.gameObject;
         if (hqBar.activeSelf != hqShown) hqBar.SetActive(hqShown);
-        hqText.text = hq.destroyed ? "Штаб разрушен" : $"Штаб  {Mathf.CeilToInt(hq.health)} / {Mathf.CeilToInt(hq.maxHealth)}";
+        hqText.text = hq.destroyed ? "Гараж разрушен" : $"Гараж  {Mathf.CeilToInt(hq.health)} / {Mathf.CeilToInt(hq.maxHealth)}";
 
         if (defense.LastAttackTime > lastAttackSeen + 30f)
         {
@@ -466,7 +466,7 @@ public class GameUI : MonoBehaviour
 
     public void ShowDefeat(string stats)
     {
-        defeatText.text = "<size=26>Муравьи разрушили штаб</size>\n\n" + stats;
+        defeatText.text = "<size=26>Муравьи разрушили гараж</size>\n\n" + stats;
         levelUpPanel.SetActive(false);
         deathPanel.SetActive(false);
         defeatPanel.SetActive(true);
