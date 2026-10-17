@@ -34,6 +34,14 @@ public class LocalTruckInput : MonoBehaviour
                 TargetSwitch.EnsureExists();
                 TargetSwitch.Next(truck);
             }
+            // 1 / 2 / 3: auto-target mode (closest / highest HP / lowest HP). Not while the garage is open
+            // (the other 1/2/3 screens - level-up, cards, slot machine, menus - pause the game, so 'playing' is false).
+            if (!(game.garage != null && game.garage.IsOpen))
+            {
+                if (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame) TargetModes.Current = TargetMode.Closest;
+                else if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame) TargetModes.Current = TargetMode.Fattest;
+                else if (kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame) TargetModes.Current = TargetMode.Weakest;
+            }
             // Ammo: X picks the turret, Q cycles the kind it fires (Shift+Q backwards).
             if (truck.Ammo != null && truck.Weapons != null)
             {

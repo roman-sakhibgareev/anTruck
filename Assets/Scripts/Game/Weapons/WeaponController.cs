@@ -72,6 +72,7 @@ public class WeaponController : MonoBehaviour
     AntManager.Ant antTarget;
     Anthill hillTarget;      // no ant in range: the truck weapons shoot at an anthill
     int antTargetId;
+    int seenModeVersion;
     float retargetTimer;
     float cooldown;
     float idleTime;
@@ -131,6 +132,12 @@ public class WeaponController : MonoBehaviour
         }
         else
         {
+            if (truckWeapon && seenModeVersion != TargetModes.Version)
+            {
+                seenModeVersion = TargetModes.Version;
+                antTarget = null;
+                retargetTimer = 0f;
+            }
             ValidateTargets(range);
             // Target switch (Tab): a truck weapon that can reach the chosen ant shoots it; others keep their own pick.
             if (truckWeapon && !Ignoring)
@@ -149,7 +156,8 @@ public class WeaponController : MonoBehaviour
         {
             retargetTimer = retargetInterval;
             // Keep the current ant while it's valid (unless priorities decide).
-            if (antTarget == null || TargetSelector != null) FindTarget(ants, range);
+            // HP modes (truck weapons) re-pick every interval: the fattest/weakest changes as ants are hurt.
+            if (antTarget == null || TargetSelector != null || (truckWeapon && TargetModes.Current != TargetMode.Closest)) FindTarget(ants, range);
             if (antTarget == null && hillTarget == null) FindHill(range);
         }
 
@@ -272,7 +280,11 @@ public class WeaponController : MonoBehaviour
     {
         if (Ignoring || ants == null) return;
         Func<AntManager.Ant, bool> reachable = b => CanEngage(b.AimPoint, range);
-        var ant = TargetSelector != null ? TargetSelector(PivotPosition, range, reachable) : ants.FindNearest(PivotPosition, range, reachable);
+        AntManager.Ant ant;
+        if (TargetSelector != null) ant = TargetSelector(PivotPosition, range, reachable);
+        else if (truckWeapon && TargetModes.Current != TargetMode.Closest)
+            ant = ants.FindByHealth(PivotPosition, range, reachable, TargetModes.Current == TargetMode.Fattest);
+        else ant = ants.FindNearest(PivotPosition, range, reachable);
         if (ant == null) return;
         antTarget = ant;
         antTargetId = ant.id;

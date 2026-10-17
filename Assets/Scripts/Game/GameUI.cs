@@ -50,6 +50,7 @@ public class GameUI : MonoBehaviour
     public float hillBarDistance = 120f;
     float alertTimer;
     RectTransform infoRect, ammoRect;
+    Text targetModeText;
     int appliedStats = -1;
     readonly List<Text> choiceTexts = new List<Text>();
     readonly List<Text> choiceTitles = new List<Text>();
@@ -156,6 +157,7 @@ public class GameUI : MonoBehaviour
 
         gauges.Update(Truck.Car, Truck.Fuel);
         WatchFuel();
+        UpdateTargetMode();
         UpdateAmmo();
         UpdateBase(defense);
         UpdateQueenBars();
@@ -248,7 +250,26 @@ public class GameUI : MonoBehaviour
         UIFactory.Place(infoRect, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-20f - w, -60f - h), new Vector2(-20f, -60f));
         infoText.fontSize = mode == 2 ? 21 : 19;
         float top = mode == 0 ? -60f : -70f - h;
+        UIFactory.Place(targetModeText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-450f, top - 34f), new Vector2(-20f, top));
+        top -= 36f;
         UIFactory.Place(ammoRect, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-450f, top - 120f), new Vector2(-20f, top));
+    }
+
+    // Small label under the stats plate: the auto-target mode and its keys; flashes on change.
+    int shownTargetVersion;
+    float targetFlash;
+    void UpdateTargetMode()
+    {
+        if (shownTargetVersion != TargetModes.Version)
+        {
+            shownTargetVersion = TargetModes.Version;
+            targetFlash = 1f;
+        }
+        targetFlash = Mathf.MoveTowards(targetFlash, 0f, Time.unscaledDeltaTime);
+        string name = TargetModes.Name(TargetModes.Current);
+        string head = "ЦЕЛЬ: " + (targetFlash > 0f ? SovietUI.Rich.Hi(name) : name);
+        targetModeText.text = head + "  <size=14>1/2/3</size>";
+        targetModeText.fontSize = targetFlash > 0f && ((int)(targetFlash * 6f) & 1) == 0 ? 24 : 20;
     }
 
     public void ShowToast(string message)
@@ -505,6 +526,10 @@ public class GameUI : MonoBehaviour
         UIFactory.Place(infoBack.rectTransform, Vector2.zero, Vector2.one, new Vector2(10f, 10f), new Vector2(-10f, -10f));
         infoText = SovietUI.Label("Info", infoPlate.transform, 21, TextAnchor.UpperLeft, false, null, true);
         UIFactory.Place(infoText.rectTransform, Vector2.zero, Vector2.one, new Vector2(20f, 14f), new Vector2(-14f, -14f));
+
+        targetModeText = SovietUI.Label("TargetMode", h, 20, TextAnchor.MiddleRight);
+        targetModeText.raycastTarget = false;
+        targetModeText.supportRichText = true;
 
         // Ammo strip: only shown once the truck carries special ammo packs.
         var ammoPlate = SovietUI.Slab("AmmoPlate", h);

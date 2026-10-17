@@ -2463,6 +2463,25 @@ public partial class AntManager : MonoBehaviour
         return best;
     }
 
+    // Ant with the highest (or lowest) current health within 'range' that passes 'filter'; ties go to the nearer one.
+    public Ant FindByHealth(Vector3 from, float range, Func<Ant, bool> filter, bool highest)
+    {
+        Ant best = null;
+        float bestSq = 0f;
+        float rangeSq = range * range;
+        for (int i = 0; i < alive.Count; i++)
+        {
+            var a = alive[i];
+            float sq = Flat(a.position - from).sqrMagnitude;
+            if (sq >= rangeSq || a.Hidden || (filter != null && !filter(a))) continue;
+            bool better = best == null
+                || (highest ? a.health > best.health : a.health < best.health)
+                || (a.health == best.health && sq < bestSq);
+            if (better) { best = a; bestSq = sq; }
+        }
+        return best;
+    }
+
     // Visible live ants within 'range' (flat distance) that pass 'filter', nearest first (target switch).
     public void CollectNearest(Vector3 from, float range, Func<Ant, bool> filter, List<Ant> results)
     {
