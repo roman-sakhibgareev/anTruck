@@ -33,12 +33,13 @@ public class TruckCargo : MonoBehaviour
 
     public int Amount => State.cargo;
     public int Capacity => Mathf.RoundToInt(stats.Capacity);
-    public bool IsFull => Amount >= Capacity;
+    // No carry limit: the bed is never full (Capacity stays as the upgradable stat, no longer a cap).
+    public bool IsFull => false;
 
-    // Returns how much actually fit.
+    // Returns how much actually fit (everything).
     public int Add(int amount)
     {
-        int accepted = Mathf.Clamp(Capacity - Amount, 0, amount);
+        int accepted = Mathf.Max(0, amount);
         State.cargo += accepted;
         return accepted;
     }
