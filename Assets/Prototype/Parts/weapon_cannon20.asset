@@ -30,3 +30,5 @@ MonoBehaviour:
     fuelMul: 1
     roadSpeedMul: 1
     massAdd: 0
+  orbRadiusBonus: 0
+  reviveCharges: 0

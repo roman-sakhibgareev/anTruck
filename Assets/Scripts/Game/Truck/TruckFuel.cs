@@ -4,7 +4,7 @@ using UnityEngine;
 // tank (TruckSpec.fuelLiters) times the installed tank part. The engine burns fuel from the real
 // power of the model (powerHp x 0.27 L per hp-hour, sped up by timeScale so a tank lasts minutes,
 // not hours); an empty tank cuts the throttle in CarController. Refilling goes through
-// WorldActions.Refuel (FuelStation). The fuel weighs the truck down like cargo does.
+// WorldActions.Refuel (inside the hangar, BaseController.ServiceInHangar). The fuel weighs the truck down like cargo does.
 public class TruckFuel : MonoBehaviour
 {
     [Tooltip("Game seconds of burning per real hour of the real engine. 20 = a stock tank lasts about 9-12 minutes at full throttle.")]

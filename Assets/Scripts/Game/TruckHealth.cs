@@ -20,6 +20,17 @@ public class TruckHealth : MonoBehaviour, IDamageable
     public event Action Died;
     // (amount, source entity id)
     public event Action<float, int> Damaged;
+    // A lethal hit was survived with a "Второе дыхание" charge (GARAGE_EQUIPMENT.md).
+    public event Action Survived;
+
+    [Header("Survive death (Revive garage slot)")]
+    [Tooltip("Share of max health the truck gets back when a charge saves it.")]
+    public float reviveHealthShare = 0.35f;
+    [Tooltip("Seconds of invulnerability after a save.")]
+    public float reviveInvulnSeconds = 3f;
+    float invulnUntil = -1f;
+    public bool ReviveShielded => Time.time < invulnUntil;
+    public int ReviveCharges => State.reviveCharges;
 
     void Awake()
     {
@@ -50,11 +61,31 @@ public class TruckHealth : MonoBehaviour, IDamageable
 
     public void TakeDamage(float amount, int sourceId)
     {
-        if (IsDead || DebugOptions.Invulnerable) return;
+        if (IsDead || DebugOptions.Invulnerable || ReviveShielded) return;
         amount *= stats.DamageTakenMultiplier; // plating cards
         State.health -= amount;
         Damaged?.Invoke(amount, sourceId);
-        if (State.health <= 0f) Kill(sourceId);
+        if (State.health <= 0f && !TrySurvive()) Kill(sourceId);
+    }
+
+    // Spends a survive-death charge: back to a share of max health with a short invulnerability.
+    // Not while a garage preview is on (the truck is in the hangar then anyway).
+    bool TrySurvive()
+    {
+        if (State.reviveCharges <= 0 || (Entity.Loadout != null && Entity.Loadout.Previewing)) return false;
+        State.reviveCharges--;
+        State.health = Mathf.Max(1f, Max * reviveHealthShare);
+        invulnUntil = Time.time + reviveInvulnSeconds;
+        Survived?.Invoke();
+        ReviveFx.Play(Entity, reviveInvulnSeconds);
+        return true;
+    }
+
+    // In the hangar: charges back to what the bought Revive tier gives (also drops them to 0 after a death reset).
+    public void RefillReviveCharges()
+    {
+        if (Entity.Loadout == null) return;
+        State.reviveCharges = Entity.Loadout.CommittedReviveCharges;
     }
 
     public void Kill(int sourceId)
@@ -77,6 +108,7 @@ public class TruckHealth : MonoBehaviour, IDamageable
         Max = stats.MaxHealth;
         State.health = Max;
         State.dead = false;
+        invulnUntil = -1f;
     }
 
     public void Restore(float health)

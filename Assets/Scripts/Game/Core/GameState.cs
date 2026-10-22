@@ -46,6 +46,7 @@ public class TruckState
     public float[] skillCooldowns = new float[0];// seconds left per SkillType
     public int engineIndex;                 // installed engine (EngineConfig.Engines), 0 = stock; old saves: 0
     public int[] engineStages;              // stages bought per engine (TruckEngine); null in old saves = none
+    public int reviveCharges;               // survive-death charges left (GARAGE_EQUIPMENT.md), refilled in the hangar; old saves: 0
 }
 
 // The shared player base.

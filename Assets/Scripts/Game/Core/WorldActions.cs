@@ -51,7 +51,7 @@ public static class WorldActions
         if (truck != null && amount > 0f) truck.Health.Heal(amount);
     }
 
-    // Pours fuel into a truck, returns the litres that fitted (the fuel station at the base).
+    // Pours fuel into a truck, returns the litres that fitted (refuelling in the hangar, BaseController.ServiceInHangar).
     public static float Refuel(int truckId, float litres)
     {
         var truck = TruckEntity.Find(truckId);
@@ -277,6 +277,7 @@ public static class WorldActions
         }
 
         if (part.upgradeOf != null && loadout.GetWeapon(mountIndex) != part.upgradeOf) return false;
+        if (part.slot == PartSlot.Cargo && !part.isDefault) return false;   // no carry limit any more: cargo tiers are off sale
         if (!game.baseController.TrySpend(part.price)) return false;
         loadout.Install(part);
         game.Save();

@@ -126,6 +126,19 @@ public class BaseController : MonoBehaviour
 
     public void SetState(BaseState state) => State = state ?? new BaseState();
 
+    [Header("Hangar service (GARAGE_EQUIPMENT.md)")]
+    [Tooltip("Seconds from empty to full tank inside the hangar, whatever the tank size (replaced the fuel station).")]
+    public float refuelSeconds = 8f;
+
+    // Inside the hangar: free refuelling (the old fuel station's rate) and survive-death charges back to full.
+    void ServiceInHangar(TruckEntity truck, float dt)
+    {
+        truck.Health.RefillReviveCharges();
+        if (truck.Fuel == null) return;
+        float want = Mathf.Min(truck.Fuel.Capacity / Mathf.Max(0.5f, refuelSeconds) * dt, truck.Fuel.Capacity - truck.Fuel.Amount);
+        if (want > 0f) WorldActions.Refuel(truck.Id, want);
+    }
+
     void Update()
     {
         float dt = Time.deltaTime;
@@ -146,6 +159,7 @@ public class BaseController : MonoBehaviour
             if (arrived) UnloadTruck(truck);
             truck.AtBase = arrived;
             truck.InGarage = inside && hangar != null && hangar.IsInside(truck.transform.position);
+            if (truck.InGarage) ServiceInHangar(truck, dt);
 
             if (inside && !invaded) WorldActions.Repair(truck.Id, truck.Health.Max / economy.repairTime * dt);
 

@@ -64,6 +64,7 @@ public class TruckLoadout : MonoBehaviour
         installed[(int)part.slot] = part;
         stats.SetModifiers(SourceKey(part.slot), StackedModifiers(part));
         if (part.slot == PartSlot.Wheels) stats.SetTire(part.tire);
+        if (part.slot == PartSlot.Magnet) stats.OrbRadiusGarageMultiplier = 1f + part.orbRadiusBonus;
         if (visuals != null) visuals.Apply(part);
         SyncState();
         Changed?.Invoke();
@@ -301,6 +302,8 @@ public class TruckLoadout : MonoBehaviour
     public int CommittedTrailerCount => Previewing ? committed.trailerCount : TrailerCount;
 
     public TruckPart CommittedPart(PartSlot slot) => Previewing ? committed.parts[(int)slot] : Get(slot);
+    // Survive-death charges the bought Revive tier gives per hangar visit (never a previewed one).
+    public int CommittedReviveCharges => CommittedPart(PartSlot.Revive) != null ? CommittedPart(PartSlot.Revive).reviveCharges : 0;
     public string CommittedChassis => Previewing ? committed.chassis : GetComponent<TruckEntity>().Chassis?.Current;
     public int CommittedMountSet => Previewing ? committed.mountSet : (weapons != null ? weapons.ActiveSet : 0);
 

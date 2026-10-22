@@ -17,8 +17,6 @@ public static class PrototypeSceneBuilder
     const float FlatMarginX = 11f, FlatMarginZ = 11f;   // terrain is flat this far past the inner rectangle (blends over 40 m)
     // Hangar (the garage): drive-through in the middle of the base, doors north and south in line with the gates.
     static readonly Vector3 HangarCenter = Vector3.zero;
-    // Fuel station on the east side of the yard, south of the garage; local +X holds the pumps and the tank.
-    static readonly Vector3 FuelStationCenter = new Vector3(22.5f, 0f, -30f);
 
     [MenuItem("Tools/Truck Prototype/Build Scene")]
     public static void Build()
@@ -601,6 +599,13 @@ public static class PrototypeSceneBuilder
             Part("armor_heavy", PartSlot.Armor, "Тяжёлая броня", 150, false, PartVisual.HeavyArmor,
                 new StatModifier(StatType.MaxHealth, ModifierKind.Percent, 1f),
                 new StatModifier(StatType.Speed, ModifierKind.Percent, -0.1f)),
+            // Tiers 3-4 (GARAGE_EQUIPMENT.md), increments on top of the lower tiers: totals +300% / +500% HP, speed -15% / -20%.
+            Part("armor_t3", PartSlot.Armor, "Усиленная броня", 400, false, PartVisual.HeavyArmor,
+                new StatModifier(StatType.MaxHealth, ModifierKind.Percent, 1.5f),
+                new StatModifier(StatType.Speed, ModifierKind.Percent, -0.05f)),
+            Part("armor_t4", PartSlot.Armor, "Бронекорпус", 900, false, PartVisual.HeavyArmor,
+                new StatModifier(StatType.MaxHealth, ModifierKind.Percent, 2f),
+                new StatModifier(StatType.Speed, ModifierKind.Percent, -0.05f)),
 
             // Fuel tanks: the multiplier is on the chassis' own tank (TruckSpec.fuelLiters), so a tier
             // is bigger on every truck. Steel tanks add weight in the fuel itself (TruckFuel payload).
@@ -619,6 +624,17 @@ public static class PrototypeSceneBuilder
                 new StatModifier(StatType.Capacity, ModifierKind.Flat, 100f)),  // -> 220 (the inspector-tuned assets differ: +50 / +150)
             Part("cargo_giant", PartSlot.Cargo, "Огромный кузов", 300, false, PartVisual.None,
                 new StatModifier(StatType.Capacity, ModifierKind.Flat, 300f)),  // -> 520 (was 180; asset value patched by hand, Part() keeps existing assets)
+
+            // "Оснащение" garage page (GARAGE_EQUIPMENT.md): orb pickup radius and survive-death charges, one tier installed.
+            EquipmentPart("magnet_none", PartSlot.Magnet, "Без магнита", 0, true, 0f, 0),
+            EquipmentPart("magnet_t1", PartSlot.Magnet, "Магнит сфер I", 80, false, 0.15f, 0),
+            EquipmentPart("magnet_t2", PartSlot.Magnet, "Магнит сфер II", 200, false, 0.35f, 0),
+            EquipmentPart("magnet_t3", PartSlot.Magnet, "Магнит сфер III", 450, false, 0.7f, 0),
+            EquipmentPart("magnet_t4", PartSlot.Magnet, "Магнит сфер IV", 900, false, 1.4f, 0),
+            EquipmentPart("revive_none", PartSlot.Revive, "Без запаса прочности", 0, true, 0f, 0),
+            EquipmentPart("revive_t1", PartSlot.Revive, "Второе дыхание I", 400, false, 0f, 1),
+            EquipmentPart("revive_t2", PartSlot.Revive, "Второе дыхание II", 1400, false, 0f, 2),
+            EquipmentPart("revive_t3", PartSlot.Revive, "Второе дыхание III", 3000, false, 0f, 3),
         };
         var catalog = LoadOrCreate<PartCatalog>("PartCatalog");
         var withWeapons = new System.Collections.Generic.List<TruckPart>(parts);
@@ -639,6 +655,19 @@ public static class PrototypeSceneBuilder
         part.upgradeOf = null; // weapon-only gating in the garage; any tier can be bought directly
         part.modifiers = new StatModifier[0];
         part.tire = tire;
+        EditorUtility.SetDirty(part);
+        return part;
+    }
+
+    // Equipment parts are re-seeded on every rebuild, like the tires (design data from GARAGE_EQUIPMENT.md).
+    static TruckPart EquipmentPart(string id, PartSlot slot, string displayName, int price, bool isDefault, float orbRadiusBonus, int reviveCharges)
+    {
+        var part = Part(id, slot, displayName, price, isDefault, PartVisual.None);
+        part.displayName = displayName;
+        part.price = price;
+        part.isDefault = isDefault;
+        part.orbRadiusBonus = orbRadiusBonus;
+        part.reviveCharges = reviveCharges;
         EditorUtility.SetDirty(part);
         return part;
     }
@@ -828,19 +857,7 @@ public static class PrototypeSceneBuilder
         controller.hangar = hangar;
         controller.innerHalfSize = new Vector2(BaseInnerX * 0.5f, BaseInnerZ * 0.5f);
 
-        // Fuel station on the east side of the yard; pumps face the lane (+X side of the station).
-        var stationGo = new GameObject("FuelStation");
-        stationGo.transform.SetParent(root, false);
-        stationGo.transform.localPosition = FuelStationCenter;
-        var station = stationGo.AddComponent<FuelStation>();
-        station.baseController = controller;
-        station.models = LoadModels("Assets/Models/Base/FuelStation", "FuelStation");
-        station.concreteMaterial = Mat("FuelConcrete", new Color(0.5f, 0.5f, 0.48f));
-        station.steelMaterial = Mat("FuelSteel", new Color(0.3f, 0.33f, 0.3f));
-        station.canopyMaterial = Mat("FuelCanopy", new Color(0.62f, 0.14f, 0.1f));
-        station.accentMaterial = Mat("FuelAccent", new Color(0.88f, 0.7f, 0.12f));
-        station.pumpMaterial = Mat("FuelPump", new Color(0.7f, 0.68f, 0.6f));
-        station.glassMaterial = Mat("FuelGlass", new Color(0.1f, 0.25f, 0.2f), new Color(0.1f, 0.5f, 0.3f));
+        // (The fuel station was removed 2026-10-22: trucks refuel inside the hangar, BaseController.ServiceInHangar.)
 
         var towers = root.gameObject.AddComponent<BaseTowers>();
         towers.settings = defenseSettings;

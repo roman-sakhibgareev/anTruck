@@ -20,7 +20,8 @@ public class GarageView : MonoBehaviour
     public CameraFollow cameraFollow;
     public Action BaseRequested, CloseRequested;
 
-    enum Place { Mount, Platform, Wheels, Armor, Cargo, Fuel, Engine, Chassis, Ammo, Skills, Trailers }
+    // Equipment = orb magnet + survive-death tiers (GARAGE_EQUIPMENT.md). Cargo is shown greyed out: no carry limit any more.
+    enum Place { Mount, Platform, Wheels, Armor, Cargo, Fuel, Engine, Chassis, Ammo, Skills, Trailers, Equipment }
 
     class Option
     {
@@ -100,7 +101,7 @@ public class GarageView : MonoBehaviour
     static readonly Color Selected = Color.white;
     static readonly Color MarkerIdle = new Color(1f, 0.8f, 0.2f, 0.8f);
     static readonly Color MarkerSelected = new Color(0.3f, 1f, 0.45f, 0.95f);
-    static readonly StatType[] TruckStatList = { StatType.MaxHealth, StatType.Speed, StatType.Grip, StatType.Capacity, StatType.FuelCapacity };
+    static readonly StatType[] TruckStatList = { StatType.MaxHealth, StatType.Speed, StatType.Grip, StatType.FuelCapacity };   // no Capacity: no carry limit
     static readonly StatType[] WeaponStatList = { StatType.Damage, StatType.FireRate, StatType.Range, StatType.Spread, StatType.TurnSpeed };
 
     public bool IsOpen => root != null && root.activeSelf;
@@ -176,6 +177,10 @@ public class GarageView : MonoBehaviour
             case Place.Armor: AddSlot(PartSlot.Armor); break;
             case Place.Cargo: AddSlot(PartSlot.Cargo); break;
             case Place.Fuel: AddSlot(PartSlot.Fuel); break;
+            case Place.Equipment:
+                foreach (var p in catalog.ForSlot(PartSlot.Magnet)) if (!p.isDefault) options.Add(new Option { part = p });
+                foreach (var p in catalog.ForSlot(PartSlot.Revive)) if (!p.isDefault) options.Add(new Option { part = p });
+                break;
             case Place.Chassis:
                 foreach (var spec in TruckSpecs.All) options.Add(new Option { chassis = spec });
                 break;
@@ -375,9 +380,16 @@ public class GarageView : MonoBehaviour
             if (cost <= 0) return new Deal { label = "Установить — бесплатно", enabled = true, run = buy };
             return new Deal { label = $"Купить — {cost} био", enabled = Storage >= cost, run = buy };
         }
+        if (part.slot == PartSlot.Cargo && !part.isDefault) return new Deal { label = "Не нужно — кузов без лимита", enabled = false };
+        if (IsEquipment(part.slot) && TierIndex(part) < TierIndex(Loadout.CommittedPart(part.slot))) return new Deal { label = "Уже стоит уровень выше", enabled = false };
         if (part.price <= 0) return new Deal { label = "Установить — бесплатно", enabled = true, run = buy };
         return new Deal { label = $"Купить — {part.price} био", enabled = Storage >= part.price, run = buy };
     }
+
+    static bool IsEquipment(PartSlot slot) => slot == PartSlot.Magnet || slot == PartSlot.Revive;
+
+    // Position of the part in its slot's catalog order (the default part is 0).
+    int TierIndex(TruckPart part) => part != null ? catalog.ForSlot(part.slot).IndexOf(part) : 0;
 
     // ---------- Preview / buy ----------
 
@@ -586,8 +598,8 @@ public class GarageView : MonoBehaviour
             AddHotspot(Place.Trailers);
             AddHotspot(Place.Wheels);
             AddHotspot(Place.Armor);
-            AddHotspot(Place.Cargo);
             AddHotspot(Place.Fuel);
+            AddHotspot(Place.Equipment);
             AddHotspot(Place.Engine);
             AddHotspot(Place.Chassis);
         }
@@ -629,6 +641,7 @@ public class GarageView : MonoBehaviour
             case Place.Cargo: return "Кузов";
             case Place.Fuel: return "Бак";
             case Place.Engine: return "Двигатель";
+            case Place.Equipment: return "Оснащение";
             default: return "Шасси";
         }
     }
@@ -670,6 +683,7 @@ public class GarageView : MonoBehaviour
             case Place.Cargo: return t.TransformPoint(new Vector3(spec.halfWidth + 0.4f, spec.platformHeight + 0.4f, spec.zRear + 0.8f));
             case Place.Fuel: return t.TransformPoint(new Vector3(-spec.halfWidth - 0.3f, 0.75f, (spec.cabRear + spec.rearAxleZ) * 0.5f));
             case Place.Engine: return t.TransformPoint(new Vector3(0f, spec.height * 0.85f, spec.zFront - 1.0f));
+            case Place.Equipment: return t.TransformPoint(new Vector3(0f, spec.cabRoof + 0.4f, (spec.cabRear + spec.windshield) * 0.5f));
             default: return t.TransformPoint(new Vector3(0f, spec.height * 0.55f, spec.zFront + 0.6f));
         }
     }
@@ -772,8 +786,9 @@ public class GarageView : MonoBehaviour
             case Place.Platform: return "Платформа  <size=18>— сколько креплений под оружие</size>";
             case Place.Wheels: return "Колёса";
             case Place.Armor: return "Броня";
-            case Place.Cargo: return "Кузов  <size=18>— сколько биомассы везти</size>";
-            case Place.Fuel: return "Топливный бак  <size=18>— дальность поездки, заправка на базе</size>";
+            case Place.Cargo: return "Кузов  <size=18>— не нужен: биомассы влезает сколько угодно</size>";
+            case Place.Fuel: return "Топливный бак  <size=18>— дальность поездки, заправка в ангаре</size>";
+            case Place.Equipment: return "Оснащение  <size=18>— магнит сфер и «второе дыхание»</size>";
             case Place.Engine: return "Двигатель  <size=18>— мощность и скорость, три ступени</size>";
             case Place.Skills: return "Умения  <size=18>— клавиши Z / V / G / B, перезарядка у каждого своя</size>";
             case Place.Ammo: return "Боеприпасы  <size=18>— лента из 4 слотов на каждое орудие</size>";
@@ -809,6 +824,8 @@ public class GarageView : MonoBehaviour
             return (Storage >= cost ? "" : "<color=#" + SovietUI.Hex(SovietUI.Danger) + ">") + cost + " био/слот" + (Storage >= cost ? "" : "</color>");
         }
         if (o.set >= 0 && Loadout.OwnsMountSet(o.set)) return "куплена";
+        if (o.part != null && (IsEquipment(o.part.slot) && TierIndex(o.part) < TierIndex(Loadout.CommittedPart(o.part.slot)) || o.part.slot == PartSlot.Cargo && !o.part.isDefault))
+            return SovietUI.Rich.Mute(o.part.slot == PartSlot.Cargo ? "не нужен" : "ниже");
         int price = o.set >= 0 ? Truck.Weapons.mountSets[o.set].price : o.part.price;
         if (o.set < 0 && o.part.slot == PartSlot.Weapon)
         {
@@ -839,6 +856,9 @@ public class GarageView : MonoBehaviour
         if (p.slot == PartSlot.Fuel)
             return $"бак {Truck.Stats.Preview(StatType.FuelCapacity, TruckLoadout.SourceKey(PartSlot.Fuel), p.modifiers):0} л";
         if (p.slot == PartSlot.Wheels && p.modifiers.Length == 0) return p.tire.Summary();
+        if (p.slot == PartSlot.Magnet) return $"радиус сбора био и опыта +{Mathf.RoundToInt(p.orbRadiusBonus * 100f)}%";
+        if (p.slot == PartSlot.Revive) return $"переживает смертельный удар: {p.reviveCharges} {Charges(p.reviveCharges)} за выезд";
+        if (p.slot == PartSlot.Cargo && !p.isDefault) return "не нужен — кузов без лимита";
         sb.Clear();
         if (TruckPart.Stacks(p.slot) && p.modifiers.Length > 0)
         {
@@ -868,6 +888,8 @@ public class GarageView : MonoBehaviour
         }
         return sb.Length > 0 ? sb.ToString() : "стандарт";
     }
+
+    static string Charges(int n) => n == 1 ? "раз" : "раза";
 
     static string ChassisBonus(TruckSpec s)
     {
@@ -916,10 +938,25 @@ public class GarageView : MonoBehaviour
         foreach (var stat in TruckStatList)
             Line(stat, previewing != null ? before[(int)stat] : stats.Get(stat), stats.Get(stat), previewing != null);
         if (place == Place.Wheels) sb.Append('\n').Append(stats.Tire.Details());
+        if (place == Place.Equipment) EquipmentDetails();
         if (place == Place.Platform || place == Place.Chassis)
             sb.Append($"<size=18>Креплений под оружие: {Truck.Weapons.MountCount}</size>\n");
         if (previewing == null) sb.Append("\n<size=17><color=#" + SovietUI.Hex(SovietUI.Muted) + ">Выбери вариант в списке — он встанет на грузовик для просмотра.</color></size>");
         return sb.ToString();
+    }
+
+    // ---------- Equipment place ----------
+
+    void EquipmentDetails()
+    {
+        var eco = game.economy;
+        float radius = (eco != null ? eco.pickupRadius : 0f) * Truck.Stats.OrbPickupRadiusMultiplier;
+        sb.Append("\n<size=19>Радиус сбора сфер: ").Append(radius.ToString("0.#")).Append(" м (гараж ×")
+          .Append(Truck.Stats.OrbRadiusGarageMultiplier.ToString("0.##")).Append(", карты ×").Append(Truck.Stats.OrbRadiusCardMultiplier.ToString("0.##")).Append(")</size>\n");
+        int max = Loadout.CommittedReviveCharges;
+        sb.Append("<size=19>Второе дыхание: ").Append(max > 0 ? $"{max} {Charges(max)} за выезд" : "нет").Append("</size>\n");
+        sb.Append("<size=17><color=#" + SovietUI.Hex(SovietUI.Muted) + ">Смертельный удар оставляет " + Mathf.RoundToInt(Truck.Health.reviveHealthShare * 100f) + "% прочности и "
+          + Truck.Health.reviveInvulnSeconds.ToString("0.#") + " с неуязвимости. Заряды пополняются в ангаре.</color></size>\n");
     }
 
     // ---------- Engine place ----------
@@ -1157,7 +1194,13 @@ public class GarageView : MonoBehaviour
         {
             var pp = p;
             var b = SovietUI.FlatButton("Place_" + p, left.transform, () => Select(pp, pp == Place.Mount ? mount : pp == Place.Ammo ? ammoMount : 0), out var label, 22);
-            label.text = p == Place.Skills ? "Умения" : p == Place.Platform ? "Платформа" : p == Place.Wheels ? "Колёса" : p == Place.Armor ? "Броня" : p == Place.Cargo ? "Кузов" : p == Place.Fuel ? "Топливный бак" : p == Place.Engine ? "Двигатель" : p == Place.Chassis ? "Шасси" : p == Place.Ammo ? "Боеприпасы" : p == Place.Trailers ? "Прицепы" : "Оружие";
+            label.text = p == Place.Skills ? "Умения" : p == Place.Platform ? "Платформа" : p == Place.Wheels ? "Колёса" : p == Place.Armor ? "Броня" : p == Place.Cargo ? "Кузов" : p == Place.Fuel ? "Топливный бак" : p == Place.Engine ? "Двигатель" : p == Place.Chassis ? "Шасси" : p == Place.Ammo ? "Боеприпасы" : p == Place.Trailers ? "Прицепы" : p == Place.Equipment ? "Оснащение" : "Оружие";
+            if (p == Place.Cargo)
+            {
+                // No carry limit any more: the cargo tiers stay in the data but are off sale.
+                b.interactable = false;
+                label.text = SovietUI.Rich.Mute("Кузов (не нужен)");
+            }
             UIFactory.Place((RectTransform)b.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, y - 46f), new Vector2(-10f, y));
             placeButtons.Add(b);
             placeLabels.Add(label);
