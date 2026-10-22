@@ -237,6 +237,18 @@ public class AnthillSettings : ScriptableObject
     [Tooltip("Seconds between two columns leaving the same anthill.")]
     public float forageRest = 6f;
 
+    [Header("Food store (pays for every ant, Docs/Design/ANT_FOOD_ECONOMY.md)")]
+    [Tooltip("Off = the old free production (an ant every productionInterval, the queen out of the hill one a second).")]
+    public bool foodEconomy = true;
+    [Tooltip("Food one laid ant costs (workers and soldiers alike; a light soldier is half a soldier, so it costs half).")]
+    public float antFoodCost = 2f;
+    [Tooltip("The queen out of the hill (emergency laying) pays this times antFoodCost per ant.")]
+    public float queenSpawnFoodMult = 1f;
+    [Tooltip("Food a hill starts with (new game, a newly founded hill, an old save): a few ants' worth, then it lives on its workers.")]
+    public float startFood = 30f;
+    [Tooltip("The store holds at most this much per hill level (a cleared rich hill cannot refill forever).")]
+    public float foodStorePerLevel = 40f;
+
     [Header("Mutants (hopper = ant x grasshopper)")]
     [Tooltip("Share of an anthill's soldiers that are hoppers, per evolution tier 0..3.")]
     public float[] hopperShare = { 0.12f, 0.2f, 0.3f, 0.4f };

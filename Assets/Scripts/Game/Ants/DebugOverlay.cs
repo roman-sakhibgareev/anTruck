@@ -446,7 +446,7 @@ public class DebugOverlay : MonoBehaviour
                 sb.Append(nearest.level < settings.MaxLevel
                     ? $"  уровень: {nearest.levelProgress:0}/{lv.levelUpSupplies:0} припасов\n"
                     : "  уровень: максимальный\n");
-                sb.Append($"  королева: {(nearest.queenReady ? "ГОТОВА, ждёт свиту" : $"{nearest.queenProgress:0}/{anthills.QueenNeed(nearest):0}")}   привезено всего {nearest.totalSupplies:0}");
+                sb.Append($"  королева: {(nearest.queenReady ? "ГОТОВА, ждёт свиту" : $"{nearest.queenProgress:0}/{anthills.QueenNeed(nearest):0}")}   привезено всего {nearest.totalSupplies:0}, еда {nearest.food:0}/{anthills.FoodCap(nearest):0}");
             }
         }
         AppendWeapons();

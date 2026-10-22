@@ -193,6 +193,7 @@ public class Anthill : AntGroup, IDamageable
     public int outWorkers;             // workers / soldiers currently out in forager columns
     public int outSoldiers;
     public float totalSupplies;        // statistics
+    public float food;                 // stored supplies that pay for laying ants (settings.foodEconomy)
     public float ruinsTimer;
     public float queenYaw;             // where she looks
     public float expeditionTimer;      // retry timer while a young queen waits for a site

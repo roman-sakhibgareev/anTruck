@@ -602,6 +602,8 @@ public partial class AnthillSystem : MonoBehaviour
         if (amount <= 0f || h.IsRuins || !h.hasQueen) return;
         h.totalSupplies += amount;
         SuppliesDelivered += Mathf.RoundToInt(amount);
+        // The food store fills alongside the bars (it does not take from them): it pays for laying ants.
+        h.food = Mathf.Min(h.food + amount, FoodCap(h));
         // The hive neither grows nor raises young queens.
         if (h.abomination) return;
         if (h.level < settings.MaxLevel)
@@ -967,8 +969,26 @@ public partial class AnthillSystem : MonoBehaviour
         }
     }
 
+    // ---------- Food store ----------
+    // Every laid ant is paid from the hill's food (supplies its workers brought home, plus a small
+    // start stock): a hill whose workers are dead or kept home runs dry and stops laying.
+
+    public float FoodCap(Anthill h) => settings.foodStorePerLevel * Mathf.Max(1, h.level);
+
+    // Soldiers are counted in light-soldier units (lightSoldierCountMult of them = one old soldier).
+    float AntFoodCost(bool worker) => settings.antFoodCost * (worker ? 1f : settings.SoldierStrength);
+
+    bool TryPayFood(Anthill h, float cost)
+    {
+        if (!settings.foodEconomy) return true;
+        if (h.food < cost) return false;
+        h.food -= cost;
+        return true;
+    }
+
     // The queen lays one ant every productionInterval: soldiers for the guard first, then workers
     // and soldiers by the level's workerShare, each kind up to its cap (ants out foraging count).
+    // Each ant costs food; with too little the queen waits (the timer does not bank laying time).
     void Produce(Anthill h, float t)
     {
         if (!h.hasQueen) return;
@@ -990,6 +1010,11 @@ public partial class AnthillSystem : MonoBehaviour
             else if (!needSoldier) worker = true;
             else if (!needWorker) worker = false;
             else worker = (float)totalWorkers / (totalWorkers + totalSoldiers + 1) < level.workerShare;
+            if (!TryPayFood(h, AntFoodCost(worker)))
+            {
+                h.productionTimer = level.productionInterval;
+                break;
+            }
 
             if (worker)
             {
@@ -1028,6 +1053,7 @@ public partial class AnthillSystem : MonoBehaviour
         {
             position = pos,
             hasQueen = true,
+            food = settings.startFood,
             queenYaw = Range(0f, 360f),
             abomination = hive,
             giants = hive,
@@ -1154,7 +1180,14 @@ public partial class AnthillSystem : MonoBehaviour
             h.queenSpawnTimer -= interval;
             if (h.TotalWorkers + h.TotalSoldiers >= cap) continue;
             // Mostly soldiers (they go first), every third one a worker.
-            h.counts[(int)(h.queenSpawned++ % 3 == 2 ? AntRoleType.Worker : AntRoleType.Soldier)]++;
+            bool worker = h.queenSpawned % 3 == 2;
+            if (!TryPayFood(h, AntFoodCost(worker) * settings.queenSpawnFoodMult))
+            {
+                h.queenSpawnTimer = 0f;
+                break;
+            }
+            h.queenSpawned++;
+            h.counts[(int)(worker ? AntRoleType.Worker : AntRoleType.Soldier)]++;
         }
     }
 
@@ -1286,7 +1319,7 @@ public partial class AnthillSystem : MonoBehaviour
                 hasQueen = h.hasQueen, queenHealth = h.queenHealth, queenYaw = h.queenYaw,
                 ruinsTimer = h.ruinsTimer, productionTimer = h.productionTimer, expeditionTimer = h.expeditionTimer,
                 health = h.health, tier = h.tier, destroyed = h.IsRuins, levelProgress = h.levelProgress, queenProgress = h.queenProgress,
-                queenReady = h.queenReady, forageTimer = h.forageTimer, totalSupplies = h.totalSupplies,
+                queenReady = h.queenReady, forageTimer = h.forageTimer, totalSupplies = h.totalSupplies, food = h.food, foodSaved = true,
                 colonyId = h.colonyId, abomination = h.abomination, moundMask = h.moundMask, moundProgress = h.moundProgress,
             });
         }
@@ -1326,6 +1359,7 @@ public partial class AnthillSystem : MonoBehaviour
             h.queenReady = hs.queenReady;
             h.forageTimer = hs.forageTimer;
             h.totalSupplies = hs.totalSupplies;
+            h.food = hs.foodSaved ? hs.food : settings.startFood;
             h.moundMask = hs.moundMask;
             h.moundProgress = hs.moundProgress;
             // Saves from before the anthill had its own health: alive ones are at full health,

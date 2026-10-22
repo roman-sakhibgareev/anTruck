@@ -120,6 +120,8 @@ public class AnthillSave
     public bool queenReady;
     public float forageTimer;
     public float totalSupplies;
+    public float food;
+    public bool foodSaved;             // false in saves from before the food store: start with settings.startFood
     public float workerAccumulator;
     public float expeditionTimer;
     public int tier;

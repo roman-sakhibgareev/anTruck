@@ -62,7 +62,7 @@ public class GroupIntentsView : MonoBehaviour
                     ? $"МЕРЗОСТЬ HP {h.health:0}/{h.maxHealth:0}\nгигантов {h.TotalSoldiers}(охр {h.guardSoldiers}) Р{h.TotalWorkers}{townInfo}"
                     : $"Муравейник L{h.level} HP {h.health:0}/{h.maxHealth:0}{(h.state == AnthillState.Damaged ? " (повреждён)" : "")}\n" +
                     $"ур. {h.levelProgress:0}/{anthills.settings.GetLevel(h.level).levelUpSupplies:0}  королева {(h.queenReady ? "ГОТОВА" : $"{h.queenProgress:0}/{anthills.QueenNeed(h):0}")}\n" +
-                    $"С{h.TotalSoldiers}(охр {h.guardSoldiers}) Р{h.TotalWorkers}{townInfo}";
+                    $"С{h.TotalSoldiers}(охр {h.guardSoldiers}) Р{h.TotalWorkers} еда {h.food:0}{townInfo}";
                 if (truck != null) target = truck.transform.position;
                 break;
             case Raid r:
