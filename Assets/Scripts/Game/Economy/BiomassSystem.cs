@@ -88,7 +88,7 @@ public class BiomassSystem : MonoBehaviour
         {
             var t = all[i];
             if (!CanCollect(t, xp)) continue;
-            float radius = economy.pickupRadius * (t.Stats != null ? t.Stats.PickupRadiusMultiplier(xp) : 1f);
+            float radius = economy.pickupRadius * (t.Stats != null ? t.Stats.OrbPickupRadiusMultiplier : 1f);
             Vector3 d = t.transform.position - pos;
             float sq = d.x * d.x + d.z * d.z;
             if (sq < radius * radius && sq < bestSq)

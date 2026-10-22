@@ -125,15 +125,16 @@ public static class SkillInfo
         }
     }
 
-    // Level-up cards a bought skill adds to the pool (only where they make sense).
+    // Level-up cards a bought skill adds to the pool (only where they make sense). No damage cards: skill
+    // damage scales with the weapon damage card (TruckStats.SkillDamageFactor).
     public static UpgradeType[] Cards(SkillType t)
     {
         switch (t)
         {
-            case SkillType.Caltrops: return new[] { UpgradeType.CaltropsCooldown, UpgradeType.CaltropsDamage, UpgradeType.CaltropsDuration };
+            case SkillType.Caltrops: return new[] { UpgradeType.CaltropsCooldown, UpgradeType.CaltropsDuration };
             case SkillType.FrostNova: return new[] { UpgradeType.FrostCooldown, UpgradeType.FrostRadius, UpgradeType.FrostDuration };
-            case SkillType.Thunder: return new[] { UpgradeType.ThunderCooldown, UpgradeType.ThunderDamage, UpgradeType.ThunderRadius };
-            case SkillType.FireNova: return new[] { UpgradeType.FireCooldown, UpgradeType.FireDamage, UpgradeType.FireRadius, UpgradeType.FireDuration };
+            case SkillType.Thunder: return new[] { UpgradeType.ThunderCooldown, UpgradeType.ThunderRadius };
+            case SkillType.FireNova: return new[] { UpgradeType.FireCooldown, UpgradeType.FireRadius, UpgradeType.FireDuration };
             default: return new[] { UpgradeType.NitroCooldown, UpgradeType.NitroDuration };
         }
     }

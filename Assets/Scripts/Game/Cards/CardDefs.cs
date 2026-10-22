@@ -35,8 +35,13 @@ public static class Cards
     public static readonly UpgradeType[] Mobility =
     {
         UpgradeType.Grip, UpgradeType.Horsepower, UpgradeType.Transmission, UpgradeType.Speed, UpgradeType.BioCapacity,
-        UpgradeType.BioRadius, UpgradeType.XpRadius, UpgradeType.FuelEfficiency,
+        UpgradeType.BioRadius, UpgradeType.FuelEfficiency,
     };
+    // Kept in the lists (viewer, categories, old picks still count) but never offered (UpgradeSystem.Pool,
+    // slot machine). BioCapacity: off for now, the cargo bed has no limit. XpRadius is gone for good:
+    // it was merged into BioRadius (orb pickup radius), old picks are converted in TruckStats.MigrateCards.
+    public static readonly UpgradeType[] Disabled = { UpgradeType.BioCapacity };
+    public static bool IsDisabled(UpgradeType t) => Array.IndexOf(Disabled, t) >= 0;
     public static readonly UpgradeType[] Defence =
     {
         UpgradeType.Health, UpgradeType.Regen, UpgradeType.Plating, UpgradeType.Ram, UpgradeType.XpGain,
@@ -80,10 +85,10 @@ public static class Cards
     // ---------- Tiers ----------
 
     public const int TierCount = 5;
-    static readonly float[] TierMin = { 0.01f, 0.03f, 0.05f, 0.10f, 0.15f };
-    static readonly float[] TierMax = { 0.03f, 0.05f, 0.10f, 0.15f, 0.25f };
-    // Drop chance in percent, Common takes the rest.
-    static readonly float[] TierChance = { 80.5f, 12f, 5f, 2f, 0.5f };
+    static readonly float[] TierMin = { 0.03f, 0.06f, 0.10f, 0.15f, 0.20f };
+    static readonly float[] TierMax = { 0.06f, 0.10f, 0.15f, 0.20f, 0.30f };
+    // Drop chance in percent, Common takes the rest (100 - 20 - 8 - 2 - 0.2 = 69.8).
+    static readonly float[] TierChance = { 69.8f, 20f, 8f, 2f, 0.2f };
     static readonly string[] TierNames = { "Обычная", "Необычная", "Редкая", "Эпическая", "Легендарная" };
     static readonly Color[] TierColors =
     {
@@ -171,8 +176,8 @@ public static class Cards
             case UpgradeType.Transmission: return "Трансмиссия";
             case UpgradeType.Speed: return "Макс. скорость";
             case UpgradeType.BioCapacity: return "Ёмкость кузова";
-            case UpgradeType.BioRadius: return "Биомагнит";
-            case UpgradeType.XpRadius: return "Магнит опыта";
+            case UpgradeType.BioRadius: return "Магнит сфер";
+            case UpgradeType.XpRadius: return "Магнит опыта (старая)";
             case UpgradeType.FuelEfficiency: return "Экономия топлива";
             case UpgradeType.Health: return "Прочность корпуса";
             case UpgradeType.Regen: return "Авторемонт";
@@ -200,6 +205,9 @@ public static class Cards
         }
     }
 
+    // Auto-repair rate as shown on cards: "0,53 HP за 30 с".
+    public static string RegenRate(float perSecond) => (perSecond * 30f).ToString("0.00").Replace('.', ',') + " HP за 30 с";
+
     static string Pct(float v) => (v * 100f).ToString("0.#");
 
     // "+7.4% к урону" for one rolled value (or the summed value of several picks).
@@ -209,7 +217,7 @@ public static class Cards
         switch (t)
         {
             case UpgradeType.Range: return $"+{p}% к радиусу стрельбы";
-            case UpgradeType.Damage: return $"+{p}% к урону";
+            case UpgradeType.Damage: return $"+{p}% к урону (оружие и умения)";
             case UpgradeType.FireRate: return $"+{p}% к скорострельности";
             case UpgradeType.TurnSpeed: return $"+{p}% к скорости поворота пушки";
             case UpgradeType.Accuracy: return $"−{p}% разброса";
@@ -221,7 +229,7 @@ public static class Cards
             case UpgradeType.Transmission: return $"+{p}% к скорости переключения передач";
             case UpgradeType.Speed: return $"+{p}% к максимальной скорости";
             case UpgradeType.BioCapacity: return $"+{p}% к ёмкости кузова";
-            case UpgradeType.BioRadius: return $"+{p}% к радиусу подбора биомассы";
+            case UpgradeType.BioRadius: return $"+{p}% к радиусу подбора сфер (биомасса и опыт)";
             case UpgradeType.XpRadius: return $"+{p}% к радиусу подбора опыта";
             case UpgradeType.FuelEfficiency: return $"−{p}% расхода топлива";
             case UpgradeType.Health: return $"+{p}% к прочности грузовика";
@@ -231,14 +239,14 @@ public static class Cards
             case UpgradeType.XpGain: return $"+{p}% к получаемому опыту";
             case UpgradeType.CaltropsCooldown: case UpgradeType.FrostCooldown: case UpgradeType.ThunderCooldown: case UpgradeType.NitroCooldown: case UpgradeType.FireCooldown:
                 return $"−{p}% времени перезарядки умения";
-            case UpgradeType.CaltropsDamage: return $"+{p}% к урону шипов и кровотечения";
-            case UpgradeType.ThunderDamage: return $"+{p}% к урону грома";
+            case UpgradeType.CaltropsDamage: return $"+{p}% к урону шипов и кровотечения (старая)";
+            case UpgradeType.ThunderDamage: return $"+{p}% к урону грома (старая)";
             case UpgradeType.CaltropsDuration: return $"+{p}% ко времени сброса шипов";
             case UpgradeType.FrostRadius: return $"+{p}% к радиусу ледяной волны";
             case UpgradeType.ThunderRadius: return $"+{p}% к радиусу грома";
             case UpgradeType.FrostDuration: return $"+{p}% ко времени заморозки и замедления";
             case UpgradeType.NitroDuration: return $"+{p}% ко времени действия нитро";
-            case UpgradeType.FireDamage: return $"+{p}% к урону горения огненной волны";
+            case UpgradeType.FireDamage: return $"+{p}% к урону горения огненной волны (старая)";
             case UpgradeType.FireRadius: return $"+{p}% к радиусу огненной волны";
             case UpgradeType.FireDuration: return $"+{p}% ко времени горения";
             case UpgradeType.BlastRadius: return $"+{p}% к радиусу взрыва фугасных патронов";

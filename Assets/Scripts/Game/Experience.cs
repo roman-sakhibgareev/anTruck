@@ -7,6 +7,8 @@ public class Experience : MonoBehaviour
     public float baseXp = 2f;
     public float growth = 0.7f;
     public float exponent = 1.3f;
+    [Tooltip("Scales the growing part of the curve (level 1 still needs baseXp). 0.75 = every gap 25% shorter at high levels.")]
+    public float gapScale = 0.75f;
     [Tooltip("Global XP gain multiplier applied to every XP source (orbs, quest); level thresholds are unchanged.")]
     public float globalXpGainMultiplier = 1.25f;
 
@@ -15,7 +17,7 @@ public class Experience : MonoBehaviour
 
     public int Level => State.level;
     public int Xp => State.xp;
-    public int XpToNext => Mathf.Max(2, Mathf.RoundToInt(baseXp + growth * Mathf.Pow(Level - 1, exponent)));
+    public int XpToNext => Mathf.Max(2, Mathf.RoundToInt(baseXp + gapScale * growth * Mathf.Pow(Level - 1, exponent)));
 
     public event Action LeveledUp;
 

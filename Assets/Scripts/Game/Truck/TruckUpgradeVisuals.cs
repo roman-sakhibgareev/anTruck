@@ -178,11 +178,11 @@ public class TruckUpgradeVisuals : MonoBehaviour
             Glow(Cyl(0f, 0.25f, 0.4f, 0.3f, 0.5f, Bio)), Cyl(0f, 0.52f, 0.4f, 0.32f, 0.05f, Steel),
             Glow(Cyl(-0.35f, 0.25f, 0.4f, 0.3f, 0.5f, Bio)), Cyl(-0.35f, 0.52f, 0.4f, 0.32f, 0.05f, Steel)),
 
-        // XP magnet: a whip antenna → a dish.
-        P("UP_Util_AntennaWhip", UpgradeType.XpRadius, 1, 5f, At(Anchor.Roof),
+        // Orb magnet (old XP magnet, merged into BioRadius): a whip antenna → a dish.
+        P("UP_Util_AntennaWhip", UpgradeType.BioRadius, 3, 5f, At(Anchor.Roof),
             Fit(Cyl(-0.7f, 0.9f, -0.3f, 0.03f, 1.8f, Steel)),
             Fit(Cyl(-0.7f, 0.04f, -0.3f, 0.1f, 0.08f, Rubber))),
-        P("UP_Util_Dish", UpgradeType.XpRadius, 2, 20f, At(Anchor.Roof),
+        P("UP_Util_Dish", UpgradeType.BioRadius, 5, 20f, At(Anchor.Roof),
             Fit(Cyl(-0.25f, 0.15f, -0.25f, 0.05f, 0.3f, Steel)),
             Fit(Cyl(-0.25f, 0.38f, -0.25f, 0.6f, 0.05f, Chrome, -55f)),
             Fit(Cyl(-0.25f, 0.45f, -0.2f, 0.03f, 0.22f, Steel, -55f))),

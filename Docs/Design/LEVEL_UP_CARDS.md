@@ -1,6 +1,6 @@
 # Level-up cards
 
-**Status:** Built and compiled; level-up screen header colours and banner centring fixed and seen in Play Mode (2026-10-17); stats, panels and rolls checked in Play Mode via debug. Not play-tested for feel or balance. 21 card kinds in 3 categories, 5 rarity tiers with rolled values, a card viewer (C / pause menu / death screen).
+**Status:** Built and compiled; level-up screen header colours and banner centring fixed and seen in Play Mode (2026-10-17); stats, panels and rolls checked in Play Mode via debug. 2026-10-22 rebalance (tiers, XP curve, merged orb magnet, skill damage from "Калибр") checked in Play Mode via eval. Not play-tested for feel or balance. 21 card kinds (19 offered) in 3 categories, 5 rarity tiers with rolled values, a card viewer (C / pause menu / death screen).
 
 ## Where the code is
 - `Assets/Scripts/Game/Cards/CardDefs.cs` — `CardCategory`, `CardTier`, `CardPick`, static `Cards` (category lists, tier odds/ranges/colours, rolling, titles, description text).
@@ -14,10 +14,10 @@
 | Category (colour) | Kinds |
 |---|---|
 | Firepower (red) | Range, Damage, FireRate, TurnSpeed, Accuracy, Double shot, Crit chance, Crit damage |
-| Mobility (green) | Grip, Horsepower, Transmission, Max speed, Bio capacity, Bio magnet, XP magnet, Fuel efficiency |
+| Mobility (green) | Grip, Horsepower, Transmission, Max speed, ~~Bio capacity~~ (disabled), Orb magnet ("Магнит сфер", was Bio magnet + XP magnet), Fuel efficiency |
 | Defence (blue) | Max HP (old "Броня"), Regen, Plating (damage reduction), Ram, XP bonus |
 
-Tiers (value range / drop chance): Common white 1–3 % / 80.5 %, Uncommon green 3–5 % / 12 %, Rare blue 5–10 % / 5 %, Epic violet 10–15 % / 2 %, Legendary gold 15–25 % / 0.5 %. Value is uniform in the range, rounded to 0.1 %. Verified on 100 000 rolls: 80.3 / 12.1 / 5.0 / 2.05 / 0.51 %.
+Tiers (value range / drop chance, since 2026-10-22): Common white 3–6 % / 69.8 %, Uncommon green 6–10 % / 20 %, Rare blue 10–15 % / 8 %, Epic violet 15–20 % / 2 %, Legendary gold 20–30 % / 0.2 %. Value is uniform in the range, rounded to 0.1 %. Verified on 200 000 rolls: 69.8 / 19.9 / 8.05 / 2.06 / 0.21 %. (Before: 1–3/3–5/5–10/10–15/15–25 % at 80.5/12/5/2/0.5 %.) Slot machine odds derive from the same table.
 
 ## Decisions and deviations
 | Choice | Why |
@@ -39,6 +39,11 @@ Tiers (value range / drop chance): Common white 1–3 % / 80.5 %, Uncommon green
 | Card pieces no longer add truck mass (`TruckUpgradeVisuals.CardsAddMass = false`); the "+N кг" line is gone from card text | User: the mass debuff is bad. Pieces stay cosmetic; the flag restores the old behaviour. `MassAtLevel` is left in as unused helper. |
 | New card `UpgradeType.XpGain` "Бонус к опыту" (Defence = the survival category), `+p% к получаемому опыту`, summed like other % cards, applied in `Experience.Add` with a carried fractional remainder | Small rolls (1-3 %) would otherwise round to nothing on 1-XP kills. |
 | XP curve 5+4(L-1) -> 3+2(L-1) -> `round(2 + 0.7·(L-1)^1.3)` (min 2; fields `baseXp/growth/exponent`, scene values changed too) | Levelling felt too slow; user wanted faster first 20-30 levels. Costs old->new: L5 11->6, L10 21->14, L20 41->34, L30 61->58, L50 101->112; ~20 % fewer XP to reach L30, crossover ~L35. Untuned. |
+| 2026-10-22: `UpgradeType.BioCapacity` ("Ёмкость кузова") is in `Cards.Disabled`: never offered (level-up pool, slot machine), id and old picks kept | Cargo limit was removed (commit 601230d), the card did nothing. Remove it from `Disabled` to bring it back. |
+| 2026-10-22: Bio magnet + XP magnet merged into one card `BioRadius` "Магнит сфер" (radius of bio and XP orbs). `XpRadius` removed from the Mobility list; `TruckStats.MigrateCards` rewrites old `XpRadius` picks/levels into `BioRadius` (same value) | Two near-identical cards. Radius formula lives in one place: `TruckStats.OrbPickupRadiusMultiplier` = cards (`1+Σ BioRadius`) × garage magnet (`OrbRadiusGarageMultiplier`, set by `TruckLoadout`), read by `BiomassSystem.FindCollector`. The XP-magnet truck pieces (antenna, dish) now show at orb-magnet levels 3 and 5. |
+| 2026-10-22: skill damage follows the weapon damage card: caltrops, thunder and fire nova use `TruckStats.SkillDamageFactor` = 1 + Σ Damage (+ Σ of the old skill-damage card, so old picks still count). `CaltropsDamage/ThunderDamage/FireDamage` no longer offered (`SkillInfo.Cards`), ids kept, titles marked "(старая)" in descriptions | User request: one damage card for weapons and skills. Calibre text now says "(оружие и умения)". |
+| 2026-10-22: Regen card text shows the real rate ("0,50 HP за 30 с → 0,63 HP за 30 с" on the offer, current rate in the viewer) via `Cards.RegenRate` / `TruckStats.RegenPerSecondWith` | User reported regen stuck at 0.5 HP/30 s whatever the rarity. Stacking already worked (`RegenPerSecond` = base × (1 + Σ − first roll)); both the offer and the viewer printed the hard-coded "0,5 HP за 30 с", and the gains are small (+25 % legendary = +0.125 HP/30 s), so it looked broken. Mechanics unchanged. |
+| 2026-10-22: XP curve gaps 25 % shorter: `round(2 + 0.75·0.7·(L-1)^1.3)` via new field `Experience.gapScale = 0.75` (scales only the growing part, level 1 still needs 2) | The scene serializes `growth: 0.7`, so a new field with a code default avoids a scene edit. Costs old->new: L10 14->11, L20 34->26, L30 58->44, L50 ~112->85. |
 | Level-up card header colour follows the category (`Cards.HeaderColor`: red / green / blue, darker than the body tint), drawn as a `Header` plate under the title text | The card sprite has a baked red header and the body tint multiplies the whole image, so headers stayed red. A plate over the baked header is the smallest fix (no new sprite per category); it loses the header's paper-noise texture. |
 | Level-up banner uses two labels (heading top 58 %, hint bottom 42 %, each middle-centred) instead of one two-line label with a `<size>` tag | The single label sat off-centre (line box of the small second line plus `TextNudge`). Measured on a 1280x720 capture: gap above heading cap-line ≈ 33 px, below hint ≈ 38 px (zoomed 3x), roughly equal. |
 
@@ -49,8 +54,8 @@ Tiers (value range / drop chance): Common white 1–3 % / 80.5 %, Uncommon green
 
 | Category (header colour) | Always in pool | Skill cards (only after the skill is bought) |
 |---|---|---|
-| Firepower (red) | Дальнобойность (+% radius), Калибр (+% damage), Скорострельность, Поворотный механизм, Точность (−% spread), Двойной выстрел, Шанс крита, Урон крита | Шипы: перезарядка/урон/длительность, Гром: перезарядка/урон/радиус, Огонь: перезарядка/урон/радиус/длительность |
-| Mobility (green) | Сцепление, Лошадиные силы, Трансмиссия, Макс. скорость, Ёмкость кузова, Биомагнит, Магнит опыта, Экономия топлива | Нитро: перезарядка/длительность |
+| Firepower (red) | Дальнобойность (+% radius), Калибр (+% damage, weapons and skills), Скорострельность, Поворотный механизм, Точность (−% spread), Двойной выстрел, Шанс крита, Урон крита | Шипы: перезарядка/длительность, Гром: перезарядка/радиус, Огонь: перезарядка/радиус/длительность (skill damage cards removed 2026-10-22) |
+| Mobility (green) | Сцепление, Лошадиные силы, Трансмиссия, Макс. скорость, Магнит сфер (was Биомагнит + Магнит опыта), Экономия топлива; Ёмкость кузова disabled | Нитро: перезарядка/длительность |
 | Defence (blue) | Прочность корпуса, Авторемонт, Бронеплиты, Таран, Бонус к опыту | Лёд: перезарядка/радиус/длительность |
 
 ## Known gaps
@@ -67,6 +72,8 @@ Tiers (value range / drop chance): Common white 1–3 % / 80.5 %, Uncommon green
 
 - Banner/header checked only at 1280x720 (UI scale 1) and with Common cards; other window sizes/UI scales and the skill-card (Fire/Thunder/Frost) headers were not looked at, but they use the same category lookup.
 - Header plate is a flat colour; the baked red header's grain is hidden under it.
+- Caltrops bleed DoT (`AntManager` bleed tick, `SkillInfo.BleedDps`) is not scaled by the damage card; only the caltrops contact damage, thunder and fire nova are. Ammo DoT already uses `ShooterDamageScale`.
+- Regen stays weak even with the visible rate; magnitude not retuned (user's rule: later cards add their % to 0.5 HP/30 s).
 
 ## Process notes
 - No scene rebuild needed (UI is built at runtime). Reset cards via F1 → "Сбросить карточки"; the F1 menu has a tier selector for added cards.
@@ -83,3 +90,4 @@ Tiers (value range / drop chance): Common white 1–3 % / 80.5 %, Uncommon green
 - 2026-10-17: ammo cards `BlastRadius` (Радиус взрыва) and `DotDuration` (Яд и огонь: длительность), Firepower, offered only when explosive / poison-or-fire slots are bought for some weapon; see AMMO_BELT.md.
 
 - 2026-10-18: global XP gain x1.25 (`Experience.globalXpGainMultiplier`, applied in `Experience.Add`, the single entry point: orbs, start quest reward). Multiplies together with the XP-bonus card; level thresholds (`XpToNext`) unchanged. Debug "level up" also goes through `Add`, so it may overshoot by a fraction. Not play-tested.
+- 2026-10-22: tiers 3-6/6-10/10-15/15-20/20-30 % at 69.8/20/8/2/0.2 %; XP gaps x0.75 (`Experience.gapScale`); Bio capacity disabled (`Cards.Disabled`); bio+XP magnet merged into "Магнит сфер" with save migration; skill damage from "Калибр", skill damage cards out of the pool; regen text shows the real rate. Compiled; checked in Play Mode on the test polygon via eval (odds, ranges, pool, migration, regen 0.50 -> 0.65 HP/30 s after 3 cards, thunder 110 with +10 % Калибр, XP costs). Not play-tested for feel.

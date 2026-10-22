@@ -106,16 +106,18 @@ public class TruckSkills : MonoBehaviour
     }
 
     float Sum(UpgradeType card) => Stats != null ? Stats.CardSum(card) : 0f;
+    // Skill damage follows the weapon damage card (TruckStats.SkillDamageFactor); old skill-damage picks still add.
+    float DamageFactor(UpgradeType oldCard) => Stats != null ? Stats.SkillDamageFactor(oldCard) : 1f;
 
     public float CaltropsSeconds => SkillInfo.CaltropsDropSeconds * (1f + Sum(UpgradeType.CaltropsDuration));
-    public float CaltropsDamageFactor => 1f + Sum(UpgradeType.CaltropsDamage);
+    public float CaltropsDamageFactor => DamageFactor(UpgradeType.CaltropsDamage);
     public float FrostRadius => SkillInfo.FrostRadius * (1f + Sum(UpgradeType.FrostRadius));
     public float FrostFactor => 1f + Sum(UpgradeType.FrostDuration);
     public float ThunderRadius => SkillInfo.ThunderRadius * (1f + Sum(UpgradeType.ThunderRadius));
-    public float ThunderDamage => SkillInfo.ThunderDamage * (1f + Sum(UpgradeType.ThunderDamage));
+    public float ThunderDamage => SkillInfo.ThunderDamage * DamageFactor(UpgradeType.ThunderDamage);
     public float FireNovaRadius => SkillInfo.FireNovaRadius * (1f + Sum(UpgradeType.FireRadius));
     public float FireNovaSeconds => SkillInfo.FireNovaSeconds * (1f + Sum(UpgradeType.FireDuration));
-    public float FireNovaDamageFactor => 1f + Sum(UpgradeType.FireDamage);   // TODO: also the truck's damage bonus once the ammo-belt work lands
+    public float FireNovaDamageFactor => DamageFactor(UpgradeType.FireDamage);
     public float NitroSeconds => SkillInfo.NitroSeconds * (1f + Sum(UpgradeType.NitroDuration));
 
     // ---------- Frame ----------

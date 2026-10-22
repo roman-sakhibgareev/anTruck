@@ -173,18 +173,32 @@ public class TruckStats : MonoBehaviour
     public void RefreshCards() => RebuildCards();
 
     // Old saves stored only a level per type: give each missing pick a Common card of the old fixed value.
+    // XpRadius picks (old "Магнит опыта") become BioRadius picks: both magnets are one orb-radius card now.
     void MigrateCards()
     {
         var levels = cardLevels;
+        bool changed = false;
+        int xp = (int)UpgradeType.XpRadius, bio = (int)UpgradeType.BioRadius;
+        if (levels[xp] > 0)
+        {
+            levels[bio] += levels[xp];
+            levels[xp] = 0;
+        }
         var counts = new int[UpgradeCount];
         var list = new List<CardPick>();
-        foreach (var p in PickArray)
+        foreach (var src in PickArray)
         {
+            var p = src;
             if (p.type < 0 || p.type >= UpgradeCount) continue;
+            if (p.type == xp)
+            {
+                p.type = bio;
+                changed = true;
+            }
             counts[p.type]++;
             list.Add(p);
         }
-        bool changed = list.Count != PickArray.Length;
+        if (list.Count != PickArray.Length) changed = true;
         for (int i = 0; i < UpgradeCount; i++)
         {
             for (int n = counts[i]; n < levels[i]; n++)
@@ -212,8 +226,11 @@ public class TruckStats : MonoBehaviour
 
     public float CardSum(UpgradeType t) => cardSums[(int)t];
 
-    // Pickup radius factor from the BioRadius / XpRadius cards.
-    public float PickupRadiusMultiplier(bool xp) => 1f + CardSum(xp ? UpgradeType.XpRadius : UpgradeType.BioRadius);
+    // Orb pickup radius (bio and XP orbs alike): the "Магнит сфер" cards (UpgradeType.BioRadius, which
+    // absorbed XpRadius) times the garage factor. The garage upgrade sets OrbRadiusGarageMultiplier.
+    public float OrbRadiusCardMultiplier => 1f + CardSum(UpgradeType.BioRadius);
+    public float OrbRadiusGarageMultiplier { get; set; } = 1f;
+    public float OrbPickupRadiusMultiplier => OrbRadiusCardMultiplier * OrbRadiusGarageMultiplier;
 
     public float CritChance => Mathf.Clamp01(CardSum(UpgradeType.CritChance));
     public float CritMultiplier => 1.5f * (1f + CardSum(UpgradeType.CritDamage));
@@ -252,6 +269,11 @@ public class TruckStats : MonoBehaviour
     public bool HasRegen => regenCount > 0;
     // The first Regen card unlocks the base rate; every further one raises it by its value.
     public float RegenPerSecond => regenCount > 0 ? RegenBasePerSecond * (1f + CardSum(UpgradeType.Regen) - regenFirstValue) : 0f;
+    // Rate after taking one more Regen card of this value (the first one only unlocks the base rate).
+    public float RegenPerSecondWith(float value) => regenCount > 0 ? RegenPerSecond + RegenBasePerSecond * value : RegenBasePerSecond;
+    // Damage factor of the truck skills (caltrops, thunder, fire nova): the weapon damage card ("Калибр")
+    // plus any old skill-damage picks (those cards are no longer offered).
+    public float SkillDamageFactor(UpgradeType oldSkillCard) => 1f + CardSum(UpgradeType.Damage) + CardSum(oldSkillCard);
 
     static StatType? CardStat(UpgradeType type)
     {

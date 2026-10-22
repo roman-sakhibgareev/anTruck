@@ -61,7 +61,9 @@ public class UpgradeSystem : MonoBehaviour
     static UpgradeType[] BuildAllKinds()
     {
         var list = new List<UpgradeType>();
-        for (int c = 0; c < 3; c++) list.AddRange(Cards.Of((CardCategory)c));
+        for (int c = 0; c < 3; c++)
+            foreach (var t in Cards.Of((CardCategory)c))
+                if (!Cards.IsDisabled(t)) list.Add(t);
         return list.ToArray();
     }
 
@@ -106,9 +108,12 @@ public class UpgradeSystem : MonoBehaviour
             title = Cards.Title(pick.Type),
         };
         // The first auto-repair card switches the repair on; its roll only counts from the second one.
-        o.description = pick.Type == UpgradeType.Regen && stats != null && !stats.HasRegen
-            ? "Включает ремонт на ходу:\n0,5 HP за 30 с"
-            : Cards.Describe(pick.Type, pick.value);
+        if (pick.Type == UpgradeType.Regen && stats != null)
+            o.description = !stats.HasRegen
+                ? "Включает ремонт на ходу:\n" + Cards.RegenRate(TruckStats.RegenBasePerSecond)
+                : Cards.Describe(pick.Type, pick.value) + "\n" + Cards.RegenRate(stats.RegenPerSecond) + " → " + Cards.RegenRate(stats.RegenPerSecondWith(pick.value));
+        else
+            o.description = Cards.Describe(pick.Type, pick.value);
         return o;
     }
 
