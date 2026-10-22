@@ -54,8 +54,18 @@ public class WeaponController : MonoBehaviour
     public float switchCloserMeters = 3f;
     [Tooltip("Fattest/weakest modes: switch only if the new ant's HP is this factor higher (fattest) / lower (weakest).")]
     public float switchHpFactor = 1.5f;
-    [Tooltip("After a switch, keep firing at the old ant while the barrel still points at it, for this long (s).")]
-    public float slewFireWindow = 0.5f;
+    [Tooltip("Truck weapons: while turning (any angle) keep firing whenever the barrel line passes through a live ant in range.")]
+    public bool slewFireAtAnyAnt = true;
+    [Tooltip("Counts as 'through the ant' within this many body radii of its centre (plus the weapon's spread at that distance).")]
+    public float slewHitRadii = 1.2f;
+    [Tooltip("Early fire: an ant target may be shot while the barrel is still this many body radii (at its distance) off the aim point...")]
+    public float earlyFireBodyRadii = 2f;
+    [Tooltip("...capped at this many degrees (close ants), never below the normal fire tolerance. Removes the fire gap while turning to a new ant.")]
+    public float earlyFireMaxAngle = 10f;
+    [Tooltip("After a kill (Closest mode): prefer an ant within this many degrees of where the barrel points...")]
+    public float followUpCone = 25f;
+    [Tooltip("...if it is at most this factor (+2 m) farther than the nearest ant.")]
+    public float followUpRangeFactor = 1.6f;
     [Tooltip("Fires when the barrel is within max(this, spread/2) degrees of the aim point.")]
     public float aimTolerance = 3f;
     public float idleReturnDelay = 1.5f;
@@ -88,9 +98,7 @@ public class WeaponController : MonoBehaviour
     int seenModeVersion;
     float retargetTimer;
     float lockTime;
-    AntManager.Ant prevTarget;
-    int prevTargetId;
-    float prevUntil;
+    bool targetLost, followUp;
     float cooldown;
     float idleTime;
     float recoil;
@@ -156,6 +164,8 @@ public class WeaponController : MonoBehaviour
                 retargetTimer = 0f;
             }
             ValidateTargets(range);
+            // The target just died / left: search this frame instead of waiting out the retarget timer (no fire gap after a kill).
+            if (targetLost) { targetLost = false; followUp = true; retargetTimer = 0f; }
             // Target switch (Tab): a truck weapon that can reach the chosen ant shoots it; others keep their own pick.
             if (truckWeapon && !Ignoring)
             {
@@ -212,11 +222,9 @@ public class WeaponController : MonoBehaviour
 
             Vector3 toAim = point - PivotPosition;
             float error = Vector3.Angle(pitchPivot.forward, toAim);
-            bool canFire = error <= FireTolerance;
-            // Slewing to a new target: keep shooting at the old one while the barrel still points at it.
-            if (!canFire && prevTarget != null && Time.time < prevUntil && prevTarget.alive && prevTarget.id == prevTargetId
-                && CanEngage(prevTarget.AimPoint, range))
-                canFire = Vector3.Angle(pitchPivot.forward, prevTarget.AimPoint - PivotPosition) <= FireTolerance;
+            bool canFire = error <= (antTarget != null ? EarlyFireTolerance(point) : FireTolerance);
+            // Turning (any angle): keep shooting while the barrel sweeps across other ants on the way.
+            if (!canFire && cooldown <= 0f && truckWeapon && slewFireAtAnyAnt) canFire = BarrelOnAnyAnt(range);
             if (cooldown <= 0f && canFire)
             {
                 Fire(range);
@@ -297,7 +305,10 @@ public class WeaponController : MonoBehaviour
     void ValidateTargets(float range)
     {
         if (antTarget != null && (Ignoring || !antTarget.alive || antTarget.id != antTargetId || !CanEngage(antTarget.AimPoint, range)))
+        {
             antTarget = null;
+            targetLost = true;
+        }
         if (hillTarget != null && (Ignoring || antTarget != null || hillTarget.IsRuins || hillTarget.removed || !CanEngage(HillPoint(hillTarget), range)))
             hillTarget = null;
     }
@@ -316,13 +327,38 @@ public class WeaponController : MonoBehaviour
         if (Ignoring || ants == null) return;
         var ant = PickCandidate(ants, range);
         if (ant == null) return;
+        // Right after a kill (Closest mode): take an ant the barrel already nearly points at, if it is not much farther.
+        if (followUp && truckWeapon && TargetSelector == null && TargetModes.Current == TargetMode.Closest)
+            ant = FollowUpCandidate(ants, range, ant) ?? ant;
+        followUp = false;
         SetTarget(ant);
+    }
+
+    // Live ant within followUpCone of the barrel and within followUpRangeFactor x the nearest ant's distance; smallest turn wins.
+    AntManager.Ant FollowUpCandidate(AntManager ants, float range, AntManager.Ant nearest)
+    {
+        Vector3 from = PivotPosition;
+        Vector3 n = nearest.AimPoint - from;
+        float limit = Mathf.Min(range, new Vector2(n.x, n.z).magnitude * followUpRangeFactor + 2f);
+        Vector3 forward = pitchPivot.forward;
+        AntManager.Ant best = null;
+        float bestAngle = followUpCone;
+        var list = ants.Alive;
+        for (int i = 0; i < list.Count; i++)
+        {
+            var a = list[i];
+            if (a.Hidden) continue;
+            Vector3 d = a.AimPoint - from;
+            if (d.x * d.x + d.z * d.z > limit * limit) continue;
+            float angle = Vector3.Angle(forward, d);
+            if (angle < bestAngle && CanEngage(a.AimPoint, range)) { best = a; bestAngle = angle; }
+        }
+        return best;
     }
 
     void SetTarget(AntManager.Ant ant)
     {
         if (ant == antTarget) return;
-        if (antTarget != null) { prevTarget = antTarget; prevTargetId = antTargetId; prevUntil = Time.time + slewFireWindow; }
         antTarget = ant;
         antTargetId = ant.id;
         hillTarget = null;
@@ -477,6 +513,38 @@ public class WeaponController : MonoBehaviour
         ShotsFired++;
         bool heavy = weapon.splashRadius > 0f || weapon.damage >= 40f;
         Sfx.Play(heavy ? Sfx.Id.ShotHeavy : Sfx.Id.Shot, muzzle.position, truckWeapon ? 1f : 0.8f, heavy ? 1f : Mathf.Clamp(1.4f - weapon.damage * 0.03f, 0.8f, 1.4f));
+    }
+
+    // Does the barrel line pass through a live, engageable ant within range right now (slew fire)?
+    bool BarrelOnAnyAnt(float range)
+    {
+        var ants = AntManager.Instance;
+        if (ants == null) return false;
+        Vector3 from = PivotPosition;
+        Vector3 forward = pitchPivot.forward;
+        float spreadTan = Mathf.Tan(Mathf.Min(Stats.Spread * 0.5f, 8f) * Mathf.Deg2Rad);
+        var list = ants.Alive;
+        for (int i = 0; i < list.Count; i++)
+        {
+            var a = list[i];
+            if (a.Hidden) continue;
+            Vector3 d = a.AimPoint - from;
+            if (d.x * d.x + d.z * d.z > range * range) continue;
+            float along = Vector3.Dot(d, forward);
+            if (along <= 0f) continue;
+            float off = (d - forward * along).magnitude;
+            if (off <= a.Radius * slewHitRadii + along * spreadTan && CanEngage(a.AimPoint, range)) return true;
+        }
+        return false;
+    }
+
+    // Ant targets: the cone widens to cover the ant's body at its distance (close ants = wide), so a gun turning onto a
+    // near ant starts shooting before the exact lock. Far ants fall back to FireTolerance.
+    float EarlyFireTolerance(Vector3 point)
+    {
+        float dist = Mathf.Max(1f, Vector3.Distance(PivotPosition, point));
+        float body = Mathf.Atan(antTarget.Radius * earlyFireBodyRadii / dist) * Mathf.Rad2Deg;
+        return Mathf.Max(FireTolerance, Mathf.Min(earlyFireMaxAngle, body));
     }
 
     // Wide shotgun cones must not make the turret fire while far off target: cap the gate.

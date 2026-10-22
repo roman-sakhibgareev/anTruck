@@ -58,8 +58,28 @@ The 0.15 s re-pick made guns re-aim constantly and fire less. Now (`WeaponContro
 | `minLockTime` | 0.6 s | a lock is kept this long unless the target dies / leaves range / loses LOS (those still drop it at once) |
 | `switchCloserRatio` / `switchCloserMeters` | 25 % / 3 m | Closest: switch only if the new ant is both this fraction and this many metres closer |
 | `switchHpFactor` | 1.5 | Fattest: new HP >= 1.5x current; Weakest: new HP <= current / 1.5 |
-| `slewFireWindow` | 0.5 s | after a switch the gun keeps firing while the barrel still points at the old (live) ant, instead of holding fire until the new one is in the cone |
+| ~~`slewFireWindow`~~ | removed | replaced by `slewFireAtAnyAnt` (change 2026-10-22 below) |
 
 After a kill the next target is picked within 0.15 s (no wait for the 0.45 s check). Tab-forced targets are kept and bypass hysteresis. Applies to every truck weapon/mount incl. trailer guns (same controller); towers unchanged.
 
 **Known gaps:** compiled only; not run in Play Mode, no shots-per-second or time-not-firing measurement before/after. Turn speed / aim tolerance were not retuned. Numbers are first guesses.
+
+## Change 2026-10-22 (no fire gap after a kill / while turning)
+
+User report: after a kill the gun paused before shooting the next ant, even with ants everywhere. Causes: the next search waited up to `retargetInterval` (0.15 s), the gun held fire until within `FireTolerance` (3°) of the new ant, and it never fired while turning even when the barrel crossed other ants. Now (`WeaponController`, truck weapons; towers unchanged):
+
+| Setting | Default | Meaning |
+|---|---|---|
+| (no setting) | | target died/left: search in the same frame |
+| `followUpCone` / `followUpRangeFactor` | 25° / 1.6x (+2 m) | after a kill, Closest mode: take the ant needing the smallest turn inside the cone if it is at most 1.6x as far as the nearest; otherwise the nearest |
+| `earlyFireBodyRadii` / `earlyFireMaxAngle` | 2 / 10° | ant target: fire when the barrel is within 2 body radii of the aim point (at its distance), capped at 10°, never below `FireTolerance` |
+| `slewFireAtAnyAnt` / `slewHitRadii` | on / 1.2 | while turning, by any angle, fire whenever the barrel line passes within 1.2 body radii (+ spread) of any live, engageable ant in range. No shots at empty ground. Replaces `slewFireWindow` |
+
+Hysteresis (`minLockTime`, `recheckInterval`, switch thresholds) unchanged.
+
+**Measured** on the test polygon, 1x hmg127, 30 light soldiers spawned 10-25 m around the truck, 25 s per run:
+- Kill to next shot, truck standing: avg 0.76 s / max 1.23 s before, 0.18 / 0.79 s after (same-frame search + early fire + follow-up). Shots fired: 154 before, 248 after.
+- Kill to next shot, truck driving away: avg 0.21 / max 0.32 s before, 0.06 / 0.06 s after (few kills per run, small sample).
+- Sweep fire on top of that: 238 to 252 shots standing, 193 to 241 driving.
+
+**Known gaps:** only hmg127 was tested, not shotguns or slow cannons. Sweep fire spends ammo on any ant the barrel crosses, which is intended. It loops over all live ants per frame while the gun is off target with no cooldown left; this was not profiled with hundreds of ants.
