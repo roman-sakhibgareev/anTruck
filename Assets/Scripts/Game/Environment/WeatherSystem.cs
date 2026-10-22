@@ -11,7 +11,7 @@ public class WeatherSystem : MonoBehaviour
     public static WeatherSystem Instance { get; private set; }
 
     [Tooltip("Game seconds each weather lasts before the next roll.")]
-    public float slotSeconds = 240f;
+    public float slotSeconds = 180f;
     [Tooltip("Seconds a change takes to fade in.")]
     public float blendSeconds = 25f;
     [Tooltip("Grip left on a fully rain-soaked surface (1 = no effect).")]
@@ -44,7 +44,7 @@ public class WeatherSystem : MonoBehaviour
     float lastGameTime;
 
     // Roll weights: clear, cloudy, rain, storm, fog.
-    static readonly float[] Weights = { 40f, 25f, 20f, 7f, 8f };
+    static readonly float[] Weights = { 46f, 26f, 11f, 4f, 8f };
 
     public static string Label(WeatherType t)
     {
@@ -61,7 +61,17 @@ public class WeatherSystem : MonoBehaviour
     void Awake() { Instance = this; BuildRain(); BuildSound(); }
     void OnDestroy() { if (Instance == this) Instance = null; }
 
+    static bool IsWet(WeatherType t) { return t == WeatherType.Rain || t == WeatherType.Storm; }
+
+    // Wet weather never lasts two slots in a row: the second one is replaced by cloud.
     public static WeatherType Roll(int seed, int slot)
+    {
+        var t = RollRaw(seed, slot);
+        if (IsWet(t) && IsWet(RollRaw(seed, slot - 1))) return WeatherType.Cloudy;
+        return t;
+    }
+
+    static WeatherType RollRaw(int seed, int slot)
     {
         if (slot <= 0) return WeatherType.Clear;
         var rng = new System.Random(unchecked(seed * 73856093 ^ slot * 19349663));

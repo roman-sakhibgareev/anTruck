@@ -117,7 +117,7 @@ public class DayNightCycle : MonoBehaviour
         // Twilight: the sun keeps lighting from just above the horizon until it is well below it.
         bool sunUp = toSun.y >= -0.30f;
 
-        float dim = 1f - 0.42f * cloud - 0.06f * rain;   // overcast / rain stays readable by day
+        float dim = 1f - 0.30f * cloud - 0.04f * rain;   // overcast / rain stays readable by day
         // The procedural skybox is tinted by the sun light's colour*intensity, so the sun must not reach 0
         // indoors (sky and everything outside went black). It keeps 45 % and loses its shadows instead.
         float indoor = 1f - 0.55f * Mathf.Clamp01(IndoorFade);

@@ -14,7 +14,7 @@ public class Ps1Atmosphere : MonoBehaviour
     public static bool Fog = true, Sky = true, Shadows = true, Post = true;
     public static float FogStartDay = 8f, FogEndDay = 150f;     // clear day (horror fog: dark and close)
     public static float FogEndNight = 70f;
-    public static float FogEndStorm = 85f;                      // rain / cloud pulls the far end in
+    public static float FogEndStorm = 110f;                      // rain / cloud pulls the far end in
     public static float FogEndThick = 26f;                      // WeatherType.Fog
     public static int ShadowRes = 1024;
     public static float BloomScale = 0f;
@@ -66,17 +66,17 @@ public class Ps1Atmosphere : MonoBehaviour
 
         // Horror fog: dark, sickly grey-green murk instead of a pale haze. Distant things sink into gloom, not white.
         float bad = Mathf.Max(cloud, rain);
-        Color dayH = Color.Lerp(new Color(0.20f, 0.24f, 0.21f), new Color(0.17f, 0.19f, 0.18f), bad);
+        Color dayH = Color.Lerp(new Color(0.20f, 0.24f, 0.21f), new Color(0.26f, 0.29f, 0.28f), bad);
         Color nightH = new Color(0.008f, 0.012f, 0.014f);
         Color horizon = Color.Lerp(nightH, dayH, glow);
         horizon = Color.Lerp(horizon, new Color(0.32f, 0.09f, 0.06f), dusk * 0.6f * (1f - bad * 0.5f));   // dried-blood dusk
         horizon = Color.Lerp(horizon, Color.Lerp(new Color(0.02f, 0.025f, 0.025f), new Color(0.16f, 0.18f, 0.16f), glow), thick * 0.8f);
-        Color top = Color.Lerp(new Color(0.004f, 0.006f, 0.012f), Color.Lerp(new Color(0.10f, 0.13f, 0.14f), new Color(0.13f, 0.145f, 0.15f), bad), glow);
+        Color top = Color.Lerp(new Color(0.004f, 0.006f, 0.012f), Color.Lerp(new Color(0.10f, 0.13f, 0.14f), new Color(0.20f, 0.22f, 0.23f), bad), glow);
         top = Color.Lerp(top, horizon, thick);
         HorizonColor = horizon;
 
         float fogEnd = Mathf.Lerp(FogEndNight, FogEndDay * GameSettings.ViewDistScale, glow);   // only the clear-day end is scaled
-        fogEnd = Mathf.Lerp(fogEnd, FogEndStorm, Mathf.Clamp01(rain + cloud * 0.5f));
+        fogEnd = Mathf.Lerp(fogEnd, FogEndStorm, Mathf.Clamp01(rain * 0.5f + cloud * 0.25f));
         fogEnd = Mathf.Lerp(fogEnd, FogEndThick, thick);
         // (the fog end used to "breathe" with two sines; removed 2026-10-17: the fog edge rippled over a still camera)
         fogEnd /= Mathf.Max(0.25f, GameSettings.FogScale);
