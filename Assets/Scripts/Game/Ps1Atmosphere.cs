@@ -54,7 +54,7 @@ public class Ps1Atmosphere : MonoBehaviour
         var dn = DayNightCycle.Instance;
         var wx = WeatherSystem.Instance;
         float night = dn != null ? dn.Night : 0f;
-        float hour = dn != null ? dn.Hour : 12f;
+        float hour = dn != null ? dn.SunHour : 12f;   // sun-path hour (day/night are not symmetric on the clock)
         float cloud = wx != null ? wx.Cloud : 0f;
         float rain = wx != null ? wx.Rain : 0f;
         float thick = wx != null ? wx.Fog : 0f;

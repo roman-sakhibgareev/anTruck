@@ -43,8 +43,8 @@ public class WeatherSystem : MonoBehaviour
     float flashClock = -1f;
     float lastGameTime;
 
-    // Roll weights: clear, cloudy, rain, storm, fog.
-    static readonly float[] Weights = { 46f, 26f, 11f, 4f, 8f };
+    // Roll weights: clear, cloudy, rain, storm, fog. Rain/storm cut to ~1/3 of the old 11/4 (2026-10-22), the freed weight went to clear.
+    static readonly float[] Weights = { 56.6f, 26f, 3.2f, 1.2f, 8f };
 
     public static string Label(WeatherType t)
     {

@@ -43,6 +43,7 @@
 - Files left out of the commit: `MenuUI.cs`, `AntAnimator.controller`, scratch/untracked dirs (not mine).
 
 ## Implementation log
+- 2026-10-22: rain/storm weights 11/4 -> 3.2/1.2 (freed weight to clear): wet-slot share 13.3% -> 4.49% measured over 200k slots (x0.34), duration unchanged; nights 2x shorter than days: clock hour is warped to a sun-path hour (`DayNightCycle.SunHour`, sunrise 05:15 / sunset 18:45, cycle still 20 min) so Night>0.5 lasts 7.98 h vs 16.0 h of light (was 9.1 / 14.9); `Ps1Atmosphere` reads `SunHour`. Clock, save, tracks (2 in-game days) unchanged. Checked by formula and eval in the editor, not by eye in Play Mode.
 - 2026-10-22: rain fixes: slot 240 -> 180 s, rain/storm weights 20/7 -> 11/4, never two wet slots in a row (second becomes Cloudy); sun dim `1-0.30c-0.04r`; PS1 rain fog end pull halved (`rain*0.5+cloud*0.25`, `FogEndStorm` 110) and rain horizon/sky colours brighter. Stuck darkness after rain NOT reproduced: forced and natural Storm->Clear both blend back to the clear values in ~15 s (sampled in Play Mode); likely cause was back-to-back wet/cloudy slots. Note: `Hangar.IsInside` ignores Y, so the test polygon (above the base) reads as indoors, use a point away from x,z=0.
 - 2026-10-09: longer dusk, rain/thunder audio, H headlight switch.
 - 2026-10-09: DayNightCycle + WeatherSystem + hooks; verified visually; twilight, fog density, rain size tuned after first screenshots.

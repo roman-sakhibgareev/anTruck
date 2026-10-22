@@ -13,6 +13,9 @@ public class DayNightCycle : MonoBehaviour
     public float dayLengthMinutes = 20f;
     [Tooltip("Hour of day when a new game starts.")]
     public float startHour = 9f;
+    [Tooltip("Clock hour of sunrise / sunset. 05:15-18:45 (sun up 13.5 h) gives dark (Night > 0.5) ~8 h vs ~16 h of light, i.e. day:night = 2:1; the 24 h cycle length is unchanged.")]
+    public float sunriseHour = 5.25f;
+    public float sunsetHour = 18.75f;
     [Tooltip("Debug: shifts the clock (hours). Not saved.")]
     public float debugOffsetHours;
 
@@ -28,6 +31,10 @@ public class DayNightCycle : MonoBehaviour
     public float IndoorFade { get; set; }
 
     public float Hour { get; private set; }
+    // Clock hour warped so the sun is on the horizon at sunrise/sunset: 06:00-18:00 on the sun's own path
+    // (the symmetric 12 h arc) is stretched over sunriseHour..sunsetHour, the rest of the clock is the night arc.
+    // Anything that derives the sun's elevation from the hour must use this, not Hour.
+    public float SunHour { get; private set; }
     // 0 = full day, 1 = full night (smooth around dusk and dawn).
     public float Night { get; private set; }
     public bool IsNight => Night > 0.5f;
@@ -95,6 +102,15 @@ public class DayNightCycle : MonoBehaviour
         return startHour + gameTime / Mathf.Max(1f, dayLengthMinutes * 60f) * 24f;
     }
 
+    public float ToSunHour(float clockHour)
+    {
+        float rise = sunriseHour, set = Mathf.Max(rise + 1f, sunsetHour);
+        float h = Mathf.Repeat(clockHour - rise, 24f);   // hours since sunrise
+        float dayLen = set - rise;
+        if (h < dayLen) return 6f + h / dayLen * 12f;
+        return 18f + (h - dayLen) / (24f - dayLen) * 12f;
+    }
+
     void LateUpdate()
     {
         var game = GameManager.Instance;
@@ -103,13 +119,14 @@ public class DayNightCycle : MonoBehaviour
         if (!applied) Capture();
 
         Hour = Mathf.Repeat(ComputeBaseHour(game.GameTime) + debugOffsetHours, 24f);
+        SunHour = ToSunHour(Hour);
         var weather = WeatherSystem.Instance;
         float cloud = weather != null ? weather.Cloud : 0f;
         float rain = weather != null ? weather.Rain : 0f;
         float flash = weather != null ? weather.Flash : 0f;
 
         // Sun path: east at 06:00, overhead at 12:00 (tilted to the south), west at 18:00.
-        float a = (Hour - 6f) / 24f * Mathf.PI * 2f;
+        float a = (SunHour - 6f) / 24f * Mathf.PI * 2f;
         float elev = Mathf.Sin(a);
         Vector3 toSun = new Vector3(Mathf.Cos(a), elev * Mathf.Sin(maxSunElevation * Mathf.Deg2Rad), 0.35f).normalized;
         float day = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-0.34f, 0.30f, toSun.y));
