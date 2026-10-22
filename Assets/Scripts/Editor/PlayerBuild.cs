@@ -12,7 +12,7 @@ public static class PlayerBuild
     // build would drop them and the runtime materials would turn pink/invisible.
     static readonly string[] RuntimeShaders =
     {
-        "Ps1/Lit", "Ps1/Post", "Ps1/Sky",
+        "Ps1/Lit", "Ps1/Post", "Ps1/Nvg", "Ps1/Sky",
         "Universal Render Pipeline/Lit", "Universal Render Pipeline/Unlit",
         "Universal Render Pipeline/Particles/Unlit", "Sprites/Default", "Unlit/Transparent Cutout",
     };

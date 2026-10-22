@@ -1,7 +1,7 @@
 using UnityEngine;
 
 // Append only (saved as the index of TruckState.parts). Magnet / Revive: garage "Оснащение" page (GARAGE_EQUIPMENT.md).
-public enum PartSlot { Wheels, Weapon, Armor, Cargo, Fuel, Magnet, Revive }
+public enum PartSlot { Wheels, Weapon, Armor, Cargo, Fuel, Magnet, Revive, NightVision }
 
 public enum PartVisual { None, Cannon, MachineGun, LightArmor, HeavyArmor, FuelTank1, FuelTank2, FuelTank3 }
 
@@ -74,6 +74,8 @@ public class TruckPart : ScriptableObject
     public float orbRadiusBonus;
     [Tooltip("Revive slot only: lethal hits survived per hangar visit (GARAGE_EQUIPMENT.md).")]
     public int reviveCharges;
+    [Tooltip("NightVision slot only: 1 = green single tube, 2 = green-blue four tubes (NVG.md).")]
+    public int nvgLevel;
 
     // Armor and Cargo tiers stack: each tier's modifiers ADD to those of the lower tiers of the slot (catalog order),
     // so the part's own modifiers are the increment it brings. See ENGINE_UPGRADES.md / CARGO_CAPACITY.md.
@@ -90,6 +92,7 @@ public class TruckPart : ScriptableObject
             case PartSlot.Fuel: return "Топливный бак";
             case PartSlot.Magnet: return "Магнит сфер";
             case PartSlot.Revive: return "Второе дыхание";
+            case PartSlot.NightVision: return "Ночное видение";
             default: return slot.ToString();
         }
     }

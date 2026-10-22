@@ -32,3 +32,4 @@ MonoBehaviour:
     massAdd: 0
   orbRadiusBonus: 0.7
   reviveCharges: 0
+  nvgLevel: 0

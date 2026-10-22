@@ -304,6 +304,8 @@ public class TruckLoadout : MonoBehaviour
     public TruckPart CommittedPart(PartSlot slot) => Previewing ? committed.parts[(int)slot] : Get(slot);
     // Survive-death charges the bought Revive tier gives per hangar visit (never a previewed one).
     public int CommittedReviveCharges => CommittedPart(PartSlot.Revive) != null ? CommittedPart(PartSlot.Revive).reviveCharges : 0;
+    // Night-vision level of the bought part (0 = none, never a previewed one).
+    public int CommittedNvgLevel => CommittedPart(PartSlot.NightVision) != null ? CommittedPart(PartSlot.NightVision).nvgLevel : 0;
     public string CommittedChassis => Previewing ? committed.chassis : GetComponent<TruckEntity>().Chassis?.Current;
     public int CommittedMountSet => Previewing ? committed.mountSet : (weapons != null ? weapons.ActiveSet : 0);
 

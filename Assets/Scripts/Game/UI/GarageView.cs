@@ -180,6 +180,7 @@ public class GarageView : MonoBehaviour
             case Place.Equipment:
                 foreach (var p in catalog.ForSlot(PartSlot.Magnet)) if (!p.isDefault) options.Add(new Option { part = p });
                 foreach (var p in catalog.ForSlot(PartSlot.Revive)) if (!p.isDefault) options.Add(new Option { part = p });
+                foreach (var p in catalog.ForSlot(PartSlot.NightVision)) if (!p.isDefault) options.Add(new Option { part = p });
                 break;
             case Place.Chassis:
                 foreach (var spec in TruckSpecs.All) options.Add(new Option { chassis = spec });
@@ -386,7 +387,7 @@ public class GarageView : MonoBehaviour
         return new Deal { label = $"Купить — {part.price} био", enabled = Storage >= part.price, run = buy };
     }
 
-    static bool IsEquipment(PartSlot slot) => slot == PartSlot.Magnet || slot == PartSlot.Revive;
+    static bool IsEquipment(PartSlot slot) => slot == PartSlot.Magnet || slot == PartSlot.Revive || slot == PartSlot.NightVision;
 
     // Position of the part in its slot's catalog order (the default part is 0).
     int TierIndex(TruckPart part) => part != null ? catalog.ForSlot(part.slot).IndexOf(part) : 0;
@@ -788,7 +789,7 @@ public class GarageView : MonoBehaviour
             case Place.Armor: return "Броня";
             case Place.Cargo: return "Кузов  <size=18>— не нужен: биомассы влезает сколько угодно</size>";
             case Place.Fuel: return "Топливный бак  <size=18>— дальность поездки, заправка в ангаре</size>";
-            case Place.Equipment: return "Оснащение  <size=18>— магнит сфер и «второе дыхание»</size>";
+            case Place.Equipment: return "Оснащение  <size=18>— магнит сфер, «второе дыхание», ночное видение</size>";
             case Place.Engine: return "Двигатель  <size=18>— мощность и скорость, три ступени</size>";
             case Place.Skills: return "Умения  <size=18>— клавиши Z / V / G / B, перезарядка у каждого своя</size>";
             case Place.Ammo: return "Боеприпасы  <size=18>— лента из 4 слотов на каждое орудие</size>";
@@ -858,6 +859,7 @@ public class GarageView : MonoBehaviour
         if (p.slot == PartSlot.Wheels && p.modifiers.Length == 0) return p.tire.Summary();
         if (p.slot == PartSlot.Magnet) return $"радиус сбора био и опыта +{Mathf.RoundToInt(p.orbRadiusBonus * 100f)}%";
         if (p.slot == PartSlot.Revive) return $"переживает смертельный удар: {p.reviveCharges} {Charges(p.reviveCharges)} за выезд";
+        if (p.slot == PartSlot.NightVision) return p.nvgLevel >= 2 ? "зелёно-синее изображение, 4 трубки, клавиша X" : "зелёное изображение, 1 трубка, клавиша X";
         if (p.slot == PartSlot.Cargo && !p.isDefault) return "не нужен — кузов без лимита";
         sb.Clear();
         if (TruckPart.Stacks(p.slot) && p.modifiers.Length > 0)
@@ -957,6 +959,8 @@ public class GarageView : MonoBehaviour
         sb.Append("<size=19>Второе дыхание: ").Append(max > 0 ? $"{max} {Charges(max)} за выезд" : "нет").Append("</size>\n");
         sb.Append("<size=17><color=#" + SovietUI.Hex(SovietUI.Muted) + ">Смертельный удар оставляет " + Mathf.RoundToInt(Truck.Health.reviveHealthShare * 100f) + "% прочности и "
           + Truck.Health.reviveInvulnSeconds.ToString("0.#") + " с неуязвимости. Заряды пополняются в ангаре.</color></size>\n");
+        int nvg = Loadout.CommittedNvgLevel;
+        sb.Append("<size=19>Ночное видение: ").Append(nvg >= 2 ? "II (4 трубки)" : nvg == 1 ? "I (1 трубка)" : "нет").Append("</size>\n");
     }
 
     // ---------- Engine place ----------

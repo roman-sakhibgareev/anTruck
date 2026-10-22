@@ -635,6 +635,9 @@ public static class PrototypeSceneBuilder
             EquipmentPart("revive_t1", PartSlot.Revive, "Второе дыхание I", 400, false, 0f, 1),
             EquipmentPart("revive_t2", PartSlot.Revive, "Второе дыхание II", 1400, false, 0f, 2),
             EquipmentPart("revive_t3", PartSlot.Revive, "Второе дыхание III", 3000, false, 0f, 3),
+            NvgPart("nvg_none", "Без ночного видения", 0, true, 0),
+            NvgPart("nvg_t1", "Ночное видение I", 500, false, 1),
+            NvgPart("nvg_t2", "Ночное видение II", 1500, false, 2),
         };
         var catalog = LoadOrCreate<PartCatalog>("PartCatalog");
         var withWeapons = new System.Collections.Generic.List<TruckPart>(parts);
@@ -668,6 +671,15 @@ public static class PrototypeSceneBuilder
         part.isDefault = isDefault;
         part.orbRadiusBonus = orbRadiusBonus;
         part.reviveCharges = reviveCharges;
+        EditorUtility.SetDirty(part);
+        return part;
+    }
+
+    // Night-vision parts (NVG.md): level 1 green single tube, level 2 green-blue four tubes.
+    static TruckPart NvgPart(string id, string displayName, int price, bool isDefault, int level)
+    {
+        var part = EquipmentPart(id, PartSlot.NightVision, displayName, price, isDefault, 0f, 0);
+        part.nvgLevel = level;
         EditorUtility.SetDirty(part);
         return part;
     }

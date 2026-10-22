@@ -12,30 +12,39 @@ using UnityEngine.Rendering.Universal;
 // Values live in Ps1Style (PostIntensity etc.). Plan: Docs/Design/PS1_STYLE.md
 public class Ps1PostFeature : ScriptableRendererFeature
 {
-    Material mat;
-    Pass pass;
+    Material mat, nvgMat;
+    Pass pass, nvgPass;
 
     public override void Create()
     {
         var sh = Shader.Find("Ps1/Post");
         if (sh != null) mat = CoreUtils.CreateEngineMaterial(sh);
         pass = new Pass { renderPassEvent = RenderPassEvent.AfterRenderingPostProcessing };
+        var nsh = Shader.Find("Ps1/Nvg");   // night-vision goggles (NVG.md), run BEFORE the PS1 post so it quantises the green image
+        if (nsh != null) nvgMat = CoreUtils.CreateEngineMaterial(nsh);
+        nvgPass = new Pass { renderPassEvent = RenderPassEvent.AfterRenderingPostProcessing, name = "Nvg" };
     }
 
     public override void AddRenderPasses(ScriptableRenderer renderer, ref RenderingData renderingData)
     {
-        if (mat == null || pass == null || !Ps1Style.Enabled || Ps1Style.PostIntensity <= 0.001f) return;
         var ct = renderingData.cameraData.cameraType;
         if (ct != CameraType.Game && ct != CameraType.SceneView) return;
+        if (nvgMat != null && NightVision.Intensity > 0.001f)
+        {
+            nvgPass.mat = nvgMat;
+            renderer.EnqueuePass(nvgPass);
+        }
+        if (mat == null || pass == null || !Ps1Style.Enabled || Ps1Style.PostIntensity <= 0.001f) return;
         pass.mat = mat;
         renderer.EnqueuePass(pass);
     }
 
-    protected override void Dispose(bool disposing) { CoreUtils.Destroy(mat); }
+    protected override void Dispose(bool disposing) { CoreUtils.Destroy(mat); CoreUtils.Destroy(nvgMat); }
 
     class Pass : ScriptableRenderPass
     {
         public Material mat;
+        public string name = "Ps1Post";
         public Pass() { profilingSampler = new ProfilingSampler("Ps1Post"); }
 
         public override void RecordRenderGraph(RenderGraph renderGraph, ContextContainer frameData)
@@ -44,10 +53,10 @@ public class Ps1PostFeature : ScriptableRendererFeature
             if (res.isActiveTargetBackBuffer) return;   // nothing to read from
             var src = res.activeColorTexture;
             var desc = renderGraph.GetTextureDesc(src);
-            desc.name = "_Ps1PostTex";
+            desc.name = name == "Nvg" ? "_NvgTex" : "_Ps1PostTex";
             desc.clearBuffer = false;
             var dst = renderGraph.CreateTexture(desc);
-            renderGraph.AddBlitPass(new RenderGraphUtils.BlitMaterialParameters(src, dst, mat, 0), "Ps1Post");
+            renderGraph.AddBlitPass(new RenderGraphUtils.BlitMaterialParameters(src, dst, mat, 0), name);
             res.cameraColor = dst;
         }
     }
