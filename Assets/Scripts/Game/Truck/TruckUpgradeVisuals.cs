@@ -374,6 +374,7 @@ public class TruckUpgradeVisuals : MonoBehaviour
 
         foreach (var piece in Catalog)
         {
+            if (!CardPiecesEnabled) break;
             int level = stats.GetLevel(piece.type);
             if (level < piece.level || (piece.maxLevel > 0 && level > piece.maxLevel)) continue;
             foreach (var anchor in piece.anchors)
@@ -464,6 +465,9 @@ public class TruckUpgradeVisuals : MonoBehaviour
 
     // Card pieces are cosmetic: no mass penalty (user request). Set true to weigh the truck down again.
     const bool CardsAddMass = false;
+    // Level-up cards no longer bolt random pieces onto the truck or guns (2026-10-22). Pieces are derived from card
+    // levels on every Rebuild (nothing is saved), so old saves just show no pieces. Flip to restore them.
+    const bool CardPiecesEnabled = false;
 
     // The piece's weight at the middle of its meshes.
     void AddPayload(float mass, GameObject go)
