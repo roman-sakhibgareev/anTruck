@@ -2,11 +2,14 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
-// Tyre marks on the ground (dirt, grass, fields: dark ruts; road: a faint, lighter trace) that stay for good. Every mark is one flat
+// Tyre marks on the ground (dirt, grass, fields: dark ruts; road: a faint, lighter trace). Every mark is one flat
 // quad laid on the terrain, kept as a matrix in 64 m map cells and drawn with GPU instancing —
 // no GameObjects, no colliders, nothing per frame but the draw calls of the cells near the camera.
-// Memory is the only cost: 64 bytes per quad (about 8 quads per metre of four-wheel driving), and
-// when the total passes MaxQuads the cell farthest from the camera is forgotten.
+// Marks live LifetimeDays in-game days (GameManager.GameTime, the day-night clock) and fade out over
+// the last FadeDays. Inside a cell they are grouped in time slices (SliceDays wide): a slice is
+// drawn with one alpha and dropped whole when it expires, so its arrays are really freed.
+// Memory: 64 bytes per quad (about 8 quads per metre of four-wheel driving); when the total passes
+// MaxQuads the cell farthest from the camera is forgotten as well.
 // CarController calls AddSegment for each wheel pressed into soft ground; slipping wheels leave a
 // darker, wider mark. The marks are saved with each slot (WorldMarks.cs).
 public class TyreTracks : MonoBehaviour
@@ -25,16 +28,46 @@ public class TyreTracks : MonoBehaviour
     const int Batch = 1023;
     const int Kinds = 8;   // dirt / grass / field / road × normal / heavy
 
-    class Cell
+    public static float LifetimeDays = 2f;
+    public static float FadeDays = 0.25f;
+    const float SliceDays = 0.05f;      // 1 min of real time at the default 20 min day
+    const float ExpireCheck = 1f;       // seconds between expiry sweeps
+
+    // Quads laid within one SliceDays window, born at 'born' (in-game days).
+    class Slice
     {
+        public float born;
         public Matrix4x4[][] quads = new Matrix4x4[Kinds][];
         public int[] count = new int[Kinds];
-        public Vector3 center;
         public int Total { get { int n = 0; foreach (int c in count) n += c; return n; } }
+    }
+
+    class Cell
+    {
+        public readonly List<Slice> slices = new List<Slice>();
+        public Vector3 center;
+        public int Total { get { int n = 0; foreach (var s in slices) n += s.Total; return n; } }
+    }
+
+    // In-game days since the start of this save (the same clock DayNightCycle derives the hour from).
+    public static float Now
+    {
+        get
+        {
+            var game = GameManager.Instance;
+            var cycle = DayNightCycle.Instance;
+            float day = (cycle != null ? cycle.dayLengthMinutes : 20f) * 60f;
+            return game != null ? game.GameTime / Mathf.Max(1f, day) : 0f;
+        }
     }
 
     readonly Dictionary<long, Cell> cells = new Dictionary<long, Cell>();
     int total;
+    float nextExpire;
+    MaterialPropertyBlock fadeProps;
+    readonly Color[] colors = new Color[Kinds];
+    static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+    static readonly int ColorId = Shader.PropertyToID("_Color");
     Mesh quad;
     readonly Material[] materials = new Material[Kinds];
     Bounds bounds = new Bounds(Vector3.zero, new Vector3(40000f, 2000f, 40000f));
@@ -72,18 +105,20 @@ public class TyreTracks : MonoBehaviour
         foreach (var pair in cells)
         {
             var cell = pair.Value;
-            for (int k = 0; k < Kinds; k++)
-            {
-                var arr = cell.quads[k];
-                int n = cell.count[k], w = 0;
-                for (int i = 0; i < n; i++)
+            foreach (var slice in cell.slices)
+                for (int k = 0; k < Kinds; k++)
                 {
-                    if (InNoTrack(arr[i].GetColumn(3))) { total--; continue; }
-                    arr[w++] = arr[i];
+                    var arr = slice.quads[k];
+                    int n = slice.count[k], w = 0;
+                    for (int i = 0; i < n; i++)
+                    {
+                        if (InNoTrack(arr[i].GetColumn(3))) { total--; continue; }
+                        arr[w++] = arr[i];
+                    }
+                    slice.count[k] = w;
                 }
-                cell.count[k] = w;
-            }
-            if (cell.Total == 0) empty.Add(pair.Key);
+            cell.slices.RemoveAll(sl => sl.Total == 0);
+            if (cell.slices.Count == 0) empty.Add(pair.Key);
         }
         foreach (long key in empty) cells.Remove(key);
     }
@@ -119,6 +154,9 @@ public class TyreTracks : MonoBehaviour
         var road = new Color(0.1f, 0.1f, 0.1f);
         materials[6] = MakeMaterial(tex, road, 0.16f);
         materials[7] = MakeMaterial(tex, road, 0.5f);
+        for (int k = 0; k < Kinds; k++)
+            colors[k] = materials[k].HasProperty("_BaseColor") ? materials[k].GetColor("_BaseColor") : materials[k].color;
+        fadeProps = new MaterialPropertyBlock();
     }
 
     void OnDestroy()
@@ -193,11 +231,11 @@ public class TyreTracks : MonoBehaviour
         var rot = Quaternion.LookRotation(d / length, normal);
         var m = Matrix4x4.TRS(mid, rot, new Vector3(width, 1f, length * 1.12f));
 
-        Store(kind, m, mid);
+        Store(kind, m, mid, Now);
         return true;
     }
 
-    void Store(int kind, Matrix4x4 m, Vector3 mid)
+    void Store(int kind, Matrix4x4 m, Vector3 mid, float born)
     {
         int cx = Mathf.FloorToInt(mid.x / CellSize), cz = Mathf.FloorToInt(mid.z / CellSize);
         long key = Key(cx, cz);
@@ -207,41 +245,83 @@ public class TyreTracks : MonoBehaviour
             cell = new Cell { center = new Vector3((cx + 0.5f) * CellSize, mid.y, (cz + 0.5f) * CellSize) };
             cells[key] = cell;
         }
-        var arr = cell.quads[kind];
-        int n = cell.count[kind];
-        if (arr == null) cell.quads[kind] = arr = new Matrix4x4[64];
-        else if (n == arr.Length) System.Array.Resize(ref cell.quads[kind], n * 2);
-        cell.quads[kind][n] = m;
-        cell.count[kind] = n + 1;
+        // New quads join the newest slice while it is young enough; slices stay in birth order.
+        var list = cell.slices;
+        var slice = list.Count > 0 ? list[list.Count - 1] : null;
+        if (slice == null || born - slice.born >= SliceDays || born < slice.born)
+        {
+            slice = new Slice { born = born };
+            list.Add(slice);
+        }
+        var arr = slice.quads[kind];
+        int n = slice.count[kind];
+        if (arr == null) slice.quads[kind] = arr = new Matrix4x4[64];
+        else if (n == arr.Length) System.Array.Resize(ref slice.quads[kind], n * 2);
+        slice.quads[kind][n] = m;
+        slice.count[kind] = n + 1;
         total++;
     }
 
     // ---------- Saving (20 bytes a quad; WorldMarks wraps the stream in gzip) ----------
+    // Format 2: -2, slice count, then per slice: born (in-game days), quad count, quads.
+    // Format 1 (old saves): quad count, quads; loaded as born now, so they live a full lifetime.
+
+    const int FormatAged = -2;
 
     public void Write(BinaryWriter w)
     {
-        w.Write(total);
+        w.Write(FormatAged);
+        int sliceCount = 0;
+        foreach (var cell in cells.Values) sliceCount += cell.slices.Count;
+        w.Write(sliceCount);
         foreach (var cell in cells.Values)
-            for (int k = 0; k < Kinds; k++)
-                for (int i = 0; i < cell.count[k]; i++)
-                {
-                    var m = cell.quads[k][i];
-                    Vector3 p = m.GetColumn(3);
-                    Quaternion r = m.rotation;
-                    Vector3 n = r * Vector3.up, f = r * Vector3.forward;
-                    w.Write((byte)k);
-                    w.Write(p.x); w.Write(p.y); w.Write(p.z);
-                    w.Write((sbyte)Mathf.RoundToInt(n.x * 127f));
-                    w.Write((sbyte)Mathf.RoundToInt(n.z * 127f));
-                    w.Write((ushort)Mathf.RoundToInt(Mathf.Repeat(Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg, 360f) / 360f * 65535f));
-                    w.Write((ushort)Mathf.Min(65535, Mathf.RoundToInt(m.GetColumn(2).magnitude * 100f)));
-                    w.Write((byte)Mathf.Min(255, Mathf.RoundToInt(m.GetColumn(0).magnitude * 100f)));
-                }
+            foreach (var slice in cell.slices)
+            {
+                w.Write(slice.born);
+                w.Write(slice.Total);
+                WriteQuads(w, slice);
+            }
+    }
+
+    static void WriteQuads(BinaryWriter w, Slice slice)
+    {
+        for (int k = 0; k < Kinds; k++)
+            for (int i = 0; i < slice.count[k]; i++)
+            {
+                var m = slice.quads[k][i];
+                Vector3 p = m.GetColumn(3);
+                Quaternion r = m.rotation;
+                Vector3 n = r * Vector3.up, f = r * Vector3.forward;
+                w.Write((byte)k);
+                w.Write(p.x); w.Write(p.y); w.Write(p.z);
+                w.Write((sbyte)Mathf.RoundToInt(n.x * 127f));
+                w.Write((sbyte)Mathf.RoundToInt(n.z * 127f));
+                w.Write((ushort)Mathf.RoundToInt(Mathf.Repeat(Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg, 360f) / 360f * 65535f));
+                w.Write((ushort)Mathf.Min(65535, Mathf.RoundToInt(m.GetColumn(2).magnitude * 100f)));
+                w.Write((byte)Mathf.Min(255, Mathf.RoundToInt(m.GetColumn(0).magnitude * 100f)));
+            }
     }
 
     public void Read(BinaryReader r)
     {
-        int count = Mathf.Min(r.ReadInt32(), MaxQuads);
+        int head = r.ReadInt32();
+        if (head == FormatAged)
+        {
+            int slices = r.ReadInt32();
+            for (int s = 0; s < slices; s++)
+            {
+                float born = r.ReadSingle();
+                ReadQuads(r, r.ReadInt32(), born);
+            }
+        }
+        else ReadQuads(r, head, Now);
+        Purge();
+        Expire();
+    }
+
+    // Every record is read so the stream stays aligned for what follows (blood); past MaxQuads they are dropped.
+    void ReadQuads(BinaryReader r, int count, float born)
+    {
         for (int q = 0; q < count; q++)
         {
             int kind = r.ReadByte();
@@ -249,14 +329,40 @@ public class TyreTracks : MonoBehaviour
             float nx = r.ReadSByte() / 127f, nz = r.ReadSByte() / 127f;
             float yaw = r.ReadUInt16() / 65535f * 360f * Mathf.Deg2Rad;
             float length = r.ReadUInt16() / 100f, width = r.ReadByte() / 100f;
-            if (kind >= Kinds) continue;
+            if (kind >= Kinds || total >= MaxQuads) continue;
             var normal = new Vector3(nx, Mathf.Sqrt(Mathf.Max(0.0001f, 1f - nx * nx - nz * nz)), nz).normalized;
             var h = new Vector3(Mathf.Sin(yaw), 0f, Mathf.Cos(yaw));
             var f = Vector3.ProjectOnPlane(h, normal);
             if (f.sqrMagnitude < 1e-4f) continue;
-            Store(kind, Matrix4x4.TRS(p, Quaternion.LookRotation(f.normalized, normal), new Vector3(width, 1f, length)), p);
+            Store(kind, Matrix4x4.TRS(p, Quaternion.LookRotation(f.normalized, normal), new Vector3(width, 1f, length)), p, born);
         }
-        Purge();
+    }
+
+    // Drops slices older than LifetimeDays (and the cells they leave empty).
+    void Expire()
+    {
+        if (cells.Count == 0) return;
+        float oldest = Now - LifetimeDays;
+        List<long> empty = null;
+        foreach (var pair in cells)
+        {
+            var list = pair.Value.slices;
+            int drop = 0;
+            while (drop < list.Count && list[drop].born <= oldest) total -= list[drop++].Total;
+            if (drop == 0) continue;
+            list.RemoveRange(0, drop);
+            if (list.Count == 0) (empty ??= new List<long>()).Add(pair.Key);
+        }
+        if (empty != null) foreach (long key in empty) cells.Remove(key);
+    }
+
+    // Debug/testing: pretends every mark was laid 'days' earlier.
+    public static void DebugAge(float days)
+    {
+        if (Instance == null) return;
+        foreach (var cell in Instance.cells.Values)
+            foreach (var slice in cell.slices) slice.born -= days;
+        Instance.Expire();
     }
 
     void EvictFarthest()
@@ -281,27 +387,48 @@ public class TyreTracks : MonoBehaviour
 
     void LateUpdate()
     {
+        if (Time.unscaledTime >= nextExpire)
+        {
+            nextExpire = Time.unscaledTime + ExpireCheck;
+            Expire();
+        }
         var cam = Camera.main;
         if (cam == null || quad == null || total == 0) return;
         Vector3 at = cam.transform.position;
+        float now = Now;
         float reach = DrawRadius + CellSize * 0.75f;
         foreach (var cell in cells.Values)
         {
             Vector3 off = cell.center - at;
             off.y = 0f;
             if (off.sqrMagnitude > reach * reach) continue;
-            for (int k = 0; k < Kinds; k++)
+            foreach (var slice in cell.slices)
             {
-                int count = cell.count[k];
-                if (count == 0) continue;
-                var rp = new RenderParams(materials[k])
+                float fade = Mathf.Clamp01((LifetimeDays - (now - slice.born)) / Mathf.Max(0.001f, FadeDays));
+                if (fade <= 0f) continue;
+                fade = fade * fade * (3f - 2f * fade);
+                for (int k = 0; k < Kinds; k++)
                 {
-                    shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off,
-                    receiveShadows = false,
-                    worldBounds = bounds,
-                };
-                for (int start = 0; start < count; start += Batch)
-                    Graphics.RenderMeshInstanced(rp, quad, 0, cell.quads[k], Mathf.Min(Batch, count - start), start);
+                    int count = slice.count[k];
+                    if (count == 0) continue;
+                    var rp = new RenderParams(materials[k])
+                    {
+                        shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off,
+                        receiveShadows = false,
+                        worldBounds = bounds,
+                    };
+                    if (fade < 1f)
+                    {
+                        // The block is copied when the draw is queued, so one is reused for every fading slice.
+                        var c = colors[k];
+                        c.a *= fade;
+                        fadeProps.SetColor(BaseColorId, c);
+                        fadeProps.SetColor(ColorId, c);
+                        rp.matProps = fadeProps;
+                    }
+                    for (int start = 0; start < count; start += Batch)
+                        Graphics.RenderMeshInstanced(rp, quad, 0, slice.quads[k], Mathf.Min(Batch, count - start), start);
+                }
             }
         }
     }
