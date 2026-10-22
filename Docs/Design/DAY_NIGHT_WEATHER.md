@@ -105,3 +105,5 @@ Turret lamp raised as in the table above. Base tower spots (`BaseLights.TowerSpo
 | Moon casts no shadows (`sunUp` required for shadows) | 1024 map over 150 m under a faint light gave acne/banding on base materials |
 | `Ps1Style.AmbientFloor` 0.05 -> 0.075 | stronger night floor |
 **Known gaps:** night is now olive/grey rather than blue (fog/ground tint, not retuned); tower/gate lamps from the earlier pass were visible at the gate but not tuned; Ps1Lit itself receives no main-light shadows (unchanged). Test overrides were cleared by stopping Play Mode; slot 1 was restored from its .bak after NewGame.
+
+- 2026-10-22: headlight and turret lamp reach x2: truck lamps 90 -> 180 m, intensity 450 -> 1800; turret lamp 75 -> 150 m, intensity 480 -> 1920 (intensity x4 keeps the same brightness at double distance under 1/d^2; Ps1Lit per-light cap prevents near blow-out). Values confirmed in Play Mode at night, no visual blow-out seen on the test polygon.

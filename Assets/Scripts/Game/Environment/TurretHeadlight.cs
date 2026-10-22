@@ -8,8 +8,8 @@ using UnityEngine;
 public class TurretHeadlight : MonoBehaviour
 {
     // Weaker and narrower than the main lamps (450 @ 90 m): reach just past the 40 m weapon range.
-    public const float Range = 75f;
-    public const float Intensity = 480f;
+    public const float Range = 150f;
+    public const float Intensity = 1920f;
 
     Transform yaw, pitch, lamp;
     Light spot;

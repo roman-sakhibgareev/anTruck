@@ -53,8 +53,8 @@ public class DayNightCycle : MonoBehaviour
 
     // URP lights fall off with 1/d^2, so a reach of ~80 m takes an intensity in the hundreds
     // (the PS1 shader caps each light's contribution so nearby surfaces do not blow out).
-    public const float HeadlightRange = 90f;
-    public const float HeadlightIntensity = 450f;
+    public const float HeadlightRange = 180f;
+    public const float HeadlightIntensity = 1800f;
 
     // 0..1 brightness of the headlights (shared with the turret lamp).
     public float HeadlightFactor { get; private set; }
