@@ -468,6 +468,8 @@ public class TruckUpgradeVisuals : MonoBehaviour
     // Level-up cards no longer bolt random pieces onto the truck or guns (2026-10-22). Pieces are derived from card
     // levels on every Rebuild (nothing is saved), so old saves just show no pieces. Flip to restore them.
     const bool CardPiecesEnabled = false;
+    // Damage card barrel lengthening / muzzle flash growth, off with the pieces (2026-10-22).
+    const bool BarrelGrowthEnabled = false;
 
     // The piece's weight at the middle of its meshes.
     void AddPayload(float mass, GameObject go)
@@ -721,6 +723,7 @@ public class TruckUpgradeVisuals : MonoBehaviour
 
     void GrowBarrels(WeaponController gun, WeaponDefinition weapon, int level, int layer)
     {
+        if (!BarrelGrowthEnabled) { gun.flashScale = 1f; return; }   // muzzles stay at the stock barrel tip
         gun.flashScale = 1f + flashGrowthPerLevel * level;
         if (level <= 0 || gun.pitchPivot == null) return;
         Transform pitch = gun.pitchPivot;
