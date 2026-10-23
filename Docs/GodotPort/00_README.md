@@ -26,6 +26,7 @@ The fix is not more features. It is **a faithful port of the core loop, verified
 | `07_GODOT_AUDIT.md` | what is wrong in the current Godot code (seen in the source on 2026-10-13), with hypotheses to verify |
 | `08_ACCEPTANCE_TESTS.md` | the measurable checks each system must pass before it counts as done |
 | `09_UNITY_CHANGES_2026-10-16_to_10-23.md` | digest of every Unity change of that week (weather, lights/NVG, ants/food, base, ammo belt, cards, skills...) with numbers and Godot port tags |
+| `10_ANT_SPAWN_RATES.md` | exact ant spawn / laying / food / band / raid / hunter / night numbers with file:line (asset values), for the port |
 
 Older summary: `Docs/GAME_FEATURES_FOR_GODOT.md` (feature list with numbers, one level less detailed). Per-feature reasoning: `Docs/Design/*.md` (35 docs). Model facts: `blenderAgentDirectory/*/…README.md` and `*_manifest.json`.
 
@@ -65,3 +66,4 @@ Everything else comes after this works.
 - 2026-10-13 (porting agent): corrected 08 C2 (0→50 6–8 s from the formulas), 08 C5 (radius uses the speed-faded lock), 03 / 08 D1 (camera 28 m / 50° from the scene, invert on by default).
 - 2026-10-15 (porting agent): 08 A5 tolerance scales with body length for the giants. Milestone 1 ported in the Godot repo; measured numbers in its Docs/Design/PORT_STATUS.md.
 - 2026-10-15 (porting agent): weapons / projectiles ported (`WeaponController`, `TruckWeapons`, `WeaponClearance`, `ProjectileSystem`, `BaseTowers`); 08 gets section W. The first-pass weapon table was far off the assets (HMG range 70 vs 30 m, spread, speeds, tower levels); details in the Godot repo's `Docs/Design/PORT_STATUS.md` section F.
+- 2026-10-23: added 10_ANT_SPAWN_RATES.md.
