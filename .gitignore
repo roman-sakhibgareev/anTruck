@@ -121,3 +121,11 @@ InitTestScene*.unity*
 
 # graphify knowledge graph output
 graphify-out/
+
+# local / generated
+/.mcp.json
+/Assets/Resources/BuildInfo.txt
+/Assets/Resources/BuildInfo.txt.meta
+/Assets/Scripts/graphify-out.meta
+/blenderAgentDirectory/
+/SketchSculpture.blend
