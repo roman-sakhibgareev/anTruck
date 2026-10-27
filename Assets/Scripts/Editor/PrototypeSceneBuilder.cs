@@ -12,7 +12,7 @@ public static class PrototypeSceneBuilder
     const float MapHeight = 30f;
     const float BaseLevel = 13f;      // terrain height (m) that ends up at world y = 0
     // The base is a 1:2 rectangle (BASE_LAYOUT.md): gates in the short (north / south) ends.
-    const float BaseInnerX = 64f;     // inner width across the gates
+    const float BaseInnerX = 128f;    // inner width across the gates
     const float BaseInnerZ = 128f;    // inner length
     const float FlatMarginX = 11f, FlatMarginZ = 11f;   // terrain is flat this far past the inner rectangle (blends over 40 m)
     // Hangar (the garage): drive-through in the middle of the base, doors north and south in line with the gates.

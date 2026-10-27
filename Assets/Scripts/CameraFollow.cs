@@ -86,13 +86,35 @@ public class CameraFollow : MonoBehaviour
         garageDistance = 10f;
     }
 
-    public void EndGarageOrbit() => GarageOrbit = false;
+    public void EndGarageOrbit() { GarageOrbit = false; garageFocus = null; }
+
+    // Base preview (BaseWindow): the orbit circles a point of the base instead of the truck, no hall bounds, longer reach.
+    Vector3? garageFocus;
+
+    public void FocusGarage(Vector3 focus, float yaw, float pitch, float distance)
+    {
+        if (!garageFocus.HasValue) garageLook = target != null ? target.position : focus;
+        garageFocus = focus;
+        garageYaw = yaw;
+        garagePitch = Mathf.Clamp(pitch, 8f, 85f);
+        garageDistance = Mathf.Clamp(distance, 6f, 260f);
+    }
+
+    public void ClearGarageFocus()
+    {
+        if (!garageFocus.HasValue) return;
+        garageFocus = null;
+        garageYaw = target != null ? target.eulerAngles.y + 150f : 35f;
+        garagePitch = 22f;
+        garageDistance = 10f;
+    }
 
     public void OrbitGarage(Vector2 pixelDelta, float scroll)
     {
         garageYaw += pixelDelta.x * 0.35f;
-        garagePitch = Mathf.Clamp(garagePitch - pixelDelta.y * 0.35f, -5f, 85f);
-        garageDistance = Mathf.Clamp(garageDistance - scroll * 0.01f * 8f, 3.5f, 16f);
+        bool far = garageFocus.HasValue;
+        garagePitch = Mathf.Clamp(garagePitch - pixelDelta.y * 0.35f, far ? 8f : -5f, 85f);
+        garageDistance = Mathf.Clamp(garageDistance - scroll * 0.01f * (far ? 0.12f * garageDistance + 4f : 8f), far ? 6f : 3.5f, far ? 260f : 16f);
     }
 
     // strength 0..1, stacks up to 1.
@@ -211,10 +233,10 @@ public class CameraFollow : MonoBehaviour
         if (GarageOrbit)
         {
             if (cam != null && baseFov > 0f) cam.fieldOfView = baseFov;
-            Vector3 pivot = target.position + Vector3.up * 2.1f;
-            garageLook = Vector3.Lerp(garageLook == Vector3.zero ? pivot : garageLook, pivot, 10f * Time.unscaledDeltaTime);
+            Vector3 pivot = garageFocus ?? (target.position + Vector3.up * 2.1f);
+            garageLook = Vector3.Lerp(garageLook == Vector3.zero ? pivot : garageLook, pivot, (garageFocus.HasValue ? 5f : 10f) * Time.unscaledDeltaTime);
             Vector3 want = garageLook + Quaternion.Euler(garagePitch, garageYaw, 0f) * new Vector3(0f, 0f, -garageDistance);
-            if (garageBounds.HasValue)
+            if (garageBounds.HasValue && !garageFocus.HasValue)
             {
                 // Pull the camera in along its ray so it stays inside the hall.
                 var b = garageBounds.Value;

@@ -26,6 +26,8 @@ public class BaseStructure : IDamageable
     public Color color;
     public float health, maxHealth;
     public bool destroyed;
+    public int layer;                  // walls: 0 = the perimeter wall, 1..2 = extra outer rings (BASE_REWORK.md)
+    public bool inactive;              // an outer ring that is not built yet: invisible, no collision, never targeted
 
     public int Id => id;
     public bool IsAlive => !destroyed;
@@ -95,9 +97,13 @@ public class BaseDefense : MonoBehaviour
     MaterialPropertyBlock block;
     bool breachesDirty = true;
     float halfX, halfZ;                // inner half size (x across the short ends, z along the long walls)
-    readonly bool[] sidePassable = new bool[4];   // an open gate lets ants through on that side
+    readonly bool[] sidePassable = new bool[(BaseUpgrades.MaxLayers + 1) * 4];   // an open gate lets ants through: index = ring * 4 + side
     readonly List<GateUnit> gates = new List<GateUnit>();
     int wallTier = 1;
+    int wallLayers;                    // built extra rings (0..BaseUpgrades.MaxLayers)
+    int paint;                         // BaseUpgrades.Paints index, 0 = factory
+    int buildLayer;                    // layer the AddWallRun calls belong to while building
+    readonly GameObject[] layerRoots = new GameObject[BaseUpgrades.MaxLayers + 1];
     static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
     // A gate in a short end of the walls: leaves sink into the ground (BaseController moves root).
@@ -106,6 +112,7 @@ public class BaseDefense : MonoBehaviour
         public Transform root;
         public Rigidbody body;
         public int side;                   // 0 north (+Z), 2 south (-Z)
+        public int layer;                  // 0 = perimeter gate, 1..n = gate of that extra ring
         public Vector3 closedLocal;        // root local position when closed
         public float centerX, wallLocalZ;  // gate centre line in base-local space
         public Bounds closedBounds;
@@ -118,7 +125,43 @@ public class BaseDefense : MonoBehaviour
     public IReadOnlyList<BaseStructure> Structures => structures;
     public int WallTier => wallTier;
     public int MaxWallTier => Mathf.Max(1, settings.wallTiers.Length);
+    public int WallLayers => wallLayers;
+    public int Paint => paint;
     public event Action WallTierChanged;
+    public event Action LayoutChanged;        // wall layers or paint changed
+
+    // Extra rings 1..n are built and standing, the rest hidden. The ring outlines feed thorns, mines and lamps.
+    public void SetWallLayers(int n)
+    {
+        wallLayers = Mathf.Clamp(n, 0, BaseUpgrades.MaxLayers);
+        foreach (var s in walls)
+        {
+            if (s.layer == 0) continue;
+            s.inactive = s.layer > wallLayers;
+        }
+        for (int k = 1; k < layerRoots.Length; k++)
+            if (layerRoots[k] != null) layerRoots[k].SetActive(k <= wallLayers);
+        breachesDirty = true;
+        LayoutChanged?.Invoke();
+    }
+
+    // Distance from the perimeter wall's outer face to the centre line of ring k (k = 0 is the perimeter itself).
+    public float RingOffset(int k) => k * (settings.wallThickness + BaseUpgrades.LayerGap);
+
+    public int ThornTier { get; private set; }
+    public int LampTier { get; private set; }
+    public BaseMines Mines { get; private set; }
+    public bool Previewing { get; set; }      // BasePreview shows an unbought upgrade: lamps glow by day, mines show
+
+    public void SetThorns(int n) { ThornTier = Mathf.Clamp(n, 0, BaseUpgrades.MaxThorns); LayoutChanged?.Invoke(); }
+    public void SetLamps(int n) { LampTier = Mathf.Clamp(n, 0, BaseUpgrades.MaxLamps); LayoutChanged?.Invoke(); }
+
+    public void SetPaint(int p)
+    {
+        paint = Mathf.Clamp(p, 0, BaseUpgrades.PaintCount - 1);
+        SetWallTier(wallTier);              // re-applies tint + paint to every wall
+        LayoutChanged?.Invoke();
+    }
 
     // Old bio price of the removed 5-level tower ladder, cumulative per level (refund for old saves).
     static readonly int[] OldTowerSpent = { 0, 150, 450, 950, 1750 };
@@ -164,6 +207,7 @@ public class BaseDefense : MonoBehaviour
                 {
                     var b = new MaterialPropertyBlock();
                     Color c = mats[i] != null && mats[i].HasProperty(BaseColorId) ? mats[i].GetColor(BaseColorId) : Color.white;
+                    if (paint > 0) { c = Color.white; BasePaint.Fill(b, paint); }   // the camo texture carries the colour
                     b.SetColor(BaseColorId, new Color(c.r * tint.r, c.g * tint.g, c.b * tint.b, c.a));
                     r.SetPropertyBlock(b, i);
                 }
@@ -201,6 +245,10 @@ public class BaseDefense : MonoBehaviour
     // The larger half size, for code that only needs a radius-like number.
     public float InnerHalf => Mathf.Max(halfX, halfZ);
     public float OuterHalf => Mathf.Max(OuterHalfX, OuterHalfZ);
+    // Same, including the standing extra wall rings (ant avoidance, line-of-sight and proximity checks).
+    public float FarHalfX => OuterHalfX + RingOffset(wallLayers);
+    public float FarHalfZ => OuterHalfZ + RingOffset(wallLayers);
+    public float FarHalf => Mathf.Max(FarHalfX, FarHalfZ);
     // Materialized ants inside the walls, plus abstract storming raids already through.
     public int AntsInside { get; private set; }
     public int AbstractAntsInside { get; set; }
@@ -221,12 +269,22 @@ public class BaseDefense : MonoBehaviour
         Build();
         Towers = GetComponent<BaseTowers>();
         if (Towers != null) Towers.Build(this);
+        gameObject.AddComponent<WallThorns>().Init(this);
+        Mines = gameObject.AddComponent<BaseMines>();
+        Mines.Init(this);
+        gameObject.AddComponent<BaseLamps>().Init(this);
     }
 
     // ---------- Building ----------
 
     void Build()
     {
+        if (baseController.innerHalfSize.x < 64f)       // scenes built before the 128x128 base keep 32 serialized
+        {
+            baseController.innerHalfSize = new Vector2(64f, 64f);
+            var pad = baseController.transform.Find("Pad");
+            if (pad != null) pad.localScale = new Vector3(128f, pad.localScale.y, 128f);
+        }
         halfX = baseController.innerHalfSize.x;
         halfZ = baseController.innerHalfSize.y;
         float t = settings.wallThickness;
@@ -244,6 +302,7 @@ public class BaseDefense : MonoBehaviour
         // East (north → south) and west (south → north) walls between the corners.
         AddWallRun(root, 1, new Vector3(wcX, 0f, halfZ), Vector3.back, halfZ * 2f, settings.segmentLength, StructureKind.Wall);
         AddWallRun(root, 3, new Vector3(-wcX, 0f, -halfZ), Vector3.forward, halfZ * 2f, settings.segmentLength, StructureKind.Wall);
+        for (int k = 1; k <= BaseUpgrades.MaxLayers; k++) BuildRing(k);
 
         // The garage: the hangar footprint is the ants' main objective. It has no model of its own
         // here (the Hangar draws itself and blocks the truck), only health and a footprint.
@@ -267,14 +326,36 @@ public class BaseDefense : MonoBehaviour
         Register(garage);
     }
 
+    // An extra wall ring around the perimeter wall (BASE_REWORK.md) with its own pair of gates on the gate lines, opened
+    // by trucks like the perimeter gates. Built hidden with the base so structure ids and save indices stay stable.
+    void BuildRing(int k)
+    {
+        float t = settings.wallThickness;
+        float d = RingOffset(k);
+        float hx = halfX + d, hz = halfZ + d;
+        float wcX = hx + t * 0.5f, wcZ = hz + t * 0.5f, outerX = hx * 2f + t * 2f;
+        float gw = settings.gateWidth, partLen = (outerX - gw) * 0.5f;
+        var root = new GameObject("Walls_Layer" + k).transform;
+        root.SetParent(transform, false);
+        buildLayer = k;
+        float seg = settings.segmentLength;
+        AddGatedRun(root, 0, wcZ, outerX, gw, partLen);
+        AddGatedRun(root, 2, -wcZ, outerX, gw, partLen);
+        AddWallRun(root, 1, new Vector3(wcX, 0f, hz), Vector3.back, hz * 2f, seg, StructureKind.Wall);
+        AddWallRun(root, 3, new Vector3(-wcX, 0f, -hz), Vector3.forward, hz * 2f, seg, StructureKind.Wall);
+        buildLayer = 0;
+        layerRoots[k] = root.gameObject;
+        root.gameObject.SetActive(false);
+    }
+
     // A wall along X at local z with the gate in the middle (west → east on the north side, east → west on the south).
     void AddGatedRun(Transform root, int side, float z, float outerX, float gw, float partLen)
     {
         float dirSign = side == 0 ? 1f : -1f;                    // direction along the run
         Vector3 dir = Vector3.right * dirSign;
         AddWallRun(root, side, new Vector3(-dirSign * outerX * 0.5f, 0f, z), dir, partLen, settings.segmentLength, StructureKind.Wall);
-        var unit = new GateUnit { side = side, centerX = 0f, wallLocalZ = z };
-        unit.root = new GameObject(side == 0 ? "Gate_N" : "Gate_S").transform;
+        var unit = new GateUnit { side = side, layer = buildLayer, centerX = 0f, wallLocalZ = z };
+        unit.root = new GameObject((side == 0 ? "Gate_N" : "Gate_S") + (buildLayer > 0 ? "_L" + buildLayer : "")).transform;
         unit.root.SetParent(root, false);
         unit.body = unit.root.gameObject.AddComponent<Rigidbody>();
         unit.body.isKinematic = true;
@@ -283,7 +364,7 @@ public class BaseDefense : MonoBehaviour
         AddWallRun(root, side, new Vector3(dirSign * gw * 0.5f, 0f, z), dir, partLen, settings.segmentLength, StructureKind.Wall);
         unit.closedLocal = unit.root.localPosition;
         unit.closedBounds = new Bounds(transform.TransformPoint(new Vector3(0f, settings.wallHeight * 0.5f, z)), new Vector3(gw, settings.wallHeight, settings.wallThickness));
-        if (gateFrame != null)
+        if (gateFrame != null && buildLayer == 0)
         {
             var frame = Instantiate(gateFrame, root, false);
             frame.name = side == 0 ? "GateFrame_N" : "GateFrame_S";
@@ -309,6 +390,8 @@ public class BaseDefense : MonoBehaviour
                 half = new Vector2(len * 0.5f, t * 0.5f),
                 height = h,
                 maxHealth = kind == StructureKind.Gate ? settings.gateSegmentHealth : settings.segmentHealth,
+                layer = buildLayer,
+                inactive = buildLayer > 0,
             };
             var mat = kind == StructureKind.Gate ? gateMaterial : wallMaterial;
             s.color = mat != null ? mat.GetColor(BaseColorId) : Color.gray;
@@ -372,7 +455,7 @@ public class BaseDefense : MonoBehaviour
             s.center = transform.TransformPoint(local);
             Register(s);
             walls.Add(s);
-            sides[side].Add(s);
+            if (buildLayer == 0) sides[side].Add(s);
         }
     }
 
@@ -424,17 +507,29 @@ public class BaseDefense : MonoBehaviour
         }
         AbstractAntsInside = 0;
         LastAttackTime = -999f;
+        paint = 0;
         SetWallTier(1);
-        if (Towers != null) Towers.SetTier(1);
+        SetWallLayers(0);
+        ThornTier = 0;
+        LampTier = 0;
+        if (Towers != null) Towers.ResetAll();
+        if (Mines != null) Mines.ResetAll();
+        LayoutChanged?.Invoke();
     }
 
     public void Capture(BaseState state)
     {
         state.structureHealth = new float[structures.Count];
         for (int i = 0; i < structures.Count; i++) state.structureHealth[i] = structures[i].health;
-        state.baseUpgradesVersion = 1;
-        state.towerTier = Towers != null ? Towers.Tier : 1;
+        state.baseUpgradesVersion = 2;
+        state.towerTier = 1;
         state.wallTier = wallTier;
+        state.wallLayers = wallLayers;
+        state.thornTier = ThornTier;
+        state.paint = paint;
+        state.lampTier = LampTier;
+        if (Towers != null) Towers.Capture(state);
+        if (Mines != null) Mines.Capture(state);
     }
 
     public void Restore(BaseState state)
@@ -449,8 +544,16 @@ public class BaseDefense : MonoBehaviour
             state.wallTier = 1;
             state.baseUpgradesVersion = 1;
         }
+        // The wall list grew with the outer rings and 4 more towers, so old per-index health no longer fits: it is ignored below.
+        // Version 2 (BASE_REWORK.md): guns per tower; a version 1 save keeps its shared tier as the gun of every tower (BaseTowers.Restore).
+        paint = Mathf.Clamp(state.paint, 0, BaseUpgrades.PaintCount - 1);
         SetWallTier(Mathf.Max(1, state.wallTier));
-        if (Towers != null) Towers.SetTier(Mathf.Max(1, state.towerTier));
+        SetWallLayers(state.wallLayers);
+        ThornTier = Mathf.Clamp(state.thornTier, 0, BaseUpgrades.MaxThorns);
+        LampTier = Mathf.Clamp(state.lampTier, 0, BaseUpgrades.MaxLamps);
+        if (Towers != null) Towers.Restore(state);
+        if (Mines != null) Mines.Restore(state);
+        LayoutChanged?.Invoke();
         if (state.structureHealth == null || state.structureHealth.Length != structures.Count) return;
         for (int i = 0; i < structures.Count; i++) SetHealth(structures[i], state.structureHealth[i]);
     }
@@ -507,9 +610,12 @@ public class BaseDefense : MonoBehaviour
                 Vector3 p = s.visual.localPosition;
                 s.visual.localPosition = new Vector3(p.x, h * 0.5f, p.z);
             }
-            block.SetColor(BaseColorId, Color.Lerp(s.color * 0.35f, s.color, f));
+            block.Clear();
+            Color shade = paint > 0 ? WallTierDef(wallTier).tint : s.color;
+            if (paint > 0) BasePaint.Fill(block, paint);
+            block.SetColor(BaseColorId, Color.Lerp(shade * 0.35f, shade, f));
             foreach (var r in s.renderers)
-                if (r != null) r.SetPropertyBlock(f < 0.999f ? block : null);
+                if (r != null) r.SetPropertyBlock(f < 0.999f || paint > 0 ? block : null);
         }
         if (s.rubble != null) s.rubble.gameObject.SetActive(s.destroyed);
     }
@@ -523,10 +629,11 @@ public class BaseDefense : MonoBehaviour
     {
         for (int i = 0; i < gates.Count; i++)
         {
+            int slot = gates[i].layer * 4 + gates[i].side;
             bool passable = baseController != null && baseController.GateOpenAt(i) >= settings.gatePassableOpen;
-            if (passable != sidePassable[gates[i].side])
+            if (passable != sidePassable[slot])
             {
-                sidePassable[gates[i].side] = passable;
+                sidePassable[slot] = passable;
                 breachesDirty = true;
             }
         }
@@ -554,13 +661,13 @@ public class BaseDefense : MonoBehaviour
     {
         if (OnPolygon(p)) return false;
         Vector3 l = p - Center;
-        return Mathf.Abs(l.x) < OuterHalfX + margin && Mathf.Abs(l.z) < OuterHalfZ + margin;
+        return Mathf.Abs(l.x) < FarHalfX + margin && Mathf.Abs(l.z) < FarHalfZ + margin;
     }
 
     bool Blocks(BaseStructure s)
     {
-        if (s.destroyed) return false;
-        if (s.kind == StructureKind.Gate && sidePassable[s.side]) return false;
+        if (s.destroyed || s.inactive) return false;
+        if (s.kind == StructureKind.Gate && sidePassable[s.layer * 4 + s.side]) return false;
         return true;
     }
 
@@ -631,7 +738,7 @@ public class BaseDefense : MonoBehaviour
     {
         if (OnPolygon(from) && OnPolygon(to)) return false;
         // Quick reject: the segment must reach the wall ring (outer rectangle) at all.
-        float rx = OuterHalfX, rz = OuterHalfZ;
+        float rx = FarHalfX, rz = FarHalfZ;
         Vector3 a = from - Center, b = to - Center;
         if ((a.x > rx && b.x > rx) || (a.x < -rx && b.x < -rx) || (a.z > rz && b.z > rz) || (a.z < -rz && b.z < -rz)) return false;
         for (int i = 0; i < walls.Count; i++)
@@ -765,7 +872,7 @@ public class BaseDefense : MonoBehaviour
         float bestDist = float.MaxValue;
         foreach (var s in structures)
         {
-            if (s.destroyed) continue;
+            if (s.destroyed || s.inactive) continue;
             bool ok = s.IsWall ? walls : s.kind == StructureKind.Tower ? towers : garage;
             if (!ok) continue;
             float d = s.FlatDistance(from);
@@ -787,7 +894,7 @@ public class BaseDefense : MonoBehaviour
         count = 0;
         foreach (var s in structures)
         {
-            if (s.kind != kind || s.destroyed || s.health >= s.maxHealth) continue;
+            if (s.kind != kind || s.destroyed || s.inactive || s.health >= s.maxHealth) continue;
             missing += s.maxHealth - s.health;
             count++;
         }
@@ -801,7 +908,7 @@ public class BaseDefense : MonoBehaviour
         float hp = 0f;
         foreach (var s in structures)
         {
-            if (s.kind != kind || !s.destroyed) continue;
+            if (s.kind != kind || !s.destroyed || s.inactive) continue;
             hp += s.maxHealth;
             count++;
         }
@@ -811,13 +918,13 @@ public class BaseDefense : MonoBehaviour
     public void Repair(StructureKind kind)
     {
         foreach (var s in structures)
-            if (s.kind == kind && !s.destroyed) SetHealth(s, s.maxHealth);
+            if (s.kind == kind && !s.destroyed && !s.inactive) SetHealth(s, s.maxHealth);
     }
 
     public void Rebuild(StructureKind kind)
     {
         foreach (var s in structures)
-            if (s.kind == kind && s.destroyed) SetHealth(s, s.maxHealth);
+            if (s.kind == kind && s.destroyed && !s.inactive) SetHealth(s, s.maxHealth);
     }
 
     public int TotalHealth(StructureKind kind, out float max)
@@ -827,7 +934,7 @@ public class BaseDefense : MonoBehaviour
         int n = 0;
         foreach (var s in structures)
         {
-            if (s.kind != kind) continue;
+            if (s.kind != kind || s.inactive) continue;
             hp += s.health;
             max += s.maxHealth;
             n++;
@@ -839,7 +946,7 @@ public class BaseDefense : MonoBehaviour
 
     public void DebugDamageWalls(float fraction)
     {
-        foreach (var s in walls) if (!s.destroyed) Damage(s, s.maxHealth * fraction, 0);
+        foreach (var s in walls) if (!s.destroyed && !s.inactive) Damage(s, s.maxHealth * fraction, 0);
     }
 
     public void DebugRepairAll()

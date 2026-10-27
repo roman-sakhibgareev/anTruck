@@ -2,13 +2,11 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-// The six towers of the base (four corners, two on the middle of the long walls): a column with the weapon component of the trucks
-// (WeaponController + the 12.7 mm model) on top. They fire at ants on their own, also outside
-// the walls, by priority: queens → workers at the walls → soldiers → anything else. A tower
-// is a BaseStructure (ants bite it, a destroyed one is silent). All four share one upgrade
-// gun tier (1..2, BaseDefenseSettings.towerTiers): tier 1 the single 12.7 mm, tier 2 the twin
-// 12.7 mm (the truck's twin definition); stats are the weapon's base values with the tier's
-// modifiers, the same formula as the truck stats.
+// The ten towers of the base (four corners, the middle of the east and west walls, two on each gated wall): a column
+// with the weapon component of the trucks on top. They fire at ants on their own, also outside the walls, by
+// priority: queens → workers at the walls → soldiers → anything else. A tower is a BaseStructure (ants bite it,
+// a destroyed one is silent). Every tower has its own gun, any weapon part the trucks can mount, and one fixed
+// ammo kind (BASE_REWORK.md); stats are the weapon's base values with the tower fire-rate factor.
 public class BaseTowers : MonoBehaviour
 {
     public class Tower
@@ -20,20 +18,31 @@ public class BaseTowers : MonoBehaviour
         public int index;
         public GameObject model;
         public GameObject intact, damaged, rubble;     // Blender tower models (null = box column)
+        public TruckPart part;                          // the weapon part mounted (null only without a catalog)
+        public WeaponDefinition def;                    // runtime copy of the part's definition (full elevation range)
+        public AmmoType ammo = AmmoType.Standard;
+        public int ammoOwned = 1;                       // bit per AmmoType bought for this tower (Standard is free)
+        public GunStats stats;
+
+        public string WeaponId => part != null ? part.id : (def != null ? def.id : "");
+        public string WeaponName => part != null ? part.displayName : (def != null ? def.displayName : "—");
+        public float Range => stats != null ? stats.Range : WeaponDefinition.CommonRange;
+        // Abstract fire power (damage per second, the "accuracy" share of shots that hit a crowd of ants).
+        public float Dps => stats == null || def == null ? 0f : stats.Damage * Mathf.Max(1, def.pellets) * stats.FireRate * Settings.abstractHitChance;
+        public BaseDefenseSettings Settings;
+        public bool Owns(AmmoType a) => (ammoOwned & (1 << (int)a)) != 0;
     }
 
-    // Weapon stats of the towers at the current level (the same for all four).
-    public class TowerStats : IWeaponStats
+    // Weapon values of one tower gun: the definition's base stats, fire rate scaled by the tower factor.
+    public class GunStats : IWeaponStats
     {
-        public BaseTowers owner;
-        public int tierOverride;        // > 0: stats of that tier (garage preview)
-        int Tier => tierOverride > 0 ? tierOverride : owner.Tier;
-        float Get(StatType stat) => owner.StatAt(Tier, stat);
-        public float Damage => Get(StatType.Damage);
-        public float FireRate => Get(StatType.FireRate);
-        public float Range => Get(StatType.Range);
-        public float Spread => Get(StatType.Spread);
-        public float TurnSpeed => Get(StatType.TurnSpeed);
+        readonly WeaponDefinition def;
+        public GunStats(WeaponDefinition def) => this.def = def;
+        public float Damage => def.BaseStat(StatType.Damage);
+        public float FireRate => def.BaseStat(StatType.FireRate) * BaseUpgrades.TowerRateFactor;
+        public float Range => def.BaseStat(StatType.Range);
+        public float Spread => def.BaseStat(StatType.Spread);
+        public float TurnSpeed => def.BaseStat(StatType.TurnSpeed);
     }
 
     public BaseDefenseSettings settings;
@@ -43,28 +52,70 @@ public class BaseTowers : MonoBehaviour
     [Range(0f, 1f)] public float damagedModelBelow = 0.5f;
 
     readonly List<Tower> towers = new List<Tower>();
+    readonly Dictionary<string, WeaponDefinition> runtimeDefs = new Dictionary<string, WeaponDefinition>();
     BaseDefense defense;
-    int tier = 1;
+    PartCatalog catalog;
+    static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
 
     public IReadOnlyList<Tower> Towers => towers;
-    public int Tier => tier;
-    public int MaxTier => settings.towerTiers.Length;
-    public WeaponDefinition WeaponAt(int t) => settings.towerTiers[Mathf.Clamp(t, 1, MaxTier) - 1].weapon;
-    public TowerStats Stats { get; private set; }
     public static bool HoldFire => DebugOptions.TowersHoldFire;
+    public event Action GunsChanged;
 
-    public event Action TierChanged;
+    // The weapon parts a tower can mount (all truck weapons, twins included), cheapest first.
+    public List<TruckPart> Weapons()
+    {
+        var list = new List<TruckPart>();
+        var cat = Catalog;
+        if (cat != null)
+            foreach (var p in cat.parts)
+                if (p != null && p.slot == PartSlot.Weapon && p.weapon != null && p.weapon.model != null) list.Add(p);
+        list.Sort((a, b) => a.price.CompareTo(b.price));
+        return list;
+    }
+
+    PartCatalog Catalog
+    {
+        get
+        {
+            if (catalog != null) return catalog;
+            var all = Resources.FindObjectsOfTypeAll<PartCatalog>();
+            foreach (var c in all) if (c != null && c.parts != null && c.parts.Length > 0) { catalog = c; break; }
+            return catalog;
+        }
+    }
+
+    WeaponDefinition DefaultDef => settings.towerTiers[0].weapon;
+
+    TruckPart PartFor(WeaponDefinition def)
+    {
+        var cat = Catalog;
+        if (cat == null || def == null) return null;
+        foreach (var p in cat.parts) if (p != null && p.slot == PartSlot.Weapon && p.weapon == def) return p;
+        return null;
+    }
 
     // Called by BaseDefense after the walls (towers stand on the corners).
     public void Build(BaseDefense owner)
     {
         defense = owner;
-        Stats = new TowerStats { owner = this };
-        float cx = defense.InnerHalfX + settings.wallThickness * 0.5f, cz = defense.InnerHalfZ + settings.wallThickness * 0.5f;
-        // Corners, then the middle of the east and west walls (the long walls would be out of the corner guns' reach).
-        var corners = new[] { new Vector3(-cx, 0f, cz), new Vector3(cx, 0f, cz), new Vector3(cx, 0f, -cz), new Vector3(-cx, 0f, -cz), new Vector3(cx, 0f, 0f), new Vector3(-cx, 0f, 0f) };
-        for (int i = 0; i < corners.Length; i++) towers.Add(BuildTower(i, corners[i]));
+        float hx = defense.InnerHalfX, hz = defense.InnerHalfZ;
+        float cx = hx + settings.wallThickness * 0.5f, cz = hz + settings.wallThickness * 0.5f;
+        float q = hx * 0.5f;
+        // Corners, the middle of the east and west walls, then two on each of the gated north / south walls.
+        var spots = new[]
+        {
+            new Vector3(-cx, 0f, cz), new Vector3(cx, 0f, cz), new Vector3(cx, 0f, -cz), new Vector3(-cx, 0f, -cz),
+            new Vector3(cx, 0f, 0f), new Vector3(-cx, 0f, 0f),
+            new Vector3(-q, 0f, cz), new Vector3(q, 0f, cz), new Vector3(q, 0f, -cz), new Vector3(-q, 0f, -cz),
+        };
+        for (int i = 0; i < spots.Length; i++) towers.Add(BuildTower(i, spots[i]));
         owner.TowerVisual = ApplyVisual;
+        owner.LayoutChanged += RefreshPaint;
+    }
+
+    void OnDestroy()
+    {
+        if (defense != null) defense.LayoutChanged -= RefreshPaint;
     }
 
     Tower BuildTower(int index, Vector3 local)
@@ -73,8 +124,10 @@ public class BaseTowers : MonoBehaviour
         var root = new GameObject($"Tower_{index}").transform;
         root.SetParent(transform, false);
         root.localPosition = local;
-        // Barrel rests pointing away from the base.
-        Vector3 outward = new Vector3(Mathf.Sign(local.x), 0f, Mathf.Abs(local.z) < 0.01f ? 0f : Mathf.Sign(local.z)).normalized;
+        // Barrel rests pointing away from the base: diagonal at a corner, along the axis on a wall.
+        bool corner = Mathf.Abs(local.x) > defense.InnerHalfX && Mathf.Abs(local.z) > defense.InnerHalfZ;
+        Vector3 outward = corner ? new Vector3(Mathf.Sign(local.x), 0f, Mathf.Sign(local.z)).normalized
+            : Mathf.Abs(local.x) > defense.InnerHalfX ? new Vector3(Mathf.Sign(local.x), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(local.z));
         root.localRotation = Quaternion.LookRotation(outward);
 
         var column = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -117,16 +170,33 @@ public class BaseTowers : MonoBehaviour
         s.renderers = column.GetComponents<Renderer>();
         defense.AddStructure(s);
 
-        var tower = new Tower { structure = s, column = column.transform, mount = mount, index = index, intact = intact, damaged = damaged, rubble = rubble };
-        BuildGun(tower);
+        var tower = new Tower { structure = s, column = column.transform, mount = mount, index = index, intact = intact, damaged = damaged, rubble = rubble, Settings = settings };
+        var startDef = DefaultDef;
+        tower.part = PartFor(startDef);
+        BuildGun(tower, tower.part != null ? tower.part.weapon : startDef);
         return tower;
     }
 
-    // The gun of the current tier on the tower's mount (replaces the previous one on a tier change).
-    void BuildGun(Tower t)
+    // Full-elevation copy of a definition (towers shoot down at ants at their feet).
+    WeaponDefinition RuntimeDef(WeaponDefinition src)
+    {
+        if (runtimeDefs.TryGetValue(src.id, out var d) && d != null) return d;
+        d = Instantiate(src);
+        d.name = src.name + "_tower";
+        d.hideFlags = HideFlags.DontSave;
+        d.minElevation = -90f;
+        runtimeDefs[src.id] = d;
+        return d;
+    }
+
+    // (Re)builds the gun on the tower's mount for a definition; ammo outside what the gun accepts falls back to standard.
+    void BuildGun(Tower t, WeaponDefinition src)
     {
         if (t.model != null) Destroy(t.model);
-        var def = WeaponAt(tier);
+        var def = RuntimeDef(src);
+        t.def = def;
+        t.stats = new GunStats(def);
+        if (!def.Accepts(t.ammo)) t.ammo = AmmoType.Standard;
         var model = Instantiate(def.model, t.mount, false);
         model.name = def.id;
         string prefix = def.ModelPrefix;
@@ -140,8 +210,9 @@ public class BaseTowers : MonoBehaviour
         }
         foreach (var r in model.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
         var controller = model.AddComponent<WeaponController>();
-        controller.Stats = Stats;
+        controller.Stats = t.stats;
         controller.TargetSelector = SelectTarget;
+        controller.fixedAmmo = t.ammo;
         controller.Initialize(def, yaw, pitch, muzzles.ToArray(), t.structure.id, 7919 + t.index);
         controller.enabled = !t.structure.destroyed && !HoldFire;
         t.model = model;
@@ -176,7 +247,6 @@ public class BaseTowers : MonoBehaviour
         AntManager.Ant best = null;
         int bestClass = int.MaxValue;
         float bestSq = range * range;
-        float wallZone = defense.OuterHalf + settings.wallThreatDistance;   // cheap pre-check; NearBase below is exact
         for (int i = 0; i < ants.Alive.Count; i++)
         {
             var a = ants.Alive[i];
@@ -218,28 +288,61 @@ public class BaseTowers : MonoBehaviour
             }
             var r = t.column.GetComponent<Renderer>();
             var block = new MaterialPropertyBlock();
-            block.SetColor("_BaseColor", Color.Lerp(s.color * 0.35f, s.color, s.destroyed ? 0f : s.Fraction));
-            r.SetPropertyBlock(s.Fraction < 0.999f ? block : null);
+            int paint = defense != null ? defense.Paint : 0;
+            Color shade = paint > 0 ? Color.white : s.color;
+            if (paint > 0) BasePaint.Fill(block, paint);
+            block.SetColor(BaseColorId, Color.Lerp(shade * 0.35f, shade, s.destroyed ? 0f : s.Fraction));
+            r.SetPropertyBlock(s.Fraction < 0.999f || paint > 0 ? block : null);
         }
     }
 
-    // ---------- Tier ----------
-
-    public void SetTier(int newTier)
+    // Camo paint on the tower bodies (the guns keep their own look).
+    void RefreshPaint()
     {
-        int clamped = Mathf.Clamp(newTier, 1, MaxTier);
-        bool gunChanged = WeaponAt(clamped) != WeaponAt(tier);
-        tier = clamped;
-        if (gunChanged)
-            foreach (var t in towers) BuildGun(t);
-        TierChanged?.Invoke();
+        int paint = defense.Paint;
+        foreach (var t in towers)
+        {
+            foreach (var model in new[] { t.intact, t.damaged, t.rubble })
+            {
+                if (model == null) continue;
+                foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+                {
+                    var mats = r.sharedMaterials;
+                    for (int i = 0; i < mats.Length; i++)
+                    {
+                        if (paint == 0) { r.SetPropertyBlock(null, i); continue; }
+                        var b = new MaterialPropertyBlock();
+                        BasePaint.Fill(b, paint);
+                        b.SetColor(BaseColorId, Color.white);
+                        r.SetPropertyBlock(b, i);
+                    }
+                }
+            }
+            ApplyVisual(t.structure);
+        }
     }
 
-    // Stat value at a tier (for "now → next" in the garage).
-    public float StatAt(int t, StatType stat)
+    // ---------- Guns ----------
+
+    public void SetGun(Tower t, TruckPart part)
     {
-        var tt = settings.towerTiers[Mathf.Clamp(t, 1, MaxTier) - 1];
-        return Evaluate(tt.weapon.BaseStat(stat), stat, tt.modifiers);
+        if (part == null || part.weapon == null || t.part == part) return;
+        t.part = part;
+        BuildGun(t, part.weapon);
+        GunsChanged?.Invoke();
+    }
+
+    public void SetAmmo(Tower t, AmmoType ammo)
+    {
+        if (t.def != null && !t.def.Accepts(ammo)) return;
+        t.ammo = ammo;
+        if (t.weapon != null) t.weapon.fixedAmmo = ammo;
+        GunsChanged?.Invoke();
+    }
+
+    public void GrantAmmo(Tower t, AmmoType ammo)
+    {
+        t.ammoOwned |= 1 << (int)ammo;
     }
 
     public bool AllStanding
@@ -251,24 +354,78 @@ public class BaseTowers : MonoBehaviour
         }
     }
 
-    static float Evaluate(float baseValue, StatType stat, StatModifier[] mods)
+    // Combined abstract fire power of all standing towers (debug overlay).
+    public float TotalDps
     {
-        float flat = 0f, percent = 0f, multiply = 1f;
-        if (mods != null)
-            foreach (var m in mods)
-            {
-                if (m.stat != stat) continue;
-                switch (m.kind)
-                {
-                    case ModifierKind.Flat: flat += m.value; break;
-                    case ModifierKind.Percent: percent += m.value; break;
-                    case ModifierKind.Multiply: multiply *= m.value; break;
-                }
-            }
-        return (baseValue + flat) * Mathf.Max(0f, 1f + percent) * multiply;
+        get
+        {
+            float sum = 0f;
+            foreach (var t in towers) if (!t.structure.destroyed) sum += t.Dps;
+            return sum;
+        }
     }
 
-    // Abstract fire power of one tower at the current level, damage per second (the
-    // "accuracy" share of shots that hit a crowd of ants).
-    public float DamagePerSecond => Stats.Damage * Mathf.Max(1, WeaponAt(tier).pellets) * Stats.FireRate * settings.abstractHitChance;
+    // ---------- Save ----------
+
+    public void ResetAll()
+    {
+        foreach (var t in towers)
+        {
+            t.ammo = AmmoType.Standard;
+            t.ammoOwned = 1;
+            SetDefault(t);
+        }
+        GunsChanged?.Invoke();
+    }
+
+    void SetDefault(Tower t)
+    {
+        var def = DefaultDef;
+        var part = PartFor(def);
+        t.part = part;
+        BuildGun(t, part != null ? part.weapon : def);
+    }
+
+    public void Capture(BaseState state)
+    {
+        int n = towers.Count;
+        state.towerWeapon = new string[n];
+        state.towerAmmo = new int[n];
+        state.towerAmmoOwned = new int[n];
+        for (int i = 0; i < n; i++)
+        {
+            state.towerWeapon[i] = towers[i].WeaponId;
+            state.towerAmmo[i] = (int)towers[i].ammo;
+            state.towerAmmoOwned[i] = towers[i].ammoOwned;
+        }
+    }
+
+    public void Restore(BaseState state)
+    {
+        bool has = state.towerWeapon != null && state.towerWeapon.Length == towers.Count;
+        // A save from before the rework had one shared tier: tier 2 (the twin gun) goes onto every tower.
+        WeaponDefinition legacy = !has && state.towerTier >= 2 && settings.towerTiers.Length >= 2 ? settings.towerTiers[1].weapon : null;
+        for (int i = 0; i < towers.Count; i++)
+        {
+            var t = towers[i];
+            if (has)
+            {
+                var part = Catalog != null ? Catalog.Find(state.towerWeapon[i]) : null;
+                if (part != null && part.weapon != null)
+                {
+                    t.part = part;
+                    t.ammo = (AmmoType)Mathf.Clamp(state.towerAmmo != null && i < state.towerAmmo.Length ? state.towerAmmo[i] : 0, 0, Enum.GetValues(typeof(AmmoType)).Length - 1);
+                    BuildGun(t, part.weapon);
+                }
+                t.ammoOwned = (state.towerAmmoOwned != null && i < state.towerAmmoOwned.Length ? state.towerAmmoOwned[i] : 0) | 1;
+                if (t.weapon != null) t.weapon.fixedAmmo = t.ammo;
+            }
+            else if (legacy != null)
+            {
+                t.part = PartFor(legacy);
+                BuildGun(t, t.part != null ? t.part.weapon : legacy);
+            }
+        }
+        GunsChanged?.Invoke();
+    }
 }

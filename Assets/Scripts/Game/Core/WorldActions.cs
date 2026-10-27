@@ -72,15 +72,99 @@ public static class WorldActions
         return true;
     }
 
-    // Gun tier 2 for all four base towers (twin 12.7 mm). Needs all four standing.
-    public static bool TryUpgradeTowers(int playerId)
+    // ---------- Base rework (BASE_REWORK.md): every purchase is paid from the shared storage and saved ----------
+
+    static BaseDefense DefenseFor(int playerId, out GameManager game)
     {
-        var game = GameManager.Instance;
-        var towers = game != null && game.baseController.defense != null ? game.baseController.defense.Towers : null;
-        if (towers == null || towers.Tier >= towers.MaxTier || !towers.AllStanding || game.TruckOfPlayer(playerId) == null) return false;
-        int price = towers.settings.towerTiers[towers.Tier].price;
+        game = GameManager.Instance;
+        if (game == null || game.IsDefeated || game.baseController.defense == null || game.TruckOfPlayer(playerId) == null) return null;
+        return game.baseController.defense;
+    }
+
+    // Puts a weapon part on one tower (price = the part's price, nothing refunded for the old gun).
+    public static bool TrySetTowerGun(int playerId, int tower, string partId)
+    {
+        var defense = DefenseFor(playerId, out var game);
+        var towers = defense != null ? defense.Towers : null;
+        if (towers == null || tower < 0 || tower >= towers.Towers.Count) return false;
+        var t = towers.Towers[tower];
+        var part = towers.Weapons().Find(p => p.id == partId);
+        if (part == null || t.part == part || t.structure.destroyed || !game.baseController.TrySpend(part.price)) return false;
+        towers.SetGun(t, part);
+        game.Save();
+        return true;
+    }
+
+    // Loads a tower with one ammo kind: bought once per tower (AmmoInfo.Price), switching to an owned kind is free.
+    public static bool TrySetTowerAmmo(int playerId, int tower, AmmoType ammo)
+    {
+        var defense = DefenseFor(playerId, out var game);
+        var towers = defense != null ? defense.Towers : null;
+        if (towers == null || tower < 0 || tower >= towers.Towers.Count) return false;
+        var t = towers.Towers[tower];
+        if (t.def == null || !t.def.Accepts(ammo) || t.ammo == ammo) return false;
+        if (!t.Owns(ammo))
+        {
+            if (!game.baseController.TrySpend(AmmoInfo.Price(ammo))) return false;
+            towers.GrantAmmo(t, ammo);
+        }
+        towers.SetAmmo(t, ammo);
+        game.Save();
+        return true;
+    }
+
+    // Next outer wall ring (1 or 2 extra layers).
+    public static bool TryBuildWallLayer(int playerId)
+    {
+        var defense = DefenseFor(playerId, out var game);
+        if (defense == null || defense.WallLayers >= BaseUpgrades.MaxLayers) return false;
+        if (!game.baseController.TrySpend(BaseUpgrades.LayerPrice[defense.WallLayers])) return false;
+        defense.SetWallLayers(defense.WallLayers + 1);
+        game.Save();
+        return true;
+    }
+
+    // Spikes (1), then spikes + barbed wire (2), on every standing wall ring.
+    public static bool TryUpgradeThorns(int playerId)
+    {
+        var defense = DefenseFor(playerId, out var game);
+        if (defense == null || defense.ThornTier >= BaseUpgrades.MaxThorns) return false;
+        if (!game.baseController.TrySpend(BaseUpgrades.ThornPrice[defense.ThornTier])) return false;
+        defense.SetThorns(defense.ThornTier + 1);
+        game.Save();
+        return true;
+    }
+
+    public static bool TrySetPaint(int playerId, int paint)
+    {
+        var defense = DefenseFor(playerId, out var game);
+        if (defense == null || paint < 0 || paint >= BaseUpgrades.PaintCount || paint == defense.Paint) return false;
+        if (!game.baseController.TrySpend(BaseUpgrades.Paints[paint].price)) return false;
+        defense.SetPaint(paint);
+        game.Save();
+        return true;
+    }
+
+    public static bool TryUpgradeLamps(int playerId)
+    {
+        var defense = DefenseFor(playerId, out var game);
+        if (defense == null || defense.LampTier >= BaseUpgrades.MaxLamps) return false;
+        if (!game.baseController.TrySpend(BaseUpgrades.LampPrice[defense.LampTier])) return false;
+        defense.SetLamps(defense.LampTier + 1);
+        game.Save();
+        return true;
+    }
+
+    // Lays the minefield the first time, later re-arms the mines that went off (per mine).
+    public static bool TryLayMines(int playerId)
+    {
+        var defense = DefenseFor(playerId, out var game);
+        var mines = defense != null ? defense.Mines : null;
+        if (mines == null) return false;
+        int price = mines.Laid ? mines.RearmCost : BaseUpgrades.MinefieldPrice;
+        if (mines.Laid && mines.Missing == 0) return false;
         if (!game.baseController.TrySpend(price)) return false;
-        towers.SetTier(towers.Tier + 1);
+        mines.LayOrRearm();
         game.Save();
         return true;
     }

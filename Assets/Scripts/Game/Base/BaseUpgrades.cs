@@ -1,0 +1,67 @@
+using UnityEngine;
+
+// Numbers, names and colours of the base upgrades that are not gun/wall tiers: extra wall layers, spikes and
+// barbed wire, camo paint, floor lamps and the minefield (Docs/Design/BASE_REWORK.md). One place to tune.
+public static class BaseUpgrades
+{
+    // ---------- Towers ----------
+    public const float TowerRateFactor = 0.75f;         // tower guns fire at this share of the truck rate of the same weapon
+
+    // ---------- Wall layers ----------
+    public const int MaxLayers = 2;                     // extra rings besides the perimeter wall
+    public const float LayerGap = 4f;                   // free ground between two rings
+    public static readonly int[] LayerPrice = { 600, 1100 };   // layer 1, layer 2
+
+    // ---------- Spikes / barbed wire ----------
+    public const int MaxThorns = 2;                     // 1 = spikes, 2 = spikes + barbed wire
+    public static readonly int[] ThornPrice = { 500, 900 };
+    public const float SpikeDps = 14f;                  // damage per second to every ant touching a wall
+    public const float WireDps = 9f;                    // extra, from level 2
+    public const float WireSlowSeconds = 0.6f;          // frozen-style slow refreshed while an ant is in the wire
+    public const float ThornReach = 2.2f;               // metres from the outer face of a ring
+
+    // ---------- Paint ----------
+    public struct Paint
+    {
+        public string name;
+        public string note;
+        public Color a, b, c;       // three blotch colours of the pattern (a = ground tone)
+        public int price;
+    }
+
+    public static readonly Paint[] Paints =
+    {
+        new Paint { name = "Заводская", note = "Как с завода", a = Color.white, b = Color.white, c = Color.white, price = 0 },
+        new Paint { name = "Лесной камуфляж", note = "Зелёный, коричневый, чёрный", a = new Color(0.30f, 0.38f, 0.20f), b = new Color(0.40f, 0.30f, 0.17f), c = new Color(0.10f, 0.13f, 0.08f), price = 120 },
+        new Paint { name = "Пустыня", note = "Песок, охра, рыжий", a = new Color(0.72f, 0.62f, 0.42f), b = new Color(0.60f, 0.45f, 0.27f), c = new Color(0.46f, 0.34f, 0.22f), price = 120 },
+        new Paint { name = "Зима", note = "Белый, серый, сталь", a = new Color(0.86f, 0.89f, 0.91f), b = new Color(0.62f, 0.67f, 0.71f), c = new Color(0.40f, 0.45f, 0.50f), price = 120 },
+        new Paint { name = "Ночной город", note = "Графит, тёмно-синий, серый", a = new Color(0.22f, 0.24f, 0.27f), b = new Color(0.13f, 0.15f, 0.20f), c = new Color(0.36f, 0.38f, 0.40f), price = 120 },
+    };
+    public static int PaintCount => Paints.Length;
+
+    // ---------- Lamps ----------
+    public const int MaxLamps = 2;
+    public static readonly int[] LampPrice = { 450, 800 };
+    public static readonly Color LampWarm = new Color(1f, 0.74f, 0.42f);        // level 1: dim, warm
+    public static readonly Color LampNeutral = new Color(1f, 0.93f, 0.78f);     // level 2: bright, soft white (pure neutral white read as grey pools)
+    public static Color LampColor(int level) => level >= 2 ? LampNeutral : LampWarm;
+    public static float LampIntensity(int level) => level >= 2 ? 380f : 150f;
+    public static float LampRange(int level) => level >= 2 ? 62f : 40f;
+    public static float LampPoolAlpha(int level) => level >= 2 ? 0.2f : 0.26f;
+    public static float LampPoolSize(int level) => level >= 2 ? 19f : 16f;
+
+    // ---------- Minefield ----------
+    public const int MineCount = 96;
+    public static int MinefieldPrice = 700;             // lay the field
+    public const int MineRearmPrice = 8;                // per missing mine
+    public const float MineTrigger = 1.4f;              // an ant this close sets it off
+    public const float MineRadius = 4f;
+    public const float MineDamage = 240f;
+    public const float MineBandNear = 12f;              // field starts this far outside the outermost possible ring
+    public const float MineBandFar = 30f;
+    public const float MineSpacing = 6.2f;              // along the perimeter
+
+    public static string LayerName(int n) => n <= 0 ? "Одна стена" : n == 1 ? "Две стены" : "Три стены";
+    public static string ThornName(int n) => n <= 0 ? "Нет" : n == 1 ? "Шипы" : "Шипы и колючая проволока";
+    public static string LampName(int n) => n <= 0 ? "Нет" : n == 1 ? "Тёплый свет" : "Яркий белый свет";
+}

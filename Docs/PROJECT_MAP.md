@@ -29,7 +29,8 @@ Folders: Ants, Base, Cards, Core, Economy, Environment, Quests, Save, Skills, Tr
 
 ## Pitfalls
 - `GameManager` is the hub: scene-wired refs; `Instance` set in `Awake`, game starts in `Start` (`StartGame` -> `NewGame`/`ApplySave`). Other singletons: `AntManager.Instance`, `CardsPanel.Instance`, static `Sfx`, `Blood`.
-- Created from code via `[RuntimeInitializeOnLoadMethod(AfterSceneLoad)]`, not in the scene: `Sfx`, `Blood`, `SkillHud`, `SlotMachine`, `DayNightCycle`, `BaseLights`, `TyreTracks`, `ImpactFx`, `AmmoVfx`, `DamageNumbersFx`, `TuningPanel`, `GraphicsApplier`, `ScreenSetup`, `Ps1*`, `LegacyDataMigration`.
+- Created from code via `[RuntimeInitializeOnLoadMethod(AfterSceneLoad)]`, not in the scene: `Sfx`, `Blood`, `SkillHud`, `SlotMachine`, `DayNightCycle`, `TyreTracks`, `ImpactFx`, `AmmoVfx`, `DamageNumbersFx`, `TuningPanel`, `GraphicsApplier`, `ScreenSetup`, `Ps1*`, `LegacyDataMigration`.
 - Old scenes may have short arrays (`AntManager.Awake` resizes `roles`).
 - Static state (`EntityIds`, `FogOfWar`, `TargetModes`, `Difficulty`, `Evolution`) is reset/restored in `GameManager.StartGame`/`ApplySave`; new statics need the same. `WorldActions.Clear()` is never called (unsure whether stale registrations matter).
 - This map can go stale: grep a symbol before relying on it, and update the section when you add a new kind of content.
+- Base upgrades (BASE_REWORK.md): `Base/BaseUpgrades.cs` (prices, numbers, paints, lamp looks), `BaseTowers.cs` (10 towers, per-tower gun + ammo), `WallThorns.cs`, `BaseMines.cs`, `BaseLamps.cs`, `BasePaint.cs`, extra wall rings in `BaseDefense`; purchases in `WorldActions.Try*` (tower gun/ammo, wall layer, thorns, paint, lamps, mines); window `UI/BaseWindow.cs` (hosted by `GarageUI`). Save: `BaseState` fields `towerWeapon/towerAmmo/towerAmmoOwned`, `wallLayers`, `thornTier`, `paint`, `lampTier`, `minesLaid`, `mineAlive`.

@@ -1,0 +1,626 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+
+// The "База" window of the garage (Docs/Design/BASE_REWORK.md): six tabs of big cards, each card shows the state,
+// what the next step gives and one large button with the price. Everything is bought through WorldActions.
+// Content is rebuilt only when something it shows changes (see Signature), so scrolling and presses stay calm.
+public class BaseWindow
+{
+    const float ButtonW = 380f, ButtonH = 72f;
+    static readonly string[] TabNames = { "Ремонт", "Башни", "Стены", "Свет", "Окраска", "Мины" };
+
+    readonly GameManager game;
+    readonly BaseController baseController;
+    readonly GameObject root;
+    readonly Text header, hint;
+    readonly Button[] tabButtons = new Button[TabNames.Length];
+    readonly Text[] tabLabels = new Text[TabNames.Length];
+    readonly RectTransform content;
+    readonly ScrollRect scroll;
+
+    int tab, tower, lastSignature = int.MinValue;
+    bool dirty = true;
+    int lastTab = -1;
+
+    // Preview bar (see BasePreview): shown instead of the window while an unbought upgrade is on display.
+    readonly GarageView garageView;
+    readonly CanvasGroup panelGroup;
+    readonly GameObject bar;
+    readonly Text barTitle;
+    readonly Transform viewRow;
+    BasePreview preview;
+    Func<bool> previewCan, previewBuy;
+    int previewPrice, previewView;
+    Button previewBuyButton;
+    Text previewBuyLabel;
+
+    public GameObject Root => root;
+    public bool IsOpen => root.activeSelf;
+    public bool Previewing => bar.activeSelf;
+    public int CurrentTab => tab;
+    public int CurrentTower => tower;
+    public BaseView View;
+
+    // A spot of the base view was clicked: show that tab (and tower).
+    public void SelectPlace(int newTab, int newTower)
+    {
+        if (bar.activeSelf) EndPreview();
+        tab = Mathf.Clamp(newTab, 0, TabNames.Length - 1);
+        if (newTower >= 0) tower = newTower;
+        dirty = true;
+    }
+
+    BaseDefense Defense => baseController.defense;
+    int Storage => baseController.Storage;
+    int PlayerId => game.LocalPlayer != null ? game.LocalPlayer.id : -1;
+
+    public BaseWindow(Transform canvas, GameManager game, BaseController baseController, GarageView garageView, Action close)
+    {
+        this.game = game;
+        this.baseController = baseController;
+        this.garageView = garageView;
+        var panel = SovietUI.LargePanel("Base", canvas);
+        panelGroup = panel.gameObject.AddComponent<CanvasGroup>();
+        // Side panel: the base stays visible on the left (BaseView).
+        UIFactory.Place(panel.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-1010f, 16f), new Vector2(-16f, -16f));
+        root = panel.gameObject;
+
+        header = SovietUI.Label("Header", panel.transform, 36, TextAnchor.MiddleLeft);
+        UIFactory.Place(header.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(30f, -76f), new Vector2(-250f, -10f));
+        var closeButton = SovietUI.FlatButton("Close", panel.transform, close, out var closeLabel, 26);
+        closeLabel.text = "К грузовику";
+        UIFactory.Place((RectTransform)closeButton.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-240f, -78f), new Vector2(-24f, -10f));
+
+        // Segmented tab bar.
+        var tabBar = new GameObject("Tabs", typeof(RectTransform));
+        tabBar.transform.SetParent(panel.transform, false);
+        UIFactory.Place((RectTransform)tabBar.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(24f, -156f), new Vector2(-24f, -88f));
+        var row = tabBar.AddComponent<HorizontalLayoutGroup>();
+        row.spacing = 8f;
+        row.childControlWidth = row.childControlHeight = true;
+        row.childForceExpandWidth = row.childForceExpandHeight = true;
+        for (int i = 0; i < TabNames.Length; i++)
+        {
+            int index = i;
+            tabButtons[i] = SovietUI.FlatButton("Tab" + i, tabBar.transform, () => SelectTab(index), out tabLabels[i], 22);
+            tabLabels[i].text = TabNames[i];
+        }
+
+        hint = SovietUI.Body("Hint", panel.transform, 22, TextAnchor.MiddleLeft, SovietUI.Muted);
+        UIFactory.Place(hint.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(34f, -200f), new Vector2(-34f, -160f));
+
+        // Scrolling list of cards.
+        var viewGo = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
+        var view = (RectTransform)viewGo.transform;
+        view.SetParent(panel.transform, false);
+        UIFactory.Place(view, Vector2.zero, Vector2.one, new Vector2(24f, 22f), new Vector2(-24f, -204f));
+        var catcher = viewGo.AddComponent<Image>();
+        catcher.color = new Color(0f, 0f, 0f, 0f);
+        var contentGo = new GameObject("Content", typeof(RectTransform));
+        content = (RectTransform)contentGo.transform;
+        content.SetParent(view, false);
+        content.anchorMin = new Vector2(0f, 1f);
+        content.anchorMax = new Vector2(1f, 1f);
+        content.pivot = new Vector2(0.5f, 1f);
+        content.sizeDelta = Vector2.zero;       // a fresh RectTransform is 100 x 100: stretched, that would widen the content
+        content.anchoredPosition = Vector2.zero;
+        var list = contentGo.AddComponent<VerticalLayoutGroup>();
+        list.spacing = 10f;
+        list.padding = new RectOffset(6, 6, 4, 14);
+        list.childControlWidth = list.childControlHeight = true;
+        list.childForceExpandWidth = true;
+        list.childForceExpandHeight = false;
+        contentGo.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        scroll = viewGo.AddComponent<ScrollRect>();
+        scroll.viewport = view;
+        scroll.content = content;
+        scroll.horizontal = false;
+        scroll.vertical = true;
+        scroll.movementType = ScrollRect.MovementType.Clamped;
+        scroll.scrollSensitivity = 60f;
+
+        // Preview bar at the bottom of the screen: title, camera views, buy, back.
+        var barPanel = SovietUI.LargePanel("BasePreviewBar", canvas);
+        bar = barPanel.gameObject;
+        UIFactory.Place(barPanel.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-760f, 18f), new Vector2(760f, 188f));
+        barTitle = SovietUI.Label("Title", bar.transform, 30, TextAnchor.MiddleLeft);
+        UIFactory.Place(barTitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(24f, -58f), new Vector2(-24f, -8f));
+        var viewsGo = new GameObject("Views", typeof(RectTransform));
+        viewsGo.transform.SetParent(bar.transform, false);
+        UIFactory.Place((RectTransform)viewsGo.transform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(24f, 16f), new Vector2(-24f, 100f));
+        viewRow = viewsGo.transform;
+        var viewsLayout = viewsGo.AddComponent<HorizontalLayoutGroup>();
+        viewsLayout.spacing = 8f;
+        viewsLayout.childControlWidth = viewsLayout.childControlHeight = true;
+        viewsLayout.childForceExpandWidth = viewsLayout.childForceExpandHeight = true;
+        var tip = SovietUI.Body("Tip", bar.transform, 20, TextAnchor.MiddleLeft, SovietUI.Muted);
+        tip.text = "Мышь с зажатой кнопкой — вращать камеру, колесо — приблизить";
+        UIFactory.Place(tip.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(24f, 102f), new Vector2(-24f, 128f));
+        bar.SetActive(false);
+    }
+
+    public void Open()
+    {
+        root.SetActive(true);
+        dirty = true;
+        if (View != null) View.Show();
+        Refresh();
+    }
+
+    public void Close()
+    {
+        EndPreview();
+        root.SetActive(false);
+        if (View != null) View.Hide();
+    }
+
+    // ---------- Preview ----------
+
+    // Shows an upgrade without buying it: 'apply' puts it on the base, the bar offers camera views, buy and back.
+    void Look(Transform card, BasePreview.Kind kind, int towerIndex, string title, int price, Func<bool> can, Func<bool> buy, Action apply)
+    {
+        var button = SovietUI.FlatButton("Look", card, () => BeginPreview(kind, towerIndex, title, price, can, buy, apply), out var label, 23);
+        label.text = "Смотреть";
+        Fit(button.gameObject, 170f, ButtonH, 0f);
+    }
+
+    void BeginPreview(BasePreview.Kind kind, int towerIndex, string title, int price, Func<bool> can, Func<bool> buy, Action apply)
+    {
+        var d = Defense;
+        if (d == null) return;
+        if (preview == null) preview = new BasePreview(d);
+        preview.Show(kind, towerIndex, apply);
+        previewCan = can;
+        previewBuy = buy;
+        previewPrice = price;
+        barTitle.text = "ПРОСМОТР   " + title;
+        panelGroup.alpha = 0f;
+        panelGroup.blocksRaycasts = false;
+        panelGroup.interactable = false;
+        bar.SetActive(true);
+        garageView.SetHidden(true);
+        BuildViewButtons();
+        SelectView(0);
+        UpdateBar();
+    }
+
+    void BuildViewButtons()
+    {
+        for (int i = viewRow.childCount - 1; i >= 0; i--)
+        {
+            var child = viewRow.GetChild(i).gameObject;
+            child.SetActive(false);
+            UnityEngine.Object.Destroy(child);
+        }
+        for (int i = 0; i < preview.Views.Count; i++)
+        {
+            int index = i;
+            var b = SovietUI.FlatButton("View" + i, viewRow, () => SelectView(index), out var label, 22);
+            label.text = preview.Views[i].name;
+        }
+        AddBuyButtons();
+    }
+
+    // Buy and back buttons live at the end of the same row.
+    void AddBuyButtons()
+    {
+        var buy = SovietUI.FlatButton("PreviewBuy", viewRow, BuyPreview, out var buyLabel, 22);
+        var back = SovietUI.FlatButton("PreviewBack", viewRow, EndPreview, out var backLabel, 22);
+        backLabel.text = "Назад";
+        Fit(buy.gameObject, 260f, 0f, 0f);
+        Fit(back.gameObject, 150f, 0f, 0f);
+        previewBuyButton = buy;
+        previewBuyLabel = buyLabel;
+    }
+
+
+
+    void SelectView(int index)
+    {
+        if (preview == null || preview.Views.Count == 0) return;
+        previewView = Mathf.Clamp(index, 0, preview.Views.Count - 1);
+        var v = preview.Views[previewView];
+        var follow = garageView != null ? garageView.cameraFollow : null;
+        if (follow != null) follow.FocusGarage(v.focus, v.yaw, v.pitch, v.dist);
+        int k = 0;
+        for (int i = 0; i < viewRow.childCount; i++)
+        {
+            var b = viewRow.GetChild(i).GetComponent<Button>();
+            if (b == null || !b.name.StartsWith("View")) continue;
+            b.image.color = k == previewView ? Color.white : new Color(0.62f, 0.62f, 0.62f, 1f);
+            k++;
+        }
+    }
+
+    void UpdateBar()
+    {
+        if (previewBuyButton == null) return;
+        previewBuyLabel.text = $"Купить\n{previewPrice} био";
+        previewBuyButton.interactable = previewCan != null && previewCan() && Storage >= previewPrice;
+    }
+
+    void BuyPreview()
+    {
+        var buy = previewBuy;
+        EndPreview();                       // the base goes back first: purchases step from the committed state
+        if (buy != null && buy()) dirty = true;
+    }
+
+    public void EndPreview()
+    {
+        if (!bar.activeSelf) return;
+        if (preview != null) preview.End();
+        bar.SetActive(false);
+        panelGroup.alpha = 1f;
+        panelGroup.blocksRaycasts = true;
+        panelGroup.interactable = true;
+        garageView.SetHidden(root.activeSelf);      // the base view keeps the garage UI hidden
+        var follow = garageView.cameraFollow;
+        if (follow != null) follow.ClearGarageFocus();
+        if (root.activeSelf && View != null) View.Overview();
+        dirty = true;
+    }
+
+    void SelectTab(int index)
+    {
+        tab = index;
+        dirty = true;
+    }
+
+    // ---------- Frame ----------
+
+    // Called every frame while the window is open: rebuilds the cards when a number they show changed.
+    public void Refresh()
+    {
+        var defense = Defense;
+        if (defense == null || !root.activeSelf) return;
+        if (View != null) View.Sync();
+        if (bar.activeSelf) { UpdateBar(); return; }
+        int signature = Signature(defense);
+        if (!dirty && signature == lastSignature) return;
+        dirty = false;
+        lastSignature = signature;
+        Rebuild(defense);
+    }
+
+    int Signature(BaseDefense d)
+    {
+        unchecked
+        {
+            int h = Storage;
+            h = h * 31 + tab;
+            h = h * 31 + tower;
+            h = h * 31 + d.WallTier;
+            h = h * 31 + d.WallLayers;
+            h = h * 31 + d.ThornTier;
+            h = h * 31 + d.LampTier;
+            h = h * 31 + d.Paint;
+            h = h * 31 + (d.Mines != null ? d.Mines.Alive * 2 + (d.Mines.Laid ? 1 : 0) : 0);
+            foreach (StructureKind k in new[] { StructureKind.Wall, StructureKind.Gate, StructureKind.Tower, StructureKind.Garage })
+            {
+                h = h * 31 + d.TotalHealth(k, out _);
+                h = h * 31 + d.RebuildCost(k, out int destroyed) + destroyed;
+            }
+            if (d.Towers != null)
+                foreach (var t in d.Towers.Towers)
+                    h = h * 31 + (t.WeaponId != null ? t.WeaponId.GetHashCode() : 0) + (int)t.ammo * 7 + t.ammoOwned * 13 + (t.structure != null && t.structure.destroyed ? 1 : 0);
+            return h;
+        }
+    }
+
+    void Rebuild(BaseDefense d)
+    {
+        float keep = lastTab == tab ? content.anchoredPosition.y : 0f;
+        lastTab = tab;
+        for (int i = content.childCount - 1; i >= 0; i--)
+        {
+            var child = content.GetChild(i).gameObject;
+            child.SetActive(false);
+            UnityEngine.Object.Destroy(child);
+        }
+        header.text = $"БАЗА     Склад: {SovietUI.Rich.Hi(Storage.ToString())} био";
+        for (int i = 0; i < tabButtons.Length; i++)
+        {
+            bool on = i == tab;
+            tabLabels[i].color = on ? SovietUI.Amber : SovietUI.Cream;
+            tabButtons[i].image.color = on ? Color.white : new Color(0.62f, 0.62f, 0.62f, 1f);
+        }
+        switch (tab)
+        {
+            case 0: RepairTab(d); break;
+            case 1: TowersTab(d); break;
+            case 2: WallsTab(d); break;
+            case 3: LampsTab(d); break;
+            case 4: PaintTab(d); break;
+            default: MinesTab(d); break;
+        }
+        content.anchoredPosition = new Vector2(0f, keep);
+    }
+
+    // ---------- Tabs ----------
+
+    static string KindName(StructureKind kind)
+    {
+        switch (kind)
+        {
+            case StructureKind.Wall: return "Стены";
+            case StructureKind.Gate: return "Ворота";
+            case StructureKind.Tower: return "Башни";
+            default: return "Гараж";
+        }
+    }
+
+    void RepairTab(BaseDefense d)
+    {
+        hint.text = "Ремонт и восстановление — за биомассу со склада";
+        foreach (StructureKind kind in new[] { StructureKind.Wall, StructureKind.Gate, StructureKind.Tower, StructureKind.Garage })
+        {
+            int hp = d.TotalHealth(kind, out float max);
+            int repairCost = d.RepairCost(kind, out float missing, out int damaged);
+            int rebuildCost = d.RebuildCost(kind, out int destroyed);
+            var card = Card(116f);
+            Info(card, KindName(kind) + "\n" + SovietUI.Rich.Small($"прочность {hp} / {Mathf.RoundToInt(max)}" +
+                (destroyed > 0 ? ", " + SovietUI.Rich.Bad($"разрушено: {destroyed}") : ""), 21));
+            var k = kind;
+            Buy(card, damaged > 0 ? $"Починить {Mathf.RoundToInt(missing)} HP\n{repairCost} био" : "Всё цело",
+                damaged > 0 && Storage >= repairCost, () => WorldActions.TryRepairBase(PlayerId, k, false), 270f);
+            Buy(card, destroyed > 0 ? $"Восстановить ({destroyed})\n{rebuildCost} био" : "Нечего строить",
+                destroyed > 0 && Storage >= rebuildCost, () => WorldActions.TryRepairBase(PlayerId, k, true), 270f);
+        }
+    }
+
+    void TowersTab(BaseDefense d)
+    {
+        var towers = d.Towers;
+        if (towers == null || towers.Towers.Count == 0) { hint.text = "Башен нет"; return; }
+        tower = Mathf.Clamp(tower, 0, towers.Towers.Count - 1);
+        hint.text = "Орудие покупается для каждой башни отдельно, патроны — один вид на башню";
+
+        // Tower picker: a row of big square buttons.
+        var pick = Row(84f);
+        for (int i = 0; i < towers.Towers.Count; i++)
+        {
+            int index = i;
+            var t = towers.Towers[i];
+            var b = SovietUI.FlatButton("Tower" + i, pick, () => { tower = index; dirty = true; }, out var label, 30);
+            bool selected = i == tower;
+            bool broken = t.structure != null && t.structure.destroyed;
+            label.text = (i + 1).ToString();
+            label.color = broken ? SovietUI.Danger : selected ? SovietUI.Amber : SovietUI.Cream;
+            b.image.color = selected ? Color.white : new Color(0.6f, 0.6f, 0.6f, 1f);
+            Fit(b.gameObject, 0f, 76f, 1f);
+        }
+
+        var tw = towers.Towers[tower];
+        bool destroyedTower = tw.structure != null && tw.structure.destroyed;
+        var summary = Card(150f);
+        string ammoLine = $"Патроны: {SovietUI.Rich.Hi(AmmoInfo.Name(tw.ammo))}";
+        Info(summary, $"Башня {tower + 1}" + (destroyedTower ? "  " + SovietUI.Rich.Bad("разрушена") : "") + "\n" +
+            SovietUI.Rich.Small($"Орудие: {SovietUI.Rich.Hi(tw.WeaponName)}\nДальность {Mathf.RoundToInt(tw.Range)} м,  урон/с ≈ {Mathf.RoundToInt(tw.Dps)}\n{ammoLine}", 21));
+
+        Heading("Орудие");
+        foreach (var part in towers.Weapons())
+        {
+            var w = part.weapon;
+            bool installed = tw.part == part;
+            int rest = 0;
+            foreach (var other in towers.Towers) if (other.part != part && !(other.structure != null && other.structure.destroyed)) rest++;
+            var card = Card(116f);
+            float shots = w.BaseStat(StatType.FireRate) * BaseUpgrades.TowerRateFactor;
+            Info(card, part.displayName + "\n" + SovietUI.Rich.Small($"урон {SovietUI.Rich.Hi((w.damage * Mathf.Max(1, w.pellets)).ToString("0"))} x {shots:0.0}/с   цена {part.price} био", 21));
+            string partId = part.id;
+            if (!installed && !destroyedTower)
+            {
+                int ti = tower;
+                var twc = tw;
+                var partRef = part;
+                Look(card, BasePreview.Kind.Tower, ti, $"Башня {ti + 1}: {part.displayName}", part.price, () => true,
+                    () => WorldActions.TrySetTowerGun(PlayerId, ti, partId), () => towers.SetGun(twc, partRef));
+            }
+            Buy(card, installed ? "Установлено" : $"На башню {tower + 1}\n{part.price} био", !installed && !destroyedTower && Storage >= part.price,
+                () => WorldActions.TrySetTowerGun(PlayerId, tower, partId), 250f);
+            var captured = part;
+            Buy(card, rest == 0 ? "Везде" : $"На все ({rest})\n{rest * part.price} био", rest > 0 && Storage >= rest * part.price,
+                () => SetAll(captured), 250f);
+        }
+
+        Heading("Патроны для башни " + (tower + 1));
+        var ammoTypes = new List<AmmoType> { AmmoType.Standard };
+        ammoTypes.AddRange(AmmoInfo.Special);
+        foreach (var ammo in ammoTypes)
+        {
+            if (tw.def != null && !tw.def.Accepts(ammo)) continue;
+            bool current = tw.ammo == ammo, owned = tw.Owns(ammo);
+            int price = AmmoInfo.Price(ammo);
+            var card = Card(104f);
+            Info(card, AmmoInfo.Name(ammo) + "\n" + SovietUI.Rich.Small(SovietUI.Rich.Mute(AmmoInfo.Description(ammo)), 19));
+            var a = ammo;
+            string label = current ? "Заряжено" : owned ? "Зарядить" : $"Купить\n{price} био";
+            Buy(card, label, !current && !destroyedTower && (owned || Storage >= price), () => WorldActions.TrySetTowerAmmo(PlayerId, tower, a), ButtonW - 100f);
+        }
+    }
+
+    // One weapon on every standing tower that does not have it, as far as the storage reaches.
+    bool SetAll(TruckPart part)
+    {
+        var towers = Defense.Towers;
+        bool any = false;
+        for (int i = 0; i < towers.Towers.Count; i++)
+        {
+            var t = towers.Towers[i];
+            if (t.part == part || (t.structure != null && t.structure.destroyed)) continue;
+            if (!WorldActions.TrySetTowerGun(PlayerId, i, part.id)) break;
+            any = true;
+        }
+        return any;
+    }
+
+    void WallsTab(BaseDefense d)
+    {
+        hint.text = "Внешние кольца и шипы работают на всех стенах";
+        int storage = Storage;
+
+        // Tier of the perimeter wall.
+        int wt = d.WallTier, wmax = d.MaxWallTier;
+        bool maxed = wt >= wmax;
+        var cur = d.WallTierDef(wt);
+        string stats = $"Прочность сегмента {Mathf.RoundToInt(d.settings.segmentHealth * cur.healthMultiplier)}";
+        if (!maxed) stats += " → " + SovietUI.Rich.Ok(Mathf.RoundToInt(d.settings.segmentHealth * d.WallTierDef(wt + 1).healthMultiplier).ToString());
+        var tierCard = Card(128f);
+        Info(tierCard, $"Материал стен: уровень {wt} / {wmax} — {(wt >= 2 ? "усиленный бетон" : "обычные")}\n" + SovietUI.Rich.Small(stats, 21));
+        int tierPrice = maxed ? 0 : d.WallTierDef(wt + 1).price;
+        if (!maxed) Look(tierCard, BasePreview.Kind.Walls, -1, $"Стены: уровень {wt + 1}", tierPrice, () => true, () => WorldActions.TryUpgradeWalls(PlayerId), () => d.SetWallTier(wt + 1));
+        Buy(tierCard, maxed ? "Максимум" : $"Усилить до {wt + 1}\n{tierPrice} био", !maxed && storage >= tierPrice, () => WorldActions.TryUpgradeWalls(PlayerId));
+
+        // Extra rings.
+        int layers = d.WallLayers;
+        bool layersMaxed = layers >= BaseUpgrades.MaxLayers;
+        var layerCard = Card(128f);
+        Info(layerCard, $"Слои стен: {BaseUpgrades.LayerName(layers)}" + (layersMaxed ? "" : " → " + SovietUI.Rich.Ok(BaseUpgrades.LayerName(layers + 1))) + "\n" +
+            SovietUI.Rich.Small("Дополнительное кольцо снаружи с проездом у ворот. Муравьям придётся прогрызать несколько стен.", 20));
+        int layerPrice = layersMaxed ? 0 : BaseUpgrades.LayerPrice[layers];
+        if (!layersMaxed) Look(layerCard, BasePreview.Kind.Walls, -1, $"Слои стен: {BaseUpgrades.LayerName(layers + 1)}", layerPrice, () => true, () => WorldActions.TryBuildWallLayer(PlayerId), () => d.SetWallLayers(layers + 1));
+        Buy(layerCard, layersMaxed ? "Максимум" : $"Построить кольцо {layers + 1}\n{layerPrice} био", !layersMaxed && storage >= layerPrice, () => WorldActions.TryBuildWallLayer(PlayerId));
+
+        // Spikes and barbed wire.
+        int th = d.ThornTier;
+        bool thMaxed = th >= BaseUpgrades.MaxThorns;
+        var thornCard = Card(140f);
+        Info(thornCard, $"Защита стен: {BaseUpgrades.ThornName(th)}" + (thMaxed ? "" : " → " + SovietUI.Rich.Ok(BaseUpgrades.ThornName(th + 1))) + "\n" +
+            SovietUI.Rich.Small($"Шипы: {BaseUpgrades.SpikeDps:0} урона/с каждому муравью у стены. Проволока: ещё {BaseUpgrades.WireDps:0} урона/с и замедление.", 20));
+        int thPrice = thMaxed ? 0 : BaseUpgrades.ThornPrice[th];
+        if (!thMaxed) Look(thornCard, BasePreview.Kind.Walls, -1, $"Защита стен: {BaseUpgrades.ThornName(th + 1)}", thPrice, () => true, () => WorldActions.TryUpgradeThorns(PlayerId), () => d.SetThorns(th + 1));
+        Buy(thornCard, thMaxed ? "Максимум" : $"{BaseUpgrades.ThornName(th + 1)}\n{thPrice} био", !thMaxed && storage >= thPrice, () => WorldActions.TryUpgradeThorns(PlayerId));
+    }
+
+    void LampsTab(BaseDefense d)
+    {
+        hint.text = "Светят ночью. Лампы стоят на земле вдоль стен и у ангара";
+        for (int level = 1; level <= BaseUpgrades.MaxLamps; level++)
+        {
+            bool owned = d.LampTier >= level, ready = d.LampTier == level - 1;
+            var card = Card(128f);
+            var swatch = UIFactory.Image("Swatch", card, BaseUpgrades.LampColor(level));
+            Fit(swatch.gameObject, 56f, 56f, 0f);
+            Info(card, BaseUpgrades.LampName(level) + (owned ? "  " + SovietUI.Rich.Ok("установлено") : "") + "\n" + SovietUI.Rich.Small(
+                level == 1 ? "Приглушённый тёплый свет, небольшой радиус." : "Яркий нейтральный белый свет, большой радиус.", 21));
+            int price = BaseUpgrades.LampPrice[level - 1];
+            string label = owned ? "Установлено" : !ready ? "Нужен уровень 1" : $"Установить\n{price} био";
+            if (!owned)
+            {
+                int lvl = level;
+                Look(card, BasePreview.Kind.Lamps, -1, "Свет: " + BaseUpgrades.LampName(lvl), price, () => ready, () => WorldActions.TryUpgradeLamps(PlayerId), () => d.SetLamps(lvl));
+            }
+            Buy(card, label, ready && Storage >= price, () => WorldActions.TryUpgradeLamps(PlayerId));
+        }
+    }
+
+    void PaintTab(BaseDefense d)
+    {
+        hint.text = "Краска меняет цвет стен, башен, ворот и ангара";
+        for (int i = 0; i < BaseUpgrades.PaintCount; i++)
+        {
+            var p = BaseUpgrades.Paints[i];
+            bool current = d.Paint == i;
+            var card = Card(116f);
+            var sw = new GameObject("Swatches", typeof(RectTransform));
+            sw.transform.SetParent(card, false);
+            var swRow = sw.AddComponent<HorizontalLayoutGroup>();
+            swRow.spacing = 4f;
+            swRow.childControlWidth = swRow.childControlHeight = true;
+            Fit(sw, 156f, 56f, 0f);
+            foreach (var c in new[] { p.a, p.b, p.c }) Fit(UIFactory.Image("Dot", sw.transform, c).gameObject, 48f, 56f, 0f);
+            Info(card, p.name + (current ? "  " + SovietUI.Rich.Ok("выбрано") : "") + "\n" + SovietUI.Rich.Small(SovietUI.Rich.Mute(p.note), 21));
+            int index = i;
+            if (!current) Look(card, BasePreview.Kind.Paint, -1, "Окраска: " + p.name, p.price, () => true, () => WorldActions.TrySetPaint(PlayerId, index), () => d.SetPaint(index));
+            Buy(card, current ? "Выбрано" : p.price > 0 ? $"Покрасить\n{p.price} био" : "Вернуть заводскую", !current && Storage >= p.price, () => WorldActions.TrySetPaint(PlayerId, index));
+        }
+    }
+
+    void MinesTab(BaseDefense d)
+    {
+        var mines = d.Mines;
+        if (mines == null) { hint.text = "Минные поля недоступны"; return; }
+        hint.text = "Мины срабатывают только на муравьёв. Грузовик безопасно проезжает";
+        var card = Card(170f);
+        string state = mines.Laid
+            ? $"Мин в поле: {SovietUI.Rich.Hi(mines.Alive.ToString())} / {BaseUpgrades.MineCount}"
+            : "Поле не заложено";
+        Info(card, "Минное поле\n" + SovietUI.Rich.Small(state + $"\nУрон {BaseUpgrades.MineDamage:0}, радиус взрыва {BaseUpgrades.MineRadius:0} м\n" +
+            SovietUI.Rich.Mute("Вокруг базы за внешними кольцами стен"), 21));
+        string label;
+        bool can;
+        if (!mines.Laid) { label = $"Заложить поле\n{BaseUpgrades.MinefieldPrice} био"; can = Storage >= BaseUpgrades.MinefieldPrice; }
+        else if (mines.Missing == 0) { label = "Все мины на месте"; can = false; }
+        else { label = $"Восстановить ({mines.Missing})\n{mines.RearmCost} био"; can = Storage >= mines.RearmCost; }
+        if (!mines.Laid || mines.Missing > 0)
+            Look(card, BasePreview.Kind.Mines, -1, "Минное поле", mines.Laid ? mines.RearmCost : BaseUpgrades.MinefieldPrice, () => true,
+                () => WorldActions.TryLayMines(PlayerId), () => mines.Preview(true));
+        Buy(card, label, can, () => WorldActions.TryLayMines(PlayerId));
+    }
+
+    // ---------- Building blocks ----------
+
+    // A card is an inset with a horizontal layout: text first, buttons after it.
+    Transform Card(float height)
+    {
+        var image = SovietUI.Inset("Card", content);
+        var row = image.gameObject.AddComponent<HorizontalLayoutGroup>();
+        row.padding = new RectOffset(18, 14, 10, 10);
+        row.spacing = 12f;
+        row.childAlignment = TextAnchor.MiddleLeft;
+        row.childControlWidth = row.childControlHeight = true;
+        row.childForceExpandWidth = false;
+        row.childForceExpandHeight = false;
+        Fit(image.gameObject, 0f, height, 0f);
+        return image.transform;
+    }
+
+    Transform Row(float height)
+    {
+        var go = new GameObject("Row", typeof(RectTransform));
+        go.transform.SetParent(content, false);
+        var row = go.AddComponent<HorizontalLayoutGroup>();
+        row.spacing = 8f;
+        row.padding = new RectOffset(0, 0, 4, 4);
+        row.childControlWidth = row.childControlHeight = true;
+        row.childForceExpandWidth = row.childForceExpandHeight = true;
+        Fit(go, 0f, height, 0f);
+        return go.transform;
+    }
+
+    void Heading(string text)
+    {
+        var label = SovietUI.Label("Heading", content, 30, TextAnchor.LowerLeft, true, SovietUI.Amber);
+        label.text = text;
+        Fit(label.gameObject, 0f, 48f, 0f);
+    }
+
+    void Info(Transform card, string text)
+    {
+        var label = SovietUI.Body("Info", card, 26, TextAnchor.MiddleLeft);
+        label.text = text;
+        label.horizontalOverflow = HorizontalWrapMode.Wrap;
+        Fit(label.gameObject, 0f, 0f, 1f);
+    }
+
+    // A large button at the end of a card. `act` runs the purchase; any success rebuilds the window.
+    void Buy(Transform card, string text, bool enabled, Func<bool> act, float width = ButtonW)
+    {
+        var button = SovietUI.FlatButton("Action", card, () => { if (act()) dirty = true; }, out var label, 23);
+        label.text = text;
+        button.interactable = enabled;
+        Fit(button.gameObject, width, ButtonH, 0f);
+    }
+
+    static void Fit(GameObject go, float preferredWidth, float preferredHeight, float flexibleWidth)
+    {
+        var e = go.GetComponent<LayoutElement>();
+        if (e == null) e = go.AddComponent<LayoutElement>();
+        if (preferredWidth > 0f) e.preferredWidth = preferredWidth;
+        if (preferredHeight > 0f) { e.preferredHeight = preferredHeight; e.minHeight = preferredHeight; }
+        e.flexibleWidth = flexibleWidth;
+    }
+}

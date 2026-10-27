@@ -13,7 +13,7 @@ public class BaseController : MonoBehaviour
 
     [Header("Layout (base-local, metres)")]
     [Tooltip("Half size of the area inside the walls: x across (short side, the gates), y along the 1:2 rectangle.")]
-    public Vector2 innerHalfSize = new Vector2(32f, 64f);
+    public Vector2 innerHalfSize = new Vector2(64f, 64f);
     public Transform spawnPoint;
     [Tooltip("The garage. Trucks start (and respawn) on its turntable.")]
     public Hangar hangar;
@@ -57,7 +57,7 @@ public class BaseController : MonoBehaviour
     public float GateOpen { get { float m = 0f; foreach (var g in gates) m = Mathf.Max(m, g.open); return m; } }
     public float GateOpenAt(int i) => i >= 0 && i < gates.Count ? gates[i].open : 0f;
     public int GateCount => gates.Count;
-    public bool EnemiesNearGate { get { foreach (var g in gates) if (g.enemiesNear) return true; return false; } }
+    public bool EnemiesNearGate { get { foreach (var g in gates) if (g.unit.layer == 0 && g.enemiesNear) return true; return false; } }
 
     public enum GatePrompt { None, CanOpen }
     // The locked gate a truck inside the base is within reach of (null = none).
@@ -66,7 +66,7 @@ public class BaseController : MonoBehaviour
         if (truck == null || !truck.IsAlive || !IsInside(truck.transform.position)) return null;
         Vector3 local = transform.InverseTransformPoint(truck.transform.position);
         foreach (var g in gates)
-            if (g.open <= 0.05f && g.enemiesNear && InsideGateReach(g, local)) return g;
+            if (g.unit.layer == 0 && g.open <= 0.05f && g.enemiesNear && InsideGateReach(g, local)) return g;
         return null;
     }
 
@@ -81,6 +81,7 @@ public class BaseController : MonoBehaviour
         var g = LockedGateFor(truck);
         if (g == null) return false;
         g.manual = gateManualSeconds;
+        foreach (var o in gates) if (o.unit.side == g.unit.side) o.manual = gateManualSeconds;   // ring gates on the same line too
         return true;
     }
 
@@ -97,6 +98,7 @@ public class BaseController : MonoBehaviour
         var ants = AntManager.Instance;
         foreach (var g in gates)
         {
+            if (g.unit.layer > defense.WallLayers) continue;
             bool wasNear = g.enemiesNear;
             g.enemiesNear = Invaded;
             if (g.enemiesNear || ants == null || defense == null) continue;
@@ -170,6 +172,7 @@ public class BaseController : MonoBehaviour
             for (int i = 0; i < gates.Count; i++)
             {
                 var g = gates[i];
+                if (g.unit.layer > defense.WallLayers) continue;
                 if (OverlapsGate(truck, g) || (hasTrailers && GateTrailerOverlap(truck, g))) wantOpen[i] = true;
                 // Outside: always opens (a chased player must get in). Inside: only while no enemies are near the gate.
                 if (NearGate(local, truck, g) && (!inside || !g.enemiesNear)) wantOpen[i] = true;

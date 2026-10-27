@@ -133,6 +133,17 @@ public class GarageView : MonoBehaviour
         ClearHotspots();
     }
 
+    // Hides the whole garage UI (base preview shows the bare scene); the view stays open.
+    public void SetHidden(bool hidden)
+    {
+        if (root == null) return;
+        var g = root.GetComponent<CanvasGroup>();
+        if (g == null) g = root.AddComponent<CanvasGroup>();
+        g.alpha = hidden ? 0f : 1f;
+        g.blocksRaycasts = !hidden;
+        g.interactable = !hidden;
+    }
+
     // Puts the committed loadout back (also called before every save).
     public void CancelPreview()
     {

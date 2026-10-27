@@ -59,8 +59,18 @@ public class BaseState
     public int towerLevel = 1;       // legacy (5 stat levels), only read from old saves
     // Base upgrades (BASE_UPGRADES.md). baseUpgradesVersion 0 = old save: tiers 1, old tower levels refunded.
     public int baseUpgradesVersion;
-    public int towerTier = 1;
+    public int towerTier = 1;        // legacy since baseUpgradesVersion 2 (per-tower guns below); read once to migrate
     public int wallTier = 1;
+    // BASE_REWORK.md (baseUpgradesVersion 2): gun and single ammo per tower (index = tower), extra wall rings, spikes / wire, paint, lamps, mines.
+    public string[] towerWeapon = new string[0];
+    public int[] towerAmmo = new int[0];
+    public int[] towerAmmoOwned = new int[0];     // bit per AmmoType already bought for that tower
+    public int wallLayers;
+    public int thornTier;
+    public int paint;
+    public int lampTier;
+    public bool minesLaid;
+    public bool[] mineAlive = new bool[0];
     // Truck models found on the map and towed to the base (TruckSpecs ids).
     public string[] unlockedTrucks = new string[0];
 }
