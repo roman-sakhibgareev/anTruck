@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 
 // Global controls for the PS1 look. Every "Ps1/Lit" material reads the _Ps1_* shader globals pushed here.
@@ -13,11 +14,6 @@ public class Ps1Style : MonoBehaviour
     // Internal 3D resolution as a fraction of the screen (point-upscaled, UI stays full-res). Lower = chunkier pixels.
     // Applied by GraphicsApplier to the URP asset (renderScale + Point upscaling filter). Tweak this one number.
     public const float PixelScale = 0.5f;   // = Medium pixelation (default)
-    // Player option "Pixelation" (GameSettings.Pixelation): 0 off, 1 low, 2 medium (the look before the option existed), 3 high.
-    public static readonly string[] PixelNames = { "Выкл", "Низкая", "Средняя", "Высокая" };
-    public static readonly float[] PixelScales = { 1f, 0.75f, 0.5f, 0.35f };   // internal 3D resolution
-    public static readonly float[] PixelBits = { 8f, 5f, 4f, 4f };             // bits per colour channel
-    public static readonly int[] PixelGroundRes = { 64, 32, 16, 8 };           // ground texels per 6 m tile
     public static float ColorBits = 4f;            // bits per channel (PS1 = 5, 4 = fewer colours)
     public static float DitherStrength = 0f;       // 0..1
     public static bool OverrideFog;                // true: use the values below instead of the scene's RenderSettings fog
@@ -32,7 +28,7 @@ public class Ps1Style : MonoBehaviour
     public static float AmbientFloor = 0.075f;     // minimum light so night is not pure black
 
     // Post-process (stage 4)
-    public static float PostIntensity = 1f;        // 0..1 master multiplier, 0 = pass skipped
+    public static float PostIntensity = 0f;       // 0..1 master multiplier, 0 = pass skipped
     public static float PostBarrel = 0f, PostVignette = 0.3f, PostChroma = 0f;   // clean image, light vignette only
     public static float PostGrain = 0f;            // grain + scanline strength
     public static float PostContrast = 1.08f, PostSaturation = 1.12f;
@@ -82,11 +78,69 @@ public class Ps1Style : MonoBehaviour
     // True for materials already on the PS1 shader.
     public static bool IsPs1(Material m) => m != null && m.shader != null && m.shader.name == ShaderName;
 
-    // Swap a URP Lit / SimpleLit / Unlit (or Standard) material to the PS1 shader, keeping base map, colour,
-    // emission, cutout / transparent mode. Returns true when the material was changed.
+    // ---- world tiles (Godot-port look): a small point-sampled tile in world space x material colour x grunge ----
+    static readonly Dictionary<string, Texture2D> tiles = new Dictionary<string, Texture2D>();
+    public static Texture2D Tile(string name)
+    {
+        if (!tiles.TryGetValue(name, out var t) || t == null) tiles[name] = t = Resources.Load<Texture2D>("Style/" + name);
+        return t;
+    }
+
+    static bool Has(string n, params string[] parts) { foreach (var p in parts) if (n.IndexOf(p, System.StringComparison.OrdinalIgnoreCase) >= 0) return true; return false; }
+    static bool Starts(string n, params string[] parts) { foreach (var p in parts) if (n.StartsWith(p, System.StringComparison.Ordinal)) return true; return false; }
+
+    // Tile, tiles per metre and grunge strength picked from the material name.
+    public static void PickTile(string raw, out string tile, out float tiling, out float grunge)
+    {
+        string n = raw.Replace(" (Instance)", "").Replace("_ps1", "");
+        if (n.StartsWith("Mat_")) n = n.Substring(4);
+        grunge = 0.35f;
+        if (Has(n, "Glow", "Lamp", "Lens", "Glass", "Eye", "Water", "Tracer", "Ember", "Energy", "Bulb", "Wound", "Orb", "Projectile"))
+        { tile = null; tiling = 1f; grunge = 0f; }
+        else if (Starts(n, "A_", "G_", "ABA_", "ABB_", "ABC_") || Has(n, "Ant", "Larva", "Queen")) { tile = "chitin"; tiling = 0.8f; }
+        else if (Starts(n, "H_") || Has(n, "Mound", "Dirt", "Soil", "Mud", "Clay", "Sand", "Gravel", "Asphalt", "Anthill", "Rubble", "Debris", "Pad")) { tile = "dirt"; tiling = 0.25f; }
+        else if (Has(n, "Leaf", "Grass", "Moss", "Pine", "Fern", "Corn", "Cabbage", "Weeds", "Wheat", "Hay", "Straw", "trunk")) { tile = "ground"; tiling = 0.5f; }
+        else if (Starts(n, "T_", "Body_", "W_", "AP_", "TL_") || Has(n, "Car", "Enamel", "Fur", "Feather", "Rubber", "Tyre", "Turret", "Barrel", "Armor", "Truck", "Trailer", "Ammo")) { tile = "paint"; tiling = 0.5f; }
+        else { tile = "siding"; tiling = 0.2f; }
+    }
+
+    // Material that is on the tile shader but still has no tile / texture assigned.
+    public static bool NeedsStyle(Material m)
+    {
+        if (!IsPs1(m) || !m.HasProperty("_WorldMap") || m.GetFloat("_WorldMap") > 0.5f) return false;
+        var t = m.GetTexture("_BaseMap");
+        return t == null || t == Texture2D.whiteTexture;
+    }
+
+    // Apply the tile look to a material that is already on the tile shader and carries no texture of its own.
+    public static void ApplyTile(Material m)
+    {
+        PickTile(m.name, out var tile, out float tiling, out float grunge);
+        m.SetTexture("_BaseMap", tile == null ? Texture2D.whiteTexture : Tile(tile));
+        m.SetTextureScale("_BaseMap", Vector2.one);
+        m.SetTextureOffset("_BaseMap", Vector2.zero);
+        m.SetFloat("_WorldMap", 1f);
+        m.SetFloat("_ObjectSpace", tile == "chitin" || tile == "paint" ? 1f : 0f);   // trucks, ants, turrets: the tile must move with them
+        m.SetFloat("_Tiling", tiling);
+        m.SetFloat("_Grunge", grunge);
+        m.SetFloat("_GrungeCell", 0.5f);
+    }
+
+    // Restyle an already-PS1 material in place. Returns true when it changed.
+    public static bool Restyle(Material m)
+    {
+        if (!NeedsStyle(m)) return false;
+        ApplyTile(m);
+        return true;
+    }
+
+    // Swap a URP Lit / SimpleLit / Unlit (or Standard) material to the tile shader, keeping colour,
+    // emission, cutout / transparent mode. A real base map is kept (mesh UVs); otherwise a world tile is applied.
+    // Returns true when the material was changed.
     public static bool Convert(Material m)
     {
-        if (m == null || Shader == null || IsPs1(m)) return false;
+        if (m == null || Shader == null) return false;
+        if (IsPs1(m)) return Restyle(m);
         string n = m.shader != null ? m.shader.name : "";
         // Lit-family only: Unlit/Particles/Terrain/Sprites (FX, UI, bars, ground splat) keep their shader.
         bool known = n == "Universal Render Pipeline/Lit" || n == "Universal Render Pipeline/Simple Lit"
@@ -116,6 +170,8 @@ public class Ps1Style : MonoBehaviour
         m.SetFloat("_Cutoff", cutoff);
         m.SetFloat("_Cull", cull);
         SetKeyword(m, "_ALPHATEST_ON", clipOn, "_AlphaClip");
+        if (tex == null || tex == Texture2D.whiteTexture) ApplyTile(m);
+        else { m.SetFloat("_WorldMap", 0f); m.SetFloat("_Grunge", 0f); }
         SetTransparent(m, transparent);
         // keep the original queue for cutout / transparent, opaque stays at Geometry
         m.renderQueue = transparent ? Mathf.Max(queue, 3000) : (clipOn ? Mathf.Max(queue, 2450) : 2000);
@@ -145,7 +201,7 @@ public class Ps1Style : MonoBehaviour
         int n = 0;
         for (int i = 0; i < mats.Length; i++)
         {
-            if (mats[i] == null || IsPs1(mats[i])) continue;
+            if (mats[i] == null || (IsPs1(mats[i]) && !NeedsStyle(mats[i]))) continue;
             // Work on an instance so imported/shared assets are not edited at runtime.
             var inst = Application.isPlaying ? new Material(mats[i]) : mats[i];
             if (Convert(inst)) { mats[i] = inst; n++; }

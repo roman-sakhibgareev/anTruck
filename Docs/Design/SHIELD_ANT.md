@@ -161,3 +161,5 @@ Ants have no physics colliders, so cover is geometric in `ProjectileSystem` (and
 - 2026-10-09 (later): shield ant built and tested as above; quota raised, one big moving pyramid, 0.5% damage, raid shield ants, `SpareSoldiers`.
 
 - 2026-10-09: design written; hunt-leash fix coded (`AnthillSystem.Tactics.cs` `InLeash`, `AnthillSettings.huntLeash/huntMemory`); Blender brief and request #4 added.
+
+- 2026-10-28: pool break now destroys the discs for good (`Ant.discBroken`, `SetDiscBroken`; no cover from `SweepWalls`). Cracked at 50% already existed. Same day (not compiled/tested yet): queen HP = her hill's HP; aggressive queen lays 2-4 soldiers from her rear every 6-14 s (`QueenLayDefenders`, `queenSpit*`); hoppers only hop (`TryStartHop`, `jumpTravel`); burrowers faster (speed 40, telegraph 0.5, dive 0.3, rise 0.25).

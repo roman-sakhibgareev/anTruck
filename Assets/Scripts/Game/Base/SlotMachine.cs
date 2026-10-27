@@ -80,7 +80,7 @@ public class SlotMachine : MonoBehaviour
 
     // ---------- Odds ----------
 
-    public float TierPercent(CardTier t) => Cards.RiggedChancePercent(t, rigDivisor);
+    public float TierPercent(CardTier t) => Cards.RiggedChancePercent(t, rigDivisor, GameManager.Instance != null && GameManager.Instance.LocalTruck != null ? GameManager.Instance.LocalTruck.Stats.Luck : 0f);
 
     // ---------- World model (placeholder primitives; Blender request in Docs/Blender/REQUESTS.md) ----------
 
@@ -252,7 +252,7 @@ public class SlotMachine : MonoBehaviour
         }
 
         var pool = UpgradeSystem.Pool(baseController != null && GameManager.Instance != null ? GameManager.Instance.LocalTruck : null);
-        last = Cards.Roll(rng, pool[rng.Next(pool.Count)], Cards.RollTierRigged(rng, rigDivisor));
+        last = Cards.Roll(rng, pool[rng.Next(pool.Count)], Cards.RollTierRigged(rng, rigDivisor, truck.Stats.Luck));
         lastDescription = UpgradeSystem.Describe(last, truck.Stats).description;
         truck.Stats.ApplyPick(last);
         hasLast = true;

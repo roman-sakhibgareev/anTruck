@@ -241,9 +241,14 @@ public class CarController : MonoBehaviour
 
     // Tyre friction of every wheel: the Grip stat, the tuning, the surface under the wheel, and the
     // handbrake (rear wheels lose side grip, so the tail slides).
+    // Body damage (TRUCK_DAMAGE.md): mild power and grip penalty, 1 when undamaged.
+    float DamagePower => entity != null && entity.Damage != null ? entity.Damage.PowerFactor : 1f;
+    float DamageGrip => entity != null && entity.Damage != null ? entity.Damage.GripFactor : 1f;
+
     void ApplyFriction(DriveTuning t, float dt)
     {
         var tire = Tire;
+        float dmgGrip = DamageGrip;
         var wheels = Wheels;
         for (int i = 0; i < 4; i++)
         {
@@ -263,10 +268,10 @@ public class CarController : MonoBehaviour
             surfaceGrip[i] = Mathf.MoveTowards(surfaceGrip[i], t.GripOf(surfaces[i], tire), dt * 4f * tire.easeMul);
 
             var forward = baseForwardFriction;
-            forward.stiffness = Mathf.Max(0.05f, forward.stiffness * gripStat * t.gripForward * surfaceGrip[i]);
+            forward.stiffness = Mathf.Max(0.05f, forward.stiffness * gripStat * dmgGrip * t.gripForward * surfaceGrip[i]);
             var sideways = baseSidewaysFriction;
             float axle = i >= 2 ? Mathf.Lerp(t.rearSideGripBias, t.handbrakeRearGrip, handbrakeBlend) * (1f + 0.25f * stabilityActive * (1f - handbrakeBlend)) : 1f;
-            sideways.stiffness = Mathf.Max(0.05f, sideways.stiffness * gripStat * t.gripSideways * surfaceGrip[i] * axle);
+            sideways.stiffness = Mathf.Max(0.05f, sideways.stiffness * gripStat * dmgGrip * t.gripSideways * surfaceGrip[i] * axle);
             w.forwardFriction = forward;
             w.sidewaysFriction = sideways;
         }
@@ -286,7 +291,7 @@ public class CarController : MonoBehaviour
         handbrakeNow = commands.brake && inputEnabled;
 
         // 'power' sets the gearing's top speed (and the torque curve); the cards scale the top speed and the torque on top.
-        float power = powerMultiplier * cardTopSpeed * (entity != null ? entity.SlowFactor : 1f);
+        float power = powerMultiplier * cardTopSpeed * (entity != null ? entity.SlowFactor : 1f) * DamagePower;
         if (Tire.roadSpeedMul != 1f)
         {
             int onRoad = (grounded[2] && surfaces[2] == Surface.Road ? 1 : 0) + (grounded[3] && surfaces[3] == Surface.Road ? 1 : 0);

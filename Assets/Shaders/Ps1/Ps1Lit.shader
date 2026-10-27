@@ -1,19 +1,24 @@
-// PS1-style shader for URP (works next to the Deferred renderer: UniversalForward pass is drawn after the deferred pass).
-// Flat (face-normal) lambert lighting (main + ambient + up to 4 extra lights), point-sampled base map,
-// linear fog computed per vertex, low-bit colour quantisation (no dither).
-// No vertex snapping and no affine mapping (removed on purpose: no wobble, no texture swim).
-// Global controls come from Ps1Style.cs (_Ps1_* globals).
+// World-tiled texture shader for URP (name kept as "Ps1/Lit" so existing materials and build lists keep working).
+// Look (ported from the Godot version): a small point-sampled tile mapped in WORLD space by the dominant axis of the flat
+// face normal, multiplied by the material colour and a chunky world-space grunge. Materials that carry a real texture
+// (_WorldMap = 0) use the mesh UVs instead. Flat (face-normal) lambert lighting (main + ambient + up to 4 extra lights),
+// per-pixel linear fog. Works next to the Deferred renderer: UniversalForward is drawn after the deferred pass.
+// Tile choice + tiling per material: Ps1Style.Convert / StyleTiles.cs. Globals pushed by Ps1Style.cs (_Ps1_Fog, _Ps1_Light).
 Shader "Ps1/Lit"
 {
     Properties
     {
-        [MainTexture] _BaseMap("Base Map", 2D) = "white" {}
+        [MainTexture] _BaseMap("Tile / Base Map", 2D) = "white" {}
         [MainColor] _BaseColor("Base Colour", Color) = (1,1,1,1)
         [HDR] _EmissionColor("Emission", Color) = (0,0,0,1)
         _Cutoff("Alpha Cutoff", Range(0,1)) = 0.5
-        _Lit("Vertex Lighting Amount", Range(0,1)) = 1
-        _TexelRes("Texel Grid (0 = native texture)", Float) = 0
+        _Lit("Lighting Amount", Range(0,1)) = 1
         [Toggle] _VertexColorMul("Multiply Vertex Colour", Float) = 1
+        [Toggle] _WorldMap("Map _BaseMap in world space", Float) = 0
+        [Toggle] _ObjectSpace("Map in object space (moving things)", Float) = 0
+        _Tiling("Tiles per metre (world map)", Float) = 0.2
+        _Grunge("Grunge strength", Range(0,1)) = 0.35
+        _GrungeCell("Grunge cell size (m)", Float) = 0.5
 
         [Toggle(_ALPHATEST_ON)] _AlphaClip("Alpha Clip", Float) = 0
         [HideInInspector] _Surface("Surface (0 opaque, 1 transparent)", Float) = 0
@@ -36,8 +41,12 @@ Shader "Ps1/Lit"
         half4 _EmissionColor;
         half _Cutoff;
         half _Lit;
-        float _TexelRes;
         half _VertexColorMul;
+        half _WorldMap;
+        half _ObjectSpace;
+        float _Tiling;
+        half _Grunge;
+        float _GrungeCell;
     CBUFFER_END
 
     // GPU Resident Drawer / BatchRendererGroup draw path (URP PC asset has it on): the shader must define a
@@ -49,16 +58,24 @@ Shader "Ps1/Lit"
         UNITY_DOTS_INSTANCED_PROP(float4, _EmissionColor)
         UNITY_DOTS_INSTANCED_PROP(float, _Cutoff)
         UNITY_DOTS_INSTANCED_PROP(float, _Lit)
-        UNITY_DOTS_INSTANCED_PROP(float, _TexelRes)
         UNITY_DOTS_INSTANCED_PROP(float, _VertexColorMul)
+        UNITY_DOTS_INSTANCED_PROP(float, _WorldMap)
+        UNITY_DOTS_INSTANCED_PROP(float, _ObjectSpace)
+        UNITY_DOTS_INSTANCED_PROP(float, _Tiling)
+        UNITY_DOTS_INSTANCED_PROP(float, _Grunge)
+        UNITY_DOTS_INSTANCED_PROP(float, _GrungeCell)
     UNITY_DOTS_INSTANCING_END(MaterialPropertyMetadata)
 
     static float4 unity_DOTS_Sampled_BaseColor;
     static float4 unity_DOTS_Sampled_EmissionColor;
     static float unity_DOTS_Sampled_Cutoff;
     static float unity_DOTS_Sampled_Lit;
-    static float unity_DOTS_Sampled_TexelRes;
     static float unity_DOTS_Sampled_VertexColorMul;
+    static float unity_DOTS_Sampled_WorldMap;
+    static float unity_DOTS_Sampled_ObjectSpace;
+    static float unity_DOTS_Sampled_Tiling;
+    static float unity_DOTS_Sampled_Grunge;
+    static float unity_DOTS_Sampled_GrungeCell;
 
     void SetupDOTSPs1MaterialPropertyCaches()
     {
@@ -66,8 +83,12 @@ Shader "Ps1/Lit"
         unity_DOTS_Sampled_EmissionColor = UNITY_ACCESS_DOTS_INSTANCED_PROP_WITH_DEFAULT(float4, _EmissionColor);
         unity_DOTS_Sampled_Cutoff = UNITY_ACCESS_DOTS_INSTANCED_PROP_WITH_DEFAULT(float, _Cutoff);
         unity_DOTS_Sampled_Lit = UNITY_ACCESS_DOTS_INSTANCED_PROP_WITH_DEFAULT(float, _Lit);
-        unity_DOTS_Sampled_TexelRes = UNITY_ACCESS_DOTS_INSTANCED_PROP_WITH_DEFAULT(float, _TexelRes);
         unity_DOTS_Sampled_VertexColorMul = UNITY_ACCESS_DOTS_INSTANCED_PROP_WITH_DEFAULT(float, _VertexColorMul);
+        unity_DOTS_Sampled_WorldMap = UNITY_ACCESS_DOTS_INSTANCED_PROP_WITH_DEFAULT(float, _WorldMap);
+        unity_DOTS_Sampled_ObjectSpace = UNITY_ACCESS_DOTS_INSTANCED_PROP_WITH_DEFAULT(float, _ObjectSpace);
+        unity_DOTS_Sampled_Tiling = UNITY_ACCESS_DOTS_INSTANCED_PROP_WITH_DEFAULT(float, _Tiling);
+        unity_DOTS_Sampled_Grunge = UNITY_ACCESS_DOTS_INSTANCED_PROP_WITH_DEFAULT(float, _Grunge);
+        unity_DOTS_Sampled_GrungeCell = UNITY_ACCESS_DOTS_INSTANCED_PROP_WITH_DEFAULT(float, _GrungeCell);
     }
 
     #undef UNITY_SETUP_DOTS_MATERIAL_PROPERTY_CACHES
@@ -77,26 +98,31 @@ Shader "Ps1/Lit"
     #define _EmissionColor unity_DOTS_Sampled_EmissionColor
     #define _Cutoff unity_DOTS_Sampled_Cutoff
     #define _Lit unity_DOTS_Sampled_Lit
-    #define _TexelRes unity_DOTS_Sampled_TexelRes
     #define _VertexColorMul unity_DOTS_Sampled_VertexColorMul
+    #define _WorldMap unity_DOTS_Sampled_WorldMap
+    #define _ObjectSpace unity_DOTS_Sampled_ObjectSpace
+    #define _Tiling unity_DOTS_Sampled_Tiling
+    #define _Grunge unity_DOTS_Sampled_Grunge
+    #define _GrungeCell unity_DOTS_Sampled_GrungeCell
     #endif
 
     // Globals pushed by Ps1Style.cs
-    float _Ps1_Enabled;      // 0/1
-    float4 _Ps1_Colour;      // x = bits per channel, y = dither strength 0..1
     float4 _Ps1_Fog;         // x = override on, y = start, z = end
     float4 _Ps1_FogColor;
     float4 _Ps1_Light;       // x = main light gain, y = ambient gain, z = saturation, w = dark crush exponent (>1 darkens darks)
     float4 _Ps1_Light2;      // x = ambient floor (minimum light), yzw unused
 
-    float2 Ps1Texel(float2 uv)
-    {
-        return _TexelRes > 0.5 ? (floor(uv * _TexelRes) + 0.5) / _TexelRes : uv;
-    }
-
+    // Mesh-UV sample (used by the depth / shadow passes for alpha clip, and by the forward pass when _WorldMap = 0).
     half4 Ps1Sample(float2 uv)
     {
-        return SAMPLE_TEXTURE2D(_BaseMap, sampler_point_repeat, Ps1Texel(uv));
+        return SAMPLE_TEXTURE2D(_BaseMap, sampler_point_repeat, uv);
+    }
+
+    float TileHash(float3 p)
+    {
+        p = frac(p * 0.3183099 + 0.1);
+        p *= 17.0;
+        return frac(p.x * p.y * p.z * (p.x + p.y + p.z));
     }
     ENDHLSL
 
@@ -140,7 +166,7 @@ Shader "Ps1/Lit"
                 half3 vcol : TEXCOORD1;    // vertex colour
                 float3 nWS : TEXCOORD4;    // smooth normal, only used to orient the face normal
                 float3 posWS : TEXCOORD5;
-                half4 fog : TEXCOORD2;     // rgb = fog colour, a = keep factor (1 = no fog)
+                float3 posOS : TEXCOORD6;
                 half alpha : TEXCOORD3;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
@@ -152,33 +178,12 @@ Shader "Ps1/Lit"
                 UNITY_TRANSFER_INSTANCE_ID(i, o);
 
                 float3 posWS = TransformObjectToWorld(i.positionOS.xyz);
-                float3 nWS = NormalizeNormalPerVertex(TransformObjectToWorldNormal(i.normalOS));
-                float4 clip = TransformWorldToHClip(posWS);
-
-                half3 vc = lerp(half3(1,1,1), i.color.rgb, _VertexColorMul);
-                o.vcol = vc;
+                o.vcol = lerp(half3(1,1,1), i.color.rgb, _VertexColorMul);
                 o.alpha = lerp(1.0h, i.color.a, _VertexColorMul);
-                o.nWS = nWS;
+                o.nWS = NormalizeNormalPerVertex(TransformObjectToWorldNormal(i.normalOS));
                 o.posWS = posWS;
-
-                // fog per vertex (own params when overridden, else the scene's fog settings)
-                float dist = clip.w;
-                half keep = 1.0h;
-                half3 fogCol = unity_FogColor.rgb;
-                if (_Ps1_Fog.x > 0.5)
-                {
-                    keep = 1.0h - saturate((dist - _Ps1_Fog.y) / max(_Ps1_Fog.z - _Ps1_Fog.y, 0.01));
-                    fogCol = _Ps1_FogColor.rgb;
-                }
-                else
-                {
-                #if defined(FOG_LINEAR) || defined(FOG_EXP) || defined(FOG_EXP2)
-                    keep = ComputeFogFactor(clip.z);
-                #endif
-                }
-                o.fog = half4(fogCol, keep);
-
-                o.positionCS = clip;
+                o.posOS = i.positionOS.xyz;
+                o.positionCS = TransformWorldToHClip(posWS);
                 o.uv = i.uv * _BaseMap_ST.xy + _BaseMap_ST.zw;
                 return o;
             }
@@ -186,14 +191,33 @@ Shader "Ps1/Lit"
             half4 Frag(Varyings i) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(i);
-                half4 tex = Ps1Sample(i.uv) * _BaseColor;
+                // flat shading: one value per triangle from the screen-space derivative normal
+                float3 fn = normalize(cross(ddy(i.posWS), ddx(i.posWS)));
+                if (dot(fn, i.nWS) < 0.0) fn = -fn;
+
+                half4 tex;
+                if (_WorldMap > 0.5)
+                {
+                    // tile mapped by the dominant face axis (world space, or object space for moving things so the
+                    // texture rides with the object), plus a chunky per-cell brightness grunge
+                    float3 p = i.posWS;
+                    float3 a = abs(fn);
+                    if (_ObjectSpace > 0.5)
+                    {
+                        p = i.posOS;
+                        a = abs(TransformWorldToObjectNormal(fn));
+                    }
+                    float2 uvw = (a.y >= a.x && a.y >= a.z) ? p.xz : (a.x >= a.z ? p.zy : p.xy);
+                    tex = SAMPLE_TEXTURE2D(_BaseMap, sampler_point_repeat, uvw * _Tiling);
+                    float g = TileHash(floor(p / _GrungeCell) + floor(a * 3.0)) - 0.5;
+                    tex.rgb *= 1.0 + g * 2.0 * _Grunge;
+                }
+                else tex = Ps1Sample(i.uv);
+                tex *= _BaseColor;
                 half alpha = tex.a * i.alpha;
             #if defined(_ALPHATEST_ON)
                 clip(alpha - _Cutoff);
             #endif
-                // flat shading: one lambert value per triangle from the screen-space derivative normal
-                float3 fn = normalize(cross(ddy(i.posWS), ddx(i.posWS)));
-                if (dot(fn, i.nWS) < 0.0) fn = -fn;
                 Light main = GetMainLight();
                 half d = saturate(dot(fn, main.direction));
                 d = d * d * (3.0h - 2.0h * d);   // contrast: lit faces brighter, terminator darker
@@ -209,27 +233,30 @@ Shader "Ps1/Lit"
                     lit += min(l.color * (l.distanceAttenuation * nl), half3(1.6h, 1.6h, 1.6h));
                 }
             #endif
-                // PS1 grade: saturated tint, crushed darks, ambient floor
+                // grade: saturated tint, crushed darks, ambient floor
                 half luma = dot(lit, half3(0.299h, 0.587h, 0.114h));
                 lit = max(luma + (lit - luma) * _Ps1_Light.z, 0.0h);
                 lit = pow(lit, _Ps1_Light.w);
                 lit = max(lit, _Ps1_Light2.xxx);
                 lit = lerp(half3(1,1,1), lit, _Lit);
                 half3 c = tex.rgb * (lit * i.vcol) + _EmissionColor.rgb;
-                c = lerp(i.fog.rgb, c, i.fog.a);
 
-                if (_Ps1_Enabled > 0.5)
+                // linear fog per pixel (own range when Ps1Atmosphere / menu override it, else the scene's fog settings)
+                float dist = length(i.posWS - _WorldSpaceCameraPos);
+                half keep = 1.0h;
+                half3 fogCol = unity_FogColor.rgb;
+                if (_Ps1_Fog.x > 0.5)
                 {
-                    // quantise in gamma space so the banding looks like 15-bit output
-                    half3 g = LinearToSRGB(saturate(c));
-                    float levels = exp2(_Ps1_Colour.x) - 1.0;
-                    // Brightness banding only: quantise the brightest channel and scale the others with it. Per-channel
-                    // rounding gave smooth light gradients on neutral ground purple/olive/red bands (channels crossing
-                    // their steps at different spots; BASE_GROUND.md, 2026-10-17).
-                    float mx = max(g.r, max(g.g, g.b));
-                    g *= floor(mx * levels + 0.5) / levels / max(mx, 1e-4);
-                    c = SRGBToLinear(saturate(g));
+                    keep = 1.0h - saturate((dist - _Ps1_Fog.y) / max(_Ps1_Fog.z - _Ps1_Fog.y, 0.01));
+                    fogCol = _Ps1_FogColor.rgb;
                 }
+                else
+                {
+                #if defined(FOG_LINEAR) || defined(FOG_EXP) || defined(FOG_EXP2)
+                    keep = ComputeFogFactorZ0ToFar(dist);
+                #endif
+                }
+                c = lerp(fogCol, c, keep);
                 return half4(c, saturate(alpha));
             }
             ENDHLSL

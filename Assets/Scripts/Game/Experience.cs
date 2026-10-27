@@ -17,7 +17,10 @@ public class Experience : MonoBehaviour
 
     public int Level => State.level;
     public int Xp => State.xp;
-    public int XpToNext => Mathf.Max(2, Mathf.RoundToInt(baseXp + gapScale * growth * Mathf.Pow(Level - 1, exponent)));
+    // Slower levelling: the old curve x2 at the start, the factor keeps growing with the level (not serialized,
+    // so scenes with the old field values pick it up).
+    const float SlowStart = 2f, SlowPerLevel = 0.06f;
+    public int XpToNext => Mathf.Max(2, Mathf.RoundToInt((baseXp + gapScale * growth * Mathf.Pow(Level - 1, exponent)) * (SlowStart + SlowPerLevel * (Level - 1))));
 
     public event Action LeveledUp;
 

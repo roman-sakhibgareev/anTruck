@@ -43,6 +43,7 @@ public partial class AntManager : MonoBehaviour
         public float health;
         public float maxHealth;
         public float biteTimer;
+        public float queenSpawnTimer;   // queen: until she next lays defenders
         public float actionTimer;       // attack animation playing: the ant stands still
         public float flashTimer;
         public float rammedTimer;
@@ -77,6 +78,7 @@ public partial class AntManager : MonoBehaviour
         // Hopper leap: 0 none, 1 wind-up, 2 in the air, 3 landing
         public int jumpPhase;
         public float jumpTimer, jumpTime, jumpHeight, jumpCooldown;
+        public bool jumpTravel;         // the hop is plain locomotion, not an attack leap
         public Vector3 jumpFrom, jumpTo;
         // Emerging along the entrance path (anthill models: HoleIn > Hole > Spawn > Ground)
         public Vector3[] emergePath;
@@ -125,7 +127,7 @@ public partial class AntManager : MonoBehaviour
         public int shieldPhase;                  // ShieldPhase: 0 free
         public float shieldTimer, shieldDuration;
         public Vector3 shieldFrom, shieldTo;     // climb path (pivot positions)
-        public bool discCracked;
+        public bool discCracked, discBroken;
         public float hiddenTime;                 // audit: seconds spent hidden underground / inside a hill
 
         public int Id => id;
@@ -585,11 +587,16 @@ public partial class AntManager : MonoBehaviour
         }
 
         if ((a.affixes != EliteAffix.None || a.role.type == AntRoleType.Exploder || a.role.type == AntRoleType.Spitter || a.stolen > 0) && EliteBehaviour(a, ref intent, target, targetDistSq, dt)) return;
-        if (a.role.type == AntRoleType.Hopper && intent.attack != null && TryStartJump(a, intent.attack))
+        if (a.role.type == AntRoleType.Hopper)
         {
-            PlaceVisual(a, dt);
-            Animate(a, dt);
-            return;
+            // Hoppers never walk: a leap at the truck, else hops along the wanted way.
+            if ((intent.attack != null && TryStartJump(a, intent.attack)) || TryStartHop(a, intent))
+            {
+                PlaceVisual(a, dt);
+                Animate(a, dt);
+                return;
+            }
+            intent.move = Vector3.zero;
         }
         UpdateCarry(a, dt);
 
@@ -597,7 +604,7 @@ public partial class AntManager : MonoBehaviour
         // base or already inside it).
         bool storming = a.group is Raid sr && sr.Storming;
         if (defense != null && !storming && !defense.IsInside(a.position) && !TestPolygon.Contains(a.position))
-            AvoidCircle(a, ref intent.move, defense.Center, defense.OuterHalf * 1.42f + a.Radius);
+            AvoidCircle(a, ref intent.move, defense.Center, defense.FarHalf * 1.42f + a.Radius);
         if (a.group != null && a.group.HillRadius > 0f) AvoidCircle(a, ref intent.move, a.group.position, a.group.HillRadius + a.Radius * 0.5f);
 
         Vector3 previous = a.position;
@@ -988,10 +995,39 @@ public partial class AntManager : MonoBehaviour
         {
             TruckEntity target = TruckEntity.Find(hill.targetTruckId);
             if (target == null || target.IgnoredByAnts) target = nearest;
-            if (target != null && TryChase(a, target, out Intent chase)) return chase;
+            if (target != null)
+            {
+                QueenLayDefenders(a, hill, target, dt);
+                if (TryChase(a, target, out Intent chase)) return chase;
+            }
         }
         return new Intent { move = Wander(a, dt, hill.position, hill.radius + settings.guardRadius * 0.5f) };
     }
+
+    // Defending herself, the queen now and then squirts a few soldiers out of her rear.
+    void QueenLayDefenders(Ant a, Anthill hill, TruckEntity target, float dt)
+    {
+        a.queenSpawnTimer -= dt;
+        if (a.queenSpawnTimer > 0f) return;
+        if (Flat(target.transform.position - a.position).sqrMagnitude > Sq(settings.queenSpitRange)) return;
+        a.queenSpawnTimer = Range(settings.queenSpitIntervalMin, settings.queenSpitIntervalMax);
+        int n = Mathf.Min(settings.queenSpitMax, settings.queenSpitMin + (int)(Range(0f, 1f) * (settings.queenSpitMax - settings.queenSpitMin + 1)));
+        Vector3 back = -Flat(a.heading).normalized;
+        if (back.sqrMagnitude < 0.01f) back = Vector3.back;
+        Vector3 rear = a.position + back * (a.role.Length * 0.5f);
+        for (int i = 0; i < n; i++)
+        {
+            Vector3 pos = rear + new Vector3(Range(-1.5f, 1.5f), 0f, Range(-1.5f, 1.5f));
+            pos.y = GroundHeight(pos);
+            hill.counts[(int)AntRoleType.Soldier]++;
+            var ant = SpawnForGroup(pos, hill, RandomOffsetAround(), AntRoleType.Soldier);
+            ant.heading = back;
+        }
+        BlastFx.Spawn(rear, 2.5f, DirtColor);
+        Sfx.Play(Sfx.Id.Squash, rear, 0.8f, 0.8f);
+    }
+
+    Vector3 RandomOffsetAround() => new Vector3(Range(-4f, 4f), 0f, Range(-4f, 4f));
 
     static Vector3 ColumnSlot(Ant a, Forager f)
     {
@@ -1280,7 +1316,9 @@ public partial class AntManager : MonoBehaviour
             }
             a.biteTimer = a.role.biteInterval;
             PlayAttack(a);
-            WorldActions.ApplyDamage(truck.Id, a.role.damageToUnits * Evolution.DamageMult(a.tier) * EliteDamageMult(a), a.id);
+            float biteDmg = a.role.damageToUnits * Evolution.DamageMult(a.tier) * EliteDamageMult(a);
+            if (truck.Damage != null) truck.Damage.RegisterHit(closest, biteDmg);
+            WorldActions.ApplyDamage(truck.Id, biteDmg, a.id);
             if ((a.affixes & EliteAffix.Venom) != 0) truck.ApplyVenom(settings.venomDps, settings.venomSeconds);
             Sfx.Play(Sfx.Id.Bite, a.position);
             BiteFx(a, closest, ImpactFx.Surface.Metal);
@@ -1318,6 +1356,7 @@ public partial class AntManager : MonoBehaviour
         float dmg = ramTruckDamage * speed / roadkillSpeed * RamWeight(a.role);
         if (dmg <= 0f || truck.IgnoredByAnts) return;
         DamageNumbersFx.Show(truck.Id, truck.transform.position + Vector3.up * 2.5f, dmg, DamageNumbersFx.Kind.Explosion, false);
+        if (truck.Damage != null) truck.Damage.RegisterHit(a.position, dmg);
         WorldActions.ApplyDamage(truck.Id, dmg, a.id);
     }
 
@@ -1776,7 +1815,7 @@ public partial class AntManager : MonoBehaviour
 
     // ---------- Burrowers ----------
 
-    const float DiveTime = 0.6f, RiseTime = 0.5f;
+    const float DiveTime = 0.3f, RiseTime = 0.25f;
     static readonly Color DirtColor = new Color(0.5f, 0.38f, 0.25f);
 
     static bool IsBurrower(Ant a) => a.role.type == AntRoleType.Burrower || (a.affixes & EliteAffix.Burrower) != 0;
@@ -2142,8 +2181,39 @@ public partial class AntManager : MonoBehaviour
         // Not on every frame, not every hopper at once.
         if (Range(0f, 1f) > 0.35f) { a.jumpCooldown = 0.25f; return false; }
         a.jumpPhase = 1;
+        a.jumpTravel = false;
         a.jumpTimer = JumpWindupLength;
         a.jumpTo = hull;
+        a.moveSpeed = 0f;
+        a.speed = 0f;
+        a.animState = -1;
+        SetState(a, StateJumpWindup);
+        return true;
+    }
+
+    // Locomotion of a hopper: a short hop along the wanted velocity (a hind leg short, half the length).
+    bool TryStartHop(Ant a, Intent intent)
+    {
+        if (a.jumpCooldown > 0f || a.actionTimer > 0f || a.condition == 2 || Legless(a)) return false;
+        Vector3 want = Flat(intent.move);
+        float speed = want.magnitude;
+        if (speed < 0.3f) return false;
+        var role = a.role;
+        float maxRange = role.jumpMaxRange;
+        if (a.limbs != null)
+        {
+            int hind = (a.limbs.IsSevered("Leg_L3") ? 1 : 0) + (a.limbs.IsSevered("Leg_R3") ? 1 : 0);
+            if (hind == 2) return false;
+            if (hind == 1) maxRange *= 0.5f;
+        }
+        float len = Mathf.Clamp(speed * 1.5f, 4f, maxRange);
+        if (intent.attack != null)
+            len = Mathf.Min(len, Flat(intent.attack.ClosestHullPoint(a.position) - a.position).magnitude);
+        Vector3 dir = want / speed;
+        a.jumpTravel = true;
+        a.jumpTo = a.position + dir * len;
+        a.jumpTimer = JumpWindupLength;
+        a.jumpPhase = 1;
         a.moveSpeed = 0f;
         a.speed = 0f;
         a.animState = -1;
@@ -2214,10 +2284,11 @@ public partial class AntManager : MonoBehaviour
         a.jumpPhase = 3;
         a.jumpTimer = JumpLandLength;
         a.yOffset = 0f;
-        a.jumpCooldown = a.role.jumpCooldown * Range(0.8f, 1.4f);
+        a.jumpCooldown = a.jumpTravel ? Range(0.3f, 0.8f) : a.role.jumpCooldown * Range(0.8f, 1.4f);
         SetState(a, StateJumpLand);
         Sfx.Play(Sfx.Id.Bite, a.position, 0.9f);
         // The landing hurts every truck it touches.
+        if (a.jumpTravel) return;
         float reach = a.role.AttackRange * 1.3f;
         for (int i = 0; i < contacts.Count; i++)
         {
@@ -3031,6 +3102,7 @@ public partial class AntManager : MonoBehaviour
         Ant a = pool.Count > 0 ? pool.Pop() : new Ant { owner = this };
         a.role = role;
         a.discCracked = false;
+        a.discBroken = false;
         a.shieldSlot = null;
         a.shieldPhase = 0;
         AttachVisual(a);

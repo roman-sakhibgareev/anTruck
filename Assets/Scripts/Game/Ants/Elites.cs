@@ -408,6 +408,7 @@ public class BlastFx : MonoBehaviour
     public static void Spawn(Vector3 position, float radius, Color color)
     {
         if (instance == null) instance = new GameObject("BlastFx").AddComponent<BlastFx>();
+        MapGrass.Clear(position, radius);
         instance.Add(position, radius, color);
     }
 

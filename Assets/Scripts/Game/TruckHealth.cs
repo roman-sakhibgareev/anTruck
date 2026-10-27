@@ -109,6 +109,7 @@ public class TruckHealth : MonoBehaviour, IDamageable
         State.health = Max;
         State.dead = false;
         invulnUntil = -1f;
+        if (Entity.Damage != null) Entity.Damage.Repair();
     }
 
     public void Restore(float health)

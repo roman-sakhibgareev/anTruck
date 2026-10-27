@@ -30,6 +30,7 @@ MonoBehaviour:
   falloffStart: 6
   falloffEnd: 35
   falloffMinFactor: 0.3
+  caliberMm: 0
   splashRadius: 0
   piercingChance: 0
   minChassisMassKg: 0

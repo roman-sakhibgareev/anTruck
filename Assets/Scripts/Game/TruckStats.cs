@@ -14,6 +14,8 @@ public enum UpgradeType
     FireCooldown, FireDamage, FireRadius, FireDuration,
     // Ammo belt cards (AMMO_BELT.md): only offered while a matching ammo kind is bought for some weapon.
     BlastRadius, DotDuration,
+    // Luck: raises the tier odds of dropped cards (Cards.LuckFactor).
+    Luck,
 }
 
 // Final truck characteristics. Each stat is
@@ -258,6 +260,7 @@ public class TruckStats : MonoBehaviour
         Recalculate();
     }
     public float XpGainMultiplier => 1f + CardSum(UpgradeType.XpGain);
+    public float Luck => CardSum(UpgradeType.Luck);
     public float RamMultiplier => 1f + CardSum(UpgradeType.Ram);
     public float TorqueCardMult => (1f + CardSum(UpgradeType.Horsepower)) * Engine.torque;
     public float TopSpeedCardMult => (1f + CardSum(UpgradeType.Speed)) * Engine.speed;

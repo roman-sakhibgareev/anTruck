@@ -1,5 +1,7 @@
 # PS1 style conversion
 
+> **2026-10-27 REVISION (wins over everything below): Godot-port tile look.** Pixelation, colour quantisation and the `Ps1/Post` pass are gone (render scale 1, `Ps1Style.PostIntensity = 0`, Pixelation menu row and `GameSettings.Pixelation` removed). `Ps1/Lit` (name kept) now maps a small point-sampled tile in WORLD space by the dominant face-normal axis x material colour x chunky world grunge, flat face lighting, per-pixel fog. Tiles: `Assets/Resources/Style/{siding,ground,paint,dirt,chitin}.png` (+ `g_*` baked ground tiles for terrain layers). Tile / tiling per material is picked by name in `Ps1Style.PickTile`; materials with a real texture keep mesh UVs (`_WorldMap = 0`). `Ps1WorldApplier` restyles tile-less materials and swaps terrain layers to the `g_*` tiles (6.25 m per tile). Fog/sky/shadows (`Ps1Atmosphere`) and night vision untouched. Known gaps: tile choice is a name heuristic (some props may show the wrong tile, e.g. mounds as planks in the menu), glass is opaque, palette approximated, night/weather/trucks not yet reviewed in game.
+
 **Status:** PS1 is THE look (2026-10-16 revision): always on, no Graphics-page switch, no wobble (vertex snap and affine UVs removed), 3D rendered at `Ps1Style.PixelScale` (0.5) of the screen with point upscaling, flat face-lit shading, 4-bit colour. Built in 5 stages, then reworked after user feedback (see the Revision section). Per-stage plan text below is historical; where it conflicts, the Revision wins.
 
 ## Target look (from `Docs/style/ref-*.webp`)
@@ -291,4 +293,5 @@ Look: 6 hard gradient bands, blocky 2-tone cloud cells on a flat deck that drift
 
 ## 2026-10-17 Pixelation is now a player option
 Render scale (`PixelScale`), colour bits and ground texel size are driven by `GameSettings.Pixelation` (Выкл/Низкая/Средняя/Высокая, default Средняя = previous behaviour). Audit of what made 0.1.6 look more pixelated and the level table: see GRAPHICS_OPTIONS.md (section "Pixelation option"). `Ps1Style.PixelScale` const is now only the documented default.
-
+- 2026-10-27: tile look ported from the Godot preview (shader rewrite, Ps1Style.PickTile/Restyle, terrain g_* tiles, pixelation/post removed). Verified in menu backdrop + base screenshots only.
+- 2026-10-27: moving things (skinned / Rigidbody renderers, chitin+paint tiles) use _ObjectSpace mapping so tiles do not swim.

@@ -418,7 +418,11 @@ public partial class AnthillSystem
         w.phase = WallPhase.Broken;
         w.stun = settings.stunTime;
         for (int i = 0; i < w.slots.Count; i++)
-            if (SlotValid(h, w.slots[i])) ants.ShieldBreak(w.slots[i].ant, settings.stunTime);
+            if (SlotValid(h, w.slots[i]))
+            {
+                ants.ShieldBreak(w.slots[i].ant, settings.stunTime);
+                ants.SetDiscBroken(w.slots[i].ant);
+            }
         Sfx.Play(Sfx.Id.Explosion, h.position + Vector3.up * 2f, 0.5f, 0.6f);
     }
 
@@ -460,7 +464,7 @@ public partial class AnthillSystem
             for (int k = 0; k < w.slots.Count; k++)
             {
                 var a = w.slots[k].ant;
-                if (a == null || !a.alive || a.shieldPhase != (int)ShieldPhase.Hold) continue;
+                if (a == null || !a.alive || a.discBroken || a.shieldPhase != (int)ShieldPhase.Hold) continue;
                 Vector3 n = a.heading;
                 float denom = Vector3.Dot(d, n);
                 if (denom >= -1e-5f) continue;

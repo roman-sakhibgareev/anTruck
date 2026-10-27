@@ -264,6 +264,15 @@ public class ProjectileSystem : MonoBehaviour
                     sceneryHit = rayBuffer[k]; solid = true; hitStructure = null;
                 }
             }
+            // Props without a collider (bushes, gates, low things) are tested against their footprint boxes.
+            DestructibleChunk softChunk = null; int softIndex = -1;
+            if (stepLength > 1e-4f && MapDestructibles.SegmentHit(from, to, out float softDist, out var sc, out int si)
+                && (!solid || softDist < sceneryHit.distance))
+            {
+                Vector3 sdir = (to - from).normalized;
+                sceneryHit = new RaycastHit { point = from + sdir * softDist, normal = -sdir, distance = softDist };
+                solid = true; hitStructure = null; softChunk = sc; softIndex = si;
+            }
             if (solid)
             {
                 float sceneryDist = sceneryHit.distance;
@@ -332,10 +341,12 @@ public class ProjectileSystem : MonoBehaviour
                 }
                 else if (hitScenery)
                 {
-                    var mound = hitStructure == null ? sceneryHit.collider.GetComponentInParent<AntMound>() : null;
+                    var mound = hitStructure == null && sceneryHit.collider != null ? sceneryHit.collider.GetComponentInParent<AntMound>() : null;
                     if (mound != null) mound.Damage(damage * Difficulty.PlayerDamage(p.ownerId));
                     if (hitStructure != null && FriendlyFire) WorldActions.ApplyDamage(hitStructure.id, damage, p.ownerId);
                     Vector3 dir = p.velocity.normalized;
+                    if (softChunk != null) MapDestructibles.ShotRecord(softChunk, softIndex, p.weapon.CaliberMm, dir);
+                    else if (mound == null && hitStructure == null) MapDestructibles.Shot(impact, p.weapon.CaliberMm, dir);
                     ImpactFx.Hit(impact, sceneryHit.normal, dir, ImpactFx.Surface.Hill, Mathf.Clamp01(damage / 40f));
                     Sfx.Play(Sfx.Id.Hit, impact, 0.6f, 0.9f);
                 }
@@ -376,6 +387,8 @@ public class ProjectileSystem : MonoBehaviour
         DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;
         Sfx.Play(Sfx.Id.Explosion, point, Mathf.Clamp(0.5f + radius * 0.15f, 0.5f, 1.2f));
         if (anthills != null) anthills.SplashHills(point, radius, damage, p.ownerId);
+        MapDestructibles.Blast(point, radius, p.weapon.CaliberMm, p.ammo == AmmoType.Explosive ? 4f : 1.5f);
+        MapGrass.Clear(point, radius);
 
         Transform t = explosionPool.Count > 0 ? explosionPool.Pop() : CreateSphere("Burst", explosionMaterial);
         t.position = point;

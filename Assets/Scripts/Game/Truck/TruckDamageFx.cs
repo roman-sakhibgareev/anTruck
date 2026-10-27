@@ -1,0 +1,210 @@
+using UnityEngine;
+
+// Visible truck damage (TRUCK_DAMAGE.md): smoke below 50% health, fire below 20%, scrap panels torn off
+// a badly hit zone (placeholder for real detachable parts), sparks on crashes. Reads TruckDamage.
+public class TruckDamageFx : MonoBehaviour
+{
+    [Range(0f, 1f)] public float smokeBelow = 0.5f;
+    [Range(0f, 1f)] public float fireBelow = 0.2f;
+
+    static Material smokeMat, fireMat;
+    static Mesh scrapMesh;
+
+    TruckEntity truck;
+    TruckDamage damage;
+    Transform root;
+    ParticleSystem smoke, fire;
+    // [zone, 0] shed at half damage, [zone, 1] at full damage.
+    readonly bool[,] shed = new bool[TruckDamage.ZoneCount, 2];
+
+    void Start()
+    {
+        truck = GetComponent<TruckEntity>();
+        damage = GetComponent<TruckDamage>();
+        if (truck == null || damage == null) { enabled = false; return; }
+        Build();
+        damage.Hit += OnHit;
+        damage.Repaired += OnRepaired;
+    }
+
+    void OnDestroy()
+    {
+        if (damage == null) return;
+        damage.Hit -= OnHit;
+        damage.Repaired -= OnRepaired;
+    }
+
+    void OnRepaired() { System.Array.Clear(shed, 0, shed.Length); }
+
+    void Build()
+    {
+        root = new GameObject("DamageFx").transform;
+        root.SetParent(transform, false);
+        if (smokeMat == null)
+        {
+            var tex = SoftTexture();
+            var shader = Shader.Find("Sprites/Default");
+            smokeMat = new Material(shader) { mainTexture = tex };
+            fireMat = new Material(shader) { mainTexture = tex };
+        }
+        smoke = MakeSystem("Smoke", smokeMat, 2.4f, 0.5f, 1.8f, new Gradient
+        {
+            colorKeys = new[] { new GradientColorKey(new Color(0.25f, 0.25f, 0.25f), 0f), new GradientColorKey(new Color(0.55f, 0.55f, 0.55f), 1f) },
+            alphaKeys = new[] { new GradientAlphaKey(0.7f, 0f), new GradientAlphaKey(0f, 1f) }
+        }, 1.6f);
+        fire = MakeSystem("Fire", fireMat, 0.8f, 0.3f, 0.7f, new Gradient
+        {
+            colorKeys = new[] { new GradientColorKey(new Color(1f, 0.85f, 0.3f), 0f), new GradientColorKey(new Color(1f, 0.25f, 0.05f), 1f) },
+            alphaKeys = new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0f, 1f) }
+        }, 1.2f);
+    }
+
+    ParticleSystem MakeSystem(string name, Material mat, float life, float startSize, float endSize, Gradient colour, float speed)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(root, false);
+        var ps = go.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        var main = ps.main;
+        main.loop = true;
+        main.playOnAwake = false;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.startLifetime = life;
+        main.startSpeed = speed;
+        main.startSize = new ParticleSystem.MinMaxCurve(startSize, startSize * 1.4f);
+        main.maxParticles = 120;
+        var shape = ps.shape;
+        shape.shapeType = ParticleSystemShapeType.Cone;
+        shape.angle = 12f;
+        shape.radius = 0.2f;
+        shape.rotation = new Vector3(-90f, 0f, 0f); // up
+        var em = ps.emission;
+        em.rateOverTime = 0f;
+        var col = ps.colorOverLifetime;
+        col.enabled = true;
+        col.color = colour;
+        var size = ps.sizeOverLifetime;
+        size.enabled = true;
+        size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, startSize / endSize, 1f, 1f));
+        var r = go.GetComponent<ParticleSystemRenderer>();
+        r.renderMode = ParticleSystemRenderMode.Billboard;
+        r.sharedMaterial = mat;
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.receiveShadows = false;
+        ps.Play();
+        return ps;
+    }
+
+    static Texture2D SoftTexture()
+    {
+        const int n = 32;
+        var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float d = Vector2.Distance(new Vector2(x, y), new Vector2(n * 0.5f, n * 0.5f)) / (n * 0.5f);
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(1f - d) * Mathf.Clamp01(1f - d)));
+            }
+        tex.Apply();
+        return tex;
+    }
+
+    void Update()
+    {
+        if (truck == null) return;
+        float max = Mathf.Max(1f, truck.Health.Max);
+        float hp = truck.Health.Current / max;
+
+        // Smoke and fire come out of the worst zone.
+        root.localPosition = ZoneAnchor(WorstZone(), 0.35f);
+        root.rotation = Quaternion.identity;
+        SetRate(smoke, hp < smokeBelow ? Mathf.Lerp(6f, 28f, (smokeBelow - hp) / smokeBelow) : 0f);
+        SetRate(fire, hp < fireBelow ? Mathf.Lerp(8f, 26f, (fireBelow - hp) / fireBelow) : 0f);
+    }
+
+    static void SetRate(ParticleSystem ps, float rate)
+    {
+        var em = ps.emission;
+        em.rateOverTime = rate;
+    }
+
+    TruckDamage.Zone WorstZone()
+    {
+        var best = TruckDamage.Zone.Front;
+        float v = -1f;
+        for (int i = 0; i < TruckDamage.ZoneCount; i++)
+        {
+            float g = damage.Get((TruckDamage.Zone)i);
+            if (g > v) { v = g; best = (TruckDamage.Zone)i; }
+        }
+        return best;
+    }
+
+    // Local point on the hull for a zone; 'up' lifts it relative to the hull's height.
+    Vector3 ZoneAnchor(TruckDamage.Zone z, float up)
+    {
+        Vector3 c = truck.hullCenter, h = truck.hullSize * 0.5f;
+        switch (z)
+        {
+            case TruckDamage.Zone.Front: return c + new Vector3(0f, h.y * up, h.z);
+            case TruckDamage.Zone.Rear: return c + new Vector3(0f, h.y * up, -h.z);
+            case TruckDamage.Zone.Left: return c + new Vector3(-h.x, h.y * up, 0f);
+            case TruckDamage.Zone.Right: return c + new Vector3(h.x, h.y * up, 0f);
+            default: return c + new Vector3(0f, h.y, 0f);
+        }
+    }
+
+    void OnHit(TruckDamage.Zone z, Vector3 point, float dmg)
+    {
+        float level = damage.Get(z);
+        for (int stage = 0; stage < 2; stage++)
+        {
+            float need = stage == 0 ? 0.5f : 1f;
+            if (shed[(int)z, stage] || level < need || dmg < 2f) continue;
+            shed[(int)z, stage] = true;
+            Shed(z, stage, point);
+        }
+    }
+
+    void Shed(TruckDamage.Zone z, int stage, Vector3 hitPoint)
+    {
+        Vector3 size;
+        if (stage == 1) size = new Vector3(0.5f, 0.4f, 0.5f);
+        else if (z == TruckDamage.Zone.Front || z == TruckDamage.Zone.Rear) size = new Vector3(1.8f, 0.2f, 0.35f);
+        else if (z == TruckDamage.Zone.Roof) size = new Vector3(1.3f, 0.06f, 1.1f);
+        else size = new Vector3(0.08f, 0.7f, 0.9f);
+
+        Vector3 pos = transform.TransformPoint(ZoneAnchor(z, stage == 0 ? 0f : 0.2f));
+        Vector3 away = (pos - transform.TransformPoint(truck.hullCenter));
+        Vector3 dir = (away.normalized + Vector3.up * 0.5f + transform.forward * 0.2f);
+        GibPool.ThrowPiece(ScrapMesh(), BodyMaterials(), pos, transform.rotation * Quaternion.Euler(Random.Range(-10f, 10f), Random.Range(-15f, 15f), 0f),
+            size, dir, 5f, 3f, stage == 0 ? 8f : 3f);
+        ImpactFx.Hit(hitPoint, away.normalized, -away.normalized, ImpactFx.Surface.Metal, 0.8f);
+        Sfx.Play(Sfx.Id.TruckHit, pos, 1f);
+    }
+
+    static Mesh ScrapMesh()
+    {
+        if (scrapMesh == null)
+        {
+            var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            scrapMesh = tmp.GetComponent<MeshFilter>().sharedMesh;
+            Destroy(tmp);
+        }
+        return scrapMesh;
+    }
+
+    // The truck body's own material (largest active renderer), so scrap matches the paint.
+    Material[] BodyMaterials()
+    {
+        MeshRenderer best = null;
+        float size = 0f;
+        foreach (var r in GetComponentsInChildren<MeshRenderer>())
+        {
+            if (!r.enabled || !r.gameObject.activeInHierarchy || r.GetComponent<ParticleSystem>() != null) continue;
+            float s = r.bounds.size.sqrMagnitude;
+            if (s > size) { size = s; best = r; }
+        }
+        return best != null ? new[] { best.sharedMaterial } : new[] { new Material(Shader.Find("Sprites/Default")) };
+    }
+}

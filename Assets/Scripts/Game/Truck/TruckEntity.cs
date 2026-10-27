@@ -43,6 +43,7 @@ public class TruckEntity : MonoBehaviour
     public TruckHealth Health { get; private set; }
     public TruckStats Stats { get; private set; }
     public TruckLoadout Loadout { get; private set; }
+    public TruckDamage Damage { get; private set; }
     public TruckCargo Cargo { get; private set; }
     public Experience Experience { get; private set; }
     public TruckWeapons Weapons { get; private set; }
@@ -114,6 +115,9 @@ public class TruckEntity : MonoBehaviour
         Skills = GetComponent<TruckSkills>() ?? gameObject.AddComponent<TruckSkills>();
         Trailers = GetComponent<TruckTrailers>() ?? gameObject.AddComponent<TruckTrailers>();
         Engine = GetComponent<TruckEngine>() ?? gameObject.AddComponent<TruckEngine>();
+        Damage = GetComponent<TruckDamage>() ?? gameObject.AddComponent<TruckDamage>();
+        if (GetComponent<TruckDamageFx>() == null) gameObject.AddComponent<TruckDamageFx>();
+        if (GetComponent<TruckDent>() == null) gameObject.AddComponent<TruckDent>();
         if (GetComponent<EngineVisuals>() == null) gameObject.AddComponent<EngineVisuals>();
         if (GetComponent<AmmoPackVisuals>() == null) gameObject.AddComponent<AmmoPackVisuals>();
         if (Id == 0) SetId(EntityIds.Next());

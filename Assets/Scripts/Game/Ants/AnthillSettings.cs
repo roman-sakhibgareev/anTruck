@@ -375,9 +375,15 @@ public class AnthillSettings : ScriptableObject
     [Range(0.2f, 1f)] public float burrowHurt = 0.65f;
     public float burrowCooldown = 8f;
     [Tooltip("Speed underground (m/s), how long the ground heaves before it comes up, and where it comes up (m from the truck, followed while it digs).")]
-    public float burrowSpeed = 9f;
-    public float burrowTelegraph = 1.5f;
+    public float burrowSpeed = 40f;
+    public float burrowTelegraph = 0.5f;
     public float burrowOffset = 9f;
+
+    [Header("Queen defence")]
+    [Tooltip("An aggressive queen lays soldiers out of her rear while the truck is within this range (m), every queenSpitInterval s, queenSpit soldiers at a time.")]
+    public float queenSpitRange = 60f;
+    public float queenSpitIntervalMin = 6f, queenSpitIntervalMax = 14f;
+    public int queenSpitMin = 2, queenSpitMax = 4;
     [Tooltip("The heave itself: damage to a truck within this radius when it comes up.")]
     public float burrowPopDamage = 20f;
     public float burrowPopRadius = 5f;

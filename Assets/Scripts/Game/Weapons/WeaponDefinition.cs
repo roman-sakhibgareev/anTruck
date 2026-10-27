@@ -44,6 +44,10 @@ public class WeaponDefinition : ScriptableObject
     public float falloffEnd = 0f;
     public float falloffMinFactor = 1f;
 
+    [Header("Map props (Docs/Design/DESTRUCTIBLE_PROPS.md)")]
+    [Tooltip("Bore of one projectile in mm; decides how well it breaks scenery (damage ~ caliber squared). 0 = known per weapon id, else guessed from damage. Set it for new guns (RPG, rockets).")]
+    public float caliberMm = 0f;
+
     [Header("Explosive shells")]
     [Tooltip("Damage radius around the impact point, 0 = none.")]
     public float splashRadius = 0f;
@@ -98,6 +102,29 @@ public class WeaponDefinition : ScriptableObject
     }
 
     // Damage factor of a projectile that flew 'distance' metres.
+    // Bore in mm for breaking scenery.
+    public float CaliberMm
+    {
+        get
+        {
+            if (caliberMm > 0f) return caliberMm;
+            switch (id)
+            {
+                case "minigun": return 7.62f;
+                case "spas12": return 8f;
+                case "hmg127": return 12.7f;
+                case "canister": return 12f;
+                case "cannon20": return 20f;
+                case "cannon30": return 30f;
+                case "gun50": return 50f;
+                case "gun80": return 80f;
+                case "howitzer122": return 122f;
+                case "howitzer152": return 152f;
+            }
+            return Mathf.Clamp(5f + 1.6f * Mathf.Sqrt(Mathf.Max(0f, damage)), 5f, 160f);
+        }
+    }
+
     public float Falloff(float distance)
     {
         if (falloffMinFactor >= 1f || falloffEnd <= falloffStart) return 1f;

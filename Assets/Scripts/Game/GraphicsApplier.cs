@@ -89,11 +89,8 @@ public class GraphicsApplier : MonoBehaviour
         if (!Ps1Atmosphere.Active) urp.mainLightShadowmapResolution = tier == 0 ? origShadowMap : ShadowMaps[tier];   // PS1 mode owns shadow res
 
         // Render scale + STP upscaler.
-        // PS1 look: fixed internal resolution (Ps1Style.PixelScale), point (nearest) upscale, UI overlay stays full-res.
-        int pix = GameSettings.Pixelation;
-        urp.renderScale = Ps1Style.PixelScales[pix];
-        Ps1Style.ColorBits = Ps1Style.PixelBits[pix];
-        Ps1WorldApplier.SetGround(Ps1Style.PixelGroundRes[pix]);
+        // Native resolution: the look comes from the world tile textures, not from pixelation.
+        urp.renderScale = 1f;
 #pragma warning disable CS0618
         urp.upscalingFilter = UpscalingFilterSelection.Point;
 #pragma warning restore CS0618

@@ -186,9 +186,18 @@ public partial class AntManager
             var r = a.renderers[i];
             if (r == null) continue;
             string n = r.name;
-            if (n.StartsWith("Shield_Disc_Cracked")) r.enabled = cracked;
-            else if (n.StartsWith("Shield_Disc")) r.enabled = !cracked;
+            if (n.StartsWith("Shield_Disc_Cracked")) r.enabled = cracked && !a.discBroken;
+            else if (n.StartsWith("Shield_Disc")) r.enabled = !cracked && !a.discBroken;
         }
+    }
+
+    // The wall broke: the disc is gone for good (this ant is a plain soldier from now on).
+    public void SetDiscBroken(Ant a)
+    {
+        if (!a.alive || a.role.type != AntRoleType.Shield || a.discBroken) return;
+        a.discBroken = true;
+        SetDisc(a, a.discCracked);
+        BlastFx.Spawn(a.position + Vector3.up * 2f, 2.5f, new Color(0.6f, 0.55f, 0.45f));
     }
 
     public void SetDiscCracked(Ant a, bool cracked)

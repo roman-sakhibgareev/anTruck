@@ -143,6 +143,9 @@ public static partial class CountrysideBuilder
         var chunk = ChunkAt(x, z);
         Vector3 origin = new Vector3(x, Ground(x, z) + lift, z);
         Quaternion q = Quaternion.Euler(0f, yaw, 0f);
+        var kind = KindOf(name);
+        bool own = recChunk == null && kind != null;
+        if (own) RecBegin(chunk, kind.Value);
         placedCount.TryGetValue(name, out int pc);
         placedCount[name] = pc + 1;
         foreach (var kv in p.parts)
@@ -158,7 +161,54 @@ public static partial class CountrysideBuilder
             for (int i = 0; i < part.t.Count; i++) buf.t.Add(part.t[i] + offset);
         }
         if (solid) AddSolid(chunk, p, origin, q, yaw, scale, solidShrink);
+        if (own)
+        {
+            float h = p.size.y * scale;
+            Vector3 c = origin + q * (p.bounds.center * scale);
+            float hx = Mathf.Max(0.25f, 0.5f * p.size.x * scale), hz = Mathf.Max(0.25f, 0.5f * p.size.z * scale);
+            RecEnd(new Vector3(c.x, origin.y + p.bounds.min.y * scale, c.z), Mathf.Max(hx, hz), h, hx, hz, yaw);
+        }
         return true;
+    }
+
+    // Which props can be broken (DESTRUCTIBLE_PROPS.md): everything except the skip list below. Ant-infested props
+    // stay intact (their AntMound owns the health); ground decals, water, road pieces, hidden-truck covers, tow
+    // gear and static livestock are not objects to break.
+    static DestructKind? KindOf(string n)
+    {
+        if (n.Contains("Infested") || n.StartsWith("Infest_")) return null;
+        if (n.StartsWith("Road_") || n.StartsWith("Cover_") || n.StartsWith("Tow") || n.StartsWith("W01_Mound") || n.StartsWith("P_Loot")) return null;
+        switch (n)
+        {
+            case "Pond_Large": case "Pond_Small": case "Puddles_Set": case "Stream_Straight": case "Path_Dirt_Straight":
+            case "Stepping_Stones": case "Leaf_Litter_Patch": case "Meadow_Flowers_Patch": case "Culvert_Pipe": case "Dock_Wooden":
+            case "Footbridge_Plank": case "Wire_Span_Section": case "Mound":
+            case "Cow_Brown": case "Cow_Spotted": case "Crows_Flock": case "Dog_Stray": case "Geese_Group": case "Goat_Pair":
+            case "Hens_Group": case "Horse_Bay": case "Sheep_Flock":
+                return null;
+        }
+        if (n.StartsWith("House_") || n.StartsWith("Barn_") || n == "Garage_Brick" || n == "Banya_Bathhouse" || n == "Silo_Concrete" || n == "Water_Tower") return DestructKind.House;
+        if (n == "Shed_Small" || n == "Outhouse" || n == "Chicken_Coop" || n == "Dog_Kennel" || n == "Kiosk_Soviet" || n == "Phone_Booth" || n.StartsWith("Bus_Stop")
+            || n == "Greenhouse_Film" || n == "Market_Stall" || n.StartsWith("Well_") || n == "Cellar_Pogrib" || n == "Beehives_Row" || n == "Transformer_Substation"
+            || n == "Fuel_Tank_Horizontal" || n == "Radio_Mast" || n == "Billboard_Rusty" || n == "Swing_Set" || n == "Sandbox_Slide" || n == "Clothesline_Laundry"
+            || n == "Tent_Military" || n == "Woodpile" || n == "Compost_Heap" || n == "Pump_Kolonka" || n == "Sandbag_Nest") return DestructKind.Shed;
+        if (n.StartsWith("Car_") || n.StartsWith("Van_") || n.StartsWith("Motorcycle_") || n.StartsWith("Tractor_") || n.StartsWith("Trailer_")
+            || n.StartsWith("Cart_") || n.StartsWith("Combine_") || n == "Tank_Wreck" || n == "Rowboat_Wooden") return DestructKind.Vehicle;
+        if (n.StartsWith("Bush_") || n == "Reeds_Clump" || n == "Corn_Patch" || n == "Flowers_Bed" || n == "Flowers_Hollyhock" || n == "Grass_Tuft" || n == "Pumpkins"
+            || n == "Sunflowers" || n == "Weeds_Burdock" || n == "Wheat_Patch" || n == "Fern_Clump" || n == "Mushrooms_Cluster" || n == "Barbed_Wire_Roll") return DestructKind.Bush;
+        if (n.StartsWith("Gate_")) return DestructKind.Gate;
+        if (n.StartsWith("Fence_Concrete") || n.StartsWith("Concrete_") || n.StartsWith("Monument_") || n == "Fence_Stone_Wall_Low") return DestructKind.Rock;
+        if (n.StartsWith("Fence_") || n.StartsWith("Guardrail_") || n == "Sandbag_Wall") return DestructKind.Fence;
+        if (n.StartsWith("Barrels") || n == "Rain_Barrel" || n == "Jerrycans_Group" || n == "Gas_Cylinders") return DestructKind.Barrel;
+        if (n == "Crates_Stack" || n == "Ammo_Crates_Stack" || n == "Pallets_Stack" || n == "Tires_Stack") return DestructKind.Crate;
+        if (n.StartsWith("Haystack") || n.StartsWith("Hay_Bale")) return DestructKind.Haystack;
+        if (n.StartsWith("Rock") || n.StartsWith("Boulder")) return DestructKind.Rock;
+        if (n.StartsWith("Pole_")) return DestructKind.Pole;
+        if (n.StartsWith("Tree_")) return DestructKind.Tree;
+        if (n == "Bathtub_Old" || n == "Bed_Frame_Rusty" || n == "Fridge_Abandoned" || n == "Sofa_Old" || n == "Washing_Machine_Old" || n == "Wheelbarrow_Rusty"
+            || n == "Bicycle_Rusty" || n == "Cable_Drum" || n == "Pipe_Stack" || n == "Scrap_Heap" || n == "Hedgehog_Antitank") return DestructKind.Junk;
+        // Street furniture, signs, lamps, stumps, logs, crosses, scarecrow and anything else small.
+        return DestructKind.Prop;
     }
 
     // ---------- Colliders (all baked into the chunk's single Solid mesh) ----------
@@ -262,9 +312,14 @@ public static partial class CountrysideBuilder
         if (villageInfest > 0f && R() < villageInfest * 0.15f) name = r < 0.5f ? "Tree_Birch_Infested" : "Tree_Dead_Infested";
         float s = scale * R(0.85f, 1.25f);
         float yaw = R(0f, 360f);
+        var treeChunk = ChunkAt(x, z);
+        RecBegin(treeChunk, DestructKind.Tree);
         Place(name, x, z, yaw, s, false, -0.1f);
         if (name == "Tree_Walnut") WalnutTrunk(x, z, s);
-        Prism(ChunkAt(x, z).solid, new Vector3(x, Ground(x, z) - 0.2f, z), trunk * s, 5f, 4);
+        Prism(treeChunk.solid, new Vector3(x, Ground(x, z) - 0.2f, z), trunk * s, 5f, 4);
+        var tp = Prop(name);
+        float tr = Mathf.Max(0.5f, trunk * s);
+        RecEnd(new Vector3(x, Ground(x, z) - 0.2f, z), tr, tp != null ? tp.size.y * s : 6f, tr, tr, 0f);
         return true;
     }
 
@@ -302,8 +357,10 @@ public static partial class CountrysideBuilder
         float r = R();
         string name = r < 0.62f ? "Pole_Wood_Power" : r < 0.72f ? "Pole_Wood_Leaning" : "Pole_Concrete_Power";
         if (R() < 0.04f) name = "Pole_Wood_Infested";
+        RecBegin(ChunkAt(x, z), DestructKind.Pole);
         Place(name, x, z, yaw);
         SolidPost(x, z, 0.3f, 4f);
+        RecEnd(new Vector3(x, Ground(x, z), z), 0.5f, 7f, 0.4f, 0.4f, 0f);
         return true;
     }
 

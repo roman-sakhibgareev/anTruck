@@ -230,7 +230,7 @@ public partial class AnthillSystem : MonoBehaviour
         }
 
         var e = CreateExpedition(h.position + RandomOffset(h.radius + 6f), spot, h.id, settings.EscortSoldiers, settings.escortWorkers,
-            settings.GetLevel(1).queenHealth, 0, colonyId, hive);
+            settings.GetLevel(1).health, 0, colonyId, hive);
         h.counts[(int)AntRoleType.Soldier] -= settings.EscortSoldiers;
         h.counts[(int)AntRoleType.Worker] -= settings.escortWorkers;
         MoveExcess(h, e);
@@ -252,7 +252,7 @@ public partial class AnthillSystem : MonoBehaviour
             colonyId = colonyId,
             abomination = hive,
             hasQueen = true,
-            queenMaxHealth = settings.GetLevel(1).queenHealth,
+            queenMaxHealth = settings.GetLevel(1).health,
             queenHealth = queenHealth,
             queenYaw = Range(0f, 360f),
             radius = (hive ? settings.Hive(settings.HiveVariantAt(target)).Diameter : settings.GetLevel(1).Diameter) * 0.5f,
@@ -394,7 +394,7 @@ public partial class AnthillSystem : MonoBehaviour
             toBase.y = 0f;
             spot = pos + toBase.normalized * Mathf.Min(120f, toBase.magnitude * 0.5f);
         }
-        return CreateExpedition(pos, spot, 0, settings.EscortSoldiers, settings.escortWorkers, settings.GetLevel(1).queenHealth, 0,
+        return CreateExpedition(pos, spot, 0, settings.EscortSoldiers, settings.escortWorkers, settings.GetLevel(1).health, 0,
             CreateColony(spot).id);
     }
 
@@ -815,10 +815,9 @@ public partial class AnthillSystem : MonoBehaviour
         var towers = bd.Towers;
         if (towers == null || BaseTowers.HoldFire) return;
         float dps = 0f;
-        float range = towers.Stats.Range + settings.formationRadius;
         foreach (var tw in towers.Towers)
-            if (!tw.structure.destroyed && (r.insideBase || FlatDistance(tw.structure.center, r.position) <= range))
-                dps += towers.DamagePerSecond;
+            if (!tw.structure.destroyed && (r.insideBase || FlatDistance(tw.structure.center, r.position) <= tw.Range + settings.formationRadius))
+                dps += tw.Dps;
         r.siegeDamage += dps * t;
         while (r.Population > 0)
         {
@@ -845,7 +844,7 @@ public partial class AnthillSystem : MonoBehaviour
             if (wall == null || wall.destroyed || !wall.IsWall)
             {
                 // Through: a breach wide enough for the workers is enough to get in.
-                if (wall != null && wall.destroyed && wall.IsWall && bd.BestBreach(r.position, worker.HitRadius + ants.wallBodyMargin) != null)
+                if (wall != null && wall.destroyed && wall.IsWall && wall.layer == 0 && bd.BestBreach(r.position, worker.HitRadius + ants.wallBodyMargin) != null)
                 {
                     GetInside(bd, r, wall);
                     return;
@@ -1093,7 +1092,7 @@ public partial class AnthillSystem : MonoBehaviour
         // A level-up adds the extra health on top of what is left.
         h.maxHealth = stats.health * Evolution.HpMult(h.tier);
         h.health = oldMax > 0f ? h.health + (h.maxHealth - oldMax) : h.maxHealth;
-        h.queenMaxHealth = stats.queenHealth;
+        h.queenMaxHealth = h.maxHealth;   // the queen is as tough as her hill
         h.queenHealth = oldQueenMax > 0f ? h.queenHealth + (h.queenMaxHealth - oldQueenMax) : h.queenMaxHealth;
         if (h.queenAnt != null) SyncQueenAnt(h);
         h.radius = stats.Diameter * 0.5f;

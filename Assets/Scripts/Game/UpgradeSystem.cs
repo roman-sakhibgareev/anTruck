@@ -12,10 +12,11 @@ public class UpgradeSystem : MonoBehaviour
         public CardCategory category;
         public CardTier tier;
         public float value;
+        public bool night;
         public string title;
         public string description;
 
-        public CardPick Pick => new CardPick(type, tier, value);
+        public CardPick Pick => new CardPick(type, tier, value, night);
     }
 
     public GameManager game;
@@ -91,7 +92,7 @@ public class UpgradeSystem : MonoBehaviour
         for (int i = 0; i < count && pool.Count > 0; i++)
         {
             int k = rng.Next(0, pool.Count);
-            result.Add(Describe(Cards.Roll(rng, pool[k], forced), Truck.Stats));
+            result.Add(Describe(Cards.Roll(rng, pool[k], forced, Truck.Stats != null ? Truck.Stats.Luck : 0f), Truck.Stats));
             pool.RemoveAt(k);
         }
         return result;
@@ -105,6 +106,7 @@ public class UpgradeSystem : MonoBehaviour
             category = Cards.CategoryOf(pick.Type),
             tier = pick.Tier,
             value = pick.value,
+            night = pick.night,
             title = Cards.Title(pick.Type),
         };
         // The first auto-repair card switches the repair on; its roll only counts from the second one.

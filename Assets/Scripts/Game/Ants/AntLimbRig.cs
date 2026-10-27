@@ -231,6 +231,7 @@ public class GibPool : MonoBehaviour
         var b = srcFilter.sharedMesh.bounds;
         g.box.center = b.center;
         g.box.size = Vector3.Max(b.size, Vector3.one * 0.04f);
+        g.body.mass = 0.05f;
         g.go.SetActive(true);
         IgnoreTrucks(g.box);
         g.age = 0f;
@@ -239,6 +240,37 @@ public class GibPool : MonoBehaviour
         if (dir.sqrMagnitude < 1e-4f) dir = Random.onUnitSphere;
         Vector3 d = (dir.normalized + Vector3.up * upward).normalized;
         g.body.AddForce(d * impulse * Random.Range(0.7f, 1.4f), ForceMode.Impulse);
+        g.body.AddTorque(Random.onUnitSphere * torque, ForceMode.Impulse);
+        active.Enqueue(g);
+    }
+
+    // A free-standing piece of debris (truck scrap panels, TRUCK_DAMAGE.md): any mesh, pooled and faded like the limbs.
+    public static void ThrowPiece(Mesh mesh, Material[] mats, Vector3 pos, Quaternion rot, Vector3 scale, Vector3 dir, float impulse, float torque, float mass)
+        => Instance.SpawnPiece(mesh, mats, pos, rot, scale, dir, impulse, torque, mass);
+
+    void SpawnPiece(Mesh mesh, Material[] mats, Vector3 pos, Quaternion rot, Vector3 scale, Vector3 dir, float impulse, float torque, float mass)
+    {
+        if (mesh == null) return;
+        Gib g;
+        if (active.Count >= Max) g = active.Dequeue();
+        else if (free.Count > 0) g = free.Pop();
+        else g = Create();
+
+        g.tf.SetPositionAndRotation(pos, rot);
+        g.scale = scale;
+        g.tf.localScale = scale;
+        g.filter.sharedMesh = mesh;
+        g.renderer.sharedMaterials = mats;
+        var b = mesh.bounds;
+        g.box.center = b.center;
+        g.box.size = Vector3.Max(b.size, Vector3.one * 0.04f);
+        g.body.mass = mass;
+        g.go.SetActive(true);
+        IgnoreTrucks(g.box);
+        g.age = 0f;
+        g.body.linearVelocity = Vector3.zero;
+        g.body.angularVelocity = Vector3.zero;
+        g.body.AddForce(dir.normalized * impulse * Random.Range(0.8f, 1.3f), ForceMode.Impulse);
         g.body.AddTorque(Random.onUnitSphere * torque, ForceMode.Impulse);
         active.Enqueue(g);
     }

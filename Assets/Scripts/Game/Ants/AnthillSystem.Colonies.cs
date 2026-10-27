@@ -551,7 +551,7 @@ public partial class AnthillSystem
             back.y = 0f;
             spot = c.center + back.normalized * settings.townRadius;
         }
-        var e = CreateExpedition(spot, spot, 0, settings.EscortSoldiers, settings.escortWorkers, settings.GetLevel(1).queenHealth, 0, c.id, true);
+        var e = CreateExpedition(spot, spot, 0, settings.EscortSoldiers, settings.escortWorkers, settings.GetLevel(1).health, 0, c.id, true);
         StartBuilding(e);
         CompleteHive(e);
         UpdateColonies();

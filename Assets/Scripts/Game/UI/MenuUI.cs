@@ -21,7 +21,7 @@ public class MenuUI : MonoBehaviour
     readonly Text[] slotLabels = new Text[SaveSystem.SlotCount];
     readonly Button[] slotDeletes = new Button[SaveSystem.SlotCount];
     Text statsLabel, followLabel, fullscreenLabel, resolutionLabel, invertLabel, invertManualLabel;
-    Text gfxMasterLabel, gfxShadowsLabel, gfxAaLabel, gfxStpLabel, gfxScaleValue, gfxSsaoLabel, gfxBloomLabel, gfxBlurLabel, gfxVignetteLabel, gfxFogValue, gfxViewDistValue, gfxDamageNumbersLabel, gfxStreakLabel;
+    Text gfxMasterLabel, gfxShadowsLabel, gfxAaLabel, gfxStpLabel, gfxSsaoLabel, gfxBloomLabel, gfxBlurLabel, gfxVignetteLabel, gfxFogValue, gfxViewDistValue, gfxDamageNumbersLabel, gfxStreakLabel;
     MenuBackdrop backdrop;
 
     const float PanelX = 340f;          // centre of the left column
@@ -552,7 +552,6 @@ public class MenuUI : MonoBehaviour
         ToggleRow(t, "Тени (дальность)", y -= pitch, () => GameSettings.ShadowQuality = (GameSettings.ShadowQuality + 1) % (GameSettings.MaxShadowQuality + 1), out gfxShadowsLabel);
         ToggleRow(t, "Сглаживание", y -= pitch, () => GameSettings.AntiAliasing = (GameSettings.AntiAliasing + 1) % (GameSettings.MaxAntiAliasing + 1), out gfxAaLabel);
         ToggleRow(t, "Апскейлер STP", y -= pitch, () => GameSettings.UpscalerStp = !GameSettings.UpscalerStp, out gfxStpLabel);
-        gfxScaleValue = StepperRow(t, "Пикселизация", y -= pitch, d => GameSettings.Pixelation += d);
         ToggleRow(t, "Затенение углов (SSAO)", y -= pitch, () => GameSettings.Ssao = !GameSettings.Ssao, out gfxSsaoLabel);
         ToggleRow(t, "Свечение (Bloom)", y -= pitch, () => GameSettings.Bloom = !GameSettings.Bloom, out gfxBloomLabel);
         ToggleRow(t, "Размытие движения", y -= pitch, () => GameSettings.MotionBlur = !GameSettings.MotionBlur, out gfxBlurLabel);
@@ -756,7 +755,6 @@ public class MenuUI : MonoBehaviour
         gfxShadowsLabel.text = ShadowNames[GameSettings.ShadowQuality];
         gfxAaLabel.text = AaNames[GameSettings.AntiAliasing];
         gfxStpLabel.text = OnOff(GameSettings.UpscalerStp);
-        gfxScaleValue.text = Ps1Style.PixelNames[GameSettings.Pixelation];
         gfxSsaoLabel.text = OnOff(GameSettings.Ssao);
         gfxBloomLabel.text = OnOff(GameSettings.Bloom);
         gfxBlurLabel.text = OnOff(GameSettings.MotionBlur);

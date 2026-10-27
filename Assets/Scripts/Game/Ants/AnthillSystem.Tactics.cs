@@ -320,9 +320,8 @@ public partial class AnthillSystem
     {
         var towers = Defense != null ? Defense.Towers : null;
         if (towers == null) return false;
-        float range = towers.Stats.Range + settings.formationRadius + extra;
         foreach (var tw in towers.Towers)
-            if (!tw.structure.destroyed && FlatDistance(tw.structure.center, pos) <= range) return true;
+            if (!tw.structure.destroyed && FlatDistance(tw.structure.center, pos) <= tw.Range + settings.formationRadius + extra) return true;
         return false;
     }
 

@@ -76,6 +76,8 @@ public class WeaponController : MonoBehaviour
     public float flashScale = 1f;
 
     public IWeaponStats Stats { get; set; }
+    // The one ammo kind a base tower fires (BASE_REWORK.md); trucks pick theirs from the belt.
+    public AmmoType fixedAmmo = AmmoType.Standard;
     // Lowest allowed elevation for a yaw angle (from WeaponClearance), degrees.
     public Func<float, float> MinElevationAt { get; set; }
 
@@ -487,7 +489,7 @@ public class WeaponController : MonoBehaviour
         if (projectiles == null) return;
         int pellets = Mathf.Max(1, weapon.pellets);
         // Truck weapons fire the kind picked for this mount (one round per trigger pull); towers always standard.
-        AmmoType ammo = AmmoType.Standard;
+        AmmoType ammo = fixedAmmo;
         TruckStats cards = null;
         if (truckWeapon)
         {

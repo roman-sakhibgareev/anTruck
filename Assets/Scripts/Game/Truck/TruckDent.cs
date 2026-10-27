@@ -1,0 +1,129 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// Vertex dents on the truck body (TRUCK_DAMAGE.md): every hit pushes the nearby vertices of the body
+// meshes inward with a falloff and a per-vertex cap. Visual only; colliders and driving are untouched.
+// Works on per-truck mesh copies, so the shared FBX meshes stay clean; Repair() restores them.
+public class TruckDent : MonoBehaviour
+{
+    [Tooltip("Dent radius (m) at full strength.")]
+    public float radius = 0.9f;
+    [Tooltip("Push per point of damage dealt (m).")]
+    public float metersPerDamage = 0.035f;
+    [Tooltip("Largest total push of one vertex (m).")]
+    public float maxDent = 0.5f;
+    [Tooltip("Random crumple on top of the smooth dent (share of the push).")]
+    [Range(0f, 1f)] public float crumple = 0.35f;
+
+    class Body
+    {
+        public MeshFilter filter;
+        public Mesh original;
+        public Mesh copy;
+        public Vector3[] rest;
+        public Vector3[] now;
+    }
+
+    readonly List<Body> bodies = new List<Body>();
+    TruckEntity truck;
+    TruckDamage damage;
+
+    void Start()
+    {
+        truck = GetComponent<TruckEntity>();
+        damage = GetComponent<TruckDamage>();
+        if (truck == null || damage == null) { enabled = false; return; }
+        damage.Hit += OnHit;
+        damage.Repaired += Repair;
+    }
+
+    void OnDestroy()
+    {
+        if (damage != null) { damage.Hit -= OnHit; damage.Repaired -= Repair; }
+        foreach (var b in bodies) if (b.copy != null) Destroy(b.copy);
+    }
+
+    static bool IsBodyPart(MeshFilter mf)
+    {
+        if (mf.sharedMesh == null || !mf.sharedMesh.isReadable) return false;
+        if (mf.GetComponentInParent<UpgradePiece>() != null) return false;
+        string n = mf.name.ToLowerInvariant();
+        if (n.Contains("wheel") || n.Contains("tire") || n.Contains("tyre") || n.Contains("rim")) return false;
+        var mr = mf.GetComponent<MeshRenderer>();
+        if (mr == null || !mr.enabled) return false;
+        Vector3 s = mr.bounds.size;
+        return Mathf.Max(s.x, s.y, s.z) > 0.6f;
+    }
+
+    // Finds the body meshes of the active chassis model (variants are switched, so look each time).
+    void Collect()
+    {
+        foreach (var mf in GetComponentsInChildren<MeshFilter>())
+        {
+            if (!mf.gameObject.activeInHierarchy || !IsBodyPart(mf) || Find(mf) != null) continue;
+            var b = new Body { filter = mf, original = mf.sharedMesh };
+            b.copy = Instantiate(mf.sharedMesh);
+            b.copy.name = mf.sharedMesh.name + " (dented)";
+            b.copy.MarkDynamic();
+            b.rest = b.copy.vertices;
+            b.now = (Vector3[])b.rest.Clone();
+            bodies.Add(b);
+        }
+    }
+
+    Body Find(MeshFilter mf)
+    {
+        foreach (var b in bodies) if (b.filter == mf) return b;
+        return null;
+    }
+
+    void OnHit(TruckDamage.Zone zone, Vector3 worldPoint, float dmg)
+    {
+        if (dmg < 1f) return;
+        Collect();
+        Vector3 hullCentre = transform.TransformPoint(truck.hullCenter);
+        float push = Mathf.Min(dmg * metersPerDamage, maxDent);
+        foreach (var b in bodies)
+        {
+            if (b.filter == null) continue;
+            Transform tf = b.filter.transform;
+            Vector3 localPoint = tf.InverseTransformPoint(worldPoint);
+            // Dent direction: towards the middle of the truck, in this mesh's space.
+            Vector3 inward = tf.InverseTransformDirection((hullCentre - worldPoint).normalized);
+            float scale = Mathf.Max(0.0001f, tf.lossyScale.x);
+            float r = radius / scale;
+            float r2 = r * r;
+            bool changed = false;
+            for (int i = 0; i < b.now.Length; i++)
+            {
+                float d2 = (b.now[i] - localPoint).sqrMagnitude;
+                if (d2 > r2) continue;
+                float falloff = 1f - Mathf.Sqrt(d2) / r;
+                falloff *= falloff;
+                float noise = 1f + (Mathf.PerlinNoise(b.rest[i].x * 7f, b.rest[i].z * 7f + b.rest[i].y * 5f) - 0.5f) * 2f * crumple;
+                Vector3 v = b.now[i] + inward * (push * falloff * noise / scale);
+                // Cap the total displacement from the rest shape.
+                Vector3 off = v - b.rest[i];
+                float cap = maxDent / scale;
+                if (off.sqrMagnitude > cap * cap) v = b.rest[i] + off.normalized * cap;
+                b.now[i] = v;
+                changed = true;
+            }
+            if (!changed) continue;
+            b.copy.vertices = b.now;
+            b.copy.RecalculateNormals();
+            b.copy.RecalculateBounds();
+            b.filter.sharedMesh = b.copy;
+        }
+    }
+
+    void Repair()
+    {
+        foreach (var b in bodies)
+        {
+            if (b.filter != null) b.filter.sharedMesh = b.original;
+            if (b.copy != null) Destroy(b.copy);
+        }
+        bodies.Clear();
+    }
+}

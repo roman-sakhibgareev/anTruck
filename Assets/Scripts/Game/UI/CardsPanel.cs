@@ -128,6 +128,7 @@ public class CardsPanel : MonoBehaviour
                 sum += p.value;
                 if (p.tier > (int)best) best = p.Tier;
                 dots.Append("<color=#").Append(Hex(Cards.TierColor(p.Tier))).Append(">■</color>");
+                if (p.night) dots.Append("<color=#8fa8ff>+</color>");   // rolled at night
             }
             if (n == 0) continue;
             sb.Append("<color=#").Append(Hex(Cards.TierColor(best))).Append('>').Append(Cards.Title(type)).Append("</color>  ×").Append(n)

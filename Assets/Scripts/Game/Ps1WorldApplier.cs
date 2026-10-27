@@ -13,6 +13,7 @@ public class Ps1WorldApplier : MonoBehaviour
     static Ps1WorldApplier inst;
     readonly HashSet<Renderer> tracked = new HashSet<Renderer>();
     readonly Dictionary<Material, Material> cache = new Dictionary<Material, Material>();   // source -> PS1 copy
+    readonly Dictionary<Material, Material> cacheMoving = new Dictionary<Material, Material>();
     readonly List<Renderer> dead = new List<Renderer>();
     readonly HashSet<Terrain> terrains = new HashSet<Terrain>();
     // TerrainData is a shared project asset: the layers we replace must be put back on exit, otherwise the editor keeps
@@ -55,8 +56,8 @@ public class Ps1WorldApplier : MonoBehaviour
             {
                 ps1[i] = mats[i];
                 if (mats[i] == null) continue;
-                if (Ps1Style.IsPs1(mats[i])) { CapTexture(mats[i]); continue; }
-                var c = Converted(mats[i]);
+                if (Ps1Style.IsPs1(mats[i]) && !Ps1Style.NeedsStyle(mats[i])) { CapTexture(mats[i]); continue; }
+                var c = Converted(mats[i], r is SkinnedMeshRenderer || r.GetComponentInParent<Rigidbody>() != null);
                 if (c != null) { ps1[i] = c; changed = true; }
             }
             if (changed) r.sharedMaterials = ps1;   // unchanged (already PS1, or Unlit/particle): never revisited
@@ -65,12 +66,14 @@ public class Ps1WorldApplier : MonoBehaviour
         SweepTerrain();
     }
 
-    Material Converted(Material src)
+    // moving = skinned or physics-driven renderer: its tile is mapped in object space so it rides with the object
+    Material Converted(Material src, bool moving)
     {
-        var map = cache;
+        var map = moving ? cacheMoving : cache;
         if (map.TryGetValue(src, out var c) && c != null) return c;
         var copy = new Material(src) { name = src.name + "_ps1" };
         if (!Ps1Style.Convert(copy)) { Destroy(copy); return null; }
+        if (moving && copy.HasProperty("_WorldMap") && copy.GetFloat("_WorldMap") > 0.5f) copy.SetFloat("_ObjectSpace", 1f);
         CapTexture(copy);
         map[src] = copy;
         return copy;
@@ -83,6 +86,7 @@ public class Ps1WorldApplier : MonoBehaviour
     static void CapTexture(Material m)
     {
         if (!m.HasProperty("_BaseMap")) return;
+        if (m.HasProperty("_WorldMap") && m.GetFloat("_WorldMap") > 0.5f) return;   // world tiles are already tiny
         var t = m.GetTexture("_BaseMap");
         if (t == null || t.dimension != UnityEngine.Rendering.TextureDimension.Tex2D) return;
         if (!capped.TryGetValue(t, out var small) || small == null)
@@ -110,67 +114,6 @@ public class Ps1WorldApplier : MonoBehaviour
         dead.Clear();
         foreach (var k in tracked) if (k == null) dead.Add(k);
         foreach (var k in dead) tracked.Remove(k);
-    }
-
-    // GroundRes texels per tile (tile = 6 m, 16 = ~37 cm texels, twice the old 32), GroundVariation = brightness spread per texel,
-    // 3 brightness steps. Mips are kept (point filter picks the nearest mip, no blending) so distance averages out instead of shimmering.
-    public static int GroundRes = 16;
-    public static float GroundVariation = 0.14f;
-
-    static Texture2D ChunkyGround(Texture2D src, int seed)
-    {
-        int n = GroundRes;
-        var sp = SafePixels(src);
-        var px = new Color32[n * n];
-        var rnd = new System.Random(1234 + seed * 77);
-        for (int y = 0; y < n; y++)
-        for (int x = 0; x < n; x++)
-        {
-            // Average colour of the source block under this texel, then a stepped random shade on top.
-            Color c = sp != null ? sp[(y * src.height / n) * src.width + (x * src.width / n)] : Color.gray;
-            float step = Mathf.Floor((float)rnd.NextDouble() * 3f) - 1f;          // -1, 0, +1
-            float k = 1f + step * GroundVariation * 0.5f + ((float)rnd.NextDouble() - 0.5f) * 0.06f;
-            px[y * n + x] = new Color(Mathf.Clamp01(c.r * k), Mathf.Clamp01(c.g * k), Mathf.Clamp01(c.b * k), 0f);
-        }
-        var t = new Texture2D(n, n, TextureFormat.RGBA32, true, false)
-        {
-            name = src.name + "_ps1", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat, anisoLevel = 0
-        };
-        t.SetPixels32(px);
-        // Hand-built mips (plain RGB average; alpha stays 0) so the alpha-0 smoothness channel cannot affect the averaging.
-        var prev = px;
-        for (int lv = 1, m = n / 2; m >= 1; lv++, m /= 2)
-        {
-            var cur = new Color32[m * m];
-            for (int y = 0; y < m; y++)
-            for (int x = 0; x < m; x++)
-            {
-                Color32 a = prev[(2 * y) * (m * 2) + 2 * x], b = prev[(2 * y) * (m * 2) + 2 * x + 1];
-                Color32 c = prev[(2 * y + 1) * (m * 2) + 2 * x], d = prev[(2 * y + 1) * (m * 2) + 2 * x + 1];
-                cur[y * m + x] = new Color32((byte)((a.r + b.r + c.r + d.r) / 4), (byte)((a.g + b.g + c.g + d.g) / 4), (byte)((a.b + b.b + c.b + d.b) / 4), 0);
-            }
-            t.SetPixels32(cur, lv);
-            prev = cur;
-        }
-        t.Apply(false, true);
-        return t;
-    }
-
-    // The source texture may not be CPU-readable (asset import); blit through a RenderTexture.
-    static Color[] SafePixels(Texture2D src)
-    {
-        var rt = RenderTexture.GetTemporary(src.width, src.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
-        var prev = RenderTexture.active;
-        Graphics.Blit(src, rt);
-        RenderTexture.active = rt;
-        var tmp = new Texture2D(src.width, src.height, TextureFormat.RGBA32, false);
-        tmp.ReadPixels(new Rect(0, 0, src.width, src.height), 0, 0);
-        tmp.Apply();
-        RenderTexture.active = prev;
-        RenderTexture.ReleaseTemporary(rt);
-        var res = tmp.GetPixels();
-        Destroy(tmp);
-        return res;
     }
 
     void OnDestroy()
@@ -206,35 +149,33 @@ public class Ps1WorldApplier : MonoBehaviour
     }
 #endif
 
+    // Ground layers get the baked Godot-style tiles (point-sampled 32 px, 6.25 m per tile = 0.16 tiles/m) by layer name.
+    static string GroundTile(string layerName)
+    {
+        switch (layerName)
+        {
+            case "Dirt": return "g_dry_hill";
+            case "Road": return "g_gravel";
+            case "Wheat": return "g_grass_light";
+            case "Sunflower": return "g_grass_dark";
+            default: return "g_grass_mid";
+        }
+    }
+
     TerrainLayer[] CloneLayers(TerrainLayer[] layers)
     {
         var cloned = new TerrainLayer[layers.Length];
         for (int i = 0; i < layers.Length; i++)
         {
             if (layers[i] == null) continue;
-            var src = layers[i].diffuseTexture as Texture2D;
             var copy = Instantiate(layers[i]);
-            if (src != null) copy.diffuseTexture = ChunkyGround(src, i);
+            var tile = Ps1Style.Tile(GroundTile(layers[i].name));
+            if (tile != null) { copy.diffuseTexture = tile; copy.tileSize = new Vector2(6.25f, 6.25f); copy.tileOffset = Vector2.zero; }
             copy.normalMapTexture = null;
             copy.maskMapTexture = null;
             cloned[i] = copy;
         }
         return cloned;
-    }
-
-    // Pixelation option: texels per 6 m tile. Rebuilds the clones of already swept terrains from the saved originals.
-    public static void SetGround(int res)
-    {
-        if (res == GroundRes) return;
-        GroundRes = res;
-        if (inst == null) return;
-        foreach (var b in inst.backups)
-        {
-            if (b.data == null) continue;
-            var old = b.data.terrainLayers;
-            b.data.terrainLayers = inst.CloneLayers(b.layers);
-            if (old != null) foreach (var l in old) if (l != null) { if (l.diffuseTexture != null) Destroy(l.diffuseTexture); Destroy(l); }
-        }
     }
 
     // Terrain keeps URP Terrain/Lit (splat blending) but gets point-filtered layer textures and a coarser mesh.

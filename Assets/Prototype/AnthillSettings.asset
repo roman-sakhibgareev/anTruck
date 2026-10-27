@@ -479,9 +479,14 @@ MonoBehaviour:
   burrowMaxRange: 100
   burrowHurt: 0.65
   burrowCooldown: 8
-  burrowSpeed: 9
-  burrowTelegraph: 1.5
+  burrowSpeed: 40
+  burrowTelegraph: 0.5
   burrowOffset: 9
+  queenSpitRange: 60
+  queenSpitIntervalMin: 6
+  queenSpitIntervalMax: 14
+  queenSpitMin: 2
+  queenSpitMax: 4
   burrowPopDamage: 20
   burrowPopRadius: 5
   spitterShare:

@@ -2,11 +2,12 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
-// Tyre marks on the ground (dirt, grass, fields: dark ruts; road: a faint, lighter trace). Every mark is one flat
-// quad laid on the terrain, kept as a matrix in 64 m map cells and drawn with GPU instancing —
+// Tyre marks on the ground (dirt, grass, fields: pressed-in ruts - a dark groove with a tread pattern and lighter
+// raised edges, shaded as relief; road: a faint, flat trace, hard ground does not deform). The ground itself is not
+// displaced (a decal fakes the depth). Every mark is one flat quad laid on the terrain, kept as a matrix in 64 m map cells and drawn with GPU instancing —
 // no GameObjects, no colliders, nothing per frame but the draw calls of the cells near the camera.
-// Marks live LifetimeDays in-game days (GameManager.GameTime, the day-night clock) and fade out over
-// the last FadeDays. Inside a cell they are grouped in time slices (SliceDays wide): a slice is
+// Marks live LifetimeDays in-game days (GameManager.GameTime, the day-night clock) and fade out linearly over
+// FadeDays (the whole lifetime by default). Inside a cell they are grouped in time slices (SliceDays wide): a slice is
 // drawn with one alpha and dropped whole when it expires, so its arrays are really freed.
 // Memory: 64 bytes per quad (about 8 quads per metre of four-wheel driving); when the total passes
 // MaxQuads the cell farthest from the camera is forgotten as well.
@@ -29,7 +30,7 @@ public class TyreTracks : MonoBehaviour
     const int Kinds = 8;   // dirt / grass / field / road × normal / heavy
 
     public static float LifetimeDays = 2f;
-    public static float FadeDays = 0.25f;
+    public static float FadeDays = 2f;      // = LifetimeDays: a mark fades steadily over its whole life
     const float SliceDays = 0.05f;      // 1 min of real time at the default 20 min day
     const float ExpireCheck = 1f;       // seconds between expiry sweeps
 
@@ -140,20 +141,22 @@ public class TyreTracks : MonoBehaviour
         quad.triangles = new[] { 0, 2, 1, 0, 3, 2 };
         quad.bounds = new Bounds(Vector3.zero, new Vector3(1f, 1f, 1f));
 
-        var tex = MakeTexture();
-        var dirt = new Color(0.17f, 0.11f, 0.07f);
-        var grass = new Color(0.2f, 0.2f, 0.09f);
-        var field = new Color(0.3f, 0.22f, 0.07f);
-        materials[0] = MakeMaterial(tex, dirt, 0.6f);
-        materials[1] = MakeMaterial(tex, dirt, 0.9f);
-        materials[2] = MakeMaterial(tex, grass, 0.5f);
-        materials[3] = MakeMaterial(tex, grass, 0.8f);
-        materials[4] = MakeMaterial(tex, field, 0.5f);
-        materials[5] = MakeMaterial(tex, field, 0.8f);
+        // Soft ground: the tint is the ground colour at the raised edges, the groove is the texture's darker shade of it.
+        var tex = MakeTexture(true);
+        var dirt = new Color(0.42f, 0.31f, 0.2f);
+        var grass = new Color(0.36f, 0.38f, 0.2f);
+        var field = new Color(0.52f, 0.4f, 0.16f);
+        materials[0] = MakeMaterial(tex, dirt, 0.8f);
+        materials[1] = MakeMaterial(tex, dirt, 1f);
+        materials[2] = MakeMaterial(tex, grass, 0.8f);
+        materials[3] = MakeMaterial(tex, grass, 1f);
+        materials[4] = MakeMaterial(tex, field, 0.8f);
+        materials[5] = MakeMaterial(tex, field, 1f);
         // Road: faint dust / rubber, a skid shows darker.
+        var flat = MakeTexture(false);
         var road = new Color(0.1f, 0.1f, 0.1f);
-        materials[6] = MakeMaterial(tex, road, 0.16f);
-        materials[7] = MakeMaterial(tex, road, 0.5f);
+        materials[6] = MakeMaterial(flat, road, 0.16f);
+        materials[7] = MakeMaterial(flat, road, 0.5f);
         for (int k = 0; k < Kinds; k++)
             colors[k] = materials[k].HasProperty("_BaseColor") ? materials[k].GetColor("_BaseColor") : materials[k].color;
         fadeProps = new MaterialPropertyBlock();
@@ -189,8 +192,9 @@ public class TyreTracks : MonoBehaviour
         return m;
     }
 
-    // Soft edges across, a tread pattern along, faded ends so consecutive pieces blend.
-    static Texture2D MakeTexture()
+    // Soft edges across, a tread pattern along, faded ends so consecutive pieces blend. 'relief': a dark groove between
+    // two lighter raised edges (colour carries the shading); otherwise one flat dark strip.
+    static Texture2D MakeTexture(bool relief)
     {
         const int w = 32, h = 64;
         var pixels = new Color[w * h];
@@ -203,8 +207,18 @@ public class TyreTracks : MonoBehaviour
             float ends = Mathf.Clamp01(Mathf.Min(v, 1f - v) / 0.1f);
             float tread = (y / 4) % 2 == 0 ? 1f : 0.72f;
             if (x < 3 || x >= w - 3) tread = 1f;
-            float a = across * ends * tread;
-            pixels[y * w + x] = new Color(1f, 1f, 1f, a);
+            if (!relief)
+            {
+                pixels[y * w + x] = new Color(1f, 1f, 1f, across * ends * tread);
+                continue;
+            }
+            float t = Mathf.Abs(u - 0.5f) * 2f;   // 0 centre, 1 outer edge
+            float groove = 1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 0.35f) / 0.3f));
+            float berm = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 0.45f) / 0.2f)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 0.75f) / 0.25f)));
+            float depth = groove * ((y / 4) % 2 == 0 ? 1f : 0.65f);   // tread blocks press deeper than the gaps
+            float shade = Mathf.Lerp(1f, 0.3f, depth);
+            float alpha = Mathf.Clamp01(groove * 0.95f + berm * 0.7f) * ends;
+            pixels[y * w + x] = new Color(shade, shade, shade, alpha);
         }
         var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Point };
         tex.SetPixels(pixels);
@@ -406,7 +420,6 @@ public class TyreTracks : MonoBehaviour
             {
                 float fade = Mathf.Clamp01((LifetimeDays - (now - slice.born)) / Mathf.Max(0.001f, FadeDays));
                 if (fade <= 0f) continue;
-                fade = fade * fade * (3f - 2f * fade);
                 for (int k = 0; k < Kinds; k++)
                 {
                     int count = slice.count[k];

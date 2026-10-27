@@ -12,9 +12,11 @@ public struct CardPick
     public int type;   // UpgradeType
     public int tier;   // CardTier
     public float value;
+    public bool night;   // rolled at night (+4 points on the value, drawn differently); false in old saves
 
-    public CardPick(UpgradeType type, CardTier tier, float value)
+    public CardPick(UpgradeType type, CardTier tier, float value, bool night = false)
     {
+        this.night = night;
         this.type = (int)type;
         this.tier = (int)tier;
         this.value = value;
@@ -44,7 +46,7 @@ public static class Cards
     public static bool IsDisabled(UpgradeType t) => Array.IndexOf(Disabled, t) >= 0;
     public static readonly UpgradeType[] Defence =
     {
-        UpgradeType.Health, UpgradeType.Regen, UpgradeType.Plating, UpgradeType.Ram, UpgradeType.XpGain,
+        UpgradeType.Health, UpgradeType.Regen, UpgradeType.Plating, UpgradeType.Ram, UpgradeType.XpGain, UpgradeType.Luck,
     };
 
     public static UpgradeType[] Of(CardCategory c) => c == CardCategory.Firepower ? Firepower : c == CardCategory.Mobility ? Mobility : Defence;
@@ -87,8 +89,9 @@ public static class Cards
     public const int TierCount = 5;
     static readonly float[] TierMin = { 0.03f, 0.06f, 0.10f, 0.15f, 0.20f };
     static readonly float[] TierMax = { 0.06f, 0.10f, 0.15f, 0.20f, 0.30f };
-    // Drop chance in percent, Common takes the rest (100 - 20 - 8 - 2 - 0.2 = 69.8).
-    static readonly float[] TierChance = { 69.8f, 20f, 8f, 2f, 0.2f };
+    // Tiers are rolled one after another, rarest first: Legendary 0.2%, then Epic 1.5%, Rare 5%, Uncommon 10%
+    // (each only if the previous roll failed); no hit = Common. Percent per roll, indexed by CardTier.
+    static readonly float[] TierChance = { 0f, 10f, 5f, 1.5f, 0.2f };
     static readonly string[] TierNames = { "Обычная", "Необычная", "Редкая", "Эпическая", "Легендарная" };
     static readonly Color[] TierColors =
     {
@@ -98,51 +101,53 @@ public static class Cards
 
     public static string TierName(CardTier t) => TierNames[(int)t];
     public static Color TierColor(CardTier t) => TierColors[(int)t];
-    public static float TierChancePercent(CardTier t) => TierChance[(int)t];
+    public static float TierChancePercent(CardTier t) => RiggedChancePercent(t, 1f);
 
-    public static CardTier RollTier(System.Random rng)
+    // Luck card: every roll above is (1 + 2 * luck) times likelier (luck = summed card value, 0.1 = +10%), each capped at 95%.
+    public static float LuckFactor(float luck) => 1f + 2f * Mathf.Max(0f, luck);
+
+    static float RollChance(CardTier t, float scale) => Mathf.Min(95f, TierChance[(int)t] * scale);
+
+    public static CardTier RollTier(System.Random rng, float luck = 0f) => RollTierRigged(rng, 1f, luck);
+
+    // Real drop chance in percent of a tier after the sequential rolls. Slot machine: every roll is `divisor`
+    // times less likely.
+    public static float RiggedChancePercent(CardTier t, float divisor, float luck = 0f)
     {
-        float roll = (float)rng.NextDouble() * 100f;
+        float scale = LuckFactor(luck) / divisor, left = 100f;
         for (int i = TierCount - 1; i >= 1; i--)
         {
-            if (roll < TierChance[i]) return (CardTier)i;
-            roll -= TierChance[i];
+            float hit = left * RollChance((CardTier)i, scale) / 100f;
+            if (i == (int)t) return hit;
+            left -= hit;
         }
+        return left;   // Common
+    }
+
+    public static CardTier RollTierRigged(System.Random rng, float divisor, float luck = 0f)
+    {
+        float scale = LuckFactor(luck) / divisor;
+        for (int i = TierCount - 1; i >= 1; i--)
+            if (rng.NextDouble() * 100.0 < RollChance((CardTier)i, scale)) return (CardTier)i;
         return CardTier.Common;
     }
 
-    // Slot machine odds: Common keeps its normal chance, every other tier is `divisor` times rarer
-    // (Common takes the rest, so the table still adds up to 100).
-    public static float RiggedChancePercent(CardTier t, float divisor)
-    {
-        if (t != CardTier.Common) return TierChance[(int)t] / divisor;
-        float rest = 100f;
-        for (int i = 1; i < TierCount; i++) rest -= TierChance[i] / divisor;
-        return rest;
-    }
+    // Cards rolled at night get +4 percentage points on top of their tier range.
+    public const float NightBonus = 0.04f;
 
-    public static CardTier RollTierRigged(System.Random rng, float divisor)
-    {
-        float roll = (float)rng.NextDouble() * 100f;
-        for (int i = TierCount - 1; i >= 1; i--)
-        {
-            float chance = TierChance[i] / divisor;
-            if (roll < chance) return (CardTier)i;
-            roll -= chance;
-        }
-        return CardTier.Common;
-    }
+    public static bool IsNightRoll => NightMods.Factor > 0.5f;
 
     public static float RollValue(System.Random rng, CardTier tier)
     {
         float v = Mathf.Lerp(TierMin[(int)tier], TierMax[(int)tier], (float)rng.NextDouble());
+        if (IsNightRoll) v += NightBonus;
         return Mathf.Round(v * 1000f) / 1000f; // 0.1%
     }
 
-    public static CardPick Roll(System.Random rng, UpgradeType type, CardTier? forced = null)
+    public static CardPick Roll(System.Random rng, UpgradeType type, CardTier? forced = null, float luck = 0f)
     {
-        var tier = forced ?? RollTier(rng);
-        return new CardPick(type, tier, RollValue(rng, tier));
+        var tier = forced ?? RollTier(rng, luck);
+        return new CardPick(type, tier, RollValue(rng, tier), IsNightRoll);
     }
 
     // Value of a card picked before tiers existed (old saves only stored a level per type).
@@ -184,6 +189,7 @@ public static class Cards
             case UpgradeType.Plating: return "Бронеплиты";
             case UpgradeType.Ram: return "Таран";
             case UpgradeType.XpGain: return "Бонус к опыту";
+            case UpgradeType.Luck: return "Удача";
             case UpgradeType.CaltropsCooldown: return "Шипы: перезарядка";
             case UpgradeType.CaltropsDamage: return "Шипы: урон";
             case UpgradeType.CaltropsDuration: return "Шипы: длительность";
@@ -237,6 +243,7 @@ public static class Cards
             case UpgradeType.Plating: return $"−{p}% получаемого урона";
             case UpgradeType.Ram: return $"+{p}% к урону тарана";
             case UpgradeType.XpGain: return $"+{p}% к получаемому опыту";
+            case UpgradeType.Luck: return $"+{p}% к шансу выпадения редких карт (×{(1f + 2f * v).ToString("0.##").Replace('.', ',')} к шансу)";
             case UpgradeType.CaltropsCooldown: case UpgradeType.FrostCooldown: case UpgradeType.ThunderCooldown: case UpgradeType.NitroCooldown: case UpgradeType.FireCooldown:
                 return $"−{p}% времени перезарядки умения";
             case UpgradeType.CaltropsDamage: return $"+{p}% к урону шипов и кровотечения (старая)";

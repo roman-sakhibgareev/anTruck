@@ -293,7 +293,11 @@ public class DebugOptions : MonoBehaviour
     public void TowersLevelUp()
     {
         var t = BaseDefense.Instance != null ? BaseDefense.Instance.Towers : null;
-        if (t != null) t.SetTier(t.Tier >= t.MaxTier ? 1 : t.Tier + 1);
+        if (t == null) return;
+        var guns = t.Weapons();
+        if (guns.Count == 0) return;
+        int next = (guns.FindIndex(g => g.id == t.Towers[0].WeaponId) + 1) % guns.Count;
+        foreach (var tw in t.Towers) t.SetGun(tw, guns[next]);       // all towers to the next gun
     }
 
     public void WallsTierUp()

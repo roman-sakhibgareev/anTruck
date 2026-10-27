@@ -48,6 +48,9 @@ public static class Surfaces
         building = false;
     }
 
+    // Dominant splat layer of one splat-map cell (0 = Ground); Build must have finished.
+    public static int RawLayer(int x, int z) => cells[z * size + x];
+
     public static Surface At(Vector3 world)
     {
         if (TestPolygon.Contains(world)) return Surface.Road;

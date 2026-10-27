@@ -23,6 +23,9 @@ Folders: Ants, Base, Cards, Core, Economy, Environment, Quests, Save, Skills, Tr
 - New field: add to the state class with a safe default, handle null/0 for old saves, capture + restore it. Do NOT bump `SaveSystem.Version` unless intended (marks all old saves Incompatible).
 - Options live outside the save: `GameSettings.cs` (PlayerPrefs).
 
+## New destroyable map prop
+- Scenery is baked by `Editor/Countryside*.cs`; add the prop name to `KindOf` (or a `DestructKind` + `MapDestructibles` tuning row, append-only), rebuild the scene. Runtime in `Game/Map/` (`Destr_*.asset` per chunk). See `Docs/Design/DESTRUCTIBLE_PROPS.md`. New destroyable kinds: `DestructKind` row + `KindOf`; new weapon/rocket: set `WeaponDefinition.caliberMm` (0 = auto by id); shoved props use `LooseProp`. `Junk`/`Prop` kinds catch everything unlisted; skip list is in `KindOf`.
+
 ## UI
 - All UI is built in code (uGUI): `UIFactory` (canvases, layout), `SovietUI` (player-facing style; debug UI stays plain `UIFactory`).
 - `GameUI.Build` = HUD (also creates `CardsPanel` in `Awake`); `UI/MenuUI.cs` = menus, slots, settings, stats, Help (`BuildX` in `Awake`, `ShowX` to open); `UI/GarageUI.cs` + `GarageView.cs` = garage. Systems reach UI via `GameManager.Instance.ui/menu/garage` (e.g. `ui.ShowToast`). New screen: add `BuildX/ShowX` in `MenuUI` (no central screen registry found). Pause: `GameManager.SetPause(PauseReason, bool)`.

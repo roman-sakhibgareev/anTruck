@@ -285,10 +285,12 @@ public class GameUI : MonoBehaviour
             var tierColor = Cards.TierColor(o.tier);
             // Paper tinted by category; a coloured frame and tier name for anything above Common.
             choiceImages[i].color = Color.Lerp(Color.white, Cards.CategoryColor(o.category), 0.5f);
+            // Night cards: moonlit blue paper, always framed, marked in the label.
+            if (o.night) choiceImages[i].color = Color.Lerp(choiceImages[i].color, new Color(0.45f, 0.52f, 0.85f), 0.5f);
             choiceHeaders[i].color = Cards.HeaderColor(o.category);
-            choiceOutlines[i].enabled = o.tier != CardTier.Common;
-            choiceOutlines[i].effectColor = tierColor;
-            choiceTiers[i].text = $"{Cards.CategoryName(o.category)} · {Cards.TierName(o.tier).ToUpperInvariant()}";
+            choiceOutlines[i].enabled = o.tier != CardTier.Common || o.night;
+            choiceOutlines[i].effectColor = o.tier == CardTier.Common && o.night ? new Color(0.6f, 0.7f, 1f) : tierColor;
+            choiceTiers[i].text = $"{(o.night ? "НОЧНАЯ · " : "")}{Cards.CategoryName(o.category)} · {Cards.TierName(o.tier).ToUpperInvariant()}";
             choiceTiers[i].color = tierColor;
             choiceTitles[i].text = o.title.ToUpperInvariant();
             choiceTexts[i].text = o.description;

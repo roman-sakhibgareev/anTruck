@@ -99,7 +99,7 @@ public static partial class CountrysideBuilder
         // trunk roads (wider, poles and alleys); the branches get narrower, and a lone far-off
         // leaf may get only a dirt track. Loops are rare (one in five villages), so most of the
         // network is a tree with dead ends rather than a mesh.
-        var nodes = new List<Vector2> { new Vector2(0f, 84f) };    // north gate (the base wall is at z = 65)
+        var nodes = new List<Vector2> { new Vector2(0f, 84f) };    // north gate (the base wall is at z = 65; 128x128 base: 65 too)
         foreach (var v in L.villages) nodes.Add(v.center);
         int n = nodes.Count;
         var parent = new int[n];
@@ -515,7 +515,7 @@ public static partial class CountrysideBuilder
             int gx = x * (Grid - 1) / (res - 1), gz = z * (Grid - 1) / (res - 1);
             if (L.road[gz, gx] > 0.05f || L.trail[gz, gx] > 0.05f || L.field[gz, gx] != 0) continue;
             float wx = L.World(gx), wz = L.World(gz);
-            if (Mathf.Abs(wx) < 56f && Mathf.Abs(wz) < 80f) continue;   // the base
+            if (Mathf.Abs(wx) < 100f && Mathf.Abs(wz) < 100f) continue;   // the base
             float patch = Mathf.PerlinNoise(wx * 0.02f + 3f, wz * 0.02f + 9f);
             int count = patch > 0.35f ? (int)(2 + patch * 5f) : 0;
             layer[z, x] = count + (rng.NextDouble() < 0.3 ? 1 : 0);
@@ -564,6 +564,49 @@ public static partial class CountrysideBuilder
     {
         public readonly Dictionary<string, Buf> byMaterial = new Dictionary<string, Buf>();
         public readonly Buf solid = new Buf();
+        public readonly List<DRec> recs = new List<DRec>();
+    }
+
+    // Destroyable object (DESTRUCTIBLE_PROPS.md): index ranges it occupies in the chunk's buffers.
+    class DSeg { public string mat; public int from, count; }
+    class DRec
+    {
+        public DestructKind kind;
+        public Vector3 pos;
+        public float radius, height, hx, hz, yaw;   // footprint box: half sizes along the object's own axes
+        public readonly List<DSeg> segs = new List<DSeg>();
+        public int solidFrom, solidCount;
+    }
+
+    static Chunk recChunk;
+    static DestructKind recKind;
+    static Dictionary<string, int> recMark;
+    static int recSolidMark;
+
+    // Everything added to 'c' until RecEnd belongs to one destroyable object.
+    static void RecBegin(Chunk c, DestructKind kind)
+    {
+        recChunk = c; recKind = kind;
+        recMark = new Dictionary<string, int>();
+        foreach (var kv in c.byMaterial) recMark[kv.Key] = kv.Value.t.Count;
+        recSolidMark = c.solid.t.Count;
+    }
+
+    // 'pos' = object centre at its base height; the record keeps what was added since RecBegin.
+    static void RecEnd(Vector3 pos, float radius, float height, float hx, float hz, float yaw)
+    {
+        var c = recChunk;
+        recChunk = null;
+        var r = new DRec { kind = recKind, pos = pos, radius = radius, height = height, hx = hx, hz = hz, yaw = yaw };
+        foreach (var kv in c.byMaterial)
+        {
+            recMark.TryGetValue(kv.Key, out int from);
+            if (kv.Value.t.Count > from) r.segs.Add(new DSeg { mat = kv.Key, from = from, count = kv.Value.t.Count - from });
+        }
+        r.solidFrom = recSolidMark;
+        r.solidCount = c.solid.t.Count - recSolidMark;
+        recMark = null;
+        if (r.segs.Count > 0) c.recs.Add(r);
     }
 
     static readonly Dictionary<string, Color> Palette = new Dictionary<string, Color>
@@ -1209,6 +1252,7 @@ public static partial class CountrysideBuilder
     {
         var root = new GameObject("Scenery").transform;
         int count = 0;
+        destructibleCount = 0;
         foreach (var kv in chunks)
         {
             int cx = (int)(kv.Key >> 32), cz = (int)(kv.Key & 0xffffffffL);
@@ -1238,15 +1282,50 @@ public static partial class CountrysideBuilder
                 AssetDatabase.CreateAsset(cmesh, $"{Dir}/Solid_{cx}_{cz}.asset");
                 solid.GetComponent<MeshCollider>().sharedMesh = cmesh;
             }
+            if (kv.Value.recs.Count > 0) AttachDestructibles(go, cx, cz, parts, kv.Value);
             count++;
         }
         AssetDatabase.SaveAssets();
-        Debug.Log($"Countryside: {count} chunks, {layout.villages.Count} villages, {layout.roads.Count} roads, {layout.fields.Count} fields.");
+        Debug.Log($"Countryside: {destructibleCount} destroyable objects, {count} chunks, {layout.villages.Count} villages, {layout.roads.Count} roads, {layout.fields.Count} fields.");
         chunks = null;
     }
 
+    static void AttachDestructibles(GameObject go, int cx, int cz, List<(string, Buf)> parts, Chunk chunk)
+    {
+        var recs = chunk.recs;
+        var subOf = new Dictionary<string, int>();
+        for (int i = 0; i < parts.Count; i++) subOf[parts[i].Item1] = i;
+        var d = ScriptableObject.CreateInstance<ChunkDestructibleData>();
+        d.mapHalf = mapHalf; d.chunkSize = chunkSize; d.cx = cx; d.cz = cz;
+        int n = recs.Count;
+        d.halfX = new float[n]; d.halfZ = new float[n]; d.yaw = new float[n];
+        d.kind = new byte[n]; d.posR = new Vector4[n]; d.height = new float[n];
+        d.segStart = new int[n + 1]; d.solidFrom = new int[n]; d.solidCount = new int[n];
+        var sub = new List<int>(); var from = new List<int>(); var count = new List<int>();
+        for (int i = 0; i < n; i++)
+        {
+            var r = recs[i];
+            d.kind[i] = (byte)r.kind;
+            d.posR[i] = new Vector4(r.pos.x, r.pos.y, r.pos.z, r.radius);
+            d.height[i] = r.height; d.halfX[i] = r.hx; d.halfZ[i] = r.hz; d.yaw[i] = r.yaw;
+            d.segStart[i] = sub.Count;
+            foreach (var sg in r.segs) { sub.Add(subOf[sg.mat]); from.Add(sg.from); count.Add(sg.count); }
+            d.solidFrom[i] = r.solidFrom; d.solidCount[i] = r.solidCount;
+        }
+        d.segStart[n] = sub.Count;
+        d.segSub = sub.ToArray(); d.segFrom = from.ToArray(); d.segCount = count.ToArray();
+        AssetDatabase.CreateAsset(d, $"{Dir}/Destr_{cx}_{cz}.asset");
+        go.AddComponent<DestructibleChunk>().data = d;
+        // The chunk mesh is edited at runtime: it must not be merged by static batching.
+        GameObjectUtility.SetStaticEditorFlags(go, GameObjectUtility.GetStaticEditorFlags(go) & ~StaticEditorFlags.BatchingStatic);
+        destructibleCount += n;
+    }
+
+    static int destructibleCount;
+
     public static void PrepareFolder()
     {
+        foreach (var guid in AssetDatabase.FindAssets("t:ChunkDestructibleData", new[] { Dir })) AssetDatabase.DeleteAsset(AssetDatabase.GUIDToAssetPath(guid));
         AssetDatabase.DeleteAsset(Dir + "/Chunks");
         if (!AssetDatabase.IsValidFolder(Dir))
             AssetDatabase.CreateFolder("Assets/Prototype", "Scenery");
