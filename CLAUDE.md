@@ -1,45 +1,24 @@
-# Project rules
+# CLAUDE.md
 
-## Document design decisions as you build
+Unity (C#) game: truck driving + combat vs ants, with a base (HQ, gates, hangar, fuel, towers, walls).
 
-Every feature, enemy, affix or system change leaves its reasoning in the repo, not only in the chat.
+## Language
+- Reply to the user in English (fewer tokens than Russian). Code comments, docs, commit messages: English.
+- Do not change UI strings (Russian on purpose) or string literals that may be keys/ids (save data, labels referenced by docs) unless the task asks for it.
 
-- Design docs live in `Docs/Design/<TOPIC>.md`. If a new system has no doc yet, create one. Each doc keeps a short status line at the top and an **Implementation log** section at the bottom.
-- Before the final summary of a piece of work, update the doc and commit it together with the code:
-  - **Status:** one or two lines. Do not append to a growing paragraph.
-  - **Where the code is:** files, roles/ids, settings headers.
-  - **Decisions and deviations:** a table row for every non-obvious choice, every place the build differs from the plan, and why.
-  - **Known gaps:** what was not verified, what is untested or unbalanced, limitations of the approach. Say so plainly.
-  - **Process notes:** anything the next person must do (scene rebuild, asset step, files deliberately left out of the commit, test setup).
-- If something said earlier in the conversation turns out to be wrong, correct it in the doc and tell the user.
-- Update the matching memory note (`MEMORY.md` index) so future sessions find the doc.
-- Keep the plan sections of a doc honest: when the build overrules the plan, mark it in the log instead of leaving both versions unexplained.
+## Token discipline (most important)
+- Never Read a file >30 KB in full. Grep for the symbol, then read a line range.
+- Do not read unless the task is about them: `Assets/Scripts/Editor/*`, `Models/`, `Prototype/`, `Scenes/*.unity` (huge YAML), `Shaders/`, `TutorialInfo/`, `graphify-out/cache`, `UI/SovietTextures.cs`, `UI/MenuBackdrop.cs`. (`DebugOptions.cs` / `Ants/DebugOverlay.cs` are big but are the testing tools: grep them when testing.)
+- Huge files (grep, never read whole): `Game/AntManager.cs` (147 KB, partials `AntManager.*.cs`), `Ants/AnthillSystem.cs` (75 KB, partials; tuning in `AnthillSettings.cs`), `UI/GarageView.cs`, `UI/MenuUI.cs`, `Truck/TruckUpgradeVisuals.cs`, `GameUI.cs`, `Base/BaseDefense.cs`.
+- `CarController.cs` (driving physics) lives in `Assets/Scripts/` root, not in `Game/Truck`.
+- Subagents start cold and re-read context: use one (cheaper model) only for broad searches across many files where only the answer is needed.
 
-## Track Blender needs
+## Workflow rules
+- **Docs:** a new system or a non-obvious decision gets `Docs/Design/<TOPIC>.md` (status line on top, **Implementation log** at the bottom). Small tweaks: one line in the existing log, no tables. Commit doc with code. For a doc: status (1-2 lines), where the code is, decisions/deviations table, known gaps, process notes. If something said earlier turns out wrong, fix it in the doc and tell the user. Keep the `MEMORY.md` index pointing to the doc. Adding a new kind of content (ant, weapon/ammo, part, skill, card, save field, screen) -> update the matching `Docs/PROJECT_MAP.md` section.
+- **Blender needs:** add a row to `Docs/Blender/REQUESTS.md` (feature + doc link, asset, naming/sockets/size, placeholder used, status, date; long briefs in `Docs/Blender/<NAME>_BRIEF.md`). Mirror a summary row in `blenderAgentDirectory/REQUESTS_FROM_UNITY.md` (the Blender agent sees only that folder; its brief copy goes to `blenderAgentDirectory/<category>/BRIEF_FROM_UNITY_<NAME>.md`, self-contained). Build the feature with a placeholder. If Blender is running, use `mcp__blender__*` (load via ToolSearch, check `get_addon_status`; setup in `Docs/Blender/BLENDER_MCP.md`, do not reinstall).
+- **Help page:** new/changed key or mouse binding -> add to pause menu Help (`MenuUI.HelpDriving/HelpCombat/HelpInterface`). No new always-on HUD tips.
+- **Unity editor is shared.** There is no lock script. Before recompile/Play Mode/eval/menu builds/tests, check no other session is using the editor; never kill Unity. No .cs edits while someone is in Play Mode.
+- **Testing:** test away from the base (F1 overlay -> test polygon, `TestPolygon.cs`, `DebugOptions.TeleportTruck`, see `Docs/Design/TEST_POLYGON_AND_FIXES.md`). Base only for base features. Clean up everything spawned/granted by tests (ants, orbs, props, bio/XP/weapons/ammo/skills, extra save slots, `Temp`); never commit test leftovers or `SampleScene.unity` changes from testing.
 
-When a requested feature needs new models/assets made in Blender (or an existing one changed), add a row to `Docs/Blender/REQUESTS.md` in the same piece of work: feature + design doc link, asset, naming/sockets/size notes, what placeholder Unity uses meanwhile, status, date. Put long briefs in `Docs/Blender/<NAME>_BRIEF.md` and link them. Build the feature with a placeholder so it isn't blocked, and mention the new request in the final summary. Update the status when the asset arrives or is integrated.
-
-The Blender agent can only see `blenderAgentDirectory/`, so every new or changed row in `REQUESTS.md` must also be mirrored in `blenderAgentDirectory/REQUESTS_FROM_UNITY.md` (summary row + link to the brief). Put the agent's copy of a long brief in `blenderAgentDirectory/<category>/BRIEF_FROM_UNITY_<NAME>.md`, self-contained (no links outside that folder), and keep both lists' statuses in step.
-
-## Use Blender directly via MCP
-
-Blender MCP is set up (see `Docs/Blender/BLENDER_MCP.md`; do not reinstall). For new/changed models, load `mcp__blender__*` via ToolSearch, check `get_addon_status`, and build/export the asset yourself when Blender is running; otherwise use a placeholder and leave the request open. Still log it in `REQUESTS.md` and its mirror.
-
-## Keep the Help page current
-
-When adding or changing a key/mouse binding, add it to the pause menu's Help page in the same piece of work (`MenuUI.HelpDriving` / `HelpCombat` / `HelpInterface`). Do not add new always-on tip lines to the HUD.
-
-## Unity lock (shared editor)
-
-Several sessions drive the same Unity editor; take the lock before touching it (recompile, Play Mode, eval, menu builds, tests). Full details: `Docs/Design/UNITY_LOCK.md`.
-
-- One command: `bash Tools/unity-lock.sh run <session-name> -- unity command ...`
-- A whole sequence (edit -> recompile -> play -> test -> stop): `bash Tools/unity-lock.sh acquire <session-name>` ... `bash Tools/unity-lock.sh release <session-name>` (lease 20 min, re-run `acquire` to extend; always release, also on failure).
-- `bash Tools/unity-lock.sh status` shows who holds it. Waiting is automatic (default 15 min); never `--force` release another session's live lock, never kill Unity.
-- Read-only things that do not touch the editor (editing .cs/docs, git) need no lock, but do not edit .cs files while someone else holds the lock in Play Mode.
-
-## Test away from the base (test polygon)
-
-Never test things that are not about the base at the base. Use the test polygon (F1 overlay button "→ полигон (плоская сетка)", `TestPolygon.cs`, `DebugOptions.TeleportTruck`; see `Docs/Design/TEST_POLYGON_AND_FIXES.md`) or open ground far from the base for combat, ammo, skills, ants, effects, driving and HUD tests. Only base features (gates, garage, hangar, towers, walls, fuel, slot machine) are tested at the base.
-
-Clean up after every test: remove everything you spawned or left behind (ants, orbs, projectiles, test props, debug-granted bio/XP/weapons/ammo/skills, extra save slots, `Temp` folders) and leave the base, hangar and the scene as you found them. Do not commit test leftovers or `SampleScene.unity` changes made by testing.
+## Project map
+Read `Docs/PROJECT_MAP.md` before adding an ant type, weapon/ammo, truck part, skill, card, UI screen or save field, or when unsure where something lives. Read only the section you need (grep the heading). Key facts: code in `Assets/Scripts/Game/<System>/`; ids are append-only enums; the scene and most assets are generated by editor builders; UI is built in code.
