@@ -680,13 +680,13 @@ public class GameManager : MonoBehaviour
         Sfx.Play2D(Sfx.Id.Evolve);
     }
 
-    void OnAnthillDestroyed(Anthill hill, int killerId)
-    {
     void OnGroupWiped(AntGroup group, int killerId) => StartQuest.OnGroupWiped(group);
 
+    void OnAnthillDestroyed(Anthill hill, int killerId)
+    {
+        StartQuest.OnHillDestroyed(hill);
         ui.ShowToast(hill.abomination ? "Мерзость уничтожена!" : "Муравейник разрушен!");
         Sfx.Play(Sfx.Id.AnthillDestroyed, hill.position);
-        StartQuest.OnHillDestroyed(hill);
     }
 
     void OnTruckDamaged(TruckEntity truck, float amount)

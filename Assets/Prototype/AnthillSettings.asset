@@ -254,6 +254,8 @@ MonoBehaviour:
   guardRadius: 18
   aggroRadius: 70
   leashRadius: 130
+  combatSightMul: 3
+  baseLureMargin: 40
   formationRadius: 5
   helpRadius: 160
   escortLeash: 60
@@ -385,11 +387,18 @@ MonoBehaviour:
   squadMinWorkers: 4
   workersPerEscort: 2
   forageRest: 6
+  foodEconomy: 1
+  antFoodCost: 2
+  queenSpawnFoodMult: 1
+  startFood: 30
+  foodStorePerLevel: 40
   hopperShare:
   - 0.12
   - 0.2
   - 0.3
   - 0.4
+  lightSoldierShare: 0.8
+  lightSoldierCountMult: 2
   startWorkers: {x: 20, y: 30}
   startSoldiers: {x: 16, y: 26}
   expeditionMinLevel: 1
@@ -440,6 +449,8 @@ MonoBehaviour:
   fuseTime: 0.9
   fuseSpeed: 1.5
   exploderPuddle: 4
+  exploderAntDamageShare: 1
+  maxBlastsPerFrame: 8
   exploderShare:
   - 0
   - 0.06
@@ -521,6 +532,33 @@ MonoBehaviour:
   ringPatience: 900
   ringMaxTravel: 1400
   raidReach: 0
+  bandsEnabled: 1
+  bandFirst: 900
+  bandStep: 900
+  bandCount: 0
+  bandEdgeMargin: 250
+  bandJitter: 0.4
+  startBandWeights:
+  - 0
+  - 1
+  - 1.6
+  - 1
+  - 1
+  startRedHills: 1
+  startRedDistance: {x: 600, y: 1000}
+  startBandTowns: 0000000002000000030000000300000003000000i
+  startTownHills: {x: 1, y: 2}
+  bandHillsEnd: 080000001a000000280000002800000028000000i
+  bandSpawnInterval: 40
+  angerTimeFull: 2400
+  angerKillsFull: 700
+  bandWakeFirst: 0.3
+  bandWakeStep: 0.25
+  bandWakeRamp: 0.15
+  bandInwardCoverage: 0.5
+  hiveOuterOnly: 1
+  hiveCoverHills: 3
+  hiveCoverArc: 40
   abominationShields: 2
   abominationMinHills: 3
   maxAbominations: 4

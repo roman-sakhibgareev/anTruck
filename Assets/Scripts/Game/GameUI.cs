@@ -87,9 +87,9 @@ public class GameUI : MonoBehaviour
         bool garage = game.garage != null && game.garage.IsOpen;
         hud.SetActive(game.IsStarted && !garage);
         if (!game.IsStarted || garage) return;
-        if (questHud != null) questHud.Update(game.anthills, game.LocalTruck != null ? game.LocalTruck.transform.position : Vector3.zero);
 
         if (streakHud != null) { if (game.Streak != null) streakHud.Bind(game.Streak); streakHud.Update(); }
+        if (questHud != null) questHud.Update(game.anthills, game.LocalTruck != null ? game.LocalTruck.transform.position : Vector3.zero);
         hpFill.anchorMax = new Vector2(health.Max > 0f ? health.Current / health.Max : 0f, 1f);
         string status = Truck != null ? (Truck.Venomed ? "  " + SovietUI.Rich.Ok("ЯД") : "") + (Truck.Slowed ? "  " + SovietUI.Rich.Hi("ЗАМЕДЛЕН") : "") : "";
         hpText.text = $"Прочность  {Mathf.CeilToInt(health.Current)} / {Mathf.CeilToInt(health.Max)}{status}";
@@ -539,7 +539,6 @@ public class GameUI : MonoBehaviour
         UIFactory.Place(ammoText.rectTransform, Vector2.zero, Vector2.one, new Vector2(20f, 12f), new Vector2(-14f, -12f));
 
         hintText = SovietUI.Label("Hint", h, 32, TextAnchor.MiddleCenter);
-        questHud = new StartQuestHud(h);
         UIFactory.Place(hintText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-400f, 150f), new Vector2(400f, 200f));
 
         toastText = SovietUI.Label("Toast", h, 34, TextAnchor.MiddleCenter);
@@ -553,6 +552,7 @@ public class GameUI : MonoBehaviour
         UIFactory.Place(aimModeText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-520f, 100f), new Vector2(520f, 140f));
 
         streakHud = new KillStreakHud(h);
+        questHud = new StartQuestHud(h);
         gauges = new DriveGauges(h);
         BuildLevelUpPanel(h);
         BuildDeathPanel(h);

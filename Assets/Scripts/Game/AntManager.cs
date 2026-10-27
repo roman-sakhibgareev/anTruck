@@ -330,9 +330,9 @@ public partial class AntManager : MonoBehaviour
 
     // (ant, id of the entity that killed it — a truck, 0 = world)
     public event Action<Ant, int> AntKilled;
-
     // The last ant of a raid or forager squad died (the squad, the killer's id): the opening quest counts it.
     public event Action<AntGroup, int> GroupWiped;
+
     public int AliveCount => alive.Count;
     public int CorpseCount => corpses.Count;
     public int FeralCount { get; private set; }
@@ -2669,15 +2669,14 @@ public partial class AntManager : MonoBehaviour
         {
             a.fireStacks = Mathf.Min(AmmoInfo.MaxStacks, a.fireStacks + 1);
             a.fireUntil = Time.time + AmmoInfo.FireSeconds * seconds;
-            AmmoVfx.Burn(a);
             a.fireScale = Mathf.Max(a.fireScale, scale);
+            AmmoVfx.Burn(a);
         }
         else if (type == AmmoType.Frozen) { a.slowUntil = Time.time + AmmoInfo.FrozenSeconds; return; }
         else return;
         if (a.dotTick <= 0f) a.dotTick = AmmoInfo.DotTick;
     }
 
-    // Truck skills (SkillSystem): bleeding damage over time, stun, daze and frost slow. Each only ever extends.
     // Damage multiplier of the truck that fired (damage cards / modifiers on top of the weapon's base damage); 1 for towers.
     static float ShooterDamageScale(int sourceId)
     {
@@ -2693,6 +2692,7 @@ public partial class AntManager : MonoBehaviour
         return truck != null && truck.Ammo != null ? truck.Ammo.DotDurationMultiplier : 1f;
     }
 
+    // Truck skills (SkillSystem): bleeding damage over time, stun, daze and frost slow. Each only ever extends.
     public void ApplyBleed(Ant a, float seconds, int sourceId)
     {
         if (!a.alive) return;
@@ -2700,9 +2700,6 @@ public partial class AntManager : MonoBehaviour
         a.bleedUntil = Mathf.Max(a.bleedUntil, Time.time + seconds);
     }
 
-    public void ApplyStun(Ant a, float seconds)
-    {
-        if (!a.alive || a.role.type == AntRoleType.Shield) return;
     // Fire nova: one burning stack (the fire-ammo DoT) for 'seconds', damage times 'scale'.
     public void ApplyBurn(Ant a, float seconds, float scale, int sourceId)
     {
@@ -2710,11 +2707,14 @@ public partial class AntManager : MonoBehaviour
         a.dotSource = sourceId;
         a.fireStacks = Mathf.Max(a.fireStacks, 1);
         a.fireUntil = Mathf.Max(a.fireUntil, Time.time + seconds);
-        AmmoVfx.Burn(a);
         a.fireScale = Mathf.Max(a.fireScale, scale);
+        AmmoVfx.Burn(a);
         if (a.dotTick <= 0f) a.dotTick = AmmoInfo.DotTick;
     }
 
+    public void ApplyStun(Ant a, float seconds)
+    {
+        if (!a.alive || a.role.type == AntRoleType.Shield) return;
         a.stunUntil = Mathf.Max(a.stunUntil, Time.time + seconds);
         a.moveSpeed = 0f;
         if (a.actionTimer > 0f) a.actionTimer = 0f;
@@ -3073,12 +3073,12 @@ public partial class AntManager : MonoBehaviour
         a.stunUntil = a.slowUntil = 0f;
         a.bleedUntil = a.dazeUntil = a.bleedTick = 0f;
         a.bleedSource = 0;
+        a.fireScale = 1f;
+        a.poisonScale = 1f;
         a.buff = 1f;
         a.shellHp = a.shellMax = 0f;
         a.fuseTimer = 0f;
         a.fuseLit = a.fuseFlash = false;
-        a.fireScale = 1f;
-        a.poisonScale = 1f;
         a.suicide = false;
         a.stolen = 0;
         a.thiefLoot = null;
@@ -3159,6 +3159,7 @@ public partial class AntManager : MonoBehaviour
             else if (killed)
             {
                 g.OnKilled(a.Role);
+                if (g.Population <= 0 && (g is Raid || g is Forager)) GroupWiped?.Invoke(g, sourceId);
                 if (a.role.type == AntRoleType.Shield && g is Anthill shieldHome) shieldHome.shieldLost++;
                 else if (a.role.type == AntRoleType.Shield && g is Raid shieldRaid && shieldRaid.shields > 0) shieldRaid.shields--;
             }
@@ -3187,7 +3188,6 @@ public partial class AntManager : MonoBehaviour
         else
         {
             ReleaseVisual(a);
-                if (g.Population <= 0 && (g is Raid || g is Forager)) GroupWiped?.Invoke(g, sourceId);
             pool.Push(a);
         }
         if (killed) AntKilled?.Invoke(a, sourceId);

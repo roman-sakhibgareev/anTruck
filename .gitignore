@@ -118,3 +118,6 @@ InitTestScene*.unity*
 /Assets/Prototype/Scenery/Solid_*
 /Assets/Prototype/Terrain/MapTerrain.asset
 /Assets/Prototype/Terrain/MapTerrain.asset.meta
+
+# graphify knowledge graph output
+graphify-out/

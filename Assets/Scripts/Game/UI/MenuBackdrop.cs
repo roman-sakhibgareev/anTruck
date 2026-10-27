@@ -152,7 +152,7 @@ public partial class MenuBackdrop : MonoBehaviour
 
         sun = RenderSettings.sun;
         if (sun == null)
-            foreach (var l in FindObjectsByType<Light>(FindObjectsSortMode.None))
+            foreach (var l in FindObjectsByType<Light>())
                 if (l.type == LightType.Directional && l != ownLight) { sun = l; break; }
         hadSun = sun != null;
         if (hadSun)
