@@ -7,6 +7,14 @@ using UnityEngine.UI;
 
 // F1: anthill/ant statistics plus clickable DebugOptions switches. The current game speed
 // (F2 in GameManager) is always shown when it differs from x1.
+// Compiled only in the Editor and development builds; release builds get an empty stub so the
+// component on the scene object stays valid.
+#if !(UNITY_EDITOR || DEVELOPMENT_BUILD)
+public class DebugOverlay : MonoBehaviour
+{
+    public bool IsVisible => false;
+}
+#else
 public class DebugOverlay : MonoBehaviour
 {
     public GameManager game;
@@ -502,3 +510,4 @@ public class DebugOverlay : MonoBehaviour
         return t;
     }
 }
+#endif
