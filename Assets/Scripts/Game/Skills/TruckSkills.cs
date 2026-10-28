@@ -24,6 +24,7 @@ public class TruckSkills : MonoBehaviour
     readonly List<AntManager.Ant> hits = new List<AntManager.Ant>();
     readonly HashSet<AntManager.Ant> unique = new HashSet<AntManager.Ant>();
     float caltropsLeft, nitroLeft, caltropsTick;
+    float repairLeft, repairTotal, unstuckLeft;
     Vector3 lastDrop;
     bool dropped;
     float nitroTotal, caltropsTotal;
@@ -39,7 +40,17 @@ public class TruckSkills : MonoBehaviour
         if (s.skillCooldowns == null || s.skillCooldowns.Length != SkillInfo.Count) Array.Resize(ref s.skillCooldowns, SkillInfo.Count);
     }
 
-    public bool Owns(SkillType t) => (State.skillsOwned & (1 << (int)t)) != 0;
+    public bool Owns(SkillType t) => SkillInfo.AlwaysOwned(t) || (State.skillsOwned & (1 << (int)t)) != 0;
+
+    // Repair level 1..4 (garage upgrades); the skill itself is always available.
+    public int RepairLevel => Mathf.Clamp(State.repairLevel, 1, SkillInfo.RepairMaxLevel);
+
+    // No payment here: WorldActions.TryUpgradeRepair does that.
+    public void SetRepairLevel(int level)
+    {
+        State.repairLevel = Mathf.Clamp(level, 1, SkillInfo.RepairMaxLevel);
+        Changed?.Invoke();
+    }
 
     public int OwnedCount
     {
@@ -62,8 +73,9 @@ public class TruckSkills : MonoBehaviour
     public void Clear()
     {
         State.skillsOwned = 0;
+        State.repairLevel = 0;
         State.skillCooldowns = new float[SkillInfo.Count];
-        caltropsLeft = nitroLeft = 0f;
+        caltropsLeft = nitroLeft = repairLeft = unstuckLeft = 0f;
         EndNitro();
         ClearPatches();
         Changed?.Invoke();
@@ -87,11 +99,14 @@ public class TruckSkills : MonoBehaviour
         Array.Clear(State.skillCooldowns, 0, SkillInfo.Count);
     }
 
-    public float CooldownTotal(SkillType t) => SkillInfo.BaseCooldown(t) * CooldownFactor(t);
+    public float CooldownTotal(SkillType t) => t == SkillType.Repair ? SkillInfo.RepairCooldown(RepairLevel)
+                                              : t == SkillType.Unstuck ? 0f : SkillInfo.BaseCooldown(t) * CooldownFactor(t);
 
     // Seconds the effect has left (0 = not running).
-    public float ActiveLeft(SkillType t) => t == SkillType.Caltrops ? caltropsLeft : t == SkillType.Nitro ? nitroLeft : 0f;
-    public float ActiveTotal(SkillType t) => t == SkillType.Caltrops ? caltropsTotal : t == SkillType.Nitro ? nitroTotal : 0f;
+    public float ActiveLeft(SkillType t) => t == SkillType.Caltrops ? caltropsLeft : t == SkillType.Nitro ? nitroLeft
+                                          : t == SkillType.Repair ? repairLeft : t == SkillType.Unstuck ? unstuckLeft : 0f;
+    public float ActiveTotal(SkillType t) => t == SkillType.Caltrops ? caltropsTotal : t == SkillType.Nitro ? nitroTotal
+                                           : t == SkillType.Repair ? repairTotal : t == SkillType.Unstuck ? SkillInfo.UnstuckSeconds : 0f;
     public bool Ready(SkillType t) => Owns(t) && Cooldown(t) <= 0f;
 
     // ---------- Card factors ----------
@@ -100,6 +115,7 @@ public class TruckSkills : MonoBehaviour
 
     float CooldownFactor(SkillType t)
     {
+        if (SkillInfo.AlwaysOwned(t)) return 1f;
         UpgradeType card = t == SkillType.Caltrops ? UpgradeType.CaltropsCooldown : t == SkillType.FrostNova ? UpgradeType.FrostCooldown
                          : t == SkillType.Thunder ? UpgradeType.ThunderCooldown : t == SkillType.FireNova ? UpgradeType.FireCooldown : UpgradeType.NitroCooldown;
         return Stats != null ? Stats.SkillCooldownFactor(card) : 1f;
@@ -132,6 +148,7 @@ public class TruckSkills : MonoBehaviour
 
         if (!Entity.IsAlive)
         {
+            repairLeft = unstuckLeft = 0f;
             if (caltropsLeft > 0f || nitroLeft > 0f) { caltropsLeft = nitroLeft = 0f; EndNitro(); }
         }
         else
@@ -139,6 +156,8 @@ public class TruckSkills : MonoBehaviour
             ReadInput();
             UpdateCaltrops(dt);
             UpdateNitro(dt);
+            UpdateRepair(dt);
+            UpdateUnstuck(dt);
         }
         UpdatePatches(dt);
     }
@@ -154,6 +173,8 @@ public class TruckSkills : MonoBehaviour
         if (kb.gKey.wasPressedThisFrame) Activate(SkillType.Thunder);
         if (kb.bKey.wasPressedThisFrame) Activate(SkillType.Nitro);
         if (kb.nKey.wasPressedThisFrame) Activate(SkillType.FireNova);
+        if (kb.yKey.wasPressedThisFrame) Activate(SkillType.Repair);
+        if (kb.uKey.wasPressedThisFrame) Activate(SkillType.Unstuck);
     }
 
     // Uses the skill if it is bought, off cooldown and the truck is free to act. Returns true when it fired.
@@ -175,9 +196,98 @@ public class TruckSkills : MonoBehaviour
                 nitroLeft = nitroTotal = NitroSeconds;
                 BeginNitro();
                 break;
+            case SkillType.Repair:
+                // Cooldown starts when the repair is done (UpdateRepair); a cancelled repair costs nothing.
+                if (repairLeft > 0f || !Standing || Entity.Damage == null || Entity.Damage.Overall <= 0f) return false;
+                repairLeft = repairTotal = SkillInfo.RepairUseSeconds(RepairLevel);
+                Changed?.Invoke();
+                return true;
+            case SkillType.Unstuck:
+                if (unstuckLeft > 0f) return false;
+                unstuckLeft = SkillInfo.UnstuckSeconds;
+                Changed?.Invoke();
+                return true;
         }
         SetCooldown(t, CooldownTotal(t));
         Changed?.Invoke();
+        return true;
+    }
+
+    // ---------- Repair ----------
+
+    bool Standing => Entity.Body == null || Entity.Body.linearVelocity.magnitude <= SkillInfo.RepairMoveLimit;
+
+    void UpdateRepair(float dt)
+    {
+        if (repairLeft <= 0f) return;
+        if (!Standing) { repairLeft = 0f; Changed?.Invoke(); return; }   // moved: the repair is interrupted
+        repairLeft = Mathf.Max(0f, repairLeft - dt);
+        if (repairLeft > 0f) return;
+        Entity.Damage.Repair();
+        SkillFx.Nova(transform.position, 3f, new Color(0.45f, 0.95f, 0.5f, 0.5f), 0.7f);
+        SetCooldown(SkillType.Repair, CooldownTotal(SkillType.Repair));
+        Changed?.Invoke();
+    }
+
+    // ---------- Unstuck ----------
+
+    void UpdateUnstuck(float dt)
+    {
+        if (unstuckLeft <= 0f) return;
+        unstuckLeft = Mathf.Max(0f, unstuckLeft - dt);
+        if (unstuckLeft > 0f) return;
+        Unstuck();
+        Changed?.Invoke();
+    }
+
+    // Moves the truck UnstuckSide m to its right (else its left), onto the ground there plus a small lift, upright, at rest.
+    void Unstuck()
+    {
+        Vector3 right = Flat(transform.right).normalized;
+        Vector3 from = transform.position;
+        Vector3 best = Vector3.zero;
+        bool found = false;
+        for (int i = 0; i < 2 && !found; i++)
+        {
+            Vector3 p = from + right * (i == 0 ? SkillInfo.UnstuckSide : -SkillInfo.UnstuckSide);
+            p.y = GroundAt(p, from.y) + SkillInfo.UnstuckLift;
+            best = p;
+            found = SpotFree(p);
+        }
+        SkillFx.Nova(from, 2.5f, new Color(0.95f, 0.95f, 0.5f, 0.45f), 0.5f);
+        var rot = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
+        transform.SetPositionAndRotation(best, rot);
+        var rb = Entity.Body;
+        if (rb != null)
+        {
+            rb.position = best;
+            rb.rotation = rot;
+            if (!rb.isKinematic) { rb.linearVelocity = Vector3.zero; rb.angularVelocity = Vector3.zero; }
+        }
+        SkillFx.Nova(best, 2.5f, new Color(0.95f, 0.95f, 0.5f, 0.45f), 0.5f);
+    }
+
+    // Nearest ground surface below a point a few metres above the old height (not the truck itself).
+    float GroundAt(Vector3 at, float fallback)
+    {
+        float y = fallback - SkillInfo.UnstuckLift;
+        var hits = Physics.RaycastAll(at + Vector3.up * 6f, Vector3.down, 40f, ~0, QueryTriggerInteraction.Ignore);
+        float bestDist = float.MaxValue;
+        foreach (var h in hits)
+        {
+            if (h.collider.transform.IsChildOf(transform) || h.distance >= bestDist) continue;
+            bestDist = h.distance;
+            y = h.point.y;
+        }
+        return y;
+    }
+
+    bool SpotFree(Vector3 p)
+    {
+        Vector3 half = Entity.hullSize * 0.5f;
+        Vector3 center = p + Vector3.up * (half.y + 0.2f);
+        var cols = Physics.OverlapBox(center, new Vector3(half.x * 0.9f, half.y * 0.8f, half.z * 0.9f), Quaternion.Euler(0f, transform.eulerAngles.y, 0f), ~0, QueryTriggerInteraction.Ignore);
+        foreach (var c in cols) if (!c.transform.IsChildOf(transform)) return false;
         return true;
     }
 

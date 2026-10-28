@@ -202,7 +202,7 @@ public class GarageView : MonoBehaviour
                     if (beltPart != null && beltPart.weapon != null && beltPart.weapon.Accepts(t)) options.Add(new Option { isAmmo = true, ammo = t });
                 break;
             case Place.Skills:
-                for (int s = 0; s < SkillInfo.Count; s++) options.Add(new Option { isSkill = true, skill = (SkillType)s });
+                for (int s = 0; s < SkillInfo.Count; s++) if ((SkillType)s != SkillType.Unstuck) options.Add(new Option { isSkill = true, skill = (SkillType)s });
                 break;
             case Place.Trailers:
                 for (int t = 0; t < TruckTrailers.Max; t++) options.Add(new Option { isTrailer = true, trailer = t });
@@ -297,6 +297,7 @@ public class GarageView : MonoBehaviour
         if (o.set >= 0) return Truck.Weapons.mountSets[o.set].name;
         if (o.isTrailer) return o.trailer == 0 ? "Прицеп с орудием" : "Второй прицеп (за первым)";
         if (o.isEngine) return o.engineStage < 0 ? "Замена: " + EngineConfig.Engines[Truck.Engine.EngineIndex + 1].name : EngineConfig.Stages[o.engineStage].name;
+        if (o.isSkill && o.skill == SkillType.Repair) return $"{SkillInfo.Name(o.skill)}  [{SkillInfo.KeyName(o.skill)}]  ур. {Truck.Skills.RepairLevel}";
         if (o.isSkill) return $"{SkillInfo.Name(o.skill)}  [{SkillInfo.KeyName(o.skill)}]";
         if (o.isAmmo) return AmmoInfo.Name(o.ammo);
         string owned = "";
@@ -315,6 +316,7 @@ public class GarageView : MonoBehaviour
         if (o.set >= 0) return o.set == Loadout.CommittedMountSet;
         if (o.isTrailer) return o.trailer < Loadout.CommittedTrailerCount;
         if (o.isEngine) return o.engineStage >= 0 && o.engineStage < Truck.Engine.Stage;
+        if (o.isSkill && o.skill == SkillType.Repair) return Truck.Skills.RepairLevel >= SkillInfo.RepairMaxLevel;
         if (o.isSkill) return Truck.Skills.Owns(o.skill);
         if (o.isAmmo) return false;   // repeatable: a slot can be bought up to 4 times, see DealFor
         if (o.part.slot == PartSlot.Weapon) return Loadout.CommittedWeapon(mount) == o.part;
@@ -353,6 +355,11 @@ public class GarageView : MonoBehaviour
         if (o.isSkill)
         {
             var skill = o.skill;
+            if (skill == SkillType.Repair)
+            {
+                int repairCost = SkillInfo.RepairPrice(Truck.Skills.RepairLevel + 1);
+                return new Deal { label = $"Улучшить до ур. {Truck.Skills.RepairLevel + 1} — {repairCost} био", enabled = Storage >= repairCost, run = () => WorldActions.TryUpgradeRepair(pid) };
+            }
             int cost = SkillInfo.Price(skill);
             return new Deal { label = $"Купить — {cost} био", enabled = Storage >= cost, run = () => WorldActions.TryBuySkill(pid, skill) };
         }
@@ -825,7 +832,7 @@ public class GarageView : MonoBehaviour
         }
         if (o.isSkill)
         {
-            int skillPrice = SkillInfo.Price(o.skill);
+            int skillPrice = o.skill == SkillType.Repair ? SkillInfo.RepairPrice(Truck.Skills.RepairLevel + 1) : SkillInfo.Price(o.skill);
             return (Storage >= skillPrice ? "" : "<color=#" + SovietUI.Hex(SovietUI.Danger) + ">") + skillPrice + " био" + (Storage >= skillPrice ? "" : "</color>");
         }
         if (o.isAmmo)
@@ -854,6 +861,8 @@ public class GarageView : MonoBehaviour
         if (o.set >= 0) return $"креплений: {Truck.Weapons.mountSets[o.set].mounts.Length}";
         if (o.isTrailer) return o.trailer == 0 ? "одно орудие, цепляется к грузовику" : "ещё одно орудие, цепляется к первому прицепу";
         if (o.isEngine) return EngineSummary(o);
+        if (o.isSkill && o.skill == SkillType.Repair)
+            return $"всегда доступно, клавиша {SkillInfo.KeyName(o.skill)}, {SkillInfo.RepairUseSeconds(Truck.Skills.RepairLevel):0} с работы, перезарядка {SkillInfo.RepairCooldown(Truck.Skills.RepairLevel):0} с";
         if (o.isSkill) return $"клавиша {SkillInfo.KeyName(o.skill)}, перезарядка {SkillInfo.BaseCooldown(o.skill) / 60f:0} мин";
         if (o.isAmmo) return $"куплено слотов: {Truck.Ammo.OwnedSlots(Loadout.GetWeapon(ammoMount), o.ammo)} из {AmmoInfo.BeltSlots}";
         var p = o.part;
@@ -1055,7 +1064,16 @@ public class GarageView : MonoBehaviour
             return "<size=19>Умения покупаются один раз (за биомассу со склада) и применяются клавишами. После покупки в набор карточек уровня добавляются карточки этого умения. Умения пропадают вместе с грузовиком.</size>\n\n<size=17><color=#" + SovietUI.Hex(SovietUI.Muted) + ">Выбери умение в списке.</color></size>";
         sb.Append("<size=20><b>").Append(SkillInfo.Name(s)).Append("</b>  [").Append(SkillInfo.KeyName(s)).Append("]</size>\n");
         sb.Append("<size=17>").Append(SkillInfo.Description(s)).Append("</size>\n");
-        if (skills.Owns(s))
+        if (s == SkillType.Repair)
+        {
+            int lv = skills.RepairLevel;
+            sb.Append("<size=17><color=#").Append(SovietUI.Hex(SovietUI.Good)).Append(">Уровень ").Append(lv).Append(" из ").Append(SkillInfo.RepairMaxLevel)
+              .Append(": работа ").Append(SkillInfo.RepairUseSeconds(lv).ToString("0")).Append(" с, перезарядка ").Append(SkillInfo.RepairCooldown(lv).ToString("0")).Append(" с");
+            if (lv < SkillInfo.RepairMaxLevel)
+                sb.Append(". Следующий: ").Append(SkillInfo.RepairUseSeconds(lv + 1).ToString("0")).Append(" с и ").Append(SkillInfo.RepairCooldown(lv + 1).ToString("0")).Append(" с");
+            sb.Append("</color></size>\n");
+        }
+        else if (skills.Owns(s))
             sb.Append("<size=17><color=#").Append(SovietUI.Hex(SovietUI.Good)).Append(">Куплено. Перезарядка сейчас: ").Append(skills.Cooldown(s) > 0f ? skills.Cooldown(s).ToString("0") + " с" : "готово")
               .Append(" (всего ").Append(skills.CooldownTotal(s).ToString("0")).Append(" с)</color></size>\n");
         sb.Append("<size=16><color=#").Append(SovietUI.Hex(SovietUI.Muted)).Append(">Карточки: ");

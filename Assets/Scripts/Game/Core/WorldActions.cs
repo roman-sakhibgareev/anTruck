@@ -232,6 +232,19 @@ public static class WorldActions
         return true;
     }
 
+    // Buys the next level of the always-available Repair skill (SKILLS.md); 1 -> 4, price SkillInfo.RepairPrice(level).
+    public static bool TryUpgradeRepair(int playerId)
+    {
+        var game = GameManager.Instance;
+        var truck = game != null ? game.TruckOfPlayer(playerId) : null;
+        if (truck == null || truck.Skills == null || truck.Health.IsDead) return false;
+        int next = truck.Skills.RepairLevel + 1;
+        if (next > SkillInfo.RepairMaxLevel || !game.baseController.TrySpend(SkillInfo.RepairPrice(next))) return false;
+        truck.Skills.SetRepairLevel(next);
+        game.Save();
+        return true;
+    }
+
     // Engine upgrades (ENGINE_UPGRADES.md). Price of the next stage of the installed engine, 0 when all are bought.
     public static int EngineStagePrice(int stage) => stage >= 0 && stage < EngineConfig.StageCount ? EngineConfig.Stages[stage].price : 0;
 

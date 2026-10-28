@@ -44,6 +44,7 @@ public class TruckState
     public int[] ammoOwnPacked;             // ... 3 bits per AmmoType = how many belt slots of that kind may be used (0..4)
     public int skillsOwned;                 // bit mask of bought SkillType (TruckSkills); old saves: 0
     public float[] skillCooldowns = new float[0];// seconds left per SkillType
+    public int repairLevel;                 // Repair skill level 1..4 (always available); 0 = old save = level 1
     public int engineIndex;                 // installed engine (EngineConfig.Engines), 0 = stock; old saves: 0
     public int[] engineStages;              // stages bought per engine (TruckEngine); null in old saves = none
     public int reviveCharges;               // survive-death charges left (GARAGE_EQUIPMENT.md), refilled in the hangar; old saves: 0

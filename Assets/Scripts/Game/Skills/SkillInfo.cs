@@ -2,11 +2,14 @@ using UnityEngine;
 
 // The four truck skills bought in the garage ("Умения") and used with a hotkey. All numbers live here
 // (first guesses, see Docs/Design/SKILLS.md). TruckSkills runs them.
-public enum SkillType { Caltrops, FrostNova, Thunder, Nitro, FireNova }
+public enum SkillType { Caltrops, FrostNova, Thunder, Nitro, FireNova, Repair, Unstuck }
 
 public static class SkillInfo
 {
-    public const int Count = 5;
+    public const int Count = 7;
+
+    // Repair and Unstuck are always available (never bought, never in the level-up card pool). Docs/Design/SKILLS.md.
+    public static bool AlwaysOwned(SkillType t) => t == SkillType.Repair || t == SkillType.Unstuck;
 
     // ---------- Shared with the ant side (AntManager statuses) ----------
     public const float BleedDps = 2f;           // bleeding debuff of the caltrops
@@ -38,6 +41,21 @@ public static class SkillInfo
     public const float ThunderStun = 1f;
     public const float ThunderDaze = 2f;
 
+    // ---------- Repair (garage levels 1..4) ----------
+    public const int RepairMaxLevel = 4;
+    static readonly float[] RepairSeconds = { 20f, 15f, 10f, 5f };      // use time per level
+    static readonly float[] RepairCooldowns = { 60f, 45f, 30f, 15f };
+    static readonly int[] RepairPrices = { 0, 600, 1500, 3500 };        // price of reaching level 1..4
+    public const float RepairMoveLimit = 0.6f;      // m/s: it only works (and keeps working) while the truck stands still
+    public static float RepairUseSeconds(int level) => RepairSeconds[Mathf.Clamp(level, 1, RepairMaxLevel) - 1];
+    public static float RepairCooldown(int level) => RepairCooldowns[Mathf.Clamp(level, 1, RepairMaxLevel) - 1];
+    public static int RepairPrice(int level) => RepairPrices[Mathf.Clamp(level, 1, RepairMaxLevel) - 1];
+
+    // ---------- Unstuck ----------
+    public const float UnstuckSeconds = 5f;         // no cooldown, no upgrades
+    public const float UnstuckSide = 3.2f;          // metres to the right (else left) of the stuck truck
+    public const float UnstuckLift = 1.2f;          // dropped this far above the ground
+
     // ---------- Nitro ----------
     public const float NitroSeconds = 5f;
     public const float NitroPower = 1.3f;           // engine power factor (gearing top speed and torque curve, see CarController); limiters are off meanwhile
@@ -50,6 +68,8 @@ public static class SkillInfo
             case SkillType.FrostNova: return "Ледяная волна";
             case SkillType.Thunder: return "Грузовой гром";
             case SkillType.FireNova: return "Огненная волна";
+            case SkillType.Repair: return "Ремонт дефектов";
+            case SkillType.Unstuck: return "Вытащить грузовик";
             default: return "Нитро";
         }
     }
@@ -63,6 +83,8 @@ public static class SkillInfo
             case SkillType.FrostNova: return "ЛЁД";
             case SkillType.Thunder: return "ГРОМ";
             case SkillType.FireNova: return "ОГОНЬ";
+            case SkillType.Repair: return "РЕМОНТ";
+            case SkillType.Unstuck: return "ЗАСТРЯЛ";
             default: return "НИТРО";
         }
     }
@@ -75,6 +97,8 @@ public static class SkillInfo
             case SkillType.FrostNova: return "V";
             case SkillType.Thunder: return "G";
             case SkillType.FireNova: return "N";
+            case SkillType.Repair: return "Y";
+            case SkillType.Unstuck: return "U";
             default: return "B";
         }
     }
@@ -86,12 +110,14 @@ public static class SkillInfo
             case SkillType.Caltrops: return 450;
             case SkillType.FrostNova: return 800;
             case SkillType.Thunder: return 1600;
+            case SkillType.Repair: return RepairPrice(2);   // price of the first upgrade; see WorldActions.TryUpgradeRepair
+            case SkillType.Unstuck: return 0;
             case SkillType.FireNova: return Mathf.RoundToInt(Price(SkillType.FrostNova) * FireNovaPriceFactor);
             default: return 350;
         }
     }
 
-    public static float BaseCooldown(SkillType t) => t == SkillType.Thunder ? 240f : t == SkillType.FireNova ? 120f * FireNovaCooldownFactor : 120f;
+    public static float BaseCooldown(SkillType t) => t == SkillType.Repair ? RepairCooldown(1) : t == SkillType.Unstuck ? 0f : t == SkillType.Thunder ? 240f : t == SkillType.FireNova ? 120f * FireNovaCooldownFactor : 120f;
 
     public static Color Color(SkillType t)
     {
@@ -101,6 +127,8 @@ public static class SkillInfo
             case SkillType.FrostNova: return new Color(0.5f, 0.85f, 1f);
             case SkillType.Thunder: return new Color(0.75f, 0.7f, 1f);
             case SkillType.FireNova: return new Color(1f, 0.4f, 0.1f);
+            case SkillType.Repair: return new Color(0.45f, 0.9f, 0.5f);
+            case SkillType.Unstuck: return new Color(0.9f, 0.9f, 0.45f);
             default: return new Color(1f, 0.6f, 0.15f);
         }
     }
@@ -120,6 +148,11 @@ public static class SkillInfo
             case SkillType.Thunder:
                 return $"Молния бьёт по муравьям в радиусе {ThunderRadius:0} м (≈ 3 грузовика): {ThunderDamage:0} урона сразу, " +
                        $"оглушение {ThunderStun:0} с, ошеломление (медленнее ×{DazeSpeed:0.#}) {ThunderDaze:0} с. Перезарядка {BaseCooldown(t) / 60f:0} мин.";
+            case SkillType.Repair:
+                return $"Чинит вмятины и повреждения кузова от столкновений (очки здоровья не лечит). Работает, пока грузовик стоит: тронулся — ремонт прерывается. " +
+                       $"Уровень 1: {RepairUseSeconds(1):0} с, перезарядка {RepairCooldown(1):0} с; уровень 4: {RepairUseSeconds(4):0} с и {RepairCooldown(4):0} с. Улучшается в гараже.";
+            case SkillType.Unstuck:
+                return $"{UnstuckSeconds:0} с, затем грузовик переносится на {UnstuckSide:0.#} м вправо (или влево) и чуть приподнимается над землёй. Без перезарядки и улучшений.";
             default:
                 return $"{NitroSeconds:0} с: мощность двигателя +{(NitroPower - 1f) * 100f:0}%, ограничители скорости и оборотов сняты. Перезарядка {BaseCooldown(t) / 60f:0} мин.";
         }
@@ -135,6 +168,8 @@ public static class SkillInfo
             case SkillType.FrostNova: return new[] { UpgradeType.FrostCooldown, UpgradeType.FrostRadius, UpgradeType.FrostDuration };
             case SkillType.Thunder: return new[] { UpgradeType.ThunderCooldown, UpgradeType.ThunderRadius };
             case SkillType.FireNova: return new[] { UpgradeType.FireCooldown, UpgradeType.FireRadius, UpgradeType.FireDuration };
+            case SkillType.Repair:
+            case SkillType.Unstuck: return new UpgradeType[0];
             default: return new[] { UpgradeType.NitroCooldown, UpgradeType.NitroDuration };
         }
     }
