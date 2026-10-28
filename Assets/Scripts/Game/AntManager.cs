@@ -2160,7 +2160,7 @@ public partial class AntManager : MonoBehaviour
 
     // ---------- Hopper leap ----------
 
-    // The hopper leaps at a truck 8-24 m away (not through walls): wind-up, flight along a
+    // The hopper leaps at a truck 8-120 m away (not through walls): wind-up, flight along a
     // parabola, a landing that hurts whatever it lands on. Without both hind legs it can't
     // leap, with one it jumps half as far.
     bool TryStartJump(Ant a, TruckEntity truck)
@@ -2241,7 +2241,7 @@ public partial class AntManager : MonoBehaviour
                 a.jumpFrom = a.position;
                 a.jumpTo = a.position + dir * len;
                 a.jumpTime = Mathf.Max(0.7f, len / a.role.jumpSpeed);
-                a.jumpHeight = Mathf.Clamp(len * 0.22f, 2f, 7f);
+                a.jumpHeight = Mathf.Clamp(len * 0.22f, 2f, 14f);
                 a.jumpTimer = 0f;
                 a.jumpPhase = 2;
                 a.heading = dir;

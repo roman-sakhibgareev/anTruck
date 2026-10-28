@@ -9,7 +9,7 @@ public class SkillHud : MonoBehaviour
     class Cell
     {
         public GameObject root;
-        public Image plate, sweep;
+        public Image plate, sweep, icon;
         public Text key, name, seconds;
     }
 
@@ -61,6 +61,15 @@ public class SkillHud : MonoBehaviour
         c.sweep.fillClockwise = false;
         c.sweep.color = new Color(0f, 0f, 0f, 0.62f);
         c.sweep.raycastTarget = false;
+
+        c.icon = new GameObject("Icon", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
+        c.icon.transform.SetParent(rt, false);
+        UIFactory.Place(c.icon.rectTransform, Vector2.zero, Vector2.one, new Vector2(16f, 20f), new Vector2(-16f, -10f));
+        c.icon.sprite = SkillIcons.Get(type);
+        c.icon.color = SkillInfo.Color(type);
+        c.icon.preserveAspect = true;
+        c.icon.raycastTarget = false;
+        c.icon.transform.SetSiblingIndex(0);   // under the cooldown sweep
 
         c.key = SovietUI.Label("Key", rt, 30, TextAnchor.UpperLeft);
         UIFactory.Place(c.key.rectTransform, Vector2.zero, Vector2.one, new Vector2(8f, 4f), new Vector2(-4f, -2f));

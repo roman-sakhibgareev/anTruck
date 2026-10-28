@@ -1,0 +1,1 @@
+- 2026-10-28: hopper leap range x5 (`Role_Hopper` jumpMaxRange 24 -> 120, jumpSpeed 16 -> 80 so flight time stays ~1.5 s; arc height cap 7 -> 14 m). Leaps can still be shorter (the ant lands at the hull). Not compiled/tested.

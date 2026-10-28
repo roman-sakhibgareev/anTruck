@@ -40,10 +40,10 @@ MonoBehaviour:
   biteInterval: 1.1
   attackReach: 0.6
   jumpMinRange: 8
-  jumpMaxRange: 24
+  jumpMaxRange: 120
   jumpCooldown: 4
   jumpDamage: 18
-  jumpSpeed: 16
+  jumpSpeed: 80
   modelV2: 1
   giantModel: 0
   xp: 3

@@ -17,7 +17,15 @@
 | Mobility (green) | Grip, Horsepower, Transmission, Max speed, ~~Bio capacity~~ (disabled), Orb magnet ("Магнит сфер", was Bio magnet + XP magnet), Fuel efficiency |
 | Defence (blue) | Max HP (old "Броня"), Regen, Plating (damage reduction), Ram, XP bonus |
 
-Tiers (value range / drop chance, since 2026-10-22): Common white 3–6 % / 69.8 %, Uncommon green 6–10 % / 20 %, Rare blue 10–15 % / 8 %, Epic violet 15–20 % / 2 %, Legendary gold 20–30 % / 0.2 %. Value is uniform in the range, rounded to 0.1 %. Verified on 200 000 rolls: 69.8 / 19.9 / 8.05 / 2.06 / 0.21 %. (Before: 1–3/3–5/5–10/10–15/15–25 % at 80.5/12/5/2/0.5 %.) Slot machine odds derive from the same table.
+Tiers (since 2026-10-28; value range, real drop chance, odds). The bonus is uniform in the range, rounded to 0.1 %. Rolls are sequential, rarest first (Legendary 0.03 %, Epic 0.6 %, Rare 1.5 %, Uncommon 3 % of what is left; no hit = Common), so the real chances are slightly lower than the roll chances. Cards rolled at night add +4 points to the value. Slot machine odds derive from the same table.
+
+| Tier | Bonus | Night (+4) | Roll chance | Real chance | 1 out of |
+|---|---|---|---|---|---|
+| Common (white) | 1-3 % | 5-7 % | rest | 94.94 % | 1.05 |
+| Uncommon (green) | 3-6 % | 7-10 % | 3 % | 2.94 % | 34 |
+| Rare (blue) | 6-10 % | 10-14 % | 1.5 % | 1.49 % | 67 |
+| Epic (violet) | 10-14 % | 14-18 % | 0.6 % | 0.60 % | 167 |
+| Legendary (gold) | 14-25 % | 18-29 % | 0.03 % | 0.03 % | 3333 |
 
 ## Decisions and deviations
 | Choice | Why |
@@ -98,3 +106,5 @@ Tiers (value range / drop chance, since 2026-10-22): Common white 3–6 % / 69.8
 - 2026-10-28: tier odds are now sequential rolls, rarest first: Legendary 0.2%, Epic 1.5%, Rare 5%, Uncommon 10%, else Common (real odds 0.2 / 1.5 / 4.96 / 9.8 / 83.5%; was 0.2 / 2 / 8 / 20 / 69.8). Luck and the slot machine divisor scale each roll (cap 95%). Cards rolled at night (`NightMods.Factor > 0.5`) get +4 percentage points on their value (`Cards.NightBonus`, added after the tier range roll). Slot machine odds display includes Luck.
 
 - 2026-10-28: night cards are marked: `CardPick.night` (saved; false for old saves), set in `Cards.Roll` via `Cards.IsNightRoll`. Level-up panel: blue-tinted paper, frame always on (pale blue for Common), "НОЧНАЯ ·" prefix in the label. Cards panel: a blue "+" after the tier square. The slot machine result text is not marked. Not yet checked in Play Mode.
+
+- 2026-10-28: tiers retuned to 1-3/3-6/6-10/10-14/14-25 % with roll chances Legendary 0.03 %, Epic 0.6 %, Rare 1.5 %, Uncommon 3 % (real 0.03 / 0.60 / 1.49 / 2.94 / 94.94 %). Correction: the previous entry's real odds (4.96 / 9.8 / 83.5 %) were wrong; the old sequential rolls really gave 0.2 / 1.50 / 4.92 / 9.34 / 84.05 %. Not compiled/play-tested.

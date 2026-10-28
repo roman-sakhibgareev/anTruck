@@ -87,11 +87,11 @@ public static class Cards
     // ---------- Tiers ----------
 
     public const int TierCount = 5;
-    static readonly float[] TierMin = { 0.03f, 0.06f, 0.10f, 0.15f, 0.20f };
-    static readonly float[] TierMax = { 0.06f, 0.10f, 0.15f, 0.20f, 0.30f };
-    // Tiers are rolled one after another, rarest first: Legendary 0.2%, then Epic 1.5%, Rare 5%, Uncommon 10%
+    static readonly float[] TierMin = { 0.01f, 0.03f, 0.06f, 0.10f, 0.14f };
+    static readonly float[] TierMax = { 0.03f, 0.06f, 0.10f, 0.14f, 0.25f };
+    // Tiers are rolled one after another, rarest first: Legendary 0.03%, then Epic 0.6%, Rare 1.5%, Uncommon 3%
     // (each only if the previous roll failed); no hit = Common. Percent per roll, indexed by CardTier.
-    static readonly float[] TierChance = { 0f, 10f, 5f, 1.5f, 0.2f };
+    static readonly float[] TierChance = { 0f, 3f, 1.5f, 0.6f, 0.03f };
     static readonly string[] TierNames = { "Обычная", "Необычная", "Редкая", "Эпическая", "Легендарная" };
     static readonly Color[] TierColors =
     {
