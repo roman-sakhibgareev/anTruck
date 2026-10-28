@@ -21,7 +21,7 @@ public class GarageView : MonoBehaviour
     public Action BaseRequested, CloseRequested;
 
     // Equipment = orb magnet + survive-death tiers (GARAGE_EQUIPMENT.md). Cargo is shown greyed out: no carry limit any more.
-    enum Place { Mount, Platform, Wheels, Armor, Cargo, Fuel, Engine, Chassis, Ammo, Skills, Trailers, Equipment }
+    enum Place { Chassis, Mount, Platform, Wheels, Armor, Cargo, Fuel, Engine, Ammo, Skills, Trailers, Equipment }
 
     class Option
     {
@@ -192,6 +192,7 @@ public class GarageView : MonoBehaviour
                 foreach (var p in catalog.ForSlot(PartSlot.Magnet)) if (!p.isDefault) options.Add(new Option { part = p });
                 foreach (var p in catalog.ForSlot(PartSlot.Revive)) if (!p.isDefault) options.Add(new Option { part = p });
                 foreach (var p in catalog.ForSlot(PartSlot.NightVision)) if (!p.isDefault) options.Add(new Option { part = p });
+                foreach (var p in catalog.ForSlot(PartSlot.Optics)) if (!p.isDefault) options.Add(new Option { part = p });
                 break;
             case Place.Chassis:
                 foreach (var spec in TruckSpecs.All) options.Add(new Option { chassis = spec });
@@ -212,15 +213,29 @@ public class GarageView : MonoBehaviour
                 if (Truck.Engine.HasNextEngine) options.Add(new Option { isEngine = true, engineStage = -1 });
                 break;
         }
-        listScroll = Mathf.Clamp(listScroll, 0, Mathf.Max(0, options.Count - rows.Count));
+        visibleRows = ComputeVisibleRows();
+        listScroll = Mathf.Clamp(listScroll, 0, Mathf.Max(0, options.Count - visibleRows));
         for (int i = 0; i < rows.Count; i++)
         {
             int at = i + listScroll;
-            rows[i].option = at < options.Count ? options[at] : null;
+            rows[i].option = i < visibleRows && at < options.Count ? options[at] : null;
             rows[i].button.gameObject.SetActive(rows[i].option != null);
         }
         UpdateScrollbar();
         LayoutRows();
+    }
+
+    // The list shows as many rows as fit between the title and the details box (the panel height depends on the screen).
+    const float DetailsTop = 300f;      // details box top, from the panel bottom
+    RectTransform rightRt;
+    int visibleRows = 9;
+
+    int ComputeVisibleRows()
+    {
+        float h = rightRt != null ? rightRt.rect.height : 0f;
+        if (h < 200f) return Mathf.Min(9, rows.Count);
+        float avail = h - DetailsTop - 58f - (place == Place.Ammo ? BeltPanelHeight : 0f) - 4f;
+        return Mathf.Clamp(Mathf.FloorToInt(avail / 62f), 3, rows.Count);
     }
 
     // The ammo place has the belt editor above the list: the rows start lower there.
@@ -229,7 +244,7 @@ public class GarageView : MonoBehaviour
     {
         float top = place == Place.Ammo ? -58f - BeltPanelHeight : -58f;
         for (int i = 0; i < rows.Count; i++)
-            UIFactory.Place((RectTransform)rows[i].button.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, top - i * 62f - 58f), new Vector2(-34f, top - i * 62f));
+            UIFactory.Place((RectTransform)rows[i].button.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(rows[i].option != null && rows[i].option.indent ? 44f : 10f, top - i * 62f - 58f), new Vector2(-34f, top - i * 62f));
         if (beltRoot != null) beltRoot.gameObject.SetActive(place == Place.Ammo);
     }
 
@@ -239,7 +254,7 @@ public class GarageView : MonoBehaviour
     bool scrollDragging;
     float scrollGrab;                  // where on the handle (0..1 of its height) the drag took hold
 
-    int MaxScroll => Mathf.Max(0, options.Count - rows.Count);
+    int MaxScroll => Mathf.Max(0, options.Count - visibleRows);
 
     void UpdateScrollbar()
     {
@@ -247,8 +262,10 @@ public class GarageView : MonoBehaviour
         bool needed = MaxScroll > 0;
         if (scrollTrack.gameObject.activeSelf != needed) scrollTrack.gameObject.SetActive(needed);
         if (!needed) return;
-        float h = scrollTrack.rectTransform.rect.height;
-        float handleH = Mathf.Max(48f, h * rows.Count / options.Count);
+        var trackRt = scrollTrack.rectTransform;
+        trackRt.offsetMin = new Vector2(trackRt.offsetMin.x, -58f - visibleRows * 62f + 4f);
+        float h = trackRt.rect.height;
+        float handleH = Mathf.Max(48f, h * visibleRows / options.Count);
         float t = listScroll / (float)MaxScroll;
         var rt = scrollHandle.rectTransform;
         rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 1f);
@@ -304,9 +321,9 @@ public class GarageView : MonoBehaviour
         if (o.part.slot == PartSlot.Weapon && Loadout.WeaponOwned(o.part) > 0)
         {
             int spare = Loadout.WeaponSpare(o.part);
-            owned = $"  (установлено: {Loadout.WeaponOwned(o.part) - spare}, на складе: {spare})";
+            owned = $"  <size=15>(уст. {Loadout.WeaponOwned(o.part) - spare}, склад {spare})</size>";
         }
-        return (o.indent ? "   ↳ " : "") + o.part.displayName + owned;
+        return (o.indent ? "↳ " : "") + o.part.displayName + owned;
     }
 
     // Is this option what the truck has now (outside the preview)?
@@ -331,7 +348,12 @@ public class GarageView : MonoBehaviour
     Deal DealFor(Option o)
     {
         int pid = PlayerId;
-        if ((o.isSkill || o.isTrailer || o.isEngine) && IsCommitted(o)) return new Deal { label = o.isTrailer ? "Куплен" : "Куплено", enabled = false };
+        if (o.isTrailer && IsCommitted(o))
+        {
+            if (o.trailer != Loadout.CommittedTrailerCount - 1) return new Deal { label = "Сначала сними последний прицеп", enabled = false };
+            return new Deal { label = "Снять прицеп", enabled = true, run = () => WorldActions.TryRemoveTrailer(pid) };
+        }
+        if ((o.isSkill || o.isEngine) && IsCommitted(o)) return new Deal { label = o.isTrailer ? "Куплен" : "Куплено", enabled = false };
         if (IsCommitted(o)) return new Deal { label = "Установлено", enabled = false };
         if (o.isTrailer)
         {
@@ -392,8 +414,8 @@ public class GarageView : MonoBehaviour
         Func<bool> buy = () => WorldActions.TryPurchasePart(pid, part.id, m);
         if (part.slot == PartSlot.Weapon)
         {
-            if (part.weapon != null && !Truck.Weapons.IsTrailerMount(m) && !part.weapon.FitsChassis(TruckSpecs.Get(Loadout.CommittedChassis)))
-                return new Deal { label = $"Нужна машина от {part.weapon.minChassisMassKg / 1000f:0.#} т", enabled = false };
+            if (WeaponUnfit(part))
+                return new Deal { label = $"Нужен грузовик от {part.weapon.minChassisMassKg / 1000f:0.#} т ({MinTruckName(part.weapon.minChassisMassKg)})", enabled = false };
             int cost = WorldActions.WeaponCost(Loadout, part, m, out bool fromStorage, out _);
             if (fromStorage) return new Deal { label = "Установить со склада — бесплатно", enabled = true, run = buy };
             if (cost <= 0) return new Deal { label = "Установить — бесплатно", enabled = true, run = buy };
@@ -405,7 +427,21 @@ public class GarageView : MonoBehaviour
         return new Deal { label = $"Купить — {part.price} био", enabled = Storage >= part.price, run = buy };
     }
 
-    static bool IsEquipment(PartSlot slot) => slot == PartSlot.Magnet || slot == PartSlot.Revive || slot == PartSlot.NightVision;
+    // A gun the committed truck is too light for (trailers carry anything).
+    bool WeaponUnfit(TruckPart part) =>
+        part != null && part.slot == PartSlot.Weapon && part.weapon != null && !Truck.Weapons.IsTrailerMount(mount)
+        && !part.weapon.FitsChassis(TruckSpecs.Get(Loadout.CommittedChassis));
+
+    // The lightest truck model that can carry a gun of this minimum mass.
+    static string MinTruckName(float kg)
+    {
+        TruckSpec best = null;
+        foreach (var spec in TruckSpecs.All)
+            if (spec.massKg >= kg && (best == null || spec.massKg < best.massKg)) best = spec;
+        return best != null ? best.name : "-";
+    }
+
+    static bool IsEquipment(PartSlot slot) => slot == PartSlot.Magnet || slot == PartSlot.Revive || slot == PartSlot.NightVision || slot == PartSlot.Optics;
 
     // Position of the part in its slot's catalog order (the default part is 0).
     int TierIndex(TruckPart part) => part != null ? catalog.ForSlot(part.slot).IndexOf(part) : 0;
@@ -425,6 +461,7 @@ public class GarageView : MonoBehaviour
         }
         if (IsCommitted(o))
         {
+            if (o.isTrailer) previewing = o;   // selected so the "remove trailer" button shows
             Refresh();
             return;
         }
@@ -539,10 +576,11 @@ public class GarageView : MonoBehaviour
             pressPosition = pos;
             dragging = !overUi;
         }
+        if (rows.Count > 0 && ComputeVisibleRows() != visibleRows) { RebuildOptions(); Refresh(); }   // screen size changed
         HandleScrollbar(mouse, pos);
         if (scrollDragging) dragging = false;
         float wheel = mouse.scroll.ReadValue().y;
-        if (overUi && wheel != 0f && options.Count > rows.Count && pos.x > Screen.width - 660f)
+        if (overUi && wheel != 0f && options.Count > visibleRows && pos.x > Screen.width - 660f)
         {
             listScroll += wheel > 0f ? -1 : 1;
             RebuildOptions();
@@ -661,7 +699,7 @@ public class GarageView : MonoBehaviour
             case Place.Fuel: return "Бак";
             case Place.Engine: return "Двигатель";
             case Place.Equipment: return "Оснащение";
-            default: return "Шасси";
+            default: return "Грузовик";
         }
     }
 
@@ -733,7 +771,8 @@ public class GarageView : MonoBehaviour
             row.name.text = (o.chassis != null && !game.baseController.IsTruckUnlocked(o.chassis.id) ? "<color=#" + SovietUI.Hex(SovietUI.Muted) + ">" + OptionName(o) + "</color>" : "" + OptionName(o) + "")
                             + "\n<size=16>" + Summary(o) + "</size>";
             row.tag.text = committed ? (o.isSkill || o.isEngine ? "куплено" : "установлено") : shown && !o.isAmmo ? "<color=#" + SovietUI.Hex(SovietUI.Amber) + ">просмотр</color>" : PriceTag(o, deal);
-            row.bg.color = committed ? Installed : shown ? Previewed : ownedAmmo ? Installed : Color.white;
+            bool unfit = o.set < 0 && !committed && WeaponUnfit(o.part);
+            row.bg.color = committed ? Installed : shown ? Previewed : ownedAmmo ? Installed : unfit ? new Color(0.72f, 0.72f, 0.72f, 1f) : Color.white;
         }
 
         if (place == Place.Ammo) RefreshBelt();
@@ -791,7 +830,7 @@ public class GarageView : MonoBehaviour
     string PlaceTitle()
     {
         string t = PlaceTitleBase();
-        if (options.Count > rows.Count) t += $"  <size=15>{listScroll + 1}–{Mathf.Min(options.Count, listScroll + rows.Count)}/{options.Count} ↕</size>";
+        if (options.Count > visibleRows) t += $"  <size=15>{listScroll + 1}–{Mathf.Min(options.Count, listScroll + visibleRows)}/{options.Count} ↕</size>";
         return t;
     }
 
@@ -811,7 +850,7 @@ public class GarageView : MonoBehaviour
             case Place.Engine: return "Двигатель  <size=18>— мощность и скорость, три ступени</size>";
             case Place.Skills: return "Умения  <size=18>— клавиши Z / V / G / B, перезарядка у каждого своя</size>";
             case Place.Ammo: return "Боеприпасы  <size=18>— лента из 4 слотов на каждое орудие</size>";
-            default: return "Шасси  <size=18>— грузовики, привезённые на базу</size>";
+            default: return "Грузовик  <size=18>— модели, привезённые на базу; вес решает, какое оружие встанет</size>";
         }
     }
 
@@ -843,6 +882,7 @@ public class GarageView : MonoBehaviour
             return (Storage >= cost ? "" : "<color=#" + SovietUI.Hex(SovietUI.Danger) + ">") + cost + " био/слот" + (Storage >= cost ? "" : "</color>");
         }
         if (o.set >= 0 && Loadout.OwnsMountSet(o.set)) return "куплена";
+        if (o.set < 0 && WeaponUnfit(o.part)) return SovietUI.Rich.Mute($"от {o.part.weapon.minChassisMassKg / 1000f:0.#} т");
         if (o.part != null && (IsEquipment(o.part.slot) && TierIndex(o.part) < TierIndex(Loadout.CommittedPart(o.part.slot)) || o.part.slot == PartSlot.Cargo && !o.part.isDefault))
             return SovietUI.Rich.Mute(o.part.slot == PartSlot.Cargo ? "не нужен" : "ниже");
         int price = o.set >= 0 ? Truck.Weapons.mountSets[o.set].price : o.part.price;
@@ -871,8 +911,9 @@ public class GarageView : MonoBehaviour
             var w = p.weapon;
             var stats = Truck.Stats;
             string dmg = StatInfo.Format(StatType.Damage, stats.GetWeapon(w, StatType.Damage)) + (w.pellets > 1 ? " ×" + w.pellets : "");
-            string line = $"урон {dmg}, темп {StatInfo.Format(StatType.FireRate, stats.GetWeapon(w, StatType.FireRate))}, дальность {StatInfo.Format(StatType.Range, stats.GetWeapon(w, StatType.Range))}";
-            return w.piercingChance > 0f ? line + "\n" + PierceTip(w) : line;
+            // One short line (the list row is two lines tall); magazine, reload and piercing are in the details panel.
+            string line = $"урон {dmg}, темп {StatInfo.Format(StatType.FireRate, stats.GetWeapon(w, StatType.FireRate))}, дальн. {StatInfo.Format(StatType.Range, stats.GetWeapon(w, StatType.Range))}";
+            return GuidanceTag(w) + line;
         }
         if (p.slot == PartSlot.Fuel)
             return $"бак {Truck.Stats.Preview(StatType.FuelCapacity, TruckLoadout.SourceKey(PartSlot.Fuel), p.modifiers):0} л";
@@ -880,6 +921,7 @@ public class GarageView : MonoBehaviour
         if (p.slot == PartSlot.Magnet) return $"радиус сбора био и опыта +{Mathf.RoundToInt(p.orbRadiusBonus * 100f)}%";
         if (p.slot == PartSlot.Revive) return $"переживает смертельный удар: {p.reviveCharges} {Charges(p.reviveCharges)} за выезд";
         if (p.slot == PartSlot.NightVision) return p.nvgLevel >= 2 ? "зелёно-синее изображение, 4 трубки, клавиша X" : "зелёное изображение, 1 трубка, клавиша X";
+        if (p.slot == PartSlot.Optics) return $"дальность всех орудий +{Mathf.RoundToInt(p.modifiers[0].value * 100f)}%";
         if (p.slot == PartSlot.Cargo && !p.isDefault) return "не нужен — кузов без лимита";
         sb.Clear();
         if (TruckPart.Stacks(p.slot) && p.modifiers.Length > 0)
@@ -911,6 +953,15 @@ public class GarageView : MonoBehaviour
         return sb.Length > 0 ? sb.ToString() : "стандарт";
     }
 
+    // Rocket kind shown first in the list row: guided (homing / top attack) or unguided.
+    static string GuidanceTag(WeaponDefinition w)
+    {
+        if (!w.rocket) return "";
+        string tag = w.guidance == WeaponDefinition.Guidance.Homing ? "самонаведение"
+                   : w.guidance == WeaponDefinition.Guidance.TopAttack ? "сверху" : "неуправляемая";
+        return "<color=#" + SovietUI.Hex(w.guidance == WeaponDefinition.Guidance.None ? SovietUI.Muted : SovietUI.Amber) + ">" + tag + "</color> · ";
+    }
+
     static string Charges(int n) => n == 1 ? "раз" : "раза";
 
     static string ChassisBonus(TruckSpec s)
@@ -926,7 +977,8 @@ public class GarageView : MonoBehaviour
         Add("скорость", s.speedBonus);
         Add("кузов", s.capacityBonus);
         Add("сцепление", s.gripBonus);
-        return b.Length > 0 ? b.ToString() : "базовые характеристики";
+        string mass = (s.massKg / 1000f).ToString("0.#") + " т";
+        return b.Length > 0 ? mass + ", " + b : mass + ", базовые характеристики";
     }
 
     // Stats of the truck (or of the selected mount's weapon): now → with the previewed option.
@@ -951,6 +1003,10 @@ public class GarageView : MonoBehaviour
                 Line(stat, a, b, previewing != null);
             }
             var w = (after ?? now).weapon;
+            if (w.rocket) sb.Append("<size=18>").Append(w.guidance == WeaponDefinition.Guidance.Homing ? "Управляемые ракеты: самонаведение на цель"
+                : w.guidance == WeaponDefinition.Guidance.TopAttack ? "Управляемые ракеты: заходят на цель сверху" : "Неуправляемые ракеты: летят по прямой").Append("</size>\n");
+            if (w.magazine > 0) sb.Append($"<size=18>Обойма {w.magazine}, перезарядка {w.reloadTime / Truck.Stats.ReloadSpeed:0.#} с</size>\n");
+            if (w.minChassisMassKg > 0f) sb.Append($"<size=18>Грузовик от {w.minChassisMassKg / 1000f:0.#} т ({MinTruckName(w.minChassisMassKg)})</size>\n");
             if (w.splashRadius > 0f) sb.Append($"<size=18>Разрыв: {w.splashRadius:0.#} м</size>\n");
             if (w.falloffMinFactor < 1f) sb.Append($"<size=18>Урон {w.falloffMinFactor * 100f:0}% на {w.falloffEnd:0} м</size>\n");
             if (w.piercingChance > 0f) sb.Append("<size=20>").Append(PierceTip(w)).Append("</size>\n");
@@ -1227,7 +1283,7 @@ public class GarageView : MonoBehaviour
         {
             var pp = p;
             var b = SovietUI.FlatButton("Place_" + p, left.transform, () => Select(pp, pp == Place.Mount ? mount : pp == Place.Ammo ? ammoMount : 0), out var label, 22);
-            label.text = p == Place.Skills ? "Умения" : p == Place.Platform ? "Платформа" : p == Place.Wheels ? "Колёса" : p == Place.Armor ? "Броня" : p == Place.Cargo ? "Кузов" : p == Place.Fuel ? "Топливный бак" : p == Place.Engine ? "Двигатель" : p == Place.Chassis ? "Шасси" : p == Place.Ammo ? "Боеприпасы" : p == Place.Trailers ? "Прицепы" : p == Place.Equipment ? "Оснащение" : "Оружие";
+            label.text = p == Place.Skills ? "Умения" : p == Place.Platform ? "Платформа" : p == Place.Wheels ? "Колёса" : p == Place.Armor ? "Броня" : p == Place.Cargo ? "Кузов" : p == Place.Fuel ? "Топливный бак" : p == Place.Engine ? "Двигатель" : p == Place.Chassis ? "Грузовик" : p == Place.Ammo ? "Боеприпасы" : p == Place.Trailers ? "Прицепы" : p == Place.Equipment ? "Оснащение" : "Оружие";
             if (p == Place.Cargo)
             {
                 // No carry limit any more: the cargo tiers stay in the data but are off sale.
@@ -1258,10 +1314,11 @@ public class GarageView : MonoBehaviour
         var right = SovietUI.SidePanel("Right", rootRt);
         right.color = new Color(1f, 1f, 1f, 0.97f);
         UIFactory.Place(right.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-640f, 20f), new Vector2(-20f, -96f));
+        rightRt = right.rectTransform;
         placeTitle = SovietUI.Label("Title", right.transform, 26, TextAnchor.MiddleLeft);
         UIFactory.Place(placeTitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(14f, -52f), new Vector2(-14f, -6f));
         float ry = -58f;
-        for (int i = 0; i < 9; i++)
+        for (int i = 0; i < 16; i++)
         {
             var row = new Row();
             int index = i;
@@ -1270,6 +1327,8 @@ public class GarageView : MonoBehaviour
             row.bg = row.button.GetComponent<Image>();
             UIFactory.Place((RectTransform)row.button.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, ry - 58f), new Vector2(-34f, ry));
             row.name = SovietUI.Body("Name", row.button.transform, 20, TextAnchor.MiddleLeft);
+            row.name.horizontalOverflow = HorizontalWrapMode.Wrap;
+            row.name.verticalOverflow = VerticalWrapMode.Truncate;   // never spill into the next row
             UIFactory.Place(row.name.rectTransform, Vector2.zero, Vector2.one, new Vector2(12f, 2f), new Vector2(-150f, -2f));
             row.tag = SovietUI.Body("Tag", row.button.transform, 18, TextAnchor.MiddleRight);
             UIFactory.Place(row.tag.rectTransform, Vector2.zero, Vector2.one, new Vector2(-150f, 0f), new Vector2(-12f, 0f));
@@ -1279,7 +1338,7 @@ public class GarageView : MonoBehaviour
         }
 
         // Scrollbar of the option list: a dark groove on the right edge with a plate handle (shown only when the list is longer than its rows).
-        float listTop = -58f, listBottom = ry + 4f;
+        float listTop = -58f, listBottom = -58f - 9 * 62f + 4f;
         scrollTrack = UIFactory.Image("ScrollTrack", right.transform, new Color(0.03f, 0.04f, 0.02f, 0.75f));
         UIFactory.Place(scrollTrack.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-28f, listBottom), new Vector2(-10f, listTop));
         scrollHandle = UIFactory.Image("Handle", scrollTrack.transform, SovietUI.Amber);
@@ -1289,8 +1348,8 @@ public class GarageView : MonoBehaviour
         BuildBeltPanel(right.transform);
 
         var detailBg = SovietUI.Inset("Details", right.transform);
-        UIFactory.Place(detailBg.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(10f, 70f), new Vector2(-10f, 300f));
-        details = SovietUI.Body("Text", detailBg.transform, 19, TextAnchor.UpperLeft);
+        UIFactory.Place(detailBg.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(10f, 70f), new Vector2(-10f, DetailsTop));
+        details = SovietUI.Body("Text", detailBg.transform, 22, TextAnchor.UpperLeft);
         UIFactory.Place(details.rectTransform, Vector2.zero, Vector2.one, new Vector2(12f, 8f), new Vector2(-12f, -8f));
 
         buyButton = SovietUI.FlatButton("Buy", right.transform, Buy, out buyLabel, 20);

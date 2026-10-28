@@ -24,10 +24,8 @@ public class WeaponDefinition : ScriptableObject
     [Tooltip("Projectiles per shot (shotgun pellets). Damage is per projectile.")]
     public int pellets = 1;
     public float fireRate = 3f;
-    [Tooltip("Only used when 'fixedRange' is on; otherwise every weapon uses CommonRange.")]
+    [Tooltip("Base targeting / fire radius in metres. Range cards are gone; only the garage Optics tiers raise it.")]
     public float range = 30f;
-    [Tooltip("Keep this definition's own 'range' (tower gun). Truck weapons leave it off and share CommonRange.")]
-    public bool fixedRange = false;
     [Tooltip("Full angle of the spread cone, degrees.")]
     public float spread = 3f;
     [Tooltip("Turret turn speed = baseTurnSpeed × this.")]
@@ -56,6 +54,24 @@ public class WeaponDefinition : ScriptableObject
     [Tooltip("Chance per projectile (0-1) to be a free piercing round that flies through one ant, whatever pack is selected. Set by the scene builder (20 mm cannons: 0.2).")]
     [Range(0f, 1f)] public float piercingChance = 0f;
 
+    public enum Guidance { None, Homing, TopAttack }
+
+    [Header("Rockets (Docs/Design/HEAVY_ROCKET_WEAPONS.md)")]
+    [Tooltip("Projectile is a rocket: accelerates from a slow launch and leaves an exhaust trail.")]
+    public bool rocket = false;
+    [Tooltip("Homing: steers at the target ant (the weapon's own target, else the nearest ant in the cone). TopAttack: climbs over the target and dives on it.")]
+    public Guidance guidance = Guidance.None;
+    [Tooltip("Guided rockets: steering rate, degrees per second.")]
+    public float guideTurnRate = 90f;
+    [Tooltip("Guided rockets without a target pick one inside this half-angle ahead of them, degrees.")]
+    public float guideCone = 35f;
+    [Tooltip("Rounds (tubes) before a reload pause; 0 = continuous fire. Muzzle sockets are cycled, rocket stubs hide as they fly.")]
+    public int magazine = 0;
+    [Tooltip("Reload pause after the magazine is empty, seconds.")]
+    public float reloadTime = 6f;
+    [Tooltip("Barrel spin visual (<prefix>_Spin node), degrees per second while firing; 0 = none.")]
+    public float spinSpeed = 0f;
+
     [Header("Fit and ammo rules (Docs/Design/NEW_GUNS.md)")]
     [Tooltip("The chassis must weigh at least this much (TruckSpec.massKg) to carry the gun; 0 = any truck.")]
     public float minChassisMassKg = 0f;
@@ -79,8 +95,23 @@ public class WeaponDefinition : ScriptableObject
     [Tooltip("Swept profile of the rotating base (<prefix>_Yaw): per height band x = bottom, y = top, z = max radius from the yaw axis.")]
     public Vector3[] baseProfile = new Vector3[0];
 
-    // Targeting / fire radius shared by all truck weapons (the weapon type does not define it).
+    // Fallback radius for base towers that have no weapon stats.
     public const float CommonRange = 40f;
+
+    // ---- Rocket flight model (ProjectileSystem.FlyRocket): ejected slowly, motor burns and accelerates, then coasts with drag and gravity.
+    public const float RocketLaunchFraction = 0.25f;     // tube-exit speed as a share of the peak speed
+    public const float RocketCoastGravity = 2.5f;        // m/s^2 pulling an unpowered rocket down (a gentle fraction of g)
+    public float RocketBurnTime => 0.45f + CaliberMm * 0.003f;                      // s of thrust; bigger rockets burn longer
+    public float RocketPeakSpeed => projectileSpeed * (guidance == Guidance.TopAttack ? 0.7f : 1f);   // top-attack missiles cruise slower so they can dive
+    public float RocketDragCoef => Mathf.Lerp(0.0030f, 0.0012f, Mathf.Clamp01(CaliberMm / 240f));      // v' = -coef * v^2 while coasting
+    // Speed the turret should assume when leading a target (the average over the flight, below the peak).
+    public float LeadSpeed => rocket ? RocketPeakSpeed * 0.8f : projectileSpeed;
+    // How far an unguided rocket has sunk below its line after 'flightTime' seconds.
+    public float RocketDrop(float flightTime)
+    {
+        float coast = Mathf.Max(0f, flightTime - RocketBurnTime);
+        return 0.5f * RocketCoastGravity * coast * coast;
+    }
 
     public bool Accepts(AmmoType t) => (ammoBlockMask & (1 << (int)t)) == 0;
     public bool FitsChassis(TruckSpec s) => s == null || s.massKg >= minChassisMassKg;
@@ -94,7 +125,7 @@ public class WeaponDefinition : ScriptableObject
         {
             case StatType.Damage: return damage;
             case StatType.FireRate: return fireRate;
-            case StatType.Range: return fixedRange ? range : CommonRange;
+            case StatType.Range: return range;
             case StatType.Spread: return spread;
             case StatType.TurnSpeed: return TurnSpeed;
             default: return 0f;

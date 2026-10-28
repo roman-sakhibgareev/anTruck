@@ -169,6 +169,39 @@ public static class WorldActions
         return true;
     }
 
+    // ---------- Command center / mini-nuke (COMMAND_CENTER_NUKE.md) ----------
+
+    public static bool TryBuildCommandCenter(int playerId)
+    {
+        var defense = DefenseFor(playerId, out var game);
+        var cc = defense != null ? defense.Command : null;
+        if (cc == null || cc.Built || !game.baseController.TrySpend(BaseUpgrades.CommandCenterPrice)) return false;
+        cc.SetBuilt(true);
+        game.Save();
+        return true;
+    }
+
+    public static bool TryBuyWarhead(int playerId)
+    {
+        var defense = DefenseFor(playerId, out var game);
+        var cc = defense != null ? defense.Command : null;
+        if (cc == null || !cc.Built || cc.Warheads >= BaseUpgrades.MaxWarheads || !game.baseController.TrySpend(BaseUpgrades.WarheadPrice)) return false;
+        cc.AddWarhead();
+        game.Save();
+        return true;
+    }
+
+    // Launches the missile at a map point (warhead consumed, cooldown starts). Refusals toast the reason.
+    public static bool TryLaunchNuke(int playerId, Vector3 target)
+    {
+        var defense = DefenseFor(playerId, out var game);
+        var cc = defense != null ? defense.Command : null;
+        var truck = game != null ? game.TruckOfPlayer(playerId) : null;
+        if (cc == null || truck == null || !cc.TryLaunch(truck.Id, target)) return false;
+        game.Save();
+        return true;
+    }
+
     // Wall tier 2 for every perimeter segment and the gate (more health, reinforced look).
     public static bool TryUpgradeWalls(int playerId)
     {
@@ -278,7 +311,7 @@ public static class WorldActions
     {
         var game = GameManager.Instance;
         var truck = game != null ? game.TruckOfPlayer(playerId) : null;
-        if (truck == null || truck.Chassis == null || truck.Health.IsDead || !truck.InGarage) return false;
+        if (truck == null || truck.Chassis == null || truck.Health.IsDead || !(truck.InGarage || TestPolygon.Contains(truck.transform.position))) return false;
         if (!game.baseController.IsTruckUnlocked(chassisId) || truck.Chassis.Current == chassisId) return false;
         truck.Chassis.Select(chassisId);
         // Guns too heavy for the new chassis go to storage (WeaponDefinition.minChassisMassKg).
@@ -305,6 +338,19 @@ public static class WorldActions
         if (owned >= TruckTrailers.Max || truck.Loadout.Previewing) return false;
         if (!game.baseController.TrySpend(TrailerPrice(owned))) return false;
         truck.Loadout.SetTrailerCount(owned + 1);
+        game.Save();
+        return true;
+    }
+
+    // Takes the last gun trailer off (no refund; its gun goes back to the stock). TRAILERS.md.
+    public static bool TryRemoveTrailer(int playerId)
+    {
+        var game = GameManager.Instance;
+        var truck = game != null ? game.TruckOfPlayer(playerId) : null;
+        if (truck == null || truck.Health.IsDead || truck.Trailers == null) return false;
+        int owned = truck.Loadout.CommittedTrailerCount;
+        if (owned <= 0 || truck.Loadout.Previewing) return false;
+        truck.Loadout.SetTrailerCount(owned - 1);
         game.Save();
         return true;
     }

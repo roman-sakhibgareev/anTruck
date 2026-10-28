@@ -372,42 +372,103 @@ public static class PrototypeSceneBuilder
         public string twinModel;        // null = no twin version exists (no model)
         public float minMass;           // WeaponDefinition.minChassisMassKg
         public int blockAmmo;           // WeaponDefinition.ammoBlockMask
+        // Rocket weapons (HEAVY_ROCKET_WEAPONS.md): the model is a generated prefab (RocketWeaponModels), not an FBX.
+        public bool generated, rocket;
+        public WeaponDefinition.Guidance guidance;
+        public float turnRate, cone, reload, spin, caliber;
+        public int mag;
     }
+
+    // Rockets burst on impact, so explosive / piercing packs are refused (like shells).
+    const int RocketBlock = (1 << (int)AmmoType.Explosive) | (1 << (int)AmmoType.Piercing);
 
     static WeaponDefinition[] BuildWeapons()
     {
         EnsureFolder(Root, "Weapons");
+        RocketWeaponModels.BuildAll();
         var specs = new[]
         {
-            new WeaponSpec { id = "hmg127", name = "Пулемёт 12,7 мм", projectile = "P02_Bullet_HMG", model = "W03_HMG_12_7", twinModel = "W04_HMG_12_7_Twin", spacerClass = "S", reach = 1.27f,
+            new WeaponSpec { id = "hmg127", mag = 100, reload = 3.0f, name = "Пулемёт 12,7 мм", projectile = "P02_Bullet_HMG", model = "W03_HMG_12_7", twinModel = "W04_HMG_12_7_Twin", spacerClass = "S", reach = 1.27f,
                 damage = 3.6f, pellets = 1, rate = 10f, range = 30f, spread = 4.5f, turn = 1.2f, speed = 120f, tracer = 1.6f, width = 0.08f, flash = 0.45f, recoil = 0.06f },
-            new WeaponSpec { id = "spas12", name = "SPAS-12", projectile = "P01_Pellet", model = "W01_SPAS12", twinModel = "W02_SPAS12_Twin", spacerClass = "S", reach = 0.87f,
+            new WeaponSpec { id = "spas12", mag = 12, reload = 2.5f, name = "SPAS-12", projectile = "P01_Pellet", model = "W01_SPAS12", twinModel = "W02_SPAS12_Twin", spacerClass = "S", reach = 0.87f,
                 damage = 2.4f, pellets = 8, rate = 2.5f, range = 40f, spread = 15f, turn = 1.5f, speed = 70f, tracer = 0.5f, width = 0.05f, flash = 0.8f, recoil = 0.15f,
                 falloffStart = 6f, falloffEnd = 35f, falloffMin = 0.3f },
-            new WeaponSpec { id = "cannon20", name = "Пушка 20 мм", projectile = "P04_Shell_20mm", model = "W07_Cannon_20mm", twinModel = "W08_Cannon_20mm_Twin", spacerClass = "M", reach = 1.67f,
-                damage = 6.25f, pellets = 1, rate = 10f, range = 35f, spread = 3f, turn = 1f, speed = 110f, tracer = 1.8f, width = 0.16f, flash = 0.7f, recoil = 0.18f, piercing = 0.45f },
-            new WeaponSpec { id = "cannon30", name = "Пушка 30 мм", projectile = "P05_Shell_30mm", model = "W09_Cannon_30mm", twinModel = "W10_Cannon_30mm_Twin", spacerClass = "M", reach = 2f,
+            new WeaponSpec { id = "cannon20", mag = 80, reload = 3.0f, name = "Пушка 20 мм", projectile = "P04_Shell_20mm", model = "W07_Cannon_20mm", twinModel = "W08_Cannon_20mm_Twin", spacerClass = "M", reach = 1.67f,
+                damage = 6.25f, pellets = 1, rate = 10f, range = 35f, spread = 3f, turn = 1f, speed = 110f, tracer = 1.8f, width = 0.16f, flash = 0.7f, recoil = 0.18f },
+            new WeaponSpec { id = "cannon30", mag = 40, reload = 3.0f, name = "Пушка 30 мм", projectile = "P05_Shell_30mm", model = "W09_Cannon_30mm", twinModel = "W10_Cannon_30mm_Twin", spacerClass = "M", reach = 2f,
                 damage = 12f, pellets = 1, rate = 5f, range = 40f, spread = 2.25f, turn = 0.7f, speed = 90f, tracer = 2f, width = 0.22f, flash = 1.1f, recoil = 0.3f,
                 splash = 2.5f },
             // ---- Guns from Docs/Design/NEW_GUNS.md (damage x rate = DPS: minigun 72, 50 mm 108, canister 144 at point blank, 80 mm 144, 122 mm 176, 152 mm 240;
             // the shells add a burst, heavy ones are slow to turn). Spread = hand-set base x1.5 (the non-SPAS rule).
-            new WeaponSpec { id = "minigun", name = "Миниган", projectile = "P03_Bullet_Minigun", model = "W05_Minigun", twinModel = "W06_Minigun_Twin", spacerClass = "S", reach = 0.62f,
+            new WeaponSpec { id = "minigun", mag = 300, reload = 4.0f, name = "Миниган", projectile = "P03_Bullet_Minigun", model = "W05_Minigun", twinModel = "W06_Minigun_Twin", spacerClass = "S", reach = 0.62f,
                 damage = 2.4f, pellets = 1, rate = 30f, range = 30f, spread = 6f, turn = 0.9f, speed = 130f, tracer = 1.4f, width = 0.07f, flash = 0.4f, recoil = 0.04f },
-            new WeaponSpec { id = "gun50", name = "Пушка 50 мм", projectile = "P06_Shell_50mm", model = "W11_Gun_50mm", twinModel = "W12_Gun_50mm_Twin", spacerClass = "L", reach = 2.89f,
+            new WeaponSpec { id = "gun50", mag = 18, reload = 3.0f, name = "Пушка 50 мм", projectile = "P06_Shell_50mm", model = "W11_Gun_50mm", twinModel = "W12_Gun_50mm_Twin", spacerClass = "L", reach = 2.89f,
                 damage = 36f, pellets = 1, rate = 3f, range = 40f, spread = 1.8f, turn = 0.55f, speed = 100f, tracer = 2.2f, width = 0.26f, flash = 1.3f, recoil = 0.4f,
                 splash = 3f, minMass = 4000f, blockAmmo = (1 << (int)AmmoType.Explosive) | (1 << (int)AmmoType.Piercing) },
-            new WeaponSpec { id = "canister", name = "Морская картечница", projectile = "P07_Canister", model = "W13_Naval_Canister", spacerClass = "L", reach = 1.27f,
+            new WeaponSpec { id = "canister", mag = 8, reload = 3.5f, name = "Морская картечница", projectile = "P07_Canister", model = "W13_Naval_Canister", spacerClass = "L", reach = 1.27f,
                 damage = 6f, pellets = 20, rate = 1.2f, range = 40f, spread = 21f, turn = 0.6f, speed = 75f, tracer = 0.6f, width = 0.07f, flash = 1.5f, recoil = 0.5f,
                 falloffStart = 6f, falloffEnd = 30f, falloffMin = 0.2f, minMass = 6000f, blockAmmo = 1 << (int)AmmoType.Explosive },
-            new WeaponSpec { id = "gun80", name = "Орудие 80 мм", projectile = "P08_Shell_80mm", model = "W14_Gun_80mm", twinModel = "W15_Gun_80mm_Twin", spacerClass = "L", reach = 3.3f,
+            new WeaponSpec { id = "gun80", mag = 12, reload = 3.5f, name = "Орудие 80 мм", projectile = "P08_Shell_80mm", model = "W14_Gun_80mm", twinModel = "W15_Gun_80mm_Twin", spacerClass = "L", reach = 3.3f,
                 damage = 90f, pellets = 1, rate = 1.6f, range = 40f, spread = 1.5f, turn = 0.4f, speed = 95f, tracer = 2.6f, width = 0.32f, flash = 1.6f, recoil = 0.6f,
                 splash = 4f, minMass = 6000f, blockAmmo = (1 << (int)AmmoType.Explosive) | (1 << (int)AmmoType.Piercing) },
-            new WeaponSpec { id = "howitzer122", name = "Гаубица 122 мм", projectile = "P09_Shell_122mm", model = "W16_Howitzer_122mm", twinModel = "W17_Howitzer_122mm_Twin", spacerClass = "XL", reach = 4.28f,
+            new WeaponSpec { id = "howitzer122", mag = 8, reload = 4.5f, name = "Гаубица 122 мм", projectile = "P09_Shell_122mm", model = "W16_Howitzer_122mm", twinModel = "W17_Howitzer_122mm_Twin", spacerClass = "XL", reach = 4.28f,
                 damage = 220f, pellets = 1, rate = 0.8f, range = 40f, spread = 1.2f, turn = 0.28f, speed = 85f, tracer = 3f, width = 0.4f, flash = 2.2f, recoil = 0.9f,
                 splash = 5f, minMass = 7000f, blockAmmo = (1 << (int)AmmoType.Explosive) | (1 << (int)AmmoType.Piercing) },
-            new WeaponSpec { id = "howitzer152", name = "Гаубица 152 мм", projectile = "P10_Shell_152mm", model = "W18_Howitzer_152mm", twinModel = "W19_Howitzer_152mm_Twin", spacerClass = "XL", reach = 5.17f,
+            new WeaponSpec { id = "howitzer152", mag = 5, reload = 5.5f, name = "Гаубица 152 мм", projectile = "P10_Shell_152mm", model = "W18_Howitzer_152mm", twinModel = "W19_Howitzer_152mm_Twin", spacerClass = "XL", reach = 5.17f,
                 damage = 480f, pellets = 1, rate = 0.5f, range = 40f, spread = 1.2f, turn = 0.2f, speed = 80f, tracer = 3.4f, width = 0.5f, flash = 2.8f, recoil = 1.2f,
                 splash = 7f, minMass = 10000f, blockAmmo = (1 << (int)AmmoType.Explosive) | (1 << (int)AmmoType.Piercing) },
+            // ---- Rocket pods, launchers, guided missiles and the rotary cannon (Docs/Design/HEAVY_ROCKET_WEAPONS.md).
+            // 'rate' = shots (tubes) per second while the magazine lasts, then 'reload' seconds pause.
+            new WeaponSpec { id = "rocket_pod_5", name = "Ракетная кассета РК-5", projectile = "PR_Rocket_S", model = "R01_Pod_RK5", generated = true, spacerClass = "S", reach = 1.0f,
+                damage = 14f, pellets = 1, rate = 8f, range = 40f, spread = 5f, turn = 0.8f, speed = 85f, tracer = 0.5f, width = 0.1f, flash = 0.5f, recoil = 0.05f,
+                splash = 1.8f, minMass = 3000f, blockAmmo = RocketBlock, rocket = true, caliber = 57f, mag = 20, reload = 5f },
+            new WeaponSpec { id = "rpg_single", name = "Гранатомёт «Бур»", projectile = "PR_Grenade", model = "R02_Launcher_Bur", generated = true, spacerClass = "S", reach = 1.3f,
+                damage = 85f, pellets = 1, rate = 5f, range = 40f, spread = 1.5f, turn = 0.9f, speed = 75f, tracer = 0.8f, width = 0.12f, flash = 1.0f, recoil = 0.35f,
+                splash = 3.2f, minMass = 3000f, blockAmmo = RocketBlock, rocket = true, caliber = 85f, mag = 1, reload = 1.4f },
+            new WeaponSpec { id = "rocket_pod_8", name = "Ракетная кассета РК-8", projectile = "PR_Rocket_M", model = "R03_Pod_RK8", generated = true, spacerClass = "M", reach = 1.4f,
+                damage = 40f, pellets = 1, rate = 5f, range = 40f, spread = 4f, turn = 0.7f, speed = 90f, tracer = 0.9f, width = 0.14f, flash = 0.8f, recoil = 0.1f,
+                splash = 3f, minMass = 4000f, blockAmmo = RocketBlock, rocket = true, caliber = 80f, mag = 12, reload = 6f },
+            new WeaponSpec { id = "rocket_swarm_19", name = "Блок «Рой-19»", projectile = "PR_Rocket_S", model = "R04_Pod_Roy19", generated = true, spacerClass = "M", reach = 0.95f,
+                damage = 24f, pellets = 1, rate = 8f, range = 40f, spread = 6f, turn = 0.8f, speed = 80f, tracer = 0.5f, width = 0.1f, flash = 0.5f, recoil = 0.05f,
+                splash = 2.2f, minMass = 4300f, blockAmmo = RocketBlock, rocket = true, caliber = 70f, guidance = WeaponDefinition.Guidance.Homing, turnRate = 40f, cone = 40f, mag = 19, reload = 6f },
+            new WeaponSpec { id = "rocket_pod_13", name = "Ракетная кассета РК-13", projectile = "PR_Rocket_L", model = "R05_Pod_RK13", generated = true, spacerClass = "M", reach = 1.9f,
+                damage = 120f, pellets = 1, rate = 2.5f, range = 40f, spread = 3f, turn = 0.5f, speed = 95f, tracer = 1.2f, width = 0.18f, flash = 1.2f, recoil = 0.2f,
+                splash = 4.5f, minMass = 6000f, blockAmmo = RocketBlock, rocket = true, caliber = 130f, mag = 5, reload = 7f },
+            new WeaponSpec { id = "rocket_block_16", name = "Блок УР-16 «Шершень»", projectile = "PR_Missile", model = "R06_Block_UR16", generated = true, spacerClass = "L", reach = 1.5f,
+                damage = 100f, pellets = 1, rate = 4f, range = 40f, spread = 2f, turn = 0.5f, speed = 95f, tracer = 1.2f, width = 0.16f, flash = 1.0f, recoil = 0.15f,
+                splash = 3.5f, minMass = 7000f, blockAmmo = RocketBlock, rocket = true, caliber = 130f, guidance = WeaponDefinition.Guidance.Homing, turnRate = 42f, cone = 35f, mag = 16, reload = 8f },
+            new WeaponSpec { id = "atgm_topattack", name = "ПТУР «Гарпия»", projectile = "PR_Missile", model = "R07_Launcher_Garpiya", generated = true, spacerClass = "M", reach = 1.3f,
+                damage = 280f, pellets = 1, rate = 5f, range = 40f, spread = 1f, turn = 0.6f, speed = 65f, tracer = 1.2f, width = 0.16f, flash = 1.2f, recoil = 0.25f,
+                splash = 3.8f, minMass = 6000f, blockAmmo = RocketBlock, rocket = true, caliber = 127f, mag = 1, reload = 1.8f, guidance = WeaponDefinition.Guidance.TopAttack, turnRate = 55f, cone = 45f },
+            new WeaponSpec { id = "rail_missiles", name = "Спаренная «Гарпия»", projectile = "PR_Missile", model = "R08_Rails_Yastreb", generated = true, spacerClass = "L", reach = 1.7f,
+                damage = 340f, pellets = 1, rate = 0.8f, range = 40f, spread = 1f, turn = 0.45f, speed = 110f, tracer = 1.4f, width = 0.18f, flash = 1.4f, recoil = 0.3f,
+                splash = 5f, minMass = 7000f, blockAmmo = RocketBlock, rocket = true, caliber = 178f, guidance = WeaponDefinition.Guidance.Homing, turnRate = 48f, cone = 35f, mag = 2, reload = 5f },
+            new WeaponSpec { id = "rocket_pod_24", name = "Ракетная кассета РК-24", projectile = "PR_Rocket_XL", model = "R10_Pod_RK24", generated = true, spacerClass = "XL", reach = 2.6f,
+                damage = 420f, pellets = 1, rate = 0.8f, range = 40f, spread = 2.5f, turn = 0.3f, speed = 90f, tracer = 2f, width = 0.3f, flash = 2f, recoil = 0.7f,
+                splash = 7f, minMass = 8000f, blockAmmo = RocketBlock, rocket = true, caliber = 240f, mag = 2, reload = 9f },
+            new WeaponSpec { id = "rocket_block_12", name = "Блок «Смерч-12»", projectile = "PR_Missile", model = "R09_Block_Smerch12", generated = true, spacerClass = "L", reach = 1.9f,
+                damage = 160f, pellets = 1, rate = 3f, range = 40f, spread = 2f, turn = 0.4f, speed = 100f, tracer = 1.4f, width = 0.18f, flash = 1.3f, recoil = 0.25f,
+                splash = 4f, minMass = 8000f, blockAmmo = RocketBlock, rocket = true, caliber = 152f, guidance = WeaponDefinition.Guidance.Homing, turnRate = 45f, cone = 35f, mag = 12, reload = 9f },
+            // Light many-rocket pod (S-5/UB-32 class) for any truck, and the MLRS family (BM-13, BM-21, TOS-1A, 9K57 Uragan).
+            new WeaponSpec { id = "rocket_pod_32", name = "Блок «С-3» (32)", projectile = "PR_Rocket_S", model = "R12_Pod_UB32", generated = true, spacerClass = "S", reach = 0.6f,
+                damage = 7f, pellets = 1, rate = 12f, range = 40f, spread = 7f, turn = 0.9f, speed = 80f, tracer = 0.4f, width = 0.08f, flash = 0.4f, recoil = 0.03f,
+                splash = 1.4f, minMass = 0f, blockAmmo = RocketBlock, rocket = true, caliber = 57f, mag = 32, reload = 5f },
+            new WeaponSpec { id = "mlrs_bm13", name = "БМ-13 «Катюша»", projectile = "PR_Rocket_Kat", model = "R13_Rails_BM13", generated = true, spacerClass = "L", reach = 1.3f,
+                damage = 95f, pellets = 1, rate = 4f, range = 40f, spread = 5f, turn = 0.4f, speed = 90f, tracer = 1.2f, width = 0.16f, flash = 1.2f, recoil = 0.2f,
+                splash = 4.5f, minMass = 6000f, blockAmmo = RocketBlock, rocket = true, caliber = 132f, mag = 16, reload = 10f },
+            new WeaponSpec { id = "mlrs_bm21", name = "БМ-21 «Град»", projectile = "PR_Rocket_Grad", model = "R14_Pod_BM21", generated = true, spacerClass = "L", reach = 1.6f,
+                damage = 55f, pellets = 1, rate = 8f, range = 40f, spread = 6f, turn = 0.35f, speed = 90f, tracer = 0.9f, width = 0.14f, flash = 0.9f, recoil = 0.12f,
+                splash = 3.5f, minMass = 7000f, blockAmmo = RocketBlock, rocket = true, caliber = 122f, mag = 40, reload = 13f },
+            new WeaponSpec { id = "mlrs_tos1a", name = "ТОС-1А «Буратино»", projectile = "PR_Rocket_TOS", model = "R15_Block_TOS1A", generated = true, spacerClass = "XL", reach = 1.7f,
+                damage = 300f, pellets = 1, rate = 2.5f, range = 40f, spread = 3f, turn = 0.3f, speed = 85f, tracer = 1.8f, width = 0.26f, flash = 1.8f, recoil = 0.5f,
+                splash = 9f, minMass = 10000f, blockAmmo = RocketBlock, rocket = true, caliber = 220f, mag = 24, reload = 15f },
+            new WeaponSpec { id = "mlrs_uragan", name = "9К57 «Ураган»", projectile = "PR_Rocket_Uragan", model = "R16_Pod_Uragan", generated = true, spacerClass = "XL", reach = 2.4f,
+                damage = 230f, pellets = 1, rate = 3f, range = 40f, spread = 4f, turn = 0.25f, speed = 95f, tracer = 1.8f, width = 0.26f, flash = 1.8f, recoil = 0.6f,
+                splash = 8f, minMass = 11000f, blockAmmo = RocketBlock, rocket = true, caliber = 220f, mag = 16, reload = 14f },
+            // Endgame: rotary 20 mm, 60 rounds/s = 540 DPS point blank (strongest single-target gun), KrAZ-class chassis only.
+            new WeaponSpec { id = "rotary_burya", mag = 600, reload = 5.0f, name = "Шестиствол «Буря-6»", projectile = "P04_Shell_20mm", model = "R11_Rotary_Burya6", generated = true, spacerClass = "XL", reach = 1.9f,
+                damage = 9f, pellets = 1, rate = 60f, range = 40f, spread = 4f, turn = 0.6f, speed = 140f, tracer = 2f, width = 0.14f, flash = 0.9f, recoil = 0.05f,
+                minMass = 10000f, caliber = 25f, spin = 1800f },
         };
         // Twin versions: same mount, two barrels firing alternately, so the fire rate is doubled.
         var all = new System.Collections.Generic.List<WeaponSpec>(specs);
@@ -419,6 +480,7 @@ public static class PrototypeSceneBuilder
             twin.name = single.name + " сдвоенный";
             twin.model = single.twinModel;
             twin.rate = single.rate * 2f;
+            twin.mag = single.mag * 2;
             twin.spread = single.spread * 1.15f;
             twin.turn = single.turn * 0.9f;
             twin.recoil = single.recoil * 1.2f;
@@ -458,8 +520,17 @@ public static class PrototypeSceneBuilder
             def.piercingChance = w.piercing;   // always follows the spec (assets built before this field existed get it too)
             def.id = w.id;
             def.displayName = w.name;
-            def.model = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Models/Weapons/{w.model}.fbx");
-            def.projectileModel = AssetDatabase.LoadAssetAtPath<GameObject>($"Assets/Models/Projectiles/{w.projectile}.fbx");
+            def.model = AssetDatabase.LoadAssetAtPath<GameObject>(w.generated ? $"{RocketWeaponModels.Dir}/{w.model}.prefab" : $"Assets/Models/Weapons/{w.model}.fbx");
+            def.projectileModel = AssetDatabase.LoadAssetAtPath<GameObject>(w.projectile.StartsWith("PR_") ? $"{RocketWeaponModels.Dir}/{w.projectile}.prefab" : $"Assets/Models/Projectiles/{w.projectile}.fbx");
+            // Rocket fields always follow the spec; caliber only fills an empty value so inspector tuning survives.
+            def.rocket = w.rocket;
+            def.guidance = w.guidance;
+            def.guideTurnRate = w.turnRate > 0f ? w.turnRate : def.guideTurnRate;
+            def.guideCone = w.cone > 0f ? w.cone : def.guideCone;
+            def.magazine = w.mag;
+            def.reloadTime = w.reload > 0f ? w.reload : def.reloadTime;
+            def.spinSpeed = w.spin;
+            if (w.caliber > 0f && def.caliberMm <= 0f) def.caliberMm = w.caliber;
             def.spacerClass = w.spacerClass;
             def.barrelAxisHeight = 1.65f;
             def.barrelReach = w.reach;
@@ -514,7 +585,6 @@ public static class PrototypeSceneBuilder
         {
             def = Object.Instantiate(src);
             def.range = 30f;
-            def.fixedRange = true;
             def.maxElevation = 60f;
             AssetDatabase.CreateAsset(def, path);
         }
@@ -559,6 +629,11 @@ public static class PrototypeSceneBuilder
         {
             ("hmg127", 0, 150), ("spas12", 60, 130), ("cannon20", 120, 260), ("minigun", 200, 380), ("cannon30", 500, 960),
             ("gun50", 800, 1500), ("canister", 1100, 0), ("gun80", 1600, 3000), ("howitzer122", 2600, 4900), ("howitzer152", 4000, 7600),
+            // Rockets and the rotary (HEAVY_ROCKET_WEAPONS.md): no twin models.
+            ("rocket_pod_5", 650, 0), ("rpg_single", 900, 0), ("rocket_pod_8", 1200, 0), ("rocket_swarm_19", 1500, 0), ("rocket_pod_13", 2200, 0),
+            ("rocket_block_16", 2800, 0), ("atgm_topattack", 3000, 0), ("rail_missiles", 3400, 0), ("rocket_pod_24", 3600, 0), ("rocket_block_12", 3900, 0),
+            ("rocket_pod_32", 450, 0), ("mlrs_bm13", 4200, 0), ("mlrs_bm21", 5200, 0), ("mlrs_tos1a", 7500, 0), ("mlrs_uragan", 8200, 0),
+            ("rotary_burya", 9000, 0),
         };
         var byId = new System.Collections.Generic.Dictionary<string, WeaponDefinition>();
         foreach (var w in weapons) byId[w.id] = w;
@@ -587,9 +662,14 @@ public static class PrototypeSceneBuilder
             new TireProfile { tier = 4, mastery = 0.75f, slowResist = 0.5f, wetKeep = 0.7f, easeMul = 1.5f, fuelMul = 1.08f, massAdd = 25f });
         var wheelsChains = TirePart("wheels_chains", "Колёса в цепях", 950, false, wheelsMud,
             new TireProfile { tier = 5, mastery = 1f, slowResist = 0.8f, wetKeep = 0.9f, easeMul = 2f, fuelMul = 1.12f, roadSpeedMul = 0.9f, massAdd = 45f });
+        // Tier 6: tank tracks (Docs/Design/TRACKED_WHEELS.md). Most expensive tire; cap ~68% top speed, torque x1.6, steer lock x0.55 + skid-steer yaw assist.
+        var wheelsTracks = TirePart("wheels_tracks", "Гусеничный ход", 3600, false, wheelsChains,
+            new TireProfile { tier = 6, mastery = 1f, slowResist = 0.9f, wetKeep = 1f, easeMul = 2.5f, fuelMul = 1.15f,
+                topSpeedMul = 0.68f, torqueMul = 1.6f, gripMul = 1.25f, rollMul = 1.15f, steerMul = 0.55f, yawRate = 70f,
+                bodyMass = 900f, markWidthMul = 1.6f, massAdd = 0f });
         var parts = new[]
         {
-            wheelsBasic, wheelsReinforced, wheelsOffroad, wheelsMud, wheelsChains,
+            wheelsBasic, wheelsReinforced, wheelsOffroad, wheelsMud, wheelsChains, wheelsTracks,
 
             // (weapon parts are inserted below)
 
@@ -638,10 +718,15 @@ public static class PrototypeSceneBuilder
             NvgPart("nvg_none", "Без ночного видения", 0, true, 0),
             NvgPart("nvg_t1", "Ночное видение I", 500, false, 1),
             NvgPart("nvg_t2", "Ночное видение II", 1500, false, 2),
+            // Optics: the only way to raise weapon range (cards are gone). Tiers do not stack: +5% / +10% / +15% in total.
+            OpticsPart("optics_none", "Без оптики", 0, true, 0f),
+            OpticsPart("optics_t1", "Оптика I", 600, false, 0.05f),
+            OpticsPart("optics_t2", "Оптика II", 2000, false, 0.10f),
+            OpticsPart("optics_t3", "Оптика III", 5000, false, 0.15f),
         };
         var catalog = LoadOrCreate<PartCatalog>("PartCatalog");
         var withWeapons = new System.Collections.Generic.List<TruckPart>(parts);
-        withWeapons.InsertRange(5, weaponParts);   // after the five wheel parts, as before
+        withWeapons.InsertRange(6, weaponParts);   // after the six wheel parts
         catalog.parts = withWeapons.ToArray();
         EditorUtility.SetDirty(catalog);
         return catalog;
@@ -680,6 +765,17 @@ public static class PrototypeSceneBuilder
     {
         var part = EquipmentPart(id, PartSlot.NightVision, displayName, price, isDefault, 0f, 0);
         part.nvgLevel = level;
+        EditorUtility.SetDirty(part);
+        return part;
+    }
+
+    // Optics parts are re-seeded on every rebuild: weapon range bonus as a Percent modifier on every mounted weapon.
+    static TruckPart OpticsPart(string id, string displayName, int price, bool isDefault, float rangeBonus)
+    {
+        var part = EquipmentPart(id, PartSlot.Optics, displayName, price, isDefault, 0f, 0);
+        part.modifiers = rangeBonus > 0f
+            ? new[] { new StatModifier(StatType.Range, ModifierKind.Percent, rangeBonus) }
+            : new StatModifier[0];
         EditorUtility.SetDirty(part);
         return part;
     }

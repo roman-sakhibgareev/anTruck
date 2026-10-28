@@ -37,6 +37,14 @@ public class ProjectileSystem : MonoBehaviour
         public AmmoType tinted;                    // ammo the visual is currently coloured for
         public Vector3 baseScale;                  // model visual's own scale (set on first use)
         public bool freePierce;                   // piercing by the weapon's own chance, not by a pack
+        public float age;                          // rockets: seconds in flight
+        public AntManager.Ant target;              // guided rockets: the ant they steer at
+        public int targetId;
+        public float seek;                         // guided rockets: time to the next search for a target
+        public float trail;                        // rockets: 0 until the exhaust trail has started
+        public Vector3 trailPos;                   // rockets: where the last exhaust puff was left
+        public float loft;                         // top attack: cruise height above the target, fixed on the first steer frame
+        public bool diving;                        // top attack: over the target, falling on it
     }
 
     // A free piercing shot shows as a brighter, bigger tracer.
@@ -75,6 +83,8 @@ public class ProjectileSystem : MonoBehaviour
         public float life;
         public float size;
         public bool grows;      // explosion: grows then shrinks; flash: shrinks
+        public bool smoke;      // rocket exhaust puff: flame, smoke, then thin white smoke
+        public Renderer renderer;
     }
 
     readonly List<Projectile> flying = new List<Projectile>();
@@ -82,6 +92,10 @@ public class ProjectileSystem : MonoBehaviour
     readonly List<Effect> effects = new List<Effect>();
     readonly Stack<Transform> flashPool = new Stack<Transform>();
     readonly Stack<Transform> explosionPool = new Stack<Transform>();
+    readonly Stack<Effect> smokePool = new Stack<Effect>();
+    Material smokeMaterial;
+    int smokeCount;
+    const int SmokeCap = 700;   // live exhaust puffs; past this new ones are skipped (see HEAVY_ROCKET_WEAPONS.md, known gaps)
     readonly List<AntManager.Ant> splashHits = new List<AntManager.Ant>();
     Transform root;
     readonly RaycastHit[] rayBuffer = new RaycastHit[16];
@@ -109,7 +123,7 @@ public class ProjectileSystem : MonoBehaviour
         return truck != null && truck.Ammo != null ? truck.Ammo.ExplosionRadiusMultiplier : 1f;
     }
 
-    public int Fire(WeaponDefinition weapon, int ownerId, Vector3 origin, Vector3 direction, float damage, float range, AmmoType ammo = AmmoType.Standard, bool crit = false, bool freePierce = false)
+    public int Fire(WeaponDefinition weapon, int ownerId, Vector3 origin, Vector3 direction, float damage, float range, AmmoType ammo = AmmoType.Standard, bool crit = false, bool freePierce = false, AntManager.Ant target = null)
     {
         GameObject model = weapon.projectileModel;
         Projectile p = null;
@@ -133,6 +147,15 @@ public class ProjectileSystem : MonoBehaviour
         p.velocity = direction.normalized * weapon.projectileSpeed;
         p.traveled = 0f;
         p.maxDistance = range * 1.1f;
+        p.age = 0f;
+        p.seek = 0f;
+        p.trail = 0f;
+        p.target = weapon.guidance != WeaponDefinition.Guidance.None ? target : null;
+        p.targetId = p.target != null ? p.target.id : 0;
+        // Guided flights are longer than the straight line (climb and dive).
+        if (weapon.guidance == WeaponDefinition.Guidance.TopAttack) p.maxDistance *= 1.8f;
+        else if (weapon.guidance == WeaponDefinition.Guidance.Homing) p.maxDistance *= 1.3f;
+        if (weapon.rocket) p.velocity = p.velocity.normalized * (weapon.RocketPeakSpeed * WeaponDefinition.RocketLaunchFraction);
         p.damage = damage;
         PlaceTracer(p);
         if (ammo == AmmoType.Electric || ammo == AmmoType.Fire) AmmoVfx.Muzzle(origin, direction.normalized, ammo);
@@ -141,13 +164,13 @@ public class ProjectileSystem : MonoBehaviour
         return p.id;
     }
 
-    public void MuzzleFlash(Vector3 position, Vector3 forward, float size)
+    public void MuzzleFlash(Vector3 position, Vector3 forward, float size, float life = 0.06f)
     {
         Transform t = flashPool.Count > 0 ? flashPool.Pop() : CreateSphere("MuzzleFlash", flashMaterial);
         t.position = position + forward * size * 0.3f;
         t.rotation = Quaternion.LookRotation(forward);
         t.gameObject.SetActive(true);
-        effects.Add(new Effect { transform = t, life = 0.06f, size = size });
+        effects.Add(new Effect { transform = t, life = life, size = size });
     }
 
     // Is a round in flight heading for 'pos' (its line passes within 'radius', still ahead of the
@@ -207,6 +230,7 @@ public class ProjectileSystem : MonoBehaviour
         for (int i = flying.Count - 1; i >= 0; i--)
         {
             Projectile p = flying[i];
+            if (p.weapon.rocket) FlyRocket(p, dt);
             Vector3 from = p.position;
             Vector3 step = p.velocity * dt;
             float stepLength = step.magnitude;
@@ -365,6 +389,143 @@ public class ProjectileSystem : MonoBehaviour
         }
     }
 
+    // Rocket flight (WeaponDefinition.Rocket*): ejected slowly, the motor burns and accelerates it hard, then it coasts,
+    // losing speed to drag and sinking under gravity. Guided rockets steer with a limited turn rate; top-attack
+    // missiles loft over the target, then dive at three times the turn rate. Each live rocket leaves ~100 exhaust spheres.
+    const float GuideSearchRange = 70f;
+    const float DiveTurnBoost = 1.5f;
+
+    void FlyRocket(Projectile p, float dt)
+    {
+        var w = p.weapon;
+        p.age += dt;
+        Vector3 dir = p.velocity.normalized;
+        float speed = p.velocity.magnitude;
+        float peak = w.RocketPeakSpeed;
+        bool burning = p.age < w.RocketBurnTime;
+        if (burning) speed = Mathf.Min(peak, speed + peak * (1f - WeaponDefinition.RocketLaunchFraction) / w.RocketBurnTime * dt);
+        else speed = Mathf.Max(peak * 0.35f, speed - w.RocketDragCoef * speed * speed * dt);
+
+        if (w.guidance != WeaponDefinition.Guidance.None && p.age > 0.35f)
+        {
+            if (p.target != null && (!p.target.alive || p.target.id != p.targetId)) p.target = null;
+            p.seek -= dt;
+            if (p.target == null && p.seek <= 0f)
+            {
+                p.seek = 0.2f;
+                float cos = Mathf.Cos(w.guideCone * Mathf.Deg2Rad);
+                float bestSq = GuideSearchRange * GuideSearchRange;
+                var list = ants.Alive;
+                for (int k = 0; k < list.Count; k++)
+                {
+                    var a = list[k];
+                    if (a.Hidden) continue;
+                    Vector3 d = a.AimPoint - p.position;
+                    float sq = d.sqrMagnitude;
+                    if (sq >= bestSq || sq < 1f || Vector3.Dot(d / Mathf.Sqrt(sq), dir) < cos) continue;
+                    bestSq = sq;
+                    p.target = a;
+                    p.targetId = a.id;
+                }
+            }
+            if (p.target != null)
+            {
+                // Aim where the ant will be when the rocket arrives, not where it is.
+                Vector3 aim = p.target.AimPoint;
+                Vector3 flat = aim - p.position;
+                flat.y = 0f;
+                float lead = Mathf.Min(1.5f, flat.magnitude / Mathf.Max(speed, 1f));
+                Vector3 drift = p.target.velocity;
+                drift.y = 0f;
+                aim += drift * lead;
+                // Fixed lateral-acceleration limit: the quoted turn rate holds at cruise speed, wider while slow, never instant.
+                float turn = w.guideTurnRate * Mathf.Clamp(peak / Mathf.Max(speed, 1f), 0.6f, 1.5f);
+                if (w.guidance == WeaponDefinition.Guidance.TopAttack)
+                {
+                    // Loft to a height fixed on the first frame, fly over the target, then fall on it.
+                    if (p.loft <= 0f) p.loft = Mathf.Clamp(flat.magnitude * 0.35f, 6f, 22f);
+                    if (!p.diving && flat.magnitude < p.loft * 1.5f + speed * 0.1f) p.diving = true;
+                    if (p.diving) turn *= DiveTurnBoost;
+                    else aim.y += p.loft;
+                }
+                Vector3 want = aim - p.position;
+                if (want.sqrMagnitude > 1e-4f) dir = Vector3.RotateTowards(dir, want.normalized, turn * Mathf.Deg2Rad * dt, 0f);
+            }
+        }
+        Vector3 velocity = dir * speed;
+        if (!burning) velocity.y -= WeaponDefinition.RocketCoastGravity * dt;
+        p.velocity = velocity;
+        dir = velocity.normalized;
+
+        // Exhaust: puffs left at an even spacing along the path (also between frames), so the trail stays continuous at any speed or slow motion.
+        // The first puffs sit behind the rocket and are small (the burning cone); they grow into smoke as they age.
+        if (p.age > 0.05f)
+        {
+            float caliber = w.CaliberMm;
+            Vector3 tail = p.position - dir * (0.5f + caliber * 0.003f);
+            if (p.trail <= 0f) { p.trail = 1f; p.trailPos = tail; }
+            float step = Mathf.Max(0.4f, speed * 0.008f);
+            Vector3 seg = tail - p.trailPos;
+            float len = seg.magnitude;
+            if (len >= step)
+            {
+                Vector3 sd = seg / len;
+                float size = 0.16f + caliber * 0.0012f;
+                float life = 1.1f + caliber * 0.002f;
+                int puffs = Mathf.Min(12, (int)(len / step));
+                for (int k = 0; k < puffs; k++)
+                {
+                    p.trailPos += sd * step;
+                    SpawnSmoke(p.trailPos, dir, size, life);
+                }
+            }
+        }
+    }
+
+    void SpawnSmoke(Vector3 position, Vector3 forward, float size, float life)
+    {
+        if (smokeCount >= SmokeCap) return;
+        Effect e;
+        if (smokePool.Count > 0) e = smokePool.Pop();
+        else
+        {
+            if (smokeMaterial == null) smokeMaterial = new Material(flashMaterial) { name = "RocketSmoke" };
+            var t = CreateSphere("RocketSmoke", smokeMaterial);
+            e = new Effect { transform = t, renderer = t.GetComponent<Renderer>(), smoke = true };
+        }
+        e.age = 0f;
+        e.life = life;
+        e.size = size;
+        e.transform.SetPositionAndRotation(position, Quaternion.LookRotation(forward));
+        e.transform.localScale = Vector3.one * (size * 0.4f);
+        e.transform.gameObject.SetActive(true);
+        effects.Add(e);
+        smokeCount++;
+    }
+
+    static readonly Color FlameHot = new Color(1f, 0.95f, 0.6f), FlameOrange = new Color(1f, 0.45f, 0.1f),
+        SmokeDark = new Color(0.25f, 0.24f, 0.23f), SmokeWhite = new Color(0.93f, 0.93f, 0.93f);
+
+    // t = 0..1 of the puff's life: hot flame, orange, dark smoke, then white smoke that thins out.
+    void UpdateSmoke(Effect e, float t)
+    {
+        Color c;
+        float glow;
+        if (t < 0.12f) { c = Color.Lerp(FlameHot, FlameOrange, t / 0.12f); glow = 2.5f; }
+        else if (t < 0.35f) { float k = (t - 0.12f) / 0.23f; c = Color.Lerp(FlameOrange, SmokeDark, k); glow = 2.5f * (1f - k); }
+        else { c = Color.Lerp(SmokeDark, SmokeWhite, Mathf.Clamp01((t - 0.35f) / 0.35f)); glow = 0f; }
+        if (tintBlock == null) tintBlock = new MaterialPropertyBlock();
+        tintBlock.Clear();
+        tintBlock.SetColor(BaseColorId, c);
+        tintBlock.SetColor(ColorId, c);
+        tintBlock.SetColor(EmissionId, c * glow);
+        e.renderer.SetPropertyBlock(tintBlock);
+
+        float s = e.size * (0.4f + 2.6f * Mathf.Sqrt(t)) * (t > 0.7f ? (1f - t) / 0.3f : 1f);
+        float stretch = Mathf.Lerp(2.4f, 1f, Mathf.Clamp01(t / 0.2f));   // young puffs are stretched along the flight: the burner cone
+        e.transform.localScale = new Vector3(s * 0.6f, s * 0.6f, s * 0.6f * stretch);
+    }
+
     // Shell burst: full damage to every ant within the splash radius.
     void Explode(Projectile p, Vector3 point, float damage)
     {
@@ -435,11 +596,13 @@ public class ProjectileSystem : MonoBehaviour
             if (t >= 1f)
             {
                 e.transform.gameObject.SetActive(false);
-                (e.grows ? explosionPool : flashPool).Push(e.transform);
+                if (e.smoke) { smokePool.Push(e); smokeCount--; }
+                else (e.grows ? explosionPool : flashPool).Push(e.transform);
                 effects[i] = effects[effects.Count - 1];
                 effects.RemoveAt(effects.Count - 1);
                 continue;
             }
+            if (e.smoke) { UpdateSmoke(e, t); continue; }
             float scale = e.grows ? e.size * Mathf.Sin(Mathf.Min(1f, t * 1.4f) * Mathf.PI * 0.5f) * (1f - t * t) + 0.01f : e.size * (1f - t);
             e.transform.localScale = e.grows ? Vector3.one * scale : new Vector3(scale * 0.7f, scale * 0.7f, scale * 1.6f);
         }

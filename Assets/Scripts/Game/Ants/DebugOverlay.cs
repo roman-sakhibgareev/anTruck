@@ -33,6 +33,7 @@ public class DebugOverlay : MonoBehaviour
     int debugTier = -1; // -1 = natural odds
     CardTier? DebugTier => debugTier < 0 ? (CardTier?)null : (CardTier)debugTier;
     int debugAffix;
+    int debugDebris;
     int debugWeapon;
     int debugHidden;
 
@@ -94,6 +95,7 @@ public class DebugOverlay : MonoBehaviour
         AddToggle(() => options.baseInvincible, v => options.baseInvincible = v, "База неуязвима");
         AddToggle(() => options.antsIgnoreBase, v => options.antsIgnoreBase = v, "Муравьи не штурмуют базу");
         AddToggle(() => options.showWeaponDebug, v => options.showWeaponDebug = v, "Показать наводку");
+        AddToggle(() => options.showEvolution, v => options.showEvolution = v, "Требования эволюции");
         AddToggle(() => options.antsAsCubes, v => options.antsAsCubes = v, "Муравьи кубами");
         AddToggle(() => options.towersHoldFire, v => options.towersHoldFire = v, "Башни не стреляют");
         AddToggle(() => options.infiniteFuel, v => options.infiniteFuel = v, "Бесконечное топливо");
@@ -117,6 +119,9 @@ public class DebugOverlay : MonoBehaviour
         AddStepper(() => $"Брызги: x{Blood.SizeScale:0.##}", () => Blood.SizeScale = Mathf.Max(0.25f, Blood.SizeScale - 0.25f), () => Blood.SizeScale = Mathf.Min(4f, Blood.SizeScale + 0.25f));
         AddStepper(() => $"Пятен: {Blood.DecalCount} / {Blood.MaxDecals}", () => Blood.MaxDecals = Blood.MaxDecals / 2, () => Blood.MaxDecals = Mathf.Max(1000, Blood.MaxDecals * 2));
         AddButton(() => "Смыть кровь", Blood.Clear);
+        AddButton(() => CommandCenter.Instance != null && CommandCenter.Instance.Built ? $"Штаб: боеголовки {CommandCenter.Instance.Warheads}, перезарядка {CommandCenter.Instance.CooldownLeft:0} с (выдать)" : "Штаб: построить и выдать", CommandCenter.DebugGrant);
+        AddButton(() => "Штаб: удар на 400 м впереди (6 с)", CommandCenter.DebugStrikeAhead);
+        AddButton(() => "Штаб: сбросить перезарядку", CommandCenter.DebugResetCooldown);
         AddToggle(() => BiomassSystem.MergeEnabled, v => BiomassSystem.MergeEnabled = v, "Слияние сфер");
         AddButton(() => { var b = GameManager.Instance?.biomass; return b == null ? "Сфер: -" : $"Сфер: {b.ActiveCount} (слито {b.MergedCount}); +300 тест"; }, () => GameManager.Instance?.biomass?.DebugStress(GameManager.Instance.LocalTruck, 300));
         AddStepper(() => $"Громкость: {Sfx.MasterVolume * 100f:0}%", () => Sfx.MasterVolume = Mathf.Max(0f, Sfx.MasterVolume - 0.1f), () => Sfx.MasterVolume = Mathf.Min(1.5f, Sfx.MasterVolume + 0.1f));
@@ -135,6 +140,8 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Топливо: пусто", () => options.SetFuel(0f));
         AddButton(() => "Топливо: полный бак", () => options.SetFuel(1f));
         AddButton(() => "Патроны: все типы в ленты", () => options.GiveAmmoBelts());
+        AddButton(() => "Колёса: гусеницы", () => options.GiveWheels("wheels_tracks"));
+        AddButton(() => "Колёса: базовые", () => options.GiveWheels("wheels_basic"));
         AddButton(() => "Оружие: пулемёт 12,7", () => options.GiveWeapon("weapon_hmg127"));
         AddButton(() => "Оружие: SPAS-12", () => options.GiveWeapon("weapon_spas12"));
         AddButton(() => "Оружие: пушка 20 мм", () => options.GiveWeapon("weapon_cannon20"));
@@ -144,6 +151,7 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "+ Болванка грузовика", () => options.SpawnDummyTruck());
         AddButton(() => "Убрать болванки", options.RemoveDummyTrucks);
         AddButton(() => "Склад +100 / кузов +10", () => { options.AddStorage(100); options.AddCargo(10); });
+        AddButton(() => "Склад +5000", () => options.AddStorage(5000));
         AddButton(() => "Склад −100 / кузов −10", () => { options.AddStorage(-100); options.AddCargo(-10); });
         AddButton(() => "+1 уровень (выбор карточки)", () => options.AddLevels(1));
         AddButton(() => "+5 уровней", () => options.AddLevels(5));
@@ -169,7 +177,16 @@ public class DebugOverlay : MonoBehaviour
             () => debugHidden = (debugHidden + 6) % 7, () => debugHidden = (debugHidden + 1) % 7);
         AddButton(() => "→ к скрытому грузовику", () => options.TeleportToHiddenTruck(debugHidden));
         AddButton(() => "Скрытые грузовики → лог", options.LogHiddenTrucks);
+        AddButton(() => "Открыть все грузовики", () => { options.UnlockAllTrucks(); Toast("Отладка: все грузовики открыты"); });
         AddButton(() => "Убить грузовик", options.KillTruck);
+
+        Group("Обломки и руины");
+        AddStepper(() => $"Тип: {DebugOptions.DebrisKinds[debugDebris]}",
+            () => debugDebris = (debugDebris + DebugOptions.DebrisKinds.Length - 1) % DebugOptions.DebrisKinds.Length, () => debugDebris = (debugDebris + 1) % DebugOptions.DebrisKinds.Length);
+        AddButton(() => "Обломки (+руина) в 14 м впереди", () => options.SpawnDebrisAhead(debugDebris));
+        AddButton(() => "Сломать ближайший реальный объект этого типа", () => options.BreakNearestProp(debugDebris));
+        AddButton(() => "Сломать ближайший объект (любой)", () => options.BreakNearestProp(-1));
+        AddButton(() => "Вернуть все объекты, убрать руины", options.RestoreAllProps);
 
         Group("Муравьи");
         AddStepper(() => $"Аффикс: {Elites.Title(Elites.All[debugAffix])}", () => debugAffix = (debugAffix + Elites.All.Length - 1) % Elites.All.Length, () => debugAffix = (debugAffix + 1) % Elites.All.Length);
@@ -202,6 +219,7 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Уровень +1 (ближайший)", options.LevelUpNearestAnthill);
         AddButton(() => "Муравейник до 20% HP (ближайший)", options.HurtNearestAnthill);
         AddButton(() => "Мерзость у ближайшего города", options.BuildHiveNearest);
+        AddButton(() => "Эволюция ближайшего холма (+1 тир)", options.EvolveHillNearest);
         AddButton(() => "→ к мерзости", options.TeleportToHive);
         AddButton(() => "Насыпи вокруг ближайшего муравейника", () => options.BuildMounds(false));
         AddButton(() => "Насыпи вокруг ВСЕХ муравейников", () => options.BuildMounds(true));
@@ -246,7 +264,26 @@ public class DebugOverlay : MonoBehaviour
     readonly List<Image> tabImages = new List<Image>();
     int tab;
 
+    const int CellsPerTab = 44; // 4 columns x 11 rows fit under the tab bar
+    string groupBase;
+    int groupPage;
+
     void Group(string title)
+    {
+        groupBase = title;
+        groupPage = 1;
+        NewGroup(title);
+    }
+
+    // Start a continuation tab when the current one is full.
+    void EnsureRoom()
+    {
+        if (groupCounts[groupCounts.Count - 1] < CellsPerTab) return;
+        groupPage++;
+        NewGroup($"{groupBase} {groupPage}");
+    }
+
+    void NewGroup(string title)
     {
         groupNames.Add(title);
         groupObjects.Add(new List<GameObject>());
@@ -296,6 +333,7 @@ public class DebugOverlay : MonoBehaviour
     // A cell with a label and − / + buttons.
     void AddStepper(Func<string> caption, Action dec, Action inc)
     {
+        EnsureRoom();
         int cell = groupCounts[groupCounts.Count - 1];
         float top = GridTop - (cell / 4) * 38f;
         float left = 20f + (cell % 4) * 290f;
@@ -326,6 +364,7 @@ public class DebugOverlay : MonoBehaviour
     Text AddButton(Func<string> caption, Action onClick)
     {
         // Four columns per tab under the tab bar.
+        EnsureRoom();
         int g = groupCounts.Count - 1;
         int cell = groupCounts[g]++;
         float top = GridTop - (cell / 4) * 38f;
@@ -397,6 +436,7 @@ public class DebugOverlay : MonoBehaviour
                 raidAnts += r.Population;
             }
             sb.Append($"Рейдов: {anthills.Raids.Count} (штурмуют {storming}, муравьёв {raidAnts}, всего вышло {anthills.RaidsLaunched})   льготный период: {(anthills.GraceActive ? $"{anthills.GraceLeft:0} с" : "закончился")}\n");
+            sb.Append(anthills.MusterReport()).Append('\n');
             int building = 0;
             foreach (var e in anthills.Expeditions) if (e.Building) building++;
             int ready = 0;
@@ -407,7 +447,7 @@ public class DebugOverlay : MonoBehaviour
                 foragerAnts += f.Population;
                 if (f.carrying) carriers++;
             }
-            sb.Append($"Эволюция: {Evolution.Name(Evolution.Tier)} (убийств {Evolution.Kills}, до следующей {Evolution.KillsToNext})   крови: {Blood.ParticleCount} брызг, {Blood.DecalCount} пятен\n");
+            sb.Append($"Эволюция: {Evolution.Name(Evolution.Tier)} (убийств {Evolution.Kills} + муравейников {Evolution.HillKills}, прогресс {Evolution.Progress}, до следующей {Evolution.KillsToNext})   крови: {Blood.ParticleCount} брызг, {Blood.DecalCount} пятен\n");
             sb.Append($"Колонны за припасами: {anthills.Foragers.Count} ({foragerAnts} муравьёв, с грузом {carriers}), привезено {anthills.SuppliesDelivered}, королев готово {ready}\n");
             sb.Append($"Экспедиций королев: {anthills.Expeditions.Count - building} в пути, {building} строят\n");
             sb.Append($"Элит на карте: {ants.EliteCount}, охотников: {anthills.HunterCount}, луж кислоты: {AcidPools.Active}\n");
@@ -422,6 +462,7 @@ public class DebugOverlay : MonoBehaviour
                 if (c.hills > 0) front = Mathf.Min(front, c.baseDistance);
             }
             sb.Append($"Городов: {anthills.Colonies.Count} (под {settings.abominationShields}+ щитами {covered}), линия фронта {(front < float.MaxValue ? $"{front:0} м" : "—")} от базы, мерзостей {hives} (строится {hiveSites})\n");
+            sb.Append($"Мега-холмы по тирам: I {anthills.MegaCount(1)}/{settings.MegaMax(1)}, II {anthills.MegaCount(2)}/{settings.MegaMax(2)}, III {anthills.MegaCount(3)}/{settings.MegaMax(3)}; готовы к эволюции {anthills.MegaEligibleCount()} (тишина {settings.megaQuietSeconds:0} с, стадия {Evolution.Tier}), рейдов великанов {anthills.GiantRaidCount()}\n");
             if (anthills.BandsOn)
             {
                 sb.Append($"Кольца: ярость {anthills.Anger:0.00} (время {anthills.AngerTime:0.00}, убийства {anthills.AngerKills:0.00}) |");
@@ -454,7 +495,15 @@ public class DebugOverlay : MonoBehaviour
                 sb.Append(nearest.level < settings.MaxLevel
                     ? $"  уровень: {nearest.levelProgress:0}/{lv.levelUpSupplies:0} припасов\n"
                     : "  уровень: максимальный\n");
-                sb.Append($"  королева: {(nearest.queenReady ? "ГОТОВА, ждёт свиту" : $"{nearest.queenProgress:0}/{anthills.QueenNeed(nearest):0}")}   привезено всего {nearest.totalSupplies:0}, еда {nearest.food:0}/{anthills.FoodCap(nearest):0}");
+                sb.Append($"  королева: {(nearest.queenReady ? "ГОТОВА, ждёт свиту" : $"{nearest.queenProgress:0}/{anthills.QueenNeed(nearest):0}")}   привезено всего {nearest.totalSupplies:0}, еда {nearest.food:0}/{anthills.FoodCap(nearest):0}\n");
+                if (options.showEvolution)
+                {
+                    int tier = Evolution.Tier;
+                    sb.Append(tier >= Evolution.MaxTier
+                        ? $"  глобальная эволюция: {Evolution.Name(tier)} (максимум), прогресс {Evolution.Progress}\n"
+                        : $"  глобальная эволюция: {Evolution.Name(tier)}, прогресс {Evolution.Progress}/{Evolution.killsForTier[tier + 1]} до «{Evolution.Name(tier + 1)}» (осталось {Evolution.KillsToNext})\n");
+                    sb.Append(anthills.MegaRequirements(nearest));
+                }
             }
         }
         AppendWeapons();

@@ -10,6 +10,7 @@ public interface IWeaponStats
     float Range { get; }
     float Spread { get; }        // full cone angle, degrees
     float TurnSpeed { get; }     // degrees per second
+    float ReloadSpeed => 1f;     // magazine reload speed factor (cards)
 }
 
 // Plain weapon values, for mounts without an upgrade system.
@@ -35,6 +36,10 @@ public class WeaponController : MonoBehaviour
     public Transform yawPivot;
     public Transform pitchPivot;
     public Transform[] muzzles;
+    [Tooltip("Rocket stubs in the tubes (<prefix>_Rocket_N, same order as the muzzles): hidden when fired, shown again while reloading.")]
+    public Transform[] rocketStubs;
+    [Tooltip("Rotating barrel cluster (<prefix>_Spin), spun about its local Z while firing.")]
+    public Transform spinNode;
     [Tooltip("Entity id of the owner (truck); its projectiles never hurt it.")]
     public int ownerId;
     [Tooltip("A truck's weapon: obeys the debug switch \"truck weapons don't shoot ants\" (towers don't).")]
@@ -94,6 +99,7 @@ public class WeaponController : MonoBehaviour
 
     TruckLoadout loadout;
     bool loadoutLooked;
+    [System.NonSerialized] public TruckWeapons ownerWeapons;   // set by TruckWeapons (trailer guns do not sit under the truck)
     AntManager.Ant antTarget;
     Anthill hillTarget;      // no ant in range: the truck weapons shoot at an anthill
     int antTargetId;
@@ -105,6 +111,9 @@ public class WeaponController : MonoBehaviour
     float idleTime;
     float recoil;
     int nextMuzzle;
+    int magLeft;
+    float reloadStart = -1f, reloadLength;
+    float lastShotTime = -10f, spinAngle, spinRate;
     Vector3 pitchRest;
     System.Random rng;
 
@@ -122,6 +131,7 @@ public class WeaponController : MonoBehaviour
         ownerId = owner;
         pitchRest = pitch.localPosition;
         rng = new System.Random(seed);
+        magLeft = def.magazine;
         if (Stats == null) Stats = new BaseWeaponStats(def);
     }
 
@@ -151,7 +161,7 @@ public class WeaponController : MonoBehaviour
             }
         }
 
-        bool manual = truckWeapon && TruckWeapons.ManualAim && TruckWeapons.IsManualMount(mountIndex);
+        bool manual = truckWeapon && TruckWeapons.ManualAim && ownerWeapons != null && ownerWeapons.IsManualMountOf(mountIndex);
         if (manual)
         {
             antTarget = null;
@@ -207,11 +217,11 @@ public class WeaponController : MonoBehaviour
             AngleTo(point, out float wantYaw, out float wantElevation);
             TurnTowards(wantYaw, wantElevation, turn, dt);
 
-            float error = Vector3.Angle(pitchPivot.forward, point - PivotPosition);
-            if (cooldown <= 0f && TriggerHeld && error <= FireTolerance)
+            // The trigger always fires, even while the barrel is still slewing: shots leave along the barrel's current direction.
+            if (cooldown <= 0f && TriggerHeld)
             {
                 Fire(reach);
-                cooldown += 1f / Mathf.Max(0.01f, Stats.FireRate);
+                AfterShot();
             }
         }
         else if (HasTarget)
@@ -230,20 +240,91 @@ public class WeaponController : MonoBehaviour
             if (cooldown <= 0f && canFire)
             {
                 Fire(range);
-                cooldown += 1f / Mathf.Max(0.01f, Stats.FireRate);
+                AfterShot();
             }
         }
         else
         {
-            idleTime += dt;
-            if (idleTime >= idleReturnDelay) TurnTowards(0f, 0f, turn * idleReturnSpeedFactor, dt);
+            // Nothing to shoot yet: face the nearest ant that is within the range plus PreAimMargin, so the barrel is ready when it closes in.
+            AntManager.Ant look = truckWeapon && !Ignoring && ants != null ? PreAimAnt(ants, range) : null;
+            if (look != null)
+            {
+                idleTime = 0f;
+                AngleTo(look.AimPoint, out float lookYaw, out float lookElevation);
+                TurnTowards(lookYaw, lookElevation, turn, dt);
+            }
+            else
+            {
+                idleTime += dt;
+                if (idleTime >= idleReturnDelay) TurnTowards(0f, 0f, turn * idleReturnSpeedFactor, dt);
+            }
         }
 
+        UpdateRocketVisuals(dt);
         recoil = Mathf.MoveTowards(recoil, 0f, dt * 8f);
         pitchPivot.localPosition = pitchRest - pitchPivot.localRotation * Vector3.forward * (recoil * weapon.recoil);
     }
 
     const float ManualReach = 700f;
+    const float PreAimMargin = 0.15f;    // weapons start turning to an ant at range x (1 + this)
+
+    AntManager.Ant preAim;
+    int preAimId;
+    float preAimTimer;
+
+    AntManager.Ant PreAimAnt(AntManager ants, float range)
+    {
+        if (preAim != null && (!preAim.alive || preAim.id != preAimId)) preAim = null;
+        preAimTimer -= Time.deltaTime;
+        if (preAimTimer > 0f) return preAim;
+        preAimTimer = 0.25f;
+        float wide = range * (1f + PreAimMargin);
+        preAim = ants.FindNearest(PivotPosition, wide, b => CanEngage(b.AimPoint, wide));
+        if (preAim != null) preAimId = preAim.id;
+        return preAim;
+    }
+
+    // Rocket pods and other magazine weapons: rounds in the magazine, its size and the reload progress (0..1, -1 when not reloading).
+    public bool HasMagazine => weapon != null && weapon.magazine > 0;
+    public int MagazineLeft => magLeft;
+    public int MagazineSize => weapon != null ? weapon.magazine : 0;
+    public float ReloadProgress => reloadStart >= 0f && Time.time - reloadStart < reloadLength ? (Time.time - reloadStart) / reloadLength : -1f;
+
+    // Next shot delay; an empty magazine (tubes) adds the reload pause.
+    void AfterShot()
+    {
+        cooldown += 1f / Mathf.Max(0.01f, Stats.FireRate);
+        lastShotTime = Time.time;
+        if (weapon.magazine <= 0) return;
+        magLeft--;
+        if (magLeft > 0) return;
+        magLeft = weapon.magazine;
+        float reload = weapon.reloadTime / Mathf.Max(0.1f, Stats.ReloadSpeed);
+        cooldown += reload;
+        reloadStart = Time.time;
+        reloadLength = Mathf.Max(0.1f, reload);
+        nextMuzzle = 0;
+    }
+
+    // Tubes empty as rockets leave and refill one by one during the reload; the barrel cluster spins while firing.
+    void UpdateRocketVisuals(float dt)
+    {
+        if (reloadStart >= 0f && rocketStubs != null && rocketStubs.Length > 0)
+        {
+            float f = Mathf.Clamp01((Time.time - reloadStart) / reloadLength);
+            int shown = Mathf.FloorToInt(f * rocketStubs.Length + 0.001f);
+            for (int i = 0; i < rocketStubs.Length; i++)
+                if (rocketStubs[i] != null) rocketStubs[i].gameObject.SetActive(i < shown);
+            if (f >= 1f) reloadStart = -1f;
+        }
+        if (spinNode != null && weapon.spinSpeed > 0f)
+        {
+            bool firing = Time.time - lastShotTime < 0.3f;
+            spinRate = Mathf.MoveTowards(spinRate, firing ? weapon.spinSpeed : 0f, weapon.spinSpeed * 2f * dt);
+            spinAngle = Mathf.Repeat(spinAngle + spinRate * dt, 360f);
+            spinNode.localRotation = Quaternion.Euler(0f, 0f, spinAngle);
+        }
+    }
 
     bool Ignoring => truckWeapon && DebugOptions.TurretIgnoresAnts;
 
@@ -289,7 +370,7 @@ public class WeaponController : MonoBehaviour
         if (ant != null)
         {
             Vector3 p = ant.AimPoint;
-            float t = Vector3.Distance(PivotPosition, p) / Mathf.Max(1f, weapon.projectileSpeed);
+            float t = Vector3.Distance(PivotPosition, p) / Mathf.Max(1f, weapon.LeadSpeed);
             return p + ant.velocity * t;
         }
         var system = AnthillSystem.Instance;
@@ -449,12 +530,15 @@ public class WeaponController : MonoBehaviour
         Vector3 origin = PivotPosition;
         Vector3 p = antTarget.AimPoint;
         Vector3 v = antTarget.velocity;
-        float speed = Mathf.Max(1f, weapon.projectileSpeed);
+        float speed = Mathf.Max(1f, weapon.LeadSpeed);
+        float flight = 0f;
         for (int i = 0; i < 3; i++)
         {
-            float t = Vector3.Distance(origin, p) / speed;
-            p = antTarget.AimPoint + v * t;
+            flight = Vector3.Distance(origin, p) / speed;
+            p = antTarget.AimPoint + v * flight;
         }
+        // Unguided rockets sink while coasting: aim a little high.
+        if (weapon.rocket && weapon.guidance == WeaponDefinition.Guidance.None) p.y += weapon.RocketDrop(flight);
         return p;
     }
 
@@ -483,7 +567,10 @@ public class WeaponController : MonoBehaviour
 
     void Fire(float range)
     {
-        Transform muzzle = muzzles.Length > 0 ? muzzles[nextMuzzle++ % muzzles.Length] : pitchPivot;
+        int muzzleIndex = muzzles.Length > 0 ? nextMuzzle++ % muzzles.Length : -1;
+        Transform muzzle = muzzleIndex >= 0 ? muzzles[muzzleIndex] : pitchPivot;
+        if (rocketStubs != null && muzzleIndex >= 0 && muzzleIndex < rocketStubs.Length && rocketStubs[muzzleIndex] != null)
+            rocketStubs[muzzleIndex].gameObject.SetActive(false);
         Vector3 forward = pitchPivot.forward;
         var projectiles = ProjectileSystem.Instance;
         if (projectiles == null) return;
@@ -499,22 +586,22 @@ public class WeaponController : MonoBehaviour
         }
         float damage = Stats.Damage;
         if (ammo == AmmoType.Explosive && pellets > 1) damage *= AmmoInfo.ExplosivePelletFactor;
-        // Level-up cards: a double shot repeats the volley for free; every projectile rolls a crit on its own.
-        int volleys = cards != null && cards.DoubleShotChance > 0f && rng.NextDouble() < cards.DoubleShotChance ? 2 : 1;
-        for (int v = 0; v < volleys; v++)
-            for (int i = 0; i < pellets; i++)
-            {
-                bool crit = cards != null && cards.CritChance > 0f && rng.NextDouble() < cards.CritChance;
-                float shotDamage = crit ? damage * cards.CritMultiplier : damage;
-                bool freePierce = weapon.piercingChance > 0f && rng.NextDouble() < weapon.piercingChance;
-                projectiles.Fire(weapon, ownerId, muzzle.position, SpreadDirection(forward, Stats.Spread), shotDamage, range, ammo, crit, freePierce);
-            }
+        // Level-up cards: every projectile rolls a crit on its own.
+        for (int i = 0; i < pellets; i++)
+        {
+            bool crit = cards != null && cards.CritChance > 0f && rng.NextDouble() < cards.CritChance;
+            float shotDamage = crit ? damage * cards.CritMultiplier : damage;
+            bool freePierce = weapon.piercingChance > 0f && rng.NextDouble() < weapon.piercingChance;
+            projectiles.Fire(weapon, ownerId, muzzle.position, SpreadDirection(forward, Stats.Spread), shotDamage, range, ammo, crit, freePierce, antTarget);
+        }
         if (truckWeapon) ProjectileSystem.NoteShot(ownerId * 32 + mountIndex,muzzle.position, forward, range);
         projectiles.MuzzleFlash(muzzle.position, forward, weapon.muzzleFlashSize * flashScale);
         recoil = 1f;
         ShotsFired++;
         bool heavy = weapon.splashRadius > 0f || weapon.damage >= 40f;
-        Sfx.Play(heavy ? Sfx.Id.ShotHeavy : Sfx.Id.Shot, muzzle.position, truckWeapon ? 1f : 0.8f, heavy ? 1f : Mathf.Clamp(1.4f - weapon.damage * 0.03f, 0.8f, 1.4f));
+        // Rockets: the heavy shot sound, higher for small rockets and lower for big ones.
+        float pitch = weapon.rocket ? Mathf.Clamp(1.5f - weapon.CaliberMm * 0.004f, 0.7f, 1.3f) : heavy ? 1f : Mathf.Clamp(1.4f - weapon.damage * 0.03f, 0.8f, 1.4f);
+        Sfx.Play(heavy ? Sfx.Id.ShotHeavy : Sfx.Id.Shot, muzzle.position, truckWeapon ? 1f : 0.8f, pitch);
     }
 
     // Does the barrel line pass through a live, engageable ant within range right now (slew fire)?

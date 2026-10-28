@@ -52,6 +52,7 @@ public class TruckWeapons : MonoBehaviour
         public float Range => stats.GetWeapon(weapon, StatType.Range);
         public float Spread => stats.GetWeapon(weapon, StatType.Spread);
         public float TurnSpeed => stats.GetWeapon(weapon, StatType.TurnSpeed);
+        public float ReloadSpeed => stats.ReloadSpeed;
     }
 
     // Manual mode (T): truck weapons aim at the crosshair and fire while the left mouse button is held.
@@ -73,10 +74,12 @@ public class TruckWeapons : MonoBehaviour
     }
 
     // Which mounts switch to manual fire when manual mode is on (default: all). Saved per mount index.
-    public static bool IsManualMount(int mount) => PlayerPrefs.GetInt("weapons.manualMount" + mount, 1) != 0;
-    public static void SetManualMount(int mount, bool on)
+    // Trailer guns are keyed by trailer, not by mount index: the index shifts when the mount set changes.
+    string ManualMountKey(int mount) => IsTrailerMount(mount) ? "weapons.manualTrailer" + TrailerOfMount(mount) : "weapons.manualMount" + mount;
+    public bool IsManualMountOf(int mount) => PlayerPrefs.GetInt(ManualMountKey(mount), 0) != 0;
+    public void SetManualMountOf(int mount, bool on)
     {
-        PlayerPrefs.SetInt("weapons.manualMount" + mount, on ? 1 : 0);
+        PlayerPrefs.SetInt(ManualMountKey(mount), on ? 1 : 0);
         PlayerPrefs.Save();
     }
 
@@ -349,22 +352,28 @@ public class TruckWeapons : MonoBehaviour
         Transform yaw = FindDeep(model.transform, prefix + "_Yaw");
         Transform pitch = FindDeep(model.transform, prefix + "_Pitch");
         var muzzles = new List<Transform>();
-        for (int i = 1; i <= 4; i++)
+        var stubs = new List<Transform>();
+        for (int i = 1; i <= 24; i++)    // rocket pods have up to 20 tubes
         {
             var m = FindDeep(model.transform, $"{prefix}_Muzzle_{i}");
             if (m != null) muzzles.Add(m);
+            var stub = FindDeep(model.transform, $"{prefix}_Rocket_{i}");
+            if (stub != null) stubs.Add(stub);
         }
         foreach (var r in model.GetComponentsInChildren<Renderer>())
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
 
         var controller = model.AddComponent<WeaponController>();
         controller.truckWeapon = true;
+        controller.ownerWeapons = this;
         controller.mountIndex = slot.mountIndex;
         controller.Stats = new SlotStats(stats, slot.weapon);
         var clearance = slot.clearance;
         controller.MinElevationAt = yawAngle => clearance.MinElevationAt(yawAngle);
         int owner = entity != null ? entity.Id : 0;
         controller.Initialize(slot.weapon, yaw, pitch, muzzles.ToArray(), owner, owner * 31 + slot.mountIndex + 1);
+        controller.rocketStubs = stubs.ToArray();
+        controller.spinNode = FindDeep(model.transform, prefix + "_Spin");
         controller.enabled = firing;
         slot.controller = controller;
         if (slot.mountIndex == 0) TurretHeadlight.Attach(controller);   // one lamp per turret (night)
