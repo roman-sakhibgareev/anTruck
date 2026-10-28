@@ -15,7 +15,7 @@ MonoBehaviour:
   id: revive_t2
   slot: 6
   displayName: "\u0412\u0442\u043E\u0440\u043E\u0435 \u0434\u044B\u0445\u0430\u043D\u0438\u0435 II"
-  price: 1400
+  price: 4200
   isDefault: 0
   visual: 0
   weapon: {fileID: 0}

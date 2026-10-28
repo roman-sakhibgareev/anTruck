@@ -486,7 +486,7 @@ public static class PrototypeSceneBuilder
             settings.towerTiers = new[]
             {
                 new BaseDefenseSettings.TowerTier { price = 0, weapon = single, modifiers = new[] { new StatModifier(StatType.FireRate, ModifierKind.Multiply, 0.5f) } },
-                new BaseDefenseSettings.TowerTier { price = 900, weapon = twin, modifiers = new[] { new StatModifier(StatType.FireRate, ModifierKind.Multiply, 0.5f) } },
+                new BaseDefenseSettings.TowerTier { price = 1800, weapon = twin, modifiers = new[] { new StatModifier(StatType.FireRate, ModifierKind.Multiply, 0.5f) } },
             };
         }
         else
@@ -499,7 +499,7 @@ public static class PrototypeSceneBuilder
             settings.wallTiers = new[]
             {
                 new BaseDefenseSettings.WallTier { price = 0, healthMultiplier = 1f, tint = Color.white },
-                new BaseDefenseSettings.WallTier { price = 700, healthMultiplier = 2f, tint = new Color(0.62f, 0.66f, 0.72f, 1f) },
+                new BaseDefenseSettings.WallTier { price = 1400, healthMultiplier = 2f, tint = new Color(0.62f, 0.66f, 0.72f, 1f) },
             };
         }
         EditorUtility.SetDirty(settings);
@@ -581,11 +581,11 @@ public static class PrototypeSceneBuilder
             new TireProfile { tier = 1 });
         var wheelsReinforced = TirePart("wheels_reinforced", "Усиленные колёса", 60, false, wheelsBasic,
             new TireProfile { tier = 2, mastery = 0.25f, slowResist = 0.25f });
-        var wheelsOffroad = TirePart("wheels_offroad", "Внедорожные колёса", 140, false, wheelsReinforced,
+        var wheelsOffroad = TirePart("wheels_offroad", "Внедорожные колёса", 200, false, wheelsReinforced,
             new TireProfile { tier = 3, mastery = 0.5f, slowResist = 0.25f, easeMul = 1.5f, fuelMul = 1.04f, massAdd = 10f });
-        var wheelsMud = TirePart("wheels_mud", "Грязевые колёса", 260, false, wheelsOffroad,
+        var wheelsMud = TirePart("wheels_mud", "Грязевые колёса", 400, false, wheelsOffroad,
             new TireProfile { tier = 4, mastery = 0.75f, slowResist = 0.5f, wetKeep = 0.7f, easeMul = 1.5f, fuelMul = 1.08f, massAdd = 25f });
-        var wheelsChains = TirePart("wheels_chains", "Колёса в цепях", 480, false, wheelsMud,
+        var wheelsChains = TirePart("wheels_chains", "Колёса в цепях", 950, false, wheelsMud,
             new TireProfile { tier = 5, mastery = 1f, slowResist = 0.8f, wetKeep = 0.9f, easeMul = 2f, fuelMul = 1.12f, roadSpeedMul = 0.9f, massAdd = 45f });
         var parts = new[]
         {

@@ -15,7 +15,7 @@ MonoBehaviour:
   id: wheels_offroad
   slot: 0
   displayName: "\u0412\u043D\u0435\u0434\u043E\u0440\u043E\u0436\u043D\u044B\u0435 \u043A\u043E\u043B\u0451\u0441\u0430"
-  price: 140
+  price: 200
   isDefault: 0
   visual: 0
   weapon: {fileID: 0}

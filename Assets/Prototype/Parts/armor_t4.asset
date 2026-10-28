@@ -15,7 +15,7 @@ MonoBehaviour:
   id: armor_t4
   slot: 2
   displayName: "\u0411\u0440\u043E\u043D\u0435\u043A\u043E\u0440\u043F\u0443\u0441"
-  price: 900
+  price: 1800
   isDefault: 0
   visual: 4
   weapon: {fileID: 0}

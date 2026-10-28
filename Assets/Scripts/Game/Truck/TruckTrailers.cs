@@ -14,7 +14,7 @@ public class TruckTrailers : MonoBehaviour
 {
     public const int Max = 2;
     public const string ResourcePath = "Trailer/TR_Gun_Trailer";
-    public static readonly int[] Prices = { 600, 1100 };
+    public static readonly int[] Prices = { 1200, 3300 };
 
     public const float BaseMassKg = 450f;      // empty trailer
     public const float GunMassKg = 220f;       // a gun and its ammo box (any weapon, first guess)

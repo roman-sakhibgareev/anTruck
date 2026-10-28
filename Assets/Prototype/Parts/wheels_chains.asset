@@ -15,7 +15,7 @@ MonoBehaviour:
   id: wheels_chains
   slot: 0
   displayName: "\u041A\u043E\u043B\u0451\u0441\u0430 \u0432 \u0446\u0435\u043F\u044F\u0445"
-  price: 480
+  price: 950
   isDefault: 0
   visual: 0
   weapon: {fileID: 0}

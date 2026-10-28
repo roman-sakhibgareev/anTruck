@@ -83,9 +83,9 @@ public static class SkillInfo
     {
         switch (t)
         {
-            case SkillType.Caltrops: return 300;
-            case SkillType.FrostNova: return 400;
-            case SkillType.Thunder: return 800;
+            case SkillType.Caltrops: return 450;
+            case SkillType.FrostNova: return 800;
+            case SkillType.Thunder: return 1600;
             case SkillType.FireNova: return Mathf.RoundToInt(Price(SkillType.FrostNova) * FireNovaPriceFactor);
             default: return 350;
         }
