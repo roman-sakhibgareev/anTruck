@@ -315,21 +315,11 @@ public static partial class CountrysideBuilder
         var treeChunk = ChunkAt(x, z);
         RecBegin(treeChunk, DestructKind.Tree);
         Place(name, x, z, yaw, s, false, -0.1f);
-        if (name == "Tree_Walnut") WalnutTrunk(x, z, s);
         Prism(treeChunk.solid, new Vector3(x, Ground(x, z) - 0.2f, z), trunk * s, 5f, 4);
         var tp = Prop(name);
         float tr = Mathf.Max(0.5f, trunk * s);
         RecEnd(new Vector3(x, Ground(x, z) - 0.2f, z), tr, tp != null ? tp.size.y * s : 6f, tr, tr, 0f);
         return true;
-    }
-
-    // Tree_Walnut's FBX trunk stops at 2.8 m while its crown starts at 3.1 m: the crown floated above a
-    // stub. Extend the trunk up into the crown (tapering, same bark colour).
-    static void WalnutTrunk(float x, float z, float s)
-    {
-        var chunk = ChunkAt(x, z);
-        Vector3 b = new Vector3(x, Ground(x, z) - 0.1f + 2.6f * s, z);
-        Prism(Mat(chunk, "P_Bark"), b, 0.31f * s, 2.8f * s, 6, 0.2f * s);
     }
 
     static bool PropBush(float x, float z)

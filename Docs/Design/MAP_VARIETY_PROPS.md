@@ -52,6 +52,7 @@
 - The Blender author left `.git/stale-HEAD-lock-0` and temp files in `F:\projects\blenderStuff\.git/objects` (harmless).
 
 ## Implementation log
+- 2026-10-28: Tree_Walnut.fbx fixed at the source in Blender (bark top ring moved from 2.8 m to 5.4 m, tapered x0.6, so the trunk reaches into the crown); `WalnutTrunk` workaround removed from `PropTree`. Needs a scene rebuild + Unity reimport to show; not yet checked in Play Mode. Original FBX is not kept in the repo (git history has it).
 - 2026-10-17 (pass 2): colliders fitted per prop (see Decisions), min height rule, tent/log gables, rock frustums; Walnut trunk fix. Audited in Play Mode with a red collider overlay: tent gable sits on the canvas, sandbag walls/barriers/fences/houses are tight boxes (houses include the porch), trees show a trunk up to the crown. Not re-driven after pass 2 (frustum climbability untested).
 - 2026-10-17: removed static animals (flag), verified fence orientation, added colliders to fences and other solids (`SolidPost`, `Place` min thickness), rebuilt the scene (animal counts 0), drive-tested house/fence/tree/rock walls. Committed code and doc only; `SampleScene.unity` and chunks left out (others' changes / gitignored).
 - 2026-10-08: copied the 66 FBX, added `CountrysideVariety.cs`, hooked into `PropScatter`/`PropVillage`, rebuilt the scene (all 66 placed at least twice, no warnings).
