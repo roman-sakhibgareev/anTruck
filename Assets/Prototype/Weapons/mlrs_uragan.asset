@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b27839f12ff687f468f744d2ff1a3917, type: 3}
+  m_Name: mlrs_uragan
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
+  id: mlrs_uragan
+  displayName: "9\u041A57 \xAB\u0423\u0440\u0430\u0433\u0430\u043D\xBB"
+  model: {fileID: 4913036588166781001, guid: 2627ff2b47d13c140b89f6d31f3df278, type: 3}
+  spacerClass: XL
+  barrelAxisHeight: 1.10075
+  barrelReach: 3.7
+  damage: 230
+  pellets: 1
+  fireRate: 3
+  range: 60
+  spread: 4
+  turnSpeedMultiplier: 0.25
+  baseTurnSpeed: 120
+  pitchSpeedFactor: 0.75
+  falloffStart: 0
+  falloffEnd: 0
+  falloffMinFactor: 1
+  caliberMm: 220
+  splashRadius: 8
+  piercingChance: 0
+  rocket: 1
+  guidance: 0
+  guideTurnRate: 90
+  guideCone: 35
+  magazine: 16
+  reloadTime: 14
+  spinSpeed: 0
+  minChassisMassKg: 11000
+  ammoBlockMask: 6
+  projectileSpeed: 95
+  projectileModel: {fileID: 669454092299078500, guid: 47c968db91a13d54083b1cb63fc5668c, type: 3}
+  tracerLength: 1.8
+  tracerWidth: 0.26
+  muzzleFlashSize: 1.8
+  recoil: 0.6
+  minElevation: -40
+  maxElevation: 40
+  baseProfile:
+  - {x: -0.000000035738076, y: 0.099999964, z: 0.65178543}
+  - {x: 0.099999964, y: 0.19999997, z: 0.59865844}
+  - {x: 1, y: 1.1, z: 0.60808146}
+  - {x: 1.1, y: 1.1999999, z: 0.65178543}
+  standRadius: 0.608835

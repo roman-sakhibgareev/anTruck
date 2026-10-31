@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b27839f12ff687f468f744d2ff1a3917, type: 3}
+  m_Name: rocket_pod_24
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
+  id: rocket_pod_24
+  displayName: "\u0411\u043B\u043E\u043A \xAB\u0421-24\xBB (2)"
+  model: {fileID: 7443094308032810473, guid: e3eb85545bd3e3e4590fa9cb45e035f4, type: 3}
+  spacerClass: XL
+  barrelAxisHeight: 0.776
+  barrelReach: 2.6
+  damage: 420
+  pellets: 1
+  fireRate: 0.8
+  range: 78
+  spread: 2.5
+  turnSpeedMultiplier: 0.3
+  baseTurnSpeed: 120
+  pitchSpeedFactor: 0.75
+  falloffStart: 0
+  falloffEnd: 0
+  falloffMinFactor: 1
+  caliberMm: 240
+  splashRadius: 7
+  piercingChance: 0
+  rocket: 1
+  guidance: 0
+  guideTurnRate: 90
+  guideCone: 35
+  magazine: 2
+  reloadTime: 9
+  spinSpeed: 0
+  minChassisMassKg: 8000
+  ammoBlockMask: 6
+  projectileSpeed: 90
+  projectileModel: {fileID: 1098521131247321196, guid: dcacc243bc6616d43b3fc0e8c6805869, type: 3}
+  tracerLength: 2
+  tracerWidth: 0.3
+  muzzleFlashSize: 2
+  recoil: 0.7
+  minElevation: -40
+  maxElevation: 40
+  baseProfile:
+  - {x: -0.00000003862989, y: 0.099999964, z: 0.65908206}
+  - {x: 0.099999964, y: 0.19999996, z: 0.61561537}
+  - {x: 0.59999996, y: 0.7, z: 0.65645295}
+  - {x: 0.79999995, y: 0.9, z: 0.65908206}
+  standRadius: 0.6581

@@ -12,7 +12,7 @@ public struct CardPick
     public int type;   // UpgradeType
     public int tier;   // CardTier
     public float value;
-    public bool night;   // rolled at night (+4 points on the value, drawn differently); false in old saves
+    public bool night;   // rolled at night (+2 points on the value, drawn differently); false in old saves
 
     public CardPick(UpgradeType type, CardTier tier, float value, bool night = false)
     {
@@ -31,8 +31,8 @@ public static class Cards
 {
     public static readonly UpgradeType[] Firepower =
     {
-        UpgradeType.Range, UpgradeType.Damage, UpgradeType.FireRate, UpgradeType.TurnSpeed, UpgradeType.Accuracy,
-        UpgradeType.DoubleShot, UpgradeType.CritChance, UpgradeType.CritDamage,
+        UpgradeType.Range, UpgradeType.Damage, UpgradeType.FireRate, UpgradeType.ReloadSpeed, UpgradeType.TurnSpeed, UpgradeType.Accuracy,
+        UpgradeType.CritChance, UpgradeType.CritDamage,   // DoubleShot (enum id kept for old saves) is no longer offered
     };
     public static readonly UpgradeType[] Mobility =
     {
@@ -40,9 +40,10 @@ public static class Cards
         UpgradeType.BioRadius, UpgradeType.FuelEfficiency,
     };
     // Kept in the lists (viewer, categories, old picks still count) but never offered (UpgradeSystem.Pool,
-    // slot machine). BioCapacity: off for now, the cargo bed has no limit. XpRadius is gone for good:
-    // it was merged into BioRadius (orb pickup radius), old picks are converted in TruckStats.MigrateCards.
-    public static readonly UpgradeType[] Disabled = { UpgradeType.BioCapacity };
+    // slot machine). XpRadius is gone for good: it was merged into BioRadius (orb pickup radius), old picks
+    // are converted in TruckStats.MigrateCards. BioCapacity is back on: capacity = bio carried before overload slows the truck.
+    // Ram: replaced by the garage dozer (DOZER.md); old picks still count in TruckStats.RamMultiplier.
+    public static readonly UpgradeType[] Disabled = { UpgradeType.Range, UpgradeType.Ram };
     public static bool IsDisabled(UpgradeType t) => Array.IndexOf(Disabled, t) >= 0;
     public static readonly UpgradeType[] Defence =
     {
@@ -60,6 +61,8 @@ public static class Cards
         UpgradeType.FireCooldown, UpgradeType.FireDamage, UpgradeType.FireRadius, UpgradeType.FireDuration,
         // Ammo cards (conditional on bought ammo kinds, UpgradeSystem.Pool): same lists so the viewer and categories find them.
         UpgradeType.BlastRadius, UpgradeType.DotDuration,
+        // Only while a weapon with a magazine is installed (UpgradeSystem.Pool; every truck gun has one).
+        UpgradeType.AmmoCapacity,
     };
     public static readonly UpgradeType[] SkillMobility = { UpgradeType.NitroCooldown, UpgradeType.NitroDuration };
     public static readonly UpgradeType[] SkillDefence = { UpgradeType.FrostCooldown, UpgradeType.FrostRadius, UpgradeType.FrostDuration };
@@ -132,8 +135,8 @@ public static class Cards
         return CardTier.Common;
     }
 
-    // Cards rolled at night get +4 percentage points on top of their tier range.
-    public const float NightBonus = 0.04f;
+    // Cards rolled at night get +2 percentage points on top of their tier range.
+    public const float NightBonus = 0.02f;
 
     public static bool IsNightRoll => NightMods.Factor > 0.5f;
 
@@ -155,7 +158,7 @@ public static class Cards
     {
         switch (t)
         {
-            case UpgradeType.Range: case UpgradeType.Damage: case UpgradeType.FireRate: return 0.03f;
+            case UpgradeType.Range: case UpgradeType.Damage: case UpgradeType.FireRate: case UpgradeType.ReloadSpeed: return 0.03f;
             case UpgradeType.Health: case UpgradeType.TurnSpeed: case UpgradeType.BioRadius: case UpgradeType.XpRadius: return 0.05f;
             case UpgradeType.Accuracy: return 0.04f;
             default: return 0.02f;
@@ -171,6 +174,7 @@ public static class Cards
             case UpgradeType.Range: return "Дальнобойность";
             case UpgradeType.Damage: return "Калибр";
             case UpgradeType.FireRate: return "Скорострельность";
+            case UpgradeType.ReloadSpeed: return "Быстрая перезарядка";
             case UpgradeType.TurnSpeed: return "Поворотный механизм";
             case UpgradeType.Accuracy: return "Точность";
             case UpgradeType.DoubleShot: return "Двойной выстрел";
@@ -207,6 +211,7 @@ public static class Cards
             case UpgradeType.FireDuration: return "Огонь: длительность";
             case UpgradeType.BlastRadius: return "Радиус взрыва";
             case UpgradeType.DotDuration: return "Яд и огонь: длительность";
+            case UpgradeType.AmmoCapacity: return "Ёмкость боекомплекта";
             default: return t.ToString();
         }
     }
@@ -225,6 +230,7 @@ public static class Cards
             case UpgradeType.Range: return $"+{p}% к радиусу стрельбы";
             case UpgradeType.Damage: return $"+{p}% к урону (оружие и умения)";
             case UpgradeType.FireRate: return $"+{p}% к скорострельности";
+            case UpgradeType.ReloadSpeed: return $"+{p}% к скорости перезарядки оружия";
             case UpgradeType.TurnSpeed: return $"+{p}% к скорости поворота пушки";
             case UpgradeType.Accuracy: return $"−{p}% разброса";
             case UpgradeType.DoubleShot: return $"+{p}% шанс двойного выстрела";
@@ -258,6 +264,7 @@ public static class Cards
             case UpgradeType.FireDuration: return $"+{p}% ко времени горения";
             case UpgradeType.BlastRadius: return $"+{p}% к радиусу взрыва фугасных патронов";
             case UpgradeType.DotDuration: return $"+{p}% ко времени действия яда и огня патронов";
+            case UpgradeType.AmmoCapacity: return $"+{p}% к ёмкости магазина оружия";
             default: return $"+{p}%";
         }
     }

@@ -19,7 +19,7 @@ public class AntModelPostprocessor : AssetPostprocessor
     bool IsAnt => assetPath.StartsWith(Folder) && (System.IO.Path.GetFileName(assetPath).StartsWith("A0") || System.IO.Path.GetFileName(assetPath).StartsWith("A1")) && !IsLimbs;
     // *_Limbs.fbx: one static mesh per limb (flying gibs), no skeleton.
     bool IsLimbs => assetPath.StartsWith(Folder) && System.IO.Path.GetFileName(assetPath).Contains("_Limbs");
-    bool IsAnthill => assetPath.StartsWith(Folder) && System.IO.Path.GetFileName(assetPath).StartsWith("H0");
+    bool IsAnthill => assetPath.StartsWith(Folder) && System.IO.Path.GetFileName(assetPath).StartsWith("H0") || System.IO.Path.GetFileName(assetPath).StartsWith("H10_");
 
     void OnPreprocessModel()
     {
@@ -36,6 +36,8 @@ public class AntModelPostprocessor : AssetPostprocessor
             bool rig = assetPath.Contains("_Rig");
             importer.optimizeGameObjects = !rig;
             // The optimized ones keep the loot socket exposed.
+            // Giant rigs are cut into body chunks at runtime (GiantBodyParts): readable meshes.
+            if (rig && System.IO.Path.GetFileName(assetPath).StartsWith("A0") && IsGiantFile(assetPath)) importer.isReadable = true;
             importer.extraExposedTransformPaths = rig ? new string[0] : ExposedPaths(System.IO.Path.GetFileNameWithoutExtension(assetPath));
             importer.importAnimation = true;
             importer.importConstraints = false;
@@ -57,6 +59,12 @@ public class AntModelPostprocessor : AssetPostprocessor
             importer.importCameras = false;
             importer.importLights = false;
         }
+    }
+
+    static bool IsGiantFile(string path)
+    {
+        string f = System.IO.Path.GetFileName(path);
+        return f.StartsWith("A06_") || f.StartsWith("A07_") || f.StartsWith("A08_");
     }
 
     static string[] ExposedPaths(string model)

@@ -28,7 +28,9 @@ public class MinimapUI : MonoBehaviour
     static readonly Color RaidColor = new Color(1f, 0.55f, 0.1f);
     static readonly Color SiegeColor = new Color(1f, 0.1f, 0.1f);
     static readonly Color RuinsColor = new Color(0.45f, 0.45f, 0.45f);
-    static readonly Color HiveColor = new Color(0.3f, 1f, 0.35f);
+    static readonly Color AntDotColor = new Color(0.95f, 0.2f, 0.15f, 0.9f);
+    const int MaxRadarAnts = 200;
+    static readonly Color HiveColor =new Color(0.3f, 1f, 0.35f);
     // Town outlines on the big map by how covered they are: 0, 1, 2+ shields.
     static readonly Color[] TownColors = { new Color(1f, 1f, 1f, 0.25f), new Color(1f, 0.8f, 0.2f, 0.4f), new Color(1f, 0.2f, 0.15f, 0.55f) };
     static readonly Color BaseColor = new Color(0.85f, 0.85f, 0.85f);
@@ -64,6 +66,14 @@ public class MinimapUI : MonoBehaviour
     bool alwaysShow;                   // base markers ignore the fog
     Text zoomLabel;
     Canvas canvas;
+
+    // Mini-nuke targeting (COMMAND_CENTER_NUKE.md): the big map picks a point, the panel confirms the launch.
+    bool targeting, hasTarget;
+    Vector3 targetPoint;
+    Vector2 pressPos;
+    GameObject nukePanel;
+    Text nukeLabel;
+    Button nukeLaunchButton;
 
     void Awake()
     {
@@ -131,11 +141,55 @@ public class MinimapUI : MonoBehaviour
             follow = false;
         }
         if (!mouse.leftButton.isPressed) dragging = false;
+        if (mouse.leftButton.wasPressedThisFrame && inside) pressPos = pos;
+        if (targeting && inside && mouse.leftButton.wasReleasedThisFrame && (pos - pressPos).sqrMagnitude < 64f) PickTarget(pos);
         if (dragging)
         {
             Vector2 d = mouse.delta.ReadValue() / (scale * Mathf.Max(0.01f, canvas.scaleFactor));
             panCenter -= new Vector3(d.x, 0f, d.y);
         }
+    }
+
+    // A click (not a drag) on the big map while targeting: the point under the cursor becomes the target.
+    void PickTarget(Vector2 screen)
+    {
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(map, screen, null, out var local)) return;
+        Vector2 bl = local + Vector2.Scale(map.pivot, map.rect.size);
+        Vector3 c = Center;
+        targetPoint = new Vector3(c.x + (bl.x - size * 0.5f) / scale, 0f, c.z + (bl.y - size * 0.5f) / scale);
+        targetPoint.y = terrain.SampleHeight(targetPoint) + terrain.transform.position.y;
+        hasTarget = true;
+    }
+
+    void ConfirmLaunch()
+    {
+        var gm = GameManager.Instance;
+        if (!hasTarget || gm == null || gm.LocalPlayer == null) return;
+        if (WorldActions.TryLaunchNuke(gm.LocalPlayer.id, targetPoint))
+        {
+            targeting = false;
+            hasTarget = false;
+            open = false;
+        }
+    }
+
+    void UpdateNukePanel()
+    {
+        bool show = fullMap && targeting;
+        if (nukePanel == null) return;
+        if (nukePanel.activeSelf != show) nukePanel.SetActive(show);
+        if (!show) return;
+        var cc = CommandCenter.Instance;
+        string text = "ЦЕЛЬ ПУСКА\nЩёлкните по карте";
+        bool ok = false;
+        if (hasTarget && cc != null)
+        {
+            ok = cc.CheckTarget(targetPoint, out string reason);
+            float dist = Mathf.Sqrt((targetPoint.x - cc.transform.position.x) * (targetPoint.x - cc.transform.position.x) + (targetPoint.z - cc.transform.position.z) * (targetPoint.z - cc.transform.position.z));
+            text = $"Цель: {targetPoint.x:0}, {targetPoint.z:0}\nОт базы: {dist:0} м\n" + (ok ? "Радиус поражения показан кольцом" : reason);
+        }
+        nukeLabel.text = text;
+        nukeLaunchButton.interactable = ok;
     }
 
     void UpdateFog()
@@ -164,6 +218,12 @@ public class MinimapUI : MonoBehaviour
             var kb = Keyboard.current;
             if (kb != null && kb.mKey.wasPressedThisFrame && started) open = !open;
             if (!started || (gm != null && gm.IsDefeated)) open = false;
+            if (CommandCenter.TargetingRequested)
+            {
+                CommandCenter.TargetingRequested = false;
+                if (started) { open = true; targeting = true; hasTarget = false; }
+            }
+            if (!open) targeting = false;
             if (started && gm != null && !gm.IsDefeated && gm.LocalTruck != null) FogOfWar.RevealAround(player.position);
             if (open && !BigMapOpen) Recenter();
             BigMapOpen = open;
@@ -193,6 +253,12 @@ public class MinimapUI : MonoBehaviour
             }
             zoomLabel.text = $"Масштаб ×{zoom:0.#}  {(follow ? "· слежение" : "· свободно")}\nИсследовано: {FogOfWar.Fraction * 100f:0.#}%";
         }
+        else if (terrainRt != null)
+        {
+            Vector3 tc = terrain.transform.position + terrain.terrainData.size * 0.5f;
+            terrainRt.anchoredPosition = ToMap(tc);
+            terrainRt.sizeDelta = new Vector2(terrain.terrainData.size.x, terrain.terrainData.size.z) * scale;
+        }
         float pulse = 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 7f);
 
         var defense = BaseDefense.Instance;
@@ -208,9 +274,8 @@ public class MinimapUI : MonoBehaviour
         if (anthills != null && anthills.Active)
         {
             float k = fullMap ? 1.3f : 1f;
-            if (fullMap)
-                foreach (var c in anthills.Colonies)
-                    Marker(c.center, Mathf.Max(10f, settings.townRadius * 2.2f * scale), TownColors[Mathf.Min(c.shields, TownColors.Length - 1)], ring);
+            foreach (var c in anthills.Colonies)
+                Marker(c.center, Mathf.Max(10f, settings.townRadius * 2.2f * scale), TownColors[Mathf.Min(c.shields, TownColors.Length - 1)], ring);
             foreach (var h in anthills.Anthills)
             {
                 if (h.abomination && !h.IsRuins)
@@ -246,6 +311,46 @@ public class MinimapUI : MonoBehaviour
             Marker(questPos, 46f * k, new Color(1f, 0.8f, 0.2f, 0.45f + 0.55f * pulse), ring);
             Marker(questPos, 20f * k, new Color(1f, 0.85f, 0.25f, 1f), star);
             alwaysShow = false;
+        }
+
+        // Mini-nuke: the chosen target while targeting, and the target, danger ring and missile while one is flying.
+        var nuke = CommandCenter.Instance;
+        if (nuke != null)
+        {
+            alwaysShow = true;
+            float radiusPx = BaseUpgrades.NukeRadius * 2f * scale;
+            if (fullMap && targeting && hasTarget)
+            {
+                Marker(targetPoint, radiusPx, new Color(1f, 0.15f, 0.1f, 0.35f + 0.25f * pulse), ring);
+                Marker(targetPoint, 22f, new Color(1f, 0.2f, 0.1f, 1f), star);
+            }
+            if (nuke.Flying)
+            {
+                Marker(nuke.Target, radiusPx, new Color(1f, 0.1f, 0.05f, 0.3f + 0.4f * pulse), ring);
+                Marker(nuke.Target, 20f, new Color(1f, 0.25f, 0.1f, 1f), star);
+                if (nuke.MissilePosition(out var missilePos)) Marker(missilePos, 12f, new Color(1f, 0.9f, 0.3f, 1f), triangle);
+            }
+            alwaysShow = false;
+        }
+        if (fullMap) UpdateNukePanel();
+
+        // Corner radar: ants around the truck (nearest MaxRadarAnts), so the map shows what is coming.
+        var ants = AntManager.Instance;
+        if (!fullMap && ants != null)
+        {
+            float r2 = View * 0.5f; r2 *= r2;
+            Vector3 pc = player.position;
+            int shown = 0;
+            var alive = ants.Alive;
+            for (int i = 0; i < alive.Count && shown < MaxRadarAnts; i++)
+            {
+                var a = alive[i];
+                if (a == null || !a.alive) continue;
+                Vector3 d = a.position - pc;
+                if (d.x * d.x + d.z * d.z > r2) continue;
+                Marker(a.position, 3f, AntDotColor, dot);
+                shown++;
+            }
         }
 
         foreach (var truck in TruckEntity.All)
@@ -343,16 +448,18 @@ public class MinimapUI : MonoBehaviour
         map.anchorMin = map.anchorMax = map.pivot = new Vector2(0.5f, 0.5f);
         map.sizeDelta = new Vector2(size, size);
         mapImage.gameObject.AddComponent<RectMask2D>();
-        if (fullMap && terrain != null)
+        if (terrain != null)
         {
-            // Terrain picture and fog are children that LateUpdate scales and moves with the zoom.
-            mapImage.color = new Color(0.03f, 0.04f, 0.03f);
+            // Terrain picture (and on the big map the fog) are children that LateUpdate scales and moves with the view.
+            if (fullMap) mapImage.color = new Color(0.03f, 0.04f, 0.03f);
             var terrainSprite = TerrainSprite(terrain.terrainData);
             var terrainImage = NewImage("Terrain", map, terrainSprite != null ? new Color(0.95f, 0.88f, 0.72f) : new Color(0.35f, 0.38f, 0.25f));
             terrainImage.sprite = terrainSprite;
             terrainRt = terrainImage.rectTransform;
             terrainRt.anchorMin = terrainRt.anchorMax = Vector2.zero;
-
+        }
+        if (fullMap && terrain != null)
+        {
             fogTexture = new Texture2D(FogOfWar.N, FogOfWar.N, TextureFormat.RGBA32, false)
                 { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
             fogPixels = new Color32[FogOfWar.N * FogOfWar.N];
@@ -410,6 +517,21 @@ public class MinimapUI : MonoBehaviour
         }
         zoomLabel = SovietUI.Label("Zoom", frameTransform, 22, TextAnchor.UpperLeft, false);
         UIFactory.Place(zoomLabel.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(14f, -680f), new Vector2(364f, -600f));
+
+        // Launch panel (only while targeting): target text, ПУСК / ОТМЕНА.
+        nukePanel = new GameObject("NukePanel", typeof(RectTransform));
+        nukePanel.transform.SetParent(frameTransform, false);
+        UIFactory.Place((RectTransform)nukePanel.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(14f, -920f), new Vector2(364f, -700f));
+        nukeLabel = SovietUI.Label("NukeText", nukePanel.transform, 22, TextAnchor.UpperLeft, false);
+        UIFactory.Place(nukeLabel.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0f, 80f), new Vector2(0f, 0f));
+        var launch = SovietUI.Button("NukeLaunch", nukePanel.transform, ConfirmLaunch, out var launchText, 28);
+        launchText.text = "ПУСК";
+        UIFactory.Place((RectTransform)launch.transform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(170f, 70f));
+        nukeLaunchButton = launch;
+        var cancel = SovietUI.Button("NukeCancel", nukePanel.transform, () => { targeting = false; hasTarget = false; }, out var cancelText, 28);
+        cancelText.text = "ОТМЕНА";
+        UIFactory.Place((RectTransform)cancel.transform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(180f, 0f), new Vector2(350f, 70f));
+        nukePanel.SetActive(false);
 
         var hill = new Color(0.9f, 0.55f, 0.3f);
         (Sprite sprite, Color color, string text)[] entries =

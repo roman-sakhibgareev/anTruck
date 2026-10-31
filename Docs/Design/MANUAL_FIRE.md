@@ -45,7 +45,12 @@ camera crosshair (screen centre) and fire while the left mouse button is held. T
 
 ## Implementation log
 - 2026-10-09: per-mount manual switches in the pause menu (top right).
+- 2026-10-28: manual fire no longer waits for the barrel to line up with the crosshair (`error <= FireTolerance` gate removed): the trigger always fires and shots go along the barrel's current direction while it slews. Untested in Play Mode.
+- 2026-10-28: aim camera now sits on top of the turret: pivot = centre of the truck's own mounts (`CameraFollow.ManualPivot`, trailer guns excluded) + 0.7 m, default back-offset 0 (wheel can still pull it back to 12 m); remembered zoom key renamed `cam.distanceManualTurret` so the old 3.5 m value is dropped. Supersedes the "pivot 2.4 m above the truck / 3.5 m" row above. Untested in Play Mode.
 - 2026-10-09: aim camera zoom closer + remembered zoom per camera, scope on RMB.
 - 2026-10-09: separate manual camera invert + sensitivity, camera kept above terrain.
 - 2026-10-09: manual-mode camera + vertical invert option (Settings).
 - 2026-10-09: added manual-fire toggle (T), crosshair HUD, doc.
+- 2026-10-28: manual-fire flag for trailer guns is keyed per trailer (weapons.manualTrailer<N>) and read through WeaponController.ownerWeapons; F4 cycles slow motion x1/x2/x5/x10 (multiplies F2 speed). Untested in Play Mode.
+- 2026-10-28: per-gun mode defaults to auto; pause panel button shows the gun's current mode (АВТО / РУЧНОЙ).
+- 2026-10-30: T now takes every truck gun, including ones set to manual in the pause menu. The menu switch only stops auto-fire for that gun (`WeaponController`: a manual-mounted gun holds fire only while T is off). Previously, a gun on auto ignored T. Compiled, not play-tested.

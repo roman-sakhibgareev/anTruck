@@ -15,7 +15,7 @@ MonoBehaviour:
   id: magnet_t4
   slot: 5
   displayName: "\u041C\u0430\u0433\u043D\u0438\u0442 \u0441\u0444\u0435\u0440 IV"
-  price: 1800
+  price: 900
   isDefault: 0
   visual: 0
   weapon: {fileID: 0}
@@ -30,6 +30,14 @@ MonoBehaviour:
     fuelMul: 1
     roadSpeedMul: 1
     massAdd: 0
+    topSpeedMul: 1
+    torqueMul: 1
+    gripMul: 1
+    rollMul: 1
+    steerMul: 1
+    yawRate: 0
+    bodyMass: 0
+    markWidthMul: 1
   orbRadiusBonus: 1.4
   reviveCharges: 0
   nvgLevel: 0

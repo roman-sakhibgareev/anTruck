@@ -17,6 +17,7 @@ public class DebugOptions : MonoBehaviour
     public bool invulnerable;
     [Tooltip("Draw spread cones, elevation limit, aim line and mount point of every weapon.")]
     public bool showWeaponDebug;
+    public bool showEvolution;
     [Tooltip("Ants are drawn as plain cubes instead of animated models (performance comparison).")]
     public bool antsAsCubes;
     [Tooltip("Base towers don't shoot.")]
@@ -369,6 +370,29 @@ public class DebugOptions : MonoBehaviour
         return dummy;
     }
 
+    // Debris / ruins tests (DEBRIS_AND_RUINS.md): throws a kind's debris 14 m ahead of the truck, with a ruin for houses and sheds.
+    public static readonly string[] DebrisKinds = { "Забор", "Дерево", "Бочка", "Ящик", "Камень", "Столб", "Стог", "Дом", "Сарай", "Машина", "Куст", "Ворота", "Хлам", "Предмет" };
+
+    public void SpawnDebrisAhead(int kind)
+    {
+        if (truckBody == null) return;
+        Vector3 fwd = truckBody.transform.forward; fwd.y = 0f; fwd.Normalize();
+        Vector3 pos = truckBody.position + fwd * 14f;
+        if (Physics.Raycast(pos + Vector3.up * 50f, Vector3.down, out var hit, 200f)) pos = hit.point;
+        MapDestructibles.DebugBurst((DestructKind)kind, pos, fwd, MapDestructibles.AnyMaterial());
+    }
+
+    // Breaks the closest real prop (of a kind, -1 = any) within 40 m of the truck, as if rammed from behind.
+    public bool BreakNearestProp(int kind)
+    {
+        if (truckBody == null) return false;
+        Vector3 fwd = truckBody.transform.forward; fwd.y = 0f;
+        return MapDestructibles.DebugBreakNearest(truckBody.position + fwd.normalized * 14f, 40f, kind, fwd.normalized);
+    }
+
+    // Brings every destroyed prop back and removes ruins / debris (cleanup after tests).
+    public void RestoreAllProps() => MapDestructibles.ResetWorld(null);
+
     public void RemoveDummyTrucks()
     {
         for (int i = TruckEntity.All.Count - 1; i >= 0; i--)
@@ -400,6 +424,14 @@ public class DebugOptions : MonoBehaviour
         if (Truck == null) return;
         var part = Truck.Loadout.catalog.Find(partId);
         if (part != null && part.slot == PartSlot.Weapon) Truck.Loadout.InstallWeapon(0, part);
+    }
+
+    // Wheels slot part by id (e.g. "wheels_chains", "wheels_tracks"); installs it without paying. Tracks: TRACKED_WHEELS.md.
+    public void GiveWheels(string partId)
+    {
+        if (Truck == null) return;
+        var part = Truck.Loadout.catalog.Find(partId);
+        if (part != null && part.slot == PartSlot.Wheels) Truck.Loadout.Install(part);
     }
 
     // Upgrade cards without the level-up panel (null = every card).
@@ -575,6 +607,12 @@ public class DebugOptions : MonoBehaviour
     public void BuildHiveNearest()
     {
         if (AnthillSystem.Instance != null && truckBody != null) AnthillSystem.Instance.DebugBuildHive(truckBody.position);
+    }
+
+    // The hill nearest to the truck turns into the next mega-hive tier (no conditions).
+    public void EvolveHillNearest()
+    {
+        if (AnthillSystem.Instance != null && truckBody != null) AnthillSystem.Instance.DebugEvolveNearest(truckBody.position);
     }
 
     // Next to the nearest living hive (or nowhere).

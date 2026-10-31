@@ -35,6 +35,69 @@ public class AnthillView : MonoBehaviour
     bool abomination;
     Transform spikes;
 
+    // Mega evolution (AnthillSystem.Mega): the hill shakes and spits dust while it mutates, then the new
+    // model pops out of the ground (scale 0.55 -> 1 with an overshoot).
+    bool morphing;
+    float morphT, morphDur, puffTimer;
+    Vector3 morphBase;
+    float popT = -1f, popDur = 1f;
+    Vector3 popScale;
+
+    public void BeginMorph(float seconds)
+    {
+        morphing = true;
+        morphT = 0f;
+        morphDur = Mathf.Max(0.5f, seconds);
+        morphBase = transform.position;
+    }
+
+    // Ends the shaking (the view is back at its place); call before the model is swapped.
+    public void EndMorph()
+    {
+        if (!morphing) return;
+        morphing = false;
+        transform.position = morphBase;
+    }
+
+    // Call right after SetLevel: the fresh model grows out of the ground.
+    public void PlayPop(float seconds)
+    {
+        if (model == null) return;
+        popT = 0f;
+        popDur = Mathf.Max(0.3f, seconds);
+        popScale = model.transform.localScale;
+        model.transform.localScale = popScale * 0.55f;
+    }
+
+    void Update()
+    {
+        if (morphing)
+        {
+            morphT += Time.deltaTime;
+            float k = Mathf.Clamp01(morphT / morphDur);
+            float amp = Mathf.Lerp(0.15f, 1.6f, k * k);
+            transform.position = morphBase + new Vector3(Random.Range(-1f, 1f), Random.Range(-0.3f, 0.3f), Random.Range(-1f, 1f)) * amp;
+            puffTimer -= Time.deltaTime;
+            if (puffTimer <= 0f)
+            {
+                puffTimer = Mathf.Lerp(0.6f, 0.15f, k);
+                float a = Random.value * Mathf.PI * 2f;
+                Vector3 edge = morphBase + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * diameter * Random.Range(0.3f, 0.5f);
+                ImpactFx.Puff(edge, Mathf.Max(6f, diameter * 0.08f), new Color(0.45f, 0.35f, 0.28f, 0.8f), 3, 4f, 1.5f, 3.5f);
+            }
+        }
+        if (popT >= 0f && model != null)
+        {
+            popT += Time.deltaTime;
+            float k = Mathf.Clamp01(popT / popDur);
+            // ease-out with a small overshoot
+            float c = 1.70158f, x = k - 1f;
+            float e = 1f + (c + 1f) * x * x * x + c * x * x;
+            model.transform.localScale = popScale * Mathf.LerpUnclamped(0.55f, 1f, e);
+            if (k >= 1f) popT = -1f;
+        }
+    }
+
     // Abomination hive: its own model (H05_Abomination_*) as is; on a plain hill model (no hive
     // models yet) a sick, bruised colour and bony spikes all over the dome. Call before or after SetLevel.
     public void SetAbomination(bool on)

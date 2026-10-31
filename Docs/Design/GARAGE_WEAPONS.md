@@ -48,3 +48,4 @@ Death screen lists "Оружие на машине" (lost) and "Оружие н�
 ## Implementation log
 - 2026-10-17: death keeps storage, loses installed weapons; counts in garage; RestoreTruck stock fix; death summary lines.
 - 2026-10-17: items 1, 12, 16 of the garage list implemented.
+- 2026-10-28: garage option list shows as many rows as fit the screen (up to 16, scrollbar follows), twin variants indented 34 px more, details text 22 pt.

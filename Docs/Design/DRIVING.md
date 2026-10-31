@@ -106,3 +106,32 @@ Likely reason it feels fast: the orbit camera is 8 m behind with 60 deg FOV and 
 - 2026-10-22: tyre tracks expire after `TyreTracks.LifetimeDays` = 2 in-game days (clock = `GameManager.GameTime / (dayLengthMinutes*60)`, the one `DayNightCycle` uses; the debug hour offset does not age them), fading out (smoothstep) over the last `FadeDays` = 0.25 day. Quads in a cell are grouped into time slices of 0.05 day (1 real min at a 20 min day); a slice is drawn with one alpha via a `MaterialPropertyBlock` (`_BaseColor`) and dropped whole by a sweep once a second, so its arrays are freed (no per-quad timestamps, no extra bytes per quad). Save format 2 (`-2`, slices: born day + quads); old saves (format 1) load as born now and live a full 2 days. Expired slices are also dropped right after a load. Tested via eval by advancing `GameTime` (100 quads at t0, 50 at t+1.8 d: counts 150 -> 150 at 1.95 d -> 50 at 2.01 d -> 0 cells at 3.81 d; save/reload mid-fade and after expiry consistent; old format stream reads and stays aligned for blood). `TyreTracks.DebugAge(days)` ages all marks for tests.
 
 - 2026-10-28: tyre tracks on dirt/grass/field now look like pressed-in ruts (relief texture: dark groove with tread blocks between lighter raised edges, tinted per ground colour; road keeps the faint flat trace). Still a decal: the terrain is not displaced. `FadeDays` = 2 = `LifetimeDays`, linear fade over the whole life instead of the last 0.25 day. Not yet checked in Play Mode.
+
+## Per-truck drivetrains (2026-10-30)
+Each chassis has its own engine in `TruckSpecs` (`cylinders`, `diesel`, `redlineRpm`, `gears`, `axles`, `allWheelDrive`):
+
+| Truck | Engine | Redline | Gears | Drive |
+|---|---|---|---|---|
+| GAZ-AA | 4 cyl petrol | 2600 | 4 | 4x2 |
+| GAZ-53 | V8 petrol | 3400 | 4 | 4x2 |
+| GAZ-66 | V8 petrol | 3400 | 4 | 4x4 |
+| ZIL-130 | V8 petrol | 3400 | 5 | 4x2 |
+| ZIL-131 | V8 petrol | 3400 | 5 | 6x6 |
+| Ural-4320 | 6 cyl diesel | 2300 | 5 | 6x6 |
+| KamAZ-5320 | V8 diesel | 2800 | 10 (splitter) | 6x4 |
+| KrAZ-255 | V8 diesel | 2300 | 5 | 6x6 |
+
+- `Drivetrain.Profile` carries `redline`, `idle` and `rpmScale = redline / 3800`. Every tuned rpm (launch, shift points, limiter margins, rev rate) is scaled by it, so the F3 tuning still means the same thing on every truck. Tach scale, HUD and engine sound read `CarController.RedlineRpm/IdleRpm`.
+- Gear fractions: the old tables for 4-5 gears, geometric above (first gear 0.165). Shift time x sqrt(5/gears). With more than 6 gears and throttle > 0.7, the box skips a gear when gear+2 still pulls (KamAZ 0-60 went from 11.6 to 8.7 s).
+- AWD: motor torque is split front/rear (`frontDriveShare` 0.5 for 4x4 and tracks, 1/3 for 6x6). Traction control counts the front wheels too. Three-axle trucks get rear forward grip x1.2 (`TandemForwardGrip`).
+- **Root cause of "БУКСУЕТ" at 20-40 km/h on heavy trucks:** rear-drive only, plus WheelCollider instability under 25-30 kN wheel loads with 120 kg wheels (wheel rpm flipped sign every step). Fix: AWD, `ConfigureVehicleSubsteps(5, 12, 15)`, and wheel mass = max(120, truck mass x 0.025).
+- Wheelspin effects depend on the surface (`EmitWheelSpin`):
+  - road: pale rubber smoke
+  - dirt: brown dust and gravel (mud when raining)
+  - grass: light dust, green clippings and clods
+  - field: low heavy cloud and big clods
+  - All use `ImpactFx.Spray` / dust.
+- Exhaust: `EmitExhaust` puffs from the left rear of the cab; the rate follows rpm, and the soot follows load (darker on diesels).
+
+Test, road 0-60 km/h at full throttle (almost no spin): GAZ-AA 12.0 s, GAZ-53 8.0, GAZ-66 7.1, ZIL-130 7.7, ZIL-131 10.0, Ural 10.1, KamAZ 8.7, KrAZ 10.3 (before the fix it could not reach 40). On a field, AWD trucks reach 0-60 in about 14 s with little spin; rear-drive trucks spin somewhat (intended). Spin particles were counted in Play Mode (dust and chips emit on grass). They are small from the chase camera, so the size is to be judged by eye.
+- 2026-10-30: per-truck engines, AWD/6x6 torque split, wheel substeps and mass, KamAZ skip-shift, surface wheelspin effects, exhaust (see the section above). Compiled and tested by script in Play Mode.

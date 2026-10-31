@@ -199,8 +199,8 @@ public class Ps1WorldApplier : MonoBehaviour
             foreach (var amap in t.terrainData.alphamapTextures)
                 if (amap != null) { amap.filterMode = FilterMode.Point; amap.anisoLevel = 0; }
             t.heightmapPixelError = Mathf.Max(t.heightmapPixelError, 8f);
-            t.detailObjectDistance = Mathf.Min(t.detailObjectDistance, 40f);   // less tiny detail (grass) in the distance
-            t.detailObjectDensity *= 0.5f;
+            t.detailObjectDistance = Mathf.Min(t.detailObjectDistance, 65f);   // less tiny detail (grass) in the distance
+            t.detailObjectDensity *= 0.85f;
             terrains.Add(t);
         }
     }

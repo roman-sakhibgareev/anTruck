@@ -36,7 +36,7 @@ public class GarageUI : MonoBehaviour
     void Update()
     {
         if (!IsOpen) return;
-        if (!Truck.InGarage) Close();
+        if (!Truck.InGarage && !TestPolygon.Contains(Truck.transform.position)) Close();
         else if (BaseWindowOpen) baseWindow.Refresh();
     }
 

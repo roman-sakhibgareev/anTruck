@@ -20,7 +20,7 @@ public class GarageView : MonoBehaviour
     public CameraFollow cameraFollow;
     public Action BaseRequested, CloseRequested;
 
-    // Equipment = orb magnet + survive-death tiers (GARAGE_EQUIPMENT.md). Cargo is shown greyed out: no carry limit any more.
+    // Equipment = orb magnet + survive-death tiers (GARAGE_EQUIPMENT.md). Cargo = bio carried before overload slows the truck.
     enum Place { Chassis, Mount, Platform, Wheels, Armor, Cargo, Fuel, Engine, Ammo, Skills, Trailers, Equipment }
 
     class Option
@@ -34,7 +34,8 @@ public class GarageView : MonoBehaviour
         public bool isSkill;            // truck skill (SKILLS.md)
         public SkillType skill;
         public bool isTrailer;          // gun trailer (TRAILERS.md)
-        public int trailer;             // 0 = first (hangs on the truck), 1 = second (behind the first)
+        public int trailer;             // 0 = first (hangs on the truck), 1 = second (behind the first), HeavyTrailer = heavy; armor: trailer index
+        public bool isTrailerArmor;     // next armor tier of trailer 'trailer'
         public bool isEngine;           // engine upgrade (ENGINE_UPGRADES.md): engineStage 0..2 = stage, -1 = swap to the next engine
         public int engineStage;
     }
@@ -101,7 +102,7 @@ public class GarageView : MonoBehaviour
     static readonly Color Selected = Color.white;
     static readonly Color MarkerIdle = new Color(1f, 0.8f, 0.2f, 0.8f);
     static readonly Color MarkerSelected = new Color(0.3f, 1f, 0.45f, 0.95f);
-    static readonly StatType[] TruckStatList = { StatType.MaxHealth, StatType.Speed, StatType.Grip, StatType.FuelCapacity };   // no Capacity: no carry limit
+    static readonly StatType[] TruckStatList = { StatType.MaxHealth, StatType.Speed, StatType.Grip, StatType.FuelCapacity, StatType.Capacity };
     static readonly StatType[] WeaponStatList = { StatType.Damage, StatType.FireRate, StatType.Range, StatType.Spread, StatType.TurnSpeed };
 
     public bool IsOpen => root != null && root.activeSelf;
@@ -185,7 +186,7 @@ public class GarageView : MonoBehaviour
                 for (int i = 0; i < Truck.Weapons.mountSets.Length; i++) options.Add(new Option { set = i });
                 break;
             case Place.Wheels: AddSlot(PartSlot.Wheels); break;
-            case Place.Armor: AddSlot(PartSlot.Armor); break;
+            case Place.Armor: AddSlot(PartSlot.Armor); AddSlot(PartSlot.Dozer); break;
             case Place.Cargo: AddSlot(PartSlot.Cargo); break;
             case Place.Fuel: AddSlot(PartSlot.Fuel); break;
             case Place.Equipment:
@@ -207,6 +208,9 @@ public class GarageView : MonoBehaviour
                 break;
             case Place.Trailers:
                 for (int t = 0; t < TruckTrailers.Max; t++) options.Add(new Option { isTrailer = true, trailer = t });
+                options.Add(new Option { isTrailer = true, trailer = HeavyTrailer });
+                for (int t = 0; t < Loadout.CommittedTrailerCount && t < Truck.Trailers.Count; t++)
+                    options.Add(new Option { isTrailerArmor = true, trailer = t });
                 break;
             case Place.Engine:
                 for (int s = 0; s < EngineConfig.StageCount; s++) options.Add(new Option { isEngine = true, engineStage = s });
@@ -312,7 +316,8 @@ public class GarageView : MonoBehaviour
     {
         if (o.chassis != null) return o.chassis.name;
         if (o.set >= 0) return Truck.Weapons.mountSets[o.set].name;
-        if (o.isTrailer) return o.trailer == 0 ? "Прицеп с орудием" : "Второй прицеп (за первым)";
+        if (o.isTrailer) return o.trailer == HeavyTrailer ? "Тяжёлый прицеп (вместо двух)" : o.trailer == 0 ? "Прицеп с орудием" : "Второй прицеп (за первым)";
+        if (o.isTrailerArmor) return $"Броня прицепа {o.trailer + 1}  <size=15>(ур. {Truck.Trailers.ArmorOf(o.trailer)} из {TruckTrailers.MaxArmor})</size>";
         if (o.isEngine) return o.engineStage < 0 ? "Замена: " + EngineConfig.Engines[Truck.Engine.EngineIndex + 1].name : EngineConfig.Stages[o.engineStage].name;
         if (o.isSkill && o.skill == SkillType.Repair) return $"{SkillInfo.Name(o.skill)}  [{SkillInfo.KeyName(o.skill)}]  ур. {Truck.Skills.RepairLevel}";
         if (o.isSkill) return $"{SkillInfo.Name(o.skill)}  [{SkillInfo.KeyName(o.skill)}]";
@@ -331,7 +336,12 @@ public class GarageView : MonoBehaviour
     {
         if (o.chassis != null) return o.chassis.id == (Loadout.CommittedChassis ?? TruckSpecs.StartingTruck);
         if (o.set >= 0) return o.set == Loadout.CommittedMountSet;
-        if (o.isTrailer) return o.trailer < Loadout.CommittedTrailerCount;
+        if (o.isTrailer)
+        {
+            bool heavy = Loadout.CommittedTrailerLayout == TruckTrailers.HeavyLayout;
+            return o.trailer == HeavyTrailer ? heavy : !heavy && o.trailer < Loadout.CommittedTrailerCount;
+        }
+        if (o.isTrailerArmor) return o.trailer >= Truck.Trailers.Count || Truck.Trailers.ArmorOf(o.trailer) >= TruckTrailers.MaxArmor;
         if (o.isEngine) return o.engineStage >= 0 && o.engineStage < Truck.Engine.Stage;
         if (o.isSkill && o.skill == SkillType.Repair) return Truck.Skills.RepairLevel >= SkillInfo.RepairMaxLevel;
         if (o.isSkill) return Truck.Skills.Owns(o.skill);
@@ -342,25 +352,56 @@ public class GarageView : MonoBehaviour
 
     bool SameOption(Option a, Option b) => a != null && b != null && a.part == b.part && a.set == b.set && a.chassis == b.chassis
                                            && a.isAmmo == b.isAmmo && a.ammo == b.ammo && a.isSkill == b.isSkill && a.skill == b.skill
-                                           && a.isTrailer == b.isTrailer && a.trailer == b.trailer && a.isEngine == b.isEngine && a.engineStage == b.engineStage;
+                                           && a.isTrailer == b.isTrailer && a.isTrailerArmor == b.isTrailerArmor && a.trailer == b.trailer
+                                           && a.isEngine == b.isEngine && a.engineStage == b.engineStage;
 
-    // What buying / installing the option costs and does (run after the preview is undone).
-    Deal DealFor(Option o)
+    const int HeavyTrailer = 9;   // Option.trailer of the heavy trailer row
+
+    // What buying / installing the option costs and does (run after the preview is undone). 'geometry' = also the
+    // gun-vs-gun room check (pedestal + clearance runs, ~0.1-0.5 s per new gun): only for the selected option, never per row.
+    Deal DealFor(Option o, bool geometry = true)
     {
         int pid = PlayerId;
         if (o.isTrailer && IsCommitted(o))
         {
-            if (o.trailer != Loadout.CommittedTrailerCount - 1) return new Deal { label = "Сначала сними последний прицеп", enabled = false };
+            if (o.trailer != HeavyTrailer && o.trailer != Loadout.CommittedTrailerCount - 1) return new Deal { label = "Сначала сними последний прицеп", enabled = false };
             return new Deal { label = "Снять прицеп", enabled = true, run = () => WorldActions.TryRemoveTrailer(pid) };
         }
+        if (o.isTrailerArmor)
+        {
+            int ti = o.trailer;
+            // Worn plates first (base repairs never mend them, ARMOR_PLATES.md).
+            if (ti < Truck.Trailers.Count && Truck.Trailers.ArmorRefitPrice(ti) > 0)
+            {
+                int rc = Truck.Trailers.ArmorRefitPrice(ti);
+                return new Deal { label = $"Заменить плиты — {rc} био", enabled = Storage >= rc, run = () => WorldActions.TryRefitTrailerArmor(pid, ti) };
+            }
+            if (IsCommitted(o)) return new Deal { label = "Максимум", enabled = false };
+            int ac = TruckTrailers.ArmorPrice(Truck.Trailers.KindOf(ti), Truck.Trailers.ArmorOf(ti) + 1);
+            return new Deal { label = $"Усилить — {ac} био", enabled = Storage >= ac, run = () => WorldActions.TryBuyTrailerArmor(pid, ti) };
+        }
+        if (o.isTrailer && o.trailer == HeavyTrailer && !IsCommitted(o))
+        {
+            if (Loadout.CommittedTrailerLayout != 0) return new Deal { label = "Сначала сними малые прицепы", enabled = false };
+            int hc = TruckTrailers.HeavyPrice;
+            return new Deal { label = $"Купить — {hc} био", enabled = Storage >= hc, run = () => WorldActions.TryBuyHeavyTrailer(pid) };
+        }
+        if (o.isTrailer && !IsCommitted(o) && Loadout.CommittedTrailerLayout == TruckTrailers.HeavyLayout)
+            return new Deal { label = "Сначала сними тяжёлый прицеп", enabled = false };
         if ((o.isSkill || o.isEngine) && IsCommitted(o)) return new Deal { label = o.isTrailer ? "Куплен" : "Куплено", enabled = false };
+        if (o.part != null && o.part.slot == PartSlot.Armor && IsCommitted(o) && Truck.Armor != null && Truck.Armor.RefitPrice > 0)
+        {
+            int rc = Truck.Armor.RefitPrice;
+            return new Deal { label = $"Заменить плиты — {rc} био", enabled = Storage >= rc, run = () => WorldActions.TryRefitArmor(pid) };
+        }
         if (IsCommitted(o)) return new Deal { label = "Установлено", enabled = false };
         if (o.isTrailer)
         {
             int owned = Loadout.CommittedTrailerCount;
-            if (o.trailer > owned) return new Deal { label = "Сначала купи первый прицеп", enabled = false };
-            int cost = WorldActions.TrailerPrice(owned);
-            return new Deal { label = $"Купить — {cost} био", enabled = Storage >= cost, run = () => WorldActions.TryBuyTrailer(pid) };
+            int tr = o.trailer;
+            int cost = WorldActions.TrailersPrice(owned, tr);   // missing trailers in front are paid too
+            string withFirst = tr > owned ? $" (с {tr - owned} пред.)" : "";
+            return new Deal { label = $"Купить — {cost} био{withFirst}", enabled = Storage >= cost, run = () => WorldActions.TryBuyTrailer(pid, tr) };
         }
         if (o.isEngine)
         {
@@ -415,31 +456,43 @@ public class GarageView : MonoBehaviour
         Func<bool> buy = () => WorldActions.TryPurchasePart(pid, part.id, m);
         if (part.slot == PartSlot.Weapon)
         {
-            if (WeaponUnfit(part))
-                return new Deal { label = $"Нужен грузовик от {part.weapon.minChassisMassKg / 1000f:0.#} т ({MinTruckName(part.weapon.minChassisMassKg)})", enabled = false };
+            string problem = part.weapon != null ? Truck.Weapons.FitProblem(m, part.weapon, geometry) : null;
+            if (problem != null) return new Deal { label = problem, enabled = false };
             int cost = WorldActions.WeaponCost(Loadout, part, m, out bool fromStorage, out _);
             if (fromStorage) return new Deal { label = "Установить со склада — бесплатно", enabled = true, run = buy };
             if (cost <= 0) return new Deal { label = "Установить — бесплатно", enabled = true, run = buy };
             return new Deal { label = $"Купить — {cost} био", enabled = Storage >= cost, run = buy };
         }
-        if (part.slot == PartSlot.Cargo && !part.isDefault) return new Deal { label = "Не нужно — кузов без лимита", enabled = false };
         if (IsEquipment(part.slot) && TierIndex(part) < TierIndex(Loadout.CommittedPart(part.slot))) return new Deal { label = "Уже стоит уровень выше", enabled = false };
-        if (part.price <= 0) return new Deal { label = "Установить — бесплатно", enabled = true, run = buy };
-        return new Deal { label = $"Купить — {part.price} био", enabled = Storage >= part.price, run = buy };
+        int partCost = WorldActions.PartCost(Loadout, part);   // skipped lower tiers are paid too
+        if (partCost <= 0) return new Deal { label = "Установить — бесплатно", enabled = true, run = buy };
+        int skippedTiers = WorldActions.SkippedTiers(Loadout, part);
+        string skippedLabel = skippedTiers > 0 ? $" (с {skippedTiers} пред. ур.)" : "";
+        return new Deal { label = $"Купить — {partCost} био{skippedLabel}", enabled = Storage >= partCost, run = buy };
     }
 
-    // A gun the committed truck is too light for (trailers carry anything).
+    // A gun too heavy for this mount or for the payload left with the other guns (the list rows; the deal also checks room).
     bool WeaponUnfit(TruckPart part) =>
-        part != null && part.slot == PartSlot.Weapon && part.weapon != null && !Truck.Weapons.IsTrailerMount(mount)
-        && !part.weapon.FitsChassis(TruckSpecs.Get(Loadout.CommittedChassis));
+        part != null && part.slot == PartSlot.Weapon && part.weapon != null && Truck.Weapons.FitProblem(mount, part.weapon, false) != null;
 
-    // The lightest truck model that can carry a gun of this minimum mass.
+    // Weight of the guns on the truck's own mounts now, kg.
+    float PayloadUsed()
+    {
+        float kg = 0f;
+        for (int m = 0; m < Truck.Weapons.TruckMountCount; m++)
+        {
+            var p = Loadout.GetWeapon(m);
+            if (p != null && p.weapon != null) kg += p.weapon.WeightKg;
+        }
+        return kg;
+    }
+
+    // The smallest truck whose payload takes a gun of this weight.
     static string MinTruckName(float kg)
     {
-        TruckSpec best = null;
         foreach (var spec in TruckSpecs.All)
-            if (spec.massKg >= kg && (best == null || spec.massKg < best.massKg)) best = spec;
-        return best != null ? best.name : "-";
+            if (spec.PayloadKg >= kg) return spec.name;
+        return "-";
     }
 
     static bool IsEquipment(PartSlot slot) => slot == PartSlot.Magnet || slot == PartSlot.Revive || slot == PartSlot.NightVision || slot == PartSlot.Optics;
@@ -453,7 +506,7 @@ public class GarageView : MonoBehaviour
     {
         if (SameOption(o, previewing)) return;
         CancelPreview();
-        if (o.isSkill || o.isAmmo || o.isEngine)
+        if (o.isSkill || o.isAmmo || o.isEngine || o.isTrailerArmor)
         {
             // Nothing goes on the truck; the option is only selected so the details and the buy button show.
             previewing = o;
@@ -470,7 +523,7 @@ public class GarageView : MonoBehaviour
         {
             // The trailers (and the second one behind the first) are put on the truck for a look; the buy button pays.
             Loadout.BeginPreview();
-            Loadout.SetTrailerCount(o.trailer + 1);
+            Loadout.SetTrailerLayout(o.trailer == HeavyTrailer ? TruckTrailers.HeavyLayout : o.trailer + 1);
             previewing = o;
             Refresh();
             return;
@@ -656,6 +709,7 @@ public class GarageView : MonoBehaviour
             AddHotspot(Place.Trailers);
             AddHotspot(Place.Wheels);
             AddHotspot(Place.Armor);
+            AddHotspot(Place.Cargo);
             AddHotspot(Place.Fuel);
             AddHotspot(Place.Equipment);
             AddHotspot(Place.Engine);
@@ -768,10 +822,10 @@ public class GarageView : MonoBehaviour
             bool committed = IsCommitted(o);
             bool shown = SameOption(o, previewing);
             bool ownedAmmo = o.isAmmo && Truck.Ammo.Owns(Loadout.GetWeapon(ammoMount), o.ammo);
-            var deal = DealFor(o);
+            var deal = DealFor(o, false);
             row.name.text = (o.chassis != null && !game.baseController.IsTruckUnlocked(o.chassis.id) ? "<color=#" + SovietUI.Hex(SovietUI.Muted) + ">" + OptionName(o) + "</color>" : "" + OptionName(o) + "")
                             + "\n<size=16>" + Summary(o) + "</size>";
-            row.tag.text = committed ? (o.isSkill || o.isEngine ? "куплено" : "установлено") : shown && !o.isAmmo ? "<color=#" + SovietUI.Hex(SovietUI.Amber) + ">просмотр</color>" : PriceTag(o, deal);
+            row.tag.text = committed ? (o.isTrailerArmor ? "максимум" : o.isSkill || o.isEngine ? "куплено" : "установлено") : shown && !o.isAmmo ? "<color=#" + SovietUI.Hex(SovietUI.Amber) + ">просмотр</color>" : PriceTag(o, deal);
             bool unfit = o.set < 0 && !committed && WeaponUnfit(o.part);
             row.bg.color = committed ? Installed : shown ? Previewed : ownedAmmo ? Installed : unfit ? new Color(0.72f, 0.72f, 0.72f, 1f) : Color.white;
         }
@@ -841,11 +895,11 @@ public class GarageView : MonoBehaviour
         {
             case Place.Mount:
                 return Truck.Weapons.IsTrailerMount(mount) ? $"Прицеп {Truck.Weapons.TrailerOfMount(mount) + 1}  <size=18>— орудие на прицепе</size>" : $"Крепление {mount + 1}  <size=18>— оружие</size>";
-            case Place.Trailers: return "Прицепы  <size=18>— по одному орудию на прицеп, до двух в «поезде»</size>";
+            case Place.Trailers: return "Прицепы  <size=18>— по одному орудию на прицеп: два малых или один тяжёлый</size>";
             case Place.Platform: return "Платформа  <size=18>— сколько креплений под оружие</size>";
             case Place.Wheels: return "Колёса";
             case Place.Armor: return "Броня";
-            case Place.Cargo: return "Кузов  <size=18>— не нужен: биомассы влезает сколько угодно</size>";
+            case Place.Cargo: return "Кузов  <size=18>— сколько биомассы везти без перегруза; сверх ёмкости грузовик тяжелеет и замедляется</size>";
             case Place.Fuel: return "Топливный бак  <size=18>— дальность поездки, заправка в ангаре</size>";
             case Place.Equipment: return "Оснащение  <size=18>— магнит сфер, «второе дыхание», ночное видение</size>";
             case Place.Engine: return "Двигатель  <size=18>— мощность и скорость, три ступени</size>";
@@ -861,8 +915,14 @@ public class GarageView : MonoBehaviour
         if (o.isTrailer)
         {
             if (IsCommitted(o)) return "куплен";
-            int tp = WorldActions.TrailerPrice(o.trailer);
+            int tp = o.trailer == HeavyTrailer ? TruckTrailers.HeavyPrice : WorldActions.TrailersPrice(Loadout.CommittedTrailerCount, o.trailer);
             return (Storage >= tp ? "" : "<color=#" + SovietUI.Hex(SovietUI.Danger) + ">") + tp + " био" + (Storage >= tp ? "" : "</color>");
+        }
+        if (o.isTrailerArmor)
+        {
+            if (IsCommitted(o)) return "максимум";
+            int ap = TruckTrailers.ArmorPrice(Truck.Trailers.KindOf(o.trailer), Truck.Trailers.ArmorOf(o.trailer) + 1);
+            return (Storage >= ap ? "" : "<color=#" + SovietUI.Hex(SovietUI.Danger) + ">") + ap + " био" + (Storage >= ap ? "" : "</color>");
         }
         if (o.isEngine)
         {
@@ -883,10 +943,10 @@ public class GarageView : MonoBehaviour
             return (Storage >= cost ? "" : "<color=#" + SovietUI.Hex(SovietUI.Danger) + ">") + cost + " био/слот" + (Storage >= cost ? "" : "</color>");
         }
         if (o.set >= 0 && Loadout.OwnsMountSet(o.set)) return "куплена";
-        if (o.set < 0 && WeaponUnfit(o.part)) return SovietUI.Rich.Mute($"от {o.part.weapon.minChassisMassKg / 1000f:0.#} т");
-        if (o.part != null && (IsEquipment(o.part.slot) && TierIndex(o.part) < TierIndex(Loadout.CommittedPart(o.part.slot)) || o.part.slot == PartSlot.Cargo && !o.part.isDefault))
-            return SovietUI.Rich.Mute(o.part.slot == PartSlot.Cargo ? "не нужен" : "ниже");
-        int price = o.set >= 0 ? Truck.Weapons.mountSets[o.set].price : o.part.price;
+        if (o.set < 0 && WeaponUnfit(o.part)) return SovietUI.Rich.Mute($"{o.part.weapon.WeightKg / 1000f:0.#} т");
+        if (o.part != null && IsEquipment(o.part.slot) && TierIndex(o.part) < TierIndex(Loadout.CommittedPart(o.part.slot)))
+            return SovietUI.Rich.Mute("ниже");
+        int price = o.set >= 0 ? Truck.Weapons.mountSets[o.set].price : WorldActions.PartCost(Loadout, o.part);
         if (o.set < 0 && o.part.slot == PartSlot.Weapon)
         {
             price = WorldActions.WeaponCost(Loadout, o.part, mount, out bool fromStorage, out _);
@@ -899,8 +959,20 @@ public class GarageView : MonoBehaviour
     string Summary(Option o)
     {
         if (o.chassis != null) return ChassisBonus(o.chassis);
-        if (o.set >= 0) return $"креплений: {Truck.Weapons.mountSets[o.set].mounts.Length}";
-        if (o.isTrailer) return o.trailer == 0 ? "одно орудие, цепляется к грузовику" : "ещё одно орудие, цепляется к первому прицепу";
+        if (o.set >= 0) return $"креплений: {Truck.Weapons.mountSets[o.set].mounts.Length}, грузоподъёмность {TruckSpecs.Get(Loadout.CommittedChassis).PayloadKg / 1000f:0.#} т";
+        if (o.isTrailer && o.trailer == HeavyTrailer)
+            return $"двухосный, одно тяжёлое орудие до {TruckTrailers.HeavyPayloadKg / 1000f:0} т: БМ-13, БМ-21, ТОС-1А, «Ураган», «Смерч»; прочность {TruckTrailers.MaxHealthOf(TruckTrailers.Kind.Heavy, 0):0}";
+        if (o.isTrailer) return (o.trailer == 0 ? "одно орудие до 1,5 т (и «Буря-6»), цепляется к грузовику" : "ещё одно орудие, цепляется к первому прицепу")
+                                + $"; прочность {TruckTrailers.MaxHealthOf(TruckTrailers.Kind.Small, 0):0}";
+        if (o.isTrailerArmor)
+        {
+            var trs = Truck.Trailers;
+            if (o.trailer >= trs.Count) return "";
+            int cur = trs.ArmorOf(o.trailer), next = Mathf.Min(cur + 1, TruckTrailers.MaxArmor);
+            string plates = cur > 0 ? $"плиты {trs.ArmorHitsOf(o.trailer):0}/{trs.MaxArmorHitsOf(o.trailer)} ударов; " : "";
+            return plates + $"ур. {next}: урон −{Mathf.RoundToInt((1f - TruckTrailers.ArmorDamageMult[next]) * 100f)}%, " +
+                   $"плиты на {TruckTrailers.MaxArmorHits(trs.KindOf(o.trailer), next)} ударов, потом отваливаются";
+        }
         if (o.isEngine) return EngineSummary(o);
         if (o.isSkill && o.skill == SkillType.Repair)
             return $"всегда доступно, клавиша {SkillInfo.KeyName(o.skill)}, {SkillInfo.RepairUseSeconds(Truck.Skills.RepairLevel):0} с работы, перезарядка {SkillInfo.RepairCooldown(Truck.Skills.RepairLevel):0} с";
@@ -923,8 +995,30 @@ public class GarageView : MonoBehaviour
         if (p.slot == PartSlot.Revive) return $"переживает смертельный удар: {p.reviveCharges} {Charges(p.reviveCharges)} (разово)";
         if (p.slot == PartSlot.NightVision) return p.nvgLevel >= 2 ? "зелёно-синее изображение, 4 трубки, клавиша X" : "зелёное изображение, 1 трубка, клавиша X";
         if (p.slot == PartSlot.Optics) return $"дальность всех орудий +{Mathf.RoundToInt(p.modifiers[0].value * 100f)}%";
-        if (p.slot == PartSlot.Cargo && !p.isDefault) return "не нужен — кузов без лимита";
+        if (p.slot == PartSlot.Dozer)
+        {
+            // DOZER.md: front rams only.
+            int dt = Mathf.Clamp(catalog.ForSlot(PartSlot.Dozer).IndexOf(p), 0, 3);
+            if (dt <= 0) return "таран передом без бонусов";
+            string s = $"таран передом: урон ×{TruckDozer.DamageMul[dt]:0.#}, с {Mathf.RoundToInt(TruckDozer.MinSpeed[dt] * 3.6f)} км/ч, грузовику −{Mathf.RoundToInt((1f - TruckDozer.SelfMul[dt]) * 100f)}%";
+            if (dt >= 2) s += ", отбрасывает, шипы не ранят";
+            if (p.modifiers.Length > 0) s += $", скорость {Mathf.RoundToInt(p.modifiers[0].value * 100f)}%";
+            return s;
+        }
         sb.Clear();
+        if (p.slot == PartSlot.Armor && Truck.Armor != null)
+        {
+            // Breakable plates (ARMOR_PLATES.md): totals with the lower tiers, wear of the bought ones.
+            int tier = Truck.Armor.TierOf(p);
+            if (tier <= 0) return "без плит";
+            if (Loadout.CommittedPart(PartSlot.Armor) == p)
+                sb.Append("плиты ").Append(Mathf.CeilToInt(Truck.Armor.Hits)).Append('/').Append(Truck.Armor.MaxHits).Append(" ударов; ");
+            sb.Append("урон −").Append(Mathf.RoundToInt(TruckArmor.ReductionOfTier(tier) * 100f)).Append("%, ")
+              .Append(TruckArmor.MaxHitsOfTier(tier)).Append(" ударов");
+            foreach (var mod in p.modifiers)
+                sb.Append(", ").Append(StatInfo.Name(mod.stat)).Append(' ').Append(mod.kind == ModifierKind.Percent ? (mod.value > 0 ? "+" : "") + Mathf.RoundToInt(mod.value * 100f) + "%" : mod.value.ToString("0.#"));
+            return sb.ToString();
+        }
         if (TruckPart.Stacks(p.slot) && p.modifiers.Length > 0)
         {
             // Stacking tier: the increment it adds and the total with the lower tiers.
@@ -1007,7 +1101,7 @@ public class GarageView : MonoBehaviour
             if (w.rocket) sb.Append("<size=18>").Append(w.guidance == WeaponDefinition.Guidance.Homing ? "Управляемые ракеты: самонаведение на цель"
                 : w.guidance == WeaponDefinition.Guidance.TopAttack ? "Управляемые ракеты: заходят на цель сверху" : "Неуправляемые ракеты: летят по прямой").Append("</size>\n");
             if (w.magazine > 0) sb.Append($"<size=18>Обойма {Mathf.Max(w.magazine, Mathf.RoundToInt(w.magazine * Truck.Stats.MagazineFactor))}, перезарядка {w.reloadTime / Truck.Stats.ReloadSpeed:0.#} с</size>\n");
-            if (w.minChassisMassKg > 0f) sb.Append($"<size=18>Грузовик от {w.minChassisMassKg / 1000f:0.#} т ({MinTruckName(w.minChassisMassKg)})</size>\n");
+            sb.Append($"<size=18>Масса {w.WeightKg:0} кг (с {MinTruckName(w.WeightKg)}); загрузка {PayloadUsed():0} из {TruckSpecs.Get(Loadout.CommittedChassis).PayloadKg:0} кг</size>\n");
             if (w.splashRadius > 0f) sb.Append($"<size=18>Разрыв: {w.splashRadius:0.#} м</size>\n");
             if (w.falloffMinFactor < 1f) sb.Append($"<size=18>Урон {w.falloffMinFactor * 100f:0}% на {w.falloffEnd:0} м</size>\n");
             if (w.piercingChance > 0f) sb.Append("<size=20>").Append(PierceTip(w)).Append("</size>\n");
@@ -1019,7 +1113,10 @@ public class GarageView : MonoBehaviour
         if (place == Place.Wheels) sb.Append('\n').Append(stats.Tire.Details());
         if (place == Place.Equipment) EquipmentDetails();
         if (place == Place.Platform || place == Place.Chassis)
-            sb.Append($"<size=18>Креплений под оружие: {Truck.Weapons.MountCount}</size>\n");
+        {
+            var spec = TruckSpecs.Get(Truck.Chassis != null ? Truck.Chassis.Current : null);
+            sb.Append($"<size=18>Креплений под оружие: {Truck.Weapons.TruckMountCount} (до {spec.MaxMounts}), загрузка {PayloadUsed():0} из {spec.PayloadKg:0} кг</size>\n");
+        }
         if (previewing == null) sb.Append("\n<size=17><color=#" + SovietUI.Hex(SovietUI.Muted) + ">Выбери вариант в списке — он встанет на грузовик для просмотра.</color></size>");
         return sb.ToString();
     }
@@ -1103,10 +1200,13 @@ public class GarageView : MonoBehaviour
     {
         var tr = Truck.Trailers;
         var tuning = DriveTuning.Instance;
-        sb.Append("<size=19>Прицеп нужен только для ещё одного орудия на своём креплении. Купленный прицеп едет за грузовиком (до двух, второй за первым) и пропадает вместе с грузовиком. ");
-        sb.Append("Муравьи прицеп не трогают. Орудие ставится на крепление «Прицеп N» слева.</size>\n");
+        sb.Append("<size=19>Прицеп нужен для ещё одного орудия на своём креплении. Малых прицепов можно два (второй за первым), тяжёлый — один, зато он везёт реактивную артиллерию. ");
+        sb.Append("Муравьи грызут прицеп: если его разобьют, он пропадает вместе с орудием. На базе прицеп чинится вместе с грузовиком. Орудие ставится на крепление «Прицеп N» слева.</size>\n");
         sb.Append($"<size=18>Сейчас прицепов: {Loadout.CommittedTrailerCount}");
         if (tr.Count > 0) sb.Append($", масса {tr.TotalMass:0} кг");
+        if (!Loadout.Previewing)
+            for (int i = 0; i < tr.Count; i++)
+                sb.Append($"\nПрицеп {i + 1}{(tr.KindOf(i) == TruckTrailers.Kind.Heavy ? " (тяжёлый)" : "")}: прочность {tr.HealthOf(i):0}/{tr.MaxHealthOf(i):0}, броня {tr.ArmorOf(i)}");
         sb.Append($"\nРуль −{Mathf.RoundToInt(tuning.trailerSteerPenalty * 100f)}% за прицеп, разгон и торможение тяжелее.</size>\n");
         if (previewing == null) sb.Append("\n<size=17><color=#" + SovietUI.Hex(SovietUI.Muted) + ">Выбери прицеп в списке — он прицепится к грузовику для просмотра.</color></size>");
         return sb.ToString();
@@ -1285,12 +1385,6 @@ public class GarageView : MonoBehaviour
             var pp = p;
             var b = SovietUI.FlatButton("Place_" + p, left.transform, () => Select(pp, pp == Place.Mount ? mount : pp == Place.Ammo ? ammoMount : 0), out var label, 22);
             label.text = p == Place.Skills ? "Умения" : p == Place.Platform ? "Платформа" : p == Place.Wheels ? "Колёса" : p == Place.Armor ? "Броня" : p == Place.Cargo ? "Кузов" : p == Place.Fuel ? "Топливный бак" : p == Place.Engine ? "Двигатель" : p == Place.Chassis ? "Грузовик" : p == Place.Ammo ? "Боеприпасы" : p == Place.Trailers ? "Прицепы" : p == Place.Equipment ? "Оснащение" : "Оружие";
-            if (p == Place.Cargo)
-            {
-                // No carry limit any more: the cargo tiers stay in the data but are off sale.
-                b.interactable = false;
-                label.text = SovietUI.Rich.Mute("Кузов (не нужен)");
-            }
             UIFactory.Place((RectTransform)b.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, y - 46f), new Vector2(-10f, y));
             placeButtons.Add(b);
             placeLabels.Add(label);

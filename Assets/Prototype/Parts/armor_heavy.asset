@@ -19,9 +19,6 @@ MonoBehaviour:
   isDefault: 0
   visual: 4
   modifiers:
-  - stat: 0
-    kind: 1
-    value: 1
   - stat: 1
     kind: 1
     value: -0.1

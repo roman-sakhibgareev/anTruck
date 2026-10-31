@@ -14,7 +14,7 @@ public class WeaponDefinition : ScriptableObject
     public GameObject model;
     [Tooltip("spec: spacer_class")]
     public string spacerClass = "S";
-    [Tooltip("spec: barrel_axis_height — barrel axis above the weapon base.")]
+    [Tooltip("Barrel axis above the foot of the rotating cradle (filled by the scene builder from the model).")]
     public float barrelAxisHeight = 1.65f;
     [Tooltip("spec: barrel_reach_forward — muzzle distance in front of the yaw axis.")]
     public float barrelReach = 1f;
@@ -73,8 +73,10 @@ public class WeaponDefinition : ScriptableObject
     public float spinSpeed = 0f;
 
     [Header("Fit and ammo rules (Docs/Design/NEW_GUNS.md)")]
-    [Tooltip("The chassis must weigh at least this much (TruckSpec.massKg) to carry the gun; 0 = any truck.")]
+    [Tooltip("Old curb-weight gate, display only now: the payload (weightKg vs TruckSpec.PayloadKg) decides the fit.")]
     public float minChassisMassKg = 0f;
+    [Tooltip("Gun + mount + ready ammo, kg; counts against the truck / trailer payload and is added to the rigidbody. 0 = known per weapon id (Docs/Design/WEAPON_PLATFORMS.md).")]
+    public float weightKg = 0f;
     [Tooltip("Bit per AmmoType (1 << (int)type) of ammo packs this gun cannot use: heavy shells already burst, so explosive / piercing packs are refused.")]
     public int ammoBlockMask = 0;
 
@@ -94,6 +96,8 @@ public class WeaponDefinition : ScriptableObject
     [Header("Clearance (filled by the scene builder)")]
     [Tooltip("Swept profile of the rotating base (<prefix>_Yaw): per height band x = bottom, y = top, z = max radius from the yaw axis.")]
     public Vector3[] baseProfile = new Vector3[0];
+    [Tooltip("Radius of the bearing ring on top of the fixed pedestal (WeaponStand): the cradle's footprint.")]
+    public float standRadius;
 
     // Fallback radius for base towers that have no weapon stats.
     public const float CommonRange = 40f;
@@ -114,7 +118,45 @@ public class WeaponDefinition : ScriptableObject
     }
 
     public bool Accepts(AmmoType t) => (ammoBlockMask & (1 << (int)t)) == 0;
-    public bool FitsChassis(TruckSpec s) => s == null || s.massKg >= minChassisMassKg;
+    // Alone on a truck: does the gun fit the payload at all? (The garage checks the sum, WeaponPayload.)
+    public bool FitsChassis(TruckSpec s) => s == null || WeightKg <= s.PayloadKg;
+
+    // Mount weight classes (WEAPON_PLATFORMS.md): cab ring and tail pintles take light guns only.
+    public const float LightMountKg = 600f;
+
+    public float WeightKg
+    {
+        get
+        {
+            if (weightKg > 0f) return weightKg;
+            bool twin = id != null && id.EndsWith("_twin");
+            string b = twin ? id.Substring(0, id.Length - 5) : id;
+            float w;
+            switch (b)
+            {
+                case "spas12": w = 100f; break;
+                case "hmg127": case "tower_hmg127": case "rpg_single": case "atgm_fagot": w = 200f; break;
+                case "minigun": case "rocket_pod_5": case "rocket_pod_32": w = 300f; break;
+                case "rocket_pod_8": w = 500f; break;
+                case "cannon20": w = 600f; break;
+                case "rocket_pod_13": w = 800f; break;
+                case "cannon30": case "rocket_block_16": w = 1000f; break;
+                case "rail_missiles": w = 1200f; break;
+                case "canister": w = 1500f; break;
+                case "gun50": w = 1800f; break;
+                case "mlrs_bm13": w = 2000f; break;
+                case "gun80": w = 2200f; break;
+                case "rotary_burya": case "rocket_pod_24": case "atgm_topattack": w = 2500f; break;
+                case "mlrs_bm21": case "howitzer122": w = 3000f; break;
+                case "howitzer152": w = 4500f; break;
+                case "mlrs_tos1a": w = 6000f; break;
+                case "mlrs_uragan": w = 7000f; break;
+                case "rocket_block_12": w = 8500f; break;
+                default: w = Mathf.Max(100f, minChassisMassKg * 0.4f); break;
+            }
+            return twin ? w * 1.6f : w;
+        }
+    }
     public static int Mask(params AmmoType[] types) { int m = 0; foreach (var t in types) m |= 1 << (int)t; return m; }
 
     public float TurnSpeed => baseTurnSpeed * turnSpeedMultiplier;

@@ -10,6 +10,9 @@ public class SaveData
     public int version = 1;
     public int seed;
     public float gameTime;
+    // Clock shift and forced weather (debug / scripted); -1 = weather follows the seed.
+    public float clockOffsetHours;
+    public int forcedWeather = -1;
     // Header for the main menu's Continue card (missing in older files: 0).
     public long savedAtUtc;
     public int level;
@@ -26,6 +29,8 @@ public class SaveData
     public HiddenTruckSave[] hiddenTrucks;
     // Opening quest (StartQuest). null = none: old saves never get it, only a new game does.
     public StartQuestSave quest;
+    // Scenery objects the player smashed (packed cx<<48|cz<<32|index, MapDestructibles). null in older saves: nothing destroyed.
+    public long[] destroyedProps;
 }
 
 [Serializable]
@@ -127,8 +132,11 @@ public class AnthillSave
     public int tier;
     public int colonyId;
     public bool abomination;
+    public int giantKind = -1;         // mega hive tier - 1; -1 in old saves = by position (HiveVariantAt)
+    public float quiet;                // seconds undisturbed (mega evolution)
     public int moundMask;
     public float moundProgress;
+    public float raidTarget;           // adaptive raid size (ADAPTIVE_RAIDS.md); 0 in old saves = base size
 }
 
 [Serializable]

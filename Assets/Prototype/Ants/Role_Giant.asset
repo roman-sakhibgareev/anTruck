@@ -34,7 +34,7 @@ MonoBehaviour:
   walkSpeed: 3.5
   runSpeed: 8
   turnSpeed: 35
-  health: 2600
+  health: 26000
   damageToUnits: 40
   damageToStructures: 90
   biteInterval: 1.8

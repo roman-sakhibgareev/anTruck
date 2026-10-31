@@ -16,6 +16,8 @@ public class AntColony
     public bool hiveBuilding;          // …or one under construction
     public int shields;                // towns between it and the player's base
     public float baseDistance;
+    public bool hadHive;               // had a living hive last tick (to notice its loss)
+    public float hiveLostAt = -1e9f;   // game time its hive was destroyed (rebuild cooldown; not saved)
     public bool Alive => hills > 0 || sites > 0 || hive != null || hiveBuilding;
 }
 
@@ -196,8 +198,9 @@ public partial class AnthillSystem
             var h = anthills[i];
             var c = FindColony(h.colonyId) ?? AdoptHill(h);
             if (h.IsRuins) continue;
+            // Mega hives are evolved hills: they still hold a place in their town.
             if (h.abomination) c.hive = h;
-            else c.hills++;
+            c.hills++;
         }
         for (int i = 0; i < expeditions.Count; i++)
         {
@@ -205,6 +208,16 @@ public partial class AnthillSystem
             if (c == null) continue;
             if (expeditions[i].abomination) c.hiveBuilding = true;
             else c.sites++;
+        }
+        for (int i = 0; i < colonies.Count; i++)
+        {
+            var c = colonies[i];
+            if (c.hive != null) c.hadHive = true;
+            else if (c.hadHive && !c.hiveBuilding)
+            {
+                c.hadHive = false;
+                c.hiveLostAt = GameTime;
+            }
         }
         for (int i = colonies.Count - 1; i >= 0; i--)
             if (!colonies[i].Alive && !HasRuins(colonies[i])) colonies.RemoveAt(i);
@@ -271,8 +284,59 @@ public partial class AnthillSystem
     }
 
     bool CanBuildHive(AntColony c) =>
-        c != null && c.hive == null && !c.hiveBuilding && HiveProtected(c)
-        && c.hills >= settings.abominationMinHills && HiveCount() < settings.maxAbominations;
+        settings.legacyEdgeHives && c != null && c.hive == null && !c.hiveBuilding
+        && c.hills >= settings.abominationMinHills && HiveCount() < HiveCap()
+        && GameTime - c.hiveLostAt >= settings.hiveRebuildCooldown
+        && GameTime - lastHiveStart >= settings.hiveBuildInterval
+        && HiveProtected(c);
+
+    // ---------- Hive progression (Docs/Design/GIANT_HIVE_PROGRESSION.md) ----------
+
+    float lastHiveStart = -1e9f;
+
+    // 0..1 from play time (hiveRampSeconds) plus up to +0.5 from the player's kills. Derived, never saved.
+    public float HiveProgress => Mathf.Clamp01(GameTime / settings.HiveRamp + (BandsOn ? AngerKills * 0.5f : 0f));
+
+    // Hives allowed at once: none before hiveFirstSeconds, then hiveCapStart growing to maxAbominations.
+    public int HiveCap()
+    {
+        if (GameTime < settings.hiveFirstSeconds) return 0;
+        int max = Mathf.Max(0, settings.maxAbominations);
+        int start = Mathf.Clamp(settings.hiveCapStart, 0, max);
+        // (the ramp counts from the first hive: cap = start at hiveFirstSeconds, max at hiveRampSeconds)
+        float span = Mathf.Max(60f, settings.HiveRamp - settings.hiveFirstSeconds);
+        float p = Mathf.Clamp01((GameTime - settings.hiveFirstSeconds) / span + (BandsOn ? AngerKills * 0.5f : 0f));
+        return Mathf.Clamp(Mathf.RoundToInt(Mathf.Lerp(start, max, p)), 0, max);
+    }
+
+    // Giant kind a new hive should get: tougher with progress and nearer to the base (jittered).
+    int WantedHiveKind(Vector3 townPos)
+    {
+        int variants = settings.HiveVariants;
+        if (variants <= 1) return 0;
+        float far = BandsOn ? BandRadius(BandCount - 1) : 3000f;
+        float nearness = 1f - Mathf.Clamp01((FlatDistance(townPos, BaseCenter) - settings.bandFirst) / Mathf.Max(100f, far - settings.bandFirst));
+        float p = HiveProgress;
+        float hard = (p * 0.5f + nearness * 0.5f) * (variants - 1);
+        int kind = Mathf.Clamp(Mathf.RoundToInt(hard + Range(-0.5f, 0.5f)), 0, variants - 1);
+        if (kind >= 2 && p < settings.HiveHorrorAt) kind = 1;
+        if (kind >= 1 && p < settings.HiveTitanAt) kind = 0;
+        return kind;
+    }
+
+    public int HiveCountOfKind(int kind)
+    {
+        int n = 0;
+        for (int i = 0; i < anthills.Count; i++) if (anthills[i].abomination && !anthills[i].IsRuins && anthills[i].giantKind == kind) n++;
+        return n;
+    }
+
+    public int GiantRaidCount()
+    {
+        int n = 0;
+        for (int i = 0; i < raids.Count; i++) if (raids[i].giants && raids[i].Population > 0) n++;
+        return n;
+    }
 
     // ---------- Where young queens go ----------
 
@@ -287,6 +351,7 @@ public partial class AnthillSystem
         {
             hive = true;
             colonyId = c.id;
+            lastHiveStart = GameTime;
             return true;
         }
         bool solo = c != null && c.solo;
@@ -396,15 +461,18 @@ public partial class AnthillSystem
         back = back.sqrMagnitude > 1f ? back.normalized : Vector3.forward;
         float radius = settings.Abomination.Diameter * 0.5f;
         float bestScore = float.MinValue;
-        for (int i = 0; i < 40; i++)
+        // The kind is chosen by progress / distance (WantedHiveKind); the variant is a hash of the spot,
+        // so only spots of that variant score high (any spot still works when none fits).
+        int want = WantedHiveKind(c.center);
+        for (int i = 0; i < 80; i++)
         {
             // Mostly straight back; the map edge may push it to the sides.
-            float spread = i < 25 ? 45f : 110f;
+            float spread = i < 50 ? 45f : 110f;
             Vector3 dir = Quaternion.Euler(0f, Range(-spread, spread), 0f) * back;
             // (the hive is far bigger than a hill: past the town's edge by its own radius)
             Vector3 p = c.center + dir * Range(settings.townRadius * 0.5f + radius * 0.5f, settings.townRadius * 1.6f + radius);
             if (!IsFreeSite(p, radius, c.id)) continue;
-            float score = FlatDistance(p, BaseCenter);
+            float score = FlatDistance(p, BaseCenter) + (settings.HiveVariantAt(p) == want ? 100000f : 0f);
             if (score > bestScore)
             {
                 bestScore = score;
@@ -471,7 +539,7 @@ public partial class AnthillSystem
         {
             var h = anthills[i];
             float gap = colonyId != 0 && h.colonyId == colonyId ? settings.townGap : settings.anthillMinSpacing;
-            if (FlatDistance(pos, h.position) < radius + MaxRadius(h.abomination) + gap) return false;
+            if (FlatDistance(pos, h.position) < radius + (h.abomination ? h.radius : MaxRadius(false)) + gap) return false;
         }
         for (int i = 0; i < expeditions.Count; i++)
         {

@@ -70,6 +70,13 @@ public static class GameSettings
         set { PlayerPrefs.SetFloat("audio.effects", Mathf.Clamp01(value)); PlayerPrefs.Save(); }
     }
 
+    // Background music volume, 0..1.
+    public static float MusicVolume
+    {
+        get { return PlayerPrefs.GetFloat("audio.music", 0.5f); }
+        set { PlayerPrefs.SetFloat("audio.music", Mathf.Clamp01(value)); PlayerPrefs.Save(); }
+    }
+
     // Volume of the truck engine only, 0..1 (same migration from the old single value).
     public static float EngineVolume
     {
@@ -86,8 +93,9 @@ public static class GameSettings
 
     public static float ManualDistance
     {
-        get { return PlayerPrefs.GetFloat("cam.distanceManual", 0f); }
-        set { PlayerPrefs.SetFloat("cam.distanceManual", value); }
+        // Key bumped when the aim camera moved onto the turret: the old remembered 3.5 m zoom no longer applies.
+        get { return PlayerPrefs.GetFloat("cam.distanceManualTurret", -1f); }
+        set { PlayerPrefs.SetFloat("cam.distanceManualTurret", value); }
     }
 
     // Separate sensitivity of the manual-fire (aim) camera; multiplier, 1 = default.
@@ -161,6 +169,14 @@ public static class GameSettings
     {
         get => PlayerPrefs.GetInt("ui.killStreak", 1) != 0;
         set { PlayerPrefs.SetInt("ui.killStreak", value ? 1 : 0); PlayerPrefs.Save(); KillStreak.HudEnabled = value; }
+    }
+
+    // Level-up auto-pick (LEVEL_UP_CARDS.md): bit 1 << CardCategory. An offer with a card of a ticked category is
+    // taken without the panel (the best such card); 0 = always choose by hand.
+    public static int CardAutoPickMask
+    {
+        get => PlayerPrefs.GetInt("cards.autoPick", 0) & 7;
+        set { PlayerPrefs.SetInt("cards.autoPick", value & 7); PlayerPrefs.Save(); }
     }
 
     // Weather fog / haze density multiplier in halves (0 = no weather fog, 2 = original, 4 = double).

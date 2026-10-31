@@ -50,3 +50,4 @@ No scene rebuild needed. Files left out of the commit: the many unrelated modifi
 
 ## Implementation log
 - 2026-10-17: runtime placer, save field, F1 debug entries, this doc.
+- 2026-10-28: towed truck wheels roll by distance travelled (HiddenTruckSystem.SpinWheels). Uncompiled.

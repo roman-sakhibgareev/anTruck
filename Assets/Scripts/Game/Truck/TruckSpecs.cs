@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 // Static facts about the Blender trucks (blenderAgentDirectory/Props/trucks_dims.json, Tow/tow_geometry.json
 // and weapons_mounts_spec.json; Blender -Y = Unity +Z): body box, cab, towing eyes and rear hitch
@@ -26,10 +26,40 @@ public class TruckSpec
     public float massKg;            // curb weight
     public float topSpeedKmh;
     public float powerHp;
-    public int gears;               // forward gears of the real gearbox
+    public int gears;               // forward gears of the real gearbox (KamAZ: 5 x range splitter = 10)
     public float fuelLiters;        // factory fuel tank (all tanks together), litres
+    // The real engine and running gear (DRIVING.md "Per-truck engines"): the tach, gear ratios, engine sound and traction.
+    public int cylinders;           // engine sound: firing rate
+    public bool diesel;             // engine sound: diesel knock; the petrol ones are smoother
+    public float redlineRpm;        // governed max rpm of the real engine (rated power rpm + a little)
+    public int axles = 2;           // 3 = a rear tandem (more rubber on the driven end)
+    public bool allWheelDrive;      // the front axle is driven too (4x4 / 6x6)
 
-    public Vector3 BoxCenter => new Vector3(0f, height * 0.5f + 0.1f, (zFront + zRear) * 0.5f);
+    // Weapon payload, kg (WEAPON_PLATFORMS.md): real cargo ratings nudged to grow with the find order.
+    // The guns on the truck's own mounts must fit in it together.
+    public float PayloadKg
+    {
+        get
+        {
+            switch (id)
+            {
+                case "GAZ_AA": return 1500f;
+                case "GAZ_53": return 2500f;
+                case "GAZ_66": return 3000f;
+                case "ZIL_130": return 4000f;
+                case "ZIL_131": return 5000f;
+                case "Ural_4320": return 6000f;
+                case "KamAZ_5320": return 7500f;
+                case "KrAZ_255": return 9000f;
+                default: return 3000f;
+            }
+        }
+    }
+
+    // How many weapon mounts the bed has room for (WEAPON_PLATFORMS.md layouts).
+    public int MaxMounts => id == "GAZ_AA" ? 2 : (id == "GAZ_53" || id == "GAZ_66") ? 3 : 4;
+
+    public Vector3 BoxCenter =>new Vector3(0f, height * 0.5f + 0.1f, (zFront + zRear) * 0.5f);
     public Vector3 BoxSize => new Vector3(halfWidth * 2f, height - 0.2f, zFront - zRear);
     public float Length => zFront - zRear;
 
@@ -55,34 +85,34 @@ public static class TruckSpecs
     // Index 0 is the starting truck, the rest are found on the map in this order (small → big).
     public static readonly TruckSpec[] All =
     {
-        new TruckSpec { id = "GAZ_AA", fuelLiters = 40, massKg = 1810f, topSpeedKmh = 70f, powerHp = 40f, gears = 4, name = "ГАЗ-АА", file = "01_GAZ_AA", coverSize = 'S',
+        new TruckSpec { id = "GAZ_AA", fuelLiters = 40, massKg = 1810f, topSpeedKmh = 70f, powerHp = 40f, gears = 4, cylinders = 4, diesel = false, redlineRpm = 2600f, name = "ГАЗ-АА", file = "01_GAZ_AA", coverSize = 'S',
             halfWidth = 0.97f, zFront = 2.25f, zRear = -2.96f, height = 1.95f, cabRoof = 1.953f, cabRear = -0.377f, windshield = 0.613f, platformHeight = 1.04f,
             eyeMid = new Vector3(0f, 0.50f, 2.55f), eyeSpan = 0.46f, pintle = new Vector3(0f, 0.55f, -3.26f), barLength = 2.6f, rearAxleZ = -1.67f },
-        new TruckSpec { id = "GAZ_53", fuelLiters = 90, massKg = 3250f, topSpeedKmh = 85f, powerHp = 115f, gears = 4, name = "ГАЗ-53", file = "02_GAZ_53", coverSize = 'S',
+        new TruckSpec { id = "GAZ_53", fuelLiters = 90, massKg = 3250f, topSpeedKmh = 85f, powerHp = 115f, gears = 4, cylinders = 8, diesel = false, redlineRpm = 3400f, name = "ГАЗ-53", file = "02_GAZ_53", coverSize = 'S',
             halfWidth = 1.19f, zFront = 2.66f, zRear = -3.61f, height = 2.25f, cabRoof = 2.251f, cabRear = 0.264f, windshield = 1.44f, platformHeight = 1.18f,
             eyeMid = new Vector3(0f, 0.50f, 2.96f), eyeSpan = 0.49f, pintle = new Vector3(0f, 0.60f, -3.91f), barLength = 2.6f, rearAxleZ = -1.85f,
             healthBonus = 0.25f, capacityBonus = 0.3f },
-        new TruckSpec { id = "GAZ_66", fuelLiters = 210, massKg = 3440f, topSpeedKmh = 95f, powerHp = 115f, gears = 4, name = "ГАЗ-66", file = "03_GAZ_66", coverSize = 'S',
+        new TruckSpec { id = "GAZ_66", fuelLiters = 210, massKg = 3440f, topSpeedKmh = 95f, powerHp = 115f, gears = 4, cylinders = 8, diesel = false, redlineRpm = 3400f, allWheelDrive = true, name = "ГАЗ-66", file = "03_GAZ_66", coverSize = 'S',
             halfWidth = 1.28f, zFront = 2.70f, zRear = -2.96f, height = 2.52f, cabRoof = 2.517f, cabRear = 0.961f, windshield = 2.109f, platformHeight = 1.30f,
             eyeMid = new Vector3(0f, 0.52f, 3.00f), eyeSpan = 0.52f, pintle = new Vector3(0f, 0.67f, -3.26f), barLength = 2.6f, rearAxleZ = -1.65f,
             healthBonus = 0.4f, capacityBonus = 0.2f, gripBonus = 0.1f },
-        new TruckSpec { id = "ZIL_130", fuelLiters = 170, massKg = 4300f, topSpeedKmh = 90f, powerHp = 150f, gears = 5, name = "ЗИЛ-130", file = "07_ZIL_130", coverSize = 'M',
+        new TruckSpec { id = "ZIL_130", fuelLiters = 170, massKg = 4300f, topSpeedKmh = 90f, powerHp = 150f, gears = 5, cylinders = 8, diesel = false, redlineRpm = 3400f, name = "ЗИЛ-130", file = "07_ZIL_130", coverSize = 'M',
             halfWidth = 1.28f, zFront = 3.15f, zRear = -3.53f, height = 2.21f, cabRoof = 2.208f, cabRear = 0.475f, windshield = 1.752f, platformHeight = 1.20f,
             eyeMid = new Vector3(0f, 0.50f, 3.45f), eyeSpan = 0.52f, pintle = new Vector3(0f, 0.62f, -3.83f), barLength = 2.6f, rearAxleZ = -1.70f,
             healthBonus = 0.5f, capacityBonus = 0.8f },
-        new TruckSpec { id = "ZIL_131", fuelLiters = 340, massKg = 6135f, topSpeedKmh = 80f, powerHp = 150f, gears = 5, name = "ЗИЛ-131", file = "06_ZIL_131", coverSize = 'M',
+        new TruckSpec { id = "ZIL_131", fuelLiters = 340, massKg = 6135f, topSpeedKmh = 80f, powerHp = 150f, gears = 5, cylinders = 8, diesel = false, redlineRpm = 3400f, axles = 3, allWheelDrive = true, name = "ЗИЛ-131", file = "06_ZIL_131", coverSize = 'M',
             halfWidth = 1.30f, zFront = 3.62f, zRear = -3.27f, height = 2.57f, cabRoof = 2.548f, cabRear = 0.788f, windshield = 2.185f, platformHeight = 1.28f,
             eyeMid = new Vector3(0f, 0.56f, 3.92f), eyeSpan = 0.53f, pintle = new Vector3(0f, 0.71f, -3.57f), barLength = 3.0f, rearAxleZ = -1.575f,
             healthBonus = 0.8f, capacityBonus = 0.9f, gripBonus = 0.15f },
-        new TruckSpec { id = "Ural_4320", fuelLiters = 300, massKg = 8400f, topSpeedKmh = 85f, powerHp = 180f, gears = 5, name = "Урал-4320", file = "05_Ural_4320", coverSize = 'M',
+        new TruckSpec { id = "Ural_4320", fuelLiters = 300, massKg = 8400f, topSpeedKmh = 85f, powerHp = 180f, gears = 5, cylinders = 6, diesel = true, redlineRpm = 2300f, axles = 3, allWheelDrive = true, name = "Урал-4320", file = "05_Ural_4320", coverSize = 'M',
             halfWidth = 1.37f, zFront = 3.89f, zRear = -3.51f, height = 2.61f, cabRoof = 2.606f, cabRear = 1.026f, windshield = 2.194f, platformHeight = 1.51f,
             eyeMid = new Vector3(0f, 0.60f, 4.19f), eyeSpan = 0.58f, pintle = new Vector3(0f, 0.75f, -3.81f), barLength = 3.0f, rearAxleZ = -1.63f,
             healthBonus = 1.1f, capacityBonus = 1.2f, gripBonus = 0.2f },
-        new TruckSpec { id = "KamAZ_5320", fuelLiters = 210, massKg = 7080f, topSpeedKmh = 80f, powerHp = 210f, gears = 5, name = "КамАЗ-5320", file = "08_KamAZ_5320", coverSize = 'L',
+        new TruckSpec { id = "KamAZ_5320", fuelLiters = 210, massKg = 7080f, topSpeedKmh = 80f, powerHp = 210f, gears = 10, cylinders = 8, diesel = true, redlineRpm = 2800f, axles = 3, name = "КамАЗ-5320", file = "08_KamAZ_5320", coverSize = 'L',
             halfWidth = 1.61f, zFront = 3.50f, zRear = -3.96f, height = 2.82f, cabRoof = 2.637f, cabRear = 1.826f, windshield = 3.305f, platformHeight = 1.38f,
             eyeMid = new Vector3(0f, 0.50f, 3.80f), eyeSpan = 0.59f, pintle = new Vector3(0f, 0.62f, -4.26f), barLength = 3.0f, rearAxleZ = -1.65f,
             healthBonus = 1.5f, capacityBonus = 2.0f },
-        new TruckSpec { id = "KrAZ_255", fuelLiters = 250, massKg = 11000f, topSpeedKmh = 71f, powerHp = 240f, gears = 5, name = "КрАЗ-255", file = "04_KrAZ_255", coverSize = 'L',
+        new TruckSpec { id = "KrAZ_255", fuelLiters = 250, massKg = 11000f, topSpeedKmh = 71f, powerHp = 240f, gears = 5, cylinders = 8, diesel = true, redlineRpm = 2300f, axles = 3, allWheelDrive = true, name = "КрАЗ-255", file = "04_KrAZ_255", coverSize = 'L',
             halfWidth = 1.50f, zFront = 4.08f, zRear = -4.45f, height = 2.91f, cabRoof = 2.909f, cabRear = 0.715f, windshield = 2.136f, platformHeight = 1.64f,
             eyeMid = new Vector3(0f, 0.65f, 4.38f), eyeSpan = 0.62f, pintle = new Vector3(0f, 0.80f, -4.75f), barLength = 3.0f, rearAxleZ = -2.30f,
             healthBonus = 2.2f, capacityBonus = 2.5f, gripBonus = 0.2f },

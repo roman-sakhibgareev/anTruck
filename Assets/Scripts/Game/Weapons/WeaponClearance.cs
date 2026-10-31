@@ -40,7 +40,7 @@ public static class WeaponClearance
         public Vector3[] baseProfile;                     // swept base: (bottom, top, radius) bands
         public float minElevation = -30f;
         public float cabRoofHeight;                       // truck-local Y of the cab roof
-        public float margin = 0.05f;
+        public float margin = 0.12f;                      // gap kept to the truck (pods skimming the cab roof read as touching it)
     }
 
     public class Result
@@ -182,10 +182,17 @@ public static class WeaponClearance
         return bands.ToArray();
     }
 
+    // Line of fire checked past the muzzle: a short launcher clears the cab with its body yet would still shoot into it.
+    const float FireLaneLength = 10f;
+    const float FireLaneHalf = 0.1f;
+
     static bool HitsAt(Setup s, List<Obb> boxes, Vector3 pivot, Quaternion yawRot, float elevation)
     {
         Quaternion rot = yawRot * Quaternion.Euler(-elevation, 0f, 0f);
-        return Hits(s.barrel.Transformed(pivot, rot), boxes);
+        if (Hits(s.barrel.Transformed(pivot, rot), boxes)) return true;
+        float front = s.barrel.center.z + s.barrel.half.z;
+        var lane = new Obb(new Vector3(0f, 0f, front + FireLaneLength * 0.5f), new Vector3(FireLaneHalf, FireLaneHalf, FireLaneLength * 0.5f), Quaternion.identity);
+        return Hits(lane.Transformed(pivot, rot), boxes);
     }
 
     static bool Hits(Obb obb, List<Obb> boxes)

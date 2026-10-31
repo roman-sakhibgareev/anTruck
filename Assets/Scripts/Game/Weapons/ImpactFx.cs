@@ -29,11 +29,45 @@ public class ImpactFx : MonoBehaviour
         if (instance != null && Enabled) instance.Emit(point, normal, direction, surface, strength);
     }
 
+    // Big slow puff of dust or smoke (destroyed props, DEBRIS_AND_RUINS.md): 'count' soft billboards of ~'size' metres.
+    public static void Puff(Vector3 center, float size, Color color, int count, float rise, float lifeMin, float lifeMax)
+    {
+        if (instance == null || !Enabled) return;
+        for (int i = 0; i < count; i++)
+        {
+            var p = new ParticleSystem.EmitParams();
+            p.position = center + Random.insideUnitSphere * size * 0.4f;
+            p.velocity = Vector3.up * Random.Range(0.3f, 1f) * rise + Random.insideUnitSphere * size * 0.5f;
+            p.startLifetime = Random.Range(lifeMin, lifeMax);
+            p.startSize = size * Random.Range(0.8f, 1.5f);
+            p.startColor = color * new Color(1f, 1f, 1f, 0.6f);
+            p.rotation = Random.Range(0f, 360f);
+            instance.dust.Emit(p, 1);
+        }
+    }
+
+    // Small coloured bits thrown from a point (wheelspin: grass clippings, mud, gravel): flat chips with gravity.
+    public static void Spray(Vector3 point, Vector3 velocity, float spread, Color color, int count, float size)
+    {
+        if (instance == null || !Enabled) return;
+        for (int i = 0; i < count; i++)
+        {
+            var p = new ParticleSystem.EmitParams();
+            p.position = point + Random.insideUnitSphere * 0.15f;
+            p.velocity = velocity * Random.Range(0.6f, 1.2f) + Random.insideUnitSphere * spread;
+            p.startLifetime = Random.Range(0.4f, 0.8f);
+            p.startSize = size * Random.Range(0.6f, 1.4f);
+            p.startColor = Color.Lerp(color, Color.black, Random.Range(0f, 0.35f));
+            p.rotation = Random.Range(0f, 360f);
+            instance.chips.Emit(p, 1);
+        }
+    }
+
     void Awake()
     {
         var shader = Shader.Find("Sprites/Default");
         var soft = MakeSoftTexture();
-        dust = Build("ImpactDust", shader, soft, 0f, 120);
+        dust = Build("ImpactDust", shader, soft, 0f, 260);
         chips = Build("ImpactChips", shader, null, 1.8f, 160);
         sparks = Build("ImpactSparks", shader, null, 1.2f, 100);
         dirtMesh = BuildMesh("Dirt", 120);

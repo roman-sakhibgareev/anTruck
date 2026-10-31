@@ -102,9 +102,6 @@ public class DriveGauges
         hub.raycastTarget = false;
         UIFactory.PlaceCentered(hub.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(size < DialSize ? 16f : 24f, size < DialSize ? 16f : 24f));
         needleGo.transform.SetAsLastSibling();
-
-        // A smear of ant mess on the glass.
-        SovietUI.Smear(d.root, seed * 101, 1, 34f * size / DialSize, 44f * size / DialSize);
     }
 
     void Rebuild(Dial d, ref Texture2D tex, float max, float redFrom, float major, float minor, System.Func<float, string> label)

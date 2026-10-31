@@ -19,12 +19,38 @@ public class TruckLoadout : MonoBehaviour
     TruckTrailers Trailers => trailersCache != null ? trailersCache : trailersCache = GetComponent<TruckTrailers>();
     int TruckMounts => weapons != null ? weapons.TruckMountCount : weaponParts.Length;
     public int TrailerCount => Trailers != null ? Trailers.Count : 0;
+    // 0..TruckTrailers.Max small trailers or TruckTrailers.HeavyLayout (saved in TruckState.trailers).
+    public int TrailerLayout => Trailers != null ? Trailers.Layout : 0;
 
     public event Action Changed;
+    // A trailer was destroyed: display name of the gun lost with it (null if none), world position.
+    public event Action<string, Vector3> TrailerLost;
 
     void Start()
     {
         if (installed[0] == null) ResetToDefaults();
+        if (Trailers != null) Trailers.Destroyed += OnTrailerDestroyed;
+    }
+
+    void OnDestroy()
+    {
+        if (trailersCache != null) trailersCache.Destroyed -= OnTrailerDestroyed;
+    }
+
+    // A trailer was shot to pieces (TRAILERS.md): it is gone with its gun (like a truck death loses installed guns); the
+    // trailer behind it, if any, closes up onto the hook in front.
+    void OnTrailerDestroyed(int index, Vector3 at)
+    {
+        if (Previewing || Trailers == null || index < 0 || index >= TrailerCount) return;
+        var gun = trailerParts[index];
+        if (gun != null) stock[gun.id] = Mathf.Max(0, WeaponOwned(gun) - 1);
+        for (int t = index; t < trailerParts.Length - 1; t++) trailerParts[t] = trailerParts[t + 1];
+        trailerParts[trailerParts.Length - 1] = null;
+        Trailers.RemoveAt(index);
+        ReinstallTrailerWeapons();
+        SyncState();
+        Changed?.Invoke();
+        TrailerLost?.Invoke(gun != null && !gun.isDefault ? gun.displayName : null, at);
     }
 
     public TruckPart Get(PartSlot slot) => installed[(int)slot];
@@ -115,7 +141,7 @@ public class TruckLoadout : MonoBehaviour
         int count = Previewing ? committed.weapons.Length : weaponParts.Length;
         for (int m = 0; m < count; m++)
             if (CommittedWeapon(m) == part) onMounts++;
-        int trailers = Previewing ? committed.trailerCount : TrailerCount;
+        int trailers = Previewing ? TruckTrailers.CountOf(committed.trailerLayout) : TrailerCount;
         for (int t = 0; t < trailers; t++)
             if ((Previewing ? committed.trailerParts[t] : trailerParts[t]) == part) onMounts++;
         return WeaponOwned(part) - onMounts;
@@ -166,30 +192,39 @@ public class TruckLoadout : MonoBehaviour
     }
 
     // ---------- Trailers ----------
-    // Gun trailers (TRAILERS.md): bought one by one in the garage, they stay until the truck dies. Each carries one gun,
-    // which is an extra mount after the truck mounts. A trailer count change rebuilds the trailer guns.
-    public void SetTrailerCount(int n)
+    // Gun trailers (TRAILERS.md): bought in the garage, they stay until destroyed or the truck dies. Up to two small
+    // ones or one heavy one. Each carries one gun, which is an extra mount after the truck mounts. A layout change
+    // rebuilds the trailer guns.
+    public void SetTrailerCount(int n) => SetTrailerLayout(Mathf.Clamp(n, 0, TruckTrailers.Max));
+
+    public void SetTrailerLayout(int layout)
     {
         if (Trailers == null) return;
-        n = Mathf.Clamp(n, 0, TruckTrailers.Max);
-        Trailers.SetCount(n);
-        for (int t = n; t < trailerParts.Length; t++) trailerParts[t] = null;
+        Trailers.SetLayout(layout);
+        for (int t = TrailerCount; t < trailerParts.Length; t++) trailerParts[t] = null;
         ReinstallTrailerWeapons();
         SyncState();
         Changed?.Invoke();
     }
 
-    // The truck mount set changed (or a trailer appeared): the trailer guns are put on again.
+    // The truck mount set changed (or a trailer appeared): the trailer guns are put on again. A gun the trailer cannot
+    // carry (heavy -> small) goes to storage.
     void ReinstallTrailerWeapons()
     {
         if (weapons == null) return;
         for (int t = 0; t < TrailerCount; t++)
-            weapons.Install(weapons.TruckMountCount + t, trailerParts[t] != null ? trailerParts[t].weapon : null);
+        {
+            int mount = weapons.TruckMountCount + t;
+            if (trailerParts[t] != null && trailerParts[t].weapon != null && weapons.FitProblem(mount, trailerParts[t].weapon, false) != null)
+                trailerParts[t] = null;
+            weapons.Install(mount, trailerParts[t] != null ? trailerParts[t].weapon : null);
+        }
         if (Trailers != null) Trailers.RefreshMass();
     }
 
     public int OwnedMountSets { get; private set; } = 1;
-    public bool OwnsMountSet(int set) => (OwnedMountSets & (1 << set)) != 0;
+    // A bigger set includes the smaller ones (set N = N + 1 mounts, WEAPON_PLATFORMS.md).
+    public bool OwnsMountSet(int set) => set <= 0 || (OwnedMountSets >> set) != 0;
 
     // Moves to another platform of the truck, keeping the weapons of the mounts that still exist
     // (by index). 'owned' marks it as bought.
@@ -209,17 +244,104 @@ public class TruckLoadout : MonoBehaviour
         Changed?.Invoke();
     }
 
-    // After a chassis change: platform bought-state starts over, the first platform is active and
-    // the weapons of the old mounts that still exist (by index) go back on.
-    public void RefitMounts()
+    // ---------- Truck-bound upgrades ----------
+    // Wheels, armor, body, tank, platform, trailers and engine are bought for one truck (WEAPON_PLATFORMS.md): a
+    // chassis change parks them in TruckState.parkedTrucks and puts on what the new truck had (defaults when new).
+    // Equipment, skills, ammo and the guns stay with the player. All of it is lost with the truck (GameManager.ResetTruck).
+    public static readonly PartSlot[] TruckBoundSlots = { PartSlot.Wheels, PartSlot.Armor, PartSlot.Cargo, PartSlot.Fuel, PartSlot.Dozer };
+    bool noPark;   // EndPreview goes back to the committed chassis: the previewed one keeps nothing
+
+    ParkedTruck FindParked(string chassis)
     {
-        OwnedMountSets = 1;
+        var list = GetComponent<TruckEntity>().State.parkedTrucks;
+        if (list != null) foreach (var p in list) if (p != null && p.chassis == chassis) return p;
+        return null;
+    }
+
+    void Park(string chassis)
+    {
+        var state = GetComponent<TruckEntity>().State;
+        var p = new ParkedTruck
+        {
+            chassis = chassis,
+            parts = new string[TruckBoundSlots.Length],
+            mountSet = weapons != null ? Mathf.Max(0, weapons.PreviousSet) : 0,
+            ownedMountSets = OwnedMountSets,
+            trailers = TrailerLayout,
+            trailerHealth = Trailers != null ? Trailers.HealthArray() : null,
+            trailerArmor = Trailers != null ? Trailers.ArmorArray() : null,
+            trailerArmorHits = Trailers != null ? Trailers.ArmorHitsArray() : null,
+            armorHits = state.armorHits,
+            engineIndex = state.engineIndex,
+            engineStages = state.engineStages != null ? (int[])state.engineStages.Clone() : null,
+        };
+        for (int i = 0; i < TruckBoundSlots.Length; i++)
+        {
+            var part = installed[(int)TruckBoundSlots[i]];
+            p.parts[i] = part != null && !part.isDefault ? part.id : null;
+        }
+        var list = new System.Collections.Generic.List<ParkedTruck>();
+        if (state.parkedTrucks != null) foreach (var q in state.parkedTrucks) if (q != null && q.chassis != chassis) list.Add(q);
+        list.Add(p);
+        state.parkedTrucks = list.ToArray();
+    }
+
+    // Puts on the truck-bound parts of 'chassis' (parked or defaults); returns the mount set it had.
+    int Unpark(string chassis)
+    {
+        var state = GetComponent<TruckEntity>().State;
+        ParkedTruck p = Previewing && chassis == committed.chassis ? null : FindParked(chassis);
+        for (int i = 0; i < TruckBoundSlots.Length; i++)
+        {
+            var slot = TruckBoundSlots[i];
+            TruckPart part = null;
+            if (Previewing && chassis == committed.chassis) part = committed.parts[(int)slot];
+            else if (p != null && p.parts != null && i < p.parts.Length) part = catalog.Find(p.parts[i]);
+            if (part == null || part.slot != slot) part = catalog.GetDefault(slot);
+            if (part != null) Install(part);
+        }
+        int set;
+        if (Previewing && chassis == committed.chassis) { OwnedMountSets = committed.ownedSets; set = committed.mountSet; }
+        else { OwnedMountSets = p != null ? Mathf.Max(1, p.ownedMountSets) : 1; set = p != null ? p.mountSet : 0; }
+        bool back = Previewing && chassis == committed.chassis;
+        int trailers = back ? committed.trailerLayout : p != null ? p.trailers : 0;
+        if (Trailers != null)
+        {
+            Array.Clear(trailerParts, 0, trailerParts.Length);   // trailer guns go to storage
+            Trailers.SetLayout(TruckTrailers.ClampLayout(trailers));
+            if (back) Trailers.SetCondition(committed.trailerHealth, committed.trailerArmor, committed.trailerArmorHits);
+            else Trailers.SetCondition(p != null ? p.trailerHealth : null, p != null ? p.trailerArmor : null, p != null ? p.trailerArmorHits : null);
+        }
+        // The engine lives in the truck state, which a preview must not change (the preview shows the current engine).
+        if (!Previewing)
+        {
+            state.armorHits = p != null ? p.armorHits : -1f;
+            state.engineIndex = p != null ? p.engineIndex : 0;
+            state.engineStages = p != null && p.engineStages != null ? (int[])p.engineStages.Clone() : null;
+        }
+        return set;
+    }
+
+    // After a chassis change ('from' = the previous chassis): the old truck's upgrades are parked and the new
+    // truck's put on; the weapons of the old mounts that still exist (by index) go back on when they fit the new
+    // truck (payload, mount class), the rest go to storage.
+    public void RefitMounts(string from = null, string to = null)
+    {
         var keep = weaponParts;
         weaponParts = new TruckPart[0];
-        weapons.SetMountSet(0);
+        int wanted = weapons.PreviousSet;
+        if (Application.isPlaying && from != null && to != null && from != to)
+        {
+            if (!Previewing && !noPark) Park(from);
+            wanted = Unpark(to);
+        }
+        int set = Mathf.Clamp(wanted, 0, Mathf.Max(0, weapons.mountSets.Length - 1));
+        while (set > 0 && !OwnsMountSet(set)) set--;
+        weapons.SetMountSet(set);
         weaponParts = new TruckPart[weapons.TruckMountCount];
         for (int m = 0; m < weaponParts.Length; m++)
-            if (m < keep.Length && keep[m] != null) InstallWeapon(m, keep[m]);
+            if (m < keep.Length && keep[m] != null && (keep[m].weapon == null || weapons.FitProblem(m, keep[m].weapon) == null))
+                InstallWeapon(m, keep[m]);
         if (weaponParts.Length > 0 && weaponParts[0] == null) installed[(int)PartSlot.Weapon] = null;
         ReinstallTrailerWeapons();
         SyncState();
@@ -262,8 +384,11 @@ public class TruckLoadout : MonoBehaviour
         public TruckPart[] weapons;
         public int mountSet, ownedSets;
         public float health;
-        public int trailerCount;
+        public int trailerLayout;
         public TruckPart[] trailerParts;
+        public float[] trailerHealth;
+        public int[] trailerArmor;
+        public float[] trailerArmorHits;
     }
 
     Snapshot committed;
@@ -283,8 +408,11 @@ public class TruckLoadout : MonoBehaviour
             mountSet = weapons != null ? weapons.ActiveSet : 0,
             ownedSets = OwnedMountSets,
             health = entity.State.health,
-            trailerCount = TrailerCount,
+            trailerLayout = TrailerLayout,
             trailerParts = (TruckPart[])trailerParts.Clone(),
+            trailerHealth = Trailers != null ? Trailers.HealthArray() : null,
+            trailerArmor = Trailers != null ? Trailers.ArmorArray() : null,
+            trailerArmorHits = Trailers != null ? Trailers.ArmorHitsArray() : null,
         };
         previewDamage = 0f;
         if (entity.Health != null) entity.Health.Damaged += OnPreviewDamage;
@@ -297,9 +425,10 @@ public class TruckLoadout : MonoBehaviour
         if (mount < 0) return null;
         if (mount < committed.weapons.Length) return committed.weapons[mount];
         int t = mount - committed.weapons.Length;
-        return t < committed.trailerCount ? committed.trailerParts[t] : null;
+        return t < TruckTrailers.CountOf(committed.trailerLayout) ? committed.trailerParts[t] : null;
     }
-    public int CommittedTrailerCount => Previewing ? committed.trailerCount : TrailerCount;
+    public int CommittedTrailerCount => Previewing ? TruckTrailers.CountOf(committed.trailerLayout) : TrailerCount;
+    public int CommittedTrailerLayout => Previewing ? committed.trailerLayout : TrailerLayout;
 
     public TruckPart CommittedPart(PartSlot slot) => Previewing ? committed.parts[(int)slot] : Get(slot);
     // Survive-death charges the bought Revive tier gives per hangar visit (never a previewed one).
@@ -319,8 +448,11 @@ public class TruckLoadout : MonoBehaviour
         if (entity.Chassis != null && entity.Chassis.Current != snap.chassis)
         {
             // A chassis change refits every mount: rebuild the whole committed loadout on the old chassis.
-            entity.Chassis.Select(snap.chassis);
-            Restore(Ids(snap.parts), Ids(snap.weapons), Mathf.Max(0, snap.mountSet), snap.ownedSets, null, null, snap.trailerCount, Ids(snap.trailerParts));
+            noPark = true;
+            try { entity.Chassis.Select(snap.chassis); }
+            finally { noPark = false; }
+            Restore(Ids(snap.parts), Ids(snap.weapons), Mathf.Max(0, snap.mountSet), snap.ownedSets, null, null, snap.trailerLayout, Ids(snap.trailerParts),
+                    snap.trailerHealth, snap.trailerArmor, snap.trailerArmorHits);
         }
         else
         {
@@ -333,9 +465,10 @@ public class TruckLoadout : MonoBehaviour
                 var want = m < snap.weapons.Length ? snap.weapons[m] : null;
                 if (weaponParts[m] != want) InstallWeapon(m, want);
             }
-            if (TrailerCount != snap.trailerCount) SetTrailerCount(snap.trailerCount);
-            for (int t = 0; t < snap.trailerCount; t++)
+            if (TrailerLayout != snap.trailerLayout) SetTrailerLayout(snap.trailerLayout);
+            for (int t = 0; t < TruckTrailers.CountOf(snap.trailerLayout); t++)
                 if (trailerParts[t] != snap.trailerParts[t]) InstallWeapon(weapons.TruckMountCount + t, snap.trailerParts[t]);
+            if (Trailers != null) Trailers.SetCondition(snap.trailerHealth, snap.trailerArmor, snap.trailerArmorHits);
         }
         // Previewed armor neither heals nor hurts the truck; damage taken meanwhile stays.
         if (entity.Health != null)
@@ -368,8 +501,9 @@ public class TruckLoadout : MonoBehaviour
         var counts = new System.Collections.Generic.List<int>();
         foreach (var kv in stock)
             if (kv.Value > 0) { ids.Add(kv.Key); counts.Add(kv.Value); }
-        entity.State.trailers = TrailerCount;
+        entity.State.trailers = TrailerLayout;
         entity.State.trailerWeapons = TrailerWeaponIds();
+        if (Trailers != null) Trailers.WriteCondition(entity.State);
         entity.State.weaponStockIds = ids.ToArray();
         entity.State.weaponStockCounts = counts.ToArray();
     }
@@ -396,7 +530,8 @@ public class TruckLoadout : MonoBehaviour
     }
 
     public void Restore(string[] ids, string[] weaponIds = null, int mountSet = 0, int ownedSets = 1,
-                        string[] stockIds = null, int[] stockCounts = null, int trailerCount = 0, string[] trailerIds = null)
+                        string[] stockIds = null, int[] stockCounts = null, int trailerLayout = 0, string[] trailerIds = null,
+                        float[] trailerHealth = null, int[] trailerArmor = null, float[] trailerArmorHits = null)
     {
         // Keeping the stock when none is passed (a refit during preview); old saves have none and
         // get it from what is installed.
@@ -408,6 +543,8 @@ public class TruckLoadout : MonoBehaviour
         }
         ResetToDefaults();
         OwnedMountSets = Mathf.Max(1, ownedSets) | (1 << mountSet);
+        // A small truck has fewer sets (TruckSpec.MaxMounts): the biggest one it has.
+        if (weapons != null) mountSet = Mathf.Min(mountSet, weapons.mountSets.Length - 1);
         if (mountSet > 0) SetMountSet(mountSet, false);
         if (ids != null)
         {
@@ -426,10 +563,12 @@ public class TruckLoadout : MonoBehaviour
                 else if (weaponIds[m] == null) InstallWeapon(m, null);
             }
         }
-        if (trailerCount > 0)
+        trailerLayout = TruckTrailers.ClampLayout(trailerLayout);
+        if (trailerLayout > 0)
         {
-            SetTrailerCount(trailerCount);
-            for (int t = 0; t < trailerCount; t++)
+            SetTrailerLayout(trailerLayout);
+            if (Trailers != null) Trailers.SetCondition(trailerHealth, trailerArmor, trailerArmorHits);
+            for (int t = 0; t < TrailerCount; t++)
             {
                 var part = trailerIds != null && t < trailerIds.Length ? catalog.Find(trailerIds[t]) : null;
                 if (part != null && part.slot == PartSlot.Weapon) InstallWeapon(weapons.TruckMountCount + t, part);

@@ -19,6 +19,9 @@ Shader "Ps1/Lit"
         _Tiling("Tiles per metre (world map)", Float) = 0.2
         _Grunge("Grunge strength", Range(0,1)) = 0.35
         _GrungeCell("Grunge cell size (m)", Float) = 0.5
+        // Evolution stripes (set per renderer by AntManager): rgb = stripe colour, a = coverage 0..1 (0 = off).
+        _StripeColor("Stripe colour (a = coverage)", Vector) = (0,0,0,0)
+        _StripeParam("Stripe x = frequency per mesh unit, y = phase", Vector) = (0.9,0,0,0)
 
         [Toggle(_ALPHATEST_ON)] _AlphaClip("Alpha Clip", Float) = 0
         [HideInInspector] _Surface("Surface (0 opaque, 1 transparent)", Float) = 0
@@ -47,6 +50,8 @@ Shader "Ps1/Lit"
         float _Tiling;
         half _Grunge;
         float _GrungeCell;
+        float4 _StripeColor;
+        float4 _StripeParam;
     CBUFFER_END
 
     // GPU Resident Drawer / BatchRendererGroup draw path (URP PC asset has it on): the shader must define a
@@ -64,6 +69,8 @@ Shader "Ps1/Lit"
         UNITY_DOTS_INSTANCED_PROP(float, _Tiling)
         UNITY_DOTS_INSTANCED_PROP(float, _Grunge)
         UNITY_DOTS_INSTANCED_PROP(float, _GrungeCell)
+        UNITY_DOTS_INSTANCED_PROP(float4, _StripeColor)
+        UNITY_DOTS_INSTANCED_PROP(float4, _StripeParam)
     UNITY_DOTS_INSTANCING_END(MaterialPropertyMetadata)
 
     static float4 unity_DOTS_Sampled_BaseColor;
@@ -76,6 +83,8 @@ Shader "Ps1/Lit"
     static float unity_DOTS_Sampled_Tiling;
     static float unity_DOTS_Sampled_Grunge;
     static float unity_DOTS_Sampled_GrungeCell;
+    static float4 unity_DOTS_Sampled_StripeColor;
+    static float4 unity_DOTS_Sampled_StripeParam;
 
     void SetupDOTSPs1MaterialPropertyCaches()
     {
@@ -89,6 +98,8 @@ Shader "Ps1/Lit"
         unity_DOTS_Sampled_Tiling = UNITY_ACCESS_DOTS_INSTANCED_PROP_WITH_DEFAULT(float, _Tiling);
         unity_DOTS_Sampled_Grunge = UNITY_ACCESS_DOTS_INSTANCED_PROP_WITH_DEFAULT(float, _Grunge);
         unity_DOTS_Sampled_GrungeCell = UNITY_ACCESS_DOTS_INSTANCED_PROP_WITH_DEFAULT(float, _GrungeCell);
+        unity_DOTS_Sampled_StripeColor = UNITY_ACCESS_DOTS_INSTANCED_PROP_WITH_DEFAULT(float4, _StripeColor);
+        unity_DOTS_Sampled_StripeParam = UNITY_ACCESS_DOTS_INSTANCED_PROP_WITH_DEFAULT(float4, _StripeParam);
     }
 
     #undef UNITY_SETUP_DOTS_MATERIAL_PROPERTY_CACHES
@@ -104,6 +115,8 @@ Shader "Ps1/Lit"
     #define _Tiling unity_DOTS_Sampled_Tiling
     #define _Grunge unity_DOTS_Sampled_Grunge
     #define _GrungeCell unity_DOTS_Sampled_GrungeCell
+    #define _StripeColor unity_DOTS_Sampled_StripeColor
+    #define _StripeParam unity_DOTS_Sampled_StripeParam
     #endif
 
     // Globals pushed by Ps1Style.cs
@@ -214,6 +227,13 @@ Shader "Ps1/Lit"
                 }
                 else tex = Ps1Sample(i.uv);
                 tex *= _BaseColor;
+                // evolution stripes (zebra / tiger): hard-edged bands across the body axis (object z), wobbled by x
+                if (_StripeColor.a > 0.001)
+                {
+                    float sv = i.posOS.z * _StripeParam.x + sin(i.posOS.x * 1.3 + i.posOS.y) * 0.3 + _StripeParam.y;
+                    half sm = step(frac(sv), _StripeColor.a);
+                    tex.rgb = lerp(tex.rgb, (half3)_StripeColor.rgb, sm * 0.9h);
+                }
                 half alpha = tex.a * i.alpha;
             #if defined(_ALPHATEST_ON)
                 clip(alpha - _Cutoff);

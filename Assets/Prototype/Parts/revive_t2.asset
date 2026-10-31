@@ -15,7 +15,7 @@ MonoBehaviour:
   id: revive_t2
   slot: 6
   displayName: "\u0412\u0442\u043E\u0440\u043E\u0435 \u0434\u044B\u0445\u0430\u043D\u0438\u0435 II"
-  price: 4200
+  price: 1400
   isDefault: 0
   visual: 0
   weapon: {fileID: 0}
@@ -30,6 +30,14 @@ MonoBehaviour:
     fuelMul: 1
     roadSpeedMul: 1
     massAdd: 0
+    topSpeedMul: 1
+    torqueMul: 1
+    gripMul: 1
+    rollMul: 1
+    steerMul: 1
+    yawRate: 0
+    bodyMass: 0
+    markWidthMul: 1
   orbRadiusBonus: 0
   reviveCharges: 2
   nvgLevel: 0

@@ -454,8 +454,13 @@ public class GameManager : MonoBehaviour
         var stockCounts = state.weaponStockCounts;
         int trailerCount = state.trailers;
         var trailerIds = state.trailerWeapons;
+        var trailerHealth = state.trailerHealth;
+        var trailerArmor = state.trailerArmor;
+        var trailerArmorHits = state.trailerArmorHits;
+        float armorHits = state.armorHits;   // a chassis switch below would unpark another value
         if (truck.Chassis != null) truck.Chassis.Select(state.modelId);
-        truck.Loadout.Restore(parts, weaponIds, mountSet, ownedSets, stockIds, stockCounts, trailerCount, trailerIds);
+        truck.Loadout.Restore(parts, weaponIds, mountSet, ownedSets, stockIds, stockCounts, trailerCount, trailerIds, trailerHealth, trailerArmor, trailerArmorHits);
+        state.armorHits = armorHits;
         truck.Stats.RefreshCards();
         truck.Health.Restore(state.health);
         if (truck.Ammo != null) truck.Ammo.MigrateIfNeeded();   // old ammo packs -> belts (AMMO_BELT.md)
@@ -570,6 +575,7 @@ public class GameManager : MonoBehaviour
     {
         truck.Stats.SetCardLevels(null);
         if (truck.Chassis != null) truck.Chassis.Select(null);
+        truck.State.parkedTrucks = null;   // the other trucks' upgrades are lost too (WEAPON_PLATFORMS.md)
         truck.Loadout.ResetToDefaults();
         truck.Experience.ResetProgress();
         truck.Cargo.Set(0);

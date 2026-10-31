@@ -294,16 +294,16 @@ MonoBehaviour:
     modelScale: 1
     health: 1500
     workerCap: 35
-    soldierCap: 32
+    soldierCap: 25
     levelUpSupplies: 250
     queenSupplies: 500
     productionInterval: 12
     guardLimit: 6
     workerShare: 0.58
     raiderCap: 0
-    queenHealth: 300
+    queenHealth: 150
     queenOnTop: 0
-    raidSoldiers: 18
+    raidSoldiers: 14
     raidWorkers: 0
     color: {r: 0.8, g: 0.55, b: 0.3, a: 1}
   - prefab: {fileID: 2940922678144947473, guid: 211e4260cb8171840973f47c12e3357b, type: 3}
@@ -312,16 +312,16 @@ MonoBehaviour:
     modelScale: 1
     health: 3000
     workerCap: 55
-    soldierCap: 50
+    soldierCap: 40
     levelUpSupplies: 700
     queenSupplies: 600
     productionInterval: 9
     guardLimit: 9
     workerShare: 0.58
     raiderCap: 0
-    queenHealth: 400
+    queenHealth: 200
     queenOnTop: 1
-    raidSoldiers: 25
+    raidSoldiers: 20
     raidWorkers: 0
     color: {r: 0.85, g: 0.35, b: 0.2, a: 1}
   - prefab: {fileID: 4679490172575280019, guid: f4436d25335d0394194f5aededb1cfbc, type: 3}
@@ -330,16 +330,16 @@ MonoBehaviour:
     modelScale: 1
     health: 5200
     workerCap: 80
-    soldierCap: 75
+    soldierCap: 60
     levelUpSupplies: 1400
     queenSupplies: 700
     productionInterval: 6
     guardLimit: 12
     workerShare: 0.58
     raiderCap: 0
-    queenHealth: 500
+    queenHealth: 250
     queenOnTop: 1
-    raidSoldiers: 35
+    raidSoldiers: 28
     raidWorkers: 0
     color: {r: 0.75, g: 0.12, b: 0.1, a: 1}
   - prefab: {fileID: 4007359797049330174, guid: 24cb00f1229e105458c912bc7ecb1363, type: 3}
@@ -348,18 +348,108 @@ MonoBehaviour:
     modelScale: 1
     health: 8500
     workerCap: 110
-    soldierCap: 105
-    levelUpSupplies: 0
+    soldierCap: 85
+    levelUpSupplies: 2600
     queenSupplies: 800
     productionInterval: 4
     guardLimit: 16
     workerShare: 0.55
     raiderCap: 0
-    queenHealth: 640
+    queenHealth: 320
     queenOnTop: 1
-    raidSoldiers: 50
+    raidSoldiers: 40
     raidWorkers: 0
     color: {r: 0.5, g: 0.1, b: 0.55, a: 1}
+  - prefab: {fileID: 2295944347048145319, guid: 2696b81e653d04d479cd428b6569215c, type: 3}
+    diameter: 71
+    height: 25
+    modelScale: 1
+    health: 12000
+    workerCap: 140
+    soldierCap: 110
+    levelUpSupplies: 4200
+    queenSupplies: 900
+    productionInterval: 3.4
+    guardLimit: 20
+    workerShare: 0.55
+    raiderCap: 0
+    queenHealth: 400
+    queenOnTop: 1
+    raidSoldiers: 52
+    raidWorkers: 0
+    color: {r: 0.35, g: 0.15, b: 0.65, a: 1}
+  - prefab: {fileID: 1390397859130545466, guid: ca79e16308b23ae41b623cd581d108a3, type: 3}
+    diameter: 83
+    height: 29
+    modelScale: 1
+    health: 16500
+    workerCap: 170
+    soldierCap: 135
+    levelUpSupplies: 6500
+    queenSupplies: 1000
+    productionInterval: 3
+    guardLimit: 24
+    workerShare: 0.55
+    raiderCap: 0
+    queenHealth: 500
+    queenOnTop: 1
+    raidSoldiers: 64
+    raidWorkers: 0
+    color: {r: 0.2, g: 0.2, b: 0.7, a: 1}
+  - prefab: {fileID: 7651911890383701394, guid: 23c3e1726ed2b774ab20f57dd56dbc11, type: 3}
+    diameter: 94
+    height: 34
+    modelScale: 1
+    health: 22000
+    workerCap: 200
+    soldierCap: 160
+    levelUpSupplies: 9500
+    queenSupplies: 1100
+    productionInterval: 2.6
+    guardLimit: 28
+    workerShare: 0.55
+    raiderCap: 0
+    queenHealth: 620
+    queenOnTop: 1
+    raidSoldiers: 78
+    raidWorkers: 0
+    color: {r: 0.1, g: 0.35, b: 0.75, a: 1}
+  - prefab: {fileID: 4050842041959920579, guid: d7a25720f77e76e43a73b3e4d5e939fb, type: 3}
+    diameter: 106
+    height: 38
+    modelScale: 1
+    health: 29000
+    workerCap: 235
+    soldierCap: 190
+    levelUpSupplies: 13500
+    queenSupplies: 1200
+    productionInterval: 2.3
+    guardLimit: 32
+    workerShare: 0.55
+    raiderCap: 0
+    queenHealth: 760
+    queenOnTop: 1
+    raidSoldiers: 92
+    raidWorkers: 0
+    color: {r: 0.1, g: 0.55, b: 0.7, a: 1}
+  - prefab: {fileID: 6967562725700768612, guid: ce91a906e9dada0409c259511292d6ba, type: 3}
+    diameter: 118
+    height: 42
+    modelScale: 1
+    health: 38000
+    workerCap: 270
+    soldierCap: 220
+    levelUpSupplies: 0
+    queenSupplies: 1300
+    productionInterval: 2
+    guardLimit: 36
+    workerShare: 0.55
+    raiderCap: 0
+    queenHealth: 900
+    queenOnTop: 1
+    raidSoldiers: 108
+    raidWorkers: 0
+    color: {r: 0.1, g: 0.7, b: 0.55, a: 1}
   damagedThreshold: 0.5
   queenEmergeThreshold: 0.25
   queenSpawnInterval: 1
@@ -375,6 +465,20 @@ MonoBehaviour:
   raidMergeRadius: 35
   siegeRadius: 250
   siegeMinSize: 10
+  legacyRaids: 0
+  raidBaseSize: 20
+  raidGrowth: 1.2
+  raidMaxSize: 200
+  raidSuccessDecay: 0.9
+  raidCalmReset: 1500
+  musterRadius: 450
+  musterGatherTime: 60
+  musterMinFill: 0.5
+  musterAntsPerGroup: 40
+  musterStageMargin: 25
+  musterStageWait: 45
+  musterStageMax: 600
+  musterOutMax: 600
   graceKeepOut: 320
   forageMaxRadius: 800
   forageMinRadius: 40
@@ -562,11 +666,37 @@ MonoBehaviour:
   bandWakeRamp: 0.15
   bandInwardCoverage: 0.5
   hiveOuterOnly: 1
-  hiveCoverHills: 3
-  hiveCoverArc: 40
+  hiveCoverHills: 2
+  hiveCoverArc: 60
   abominationShields: 2
-  abominationMinHills: 3
-  maxAbominations: 4
+  abominationMinHills: 2
+  maxAbominations: 20
+  megaEnabled: 1
+  legacyEdgeHives: 0
+  megaQuietSeconds: 240
+  megaDisturbRadius: 300
+  megaMinLevels: 030000000600000009000000i
+  megaTierScale:
+  - 0.7
+  - 1
+  - 1.5
+  megaMaxPerTier: 100000000800000004000000i
+  megaRoomFactor: 0.2
+  megaMorphSeconds: 8
+  megaConsumeShare: 0.5
+  megaChance: 0.3
+  hiveFirstSeconds: 1200
+  hiveRampSeconds: 4200
+  hiveCapStart: 2
+  hiveInnerProgress: 0.5
+  hiveRebuildCooldown: 300
+  hiveBuildInterval: 90
+  hiveTitanProgress: 0.2
+  hiveHorrorProgress: 0.5
+  maxGiantRaids: 10
+  giantRaidMax: 8
+  giantBaseBias: 0.85
+  hiveLayMult: 4
   abominationBuildFactor: 0.3
   abomination:
     prefab: {fileID: 1777224944662432099, guid: a8ac9a5b39ea1ec41b92e545722de067, type: 3}
@@ -575,7 +705,7 @@ MonoBehaviour:
     modelScale: 1
     health: 40000
     workerCap: 14
-    soldierCap: 7
+    soldierCap: 10
     levelUpSupplies: 0
     queenSupplies: 0
     productionInterval: 50
@@ -584,7 +714,7 @@ MonoBehaviour:
     raiderCap: 0
     queenHealth: 900
     queenOnTop: 1
-    raidSoldiers: 3
+    raidSoldiers: 4
     raidWorkers: 0
     color: {r: 0.25, g: 0.9, b: 0.35, a: 1}
   shieldQuota: 00000000060000000f0000001c000000i

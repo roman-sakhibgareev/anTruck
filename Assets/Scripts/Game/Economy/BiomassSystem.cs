@@ -175,7 +175,7 @@ public class BiomassSystem : MonoBehaviour
         foreach (var kv in mergeGrid) mergeListPool.Push(kv.Value);
         mergeGrid.Clear();
         float inv = 1f / MergeRadius;
-        float blinkAge = economy.pickupLifetime - 6f;
+        float blinkAge = economy.pickupLifetime - 11f;
         int n = active.Count;
         for (int i = 0; i < n; i++)
         {
@@ -336,7 +336,7 @@ public class BiomassSystem : MonoBehaviour
             }
 
             // Blink during the last seconds of life.
-            bool blinkOff = p.age > economy.pickupLifetime - 5f && Mathf.Repeat(time * 6f, 1f) < 0.3f;
+            bool blinkOff = p.age > economy.pickupLifetime - 10f && Mathf.Repeat(time * 6f, 1f) < 0.3f;
             p.transform.rotation = Quaternion.Euler(0f, time * 90f + p.phase * 57f, 0f);
             if (p.transform.gameObject.activeSelf == blinkOff) p.transform.gameObject.SetActive(!blinkOff);
         }

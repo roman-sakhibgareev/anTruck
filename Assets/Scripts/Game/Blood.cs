@@ -80,6 +80,13 @@ public class Blood : MonoBehaviour
         if (instance != null && Enabled) instance.Spray(point, direction, damage, kill);
     }
 
+    // Gore burst of a body blown apart: blood sprays in every direction (mostly outward and up), plus
+    // splats around. Capped per frame so a big blast on a crowd stays cheap.
+    public static void Burst(Vector3 point, Vector3 away, float scale)
+    {
+        if (instance != null && Enabled) instance.BurstSpray(point, away, scale);
+    }
+
     // Puddle where something died.
     public static void Pool(Vector3 position, float size)
     {
@@ -105,8 +112,8 @@ public class Blood : MonoBehaviour
         // Material assets (made by Editor/BloodMaterials) so the player build keeps the alpha-clip + instancing variants.
         var shader = Shader.Find("Universal Render Pipeline/Unlit");
         if (shader == null) shader = Shader.Find("Unlit/Transparent Cutout");
-        material = MakeMaterial(Resources.Load<Material>("Blood/BloodSpray"), shader, new Color(0.6f, 0.78f, 0.1f), MakeSplat(1));
-        decalMaterial = MakeMaterial(Resources.Load<Material>("Blood/BloodDecal"), shader, new Color(0.4f, 0.54f, 0.07f), MakeSplat(2));
+        material = MakeMaterial(Resources.Load<Material>("Blood/BloodSpray"), shader, new Color(0.38f, 0.42f, 0.14f), MakeSplat(1));
+        decalMaterial = MakeMaterial(Resources.Load<Material>("Blood/BloodDecal"), shader, new Color(0.22f, 0.26f, 0.08f), MakeSplat(2));
     }
 
     Material MakeMaterial(Material asset, Shader shader, Color color, Texture2D tex)
@@ -199,6 +206,34 @@ public class Blood : MonoBehaviour
         }
         // A drop right under the wound.
         if (Rand() < (kill ? 1f : 0.4f)) AddSplat(point + direction * Range(0f, 2f), Range(0.8f, 1.6f) * SizeScale);
+    }
+
+    const int BurstParticlesPerFrame = 160;
+    int burstFrame, burstUsed;
+
+    void BurstSpray(Vector3 point, Vector3 away, float scale)
+    {
+        if (burstFrame != Time.frameCount) { burstFrame = Time.frameCount; burstUsed = 0; }
+        if (away.sqrMagnitude < 1e-4f) away = Vector3.up;
+        away.Normalize();
+        int count = Mathf.RoundToInt(10f * scale * Amount);
+        count = Mathf.Min(count, BurstParticlesPerFrame - burstUsed, MaxParticles - particleCount);
+        for (int i = 0; i < count; i++)
+        {
+            Vector3 dir = (away * 0.8f + Vector3.up * Range(0.2f, 1.1f) + Jitter(1f)).normalized;
+            particles[particleCount++] = new Particle
+            {
+                position = point + Jitter(0.3f),
+                velocity = dir * Range(5f, 20f),
+                size = Range(0.2f, 0.6f) * SizeScale,
+                life = 3f,
+            };
+        }
+        burstUsed += Mathf.Max(0, count);
+        // Splats right around the body (cheap: merged per cell).
+        int splats = scale > 2f ? 4 : 2;
+        for (int i = 0; i < splats; i++)
+            AddSplat(point + new Vector3(Range(-1f, 1f), 0f, Range(-1f, 1f)) * (1.2f * scale), Range(1.0f, 2.2f) * SizeScale);
     }
 
     Vector3 Jitter(float amount) => new Vector3(Range(-amount, amount), Range(-amount, amount), Range(-amount, amount));

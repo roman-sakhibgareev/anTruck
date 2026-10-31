@@ -533,6 +533,7 @@ public class ProjectileSystem : MonoBehaviour
         splashHits.Clear();
         ants.QueryRadius(point, radius, splashHits);
         AntManager.ExplosiveDamage = true;
+        AntManager.BlastOrigin = point;
         DamageNumbersFx.Context = DamageNumbersFx.Kind.Explosion;
         foreach (var b in splashHits)
         {
@@ -546,7 +547,7 @@ public class ProjectileSystem : MonoBehaviour
         }
         AntManager.ExplosiveDamage = false;
         DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;
-        Sfx.Play(Sfx.Id.Explosion, point, Mathf.Clamp(0.5f + radius * 0.15f, 0.5f, 1.2f));
+        Sfx.Play(radius < 2.5f ? Sfx.Id.ExplosionSmall : radius < 6f ? Sfx.Id.Explosion : Sfx.Id.ExplosionBig, point, Mathf.Clamp(0.6f + radius * 0.08f, 0.6f, 1.2f));
         if (anthills != null) anthills.SplashHills(point, radius, damage, p.ownerId);
         MapDestructibles.Blast(point, radius, p.weapon.CaliberMm, p.ammo == AmmoType.Explosive ? 4f : 1.5f);
         MapGrass.Clear(point, radius);

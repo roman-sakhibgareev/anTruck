@@ -1,7 +1,7 @@
 using UnityEngine;
 
-// Shows the armor plates matching the installed armor part, and the placeholder tire look of the
-// installed wheels. (Weapon models are built by TruckWeapons on the mount points.)
+// Placeholder tire look of the installed wheels. Armor is drawn by TruckArmor (breakable plates fitted to each
+// chassis, ARMOR_PLATES.md); the old scene-built plate sets stay hidden. (Weapon models are built by TruckWeapons.)
 public class TruckVisuals : MonoBehaviour
 {
     public GameObject lightArmor;
@@ -17,7 +17,7 @@ public class TruckVisuals : MonoBehaviour
             return;
         }
         if (part.slot != PartSlot.Armor) return;
-        lightArmor.SetActive(part.visual == PartVisual.LightArmor);
-        heavyArmor.SetActive(part.visual == PartVisual.HeavyArmor);
+        if (lightArmor != null) lightArmor.SetActive(false);
+        if (heavyArmor != null) heavyArmor.SetActive(false);
     }
 }

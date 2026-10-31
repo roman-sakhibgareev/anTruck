@@ -180,9 +180,15 @@ public class Anthill : AntGroup, IDamageable
 {
     public int level = 1;
     public int colonyId;               // the town (AntColony) it belongs to
-    public bool abomination;           // the colony's monster hive: lays giants, never levels up
+    public bool abomination;           // mega hive (an evolved hill, Tier = giantKind + 1): lays giants, never levels up
+    public int morphTier;              // > 0 while it mutates into this mega tier (not saved)
+    public float morphTimer;
+    public float quiet;                // seconds the player has left it alone (mega evolution, AnthillSystem.Mega)
     public AnthillState state;
     public int guardSoldiers;          // part of counts[Soldier] that stays home
+    public float raidTarget;           // adaptive raid size this hill asks for (ADAPTIVE_RAIDS.md; saved, 0 = base size)
+    public float raidLastTime;         // Time.time of its last raid contribution / outcome (not saved; 0 = unknown)
+    public RaidMuster raidMuster;      // the muster it is currently feeding (not saved)
     public float productionTimer;
     public float health;               // the anthill's own hit points (the queen has hers)
     public float maxHealth;
@@ -238,6 +244,7 @@ public class Anthill : AntGroup, IDamageable
     public override void OnKilled(AntRoleType role)
     {
         base.OnKilled(role);
+        quiet = 0f;
         // Guards defend the hill: a killed soldier is taken off the guard first.
         if (role == AntRoleType.Soldier && guardSoldiers > 0) guardSoldiers--;
         guardSoldiers = Mathf.Min(guardSoldiers, Soldiers);
@@ -290,6 +297,9 @@ public class Raid : AntGroup
     public int siegeTarget = -1;       // abstract storming: structure being attacked (-1 = none)
     public float siegeDamage;          // abstract storming: tower damage not yet turned into dead ants
     public int judgeStart;             // ants it had when it came into tower range (0 = not in range); not saved
+    public RaidMuster muster;          // pooled adaptive raid it belongs to (not saved)
+    public Vector3 stagePoint;         // muster: where it waits for the other sub-raids
+    public bool staged;                // muster: it is at its staging point
 
     public override GroupKind Kind => GroupKind.Raid;
     public override bool IsTraveling => true;

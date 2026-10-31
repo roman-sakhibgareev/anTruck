@@ -178,7 +178,18 @@ public class AnthillSettings : ScriptableObject
         new AnthillLevel { diameter = 40f, height = 14f, modelScale = 1f, productionInterval = 6f, guardLimit = 12, workerShare = 0.58f, queenHealth = 250f, queenOnTop = true, raidSoldiers = 28, raidWorkers = 0,
             health = 5200f, workerCap = 80, soldierCap = 60, levelUpSupplies = 1400f, queenSupplies = 700f, color = new Color(0.75f, 0.12f, 0.1f) },
         new AnthillLevel { diameter = 59f, height = 21f, modelScale = 1f, productionInterval = 4f, guardLimit = 16, workerShare = 0.55f, queenHealth = 320f, queenOnTop = true, raidSoldiers = 40, raidWorkers = 0,
-            health = 8500f, workerCap = 110, soldierCap = 85, levelUpSupplies = 0f, queenSupplies = 800f, color = new Color(0.5f, 0.1f, 0.55f) },
+            health = 8500f, workerCap = 110, soldierCap = 85, levelUpSupplies = 2600f, queenSupplies = 800f, color = new Color(0.5f, 0.1f, 0.55f) },
+        // Levels 5-9: placeholder model = the L4 hill scaled (modelScale), until Blender H06..H10 exist (Docs/Blender/REQUESTS.md).
+        new AnthillLevel { diameter = 59f, height = 21f, modelScale = 1.2f, productionInterval = 3.4f, guardLimit = 20, workerShare = 0.55f, queenHealth = 400f, queenOnTop = true, raidSoldiers = 52, raidWorkers = 0,
+            health = 12000f, workerCap = 140, soldierCap = 110, levelUpSupplies = 4200f, queenSupplies = 900f, color = new Color(0.35f, 0.15f, 0.65f) },
+        new AnthillLevel { diameter = 59f, height = 21f, modelScale = 1.4f, productionInterval = 3f, guardLimit = 24, workerShare = 0.55f, queenHealth = 500f, queenOnTop = true, raidSoldiers = 64, raidWorkers = 0,
+            health = 16500f, workerCap = 170, soldierCap = 135, levelUpSupplies = 6500f, queenSupplies = 1000f, color = new Color(0.2f, 0.2f, 0.7f) },
+        new AnthillLevel { diameter = 59f, height = 21f, modelScale = 1.6f, productionInterval = 2.6f, guardLimit = 28, workerShare = 0.55f, queenHealth = 620f, queenOnTop = true, raidSoldiers = 78, raidWorkers = 0,
+            health = 22000f, workerCap = 200, soldierCap = 160, levelUpSupplies = 9500f, queenSupplies = 1100f, color = new Color(0.1f, 0.35f, 0.75f) },
+        new AnthillLevel { diameter = 59f, height = 21f, modelScale = 1.8f, productionInterval = 2.3f, guardLimit = 32, workerShare = 0.55f, queenHealth = 760f, queenOnTop = true, raidSoldiers = 92, raidWorkers = 0,
+            health = 29000f, workerCap = 235, soldierCap = 190, levelUpSupplies = 13500f, queenSupplies = 1200f, color = new Color(0.1f, 0.55f, 0.7f) },
+        new AnthillLevel { diameter = 59f, height = 21f, modelScale = 2f, productionInterval = 2f, guardLimit = 36, workerShare = 0.55f, queenHealth = 900f, queenOnTop = true, raidSoldiers = 108, raidWorkers = 0,
+            health = 38000f, workerCap = 270, soldierCap = 220, levelUpSupplies = 0f, queenSupplies = 1300f, color = new Color(0.1f, 0.7f, 0.55f) },
     };
     [Tooltip("Anthill below this share of its health: the hill shows its Damaged model.")]
     public float damagedThreshold = 0.5f;
@@ -212,6 +223,47 @@ public class AnthillSettings : ScriptableObject
     [Tooltip("A raid this close to the base storms it (if big enough and after the grace period).")]
     public float siegeRadius = 250f;
     public int siegeMinSize = 10;
+    [Header("Adaptive pooled raids (ADAPTIVE_RAIDS.md)")]
+    [Tooltip("On = every hill sends its own raid as before (no pooling / adaptive size).")]
+    public bool legacyRaids = false;
+    [Tooltip("Total ants of the first raid (a hill whose level raid is bigger uses that).")]
+    public int raidBaseSize = 20;
+    [Tooltip("Target size multiplier after a failed raid.")]
+    public float raidGrowth = 1.2f;
+    [Tooltip("Global cap of the target size.")]
+    public int raidMaxSize = 200;
+    [Tooltip("Target size multiplier after a successful raid (breached the base).")]
+    public float raidSuccessDecay = 0.9f;
+    [Tooltip("A hill with no raid for this many seconds goes back to the base size.")]
+    public float raidCalmReset = 1500f;
+    [Tooltip("Hills closer than this to a gathering muster pool their ants into it, m.")]
+    public float musterRadius = 450f;
+    [Tooltip("Seconds a muster waits for more hills before it leaves (if at least musterMinFill full; else up to 3x).")]
+    public float musterGatherTime = 60f;
+    [Range(0f, 1f)] public float musterMinFill = 0.5f;
+    [Tooltip("Ants per sub-raid: sub-raids = total / this, 2..4, each on its own bearing around the base.")]
+    public int musterAntsPerGroup = 40;
+    [Tooltip("Staging points are siegeRadius + this from the base centre, m.")]
+    public float musterStageMargin = 25f;
+    [Tooltip("After the first sub-raid is in place the others get this long (s) before all storm.")]
+    public float musterStageWait = 45f;
+    [Tooltip("Hard cap of the staging phase, s.")]
+    public float musterStageMax = 600f;
+    [Tooltip("An assault that neither breached nor broke after this long (s) is closed as neutral/failed.")]
+    public float musterOutMax = 600f;
+    // Zero-safe readers: an AnthillSettings asset saved before these fields existed may show 0.
+    public int RaidBase => raidBaseSize > 0 ? raidBaseSize : 20;
+    public float RaidGrowth => raidGrowth > 1f ? raidGrowth : 1.2f;
+    public int RaidMax => raidMaxSize > 0 ? raidMaxSize : 200;
+    public float RaidDecay => raidSuccessDecay > 0f ? raidSuccessDecay : 0.9f;
+    public float RaidCalm => raidCalmReset > 0f ? raidCalmReset : 1500f;
+    public float MusterRadius => musterRadius > 0f ? musterRadius : 450f;
+    public float MusterGather => musterGatherTime > 0f ? musterGatherTime : 60f;
+    public float MusterFill => musterMinFill > 0f ? musterMinFill : 0.5f;
+    public int MusterPerGroup => musterAntsPerGroup > 0 ? musterAntsPerGroup : 40;
+    public float MusterStageWait => musterStageWait > 0f ? musterStageWait : 45f;
+    public float MusterStageMax => musterStageMax > 0f ? musterStageMax : 600f;
+    public float MusterOutMax => musterOutMax > 0f ? musterOutMax : 600f;
     [Tooltip("During the grace period raids keep at least this far from the base.")]
     public float graceKeepOut = 320f;
 
@@ -509,28 +561,76 @@ public class AnthillSettings : ScriptableObject
     [Range(0f, 1f)] public float bandInwardCoverage = 0.5f;
     [Tooltip("Hives only in the outermost band, and only when that many hills of the next band inwards stand within hiveCoverArc degrees of the town. Off = the old shields rule anywhere.")]
     public bool hiveOuterOnly = true;
-    public int hiveCoverHills = 3;
-    public float hiveCoverArc = 40f;
+    public int hiveCoverHills = 2;
+    public float hiveCoverArc = 60f;
 
     [Header("Abomination (monster hive in the rear)")]
     [Tooltip("Towns shielded by this many towns in front of them build an abomination hive behind them.")]
     public int abominationShields = 2;
     [Tooltip("...if they have at least this many living anthills.")]
-    public int abominationMinHills = 3;
-    public int maxAbominations = 4;
+    public int abominationMinHills = 2;
+    [Tooltip("HARD cap of living + building hives at full progress (the live cap grows from hiveCapStart, see HiveCap).")]
+    public int maxAbominations = 20;
+    [Header("Hill mega evolution (Docs/Design/HILL_MEGA_EVOLUTION.md)")]
+    [Tooltip("Off = hills never turn into mega hives (Tier I / II / III = Brute / Titan / Horror hive).")]
+    public bool megaEnabled = true;
+    [Tooltip("The old rule: a young queen builds a separate hive at the map edge. Off by default (mega hills replace it).")]
+    public bool legacyEdgeHives = false;
+    [Tooltip("A hill must stay undisturbed this long (s) before it may turn into a mega hive.")]
+    public float megaQuietSeconds = 240f;
+    [Tooltip("A player truck closer than this (m) disturbs the hill; so does damage to it, and a killed ant of its own.")]
+    public float megaDisturbRadius = 300f;
+    [Tooltip("Hill level needed for Tier I / II / III (a mega hive of a lower tier may chain up without it). 0 = 3 / 6 / 9.")]
+    public int[] megaMinLevels = { 3, 6, 9 };
+    [Tooltip("Model scale of a hive by tier (Tier I / II / III): big -> bigger -> enormous. 0 = 0.7 / 1 / 1.5.")]
+    public float[] megaTierScale = { 0.7f, 1f, 1.5f };
+    [Tooltip("Most living mega hives of Tier I / II / III at once (0 = no cap). 0 = 16 / 8 / 4.")]
+    public int[] megaMaxPerTier = { 16, 8, 4 };
+    [Tooltip("Share of the hive's diameter that must be free of other MEGA hives around the hill (ordinary hills are eaten instead, see megaConsumeShare). 0 = 0.2.")]
+    public float megaRoomFactor = 0.2f;
+    [Tooltip("The mutation lasts this long (s): the hill shakes and spits dust, then the new hive pops out. 0 = 8.")]
+    public float megaMorphSeconds = 8f;
+    [Tooltip("Ordinary hills whose dome reaches within this share of the new hive's radius are consumed (supplies and workers go to the hive). 0 = 0.5.")]
+    public float megaConsumeShare = 0.5f;
+    [Tooltip("Chance per check (every 10 s) that an eligible hill evolves, so they do not all change at once (0 = 0.3).")]
+    public float megaChance = 0.3f;
+
+    [Header("Giant hive progression (Docs/Design/GIANT_HIVE_PROGRESSION.md)")]
+    [Tooltip("No hive is started before this many game seconds (0 = no gate).")]
+    public float hiveFirstSeconds = 1200f;
+    [Tooltip("Seconds of play for hive progress to reach 1 (kills add up to +0.5). 0 = 4200. Cap and hive toughness follow it.")]
+    public float hiveRampSeconds = 4200f;
+    [Tooltip("Hive cap right after hiveFirstSeconds; it grows linearly to maxAbominations as progress goes 0..1.")]
+    public int hiveCapStart = 2;
+    [Tooltip("Progress at which towns of the EXPANSION bands (not only the outer one) may also build hives. The red band never does.")]
+    public float hiveInnerProgress = 0.5f;
+    [Tooltip("A town whose hive was destroyed waits this long (s) before it may build another.")]
+    public float hiveRebuildCooldown = 300f;
+    [Tooltip("At least this many seconds between two hive starts anywhere (so they do not all appear at once).")]
+    public float hiveBuildInterval = 90f;
+    [Tooltip("Hive kind by progress: Titan is allowed from the first value, Horror from the second (Brute always).")]
+    public float hiveTitanProgress = 0.2f;
+    public float hiveHorrorProgress = 0.5f;
+    [Tooltip("Giant raids on the map at once (0 = no cap) and the most giants one raid may merge into (0 = no cap).")]
+    public int maxGiantRaids = 10;
+    public int giantRaidMax = 8;
+    [Tooltip("Giants walk to the base with this base bias (raidBaseBias is the floor; 0 = same as ordinary raids).")]
+    [Range(0f, 1f)] public float giantBaseBias = 0.85f;
+    [Tooltip("The brood mother of a hive lays a giant this many times slower than an ordinary queen lays an ant (was 8).")]
+    public float hiveLayMult = 4f;
     [Tooltip("The hive is built this many times slower than an anthill.")]
     public float abominationBuildFactor = 0.3f;
     [Tooltip("The hive's balance values (model and size come from hiveModels). Its soldiers are giants.")]
     public AnthillLevel abomination = new AnthillLevel
     {
         diameter = 59f, height = 21f, modelScale = 1.6f, productionInterval = 50f, guardLimit = 2, workerShare = 0.6f, queenHealth = 900f,
-        queenOnTop = true, raidSoldiers = 3, raidWorkers = 0, health = 40000f, workerCap = 14, soldierCap = 7, levelUpSupplies = 0f,
+        queenOnTop = true, raidSoldiers = 4, raidWorkers = 0, health = 40000f, workerCap = 14, soldierCap = 10, levelUpSupplies = 0f,
         queenSupplies = 0f, color = new Color(0.25f, 0.9f, 0.35f),
     };
 
     [Header("Shield ants (door-head wall, Docs/Design/SHIELD_ANT.md)")]
     [Tooltip("Shield ants an anthill of level 1..4 keeps (rounded down to a pyramid size 1, 3, 6, 10, 15, 21, 28...). They all stack into ONE pyramid, as high as they are many.")]
-    public int[] shieldQuota = { 0, 6, 15, 28 };
+    public int[] shieldQuota = { 0, 6, 15, 28, 36, 45, 55, 66, 78 };
     [Tooltip("Hills of a town shielded by other towns keep this many times more (rounded down to a pyramid size).")]
     public float shieldFrontMult = 1.5f;
     [Tooltip("Chance that a raid takes shield ants along (1 to raidShieldMax of its soldiers; they fight like soldiers, no wall).")]
@@ -584,7 +684,7 @@ public class AnthillSettings : ScriptableObject
 
     [Header("Dirt mounds (walls around the hills)")]
     [Tooltip("Heaps a hill of level 1..4 can have around it (at most 16).")]
-    public int[] moundSlots = { 5, 8, 11, 14 };
+    public int[] moundSlots = { 5, 8, 11, 14, 16, 16, 16, 16, 16 };
     [Tooltip("Seconds for 10 workers to pile up one heap.")]
     public float moundBuildSeconds = 55f;
     [Tooltip("A hill with fewer workers at home builds nothing.")]
@@ -647,6 +747,18 @@ public class AnthillSettings : ScriptableObject
         l.raidSoldiers = ScaleSoldiers(l.raidSoldiers);
         return l;
     }
+    // Zero-safe readers of the hive progression fields (old assets load them as 0).
+    public float HiveRamp => hiveRampSeconds > 0f ? hiveRampSeconds : 4200f;
+    public float HiveTitanAt => hiveTitanProgress > 0f ? hiveTitanProgress : 0.2f;
+    public float HiveHorrorAt => hiveHorrorProgress > 0f ? hiveHorrorProgress : 0.5f;
+    public int MegaMinLevel(int tier) => megaMinLevels != null && megaMinLevels.Length >= 3 && megaMinLevels[tier - 1] > 0 ? megaMinLevels[tier - 1] : 3 * tier;
+    public float MegaScale(int kind) => megaTierScale != null && megaTierScale.Length >= 3 && megaTierScale[Mathf.Clamp(kind, 0, 2)] > 0f ? megaTierScale[Mathf.Clamp(kind, 0, 2)] : (kind <= 0 ? 0.7f : kind == 1 ? 1f : 1.5f);
+    public int MegaMax(int tier) => megaMaxPerTier != null && megaMaxPerTier.Length >= 3 && megaMaxPerTier[tier - 1] > 0 ? megaMaxPerTier[tier - 1] : (tier == 1 ? 16 : tier == 2 ? 8 : 4);
+    public float MegaRoom => megaRoomFactor > 0f ? megaRoomFactor : 0.2f;
+    public float MegaMorph => megaMorphSeconds > 0f ? megaMorphSeconds : 8f;
+    public float MegaConsume => megaConsumeShare > 0f ? megaConsumeShare : 0.5f;
+    public float MegaChance => megaChance > 0f ? megaChance : 0.3f;
+    public float GiantBias => Mathf.Max(raidBaseBias, giantBaseBias);
     public int HiveVariants => hiveModels != null && hiveModels.Length > 0 ? hiveModels.Length : 1;
 
     // Which hive grows on a spot: fixed by the position (saves keep it without a field).
@@ -669,6 +781,8 @@ public class AnthillSettings : ScriptableObject
                 a.diameter = m.diameter;
                 a.height = m.height;
             }
+            // The tiers differ in size: Tier I < Tier II < Tier III.
+            a.modelScale = (a.modelScale > 0f ? a.modelScale : 1f) * MegaScale(variant);
         }
         if (a.prefab == null) a.prefab = levels[levels.Length - 1].prefab;
         if (a.diameter <= 0f) { a.diameter = levels[levels.Length - 1].diameter; a.height = levels[levels.Length - 1].height; }
@@ -690,5 +804,9 @@ public class AnthillSettings : ScriptableObject
         }
     }
     public int MaxLevel => levels.Length;
-    public float MaxDiameter => levels[levels.Length - 1].Diameter;
+    // Hills of levels above this are grown in place (never planned for): site spacing and room checks
+    // use the size of this level, and a hill only grows past it if the room around it is free (AnthillSystem.CanGrow).
+    public const int PlacementLevels = 4;
+    public float MaxDiameter => levels[Mathf.Min(levels.Length, PlacementLevels) - 1].Diameter;
+    public float TopDiameter => levels[levels.Length - 1].Diameter;
 }

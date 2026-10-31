@@ -46,3 +46,4 @@ The whole map is soft ground, so every tire is an off-road tire. Instead of flat
 
 ## Implementation log
 - 2026-10-11: ladder, profile hooks, garage card, placeholder visuals, Blender request. Stability fix in the same piece of work: see `DRIVING.md`.
+- 2026-10-28: tier 6 (tank tracks) added on top of the ladder: see `TRACKED_WHEELS.md`.

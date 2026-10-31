@@ -21,10 +21,10 @@ public class DayNightCycle : MonoBehaviour
 
     [Header("Look")]
     public float sunIntensityDay = 1.15f;
-    public float moonIntensity = 0.36f;
+    public float moonIntensity = 0.28f;
     public Color moonColor = new Color(0.78f, 0.82f, 0.92f);   // near-neutral: a saturated blue moon made every night shadow blue
     public Color ambientDay = new Color(0.40f, 0.44f, 0.50f);
-    public Color ambientNight = new Color(0.095f, 0.10f, 0.115f);   // neutral dark grey with a faint cool cast
+    public Color ambientNight = new Color(0.08f, 0.09f, 0.113f);   // neutral dark grey with a faint cool cast
     [Range(0f, 90f)] public float maxSunElevation = 68f;
 
     // Set by the Hangar: 0 outside, 1 when the sun is faded out for the interior.
@@ -71,9 +71,21 @@ public class DayNightCycle : MonoBehaviour
     static readonly int Exposure = Shader.PropertyToID("_Exposure");
     static readonly int SkyTint = Shader.PropertyToID("_SkyTint");
 
+    // AfterSceneLoad fires once per app run; loading a save / quitting to menu reloads the scene and
+    // destroys the Environment object, so it is recreated on every scene load.
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+    static void Init()
+    {
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
+        Create();
+    }
+
+    static void OnSceneLoaded(UnityEngine.SceneManagement.Scene s, UnityEngine.SceneManagement.LoadSceneMode m) => Create();
+
     static void Create()
     {
+        if (Instance != null) return;
         if (Object.FindAnyObjectByType<GameManager>() == null) return;
         var go = new GameObject("Environment");
         go.AddComponent<DayNightCycle>();
@@ -135,9 +147,9 @@ public class DayNightCycle : MonoBehaviour
         bool sunUp = toSun.y >= -0.30f;
 
         float dim = 1f - 0.30f * cloud - 0.04f * rain;   // overcast / rain stays readable by day
-        // The procedural skybox is tinted by the sun light's colour*intensity, so the sun must not reach 0
-        // indoors (sky and everything outside went black). It keeps 45 % and loses its shadows instead.
-        float indoor = 1f - 0.55f * Mathf.Clamp01(IndoorFade);
+        // Entering the hangar must not change the colours: sun and ambient ignore IndoorFade (only the
+        // sun's shadows go off inside, see below).
+        const float indoor = 1f;
         Vector3 toLight = sunUp ? new Vector3(toSun.x, Mathf.Max(toSun.y, 0.06f), toSun.z).normalized : -toSun;
         sun.transform.rotation = Quaternion.LookRotation(-toLight, Vector3.up);
         float horizon = 1f - Mathf.Clamp01(toSun.y * 3f);
@@ -165,8 +177,6 @@ public class DayNightCycle : MonoBehaviour
         amb = Color.Lerp(amb, amb * new Color(1.15f, 0.85f, 0.7f), horizon * day * 0.5f);
         amb *= 1f - 0.12f * cloud;
         amb += new Color(0.6f, 0.65f, 0.8f) * flash;
-        // Hall interior: lift the flat ambient so it reads as a lit room, smoothly with the fade.
-        amb = Color.Lerp(amb, new Color(Mathf.Max(amb.r, 0.52f), Mathf.Max(amb.g, 0.53f), Mathf.Max(amb.b, 0.56f)), Mathf.Clamp01(IndoorFade));
         RenderSettings.ambientMode = AmbientMode.Flat;
         RenderSettings.ambientLight = amb;
 

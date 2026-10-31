@@ -23,10 +23,11 @@ public class StartQuestHud
         group = root.GetComponent<CanvasGroup>();
         group.blocksRaycasts = false;
         group.interactable = false;
-        UIFactory.Place((RectTransform)root.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -590f), new Vector2(540f, -350f));
+        UIFactory.Place((RectTransform)root.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -556f), new Vector2(540f, -350f));
 
         var plate = SovietUI.Panel("Plate", root.transform);
         plate.raycastTarget = false;
+        plate.color = new Color(1f, 1f, 1f, 0f);   // transparent board: only the text shows
         UIFactory.Stretch(plate.rectTransform);
 
         title = SovietUI.Label("Title", root.transform, 28, TextAnchor.MiddleLeft, true, SovietUI.Amber);

@@ -1,6 +1,7 @@
 using UnityEngine;
 
-public enum WeatherType { Clear, Cloudy, Rain, Storm, Fog }
+// Append-only (saved as an int). Rain: LightRain / Rain (normal) / Storm (heavy, with lightning). Fog: LightFog / Fog (normal) / HeavyFog.
+public enum WeatherType { Clear, Cloudy, Rain, Storm, Fog, LightRain, LightFog, HeavyFog }
 
 // Weather. The type for each slot of game time is a pure function of the world seed and the slot
 // number, so a loaded save reproduces the same weather with nothing stored. Cloud / rain / fog
@@ -43,17 +44,23 @@ public class WeatherSystem : MonoBehaviour
     float flashClock = -1f;
     float lastGameTime;
 
-    // Roll weights: clear, cloudy, rain, storm, fog. Rain/storm cut to ~1/3 of the old 11/4 (2026-10-22), the freed weight went to clear.
-    static readonly float[] Weights = { 56.6f, 26f, 3.2f, 1.2f, 8f };
+    // Roll weights by enum order: clear, cloudy, rain, storm, fog, light rain, light fog, heavy fog.
+    static readonly float[] Weights = { 56.6f, 26f, 1.8f, 0.7f, 3f, 2.2f, 3f, 2f };
+
+    // Rain and fog hold only this share of their slot, then the sky goes back to cloud.
+    const float PrecipShare = 0.5f;
 
     public static string Label(WeatherType t)
     {
         switch (t)
         {
             case WeatherType.Cloudy: return "Облачно";
+            case WeatherType.LightRain: return "Лёгкий дождь";
             case WeatherType.Rain: return "Дождь";
-            case WeatherType.Storm: return "Гроза";
+            case WeatherType.Storm: return "Сильный дождь";
+            case WeatherType.LightFog: return "Лёгкий туман";
             case WeatherType.Fog: return "Туман";
+            case WeatherType.HeavyFog: return "Густой туман";
             default: return "Ясно";
         }
     }
@@ -61,7 +68,7 @@ public class WeatherSystem : MonoBehaviour
     void Awake() { Instance = this; BuildRain(); BuildSound(); }
     void OnDestroy() { if (Instance == this) Instance = null; }
 
-    static bool IsWet(WeatherType t) { return t == WeatherType.Rain || t == WeatherType.Storm; }
+    static bool IsWet(WeatherType t) { return t == WeatherType.Rain || t == WeatherType.Storm || t == WeatherType.LightRain; }
 
     // Wet weather never lasts two slots in a row: the second one is replaced by cloud.
     public static WeatherType Roll(int seed, int slot)
@@ -91,9 +98,12 @@ public class WeatherSystem : MonoBehaviour
         switch (t)
         {
             case WeatherType.Cloudy: cloud = 0.65f; rain = 0f; fog = 0f; break;
+            case WeatherType.LightRain: cloud = 0.75f; rain = 0.25f; fog = 0.05f; break;
             case WeatherType.Rain: cloud = 0.85f; rain = 0.6f; fog = 0.1f; break;
             case WeatherType.Storm: cloud = 1f; rain = 1f; fog = 0.2f; break;
-            case WeatherType.Fog: cloud = 0.45f; rain = 0f; fog = 1f; break;
+            case WeatherType.LightFog: cloud = 0.3f; rain = 0f; fog = 0.3f; break;
+            case WeatherType.Fog: cloud = 0.45f; rain = 0f; fog = 0.6f; break;
+            case WeatherType.HeavyFog: cloud = 0.45f; rain = 0f; fog = 1f; break;
             default: cloud = 0.05f; rain = 0f; fog = 0f; break;
         }
     }
@@ -112,6 +122,9 @@ public class WeatherSystem : MonoBehaviour
         float dt = Time.deltaTime;
         int slot = Mathf.FloorToInt(game.GameTime / Mathf.Max(10f, slotSeconds));
         Current = forced ?? Roll(game.Seed, slot);
+        // Rain and fog last half a slot (the forced debug weather is held as is).
+        if (!forced.HasValue && Current != WeatherType.Clear && Current != WeatherType.Cloudy
+            && game.GameTime / Mathf.Max(10f, slotSeconds) - slot >= PrecipShare) Current = WeatherType.Cloudy;
         Targets(Current, out float tc, out float tr, out float tf);
 
         // A jump in game time (load, new game) snaps instead of fading.
@@ -185,7 +198,9 @@ public class WeatherSystem : MonoBehaviour
         var cycle = DayNightCycle.Instance;
         float indoor = cycle != null ? Mathf.Lerp(1f, 0.3f, cycle.IndoorFade) : 1f;
         float target = game.IsPaused ? 0f : Mathf.Clamp01(Rain) * 0.5f * indoor * Sfx.MasterVolume;
-        rainSound.volume = Mathf.MoveTowards(rainSound.volume, target, dt * 0.5f);
+        // Unscaled time: the game is frozen while paused (dt = 0), the rain must still go quiet and follow the slider.
+        if (game.IsPaused) rainSound.volume = 0f;
+        else rainSound.volume = Mathf.MoveTowards(rainSound.volume, target, Time.unscaledDeltaTime * 0.5f);
         if (thunderDelay >= 0f)
         {
             thunderDelay -= dt;

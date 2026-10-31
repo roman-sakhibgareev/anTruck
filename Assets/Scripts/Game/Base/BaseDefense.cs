@@ -151,6 +151,7 @@ public class BaseDefense : MonoBehaviour
     public int ThornTier { get; private set; }
     public int LampTier { get; private set; }
     public BaseMines Mines { get; private set; }
+    public CommandCenter Command { get; private set; }
     public bool Previewing { get; set; }      // BasePreview shows an unbought upgrade: lamps glow by day, mines show
 
     public void SetThorns(int n) { ThornTier = Mathf.Clamp(n, 0, BaseUpgrades.MaxThorns); LayoutChanged?.Invoke(); }
@@ -273,6 +274,8 @@ public class BaseDefense : MonoBehaviour
         Mines = gameObject.AddComponent<BaseMines>();
         Mines.Init(this);
         gameObject.AddComponent<BaseLamps>().Init(this);
+        Command = gameObject.AddComponent<CommandCenter>();
+        Command.Init(this);
     }
 
     // ---------- Building ----------
@@ -514,6 +517,7 @@ public class BaseDefense : MonoBehaviour
         LampTier = 0;
         if (Towers != null) Towers.ResetAll();
         if (Mines != null) Mines.ResetAll();
+        if (Command != null) Command.ResetAll();
         LayoutChanged?.Invoke();
     }
 
@@ -530,6 +534,7 @@ public class BaseDefense : MonoBehaviour
         state.lampTier = LampTier;
         if (Towers != null) Towers.Capture(state);
         if (Mines != null) Mines.Capture(state);
+        if (Command != null) Command.Capture(state);
     }
 
     public void Restore(BaseState state)
@@ -553,6 +558,7 @@ public class BaseDefense : MonoBehaviour
         LampTier = Mathf.Clamp(state.lampTier, 0, BaseUpgrades.MaxLamps);
         if (Towers != null) Towers.Restore(state);
         if (Mines != null) Mines.Restore(state);
+        if (Command != null) Command.Restore(state);
         LayoutChanged?.Invoke();
         if (state.structureHealth == null || state.structureHealth.Length != structures.Count) return;
         for (int i = 0; i < structures.Count; i++) SetHealth(structures[i], state.structureHealth[i]);

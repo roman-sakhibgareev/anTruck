@@ -93,14 +93,15 @@ public class GameUI : MonoBehaviour
         hpFill.anchorMax = new Vector2(health.Max > 0f ? health.Current / health.Max : 0f, 1f);
         string status = Truck != null ? (Truck.Venomed ? "  " + SovietUI.Rich.Ok("ЯД") : "") + (Truck.Slowed ? "  " + SovietUI.Rich.Hi("ЗАМЕДЛЕН") : "") : "";
         hpText.text = $"Прочность  {Mathf.CeilToInt(health.Current)} / {Mathf.CeilToInt(health.Max)}{status}";
+        UpdateTrailerBars();
 
         xpFill.anchorMax = new Vector2((float)experience.Xp / experience.XpToNext, 1f);
         xpText.text = $"Уровень {experience.Level}    {experience.Xp} / {experience.XpToNext}";
 
-        bool full = cargo.IsFull;
+        bool full = cargo.Overloaded;
         cargoFill.anchorMax = new Vector2(cargo.Capacity > 0 ? Mathf.Clamp01((float)cargo.Amount / cargo.Capacity) : 0f, 1f);
         cargoFillImage.color = full ? CargoFullColor : CargoColor;
-        cargoText.text = full ? $"КУЗОВ ПОЛОН  {cargo.Amount} / {cargo.Capacity}" : $"Кузов  {cargo.Amount} / {cargo.Capacity}";
+        cargoText.text = full ? $"ПЕРЕГРУЗ  {cargo.Amount} / {cargo.Capacity}" : $"Кузов  {cargo.Amount} / {cargo.Capacity}";
         storageText.text = $"Склад базы: {baseController.Storage} био";
 
         var time = TimeSpan.FromSeconds(game.GameTime);
@@ -148,7 +149,7 @@ public class GameUI : MonoBehaviour
         else if (baseController.Invaded && inBaseArea && health.Current < health.Max && !Truck.InGarage)
             hintText.text = SovietUI.Rich.Bad("Враги на базе — ремонт недоступен");
         else if (Truck.Fuel != null && Truck.Fuel.Refueling) hintText.text = $"Заправка…  {Truck.Fuel.Amount:0} / {Truck.Fuel.Capacity:0} л";
-        else if (Truck.InGarage) hintText.text = SovietUI.Rich.Hi("E") + " — открыть гараж";
+        else if (Truck.InGarage || TestPolygon.Contains(Truck.transform.position)) hintText.text = SovietUI.Rich.Hi("E") + " — открыть гараж";
         else if (Truck.AtBase) hintText.text = health.Current < health.Max ? (baseController.Invaded ? SovietUI.Rich.Bad("Враги на базе — ремонт недоступен") : "На базе — ремонт") : "На базе";
         else hintText.text = "";
 
@@ -199,7 +200,7 @@ public class GameUI : MonoBehaviour
         fuelWarning = level;
     }
 
-    // Ammo strip under the weapon plate: the ammo belt of every weapon that has a special kind on it, one pip per slot
+    // Ammo strip under the weapon plate: a magazine bar for every magazine weapon, and the ammo belt of every weapon that has a special kind on it, one pip per slot
     // (kind colour, grey = standard), the slot that fires next is bigger. Hidden while all belts are standard (AMMO_BELT.md).
     void UpdateAmmo()
     {
@@ -213,22 +214,54 @@ public class GameUI : MonoBehaviour
         for (int m = 0; m < mounts; m++)
         {
             var slot = weapons.GetSlot(m);
-            if (slot == null || slot.weapon == null || ammo.SpecialCount(m) == 0) continue;
-            beltLines++;
-            if (sb.Length > 0) sb.Append('\n');
-            if (mounts > 1) sb.Append("<size=20>").Append(m + 1).Append("</size>  ");
-            for (int i = 0; i < AmmoInfo.BeltSlots; i++)
+            if (slot == null || slot.weapon == null) continue;
+            var ctrl = slot.controller;
+            bool belt = ammo.SpecialCount(m) > 0;
+            bool mag = ctrl != null && ctrl.HasMagazine;
+            string num = mounts > 1 ? "<size=20>" + (m + 1) + "</size>  " : "";
+            if (belt)
             {
-                var type = ammo.Effective(m, i);
-                bool next = i == ammo.NextSlot(m);
-                Color c = type == AmmoType.Standard ? new Color(0.55f, 0.55f, 0.5f) : AmmoInfo.Tint(type);
-                sb.Append("<color=#").Append(ColorUtility.ToHtmlStringRGB(c)).Append("><size=").Append(next ? 42 : 30).Append(">").Append(next ? "■" : "▪").Append("</size></color> ");
+                beltLines++;
+                if (sb.Length > 0) sb.Append("\n");
+                sb.Append(num);
+                for (int i = 0; i < AmmoInfo.BeltSlots; i++)
+                {
+                    var type = ammo.Effective(m, i);
+                    bool next = i == ammo.NextSlot(m);
+                    Color c = type == AmmoType.Standard ? new Color(0.55f, 0.55f, 0.5f) : AmmoInfo.Tint(type);
+                    sb.Append("<color=#").Append(ColorUtility.ToHtmlStringRGB(c)).Append("><size=").Append(next ? 42 : 30).Append(">").Append(next ? "■" : "▪").Append("</size></color> ");
+                }
+            }
+            if (mag)
+            {
+                beltLines++;
+                if (sb.Length > 0) sb.Append("\n");
+                sb.Append(num);
+                AppendMagazine(sb, ctrl);
             }
         }
         ammoText.text = sb.ToString();
         ammoText.transform.parent.gameObject.SetActive(sb.Length > 0);
         if (sb.Length > 0 && ammoRect != null)
-            ammoRect.offsetMin = new Vector2(ammoRect.offsetMin.x, ammoRect.offsetMax.y - (30f + 50f * beltLines));
+            ammoRect.offsetMin = new Vector2(ammoRect.offsetMin.x, ammoRect.offsetMax.y - (14f + 38f * beltLines));
+    }
+
+    // Magazine readout: a ten-cell bar and "left / size"; while reloading the bar fills amber with the percentage.
+    static void AppendMagazine(System.Text.StringBuilder sb, WeaponController ctrl)
+    {
+        const int cells = 10;
+        float reload = ctrl.ReloadProgress;
+        bool reloading = reload >= 0f;
+        float fill = reloading ? reload : ctrl.MagazineSize > 0 ? (float)ctrl.MagazineLeft / ctrl.MagazineSize : 0f;
+        int lit = Mathf.Clamp(Mathf.CeilToInt(fill * cells - 0.001f), 0, cells);
+        string on = reloading ? "E8B040" : fill <= 0.2f ? "E0553A" : "D8D4C0";
+        sb.Append("<color=#").Append(on).Append("><size=24>");
+        for (int i = 0; i < lit; i++) sb.Append('■');
+        sb.Append("</size></color><color=#55554C><size=24>");
+        for (int i = lit; i < cells; i++) sb.Append('▪');
+        sb.Append("</size></color>  ");
+        if (reloading) sb.Append("<size=20><color=#E8B040>перезарядка</color></size>");
+        else sb.Append("<size=22>").Append(ctrl.MagazineLeft).Append("<size=17> / ").Append(ctrl.MagazineSize).Append("</size></size>");
     }
 
     public static string StatsModeName(int mode) => mode == 0 ? "скрыта" : mode == 1 ? "кратко" : "полная";
@@ -240,7 +273,7 @@ public class GameUI : MonoBehaviour
         if (mode == appliedStats) return;
         appliedStats = mode;
         infoRect.gameObject.SetActive(mode != 0);
-        float w = mode == 2 ? 430f : 350f, h = mode == 2 ? 345f : 104f;
+        float w = 350f, h = mode == 2 ? 335f : 104f;
         UIFactory.Place(infoRect, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-20f - w, -60f - h), new Vector2(-20f, -60f));
         infoText.fontSize = mode == 2 ? 21 : 19;
         float top = mode == 0 ? -60f : -70f - h;
@@ -480,6 +513,47 @@ public class GameUI : MonoBehaviour
         onChoose?.Invoke(index);
     }
 
+    // ---------- Trailers ----------
+
+    static readonly Color TrailerColor = new Color(0.85f, 0.45f, 0.15f), TrailerLowColor = new Color(0.95f, 0.15f, 0.1f);
+    readonly RectTransform[] trailerFill = new RectTransform[TruckTrailers.Max];
+    readonly Text[] trailerText = new Text[TruckTrailers.Max];
+    readonly Image[] trailerFillImage = new Image[TruckTrailers.Max];
+    readonly GameObject[] trailerBar = new GameObject[TruckTrailers.Max];
+    TruckLoadout trailerLoadout;
+
+    void UpdateTrailerBars()
+    {
+        var truck = Truck;
+        var tr = truck != null ? truck.Trailers : null;
+        // "Trailer destroyed" toast: bound to the current local truck's loadout.
+        var loadout = truck != null ? truck.Loadout : null;
+        if (loadout != trailerLoadout)
+        {
+            if (trailerLoadout != null) trailerLoadout.TrailerLost -= OnTrailerLost;
+            trailerLoadout = loadout;
+            if (trailerLoadout != null) trailerLoadout.TrailerLost += OnTrailerLost;
+        }
+        for (int i = 0; i < TruckTrailers.Max; i++)
+        {
+            bool on = tr != null && i < tr.Count && !truck.Loadout.Previewing;
+            if (trailerBar[i].activeSelf != on) trailerBar[i].SetActive(on);
+            if (!on) continue;
+            float max = tr.MaxHealthOf(i), hp = Mathf.Max(0f, tr.HealthOf(i));
+            float k = max > 0f ? hp / max : 0f;
+            trailerFill[i].anchorMax = new Vector2(k, 1f);
+            // Below 35% the bar blinks (the trailer smokes too).
+            trailerFillImage[i].color = k < 0.35f && Mathf.Repeat(Time.unscaledTime, 0.8f) < 0.4f ? TrailerLowColor : TrailerColor;
+            string label = tr.KindOf(i) == TruckTrailers.Kind.Heavy ? "Тяжёлый" : "Прицеп " + (i + 1);
+            trailerText[i].text = $"{label}  {Mathf.CeilToInt(hp)}/{Mathf.CeilToInt(max)}";
+        }
+    }
+
+    void OnTrailerLost(string gun, Vector3 at)
+    {
+        ShowToast(gun != null ? $"Прицеп уничтожен вместе с орудием: {gun}" : "Прицеп уничтожен");
+    }
+
     // ---------- Construction ----------
 
     void Build()
@@ -500,6 +574,16 @@ public class GameUI : MonoBehaviour
 
         hpFill = SovietUI.Bar("HpBar", h, new Color(0.85f, 0.2f, 0.2f), out hpText, out _);
         UIFactory.Place(hpFill.parent.parent as RectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -96f), new Vector2(440f, -60f));
+
+        // Trailer health (TRAILERS.md): one bar per trailer right of the truck's, shown only while it has trailers.
+        for (int i = 0; i < TruckTrailers.Max; i++)
+        {
+            trailerFill[i] = SovietUI.Bar("TrailerBar" + (i + 1), h, TrailerColor, out trailerText[i], out trailerFillImage[i]);
+            trailerBar[i] = trailerFill[i].parent.parent.gameObject;
+            float x0 = 450f + i * 205f;   // two bars end at 850, short of the centred timer plate
+            UIFactory.Place(trailerBar[i].transform as RectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(x0, -96f), new Vector2(x0 + 195f, -60f));
+            trailerBar[i].SetActive(false);
+        }
 
         cargoFill = SovietUI.Bar("CargoBar", h, CargoColor, out cargoText, out cargoFillImage);
         UIFactory.Place(cargoFill.parent.parent as RectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(20f, -134f), new Vector2(440f, -104f));
@@ -609,6 +693,30 @@ public class GameUI : MonoBehaviour
             choiceTexts.Add(cBody);
             choiceStamps.Add(cStamp);
             cKey.text = $"[{i + 1}]";
+        }
+        // Auto-pick switches, one per category: a ticked category is taken on the spot from later offers (and from this one).
+        for (int c = 0; c < 3; c++)
+        {
+            var category = (CardCategory)c;
+            int bit = 1 << c;
+            var b = SovietUI.Button("AutoPick" + c, dim.transform, () => { }, out var label, 22);
+            void Set()
+            {
+                bool on = (GameSettings.CardAutoPickMask & bit) != 0;
+                label.text = $"автовыбор · {Cards.CategoryName(category)}: {(on ? SovietUI.Rich.Hi("ВКЛ") : "выкл")}";
+            }
+            b.onClick.AddListener(() =>
+            {
+                GameSettings.CardAutoPickMask ^= bit;
+                Set();
+                if (options == null || !levelUpPanel.activeSelf) return;
+                int pick = UpgradeSystem.AutoPickIndex(options, GameSettings.CardAutoPickMask);
+                if (pick >= 0) Choose(pick);
+            });
+            Set();
+            var img = b.GetComponent<Image>();
+            if (img != null) img.color = Color.Lerp(Color.white, Cards.CategoryColor(category), 0.45f);
+            UIFactory.PlaceCentered((RectTransform)b.transform, new Vector2(0.5f, 0.5f), new Vector2((c - 1) * 420f, -215f), new Vector2(380f, 48f));
         }
         SovietUI.Ants(dim.transform, 6);
         levelUpPanel.SetActive(false);

@@ -44,3 +44,4 @@ Below 10 m/s nothing happens (the soft push-out stays).
 
 ## Implementation log
 - 2026-10-17: stun on ram, truck ram damage, giants rammable, stunned ants do not bite.
+- 2026-11-01: garage dozer (DOZER.md) boosts front rams; the "Таран" card is no longer offered. `RamImpact` takes stun / self-damage multipliers.

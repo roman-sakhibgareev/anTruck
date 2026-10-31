@@ -52,34 +52,55 @@ public class Drivetrain
         public float torque;     // engine torque in the game's relative units
         public float mass;       // curb weight, kg
         public int gears;
+        // Per-truck engine speed (TruckSpec.redlineRpm): every rpm of DriveTuning (idle, launch, shift points, rev rate)
+        // is written for a ReferenceRpm engine and scaled by rpmScale, so a 2300 rpm diesel shifts at the same share
+        // of its range as a 3400 rpm petrol V8. The wheel torque does not depend on the redline (the ratios scale with it).
+        public float rpmScale;
+        public float redline, idle;
 
         // Game power is the real power times this: real trucks of the period are too sluggish to be fun.
         const float ArcadePower = 2.2f;
+        public const float ReferenceRpm = 3800f;
 
         public static Profile Of(TruckSpec spec, DriveTuning t)
         {
-            float omega = t.redlineRpm * Mathf.PI / 30f;
+            float scale = spec.redlineRpm > 0f ? spec.redlineRpm / ReferenceRpm : 1f;
+            float redline = t.redlineRpm * scale;
+            float omega = redline * Mathf.PI / 30f;
             return new Profile
             {
                 topSpeed = spec.topSpeedKmh / 3.6f * t.topSpeedScale,
                 torque = spec.powerHp * 735.5f / (omega * 0.83f) * ArcadePower * t.enginePowerScale,
                 mass = spec.massKg * t.massScale,
-                gears = spec.gears,
+                gears = Mathf.Clamp(spec.gears, 1, MaxGears),
+                rpmScale = scale,
+                redline = redline,
+                idle = t.idleRpm * scale,
             };
         }
     }
+
+    public const int MaxGears = 12;
 
     // Speed reached at the redline in each gear, as a fraction of the top speed.
     static readonly float[] Fractions4 = { 0.27f, 0.52f, 0.77f, 1f };
     static readonly float[] Fractions5 = { 0.22f, 0.4f, 0.6f, 0.8f, 1f };
 
+    // Gearboxes with more speeds (KamAZ range splitter): even steps from a slightly deeper first gear to the top one.
+    static float Fraction(int gears, int gear)
+    {
+        if (gears <= 4) return Fractions4[Mathf.Clamp(gear - 1, 0, 3)];
+        if (gears == 5) return Fractions5[Mathf.Clamp(gear - 1, 0, 4)];
+        const float first = 0.165f;
+        return Mathf.Pow(first, (gears - Mathf.Clamp(gear, 1, gears)) / (float)(gears - 1));
+    }
+
     // Total ratio engine → wheel of a gear (negative for reverse).
     public static float RatioOf(DriveTuning t, Profile p, int gear, float wheelRadius, float power)
     {
         float top = Mathf.Max(1f, p.topSpeed * Mathf.Max(0.05f, power));
-        float omega = t.redlineRpm * Mathf.PI / 30f;
-        var table = p.gears <= 4 ? Fractions4 : Fractions5;
-        float fraction = gear < 0 ? t.reverseSpeedFraction : table[Mathf.Clamp(gear - 1, 0, table.Length - 1)];
+        float omega = p.redline * Mathf.PI / 30f;
+        float fraction = gear < 0 ? t.reverseSpeedFraction : Fraction(p.gears, gear);
         float ratio = omega * wheelRadius / (top * fraction);
         return gear < 0 ? -ratio : ratio;
     }
@@ -104,9 +125,13 @@ public class Drivetrain
     // the tyres spin). groundOmega: the wheel speed the road speed implies — the gearbox decides on this one.
     public Output Step(float dt, DriveTuning t, Profile profile, float power, float wheelRadius, float throttle, bool reverse, float speedAlong, float drivenOmega, float groundOmega, float torqueScale = 1f, float shiftScale = 1f)
     {
-        GearCount = Mathf.Clamp(profile.gears, 1, 5);
+        GearCount = Mathf.Clamp(profile.gears, 1, MaxGears);
+        if (Gear > GearCount) Gear = GearCount;   // chassis swapped from a box with more speeds
         var p = profile;
-        shiftDuration = t.shiftTime / Mathf.Max(0.2f, shiftScale);
+        float k = p.rpmScale > 0f ? p.rpmScale : 1f;
+        float idleRpm = p.idle, redlineRpm = p.redline;
+        // Close-ratio boxes (splitter) shift quicker: the cut shrinks with the number of speeds past 5.
+        shiftDuration = t.shiftTime / Mathf.Max(0.2f, shiftScale) * Mathf.Sqrt(5f / Mathf.Max(5, GearCount));
         sinceShift += dt;
         shiftTimer = Mathf.Max(0f, shiftTimer - dt);
 
@@ -121,24 +146,29 @@ public class Drivetrain
         float groundRpm = groundOmega * absRatio * 30f / Mathf.PI;
 
         // Revs: wheel-driven, with the clutch slipping in first / reverse, and a flare while shifting.
-        float slipRpm = Mathf.Lerp(t.idleRpm, t.launchRpm, throttle);
+        float slipRpm = Mathf.Lerp(idleRpm, t.launchRpm * k, throttle);
         bool launching = Mathf.Abs(Gear) == 1 && mechRpm < slipRpm;
-        float target = launching ? slipRpm : Mathf.Max(t.idleRpm, mechRpm);
+        float target = launching ? slipRpm : Mathf.Max(idleRpm, mechRpm);
         // The engine has inertia: it gains revs at revRate (a little less during a shift), loses them a bit faster.
-        float rate = shiftTimer > 0f ? t.revRate * 0.8f : target > Rpm ? t.revRate : t.revRate * 1.3f;
+        float revRate = t.revRate * k;
+        float rate = shiftTimer > 0f ? revRate * 0.8f : target > Rpm ? revRate : revRate * 1.3f;
         Rpm = Mathf.MoveTowards(Rpm, target, rate * dt);
-        Rpm = Mathf.Clamp(Rpm, t.idleRpm * 0.7f, t.redlineRpm * 1.08f);
+        Rpm = Mathf.Clamp(Rpm, idleRpm * 0.7f, redlineRpm * 1.08f);
 
         // Rev limiter with a little hysteresis.
         // Judged on the road-speed revs plus a little spin allowance: wheelspin flares the displayed revs but must not
         // trip the limiter (heavy trucks hunted at the limiter in 2nd gear while the tyres slipped).
-        float limiterRpm = Mathf.Min(Rpm, Mathf.Max(groundRpm * 1.15f + 150f, t.idleRpm));
-        if (limiterRpm >= t.redlineRpm) limiterCut = true;
-        else if (limiterRpm < t.redlineRpm - 250f) limiterCut = false;
+        float limiterRpm = Mathf.Min(Rpm, Mathf.Max(groundRpm * 1.15f + 150f * k, idleRpm));
+        if (limiterRpm >= redlineRpm) limiterCut = true;
+        else if (limiterRpm < redlineRpm - 250f * k) limiterCut = false;
         if (NoLimiter) limiterCut = false;
         Limiting = limiterCut;
 
-        if (Gear > 0 && !reverse) AutoShift(t, p, power, wheelRadius, throttle, groundRpm);
+        // Spinning wheels hold the road-speed revs below the shift point forever (heavy truck stuck in 2nd, engine screaming):
+        // when the engine sits near the redline with the wheels well past the road speed, shift on the engine revs.
+        float shiftRpm = groundRpm;
+        if (throttle > 0.5f && Rpm > redlineRpm * 0.85f && drivenOmega > groundOmega * 1.25f + 0.5f) shiftRpm = Mathf.Max(groundRpm, Rpm);
+        if (Gear > 0 && !reverse) AutoShift(t, p, power, wheelRadius, throttle, shiftRpm);
 
         IsNeutral = throttle < 0.02f && Mathf.Abs(speedAlong) < 0.3f;
 
@@ -147,7 +177,7 @@ public class Drivetrain
         {
             // The torque comes back over a moment after a shift instead of slamming into the tyres.
             float comeback = Mathf.Clamp01((sinceShift - shiftDuration) / 0.25f);
-            float fraction = TorqueFraction(Rpm / t.redlineRpm);
+            float fraction = TorqueFraction(Rpm / redlineRpm);
             // A slipping clutch passes a bit less.
             float clutch = launching ? Mathf.Lerp(0.55f, 1f, Mathf.Clamp01(mechRpm / Mathf.Max(1f, slipRpm))) : 1f;
             torque = p.torque * power * power * torqueScale * fraction * throttle * clutch * Mathf.Lerp(0.3f, 1f, comeback);
@@ -160,7 +190,7 @@ public class Drivetrain
         if (throttle < 0.02f && shiftTimer <= 0f && !IsNeutral)
         {
             float topRatio = Mathf.Abs(RatioOf(t, p, GearCount, wheelRadius, power));
-            o.engineBrake = t.engineBrake * Mathf.Clamp(absRatio / topRatio, 1f, 6f) * Mathf.Clamp01(Rpm / t.redlineRpm + 0.2f);
+            o.engineBrake = t.engineBrake * Mathf.Clamp(absRatio / topRatio, 1f, 6f) * Mathf.Clamp01(Rpm / redlineRpm + 0.2f);
         }
         return o;
     }
@@ -169,19 +199,26 @@ public class Drivetrain
     {
         if (shiftTimer > 0f || sinceShift < shiftDuration + ShiftRecovery) return;
         // The pedal moves both thresholds: a floored pedal holds a gear longer and drops one sooner (kickdown).
-        float upRpm = Mathf.Lerp(t.upshiftRpmLight, t.upshiftRpmFull, Mathf.Clamp01(throttle * 1.2f));
-        float downRpm = t.downshiftRpm + 300f * throttle;
+        float k = p.rpmScale > 0f ? p.rpmScale : 1f;
+        float upRpm = Mathf.Lerp(t.upshiftRpmLight, t.upshiftRpmFull, Mathf.Clamp01(throttle * 1.2f)) * k;
+        float downRpm = (t.downshiftRpm + 300f * throttle) * k;
         float cur = Mathf.Abs(RatioOf(t, p, Gear, wheelRadius, power));
         if (Gear < GearCount && mechRpm > upRpm)
         {
             float next = Mathf.Abs(RatioOf(t, p, Gear + 1, wheelRadius, power));
             // Only if the next gear can still pull: its revs must stay clear of the downshift point (no hunting).
-            if (mechRpm * next / cur > downRpm + 300f) Shift(Gear + 1);
+            // Splitter boxes (more than 6 speeds): with the pedal floored the driver skips a gear when that one still pulls.
+            if (GearCount > 6 && throttle > 0.7f && Gear + 2 <= GearCount)
+            {
+                float skip = Mathf.Abs(RatioOf(t, p, Gear + 2, wheelRadius, power));
+                if (mechRpm * skip / cur > downRpm + 300f * k) { Shift(Gear + 2); return; }
+            }
+            if (mechRpm * next / cur > downRpm + 300f * k) Shift(Gear + 1);
         }
         else if (Gear > 1 && mechRpm < downRpm)
         {
             float lower = Mathf.Abs(RatioOf(t, p, Gear - 1, wheelRadius, power));
-            if (mechRpm * lower / cur < t.redlineRpm * 0.85f) Shift(Gear - 1);
+            if (mechRpm * lower / cur < p.redline * 0.85f) Shift(Gear - 1);
         }
     }
 

@@ -1,8 +1,8 @@
 using UnityEngine;
 
 // Biomass carried in the truck bed (TruckState.cargo). Capacity is the Capacity stat; lost
-// with the truck. The load (up to Capacity) weighs the truck down (CarController payload "cargo", in the
-// middle of the bed): a full bed squats the rear and makes the drive home sluggish.
+// with the truck. The overload above Capacity weighs the truck down (CarController payload "cargo", in the
+// middle of the bed): an overloaded bed squats the rear and makes the drive home sluggish.
 public class TruckCargo : MonoBehaviour
 {
     public TruckStats stats;
@@ -15,9 +15,13 @@ public class TruckCargo : MonoBehaviour
     int appliedAmount = -1;
     string appliedChassis;
 
-    // Only biomass up to the Capacity stat weighs the truck down; the rest (no carry limit) is free,
-    // so bed upgrades mean "carry more without slowing down".
-    int WeighedAmount => Mathf.Min(Amount, Capacity);
+    [Tooltip("Most overload units that weigh the truck (caps the slowdown of a huge haul).")]
+    public int maxOverloadUnits = 150;
+
+    // Biomass up to the Capacity stat rides free; only the overload above it weighs the truck down
+    // (capped), so bed upgrades mean "carry more before the truck slows down". No carry limit.
+    int WeighedAmount => Mathf.Clamp(Amount - Capacity, 0, maxOverloadUnits);
+    public bool Overloaded => Amount > Capacity;
     public float Mass => WeighedAmount * kgPerUnit;
 
     // Polled: the amount also changes when a save is loaded or the state is replaced.

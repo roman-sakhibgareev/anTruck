@@ -18,7 +18,4 @@ MonoBehaviour:
   price: 50
   isDefault: 0
   visual: 3
-  modifiers:
-  - stat: 0
-    kind: 1
-    value: 0.5
+  modifiers: []

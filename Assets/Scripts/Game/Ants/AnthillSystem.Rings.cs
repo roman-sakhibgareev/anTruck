@@ -131,7 +131,13 @@ public partial class AnthillSystem
     bool HiveProtected(AntColony c)
     {
         if (!BandsOn || !settings.hiveOuterOnly) return c.shields >= settings.abominationShields;
-        return RoleOf(BandOf(c.center)) == BandRole.Outer && CoverHills(c) >= settings.hiveCoverHills;
+        int b = BandOf(c.center);
+        var role = RoleOf(b);
+        if (role == BandRole.Outer) return CoverHills(c) >= settings.hiveCoverHills;
+        // Later in the game the expansion bands build hives too (tougher kinds, nearer the player); never the red band.
+        // They need their own band awake and, instead of cover from further in, a fuller town.
+        return role == BandRole.Expansion && settings.hiveInnerProgress > 0f && HiveProgress >= settings.hiveInnerProgress
+            && BandAwake(b) && c.hills >= settings.abominationMinHills + 1;
     }
 
     // Band of a starting far town, by startBandWeights.
@@ -269,8 +275,9 @@ public partial class AnthillSystem
     }
 
     // Band gate for raids: only an awake band's hills send them (the ramp thins them out just after waking).
-    bool BandRaidAllowed(Anthill h) => BandAwake(BandOf(h.position));
-    bool BandRaidRoll(Anthill h) => Range(0f, 1f) < BandRamp(BandOf(h.position));
+    // (hives are gated by the hive timeline instead: they exist only once the game is old enough)
+    bool BandRaidAllowed(Anthill h) => h.abomination || BandAwake(BandOf(h.position));
+    bool BandRaidRoll(Anthill h) => h.abomination || Range(0f, 1f) < BandRamp(BandOf(h.position));
 
     // ---------- Start of a game and the timeline ----------
 

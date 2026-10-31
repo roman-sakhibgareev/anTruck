@@ -59,3 +59,5 @@ Phase 5, destroyable map objects (separate task)
 - 2026-10-28: phase 5 done with approach (a) (per-object triangle ranges zeroed at runtime); details in `DESTRUCTIBLE_PROPS.md`.
 - 2026-10-28: phase 5 round 2: momentum ramming, loose shoved props, houses/vehicles/bushes/gates, caliber-based weapon damage (see `DESTRUCTIBLE_PROPS.md`).
 - 2026-10-28: round 3: all props destroyable (skip list), ruins, bullets hit collider-less props (see `DESTRUCTIBLE_PROPS.md`).
+- 2026-10-28: garage repairs dents gradually (BaseController.dentRepairSeconds, TruckDamage.RepairStep -> Mending -> TruckDent.Mend). Rear wheels now emit wheelspin smoke/dust (CarController.EmitWheelSpin). Uncompiled.
+- 2026-10-28: hard hits can tear the nearest upgrade piece off the truck (TruckUpgradeVisuals.OnDamageHit/Detach; tunables shed*); the garage repair restores them (Repaired -> Refresh). Tyre tracks darken at night (unlit material). Untested in play.

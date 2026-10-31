@@ -38,6 +38,10 @@ public class AntLimbRig : MonoBehaviour
     bool built;
     int severedCount;
 
+    // Giants only (created on first use): body chunks that fall off with HP, GiantBodyParts.cs.
+    GiantBodyParts bodyParts;
+    public GiantBodyParts BodyParts => bodyParts != null ? bodyParts : (bodyParts = gameObject.AddComponent<GiantBodyParts>());
+
     public int LegsLost { get; private set; }
     public int SeveredCount => severedCount;
     public Transform CarrySocket { get; private set; }
@@ -85,6 +89,7 @@ public class AntLimbRig : MonoBehaviour
         }
         LegsLost = 0;
         severedCount = 0;
+        if (bodyParts != null) bodyParts.Restore();
     }
 
     public bool HasLimbs => remaining.Count > 0;
@@ -103,7 +108,7 @@ public class AntLimbRig : MonoBehaviour
         return false;
     }
 
-    bool Sever(int index, Vector3 hitDir)
+    bool Sever(int index, Vector3 hitDir, float power = 1f, float up = -1f)
     {
         var l = limbs[index];
         if (l.severed || l.bone == null) return false;
@@ -111,8 +116,19 @@ public class AntLimbRig : MonoBehaviour
         remaining.Remove(index);
         severedCount++;
         if (l.name.StartsWith("Leg")) LegsLost++;
-        if (l.gib != null) GibPool.Throw(this, l.gib, l.bone, l.restInv, hitDir, impulse, torque, upward);
+        if (l.gib != null) GibPool.Throw(this, l.gib, l.bone, l.restInv, hitDir, impulse * power, torque * power, up >= 0f ? up : upward);
         return true;
+    }
+
+    // Blast: up to 'max' remaining limbs fly off, each in its own direction (away from the blast, spread wide).
+    public void Explode(Vector3 away, int max)
+    {
+        for (int n = 0; n < max && remaining.Count > 0; n++)
+        {
+            int index = remaining[Random.Range(0, remaining.Count)];
+            Vector3 dir = (away + Random.onUnitSphere * 0.9f).normalized;
+            Sever(index, dir, Random.Range(2.2f, 4.5f), Random.Range(0.6f, 1.4f));
+        }
     }
 
     // The cripple walk that fits the legs lost: 1 Crawl_NoLeg_L, 2 Crawl_NoLeg_R, 3 Crawl_NoFront,
@@ -173,6 +189,8 @@ public class GibPool : MonoBehaviour
 
     static GibPool instance;
     static PhysicsMaterial material;
+    // True when most of the pool is in use: callers throw fewer pieces.
+    public static bool Crowded => instance != null && instance.active.Count > Max * 3 / 4;
     readonly Queue<Gib> active = new Queue<Gib>();
     readonly Stack<Gib> free = new Stack<Gib>();
 

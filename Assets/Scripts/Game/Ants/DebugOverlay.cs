@@ -522,9 +522,8 @@ public class DebugOverlay : MonoBehaviour
             if (slot.weapon == null || slot.controller == null) continue;
             var c = slot.controller;
             var r = slot.clearance;
-            string spacers = slot.spacers.Length == 0 ? "нет" : string.Join("+", System.Array.ConvertAll(slot.spacers, x => x.id));
             float min = r != null ? Mathf.Max(c.weapon.minElevation, r.MinElevationAt(c.Yaw)) : c.weapon.minElevation;
-            sb.Append($"\n<b>Крепление {m}:</b> {slot.weapon.displayName}, проставки: {spacers}, ось {(r != null ? r.pivotHeight : 0f):0.00} м\n");
+            sb.Append($"\n<b>Крепление {m}:</b> {slot.weapon.displayName}, тумба {slot.standHeight:0.00} м, ось {(r != null ? r.pivotHeight : 0f):0.00} м\n");
             sb.Append($"  поворот {c.Yaw:0}°, наклон {c.Elevation:0.#}° (допустимо {min:0.#}…{c.weapon.maxElevation:0}°), цель: {(c.HasTarget ? "есть" : "нет")}\n");
             if (r != null) sb.Append($"  мёртвая зона: спереди {r.deadZoneFront:0.0} / сбоку {r.deadZoneSide:0.0} / сзади {r.deadZoneRear:0.0} м\n");
             var ammo = game.LocalTruck.Ammo;

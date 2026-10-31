@@ -125,6 +125,7 @@ public class BaseMines : MonoBehaviour
         hits.Clear();
         ants.QueryRadius(point, BaseUpgrades.MineRadius, hits);
         AntManager.ExplosiveDamage = true;
+        AntManager.BlastOrigin = point;
         DamageNumbersFx.Context = DamageNumbersFx.Kind.Explosion;
         foreach (var b in hits)
         {

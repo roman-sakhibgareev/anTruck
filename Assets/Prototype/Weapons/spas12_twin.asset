@@ -14,15 +14,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
   id: spas12_twin
   displayName: "SPAS-12 \u0441\u0434\u0432\u043E\u0435\u043D\u043D\u044B\u0439"
-  model: {fileID: 919132149155446097, guid: 2ff7e9ffc14bee446bd88e4bf3071273, type: 3}
+  model: {fileID: 4905853101851781831, guid: b80cf380aabdfc846a9c019f3eca0ee3, type: 3}
   spacerClass: S
-  barrelAxisHeight: 1.65
+  barrelAxisHeight: 0.5999999
   barrelReach: 0.87
   damage: 2.4
   pellets: 8
   fireRate: 5
-  range: 15
-  fixedRange: 0
+  range: 14
   spread: 17.25
   turnSpeedMultiplier: 1.3499999
   baseTurnSpeed: 120
@@ -33,6 +32,13 @@ MonoBehaviour:
   caliberMm: 0
   splashRadius: 0
   piercingChance: 0
+  rocket: 0
+  guidance: 0
+  guideTurnRate: 90
+  guideCone: 35
+  magazine: 24
+  reloadTime: 2.5
+  spinSpeed: 0
   minChassisMassKg: 0
   ammoBlockMask: 0
   projectileSpeed: 70
@@ -44,15 +50,11 @@ MonoBehaviour:
   minElevation: -40
   maxElevation: 40
   baseProfile:
-  - {x: -0.000000008812216, y: 0.099999994, z: 0.28}
-  - {x: 0.099999994, y: 0.19999999, z: 0.17136002}
-  - {x: 0.29999998, y: 0.4, z: 0.1568}
-  - {x: 0.4, y: 0.5, z: 0.1568}
-  - {x: 0.6, y: 0.7, z: 0.18200001}
-  - {x: 0.7, y: 0.8, z: 0.28}
-  - {x: 1.1, y: 1.2, z: 0.25775182}
-  - {x: 1.2, y: 1.3, z: 0.09219545}
-  - {x: 1.3, y: 1.4, z: 0.25775182}
-  - {x: 1.4, y: 1.5, z: 0.21189621}
-  - {x: 1.5, y: 1.6, z: 0.21189621}
-  - {x: 1.6, y: 1.7, z: 0.20796634}
+  - {x: -0.34999996, y: -0.24999997, z: 0.09}
+  - {x: 0.05000004, y: 0.15000004, z: 0.25775182}
+  - {x: 0.15000004, y: 0.25000006, z: 0.09219545}
+  - {x: 0.25000006, y: 0.35000005, z: 0.25775182}
+  - {x: 0.35000005, y: 0.45000005, z: 0.21189621}
+  - {x: 0.45000005, y: 0.5500001, z: 0.21189621}
+  - {x: 0.5500001, y: 0.65000004, z: 0.20796634}
+  standRadius: 0.09

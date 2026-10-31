@@ -128,10 +128,11 @@ public static class TruckChassisBuilder
     {
         var defs = new[]
         {
+            // Edit-mode fallback only: in play TruckPlatforms replaces these with generated layouts (prices TruckPlatforms.SetPrices).
             ("Platform_Single", "Одиночная платформа", 0, new[] { "WeaponMount" }),
-            ("Rack_2", "Рама на 2 орудия", 200, new[] { "Rack_2_Mount_1", "Rack_2_Mount_2" }),
-            ("Rack_3", "Рама на 3 орудия", 450, new[] { "Rack_3_Mount_1", "Rack_3_Mount_2", "Rack_3_Mount_3" }),
-            ("Rack_4", "Рама на 4 орудия", 800, new[] { "Rack_4_Mount_1", "Rack_4_Mount_2", "Rack_4_Mount_3", "Rack_4_Mount_4" }),
+            ("Rack_2", "Рама на 2 орудия", 400, new[] { "Rack_2_Mount_1", "Rack_2_Mount_2" }),
+            ("Rack_3", "Рама на 3 орудия", 1500, new[] { "Rack_3_Mount_1", "Rack_3_Mount_2", "Rack_3_Mount_3" }),
+            ("Rack_4", "Рама на 4 орудия", 4000, new[] { "Rack_4_Mount_1", "Rack_4_Mount_2", "Rack_4_Mount_3", "Rack_4_Mount_4" }),
         };
         var sets = new TruckWeapons.MountSet[defs.Length];
         for (int i = 0; i < defs.Length; i++)

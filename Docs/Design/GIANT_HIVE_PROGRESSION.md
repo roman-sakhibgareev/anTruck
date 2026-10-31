@@ -1,0 +1,33 @@
+# Giant hive progression
+
+Status: SUPERSEDED for hive building by HILL_MEGA_EVOLUTION.md (edge-spawn hives are off by default; the giant raid rules below still apply). Was implemented by code reading only, NOT compiled or tested in the editor (2026-10-28). Balance untested.
+
+Code: `AnthillSystem.Colonies.cs` (HiveCap, HiveProgress, WantedHiveKind, CanBuildHive, FindHiveSpot), `AnthillSystem.Rings.cs` (HiveProtected, BandRaidAllowed), `AnthillSystem.cs` (TryLaunchRaid cap, NextWaypoint giants, merge cap). Tuning: `AnthillSettings` "Giant hive progression" header. Debug: F1 overlay line "Мерзости по видам".
+
+## What was wrong (audit)
+- Hives were allowed only in the OUTERMOST band (radius ~2700 m on the 6400 m map), so they clustered at the map edge forever.
+- Kind (Brute/Titan/Horror) came from a hash of the position: no link to time, distance or toughness.
+- No time gate (hives appeared as soon as cover hills existed), and `maxAbominations` was a flat cap with no growth.
+- Giant raids were allowed only after their band woke (anger > 0.55 + ramp) and walked a slow random walk (bias 0.45, ~1.3 m/s net, ~40 min from the edge to the base).
+- Rebuild after the player destroyed a hive was immediate (no cooldown); no cap on giant raids or on giants merging.
+
+## Decisions
+| Topic | Decision |
+|---|---|
+| Progress | `HiveProgress` = play time / hiveRampSeconds (4200 s) + up to 0.5 from kills (AngerKills). Derived from saved values, no new save state. |
+| Cap | 0 before hiveFirstSeconds (1200 s); then lerp(hiveCapStart 2, maxAbominations 20) over 1200..4200 s (kills speed it up). ~7 at 30 min, ~16 at 60 min, 20 by ~70 min. |
+| Where | Outer band as before (cover rule). From progress 0.5 the EXPANSION bands also build hives (own band awake, town of >= minHills+1). Red band never. |
+| Kind | Chosen when the spot is picked: hardness = 0.5 progress + 0.5 nearness to the base, +-0.5 jitter. Titan from progress 0.2, Horror from 0.5. FindHiveSpot scores spots whose position-hash variant equals the wanted kind (+100000), so saves / models keep using the hash (no save field). |
+| Rebuild | A town whose hive died waits hiveRebuildCooldown (300 s, not saved). A global hiveBuildInterval (90 s) spaces hive starts. |
+| Giant raids | Hive raids bypass the band wake/ramp gate. Walk with giantBaseBias 0.85. Max maxGiantRaids (10) live at once, merged giant raid <= giantRaidMax (8). Hives still skip the adaptive musters. |
+
+## Known gaps
+- Not compiled/tested. Hive needs a young queen from a town in an eligible band, so real counts depend on supplies; the cap is an upper bound.
+- Only 3 bands on the 6400 m map (900/1800/2700): inner hives sit in the middle band at best.
+- Kind sampling is random-with-bias; with few hives a kind may be missing for a while.
+- Cooldown timestamps are not saved (reset on load, harmless).
+- Reaching the base takes ~15-25 min at bias 0.85 from the edge (untested).
+
+## Implementation log
+- 2026-10-28: progression, kind choice, cooldown, giant raid gate/bias/caps, overlay line, asset yaml values.
+- 2026-10-28: hive building replaced by hill mega evolution (`legacyEdgeHives` off).

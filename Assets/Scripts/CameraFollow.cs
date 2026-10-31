@@ -13,15 +13,16 @@ public class CameraFollow : MonoBehaviour
     public float minPitch = 5f;
     public float maxPitch = 80f;
     [Header("Manual fire (T): over-the-shoulder view that looks along the aim")]
-    public float manualDistance = 3.5f;   // aim camera: closer to the truck (the last zoom is remembered)
-    public float manualMinDistance = 1.5f, manualMaxDistance = 12f;
+    public float manualDistance = 0f;   // aim camera sits on top of the turret; the wheel can pull it back (remembered)
+    public float manualMinDistance = 0f, manualMaxDistance = 12f;
     [Header("Scope (right mouse button in manual mode)")]
     public float scopeFov = 22f;
     public float minScopeFov = 8f, maxScopeFov = 40f;
     public float fovSmooth = 10f;
     public float minHeightAboveGround = 0.6f;
     public float manualMinPitch = -35f;
-    public float manualPivotHeight = 2.4f;
+    public float manualPivotHeight = 0.7f;   // above the turret mount centre
+    TruckWeapons manualWeapons;
     // Degrees per pixel of mouse movement, times GameSettings.MouseSensitivity.
     public float degreesPerPixel = 0.4f;
     // Caps a single frame's mouse delta so hitches / cursor capture don't snap the camera around.
@@ -140,12 +141,32 @@ public class CameraFollow : MonoBehaviour
         return Application.isFocused;
     }
 
+    // Centre of the truck's own gun mounts (trailer guns excluded), lifted so the camera sits on top of the turret.
+    Vector3 ManualPivot()
+    {
+        if (manualWeapons == null || manualWeapons.gameObject != target.gameObject) manualWeapons = target.GetComponent<TruckWeapons>();
+        Vector3 sum = Vector3.zero;
+        int n = 0;
+        if (manualWeapons != null)
+        {
+            int count = Mathf.Min(manualWeapons.TruckMountCount, manualWeapons.mounts.Length);
+            for (int i = 0; i < count; i++)
+            {
+                if (manualWeapons.mounts[i] == null) continue;
+                sum += manualWeapons.mounts[i].position;
+                n++;
+            }
+        }
+        if (n == 0) return target.position + Vector3.up * 2.4f;
+        return sum / n + Vector3.up * manualPivotHeight;
+    }
+
     void Awake()
     {
         cam = GetComponent<Camera>();
         if (cam != null) baseFov = cam.fieldOfView;
         if (GameSettings.OrbitDistance > 0f) distance = Mathf.Clamp(GameSettings.OrbitDistance, minDistance, maxDistance);
-        if (GameSettings.ManualDistance > 0f) manualDistance = Mathf.Clamp(GameSettings.ManualDistance, manualMinDistance, manualMaxDistance);
+        if (GameSettings.ManualDistance >= 0f) manualDistance = Mathf.Clamp(GameSettings.ManualDistance, manualMinDistance, manualMaxDistance);
     }
 
     void Update()
@@ -273,7 +294,7 @@ public class CameraFollow : MonoBehaviour
         float feelWanted = Scoped || manual ? 0f : Mathf.Clamp01(kmh / 100f);
         speedFeel = Mathf.Lerp(speedFeel, feelWanted, 1f - Mathf.Exp(-speedFeelSmooth * Time.unscaledDeltaTime));
         Quaternion orbitRotation = Quaternion.Euler(pitch, yaw, 0f);
-        Vector3 orbitPivot = target.position + (manual ? Vector3.up * manualPivotHeight : Vector3.zero);
+        Vector3 orbitPivot = manual ? ManualPivot() : target.position;
         Vector3 desiredPosition = orbitPivot + orbitRotation * new Vector3(0f, 0f, -(Scoped ? 0.05f : manual ? manualDistance : distance + speedPullBack * speedFeel));
         smoothedPosition = Vector3.SmoothDamp(smoothedPosition, desiredPosition, ref velocity, positionSmoothTime);
         shake = Mathf.MoveTowards(shake, 0f, shakeDecay * Time.unscaledDeltaTime);

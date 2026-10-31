@@ -108,29 +108,50 @@ public class DestructibleChunk : MonoBehaviour
     {
         if (!IsAlive(i)) return;
         MarkGone(i);
+        MapDestructibles.NoteBroken(data.cx, data.cz, i);
         SpawnDebris(i, dir);
         SpawnRuin(i);
     }
 
-    // Houses and sheds leave a heap of rubble and a few wall stubs where they stood.
+    // Houses and sheds leave a ruin (rubble, burnt beams, wall stubs) where they stood; it persists (and is
+    // rebuilt from the saved destroyed list after a load).
     void SpawnRuin(int i)
     {
         var kp = MapDestructibles.Params((DestructKind)data.kind[i]);
-        if (kp.ruin <= 0f) return;
-        var mats = meshRenderer.sharedMaterials;
-        var tris = new Dictionary<int, int>();
-        for (int g = data.segStart[i]; g < data.segStart[i + 1]; g++)
-        {
-            tris.TryGetValue(data.segSub[g], out int n);
-            tris[data.segSub[g]] = n + data.segCount[g];
-        }
-        var order = new List<KeyValuePair<int, int>>(tris);
-        order.Sort((a, b) => b.Value.CompareTo(a.Value));
-        var use = new List<Material>();
-        for (int k = 0; k < order.Count && use.Count < 3; k++) if (order[k].Key < mats.Length) use.Add(mats[order[k].Key]);
-        if (use.Count == 0) return;
+        if (kp.ruin <= 0f || !MapDestructibles.ClaimRuin(data.cx, data.cz, i)) return;
+        var use = OwnMaterials(i, 3);
+        if (use.Length == 0) return;
         var r = data.posR[i];
-        MapDestructibles.RegisterRuin(RuinBuilder.Build(new Vector3(r.x, r.y, r.z), data.halfX[i], data.halfZ[i], data.yaw[i], data.height[i], kp.ruin, use.ToArray()));
+        MapDestructibles.RegisterRuin(RuinBuilder.Build(new Vector3(r.x, r.y, r.z), data.halfX[i], data.halfZ[i], data.yaw[i], data.height[i], kp.ruin, use));
+    }
+
+    // Save restore: marks the listed objects destroyed without debris (ruins are rebuilt).
+    internal void ApplyDestroyed(List<int> indices)
+    {
+        foreach (int i in indices)
+        {
+            if (i < 0 || i >= Count || !IsAlive(i)) continue;
+            MarkGone(i);
+            SpawnRuin(i);
+        }
+    }
+
+    // New game: every object back, meshes and colliders restored from the originals.
+    internal void Revive()
+    {
+        pendingLoose.Clear();
+        hp = null;
+        if (destroyed == null) return;
+        destroyed = null;
+        if (renderMesh != null && origSub != null)
+            for (int s = 0; s < origSub.Length; s++) renderMesh.SetTriangles(origSub[s], s, false);
+        if (solid != null && solidMesh != null && origSolid != null)
+        {
+            solidMesh.SetTriangles(origSolid, 0, false);
+            solid.sharedMesh = null;
+            solid.sharedMesh = solidMesh;
+        }
+        dirty = false;
     }
 
     void MarkGone(int i)
@@ -177,23 +198,27 @@ public class DestructibleChunk : MonoBehaviour
             ImpactFx.Hit(kp.bursts > 1 ? at : center, Vector3.up, dir, surface, kp.fxStrength);
         }
         Sfx.Play(Sfx.Id.Hit, center, Mathf.Clamp(0.6f + h * 0.05f, 0.6f, 1f), Mathf.Clamp(0.8f - h * 0.04f, 0.4f, 0.8f));
-        if (!MapDestructibles.DebrisBudget(center, kp.pieces)) return;
+        if (!MapDestructibles.DebrisBudget(center, DebrisSystem.PieceCount(kind))) return;
+        var own = OwnMaterials(i, 3);
+        var template = own.Length > 0 ? own[0] : meshRenderer.sharedMaterial;
+        DebrisSystem.Burst(kind, new Vector3(r.x, r.y, r.z), spreadX, spreadZ, data.yaw != null && data.yaw.Length > 0 ? data.yaw[i] : 0f, h, dir, own, template);
+    }
 
+    // The object's most-used materials (by triangle count), at most 'max'.
+    Material[] OwnMaterials(int i, int max)
+    {
         var mats = meshRenderer.sharedMaterials;
-        if (matCache == null) matCache = new Material[mats.Length][];
-        int s0 = data.segStart[i], s1 = data.segStart[i + 1];
-        if (s1 <= s0) return;
-        for (int k = 0; k < kp.pieces; k++)
+        var tris = new Dictionary<int, int>();
+        for (int g = data.segStart[i]; g < data.segStart[i + 1]; g++)
         {
-            int sub = data.segSub[s0 + Random.Range(0, s1 - s0)];
-            if (sub < 0 || sub >= mats.Length) continue;
-            if (matCache[sub] == null) matCache[sub] = new[] { mats[sub] };
-            float ox = Random.Range(-1f, 1f) * spreadX * 0.8f, oz = Random.Range(-1f, 1f) * spreadZ * 0.8f;
-            Vector3 pos = new Vector3(r.x + ox * ca + oz * sa, r.y + Random.Range(0.1f, 1f) * h, r.z - ox * sa + oz * ca);
-            Vector3 size = kp.pieceSize * Random.Range(0.6f, 1.3f);
-            GibPool.ThrowPiece(MapDestructibles.CubeMesh, matCache[sub], pos, Random.rotation, size,
-                dir + Random.insideUnitSphere * 0.6f, kp.pieceImpulse, 1.5f, kp.pieceMass);
+            tris.TryGetValue(data.segSub[g], out int n);
+            tris[data.segSub[g]] = n + data.segCount[g];
         }
+        var order = new List<KeyValuePair<int, int>>(tris);
+        order.Sort((x, y) => y.Value.CompareTo(x.Value));
+        var use = new List<Material>();
+        for (int k = 0; k < order.Count && use.Count < max; k++) if (order[k].Key < mats.Length) use.Add(mats[order[k].Key]);
+        return use.ToArray();
     }
 
     void EnsureRender()

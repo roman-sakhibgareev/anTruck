@@ -436,16 +436,19 @@ public static partial class CountrysideBuilder
     static void StampField(Layout L, Field f)
     {
         Quaternion inv = Quaternion.Euler(0f, -f.yaw, 0f);
-        float reach = Mathf.Max(f.half.x, f.half.y) * 1.5f;
+        // The ground is levelled inside the field and eased back to the hills over 'feather' metres outside it, so the
+        // edges are a gentle slope instead of a step the truck gets stuck on.
+        const float feather = 45f;
+        float reach = Mathf.Max(f.half.x, f.half.y) * 1.5f + feather;
         for (int z = Mathf.Max(0, L.Px(f.center.y - reach)); z <= Mathf.Min(Grid - 1, L.Px(f.center.y + reach)); z++)
         for (int x = Mathf.Max(0, L.Px(f.center.x - reach)); x <= Mathf.Min(Grid - 1, L.Px(f.center.x + reach)); x++)
         {
             Vector3 l = inv * new Vector3(L.World(x) - f.center.x, 0f, L.World(z) - f.center.y);
-            if (Mathf.Abs(l.x) <= f.half.x && Mathf.Abs(l.z) <= f.half.y && L.road[z, x] < 0.01f)
-            {
-                L.field[z, x] = (byte)f.kind;
-                L.flat[z, x] = Mathf.Max(L.flat[z, x], 0.6f);
-            }
+            float outside = new Vector2(Mathf.Max(Mathf.Abs(l.x) - f.half.x, 0f), Mathf.Max(Mathf.Abs(l.z) - f.half.y, 0f)).magnitude;
+            if (outside > feather) continue;
+            if (outside <= 0f && L.road[z, x] < 0.01f) L.field[z, x] = (byte)f.kind;
+            float level = 1f - Mathf.SmoothStep(0f, 1f, outside / feather);
+            L.flat[z, x] = Mathf.Max(L.flat[z, x], level);
         }
     }
 
@@ -1154,10 +1157,10 @@ public static partial class CountrysideBuilder
 
         // Forests and copses away from everything else.
         int forests = 0;
-        for (int attempt = 0; attempt < N(400) && forests < N(42); attempt++)
+        for (int attempt = 0; attempt < N(800) && forests < N(42); attempt++)
         {
             float cx = R(-mapHalf + 80f, mapHalf - 80f), cz = R(-mapHalf + 80f, mapHalf - 80f);
-            float radius = R(32f, 105f);
+            float radius = R(64f, 210f);
             if (new Vector2(cx, cz).magnitude < 260f + radius) continue;
             bool free = true;
             for (int k = 0; k < 8 && free; k++)
@@ -1168,7 +1171,7 @@ public static partial class CountrysideBuilder
             if (!free || lay.Occupied(cx, cz)) continue;
             forests++;
             int style = rng.Next(3);
-            float spacing = style == 1 ? 9.5f : 11f;
+            float spacing = style == 1 ? 13.4f : 15.5f;   // x2 radius, half the density
             float phase = R() * 100f;
             for (float dx = -radius; dx <= radius; dx += spacing)
             for (float dz = -radius; dz <= radius; dz += spacing)
@@ -1182,13 +1185,13 @@ public static partial class CountrysideBuilder
         }
 
         // Lone trees and bushes everywhere.
-        for (int i = 0; i < N(700); i++)
+        for (int i = 0; i < N(1300); i++)
         {
             float x = R(-mapHalf + 40f, mapHalf - 40f), z = R(-mapHalf + 40f, mapHalf - 40f);
             if (lay.Occupied(x, z)) continue;
             Tree(x, z, R() < 0.55f ? TreeKind.Oak : R() < 0.6f ? TreeKind.Birch : TreeKind.Autumn);
         }
-        for (int i = 0; i < N(2600); i++)
+        for (int i = 0; i < N(3600); i++)
         {
             float x = R(-mapHalf + 40f, mapHalf - 40f), z = R(-mapHalf + 40f, mapHalf - 40f);
             if (lay.Occupied(x, z)) continue;

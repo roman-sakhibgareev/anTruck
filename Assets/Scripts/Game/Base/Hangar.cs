@@ -61,8 +61,7 @@ public class Hangar : MonoBehaviour
     Transform spot;
     readonly List<Renderer> cutaway = new List<Renderer>();
     readonly HashSet<Renderer> hidden = new HashSet<Renderer>();
-    float sunBaseIntensity = -1f, sunFade;
-    bool sunFaded;
+    float sunFade;
 
     public Transform Spot => spot;
     public float DoorOpen { get { float m = 0f; foreach (var d in doors) m = Mathf.Max(m, d.open); return m; } }
@@ -388,28 +387,16 @@ public class Hangar : MonoBehaviour
     // patches popping in while the camera moves). Inside, the sun fades out and the hall lamps light it.
     void UpdateSun(float dt)
     {
-        var sun = RenderSettings.sun;
         var cam = Camera.main;
-        if (sun == null || cam == null) return;
-        if (sunBaseIntensity < 0f) sunBaseIntensity = sun.intensity;
+        if (cam == null) return;
         // The garage camera often sits behind the walls, so the truck counts too.
         var game = GameManager.Instance;
         var local = game != null ? game.LocalTruck : null;
         bool inside = IsInside(cam.transform.position) || (local != null && IsInside(local.transform.position));
         sunFade = Mathf.MoveTowards(sunFade, inside ? 1f : 0f, dt / 0.4f);
         // With the day-night cycle running, it owns the sun's intensity and applies this fade itself.
-        if (DayNightCycle.Instance != null) { DayNightCycle.Instance.IndoorFade = sunFade; return; }
-        if (sunFade > 0f || sunFaded)
-        {
-            sun.intensity = Mathf.Lerp(sunBaseIntensity, sunBaseIntensity * 0.45f, sunFade); // not 0: the procedural sky is tinted by the sun light
-            sunFaded = sunFade > 0f;
-        }
-        else sunBaseIntensity = sun.intensity;
-    }
-
-    void OnDisable()
-    {
-        if (sunFaded && RenderSettings.sun != null) RenderSettings.sun.intensity = sunBaseIntensity;
+        if (DayNightCycle.Instance != null) DayNightCycle.Instance.IndoorFade = sunFade;
+        // The sun's colour and intensity stay as they are (no colour change in the hall); the cycle only drops the shadows.
     }
 
     Vector3 DoorCenter(Door d) => new Vector3(0f, 0f, d.zSign * outerSize.z * 0.5f);

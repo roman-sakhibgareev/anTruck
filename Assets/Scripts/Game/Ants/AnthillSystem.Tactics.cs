@@ -94,14 +94,14 @@ public partial class AnthillSystem
                 return;
             }
             // The truck is gone (dead, hidden, out of the leash) near the base: storm or back off.
-            if (g is Raid lost && lost.destination == null && !lost.Storming && !lost.Enraged
+            if (g is Raid lost && lost.destination == null && !lost.Storming && !Hunting(lost)
                 && FlatDistance(lost.position, BaseCenter) < settings.siegeRadius)
             {
                 ApplyBaseVerdict(lost, BaseVerdict(lost, true));
                 return;
             }
         }
-        float sight = NightMods.Sight(settings, g.Enraged);
+        float sight = NightMods.Sight(settings, Hunting(g));
         var nearest = TruckEntity.Nearest(g.position, t => !t.IgnoredByAnts, out float d);
         if (nearest != null && d < sight && InLeash(g, nearest.transform.position))
         {
@@ -144,12 +144,29 @@ public partial class AnthillSystem
         if (g.tactic != AntTactic.Retreat) g.tactic = AntTactic.Idle;
     }
 
+    // Blood scent: a nearly dead truck makes every group hunt it to the end, as if enraged - no leash
+    // limit, no retreat, no breaking off under the towers, whatever their numbers or losses.
+    const float BloodScentHealth = 0.3f;   // truck health share below which ants smell it
+    const float BloodScentRange = 300f;    // m from the group
+    public bool Hunting(AntGroup g)
+    {
+        if (g.Enraged) return true;
+        foreach (var t in TruckEntity.All)
+        {
+            if (!t.IsAlive || t.IgnoredByAnts || t.Health == null || t.Health.Max <= 0f) continue;
+            if (t.Health.Current / t.Health.Max >= BloodScentHealth) continue;
+            if (FlatDistance(g.position, t.transform.position) < BloodScentRange) return true;
+        }
+        return false;
+    }
+
     // Is 'pos' inside the area the group fights in?
     public bool InLeash(AntGroup g, Vector3 pos)
     {
         Vector3 center = g.position;
         float r;
-        if (g.Enraged) r = settings.enragedRadius + settings.dematerializeHysteresis;
+        bool hunting = Hunting(g);
+        if (hunting) r = settings.enragedRadius + settings.dematerializeHysteresis;
         else if (g is Anthill) r = settings.leashRadius;
         else if (g is Raid)
         {
@@ -158,7 +175,7 @@ public partial class AnthillSystem
         }
         else r = settings.escortLeash;
         // Sight grows by combatSightMul, so does the give-up distance (else they would see and drop at once).
-        if (!g.Enraged) r *= settings.combatSightMul;
+        if (!hunting) r *= settings.combatSightMul;
         r *= NightMods.Leash(settings);
         float sinceHurt = Time.time - g.lastHurt;
         if (sinceHurt < HurtMemory) r *= settings.hurtLeashFactor;
@@ -275,7 +292,7 @@ public partial class AnthillSystem
                     return;
                 }
                 // Chasing into the guns: judge the base before running under it.
-                if (!r.Enraged && Defense != null && InTowerRange(r.position))
+                if (!Hunting(r) && Defense != null && InTowerRange(r.position))
                 {
                     if (r.judgeStart == 0) r.judgeStart = Mathf.Max(1, r.Population);
                     var verdict = BaseVerdict(r, false);
@@ -287,7 +304,7 @@ public partial class AnthillSystem
                 }
                 else r.judgeStart = 0;
                 // Giants don't run.
-                if (!r.Enraged && !r.giants && !r.hunter)
+                if (!Hunting(r) && !r.giants && !r.hunter)
                 {
                     float own = Strength(r), allies = AlliedStrength(r);
                     if ((own + allies * 0.5f < settings.retreatStrength || (Broken(r) && allies < own)) && TryEscape(r, out _, out _))
@@ -313,8 +330,8 @@ public partial class AnthillSystem
         return InTowerRange(pos, settings.baseLureMargin) || Defense.NearBase(pos, settings.baseLureMargin);
     }
 
-    static bool LureExempt(AntGroup g) =>
-        g.Enraged || g.giants || g.hunter || (g is Raid r && (r.Storming || r.destination != null));
+    bool LureExempt(AntGroup g) =>
+        Hunting(g) || g.giants || g.hunter || (g is Raid r && (r.Storming || r.destination != null));
 
     bool InTowerRange(Vector3 pos, float extra = 0f)
     {

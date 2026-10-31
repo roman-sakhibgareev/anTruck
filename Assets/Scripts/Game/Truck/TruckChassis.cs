@@ -28,6 +28,10 @@ public class TruckChassis : MonoBehaviour
 
     public string Current { get; private set; }
 
+    // Gap between the tyre top and the fender at rest, m: the visible suspension travel (CarController clamps the
+    // wheel mesh at the model height, so it never goes into the body).
+    public static float RideGap(float wheelRadius) => Mathf.Clamp(wheelRadius * 0.25f, 0.11f, 0.16f);
+
     // Model, body colliders, wheel layout and hull of a variant (safe in the editor).
     public void ApplyBody(Variant chosen)
     {
@@ -42,7 +46,9 @@ public class TruckChassis : MonoBehaviour
         var wheels = new[] { car.frontLeft, car.frontRight, car.rearLeft, car.rearRight };
         for (int i = 0; i < 4; i++)
         {
-            wheels[i].transform.localPosition = chosen.colliderPositions[i];
+            // The models hug their tyres (0-15 mm under the fenders): the colliders hang lower so the body rides
+            // RideGap higher and the wheel has that much room to travel up before it would touch the arch.
+            wheels[i].transform.localPosition = chosen.colliderPositions[i] + Vector3.down * RideGap(chosen.colliderRadius[i]);
             wheels[i].radius = chosen.colliderRadius[i];
         }
         car.frontLeftMesh = chosen.wheelMeshes[0];
@@ -67,6 +73,7 @@ public class TruckChassis : MonoBehaviour
         foreach (var v in variants)
             if (v.id == id) chosen = v;
         bool changed = Current != chosen.id;
+        string previous = Current;
         Current = chosen.id;
         var spec = TruckSpecs.Get(chosen.id);
 
@@ -85,9 +92,18 @@ public class TruckChassis : MonoBehaviour
         }
 
         GetComponent<TruckStats>().SetModifiers(TruckSpecs.ChassisSource, spec.Modifiers());
-        GetComponent<TruckWeapons>().SetChassis(chosen.mountSets, chosen.collidersRoot, chosen.cabRoofHeight);
+        // In play the FBX racks are replaced by the generated platforms (TruckPlatforms, WEAPON_PLATFORMS.md).
+        var sets = chosen.mountSets;
+        if (Application.isPlaying)
+        {
+            var platforms = GetComponent<TruckPlatforms>();
+            if (platforms == null) platforms = gameObject.AddComponent<TruckPlatforms>();
+            sets = platforms.SetsFor(chosen);
+            if (GetComponent<TruckSuspensionVisuals>() == null) gameObject.AddComponent<TruckSuspensionVisuals>();
+        }
+        GetComponent<TruckWeapons>().SetChassis(sets, chosen.collidersRoot, chosen.cabRoofHeight);
         var loadout = GetComponent<TruckLoadout>();
-        if (loadout != null && loadout.weapons != null) loadout.RefitMounts();
+        if (loadout != null && loadout.weapons != null) loadout.RefitMounts(previous, chosen.id);   // parks the old truck's upgrades, puts on the new one's
 
         // A longer truck would start inside the ground: drop it from a little higher.
         var body = GetComponent<Rigidbody>();

@@ -30,8 +30,12 @@ public class TruckState
     public int ownedMountSets = 1;          // bit mask of bought platforms (bit 0 = the starting one)
     public string[] weaponStockIds;         // owned weapon parts (installed + in storage), null in old saves
     public int[] weaponStockCounts;         // how many of each
-    public int trailers;                    // gun trailers behind the truck (TRAILERS.md); old saves: 0
+    public int trailers;                    // gun trailers (TRAILERS.md): 0..2 small, 3 = one heavy (TruckTrailers.HeavyLayout); old saves: 0
     public string[] trailerWeapons;         // weapon TruckPart.id per trailer
+    public float[] trailerHealth;           // health per trailer; null / 0 in old saves = full
+    public int[] trailerArmor;              // armor tier per trailer (0..TruckTrailers.MaxArmor); null in old saves = 0
+    public float[] trailerArmorHits;        // plate durability left per trailer (ARMOR_PLATES.md); null / negative = full
+    public float armorHits = -1f;           // truck armor plate durability left, in hits (TruckArmor); negative = full (old saves)
     public int kills;
     public float lifetime;
     public float fuel = -1f;                // litres in the tank; negative = not set yet (full)
@@ -48,6 +52,25 @@ public class TruckState
     public int engineIndex;                 // installed engine (EngineConfig.Engines), 0 = stock; old saves: 0
     public int[] engineStages;              // stages bought per engine (TruckEngine); null in old saves = none
     public int reviveCharges;               // survive-death charges left (GARAGE_EQUIPMENT.md), refilled in the hangar; old saves: 0
+    public ParkedTruck[] parkedTrucks;      // upgrades bought for the other trucks, kept while parked (WEAPON_PLATFORMS.md); null in old saves
+}
+
+// The truck-bound upgrades of a chassis the player is not driving: wheels, armor, body, tank, platform,
+// trailers, engine. Equipment ("Оснащение"), skills, ammo and the weapons themselves go with the player.
+[Serializable]
+public class ParkedTruck
+{
+    public string chassis;                  // TruckSpecs id
+    public string[] parts;                  // TruckPart.id of the truck-bound slots (TruckLoadout.TruckBoundSlots)
+    public int mountSet;
+    public int ownedMountSets = 1;
+    public int trailers;                    // layout code, as TruckState.trailers
+    public float[] trailerHealth;
+    public int[] trailerArmor;
+    public float[] trailerArmorHits;
+    public float armorHits = -1f;
+    public int engineIndex;
+    public int[] engineStages;
 }
 
 // The shared player base.
@@ -72,6 +95,10 @@ public class BaseState
     public int lampTier;
     public bool minesLaid;
     public bool[] mineAlive = new bool[0];
+    // COMMAND_CENTER_NUKE.md: old saves lack these (building not built, no warheads, no cooldown).
+    public bool commandCenter;
+    public int nukeWarheads;
+    public float nukeCooldown;
     // Truck models found on the map and towed to the base (TruckSpecs ids).
     public string[] unlockedTrucks = new string[0];
 }

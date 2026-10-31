@@ -13,7 +13,7 @@ public class Ps1Atmosphere : MonoBehaviour
     // --- tuning ---
     public static bool Fog = true, Sky = true, Shadows = true, Post = true;
     public static float FogStartDay = 8f, FogEndDay = 150f;     // clear day (horror fog: dark and close)
-    public static float FogEndNight = 70f;
+    public static float FogEndNight = 450f;                      // night must not cut the view (was 70 m); darkness comes from light, not fog
     public static float FogEndStorm = 110f;                      // rain / cloud pulls the far end in
     public static float FogEndThick = 26f;                      // WeatherType.Fog
     public static int ShadowRes = 1024;
@@ -67,7 +67,7 @@ public class Ps1Atmosphere : MonoBehaviour
         // Horror fog: dark, sickly grey-green murk instead of a pale haze. Distant things sink into gloom, not white.
         float bad = Mathf.Max(cloud, rain);
         Color dayH = Color.Lerp(new Color(0.20f, 0.24f, 0.21f), new Color(0.26f, 0.29f, 0.28f), bad);
-        Color nightH = new Color(0.008f, 0.012f, 0.014f);
+        Color nightH = new Color(0.02f, 0.03f, 0.05f);   // moonlit blue haze, not black
         Color horizon = Color.Lerp(nightH, dayH, glow);
         horizon = Color.Lerp(horizon, new Color(0.32f, 0.09f, 0.06f), dusk * 0.6f * (1f - bad * 0.5f));   // dried-blood dusk
         horizon = Color.Lerp(horizon, Color.Lerp(new Color(0.02f, 0.025f, 0.025f), new Color(0.16f, 0.18f, 0.16f), glow), thick * 0.8f);

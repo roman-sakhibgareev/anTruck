@@ -18,6 +18,7 @@ public class BaseLamps : MonoBehaviour
     readonly List<Light> lights = new List<Light>();
     Material bulbMat, poolMat, housingMat;
     Texture2D poolTex;
+    Transform root;                            // own child: this component sits on the base itself, never toggle its other children
     float glow;
     bool built;
     int builtTier = -1;
@@ -50,8 +51,7 @@ public class BaseLamps : MonoBehaviour
 
     void SetVisible(bool on)
     {
-        if (transform.childCount > 0 && transform.GetChild(0).gameObject.activeSelf != on)
-            for (int i = 0; i < transform.childCount; i++) transform.GetChild(i).gameObject.SetActive(on);
+        if (root != null && root.gameObject.activeSelf != on) root.gameObject.SetActive(on);
     }
 
     // Colours, light strength and pool size of the current tier at this night-glow.
@@ -82,6 +82,8 @@ public class BaseLamps : MonoBehaviour
     void Build()
     {
         built = true;
+        root = new GameObject("Lamps").transform;
+        root.SetParent(transform, false);
         var litShader = Shader.Find("Universal Render Pipeline/Unlit");
         var poolShader = Shader.Find("Sprites/Default");
         bulbMat = new Material(litShader) { name = "LampBulb" };
@@ -143,7 +145,7 @@ public class BaseLamps : MonoBehaviour
         poolRenderers.Add(pr);
         if (!realLight) return;
         var go = new GameObject("LampLight");
-        go.transform.SetParent(transform, false);
+        go.transform.SetParent(root, false);
         go.transform.position = foot + Vector3.up * 1.6f;
         var l = go.AddComponent<Light>();
         l.type = LightType.Point;
@@ -158,7 +160,7 @@ public class BaseLamps : MonoBehaviour
         go.name = name;
         var col = go.GetComponent<Collider>();
         if (col != null) Destroy(col);
-        go.transform.SetParent(transform, false);
+        go.transform.SetParent(root, false);
         go.transform.position = pos;
         go.transform.localScale = scale;
         var r = go.GetComponent<Renderer>();

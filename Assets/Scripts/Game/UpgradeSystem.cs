@@ -76,6 +76,7 @@ public class UpgradeSystem : MonoBehaviour
         var ammo = truck != null ? truck.Ammo : null;
         if (ammo != null && ammo.OwnsAny(AmmoType.Explosive)) pool.Add(UpgradeType.BlastRadius);
         if (ammo != null && (ammo.OwnsAny(AmmoType.Poison) || ammo.OwnsAny(AmmoType.Fire))) pool.Add(UpgradeType.DotDuration);
+        if (truck != null && truck.Weapons != null && truck.Weapons.HasMagazineWeapon) pool.Add(UpgradeType.AmmoCapacity);
         var skills = truck != null ? truck.Skills : null;
         if (skills == null) return pool;
         for (int s = 0; s < SkillInfo.Count; s++)
@@ -119,13 +120,44 @@ public class UpgradeSystem : MonoBehaviour
         return o;
     }
 
+    // Auto-pick: the best offered card of a ticked category (highest tier, then a night card, then the roll); -1 = none.
+    public static int AutoPickIndex(IReadOnlyList<Option> offer, int mask)
+    {
+        int best = -1;
+        for (int i = 0; i < offer.Count; i++)
+        {
+            var o = offer[i];
+            if ((mask & (1 << (int)o.category)) == 0) continue;
+            if (best < 0) { best = i; continue; }
+            var b = offer[best];
+            if (o.tier != b.tier ? o.tier > b.tier : o.night != b.night ? o.night : o.value > b.value) best = i;
+        }
+        return best;
+    }
+
     void ShowNext()
     {
+        // Offers with a card of an auto-picked category are taken on the spot, without pausing.
+        while (pending > 0)
+        {
+            choices.Clear();
+            choices.AddRange(RollOffer());
+            int auto = AutoPickIndex(choices, GameSettings.CardAutoPickMask);
+            if (auto < 0) break;
+            var o = choices[auto];
+            Truck.Stats.ApplyPick(o.Pick);
+            pending--;
+            ui.ShowToast($"Автовыбор: {o.title} ({Cards.TierName(o.tier)})");
+        }
+        if (pending <= 0)
+        {
+            showing = false;
+            ui.HideLevelUp();
+            GameManager.Instance.SetPause(PauseReason.LevelUp, false);
+            return;
+        }
         showing = true;
         GameManager.Instance.SetPause(PauseReason.LevelUp, true);
-
-        choices.Clear();
-        choices.AddRange(RollOffer());
         ui.ShowLevelUp(choices, Choose);
     }
 

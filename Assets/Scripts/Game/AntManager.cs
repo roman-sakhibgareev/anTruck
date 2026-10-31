@@ -47,7 +47,8 @@ public partial class AntManager : MonoBehaviour
         public float actionTimer;       // attack animation playing: the ant stands still
         public float flashTimer;
         public float rammedTimer;
-        public float emergeTimer;       // coming out of an anthill entrance
+        public Vector3 shove;           // thrown aside by a dozer blade (DOZER.md), m/s, decays
+        public float emergeTimer;      // coming out of an anthill entrance
         public float emergeFromY;
         public bool feral;              // lost its group (anthill destroyed): attacks until despawned
         public bool alive;
@@ -897,6 +898,11 @@ public partial class AntManager : MonoBehaviour
         a.moveSpeed = Mathf.MoveTowards(a.moveSpeed, targetSpeed, accel * dt);
         if (Legless(a)) a.moveSpeed = 0f;
         a.position += a.heading * (a.moveSpeed * dt);
+        if (a.shove.sqrMagnitude > 0.01f)
+        {
+            a.position += a.shove * dt;
+            a.shove = Vector3.MoveTowards(a.shove, Vector3.zero, 18f * dt);
+        }
 
         float yaw = Mathf.Atan2(a.heading.x, a.heading.z) * Mathf.Rad2Deg;
         a.angularSpeed = Mathf.DeltaAngle(prevYaw, yaw) / dt;
@@ -1314,7 +1320,12 @@ public partial class AntManager : MonoBehaviour
         Vector3 closest = truck.ClosestHullPoint(a.position);
         Vector3 delta = Flat(a.position - closest);
         float dist = delta.magnitude;
+        // A trailer nearer than the truck (TRAILERS.md): the ant is held off it and bites it instead.
+        var trailers = truck.Trailers;
+        if (trailers != null && trailers.Count > 0 && trailers.ClosestHull(a.position, out int ti, out Vector3 tc, out float td) && td < dist)
+            return TrailerContact(a, truck, attackTarget, ti, tc, td, dt);
         float r = a.Radius;
+        if (DozerContact(a, truck, dist)) return true;
         float reach = a.role.AttackRange;
         if (dist > Mathf.Max(r, reach) + 0.3f) return false;
 
@@ -1367,6 +1378,80 @@ public partial class AntManager : MonoBehaviour
         return false;
     }
 
+    // Ant at a gun trailer: soft push out of its deck box, bites go to the trailer's own health (armor applies there).
+    // No roadkill: the trailer only rolls behind. Returns false (the ant never dies here).
+    bool TrailerContact(Ant a, TruckEntity truck, TruckEntity attackTarget, int index, Vector3 closest, float dist, float dt)
+    {
+        float r = a.Radius;
+        float reach = a.role.AttackRange;
+        if (dist > Mathf.Max(r, reach) + 0.3f) return false;
+        if (dist < r)
+        {
+            Vector3 delta = Flat(a.position - closest);
+            Vector3 normal = dist > 0.001f ? delta / dist : Flat(a.position - truck.Trailers.PositionOf(index)).normalized;
+            float depth = r - dist;
+            a.position += normal * Mathf.Max(depth * Mathf.Min(1f, truckPushStrength * dt), depth - r * 0.5f);
+        }
+        if (truck != attackTarget || truck.IgnoredByAnts || dist > reach) return false;
+        if (Time.time < a.stunUntil) return false;
+        a.biteTimer -= dt;
+        if (a.biteTimer <= 0f && a.actionTimer <= 0f)
+        {
+            a.biteTimer = a.role.biteInterval;
+            PlayAttack(a);
+            float biteDmg = a.role.damageToUnits * Evolution.DamageMult(a.tier) * EliteDamageMult(a);
+            truck.Trailers.Damage(index, biteDmg, a.id);
+            Sfx.Play(Sfx.Id.Bite, a.position);
+            BiteFx(a, closest, ImpactFx.Surface.Metal);
+        }
+        return false;
+    }
+
+    // Dozer blade / ram bars in front of the hull (DOZER.md): their own contact box. A hit from the blade's minimum speed
+    // rams harder (damage, stun, less damage to the truck, spikes ignored from tier 2) and shoves the ant aside; slower,
+    // the blade still plows ants out of the way. Returns true if the ant died.
+    bool DozerContact(Ant a, TruckEntity truck, float hullDist)
+    {
+        var dozer = truck.Dozer;
+        if (dozer == null || !dozer.ClosestPoint(a.position, out Vector3 bp)) return false;
+        Vector3 delta = Flat(a.position - bp);
+        float dist = delta.magnitude, r = a.Radius;
+        if (dist >= r || dist > hullDist) return false;
+        int tier = dozer.Tier;
+        Transform t = truck.transform;
+        float speed = truck.Speed;
+        bool forward = Vector3.Dot(truck.Velocity, t.forward) > 0f;
+        float side = Vector3.Dot(a.position - t.position, t.right) >= 0f ? 1f : -1f;
+        Vector3 aside = Flat(t.right * side * 0.8f + t.forward * 0.6f).normalized;
+        float shoveScale = a.role.IsGiant ? 0.15f : a.role.type == AntRoleType.Shield ? 0.5f : 1f;
+        if (forward && speed >= TruckDozer.MinSpeed[tier] && a.Role != AntRoleType.Queen && a.rammedTimer <= 0f)
+        {
+            a.rammedTimer = roadkillCooldown;
+            RamImpact(a, truck, bp, TruckDozer.StunMul[tier], TruckDozer.SelfMul[tier]);
+            if ((a.affixes & EliteAffix.Spiked) != 0 && tier < 2)
+            {
+                WorldActions.ApplyDamage(truck.Id, settings.spikeDamage, a.id);
+                BiteFx(a, bp, ImpactFx.Surface.Metal);
+            }
+            a.shove = aside * Mathf.Min(TruckDozer.MaxShove, speed * TruckDozer.ShoveMul[tier] * shoveScale);
+            Blood.Hit(a.AimPoint, t.forward + Vector3.up * 0.3f, roadkillDamage, false);
+            Sfx.Play(Sfx.Id.Squash, a.position);
+            ImpactFx.Hit(bp, t.forward, t.forward, ImpactFx.Surface.Metal, 0.6f);
+            ramKill = true;
+            float giant = a.role.IsGiant ? Mathf.Max(ramGiantDamageFactor, TruckDozer.GiantFactor[tier]) : 1f;
+            WorldActions.ApplyDamage(a.id, roadkillDamage * Mathf.Max(speed, roadkillSpeed * 0.6f) / roadkillSpeed
+                * (truck.Stats != null ? truck.Stats.RamMultiplier : 1f) * TruckDozer.DamageMul[tier] * giant, truck.Id);
+            ramKill = false;
+            if (!a.alive) return true;
+        }
+        else if (forward && speed > 2f && a.shove.sqrMagnitude < 1f)
+            a.shove = aside * Mathf.Min(6f, speed * 0.8f) * shoveScale;   // plowed aside
+        Vector3 normal = dist > 0.001f ? delta / dist : t.forward;
+        float depth = r - dist;
+        a.position += Flat(normal).normalized * Mathf.Max(depth * Mathf.Min(1f, truckPushStrength * Time.deltaTime), depth - r * 0.5f);
+        return false;
+    }
+
     // Weight of an ant in a collision with the truck (size 1 = a soldier).
     static float RamWeight(AntRole r)
     {
@@ -1383,18 +1468,18 @@ public partial class AntManager : MonoBehaviour
 
     // The truck hits an ant at speed: the ant is stunned (longer the faster), the truck takes damage
     // by speed and ant weight. Shield ants stay in the wall (no stun, light impact); giants stun briefly.
-    void RamImpact(Ant a, TruckEntity truck, Vector3 point)
+    void RamImpact(Ant a, TruckEntity truck, Vector3 point, float stunMul = 1f, float selfMul = 1f)
     {
         float speed = truck.Speed;
         float k = Mathf.InverseLerp(roadkillSpeed, Mathf.Max(roadkillSpeed + 1f, ramFullSpeed), speed);
         if (a.role.type != AntRoleType.Shield)
         {
-            float stun = Mathf.Lerp(ramStunMin, ramStunMax, k) * (a.role.IsGiant ? 0.5f : 1f);
+            float stun = Mathf.Lerp(ramStunMin, ramStunMax, k) * (a.role.IsGiant ? 0.5f : 1f) * stunMul;
             a.stunUntil = Mathf.Max(a.stunUntil, Time.time + stun);
             a.moveSpeed = 0f;
             if (a.actionTimer > 0f) a.actionTimer = 0f;     // a bite in progress is knocked off
         }
-        float dmg = ramTruckDamage * speed / roadkillSpeed * RamWeight(a.role);
+        float dmg = ramTruckDamage * speed / roadkillSpeed * RamWeight(a.role) * selfMul;
         if (dmg <= 0f || truck.IgnoredByAnts) return;
         DamageNumbersFx.Show(truck.Id, truck.transform.position + Vector3.up * 2.5f, dmg, DamageNumbersFx.Kind.Explosion, false);
         if (truck.Damage != null) truck.Damage.RegisterHit(a.position, dmg);
@@ -1976,6 +2061,7 @@ public partial class AntManager : MonoBehaviour
         foreach (var t in TruckEntity.All)
         {
             if (!t.IsAlive || t.IgnoredByAnts) continue;
+            if (t.Trailers != null && t.Trailers.Count > 0) t.Trailers.Blast(a.position, settings.burrowPopRadius, damage, a.id);
             if (Flat(t.ClosestHullPoint(a.position) - a.position).magnitude > settings.burrowPopRadius) continue;
             WorldActions.ApplyDamage(t.Id, damage, a.id);
         }
@@ -2097,6 +2183,7 @@ public partial class AntManager : MonoBehaviour
         foreach (var t in TruckEntity.All)
         {
             if (!t.IsAlive || t.IgnoredByAnts) continue;
+            if (t.Trailers != null && t.Trailers.Count > 0) t.Trailers.Blast(a.position, radius, damage, a.id);
             float d = Flat(t.ClosestHullPoint(a.position) - a.position).magnitude;
             if (d > radius) continue;
             WorldActions.ApplyDamage(t.Id, damage * Mathf.Lerp(1f, 0.4f, d / radius), a.id);
@@ -3213,6 +3300,7 @@ public partial class AntManager : MonoBehaviour
         a.poisonUntil = a.fireUntil = a.dotTick = 0f;
         a.dotSource = 0;
         a.stunUntil = a.slowUntil = 0f;
+        a.shove = Vector3.zero;
         a.bleedUntil = a.dazeUntil = a.bleedTick = 0f;
         a.bleedSource = 0;
         a.fireScale = 1f;

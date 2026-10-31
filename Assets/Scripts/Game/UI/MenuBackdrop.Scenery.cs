@@ -19,8 +19,37 @@ public partial class MenuBackdrop
 
     // ---------- Ground and sky ----------
 
+    // The in-game grass tile (CPU copy; the asset itself is not readable) and its mean colour.
+    Color[] grassTile;
+    int grassTileW, grassTileH;
+    Color grassBase = Grass;
+
+    void LoadGrassTile()
+    {
+        var tile = Ps1Style.Tile("g_grass_mid");
+        if (tile == null) return;
+        var rt = RenderTexture.GetTemporary(tile.width, tile.height, 0);
+        Graphics.Blit(tile, rt);
+        var prev = RenderTexture.active;
+        RenderTexture.active = rt;
+        var copy = new Texture2D(tile.width, tile.height, TextureFormat.RGBA32, false);
+        copy.ReadPixels(new Rect(0, 0, tile.width, tile.height), 0, 0);
+        copy.Apply();
+        RenderTexture.active = prev;
+        RenderTexture.ReleaseTemporary(rt);
+        grassTileW = copy.width;
+        grassTileH = copy.height;
+        grassTile = copy.GetPixels();
+        Destroy(copy);
+        Color sum = Color.black;
+        foreach (var c in grassTile) sum += c;
+        grassBase = sum / grassTile.Length;
+        grassBase.a = 1f;
+    }
+
     Material MakeGroundMaterial()
     {
+        LoadGrassTile();
         const int w = 64, h = 1024;
         var tex = new Texture2D(w, h, TextureFormat.RGB24, true);
         tex.wrapMode = TextureWrapMode.Clamp;
@@ -30,7 +59,7 @@ public partial class MenuBackdrop
             float z = -GroundHalf + (y + 0.5f) / h * 2f * GroundHalf;
             float a = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(85f, 160f, z));
             float b = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(180f, 420f, z));
-            Color baseColor = Color.Lerp(Color.Lerp(Grass, Blight, a), Dead, b);
+            Color baseColor = Color.Lerp(Color.Lerp(grassBase, Blight, a), Dead, b);
             for (int x = 0; x < w; x++)
             {
                 float n = Mathf.PerlinNoise(x * 0.35f, y * 0.06f) * 0.5f + Mathf.PerlinNoise(x * 1.7f, y * 0.4f) * 0.5f;
@@ -42,6 +71,52 @@ public partial class MenuBackdrop
         var m = Mat(Color.white, 0f);
         m.SetTexture("_BaseMap", tex);
         m.mainTexture = tex;
+        if (m.HasProperty("_WorldMap")) m.SetFloat("_WorldMap", 0f);
+        if (m.HasProperty("_Grunge")) m.SetFloat("_Grunge", 0f);
+        return m;
+    }
+
+    // Detailed ground around the diorama: the in-game point-sampled grass tile (6.25 m per tile, as on the map)
+    // baked 1 texel = 1 tile pixel (0.195 m), with the same grass -> blight -> dead gradient as the far plane.
+    // The detail fades out over the last 35 m of the patch so it blends into the flat far ground.
+    const float NearHalfX = 100f, NearMinZ = -40f, NearMaxZ = 160f, GrassTileMeters = 6.25f, NearFade = 35f;
+
+    Material MakeNearGroundMaterial()
+    {
+        if (grassTile == null) return null;
+        int tw = grassTileW, th = grassTileH;
+        float avgLum = Mathf.Max(0.01f, grassBase.grayscale);
+
+        const int w = 1024, h = 1024;
+        var tex = new Texture2D(w, h, TextureFormat.RGB24, true);
+        tex.wrapMode = TextureWrapMode.Clamp;
+        tex.anisoLevel = 8;
+        var px = new Color[w * h];
+        for (int y = 0; y < h; y++)
+        {
+            float z = Mathf.Lerp(NearMinZ, NearMaxZ, (y + 0.5f) / h);
+            float a = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(85f, 160f, z));
+            float b = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(180f, 420f, z));
+            Color flat = Color.Lerp(Color.Lerp(grassBase, Blight, a), Dead, b);
+            float edgeZ = Mathf.Min(z - NearMinZ, NearMaxZ - z);
+            int ty = Mathf.FloorToInt(Mathf.Repeat(z / GrassTileMeters, 1f) * th) % th;
+            for (int x = 0; x < w; x++)
+            {
+                float wx = Mathf.Lerp(-NearHalfX, NearHalfX, (x + 0.5f) / w);
+                int tx = Mathf.FloorToInt(Mathf.Repeat(wx / GrassTileMeters, 1f) * tw) % tw;
+                float detail = grassTile[ty * tw + tx].grayscale / avgLum;
+                float edge = Mathf.Clamp01(Mathf.Min(edgeZ, NearHalfX - Mathf.Abs(wx)) / NearFade);
+                px[y * w + x] = flat * Mathf.Lerp(1f, detail, edge);
+            }
+        }
+        tex.SetPixels(px);
+        tex.Apply();
+        var m = Mat(Color.white, 0f);
+        m.SetTexture("_BaseMap", tex);
+        m.mainTexture = tex;
+        // Not the PS1 world-tile mode: this texture maps by the plane's UVs.
+        if (m.HasProperty("_WorldMap")) m.SetFloat("_WorldMap", 0f);
+        if (m.HasProperty("_Grunge")) m.SetFloat("_Grunge", 0f);
         return m;
     }
 

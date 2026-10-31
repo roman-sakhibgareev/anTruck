@@ -29,6 +29,20 @@ public class TruckWeapons : MonoBehaviour
         [Tooltip("Model object holding the platform visuals and its mount points; enabled only while the set is active.")]
         public Transform root;
         public Transform[] mounts = new Transform[0];
+        [Tooltip("Kind of each mount (generated platforms); empty = every mount is a main mount (old FBX racks).")]
+        public TruckPlatforms.MountKind[] kinds = new TruckPlatforms.MountKind[0];
+    }
+
+    // Main / cab ring / tail pintle / trailer: decides the heaviest gun and the pedestal rule.
+    public TruckPlatforms.MountKind KindOf(int mount)
+    {
+        if (IsTrailerMount(mount)) return TruckPlatforms.MountKind.Trailer;
+        if (mountSets != null && ActiveSet >= 0 && ActiveSet < mountSets.Length)
+        {
+            var k = mountSets[ActiveSet].kinds;
+            if (k != null && mount >= 0 && mount < k.Length) return k[mount];
+        }
+        return TruckPlatforms.MountKind.Main;
     }
 
     public class Slot
@@ -103,6 +117,8 @@ public class TruckWeapons : MonoBehaviour
 
     public int MountCount => mounts.Length;
     public int ActiveSet { get; private set; } = -1;
+    // The set that was active before the last chassis change (TruckLoadout.RefitMounts keeps the mount count).
+    public int PreviousSet { get; private set; }
 
     // The truck's own mounts (active platform) and the gun sockets of the trailers behind it;
     // 'mounts' is both, truck first. A mount index >= TruckMountCount is a trailer gun.
@@ -164,6 +180,7 @@ public class TruckWeapons : MonoBehaviour
             foreach (var s in slots)
                 if (s.root != null) Destroy(s.root);
         slots = null;
+        if (ActiveSet >= 0) PreviousSet = ActiveSet;
         mountSets = sets;
         collidersRoot = colliders;
         cabRoofHeight = cabRoof;
@@ -214,13 +231,130 @@ public class TruckWeapons : MonoBehaviour
 
         if (weapon != null)
         {
-            slot.standHeight = IsTrailerMount(mountIndex)
-                ? ChooseTrailerStand(mountIndex, weapon, out slot.clearance)
-                : ChooseStandHeight(mountIndex, weapon, out slot.clearance, null);
+            slot.standHeight = StandFor(mountIndex, weapon, out slot.clearance);
             Build(slot);
         }
         if (mountIndex == 0) stats.PrimaryWeapon = weapon;
+        neighboursDirty = true;
         Changed?.Invoke();
+    }
+
+    // ---------- Fit rules (WEAPON_PLATFORMS.md) ----------
+
+    // Pedestal height by mount kind (cached per chassis + set + mount + weapon: the truck body does not change).
+    readonly Dictionary<string, KeyValuePair<float, WeaponClearance.Result>> standCache = new Dictionary<string, KeyValuePair<float, WeaponClearance.Result>>();
+
+    float StandFor(int mountIndex, WeaponDefinition weapon, out WeaponClearance.Result result)
+    {
+        if (IsTrailerMount(mountIndex)) return ChooseTrailerStand(mountIndex, weapon, out result);
+        string key = $"{(collidersRoot != null ? collidersRoot.name : "")}/{ActiveSet}/{mountIndex}/{weapon.id}";
+        if (standCache.TryGetValue(key, out var hit)) { result = hit.Value; return hit.Key; }
+        float h = KindOf(mountIndex) == TruckPlatforms.MountKind.Tail
+            ? ChooseTailStand(mountIndex, weapon, out result)
+            : ChooseStandHeight(mountIndex, weapon, out result, null);
+        standCache[key] = new KeyValuePair<float, WeaponClearance.Result>(h, result);
+        return h;
+    }
+
+    // Why 'weapon' cannot go on 'mount' next to what is on the other mounts now, or null when it fits:
+    // mount class (cab ring / tail pintle take light guns), truck / trailer payload, cradles touching a neighbour.
+    // 'geometry' = false skips the cradle check (needs the pedestal height: a few clearance runs the first time).
+    public string FitProblem(int mount, WeaponDefinition weapon, bool geometry = true)
+    {
+        if (weapon == null || mount < 0 || mount >= mounts.Length) return null;
+        var kind = KindOf(mount);
+        var spec = TruckSpecs.Get(entity != null && entity.Chassis != null ? entity.Chassis.Current : null);
+        float kg = weapon.WeightKg;
+        if (kind == TruckPlatforms.MountKind.Trailer)
+        {
+            // Small trailer: light / medium guns and the rotary gun; heavy trailer: the rocket artillery (TRAILERS.md).
+            var trailers = entity != null ? entity.Trailers : GetComponent<TruckTrailers>();
+            int t = TrailerOfMount(mount);
+            var tk = trailers != null && t < trailers.Count ? trailers.KindOf(t) : TruckTrailers.Kind.Small;
+            return TruckTrailers.FitProblem(tk, weapon);
+        }
+        float cap = TruckPlatforms.MountLimitKg(kind, spec);
+        if (kg > cap)
+            return kind == TruckPlatforms.MountKind.Trailer
+                ? $"Тяжело для прицепа: {kg:0} из {cap:0} кг"
+                : $"Тяжело для этого крепления: {kg:0} из {cap:0} кг";
+        if (kind == TruckPlatforms.MountKind.Trailer) return null;
+
+        float sum = kg;
+        for (int m = 0; m < TruckMountCount; m++)
+            if (m != mount && Slots[m].weapon != null) sum += Slots[m].weapon.WeightKg;
+        if (sum > spec.PayloadKg) return $"Перегруз: {sum:0} из {spec.PayloadKg:0} кг";
+        if (!geometry) return null;
+
+        float h = StandFor(mount, weapon, out _);
+        for (int m = 0; m < TruckMountCount; m++)
+        {
+            if (m == mount || Slots[m].weapon == null) continue;
+            if (Touches(mount, weapon, h, m, Slots[m].weapon, Slots[m].standHeight))
+                return $"Не встаёт рядом с орудием на креплении {m + 1}";
+        }
+        return null;
+    }
+
+    // Cradle of a against cradle + column of b and the other way round (vertical cylinders, 0.1 m gap).
+    bool Touches(int a, WeaponDefinition wa, float ha, int b, WeaponDefinition wb, float hb)
+    {
+        Vector3 pa = transform.InverseTransformPoint(mounts[a].position), pb = transform.InverseTransformPoint(mounts[b].position);
+        float d = new Vector2(pa.x - pb.x, pa.z - pb.z).magnitude;
+        Cyl(wa, pa.y, ha, out var ca, out var cola);
+        Cyl(wb, pb.y, hb, out var cb, out var colb);
+        bool Hit(Vector3 x, Vector3 y) => d < x.z + y.z + 0.1f && x.x < y.y && y.x < x.y;
+        return Hit(ca, cb) || Hit(ca, colb) || Hit(cola, cb);
+    }
+
+    // (bottom, top, radius) of the rotating cradle and of the fixed column, truck-local heights.
+    static void Cyl(WeaponDefinition w, float mountY, float stand, out Vector3 cradle, out Vector3 column)
+    {
+        float top = w.barrelAxisHeight + 0.2f, r = WeaponStand.RadiusOf(w);
+        if (w.baseProfile != null && w.baseProfile.Length > 0)
+        {
+            r = 0f;
+            top = 0f;
+            foreach (var band in w.baseProfile) { r = Mathf.Max(r, band.z); top = Mathf.Max(top, band.y); }
+        }
+        cradle = new Vector3(mountY + stand, mountY + stand + top, r);
+        column = new Vector3(mountY, mountY + stand, Mathf.Min(WeaponStand.RadiusOf(w), 0.5f));
+    }
+
+    // Neighbours changed: every truck gun's clearance is recomputed with the other guns' cradles and columns as
+    // obstacles, so barrels lift over them and hold fire through them (superfiring, fire interlock).
+    bool neighboursDirty;
+
+    void LateUpdate()
+    {
+        if (!neighboursDirty) return;
+        neighboursDirty = false;
+        RefreshNeighbourClearance();
+    }
+
+    public void RefreshNeighbourClearance()
+    {
+        int n = TruckMountCount;
+        int filled = 0;
+        for (int m = 0; m < n && m < Slots.Length; m++) if (Slots[m].weapon != null) filled++;
+        for (int m = 0; m < n && m < Slots.Length; m++)
+        {
+            var slot = Slots[m];
+            if (slot.weapon == null) continue;
+            if (filled < 2) { StandFor(m, slot.weapon, out slot.clearance); continue; }
+            var extra = new List<WeaponClearance.Obb>();
+            for (int j = 0; j < n; j++)
+            {
+                if (j == m || Slots[j].weapon == null) continue;
+                Vector3 pj = transform.InverseTransformPoint(mounts[j].position);
+                Cyl(Slots[j].weapon, pj.y, Slots[j].standHeight, out var cradle, out var column);
+                float cr = cradle.z * 0.85f;   // the swept radius is the worst heading; the cradle body is narrower
+                extra.Add(new WeaponClearance.Obb(new Vector3(pj.x, (cradle.x + cradle.y) * 0.5f, pj.z), new Vector3(cr, (cradle.y - cradle.x) * 0.5f, cr), Quaternion.identity));
+                if (column.y - column.x > 0.05f)
+                    extra.Add(new WeaponClearance.Obb(new Vector3(pj.x, (column.x + column.y) * 0.5f, pj.z), new Vector3(column.z, (column.y - column.x) * 0.5f, column.z), Quaternion.identity));
+            }
+            slot.clearance = Analyze(m, slot.weapon, slot.standHeight, extra);
+        }
     }
 
     // Off while the truck is dead: also applies to weapons installed later (fresh loadout).
@@ -291,6 +425,28 @@ public class TruckWeapons : MonoBehaviour
         return WeaponStand.MinHeight;
     }
 
+    // A tail pintle gun stands low behind the main gun (which fires over it): the lowest pedestal whose cradle clears the
+    // truck and whose barrel is clear at level over the rear half (|yaw| >= 90). Forward it lifts over the bed and the cab.
+    float ChooseTailStand(int mountIndex, WeaponDefinition weapon, out WeaponClearance.Result result)
+    {
+        for (float h = WeaponStand.MinHeight; h <= WeaponStand.MinHeight + 1.5f; h += StandStep)
+        {
+            result = Analyze(mountIndex, weapon, h);
+            if (result.baseClear && RearClear(result)) return h;
+        }
+        return ChooseStandHeight(mountIndex, weapon, out result, null);
+    }
+
+    static bool RearClear(WeaponClearance.Result r)
+    {
+        for (int i = 0; i < r.minElevation.Length; i++)
+        {
+            float yaw = i * r.yawStep;
+            if (yaw >= 90f && yaw <= 270f && r.minElevation[i] > 0f) return false;
+        }
+        return true;
+    }
+
     WeaponClearance.Result AnalyzeTrailer(int mountIndex, WeaponDefinition weapon, float spacerHeight)
     {
         var e = entity != null ? entity : GetComponent<TruckEntity>();
@@ -306,7 +462,8 @@ public class TruckWeapons : MonoBehaviour
             cabRoofHeight = 0f,
         };
         // Deck of the trailer (trailer-local) and the truck's boxes moved into the same frame.
-        var deck = new WeaponClearance.Obb(new Vector3(0f, 0.56f, 0.05f), new Vector3(0.85f, 0.08f, 1.3f), Quaternion.identity);
+        e.Trailers.DeckOf(TrailerOfMount(mountIndex), out var deckCenter, out var deckHalf);
+        var deck = new WeaponClearance.Obb(deckCenter, deckHalf, Quaternion.identity);
         setup.truckBoxes.Add(deck);
         setup.hull = deck;
         var spec = TruckSpecs.Get(e.Chassis != null ? e.Chassis.Current : null);
@@ -328,7 +485,11 @@ public class TruckWeapons : MonoBehaviour
         return WeaponClearance.Analyze(setup);
     }
 
-    public WeaponClearance.Result Analyze(int mountIndex, WeaponDefinition weapon, float spacerHeight)
+    public WeaponClearance.Result Analyze(int mountIndex, WeaponDefinition weapon, float spacerHeight) =>
+        Analyze(mountIndex, weapon, spacerHeight, null);
+
+    // 'extra': more truck-local obstacles (the other guns' cradles). The platform's own frame (roll bar) always counts.
+    public WeaponClearance.Result Analyze(int mountIndex, WeaponDefinition weapon, float spacerHeight, List<WeaponClearance.Obb> extra)
     {
         var setup = new WeaponClearance.Setup
         {
@@ -341,6 +502,10 @@ public class TruckWeapons : MonoBehaviour
         };
         foreach (var box in collidersRoot.GetComponentsInChildren<BoxCollider>(true))
             if (!box.isTrigger) setup.truckBoxes.Add(WeaponClearance.BoxOf(box, transform));
+        var platforms = GetComponent<TruckPlatforms>();
+        var frame = platforms != null ? platforms.ObstaclesOf(ActiveSet) : null;
+        if (frame != null) setup.truckBoxes.AddRange(frame);
+        if (extra != null) setup.truckBoxes.AddRange(extra);
         var e = entity != null ? entity : GetComponent<TruckEntity>();
         setup.hull = new WeaponClearance.Obb(e.hullCenter, e.hullSize * 0.5f, Quaternion.identity);
 
@@ -385,8 +550,8 @@ public class TruckWeapons : MonoBehaviour
         controller.ownerWeapons = this;
         controller.mountIndex = slot.mountIndex;
         controller.Stats = new SlotStats(stats, slot.weapon);
-        var clearance = slot.clearance;
-        controller.MinElevationAt = yawAngle => clearance.MinElevationAt(yawAngle);
+        // Reads the slot, not a copy: the clearance is recomputed when a neighbouring gun changes.
+        controller.MinElevationAt = yawAngle => slot.clearance != null ? slot.clearance.MinElevationAt(yawAngle) : -90f;
         int owner = entity != null ? entity.Id : 0;
         controller.Initialize(slot.weapon, yaw, pitch, muzzles.ToArray(), owner, owner * 31 + slot.mountIndex + 1);
         controller.rocketStubs = stubs.ToArray();

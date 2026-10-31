@@ -1,7 +1,8 @@
 using UnityEngine;
 
 // Append only (saved as the index of TruckState.parts). Magnet / Revive: garage "Оснащение" page (GARAGE_EQUIPMENT.md).
-public enum PartSlot { Wheels, Weapon, Armor, Cargo, Fuel, Magnet, Revive, NightVision }
+// Dozer: ram bars / dozer blades, garage "Броня" page (DOZER.md).
+public enum PartSlot { Wheels, Weapon, Armor, Cargo, Fuel, Magnet, Revive, NightVision, Optics, Dozer }
 
 public enum PartVisual { None, Cannon, MachineGun, LightArmor, HeavyArmor, FuelTank1, FuelTank2, FuelTank3 }
 
@@ -10,7 +11,7 @@ public enum PartVisual { None, Cannon, MachineGun, LightArmor, HeavyArmor, FuelT
 [System.Serializable]
 public class TireProfile
 {
-    [Tooltip("1..5 in the ladder; 0 = not a tire ladder part. Picks the wheel visual and the track mark.")]
+    [Tooltip("1..6 in the ladder (6 = tracks); 0 = not a tire ladder part. Picks the wheel visual and the track mark.")]
     public int tier;
     [Tooltip("How much of the soft-ground penalty is removed (grip and rolling resistance move toward the road's).")]
     [Range(0f, 1f)] public float mastery;
@@ -26,6 +27,24 @@ public class TireProfile
     public float roadSpeedMul = 1f;
     [Tooltip("Extra mass per wheel, kg.")]
     public float massAdd;
+    [Header("Tracks (tier 6, TRACKED_WHEELS.md); defaults leave a wheel tire unchanged")]
+    [Tooltip("Top speed multiplier on every surface.")]
+    public float topSpeedMul = 1f;
+    [Tooltip("Engine torque multiplier (low-speed pull and hill climbing).")]
+    public float torqueMul = 1f;
+    [Tooltip("Multiplier on the surface grip after mastery (> 1 = more than the road's).")]
+    public float gripMul = 1f;
+    [Tooltip("Multiplier on the rolling resistance.")]
+    public float rollMul = 1f;
+    [Tooltip("Steering lock multiplier of the front wheels (skid steer: the yaw assist does the turning).")]
+    public float steerMul = 1f;
+    [Tooltip("Skid-steer yaw assist: yaw rate at a standstill, deg/s at full stick (0 = none); fades with speed.")]
+    public float yawRate;
+    [Tooltip("Extra body mass (payload) of the track units, kg; raises the ram / crush mass.")]
+    public float bodyMass;
+    [Tooltip("Width multiplier of the tyre marks (tracks leave wide double ruts).")]
+    public float markWidthMul = 1f;
+    public bool Tracked => tier >= 6;
 
     public static readonly TireProfile None = new TireProfile();
 
@@ -33,6 +52,7 @@ public class TireProfile
     public string Summary()
     {
         if (tier <= 1 && mastery <= 0f) return "стандарт";
+        if (Tracked) return $"любой грунт, тяга ×{torqueMul:0.#}, скорость −{Mathf.RoundToInt((1f - topSpeedMul) * 100f)}%";
         return $"мягкий грунт {Mathf.RoundToInt(mastery * 100f)}%" + (slowResist > 0f ? $", устойчивость к замедлению {Mathf.RoundToInt(slowResist * 100f)}%" : "");
     }
 
@@ -46,6 +66,14 @@ public class TireProfile
         if (easeMul > 1f) sb.Append("<size=18>Выход из заноса быстрее ×").Append(easeMul.ToString("0.#")).Append("</size>\n");
         if (fuelMul > 1f) sb.Append("<size=18>Расход топлива +").Append(Mathf.RoundToInt((fuelMul - 1f) * 100f)).Append("%</size>\n");
         if (roadSpeedMul < 1f) sb.Append("<size=18>Скорость на асфальте −").Append(Mathf.RoundToInt((1f - roadSpeedMul) * 100f)).Append("%</size>\n");
+        if (Tracked)
+        {
+            sb.Append("<size=18>Сцепление на любом грунте ×").Append(gripMul.ToString("0.##")).Append("</size>\n");
+            sb.Append("<size=18>Тяга на малой скорости и подъёмы ×").Append(torqueMul.ToString("0.#")).Append("</size>\n");
+            sb.Append("<size=18>Максимальная скорость −").Append(Mathf.RoundToInt((1f - topSpeedMul) * 100f)).Append("%</size>\n");
+            sb.Append("<size=18>Разворот на месте, вялый на скорости; таран тяжелее</size>\n");
+            sb.Append("<size=18>Широкая колея на земле</size>\n");
+        }
         if (massAdd > 0f) sb.Append("<size=18>Тяжелее на ").Append(Mathf.RoundToInt(massAdd)).Append(" кг на колесо</size>\n");
         return sb.ToString();
     }
@@ -93,6 +121,8 @@ public class TruckPart : ScriptableObject
             case PartSlot.Magnet: return "Магнит сфер";
             case PartSlot.Revive: return "Второе дыхание";
             case PartSlot.NightVision: return "Ночное видение";
+            case PartSlot.Optics: return "Оптика";
+            case PartSlot.Dozer: return "Отвал";
             default: return slot.ToString();
         }
     }

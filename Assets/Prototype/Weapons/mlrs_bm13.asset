@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b27839f12ff687f468f744d2ff1a3917, type: 3}
+  m_Name: mlrs_bm13
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
+  id: mlrs_bm13
+  displayName: "\u0411\u041C-13 \xAB\u041A\u0430\u0442\u044E\u0448\u0430\xBB"
+  model: {fileID: 3979149033186902328, guid: 8d2fad1fb493a8f41a5b9f65e1c9160e, type: 3}
+  spacerClass: L
+  barrelAxisHeight: 0.7981
+  barrelReach: 3.4
+  damage: 95
+  pellets: 1
+  fireRate: 4
+  range: 60
+  spread: 5
+  turnSpeedMultiplier: 0.4
+  baseTurnSpeed: 120
+  pitchSpeedFactor: 0.75
+  falloffStart: 0
+  falloffEnd: 0
+  falloffMinFactor: 1
+  caliberMm: 132
+  splashRadius: 4.5
+  piercingChance: 0
+  rocket: 1
+  guidance: 0
+  guideTurnRate: 90
+  guideCone: 35
+  magazine: 16
+  reloadTime: 10
+  spinSpeed: 0
+  minChassisMassKg: 6000
+  ammoBlockMask: 6
+  projectileSpeed: 90
+  projectileModel: {fileID: 6291412637391915889, guid: 3723edefbe4700b47bbfc4743f3865c3, type: 3}
+  tracerLength: 1.2
+  tracerWidth: 0.16
+  muzzleFlashSize: 1.2
+  recoil: 0.2
+  minElevation: -40
+  maxElevation: 40
+  baseProfile:
+  - {x: -0.0000000598731, y: 0.09999994, z: 1.0200001}
+  - {x: 0.09999994, y: 0.19999994, z: 0.9500735}
+  - {x: 0.6999999, y: 0.79999995, z: 1.0151571}
+  - {x: 0.79999995, y: 0.9, z: 1.0151571}
+  standRadius: 1.02

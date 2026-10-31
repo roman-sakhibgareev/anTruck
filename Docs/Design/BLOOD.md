@@ -29,3 +29,4 @@
 - 2026-10-17: material assets for player builds, `-bloodtest`, investigation notes.
 - 2026-10-09: saved with each slot together with the tyre tracks (`Assets/Scripts/Game/Save/WorldMarks.cs`).
 - 2026-10-09: permanent splats with per-cell merging.
+- 2026-10-28: ant blood spray/decal recoloured olive (crushed-bug look).

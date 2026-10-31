@@ -146,6 +146,7 @@ public partial class AnthillSystem : MonoBehaviour
     {
         for (int i = groups.Count - 1; i >= 0; i--) RemoveGroup(groups[i]);
         colonies.Clear();
+        ResetMusters();
         ResetVillages();
         hunterTimer = settings != null ? Range(settings.hunterRespawn.x, settings.hunterRespawn.y) * 0.3f : 30f;
         AnthillsBuilt = AnthillsDestroyed = ExpansionsCancelled = RaidsLaunched = SuppliesDelivered = HivesBuilt = 0;
@@ -171,9 +172,11 @@ public partial class AnthillSystem : MonoBehaviour
         UpdateColonies();
         UpdateRing(t);
         UpdateBands(t);
+        UpdateMega(t);
         UpdateHunters(t);
         UpdateTotals();
         UpdateRaids();
+        UpdateMusters(t);
         SimulateSieges(t);
         UpdateExpeditions(t);
         UpdateForagers(t);
@@ -611,6 +614,8 @@ public partial class AnthillSystem : MonoBehaviour
             h.levelProgress += amount;
             while (h.level < settings.MaxLevel && h.levelProgress >= settings.GetLevel(h.level).levelUpSupplies)
             {
+                // Levels above the planned size only grow where there is room (the bar waits full).
+                if (!CanGrow(h, h.level + 1)) { h.levelProgress = settings.GetLevel(h.level).levelUpSupplies; break; }
                 h.levelProgress -= settings.GetLevel(h.level).levelUpSupplies;
                 SetAnthillLevel(h, h.level + 1);
                 AnthillLeveledUp?.Invoke(h, h.level);
@@ -639,6 +644,9 @@ public partial class AnthillSystem : MonoBehaviour
         var level = LevelOf(h);
         int raidSoldiers = NightMods.RaidSoldiers(settings, level.raidSoldiers);   // night: smaller raids, sooner
         if (SpareSoldiers(h) < raidSoldiers || h.Workers < level.raidWorkers) return;
+        // Performance: only so many giant raids walk the map at once.
+        if (h.abomination && settings.maxGiantRaids > 0 && GiantRaidCount() >= settings.maxGiantRaids) return;
+        if (!settings.legacyRaids && !h.giants && !h.abomination && TryMusterRaid(h, raidSoldiers, level.raidWorkers)) return;
         var r = CreateRaid(h.position + RandomOffset(h.radius + 10f), raidSoldiers, level.raidWorkers, h.id);
         h.counts[(int)AntRoleType.Soldier] -= raidSoldiers;
         h.counts[(int)AntRoleType.Worker] -= level.raidWorkers;
@@ -665,21 +673,22 @@ public partial class AnthillSystem : MonoBehaviour
             r.giants = home.giants && soldiers > 0;
             r.giantKind = home.giantKind;
         }
-        r.waypoint = NextWaypoint(pos);
+        r.waypoint = NextWaypoint(pos, false, r.giants);
         return r;
     }
 
     public Vector3 BaseCenter => baseController != null ? baseController.transform.position : settings.baseCenter;
 
-    // Next roaming leg: random direction pulled towards the base by raidBaseBias; during the
+    // Next roaming leg: random direction pulled towards the base by raidBaseBias (giants: giantBaseBias); during the
     // grace period the raid stays graceKeepOut away from the base.
-    Vector3 NextWaypoint(Vector3 from, bool free = false)
+    Vector3 NextWaypoint(Vector3 from, bool free = false, bool giants = false)
     {
         Vector3 toBase = BaseCenter - from;
         toBase.y = 0f;
         float a = Range(0f, Mathf.PI * 2f);
         Vector3 random = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
-        float bias = free ? 0f : settings.raidBaseBias;
+        // Giants march on the base across the whole map (giantBaseBias), not a slow random walk.
+        float bias = free ? 0f : giants ? settings.GiantBias : settings.raidBaseBias;
         Vector3 dir = (random * (1f - bias) + toBase.normalized * bias).normalized;
         Vector3 wp = from + dir * Range(settings.raidStep.x, settings.raidStep.y);
         if (GraceActive)
@@ -739,8 +748,10 @@ public partial class AnthillSystem : MonoBehaviour
         else if (!r.aggro && r.state == RaidState.Chase)
         {
             r.state = RaidState.Roam;
-            r.waypoint = NextWaypoint(r.position, r.hunter);
+            r.waypoint = NextWaypoint(r.position, r.hunter, r.giants);
         }
+
+        if (r.muster != null && r.state == RaidState.Roam && MusterMove(r, dt)) return;
 
         switch (r.state)
         {
@@ -754,7 +765,7 @@ public partial class AnthillSystem : MonoBehaviour
                 }
                 break;
             case RaidState.Roam:
-                if (MoveTowards(r, r.waypoint, r.TravelSpeed * dt)) r.waypoint = NextWaypoint(r.position, r.hunter);
+                if (MoveTowards(r, r.waypoint, r.TravelSpeed * dt)) r.waypoint = NextWaypoint(r.position, r.hunter, r.giants);
                 break;
             case RaidState.Siege:
                 // Materialized: the anchor is where the ants are (inside or outside the walls).
@@ -898,12 +909,12 @@ public partial class AnthillSystem : MonoBehaviour
                 {
                     r.state = RaidState.Roam;
                     r.insideBase = false;
-                    r.waypoint = NextWaypoint(r.position, r.hunter);
+                    r.waypoint = NextWaypoint(r.position, r.hunter, r.giants);
                 }
                 continue;
             }
             // Storm the base: near enough, big enough, grace period over.
-            if (r.destination == null && r.state != RaidState.Siege && !GraceActive && (r.Population >= settings.siegeMinSize || r.giants)
+            if (r.destination == null && r.state != RaidState.Siege && !GraceActive && (r.muster == null || r.muster.phase >= 2) && (r.Population >= settings.siegeMinSize || r.giants)
                 && FlatDistance(r.position, BaseCenter) < settings.siegeRadius)
                 r.state = RaidState.Siege;
         }
@@ -913,11 +924,12 @@ public partial class AnthillSystem : MonoBehaviour
         {
             if (i >= raids.Count) continue;
             Raid a = raids[i];
-            if (a.state == RaidState.Chase || a.destination != null || a.hunter) continue;
+            if (a.state == RaidState.Chase || a.destination != null || a.hunter || a.muster != null) continue;
             for (int j = i - 1; j >= 0; j--)
             {
                 Raid b = raids[j];
-                if (b.state != a.state || b.destination != null || b.hunter || b.giants != a.giants || FlatDistance(a.position, b.position) > settings.raidMergeRadius) continue;
+                if (b.state != a.state || b.destination != null || b.hunter || b.muster != null || b.giants != a.giants || FlatDistance(a.position, b.position) > settings.raidMergeRadius) continue;
+                if (a.giants && settings.giantRaidMax > 0 && a.Population + b.Population > settings.giantRaidMax) continue;
                 Raid big = a.Population >= b.Population ? a : b, small = big == a ? b : a;
                 MergeRaid(small, big);
                 break;
@@ -1045,7 +1057,7 @@ public partial class AnthillSystem : MonoBehaviour
         return viewPos;
     }
 
-    Anthill CreateAnthill(Vector3 pos, int level, int id = 0, float queenHealth = -1f, bool hive = false)
+    Anthill CreateAnthill(Vector3 pos, int level, int id = 0, float queenHealth = -1f, bool hive = false, int kind = -1)
     {
         pos.y = ants.GroundHeight(pos);
         var h = new Anthill
@@ -1057,7 +1069,7 @@ public partial class AnthillSystem : MonoBehaviour
             abomination = hive,
             giants = hive,
             // The hive's model and its giants: fixed by the spot.
-            giantKind = hive ? settings.HiveVariantAt(pos) : 0,
+            giantKind = hive ? (kind >= 0 ? Mathf.Min(kind, settings.HiveVariants - 1) : settings.HiveVariantAt(pos)) : 0,
         };
         // On a slope the downslope edge would hang in the air: sink the model to the lowest ground under its footprint.
         // Only the view moves; the logic position stays at the centre height.
@@ -1081,6 +1093,22 @@ public partial class AnthillSystem : MonoBehaviour
         g.tier = Evolution.Tier;
         groups.Add(g);
         if (g is Anthill hill) WorldActions.Register(hill);
+    }
+
+    // Room check for growing past the planned hill size: no other living hill (or hive) may overlap the bigger dome.
+    bool CanGrow(Anthill h, int newLevel)
+    {
+        if (newLevel <= AnthillSettings.PlacementLevels) return true;
+        float r = settings.GetLevel(newLevel).Diameter * 0.5f;
+        for (int i = 0; i < anthills.Count; i++)
+        {
+            var o = anthills[i];
+            if (o == h || o.IsRuins) continue;
+            float dx = o.position.x - h.position.x, dz = o.position.z - h.position.z;
+            float need = r + o.radius + 2f;
+            if (dx * dx + dz * dz < need * need) return false;
+        }
+        return true;
     }
 
     void SetAnthillLevel(Anthill h, int level)
@@ -1124,6 +1152,7 @@ public partial class AnthillSystem : MonoBehaviour
         if (h.IsRuins || h.removed || amount <= 0f) return;
         amount *= Difficulty.PlayerDamage(sourceId);
         h.health -= amount;
+        h.quiet = 0f;
         var source = TruckEntity.Find(sourceId);
         if (source != null && !source.IgnoredByAnts)
         {
@@ -1172,7 +1201,7 @@ public partial class AnthillSystem : MonoBehaviour
         var level = LevelOf(h);
         int cap = Mathf.RoundToInt((level.workerCap + level.soldierCap) * settings.queenSpawnCapMultiplier);
         // The brood mother of a hive lays giants: much slower.
-        float interval = settings.queenSpawnInterval * (h.abomination ? 8f : 1f);
+        float interval = settings.queenSpawnInterval * (h.abomination ? settings.hiveLayMult : 1f);
         h.queenSpawnTimer += t;
         while (h.queenSpawnTimer >= interval)
         {
@@ -1213,6 +1242,7 @@ public partial class AnthillSystem : MonoBehaviour
         }
         UpdateAnthillState(h);
         AnthillsDestroyed++;
+        Evolution.NotifyHillKill();
         StructureViews.Burst(h.position, h.radius, h.view.RuinsMaterial(), 25);
         if (h.Population > 0)
         {
@@ -1319,7 +1349,7 @@ public partial class AnthillSystem : MonoBehaviour
                 ruinsTimer = h.ruinsTimer, productionTimer = h.productionTimer, expeditionTimer = h.expeditionTimer,
                 health = h.health, tier = h.tier, destroyed = h.IsRuins, levelProgress = h.levelProgress, queenProgress = h.queenProgress,
                 queenReady = h.queenReady, forageTimer = h.forageTimer, totalSupplies = h.totalSupplies, food = h.food, foodSaved = true,
-                colonyId = h.colonyId, abomination = h.abomination, moundMask = h.moundMask, moundProgress = h.moundProgress,
+                colonyId = h.colonyId, abomination = h.abomination, giantKind = h.giantKind, quiet = h.quiet, moundMask = h.moundMask, moundProgress = h.moundProgress, raidTarget = h.raidTarget,
             });
         }
         foreach (var c in colonies) save.colonies.Add(new ColonySave { id = c.id, center = c.center, solo = c.solo });
@@ -1344,7 +1374,8 @@ public partial class AnthillSystem : MonoBehaviour
             foreach (var cs in save.colonies) CreateColony(cs.center, cs.id).solo = cs.solo;
         foreach (var hs in save.anthills)
         {
-            Anthill h = CreateAnthill(hs.position, hs.level, hs.id, hs.queenHealth, hs.abomination);
+            Anthill h = CreateAnthill(hs.position, hs.level, hs.id, hs.queenHealth, hs.abomination, hs.giantKind);
+            h.quiet = hs.quiet;
             h.colonyId = hs.colonyId;
             if (hs.tier > 0) SetAnthillTier(h, hs.tier);
             h.counts[(int)AntRoleType.Worker] = hs.workers;
@@ -1361,6 +1392,7 @@ public partial class AnthillSystem : MonoBehaviour
             h.food = hs.foodSaved ? hs.food : settings.startFood;
             h.moundMask = hs.moundMask;
             h.moundProgress = hs.moundProgress;
+            h.raidTarget = hs.raidTarget;
             // Saves from before the anthill had its own health: alive ones are at full health,
             // the destroyed ones had no queen.
             bool destroyed = hs.destroyed || (!hs.hasQueen && hs.health <= 0f && hs.ruinsTimer > 0f);

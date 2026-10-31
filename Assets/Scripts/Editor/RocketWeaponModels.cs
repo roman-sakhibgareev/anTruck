@@ -10,7 +10,6 @@ using UnityEngine;
 public static class RocketWeaponModels
 {
     public const string Dir = "Assets/Prototype/WeaponModels";
-    const float AxisHeight = 1.65f;   // WeaponDefinition.barrelAxisHeight used for every gun
 
     // ---------- Tiny mesh builder (flat shaded, faces oriented by an outward hint) ----------
 
@@ -83,6 +82,18 @@ public static class RocketWeaponModels
             }
         }
 
+        // Round bar from a to b.
+        public void Strut(Vector3 a, Vector3 b, float r, int sides = 5)
+        {
+            Vector3 d = b - a;
+            float len = d.magnitude;
+            if (len < 1e-4f) return;
+            int from = v.Count;
+            Prism(0f, 0f, 0f, len, r, r, sides, 0, true, true);
+            var q = Quaternion.LookRotation(d / len, Mathf.Abs(d.y / len) > 0.98f ? Vector3.forward : Vector3.up);
+            for (int i = from; i < v.Count; i++) v[i] = a + q * v[i];
+        }
+
         public void Rotate(int from, Quaternion q)
         {
             for (int i = from; i < v.Count; i++) v[i] = q * v[i];
@@ -120,9 +131,13 @@ public static class RocketWeaponModels
         public float baseR;         // pedestal flange radius (spacer class)
         public bool extras;         // launcher: sight and seeker head box (Javelin-like)
         public bool procedural;     // ignore Assets/Models/Weapons/<name>.fbx and build the box model in code (square ATGM launchers, MLRS)
+        public bool round;          // pod: a cylindrical block instead of a box (helicopter blocks)
         public bool square;         // launcher: square box tube instead of a round one
         public float rocketLen;     // > 0: whole rockets are modelled (nose out of the tube / on the rail), this long; 0 = short stub in the tube
-        public float protrude = 0.25f;   // pods with rocketLen: how far the nose sticks out of the front
+        public float protrude = 0.25f;   // pods with rocketLen: how far the nose sticks out of the front (< 0: inside the tube)
+        public bool bundle;         // pod: separate tubes clamped by frame bands (Grad, Uragan, Smerch, ATGM blocks), not a solid box
+        public bool grenade;        // launcher: RPG-7, a thin tube with the fat PG-7 warhead sticking out of the muzzle
+        public float front = 0.6f;  // share of the length in front of the trunnions (long MLRS packages pivot near the rear)
     }
 
     static Vector2[] Grid(int cols, int rows, float r)
@@ -145,6 +160,19 @@ public static class RocketWeaponModels
         return list.ToArray();
     }
 
+    // n tubes on a circle (round blocks of a few big rockets).
+    static Vector2[] Ring(int n, float r)
+    {
+        float ring = r * 1.15f / Mathf.Sin(Mathf.PI / n);
+        var list = new List<Vector2>();
+        for (int i = 0; i < n; i++)
+        {
+            float a = Mathf.PI * 2f * i / n + Mathf.PI * 0.5f;
+            list.Add(new Vector2(Mathf.Cos(a) * ring, Mathf.Sin(a) * ring));
+        }
+        return list.ToArray();
+    }
+
     static Vector2[] Hex(int[] rowCounts, float r)
     {
         float pitch = r * 2.2f;
@@ -158,22 +186,26 @@ public static class RocketWeaponModels
     // Model names (= WeaponDefinition.ModelPrefix) are referenced by PrototypeSceneBuilder.WeaponSpec.
     static readonly Spec[] Specs =
     {
-        new Spec { name = "R01_Pod_RK5", kind = Kind.Pod, r = 0.055f, len = 1.0f, baseR = 0.3f, tubes = Grid(5, 4, 0.055f) },
-        new Spec { name = "R02_Launcher_Bur", kind = Kind.Launcher, r = 0.075f, len = 1.5f, baseR = 0.3f, tubes = new[] { Vector2.zero } },
-        new Spec { name = "R03_Pod_RK8", kind = Kind.Pod, r = 0.085f, len = 1.4f, baseR = 0.5f, tubes = Grid(4, 3, 0.085f) },
-        new Spec { name = "R04_Pod_Roy19", kind = Kind.Pod, r = 0.05f, len = 0.95f, baseR = 0.5f, tubes = Hex(new[] { 3, 4, 5, 4, 3 }, 0.05f) },
-        new Spec { name = "R05_Pod_RK13", kind = Kind.Pod, r = 0.12f, len = 1.9f, baseR = 0.5f, tubes = Hex(new[] { 2, 3 }, 0.12f) },
-        new Spec { name = "R06_Block_UR16", kind = Kind.Pod, r = 0.07f, len = 1.5f, baseR = 0.72f, tubes = Grid(4, 4, 0.07f) },
-        new Spec { name = "R07_Launcher_Garpiya", square = true, kind = Kind.Launcher, r = 0.11f, len = 1.3f, baseR = 0.5f, extras = true, tubes = new[] { Vector2.zero } },
-        new Spec { name = "R08_Rails_Yastreb", square = true, kind = Kind.Launcher, r = 0.11f, len = 1.3f, baseR = 0.72f, extras = true, tubes = new[] { new Vector2(-0.3f, 0f), new Vector2(0.3f, 0f) } },
-        new Spec { name = "R09_Block_Smerch12", kind = Kind.Pod, r = 0.085f, len = 1.9f, baseR = 0.72f, tubes = Grid(4, 3, 0.085f) },
+        new Spec { name = "R01_Pod_RK5", procedural = true, round = true, kind = Kind.Pod, r = 0.04f, len = 1.3f, baseR = 0.3f, tubes = Hex(new[] { 3, 5, 5, 3 }, 0.04f) },   // UB-16-57: 16 x S-5, round block
+        new Spec { name = "R02_Launcher_Bur", procedural = true, grenade = true, kind = Kind.Launcher, r = 0.022f, len = 0.95f, baseR = 0.3f, tubes = new[] { Vector2.zero } },   // RPG-7
+        new Spec { name = "R03_Pod_RK8", procedural = true, round = true, kind = Kind.Pod, r = 0.04f, len = 1.4f, baseR = 0.5f, tubes = Hex(new[] { 4, 6, 6, 4 }, 0.04f) },   // S-8: 20 tubes, round block
+        new Spec { name = "R05_Pod_RK13", procedural = true, round = true, kind = Kind.Pod, r = 0.065f, len = 1.9f, baseR = 0.5f, tubes = Ring(5, 0.065f) },   // S-13: 5 tubes, round block
+        new Spec { name = "R06_Block_UR16", procedural = true, bundle = true, kind = Kind.Pod, r = 0.07f, len = 1.5f, baseR = 0.72f, rocketLen = 1.45f, protrude = -0.03f, tubes = Grid(4, 2, 0.07f) },   // 9M120 Ataka: 8 tubes, 2 rows
+        new Spec { name = "R07_Launcher_Garpiya", procedural = true, bundle = true, kind = Kind.Pod, r = 0.06f, len = 1.4f, baseR = 0.5f, rocketLen = 1.35f, protrude = -0.03f, tubes = Grid(4, 2, 0.06f) },   // 9K127 Vikhr: 8 tubes, 2 rows
+        new Spec { name = "R08_Rails_Yastreb", procedural = true, square = true, kind = Kind.Launcher, r = 0.1f, len = 1.2f, baseR = 0.5f, extras = true, tubes = new[] { Vector2.zero } },   // 9K135 Kornet
+        new Spec { name = "R17_Launcher_Fagot", procedural = true, kind = Kind.Launcher, r = 0.06f, len = 1.1f, baseR = 0.3f, tubes = new[] { Vector2.zero } },   // 9K111 Fagot
+        new Spec { name = "R18_Twin_Kornet", procedural = true, square = true, kind = Kind.Launcher, r = 0.1f, len = 1.2f, baseR = 0.72f, extras = true, tubes = new[] { new Vector2(-0.3f, 0f), new Vector2(0.3f, 0f) } },
+        new Spec { name = "R19_Twin_Fagot", procedural = true, kind = Kind.Launcher, r = 0.06f, len = 1.1f, baseR = 0.5f, tubes = new[] { new Vector2(-0.2f, 0f), new Vector2(0.2f, 0f) } },
+        new Spec { name = "R20_Twin_RPG7", procedural = true, grenade = true, kind = Kind.Launcher, r = 0.022f, len = 0.95f, baseR = 0.5f, tubes = new[] { new Vector2(-0.2f, 0f), new Vector2(0.2f, 0f) } },
+        // 9K58 Smerch: 12 tubes of 300 mm in 3 rows of 4 (the Blender pod had 170 mm tubes), whole rockets in the tubes.
+        new Spec { name = "R09_Block_Smerch12", procedural = true, bundle = true, front = 0.75f, kind = Kind.Pod, r = 0.15f, len = 6.0f, baseR = 1.0f, rocketLen = 5.9f, protrude = -0.04f, tubes = Grid(4, 3, 0.15f) },
         new Spec { name = "R10_Pod_RK24", kind = Kind.Pod, r = 0.2f, len = 2.6f, baseR = 1.0f, tubes = Grid(2, 1, 0.2f) },
         // MLRS and the light 32-tube pod: box models built in code until Blender versions exist (REQUESTS.md row 28b).
-        new Spec { name = "R12_Pod_UB32", kind = Kind.Pod, r = 0.04f, len = 0.45f, baseR = 0.3f, rocketLen = 0.55f, protrude = 0.15f, tubes = Grid(8, 4, 0.04f) },
-        new Spec { name = "R13_Rails_BM13", kind = Kind.Rack, r = 0.05f, len = 1.25f, baseR = 0.72f, rocketLen = 1.1f, tubes = Wide(8, 2, 0.14f, 0.2f) },
-        new Spec { name = "R14_Pod_BM21", kind = Kind.Pod, r = 0.046f, len = 1.65f, baseR = 0.72f, rocketLen = 1.8f, tubes = Grid(10, 4, 0.046f) },
-        new Spec { name = "R15_Block_TOS1A", kind = Kind.Pod, r = 0.09f, len = 1.7f, baseR = 1.0f, rocketLen = 1.9f, tubes = Grid(8, 3, 0.09f) },
-        new Spec { name = "R16_Pod_Uragan", kind = Kind.Pod, r = 0.09f, len = 2.4f, baseR = 1.0f, rocketLen = 2.6f, tubes = Grid(8, 2, 0.09f) },
+        new Spec { name = "R12_Pod_UB32", procedural = true, round = true, kind = Kind.Pod, r = 0.04f, len = 1.5f, baseR = 0.3f, rocketLen = 0.55f, protrude = 0.03f, tubes = Hex(new[] { 4, 6, 6, 6, 6, 4 }, 0.04f) },   // S-5: 32 tubes, round block
+        new Spec { name = "R13_Rails_BM13", procedural = true, front = 0.7f, kind = Kind.Rack, r = 0.066f, len = 4.5f, baseR = 0.9f, rocketLen = 1.45f, tubes = Wide(8, 2, 0.21f, 0.22f) },
+        new Spec { name = "R14_Pod_BM21", procedural = true, bundle = true, front = 0.7f, kind = Kind.Pod, r = 0.061f, len = 3.0f, baseR = 0.9f, rocketLen = 2.9f, protrude = -0.04f, tubes = Grid(10, 4, 0.061f) },
+        new Spec { name = "R15_Block_TOS1A", procedural = true, front = 0.7f, kind = Kind.Pod, r = 0.11f, len = 3.5f, baseR = 1.0f, rocketLen = 3.4f, protrude = -0.04f, tubes = Grid(6, 4, 0.11f) },
+        new Spec { name = "R16_Pod_Uragan", procedural = true, bundle = true, front = 0.75f, kind = Kind.Pod, r = 0.11f, len = 5.0f, baseR = 1.0f, rocketLen = 4.9f, protrude = -0.04f, tubes = Grid(4, 4, 0.11f) },
         new Spec { name = "R11_Rotary_Burya6", kind = Kind.Rotary, r = 0.035f, len = 1.6f, baseR = 1.0f, tubes = new[] { Vector2.zero } },
     };
 
@@ -185,10 +217,11 @@ public static class RocketWeaponModels
         new Proj { name = "PR_Rocket_M", len = 0.9f, r = 0.045f, fin = 0.05f, body = new Color(0.55f, 0.58f, 0.5f), nose = new Color(0.8f, 0.35f, 0.1f), sides = 8 },
         new Proj { name = "PR_Rocket_L", len = 1.4f, r = 0.07f, fin = 0.08f, body = new Color(0.5f, 0.55f, 0.45f), nose = new Color(0.85f, 0.3f, 0.1f), sides = 8 },
         new Proj { name = "PR_Rocket_XL", len = 2.2f, r = 0.12f, fin = 0.14f, body = new Color(0.45f, 0.5f, 0.4f), nose = new Color(0.85f, 0.25f, 0.1f), sides = 8 },
-        new Proj { name = "PR_Rocket_Kat", len = 1.1f, r = 0.05f, fin = 0.06f, body = new Color(0.45f, 0.5f, 0.38f), nose = new Color(0.7f, 0.3f, 0.1f), sides = 8 },
-        new Proj { name = "PR_Rocket_Grad", len = 1.8f, r = 0.038f, fin = 0.07f, body = new Color(0.5f, 0.52f, 0.45f), nose = new Color(0.8f, 0.35f, 0.1f), sides = 8 },
-        new Proj { name = "PR_Rocket_TOS", len = 1.9f, r = 0.072f, fin = 0.04f, body = new Color(0.4f, 0.42f, 0.33f), nose = new Color(0.75f, 0.2f, 0.1f), sides = 8 },
-        new Proj { name = "PR_Rocket_Uragan", len = 2.6f, r = 0.072f, fin = 0.12f, body = new Color(0.45f, 0.5f, 0.4f), nose = new Color(0.85f, 0.25f, 0.1f), sides = 8 },
+        new Proj { name = "PR_Rocket_Kat", len = 1.45f, r = 0.066f, fin = 0.08f, body = new Color(0.45f, 0.5f, 0.38f), nose = new Color(0.7f, 0.3f, 0.1f), sides = 8 },
+        new Proj { name = "PR_Rocket_Grad", len = 2.9f, r = 0.061f, fin = 0.09f, body = new Color(0.5f, 0.52f, 0.45f), nose = new Color(0.8f, 0.35f, 0.1f), sides = 8 },
+        new Proj { name = "PR_Rocket_TOS", len = 3.3f, r = 0.11f, fin = 0.06f, body = new Color(0.4f, 0.42f, 0.33f), nose = new Color(0.75f, 0.2f, 0.1f), sides = 8 },
+        new Proj { name = "PR_Rocket_Uragan", len = 4.8f, r = 0.11f, fin = 0.16f, body = new Color(0.45f, 0.5f, 0.4f), nose = new Color(0.85f, 0.25f, 0.1f), sides = 8 },
+        new Proj { name = "PR_Rocket_Smerch", len = 6.0f, r = 0.15f, fin = 0.22f, body = new Color(0.42f, 0.47f, 0.37f), nose = new Color(0.8f, 0.22f, 0.1f), sides = 8 },
         new Proj { name = "PR_Missile", len = 1.5f, r = 0.055f, fin = 0.12f, body = new Color(0.8f, 0.8f, 0.78f), nose = new Color(0.2f, 0.25f, 0.3f), sides = 8 },
         new Proj { name = "PR_Grenade", len = 0.95f, r = 0.04f, fin = 0.06f, body = new Color(0.35f, 0.4f, 0.3f), nose = new Color(0.75f, 0.6f, 0.2f), sides = 8 },
     };
@@ -217,6 +250,14 @@ public static class RocketWeaponModels
         foreach (var s in Specs) BuildWeapon(s, materials);
         foreach (var p in Projectiles) BuildProjectile(p);
         AssetDatabase.SaveAssets();
+        ReimportPrefabs();
+    }
+
+    // SaveMesh deletes and recreates the mesh assets: loaded prefabs keep a dead reference until they are reimported.
+    public static void ReimportPrefabs()
+    {
+        foreach (var g in AssetDatabase.FindAssets("t:Prefab", new[] { Dir }))
+            AssetDatabase.ImportAsset(AssetDatabase.GUIDToAssetPath(g), ImportAssetOptions.ForceUpdate);
     }
 
     static Material Mat(string name, Color color)
@@ -237,7 +278,9 @@ public static class RocketWeaponModels
     static Mesh SaveMesh(Mesh mesh)
     {
         string path = $"{Dir}/{mesh.name}.asset";
-        AssetDatabase.DeleteAsset(path);
+        // A fresh asset, not an in-place overwrite: the editor's GPU resident drawer keeps drawing the old geometry of a
+        // mesh changed in place until Unity restarts. Every prefab using these meshes is rebuilt in the same pass.
+        if (AssetDatabase.LoadAssetAtPath<Mesh>(path) != null) AssetDatabase.DeleteAsset(path);
         AssetDatabase.CreateAsset(mesh, path);
         return mesh;
     }
@@ -274,9 +317,9 @@ public static class RocketWeaponModels
         if (!s.procedural && BuildFromFbx(s, materials)) return;   // real Blender model present: use it, else procedural fallback below
         var root = new GameObject(s.name);
         var yaw = Child(root.transform, s.name + "_Yaw", Vector3.zero);
-        var pitch = Child(yaw.transform, s.name + "_Pitch", new Vector3(0f, AxisHeight, 0f));
+        var pitch = Child(yaw.transform, s.name + "_Pitch", Vector3.zero);   // raised onto the cradle's trunnions below
 
-        float zF = s.len * 0.6f, zB = -s.len * 0.4f;
+        float zF = s.len * s.front, zB = -s.len * (1f - s.front);
         var mb = new MB();
         var stub = new MB();
         var muzzles = new List<Vector3>();
@@ -292,11 +335,38 @@ public static class RocketWeaponModels
                 foreach (var c in s.tubes) { minX = Mathf.Min(minX, c.x); maxX = Mathf.Max(maxX, c.x); minY = Mathf.Min(minY, c.y); maxY = Mathf.Max(maxY, c.y); }
                 float margin = s.r * 1.2f;
                 float w = maxX - minX + 2f * margin, h = maxY - minY + 2f * margin;
-                mb.Box(new Vector3((minX + maxX) * 0.5f, (minY + maxY) * 0.5f, (zF + zB) * 0.5f), new Vector3(w, h, s.len), 0);
-                // end plates: a slightly bigger front frame and rear cap
-                mb.Box(new Vector3((minX + maxX) * 0.5f, (minY + maxY) * 0.5f, zF - 0.03f), new Vector3(w + 0.04f, h + 0.04f, 0.06f), 1);
-                mb.Box(new Vector3((minX + maxX) * 0.5f, (minY + maxY) * 0.5f, zB + 0.04f), new Vector3(w + 0.03f, h + 0.03f, 0.08f), 1);
-                foreach (var c in s.tubes) mb.Disc(c.x, c.y, zF + 0.004f, s.r * 0.9f, 8, 1, 1f);
+                if (s.round)
+                {
+                    float cx = (minX + maxX) * 0.5f, cy = (minY + maxY) * 0.5f, big = 0f;
+                    foreach (var c in s.tubes) big = Mathf.Max(big, Mathf.Sqrt((c.x - cx) * (c.x - cx) + (c.y - cy) * (c.y - cy)));
+                    float R = big + margin;
+                    mb.Prism(cx, cy, zB, zF, R, R, 20, 0, true, true);
+                    mb.Prism(cx, cy, zF - 0.06f, zF, R + 0.02f, R + 0.02f, 20, 1, true, true);
+                    mb.Prism(cx, cy, zB, zB + 0.08f, R + 0.015f, R + 0.015f, 20, 1, true, true);
+                    w = h = R * 2f;
+                    minX = maxX = cx; minY = maxY = cy;
+                }
+                else if (s.bundle)
+                {
+                    // Separate launch tubes clamped together by frame bands (the real Grad / Uragan / Smerch packages).
+                    foreach (var c in s.tubes) mb.Prism(c.x, c.y, zB, zF, s.r * 1.08f, s.r * 1.08f, 10, 0, true, false);
+                    float cxm = (minX + maxX) * 0.5f, cym = (minY + maxY) * 0.5f;
+                    int bands = s.len > 2.5f ? 4 : 2;
+                    for (int k = 0; k < bands; k++)
+                    {
+                        float z = Mathf.Lerp(zB + 0.08f, zF - 0.08f, k / (float)(bands - 1));
+                        mb.Box(new Vector3(cxm, cym, z), new Vector3(w + 0.03f, h + 0.03f, 0.08f), 1);
+                    }
+                    mb.Box(new Vector3(cxm, minY - margin - 0.02f, (zF + zB) * 0.5f), new Vector3(w * 0.7f, 0.05f, s.len * 0.96f), 1);   // spine under the tubes
+                }
+                else
+                {
+                    mb.Box(new Vector3((minX + maxX) * 0.5f, (minY + maxY) * 0.5f, (zF + zB) * 0.5f), new Vector3(w, h, s.len), 0);
+                    // end plates: a slightly bigger front frame and rear cap
+                    mb.Box(new Vector3((minX + maxX) * 0.5f, (minY + maxY) * 0.5f, zF - 0.03f), new Vector3(w + 0.04f, h + 0.04f, 0.06f), 1);
+                    mb.Box(new Vector3((minX + maxX) * 0.5f, (minY + maxY) * 0.5f, zB + 0.04f), new Vector3(w + 0.03f, h + 0.03f, 0.08f), 1);
+                }
+                foreach (var c in s.tubes) mb.Disc(c.x, c.y, zF + 0.004f, s.r * 0.9f, s.bundle ? 10 : 8, 1, 1f);
                 if (s.rocketLen > 0f) WholeRocket(stub, s.rocketLen, s.r * 0.8f);
                 else
                 {
@@ -308,9 +378,10 @@ public static class RocketWeaponModels
                 {
                     var c = s.tubes[idx];
                     muzzles.Add(new Vector3(c.x, c.y, zF + 0.3f));
-                    stubPos.Add(new Vector3(c.x, c.y, s.rocketLen > 0f ? zF + s.protrude - s.rocketLen * 0.5f : zF - 0.04f));
+                    // Unguided pods: only the nose tip shows at the front (the real S-5 / S-8 / S-13 blocks).
+                    stubPos.Add(new Vector3(c.x, c.y, s.rocketLen > 0f ? zF + s.protrude - s.rocketLen * 0.5f : zF - 0.18f - s.r));
                 }
-                halfH = h * 0.5f - (minY + maxY) * 0.5f;
+                halfH = h * 0.5f - (minY + maxY) * 0.5f + (s.bundle ? 0.05f : 0f);
                 width = w;
                 break;
             }
@@ -329,26 +400,58 @@ public static class RocketWeaponModels
                     }
                     if (s.tubes.Length > 1) mb.Box(new Vector3(0f, 0f, 0.1f), new Vector3(Mathf.Abs(s.tubes[0].x - s.tubes[s.tubes.Length - 1].x), 0.08f, 0.12f), 1);   // cross bar
                 }
+                else if (s.grenade)
+                {
+                    // RPG-7: 40 mm tube with the heat guard in the middle and the flared venturi at the back.
+                    foreach (var c in s.tubes)
+                    {
+                        mb.Prism(c.x, c.y, zB, zF, ro, ro, 10, 0, false, false);
+                        mb.Prism(c.x, c.y, -0.12f, 0.12f, ro * 1.45f, ro * 1.45f, 10, 2, true, true);   // heat guard
+                        mb.Prism(c.x, c.y, zB - 0.16f, zB, ro * 2.1f, ro, 10, 1, true, false);          // venturi flare
+                        mb.Box(new Vector3(c.x, c.y - ro - 0.07f, 0.02f), new Vector3(0.035f, 0.13f, 0.05f), 1);   // grip
+                        mb.Box(new Vector3(c.x + ro + 0.02f, c.y + ro * 0.8f, 0.05f), new Vector3(0.03f, 0.05f, 0.12f), 1);   // optic sight
+                    }
+                }
                 else
                 {
-                    mb.Prism(0f, 0f, zB, zF, ro, ro, 12, 0, false, false);
-                    mb.Prism(0f, 0f, zB - 0.3f, zB, ro * 1.7f, ro, 12, 0, true, false);      // rear flare
-                    mb.Prism(0f, 0f, zF - 0.02f, zF + 0.02f, ro * 1.12f, ro * 1.12f, 12, 1, false, true);   // front lip
-                    mb.Disc(0f, 0f, zF + 0.025f, s.r, 12, 1, 1f);
+                    foreach (var c in s.tubes)   // several tubes = a twin: the same launcher doubled side by side
+                    {
+                        mb.Prism(c.x, c.y, zB, zF, ro, ro, 12, 0, false, false);
+                        mb.Prism(c.x, c.y, zB - 0.3f, zB, ro * 1.7f, ro, 12, 0, true, false);      // rear flare
+                        mb.Prism(c.x, c.y, zF - 0.02f, zF + 0.02f, ro * 1.12f, ro * 1.12f, 12, 1, false, true);   // front lip
+                        mb.Disc(c.x, c.y, zF + 0.025f, s.r, 12, 1, 1f);
+                        mb.Box(new Vector3(c.x, c.y + ro + 0.06f, 0.15f), new Vector3(0.09f, 0.09f, 0.3f), 1);  // sight
+                    }
                 }
-                mb.Box(new Vector3(0f, -ro - 0.1f, 0.1f), new Vector3(0.07f, 0.2f, 0.09f), 1);   // grip
-                mb.Box(new Vector3(0f, ro + 0.06f, 0.15f), new Vector3(0.09f, 0.09f, 0.3f), 1);  // sight
+                if (s.tubes.Length > 1 && !s.square)
+                {
+                    float span = Mathf.Abs(s.tubes[0].x - s.tubes[s.tubes.Length - 1].x);
+                    mb.Box(new Vector3(0f, -ro - 0.02f, 0.1f), new Vector3(span, 0.05f, 0.1f), 1);    // cross bar joining the twin
+                }
                 if (s.extras)
                 {
                     mb.Box(new Vector3(-ro - 0.09f, 0.02f, 0.05f), new Vector3(0.16f, 0.24f, 0.4f), 1);   // seeker / command unit
                     mb.Box(new Vector3(-ro - 0.09f, 0.16f, 0.2f), new Vector3(0.08f, 0.06f, 0.1f), 2);
                 }
-                stub.Prism(0f, 0f, -0.15f, 0.08f, s.r * 0.75f, s.r * 0.75f, 10, 2, true, false);
-                stub.Prism(0f, 0f, 0.08f, 0.45f, s.r * 0.75f, 0f, 10, 0, false, false);
+                if (s.grenade)
+                {
+                    // PG-7V: tail boom in the tube, the 85 mm warhead ahead of the muzzle with its nose probe.
+                    stub.Prism(0f, 0f, -0.2f, 0.02f, s.r * 0.8f, s.r * 0.8f, 8, 1, true, false);
+                    stub.Prism(0f, 0f, 0.02f, 0.1f, s.r * 0.9f, 0.043f, 10, 0, false, false);
+                    stub.Prism(0f, 0f, 0.1f, 0.2f, 0.043f, 0.043f, 10, 0, false, false);
+                    stub.Prism(0f, 0f, 0.2f, 0.33f, 0.043f, 0.012f, 10, 0, false, false);
+                    stub.Prism(0f, 0f, 0.33f, 0.37f, 0.012f, 0.008f, 6, 2, false, true);
+                }
+                else
+                {
+                    stub.Prism(0f, 0f, -0.15f, 0.08f, s.r * 0.75f, s.r * 0.75f, 10, 2, true, false);
+                    stub.Prism(0f, 0f, 0.08f, 0.45f, s.r * 0.75f, 0f, 10, 0, false, false);
+                }
                 foreach (var c in s.tubes)
                 {
                     muzzles.Add(new Vector3(c.x, c.y, zF + 0.5f));
-                    stubPos.Add(new Vector3(c.x, c.y, zF - 0.08f));
+                    // ATGMs travel in a sealed tube: the missile sits inside (only the RPG warhead sticks out of the muzzle).
+                    stubPos.Add(new Vector3(c.x, c.y, s.grenade ? zF : zF - 0.47f));
                 }
                 halfH = ro;
                 width = ro * 2f + (s.tubes.Length > 1 ? Mathf.Abs(s.tubes[0].x - s.tubes[s.tubes.Length - 1].x) : 0f);
@@ -363,15 +466,21 @@ public static class RocketWeaponModels
                 float w = xMax - xMin + 0.3f;
                 mb.Box(new Vector3((xMin + xMax) * 0.5f, yMin - s.r * 1.6f, zMid), new Vector3(w, 0.05f, s.len), 0);            // base plate
                 foreach (var c in s.tubes) mb.Box(new Vector3(c.x, c.y - s.r * 1.25f, zMid), new Vector3(0.035f, 0.05f, s.len), 1);   // rail under each rocket
+                // Frames stay below and beside the rockets: a plate across the front would block their flight.
                 foreach (float z in new[] { zF - 0.04f, zB + 0.04f })
-                    mb.Box(new Vector3((xMin + xMax) * 0.5f, (yMin + yMax) * 0.5f - s.r * 0.3f, z), new Vector3(w, yMax - yMin + s.r * 2.8f, 0.05f), 1);   // front and rear frames
+                {
+                    mb.Box(new Vector3((xMin + xMax) * 0.5f, yMin - s.r * 1.25f, z), new Vector3(w, 0.05f, 0.05f), 1);   // crossbar under the rockets
+                    foreach (float sx in new[] { xMin - s.r * 1.6f, xMax + s.r * 1.6f })
+                        mb.Box(new Vector3(sx, (yMin + yMax) * 0.5f - s.r * 0.3f, z), new Vector3(0.05f, yMax - yMin + s.r * 2.8f, 0.05f), 1);   // side posts
+                }
                 WholeRocket(stub, s.rocketLen, s.r);
                 var rackOrder = FireOrder(s.tubes.Length);
                 foreach (int idx in rackOrder)
                 {
                     var c = s.tubes[idx];
-                    muzzles.Add(new Vector3(c.x, c.y, zMid + s.rocketLen * 0.5f + 0.2f));
-                    stubPos.Add(new Vector3(c.x, c.y, zMid + 0.05f));
+                    float rz = zB + 0.35f + s.rocketLen * 0.5f;   // the rocket sits at the rear of the long rail
+                    muzzles.Add(new Vector3(c.x, c.y, rz + s.rocketLen * 0.5f + 0.2f));
+                    stubPos.Add(new Vector3(c.x, c.y, rz));
                 }
                 halfH = (yMax - yMin) * 0.5f + s.r * 1.6f;
                 width = w;
@@ -411,14 +520,9 @@ public static class RocketWeaponModels
             }
         }
 
-        // Pedestal: flange disc, column, saddle under the body.
-        float saddleTop = AxisHeight - halfH - 0.03f;
+        // The rotating cradle; the fixed pedestal under it is the truck's (WeaponStand).
         var ped = new MB();
-        ped.Prism(0f, 0f, 0f, 0.14f, s.baseR, s.baseR * 0.95f, 12, 0, true, true);
-        int colStart = ped.v.Count;
-        ped.Prism(0f, 0f, 0.14f, saddleTop - 0.06f, s.baseR * 0.38f, s.baseR * 0.3f, 8, 0, false, true);
-        ped.Rotate(colStart, Quaternion.Euler(-90f, 0f, 0f));       // built along Z, wanted along Y
-        ped.Box(new Vector3(0f, saddleTop - 0.03f, 0f), new Vector3(Mathf.Min(width, s.baseR * 1.6f), 0.06f, Mathf.Min(s.len * 0.5f, s.baseR * 1.4f)), 1);
+        pitch.transform.localPosition = new Vector3(0f, Cradle(ped, halfH, width, zB), 0f);
         Attach(yaw, ped, s.name + "_YawMesh", materials);
 
         Attach(pitch, mb, s.name + "_PitchMesh", materials);
@@ -451,6 +555,32 @@ public static class RocketWeaponModels
         string path = $"{Dir}/{s.name}.prefab";
         PrefabUtility.SaveAsPrefabAsset(root, path);
         Object.DestroyImmediate(root);
+    }
+
+    // One cradle build for every rocket weapon: a turntable plate and two yoke cheeks rising beside the body to the
+    // trunnions, with a cross beam between them. Returns the trunnion (pitch axis) height above the plate's foot. The gap
+    // under the body grows with the length behind the trunnions so the tail clears the plate when the block is raised.
+    static float Cradle(MB m, float halfH, float width, float zBack)
+    {
+        const float plate = 0.06f;
+        float gap = Mathf.Clamp(0.05f - zBack * 0.35f, 0.08f, 0.9f);
+        float axis = plate + gap + halfH;
+        float t = Mathf.Clamp(width * 0.06f, 0.03f, 0.08f);                 // cheek thickness
+        float depth = Mathf.Clamp(halfH * 1.6f, 0.12f, 0.6f);               // cheek length along the barrel
+        float cx = width * 0.5f + t * 0.5f + 0.015f;
+        float plateR = Mathf.Clamp(cx + t, 0.1f, 1.1f);
+        int from = m.v.Count;
+        m.Prism(0f, 0f, 0f, plate, plateR, plateR, plateR < 0.25f ? 12 : 18, 1, true, true);
+        m.Rotate(from, Quaternion.Euler(-90f, 0f, 0f));                     // built along Z, wanted along Y
+        float cheekH = axis + Mathf.Min(0.06f, halfH * 0.5f) - plate;
+        foreach (float sx in new[] { -cx, cx })
+        {
+            m.Box(new Vector3(sx, plate + cheekH * 0.5f, 0f), new Vector3(t, cheekH, depth), 0);
+            float boss = Mathf.Min(depth * 0.6f, 0.16f);
+            m.Box(new Vector3(sx + Mathf.Sign(sx) * t * 0.6f, axis, 0f), new Vector3(t * 0.6f, boss, boss), 1);   // trunnion boss
+        }
+        m.Box(new Vector3(0f, plate + 0.04f, 0f), new Vector3(cx * 2f, 0.08f, depth * 0.8f), 0);   // cross beam joining the cheeks
+        return axis;
     }
 
     // Real Blender model (Assets/Models/Weapons/<name>.fbx, exported flat: every node is a top-level object so the
@@ -486,6 +616,22 @@ public static class RocketWeaponModels
             r.sharedMaterials = mats;
         }
         Object.DestroyImmediate(inst);
+        // The FBX pedestal is replaced by the common cradle, sized to the pitch body; the pitch goes onto its trunnions.
+        var body = new Bounds(pitch.position, Vector3.zero);
+        foreach (var r in pitch.GetComponentsInChildren<Renderer>(true)) body.Encapsulate(r.bounds);
+        var cradle = new MB();
+        float axis = Cradle(cradle, pitch.position.y - body.min.y, body.size.x, body.min.z - pitch.position.z);
+        foreach (var c in yaw.GetComponents<Component>())
+            if (c is MeshFilter || c is MeshRenderer) Object.DestroyImmediate(c);
+        pitch.SetParent(root.transform, true);             // square the yaw node up (the cradle is built in its local space)
+        yaw.localPosition = Vector3.zero; yaw.localRotation = Quaternion.identity; yaw.localScale = Vector3.one;
+        pitch.SetParent(yaw, true);
+        Vector3 pw = pitch.position;
+        Attach(yaw.gameObject, cradle, s.name + "_YawMesh", materials);
+        pitch.position = new Vector3(pw.x, root.transform.position.y + axis, pw.z);
+        if (s.kind == Kind.Pod)   // the Blender pods have the rockets well out of the tubes: only the nose tip shows on the real blocks
+            foreach (var t in pitch.GetComponentsInChildren<Transform>(true))
+                if (t.name.Contains("_Rocket_")) t.position -= pitch.forward * 0.18f;
         PrefabUtility.SaveAsPrefabAsset(root, $"{Dir}/{s.name}.prefab");
         Object.DestroyImmediate(root);
         return true;

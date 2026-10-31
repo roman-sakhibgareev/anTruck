@@ -31,3 +31,5 @@ No scene rebuild needed. Blender MCP failed to connect this session.
 - 2026-10-10: Anthill roots (request #8): `Assets/Models/Ants/H01-H04_Anthill_L*.fbx` replaced by the agent's versions with a 3-6 m dirt skirt (visual only, markers/colliders unchanged per the agent). Imported and scene rebuilt without errors. NOT checked: appearance on a slope, whether `AnthillSystem.CreateAnthill`'s sink-to-lowest-ground is now too deep (left unchanged on purpose until seen), the AntModelCheck of markers.
 
 - 2026-10-17: ants on the polygon: `AntManager.GroundHeight/GroundNormal` now use the slab (before, debug-spawned ants fell to terrain y~0 and despawned). FPS stress mode: `FPS_STRESS_POLYGON.md`.
+
+- 2026-10-28: E opens the garage on the test polygon (GameManager.ProcessActions, GarageUI.Update, GameUI hint use TestPolygon.Contains). Untested in Play Mode.

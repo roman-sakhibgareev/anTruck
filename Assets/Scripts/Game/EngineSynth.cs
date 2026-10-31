@@ -32,12 +32,17 @@ public class EngineSynth : MonoBehaviour
     int stroke;
     int sampleRate = 48000;
 
-    public void Set(float feelRpm, float loadValue, int cylinders, bool hasTurbo, float outputGain)
+    // Petrol engines (GAZ / ZIL): almost no knock, a deeper and longer thump, and on a V8 the uneven cross-plane
+    // "burble" at low revs. Diesels (Ural, KamAZ, KrAZ, the Mamont swap) keep the original voicing.
+    volatile bool dieselVoice = true;
+
+    public void Set(float feelRpm, float loadValue, int cylinders, bool hasTurbo, float outputGain, bool diesel = true)
     {
         rpmTarget = feelRpm; loadTarget = loadValue; cylinderCount = cylinders; turbo = hasTurbo; gainTarget = outputGain;
+        dieselVoice = diesel;
         FeelRpm = feelRpm;
         // Knock is strongest at low revs and without load, as on a real diesel.
-        Clatter = Mathf.Lerp(1f, 0.45f, Mathf.InverseLerp(700f, 2100f, feelRpm)) * Mathf.Lerp(1f, 0.8f, loadValue);
+        Clatter = Mathf.Lerp(1f, 0.45f, Mathf.InverseLerp(700f, 2100f, feelRpm)) * Mathf.Lerp(1f, 0.8f, loadValue) * (diesel ? 1f : 0.2f);
     }
 
     void Awake() { sampleRate = AudioSettings.outputSampleRate; }
@@ -49,6 +54,7 @@ public class EngineSynth : MonoBehaviour
         float tgtRpm = rpmTarget, tgtLoad = loadTarget, tgtGain = gainTarget;
         int cyl = Mathf.Max(1, cylinderCount);
         bool hasTurbo = turbo;
+        bool petrol = !dieselVoice;
         float dt = 1f / sampleRate;
         float pk = 0f, sq = 0f;
         for (int i = 0; i < data.Length; i += channels)
@@ -70,17 +76,20 @@ public class EngineSynth : MonoBehaviour
                 float lump = Mathf.Lerp(0.45f, 0.12f, rpm01);
                 float a = 1f - lump * Rand();
                 if (stroke % cyl == 0) a *= Mathf.Lerp(0.55f, 0.9f, rpm01);   // the stroke that starts a new cycle is weaker
+                // Cross-plane V8: two strokes of every eight bunch up with their neighbours -> the lumpy "burble".
+                if (petrol && cyl == 8 && (stroke % 8 == 3 || stroke % 8 == 7)) a *= Mathf.Lerp(1.6f, 1.1f, rpm01);
                 thumpAmp = a * (0.7f + 0.3f * load);
                 thumpEnv = 1f;
                 thumpPhase = 0f;
-                clatterAmp = a * Mathf.Lerp(0.5f, 0.2f, rpm01) * Mathf.Lerp(1f, 0.8f, load);
+                clatterAmp = a * Mathf.Lerp(0.5f, 0.2f, rpm01) * Mathf.Lerp(1f, 0.8f, load) * (petrol ? 0.15f : 1f);
                 clatterEnv = 1f;
             }
             // Thump: 48..72 Hz sine, decays in ~30 ms, slightly longer when the strokes are slower.
             float f0 = soft ? 46f + 14f * rpm01 : 48f + 24f * rpm01;
+            if (petrol) f0 *= 0.85f;
             thumpPhase += f0 * dt;
             float thump = Mathf.Sin(thumpPhase * 6.2831853f) * thumpEnv * thumpAmp;
-            thumpEnv *= 1f - dt * Mathf.Lerp(34f, 60f, rpm01);
+            thumpEnv *= 1f - dt * Mathf.Lerp(34f, 60f, rpm01) * (petrol ? 0.7f : 1f);
             // Clatter: white noise through a one-pole low-pass (~1.5 kHz), very short envelope.
             float noise = Rand() * 2f - 1f;
             lp += (noise - lp) * (soft ? Mathf.Lerp(0.14f, 0.05f, rpm01) : 0.18f);   // darker clatter at high rpm

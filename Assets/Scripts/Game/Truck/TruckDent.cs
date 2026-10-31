@@ -35,11 +35,38 @@ public class TruckDent : MonoBehaviour
         if (truck == null || damage == null) { enabled = false; return; }
         damage.Hit += OnHit;
         damage.Repaired += Repair;
+        damage.Mending += Mend;
+    }
+
+    bool mendDirty;
+    float nextMendApply;
+
+    // Hangar repair: every vertex eases back towards its rest shape (keep = share of the dent left).
+    void Mend(float keep)
+    {
+        foreach (var b in bodies)
+            for (int i = 0; i < b.now.Length; i++)
+                b.now[i] = b.rest[i] + (b.now[i] - b.rest[i]) * keep;
+        mendDirty = bodies.Count > 0;
+    }
+
+    void Update()
+    {
+        if (!mendDirty || Time.time < nextMendApply) return;
+        nextMendApply = Time.time + 0.1f;
+        mendDirty = false;
+        foreach (var b in bodies)
+        {
+            if (b.filter == null || b.copy == null) continue;
+            b.copy.vertices = b.now;
+            b.copy.RecalculateNormals();
+            b.copy.RecalculateBounds();
+        }
     }
 
     void OnDestroy()
     {
-        if (damage != null) { damage.Hit -= OnHit; damage.Repaired -= Repair; }
+        if (damage != null) { damage.Hit -= OnHit; damage.Repaired -= Repair; damage.Mending -= Mend; }
         foreach (var b in bodies) if (b.copy != null) Destroy(b.copy);
     }
 
@@ -119,6 +146,7 @@ public class TruckDent : MonoBehaviour
 
     void Repair()
     {
+        mendDirty = false;
         foreach (var b in bodies)
         {
             if (b.filter != null) b.filter.sharedMesh = b.original;

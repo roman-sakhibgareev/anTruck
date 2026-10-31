@@ -197,7 +197,9 @@ public class BaseTowers : MonoBehaviour
         t.def = def;
         t.stats = new GunStats(def);
         if (!def.Accepts(t.ammo)) t.ammo = AmmoType.Standard;
-        var model = Instantiate(def.model, t.mount, false);
+        // The model is only the cradle and the gun: it turns on a short pedestal like the truck guns (WeaponStand).
+        var stand = WeaponStand.Build(t.mount, def, 0.4f);
+        var model = Instantiate(def.model, stand, false);
         model.name = def.id;
         string prefix = def.ModelPrefix;
         Transform yaw = TruckWeapons.FindDeep(model.transform, prefix + "_Yaw");
@@ -215,7 +217,7 @@ public class BaseTowers : MonoBehaviour
         controller.fixedAmmo = t.ammo;
         controller.Initialize(def, yaw, pitch, muzzles.ToArray(), t.structure.id, 7919 + t.index);
         controller.enabled = !t.structure.destroyed && !HoldFire;
-        t.model = model;
+        t.model = stand.parent.gameObject;   // pedestal + gun: destroyed and hidden together
         t.weapon = controller;
         model.SetActive(!t.structure.destroyed);
     }

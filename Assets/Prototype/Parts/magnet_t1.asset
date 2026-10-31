@@ -30,6 +30,14 @@ MonoBehaviour:
     fuelMul: 1
     roadSpeedMul: 1
     massAdd: 0
+    topSpeedMul: 1
+    torqueMul: 1
+    gripMul: 1
+    rollMul: 1
+    steerMul: 1
+    yawRate: 0
+    bodyMass: 0
+    markWidthMul: 1
   orbRadiusBonus: 0.15
   reviveCharges: 0
   nvgLevel: 0

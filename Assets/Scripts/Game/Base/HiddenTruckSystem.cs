@@ -96,7 +96,7 @@ public class HiddenTruckSystem : MonoBehaviour
 
     string FindHookHint(TruckEntity tower)
     {
-        Vector3 pintle = tower.transform.TransformPoint(TowerSpec.pintle);
+        Vector3 pintle = HitchOf(tower, out _);
         HiddenTruckSite near = null;
         float best = hintRange;
         foreach (var s in sites)
@@ -108,6 +108,15 @@ public class HiddenTruckSystem : MonoBehaviour
         if (near == null) return null;
         if (best <= hookRange) return $"<b>E</b> — взять {near.Spec.name} на буксир";
         return $"{near.Spec.name}: подъедь кормой к передку грузовика";
+    }
+
+    // Where a towed truck hooks on: the last gun trailer's rear coupling when there is one, else the truck's own hitch.
+    Vector3 HitchOf(TruckEntity tower, out Vector3 fwd)
+    {
+        var trailers = tower.GetComponent<TruckTrailers>();
+        if (trailers != null && trailers.RearHook(out Vector3 pos, out fwd)) return pos;
+        fwd = Flat(tower.transform.forward).normalized;
+        return tower.transform.TransformPoint(TowerSpec.pintle);
     }
 
     Vector3 EyeWorld(HiddenTruckSite s) => s.truck.TransformPoint(s.Spec.eyeMid);
@@ -127,7 +136,7 @@ public class HiddenTruckSystem : MonoBehaviour
             Drop(true);
             return true;
         }
-        Vector3 pintle = truck.transform.TransformPoint(TowerSpec.pintle);
+        Vector3 pintle = HitchOf(truck, out _);
         HiddenTruckSite best = null;
         float bestD = hookRange;
         foreach (var s in sites)
@@ -147,9 +156,8 @@ public class HiddenTruckSystem : MonoBehaviour
         var spec = site.Spec;
         towed = site;
         site.SetTowed(true);
-        heading = Flat(tower.transform.forward).normalized;
+        Vector3 pintle = HitchOf(tower, out heading);
         armLength = tspec.barLength + spec.eyeMid.z - spec.rearAxleZ;
-        Vector3 pintle = tower.transform.TransformPoint(tspec.pintle);
         axle = pintle - heading * armLength;
 
         int index = TruckSpecs.IndexOf(tspec.id);
@@ -159,6 +167,7 @@ public class HiddenTruckSystem : MonoBehaviour
         savedDamping = tower.Body.linearDamping;
         tower.Body.linearDamping = savedDamping + towDamping;
         PlaceTowed(tower, tspec, site);
+        CollectWheels(site);
         game.ui.ShowToast($"{spec.name} на буксире — вези на базу");
         Sfx.Play2D(Sfx.Id.Click);
     }
@@ -180,26 +189,55 @@ public class HiddenTruckSystem : MonoBehaviour
         var tower = Tower;
         if (!tower.IsAlive) return;
         var tspec = TowerSpec;
-        Vector3 pintle = tower.transform.TransformPoint(tspec.pintle);
+        Vector3 pintle = HitchOf(tower, out Vector3 towerFwd);
 
         // Drawbar trailer: the heading points from the rear axle to the hitch, the axle then
         // trails at the arm length behind the hitch.
         Vector3 toHitch = Flat(pintle - axle);
         if (toHitch.sqrMagnitude > 0.01f) heading = toHitch.normalized;
-        Vector3 towerFwd = Flat(tower.transform.forward).normalized;
         float angle = Mathf.Clamp(Vector3.SignedAngle(towerFwd, heading, Vector3.up), -maxTrailerAngle, maxTrailerAngle);
         heading = Quaternion.AngleAxis(angle, Vector3.up) * towerFwd;
         axle = Flat(pintle) - heading * armLength;
         PlaceTowed(tower, tspec, towed);
+        SpinWheels();
 
         Vector3 center = towed.truck.position;
         if (baseController.IsInside(center)) Deliver();
     }
 
+    // The towed truck is placed, not simulated: its wheels roll by the distance it travelled along its heading.
+    struct RollingWheel { public Transform mesh; public Quaternion rest; public float radius; }
+    readonly System.Collections.Generic.List<RollingWheel> wheels = new System.Collections.Generic.List<RollingWheel>();
+    Vector3 lastTowedPos;
+    float rolled;   // metres
+
+    void CollectWheels(HiddenTruckSite site)
+    {
+        wheels.Clear();
+        rolled = 0f;
+        lastTowedPos = site.truck.position;
+        foreach (Transform t in site.truck)
+        {
+            if (!t.name.Contains("_Wheel_")) continue;
+            var mf = t.GetComponent<MeshFilter>();
+            float r = mf != null && mf.sharedMesh != null ? mf.sharedMesh.bounds.extents.y * Mathf.Abs(t.lossyScale.y) : 0.5f;
+            wheels.Add(new RollingWheel { mesh = t, rest = t.localRotation, radius = Mathf.Max(0.1f, r) });
+        }
+    }
+
+    void SpinWheels()
+    {
+        Vector3 pos = towed.truck.position;
+        rolled += Vector3.Dot(pos - lastTowedPos, towed.truck.forward);
+        lastTowedPos = pos;
+        foreach (var w in wheels)
+            if (w.mesh != null) w.mesh.localRotation = w.rest * Quaternion.AngleAxis(rolled / w.radius * Mathf.Rad2Deg, Vector3.right);
+    }
+
     void PlaceTowed(TruckEntity tower, TruckSpec tspec, HiddenTruckSite site)
     {
         var spec = site.Spec;
-        Vector3 pintle = tower.transform.TransformPoint(tspec.pintle);
+        Vector3 pintle = HitchOf(tower, out _);
         Vector3 center = axle - heading * spec.rearAxleZ;
         float yRear = GroundY(axle);
         float yFront = GroundY(axle + heading * (spec.eyeMid.z - spec.rearAxleZ));

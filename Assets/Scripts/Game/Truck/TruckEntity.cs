@@ -53,6 +53,8 @@ public class TruckEntity : MonoBehaviour
     public TruckSkills Skills { get; private set; }
     public TruckTrailers Trailers { get; private set; }
     public TruckEngine Engine { get; private set; }
+    public TruckArmor Armor { get; private set; }
+    public TruckDozer Dozer { get; private set; }
 
     public bool IsAlive => Health != null && !Health.IsDead && isActiveAndEnabled;
     // Ants neither chase nor bite a dead truck. Inside the base a truck is only safe while the
@@ -87,6 +89,13 @@ public class TruckEntity : MonoBehaviour
         venomUntil = Mathf.Max(venomUntil, Time.time + seconds);
     }
 
+    // Death / respawn: no venom or slow carried over to the new life.
+    public void ClearStatus()
+    {
+        venomUntil = 0f; venomTick = 0f;
+        slowUntil = 0f; slowFactor = 1f;
+    }
+
     void Update()
     {
         if (!Venomed || !IsAlive) return;
@@ -116,6 +125,8 @@ public class TruckEntity : MonoBehaviour
         Trailers = GetComponent<TruckTrailers>() ?? gameObject.AddComponent<TruckTrailers>();
         Engine = GetComponent<TruckEngine>() ?? gameObject.AddComponent<TruckEngine>();
         Damage = GetComponent<TruckDamage>() ?? gameObject.AddComponent<TruckDamage>();
+        Armor = GetComponent<TruckArmor>() ?? gameObject.AddComponent<TruckArmor>();
+        Dozer = GetComponent<TruckDozer>() ?? gameObject.AddComponent<TruckDozer>();
         if (GetComponent<TruckDamageFx>() == null) gameObject.AddComponent<TruckDamageFx>();
         if (GetComponent<TruckDent>() == null) gameObject.AddComponent<TruckDent>();
         if (GetComponent<EngineVisuals>() == null) gameObject.AddComponent<EngineVisuals>();

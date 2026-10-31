@@ -48,7 +48,10 @@ public static class WorldActions
     public static void Repair(int truckId, float amount)
     {
         var truck = TruckEntity.Find(truckId);
-        if (truck != null && amount > 0f) truck.Health.Heal(amount);
+        if (truck == null || amount <= 0f) return;
+        truck.Health.Heal(amount);
+        // Trailers mend at the same pace (the same share of their max health).
+        if (truck.Trailers != null && truck.Trailers.Count > 0 && truck.Health.Max > 0f) truck.Trailers.Repair(amount / truck.Health.Max);
     }
 
     // Pours fuel into a truck, returns the litres that fitted (refuelling in the hangar, BaseController.ServiceInHangar).
@@ -265,15 +268,24 @@ public static class WorldActions
         return true;
     }
 
-    // Buys the next level of the always-available Repair skill (SKILLS.md); 1 -> 4, price SkillInfo.RepairPrice(level).
-    public static bool TryUpgradeRepair(int playerId)
+    // Price of raising Repair from level 'owned' to 'target': the skipped levels are paid too.
+    public static int RepairLevelsPrice(int owned, int target)
+    {
+        int sum = 0;
+        for (int l = owned + 1; l <= target && l <= SkillInfo.RepairMaxLevel; l++) sum += SkillInfo.RepairPrice(l);
+        return sum;
+    }
+
+    // Raises the always-available Repair skill (SKILLS.md, 1 -> 4) to 'target' (-1 = next level), paying every level on the way.
+    public static bool TryUpgradeRepair(int playerId, int target = -1)
     {
         var game = GameManager.Instance;
         var truck = game != null ? game.TruckOfPlayer(playerId) : null;
         if (truck == null || truck.Skills == null || truck.Health.IsDead) return false;
-        int next = truck.Skills.RepairLevel + 1;
-        if (next > SkillInfo.RepairMaxLevel || !game.baseController.TrySpend(SkillInfo.RepairPrice(next))) return false;
-        truck.Skills.SetRepairLevel(next);
+        int owned = truck.Skills.RepairLevel;
+        if (target < 0) target = owned + 1;
+        if (target <= owned || target > SkillInfo.RepairMaxLevel || !game.baseController.TrySpend(RepairLevelsPrice(owned, target))) return false;
+        truck.Skills.SetRepairLevel(target);
         game.Save();
         return true;
     }
@@ -324,14 +336,8 @@ public static class WorldActions
         var truck = game != null ? game.TruckOfPlayer(playerId) : null;
         if (truck == null || truck.Chassis == null || truck.Health.IsDead || !(truck.InGarage || TestPolygon.Contains(truck.transform.position))) return false;
         if (!game.baseController.IsTruckUnlocked(chassisId) || truck.Chassis.Current == chassisId) return false;
+        // Guns that do not fit the new truck (payload, mount class) go to storage (TruckLoadout.RefitMounts).
         truck.Chassis.Select(chassisId);
-        // Guns too heavy for the new chassis go to storage (WeaponDefinition.minChassisMassKg).
-        var spec = TruckSpecs.Get(chassisId);
-        for (int m = 0; m < truck.Weapons.TruckMountCount; m++)
-        {
-            var on = truck.Loadout.GetWeapon(m);
-            if (on != null && on.weapon != null && !on.weapon.FitsChassis(spec)) truck.Loadout.InstallWeapon(m, null);
-        }
         game.Save();
         return true;
     }
@@ -339,29 +345,68 @@ public static class WorldActions
     // Price of the next gun trailer (TruckTrailers.Prices), 0 when the train is full.
     public static int TrailerPrice(int owned) => owned >= 0 && owned < TruckTrailers.Max ? TruckTrailers.Prices[owned] : 0;
 
-    // Buys the next gun trailer (max 2, the second hangs behind the first). Stays until the truck dies. TRAILERS.md.
-    public static bool TryBuyTrailer(int playerId)
+    // Price of owning trailer index 'target' (0-based) from 'owned': the trailers in front of it are paid too.
+    public static int TrailersPrice(int owned, int target)
+    {
+        int sum = 0;
+        for (int i = Mathf.Max(0, owned); i <= target && i < TruckTrailers.Max; i++) sum += TruckTrailers.Prices[i];
+        return sum;
+    }
+
+    // Buys gun trailer index 'target' (-1 = the next one; max 2, the second hangs behind the first), with any
+    // missing trailer in front of it. Stays until the truck dies. TRAILERS.md.
+    public static bool TryBuyTrailer(int playerId, int target = -1)
     {
         var game = GameManager.Instance;
         var truck = game != null ? game.TruckOfPlayer(playerId) : null;
         if (truck == null || truck.Health.IsDead || truck.Trailers == null) return false;
+        if (truck.Loadout.CommittedTrailerLayout == TruckTrailers.HeavyLayout) return false;   // two small OR one heavy
         int owned = truck.Loadout.CommittedTrailerCount;
-        if (owned >= TruckTrailers.Max || truck.Loadout.Previewing) return false;
-        if (!game.baseController.TrySpend(TrailerPrice(owned))) return false;
-        truck.Loadout.SetTrailerCount(owned + 1);
+        if (target < 0) target = owned;
+        if (owned >= TruckTrailers.Max || target < owned || target >= TruckTrailers.Max || truck.Loadout.Previewing) return false;
+        if (!game.baseController.TrySpend(TrailersPrice(owned, target))) return false;
+        truck.Loadout.SetTrailerCount(target + 1);
         game.Save();
         return true;
     }
 
-    // Takes the last gun trailer off (no refund; its gun goes back to the stock). TRAILERS.md.
+    // Buys the heavy tandem trailer (rocket artillery). Only without small trailers: the truck tows two small OR one heavy.
+    public static bool TryBuyHeavyTrailer(int playerId)
+    {
+        var game = GameManager.Instance;
+        var truck = game != null ? game.TruckOfPlayer(playerId) : null;
+        if (truck == null || truck.Health.IsDead || truck.Trailers == null || truck.Loadout.Previewing) return false;
+        if (truck.Loadout.CommittedTrailerLayout != 0) return false;
+        if (!game.baseController.TrySpend(TruckTrailers.HeavyPrice)) return false;
+        truck.Loadout.SetTrailerLayout(TruckTrailers.HeavyLayout);
+        game.Save();
+        return true;
+    }
+
+    // Next armor tier for trailer 'index' (TruckTrailers.ArmorPrice). TRAILERS.md.
+    public static bool TryBuyTrailerArmor(int playerId, int index)
+    {
+        var game = GameManager.Instance;
+        var truck = game != null ? game.TruckOfPlayer(playerId) : null;
+        if (truck == null || truck.Health.IsDead || truck.Trailers == null || truck.Loadout.Previewing) return false;
+        var tr = truck.Trailers;
+        if (index < 0 || index >= tr.Count || tr.ArmorOf(index) >= TruckTrailers.MaxArmor) return false;
+        int tier = tr.ArmorOf(index) + 1;
+        if (!game.baseController.TrySpend(TruckTrailers.ArmorPrice(tr.KindOf(index), tier))) return false;
+        tr.SetArmor(index, tier);
+        game.Save();
+        return true;
+    }
+
+    // Takes the last gun trailer (or the heavy one) off (no refund; its gun goes back to the stock). TRAILERS.md.
     public static bool TryRemoveTrailer(int playerId)
     {
         var game = GameManager.Instance;
         var truck = game != null ? game.TruckOfPlayer(playerId) : null;
         if (truck == null || truck.Health.IsDead || truck.Trailers == null) return false;
-        int owned = truck.Loadout.CommittedTrailerCount;
-        if (owned <= 0 || truck.Loadout.Previewing) return false;
-        truck.Loadout.SetTrailerCount(owned - 1);
+        int layout = truck.Loadout.CommittedTrailerLayout;
+        if (layout <= 0 || truck.Loadout.Previewing) return false;
+        truck.Loadout.SetTrailerLayout(layout == TruckTrailers.HeavyLayout ? 0 : layout - 1);
         game.Save();
         return true;
     }
@@ -398,6 +443,27 @@ public static class WorldActions
         return cost;
     }
 
+    // What a tiered (non-weapon) part costs: buying above the installed tier also pays every skipped tier
+    // between them (catalog order = tier order). A lower tier just costs its own price.
+    public static int PartCost(TruckLoadout loadout, TruckPart part)
+    {
+        if (part == null) return 0;
+        var tiers = loadout.catalog.ForSlot(part.slot);
+        int target = tiers.IndexOf(part);
+        int owned = tiers.IndexOf(loadout.CommittedPart(part.slot));
+        if (target <= owned || target < 0) return part.price;
+        int sum = 0;
+        for (int i = Mathf.Max(0, owned + 1); i <= target; i++) sum += tiers[i].price;
+        return sum;
+    }
+
+    // Number of tiers bought along with 'part' below it (0 when it is the next tier or lower).
+    public static int SkippedTiers(TruckLoadout loadout, TruckPart part)
+    {
+        var tiers = loadout.catalog.ForSlot(part.slot);
+        return Mathf.Max(0, tiers.IndexOf(part) - Mathf.Max(0, tiers.IndexOf(loadout.CommittedPart(part.slot))) - 1);
+    }
+
     // Buys a garage part for the player's truck with biomass from the shared base storage.
     // Weapons go on 'mountIndex'. A weapon stays owned when taken off or replaced, so putting an
     // owned one back is free; buying a new copy raises the owned count.
@@ -415,8 +481,8 @@ public static class WorldActions
         if (part.slot == PartSlot.Weapon)
         {
             if (mountIndex < 0 || mountIndex >= truck.Weapons.MountCount) return false;
-            // The weight gate is about the truck chassis; a trailer carries its gun on its own axle.
-            if (part.weapon != null && !truck.Weapons.IsTrailerMount(mountIndex) && !part.weapon.FitsChassis(TruckSpecs.Get(loadout.CommittedChassis))) return false;
+            // Payload, mount class and room next to the other guns (WEAPON_PLATFORMS.md); trailers have their own payload.
+            if (part.weapon != null && truck.Weapons.FitProblem(mountIndex, part.weapon) != null) return false;
             loadout.EnsureStock(); // what is on the mounts now is owned, so replacing it moves it to storage
             int cost = WeaponCost(loadout, part, mountIndex, out bool fromStorage, out bool usesSingle);
             if (!game.baseController.TrySpend(cost)) return false;
@@ -431,12 +497,41 @@ public static class WorldActions
         }
 
         if (part.upgradeOf != null && loadout.GetWeapon(mountIndex) != part.upgradeOf) return false;
-        if (part.slot == PartSlot.Cargo && !part.isDefault) return false;   // no carry limit any more: cargo tiers are off sale
-        if (!game.baseController.TrySpend(part.price)) return false;
+        if (!game.baseController.TrySpend(PartCost(loadout, part))) return false;
         var oldRevive = part.slot == PartSlot.Revive ? loadout.Get(PartSlot.Revive) : null;
         loadout.Install(part);
         // Second wind is consumable: the purchase grants its charges once, the hangar does not refill them.
         if (part.slot == PartSlot.Revive) truck.Health.GrantReviveCharges(part.reviveCharges - (oldRevive != null ? oldRevive.reviveCharges : 0));
+        // New armor comes with a full set of plates (ARMOR_PLATES.md).
+        if (part.slot == PartSlot.Armor && truck.Armor != null) truck.Armor.Refill();
+        game.Save();
+        return true;
+    }
+
+    // "Заменить плиты": new plates for the missing share of the installed armor (base repairs never mend them).
+    public static bool TryRefitArmor(int playerId)
+    {
+        var game = GameManager.Instance;
+        var truck = game != null ? game.TruckOfPlayer(playerId) : null;
+        if (truck == null || truck.Health.IsDead || truck.Armor == null) return false;
+        int cost = truck.Armor.RefitPrice;
+        if (cost <= 0 || !game.baseController.TrySpend(cost)) return false;
+        truck.Armor.Refill();
+        game.Save();
+        return true;
+    }
+
+    // Same for a trailer's armor.
+    public static bool TryRefitTrailerArmor(int playerId, int index)
+    {
+        var game = GameManager.Instance;
+        var truck = game != null ? game.TruckOfPlayer(playerId) : null;
+        if (truck == null || truck.Health.IsDead || truck.Trailers == null) return false;
+        var tr = truck.Trailers;
+        if (index < 0 || index >= tr.Count) return false;
+        int cost = tr.ArmorRefitPrice(index);
+        if (cost <= 0 || !game.baseController.TrySpend(cost)) return false;
+        tr.RefillArmor(index);
         game.Save();
         return true;
     }

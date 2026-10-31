@@ -21,9 +21,6 @@ MonoBehaviour:
   weapon: {fileID: 0}
   upgradeOf: {fileID: 0}
   modifiers:
-  - stat: 0
-    kind: 1
-    value: 2
   - stat: 1
     kind: 1
     value: -0.05

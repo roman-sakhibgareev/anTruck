@@ -142,6 +142,19 @@ public class TruckDamage : MonoBehaviour
         return x >= 0f ? Zone.Right : Zone.Left;
     }
 
+    // Hangar service: the zones mend over time (rate = zone fill per second); the dents ease out with them.
+    public event Action<float> Mending;
+    public void RepairStep(float amount)
+    {
+        float peak = 0f;
+        for (int i = 0; i < ZoneCount; i++) peak = Mathf.Max(peak, zones[i]);
+        if (peak <= 0f) return;
+        float next = Mathf.Max(0f, peak - amount);
+        for (int i = 0; i < ZoneCount; i++) zones[i] = Mathf.Min(zones[i], next);
+        if (next <= 0f) { Repair(); return; }
+        Mending?.Invoke(next / peak);
+    }
+
     // Fully repaired (new truck, hangar repair).
     public void Repair()
     {

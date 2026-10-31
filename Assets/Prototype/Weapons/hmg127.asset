@@ -14,15 +14,14 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
   id: hmg127
   displayName: "\u041F\u0443\u043B\u0435\u043C\u0451\u0442 12,7 \u043C\u043C"
-  model: {fileID: 919132149155446097, guid: e5934db44b999d04caf3e2a40083554a, type: 3}
+  model: {fileID: 2893222698201330179, guid: 9e23c2a1b8dc78f4e94c10e1749eb22e, type: 3}
   spacerClass: S
-  barrelAxisHeight: 1.65
+  barrelAxisHeight: 0.29999983
   barrelReach: 1.27
   damage: 3.6
   pellets: 1
   fireRate: 10
-  range: 30
-  fixedRange: 0
+  range: 28
   spread: 4.5
   turnSpeedMultiplier: 1.2
   baseTurnSpeed: 120
@@ -33,6 +32,13 @@ MonoBehaviour:
   caliberMm: 0
   splashRadius: 0
   piercingChance: 0
+  rocket: 0
+  guidance: 0
+  guideTurnRate: 90
+  guideCone: 35
+  magazine: 100
+  reloadTime: 3
+  spinSpeed: 0
   minChassisMassKg: 0
   ammoBlockMask: 0
   projectileSpeed: 120
@@ -44,12 +50,8 @@ MonoBehaviour:
   minElevation: -40
   maxElevation: 40
   baseProfile:
-  - {x: -0.000000008812216, y: 0.099999994, z: 0.28}
-  - {x: 0.19999999, y: 0.29999998, z: 0.14051335}
-  - {x: 0.29999998, y: 0.4, z: 0.1568}
-  - {x: 0.6, y: 0.7, z: 0.28}
-  - {x: 0.7, y: 0.8, z: 0.21000001}
-  - {x: 1.3, y: 1.4, z: 0.05000003}
-  - {x: 1.4, y: 1.5, z: 0.13038404}
-  - {x: 1.5, y: 1.6, z: 0.04500004}
-  - {x: 1.6, y: 1.7, z: 0.12020815}
+  - {x: -0.00000011920929, y: 0.09999988, z: 0.13038404}
+  - {x: 0.09999988, y: 0.19999988, z: 0.13038404}
+  - {x: 0.19999988, y: 0.2999999, z: 0.1189275}
+  - {x: 0.2999999, y: 0.3999999, z: 0.12020815}
+  standRadius: 0.08

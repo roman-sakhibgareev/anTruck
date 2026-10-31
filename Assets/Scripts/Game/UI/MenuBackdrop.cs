@@ -239,6 +239,19 @@ public partial class MenuBackdrop : MonoBehaviour
         ground.transform.SetParent(root, false);
         ground.transform.localScale = new Vector3(GroundHalf / 5f, 1f, GroundHalf / 5f);
         ground.GetComponent<Renderer>().sharedMaterial = MakeGroundMaterial();
+        var nearMat = MakeNearGroundMaterial();
+        if (nearMat != null)
+        {
+            // The old flat plane stays as the far ground, sunk 0.15 m so it never z-fights the detailed patch.
+            ground.transform.localPosition = new Vector3(0f, -0.15f, 0f);
+            var near = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            near.name = "GroundNear";
+            Destroy(near.GetComponent<Collider>());
+            near.transform.SetParent(root, false);
+            near.transform.localPosition = new Vector3(0f, 0f, (NearMinZ + NearMaxZ) * 0.5f);
+            near.transform.localScale = new Vector3(NearHalfX * 2f / 10f, 1f, (NearMaxZ - NearMinZ) / 10f);
+            near.GetComponent<Renderer>().sharedMaterial = nearMat;
+        }
         // Trodden dirt under the two ant sites.
         var dirt = Mat(new Color(0.34f, 0.24f, 0.15f), 0f);
         foreach (var site in new[] { new Vector4(7f, 10f, 22f, 12f), new Vector4(30f, 66f, 14f, 8f) })

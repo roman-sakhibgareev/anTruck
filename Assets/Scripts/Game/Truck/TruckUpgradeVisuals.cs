@@ -277,6 +277,7 @@ public class TruckUpgradeVisuals : MonoBehaviour
         stats = GetComponent<TruckStats>();
         weapons = GetComponent<TruckWeapons>();
         chassis = GetComponent<TruckChassis>();
+        damage = GetComponent<TruckDamage>();
         foreach (var m in pieceModels)
             if (m != null && m.name != "UP_Gun_AmmoBelt") models[m.name] = m;   // the belt needs stretching to the gun: placeholder for now
     }
@@ -285,6 +286,7 @@ public class TruckUpgradeVisuals : MonoBehaviour
     {
         if (stats != null) { stats.Changed += MarkDirty; stats.Upgraded += OnUpgraded; }
         if (weapons != null) weapons.Changed += MarkDirty;
+        if (damage != null) { damage.Hit += OnDamageHit; damage.Repaired += Refresh; }
         dirty = true;
     }
 
@@ -292,6 +294,71 @@ public class TruckUpgradeVisuals : MonoBehaviour
     {
         if (stats != null) { stats.Changed -= MarkDirty; stats.Upgraded -= OnUpgraded; }
         if (weapons != null) weapons.Changed -= MarkDirty;
+        if (damage != null) { damage.Hit -= OnDamageHit; damage.Repaired -= Refresh; }
+    }
+
+    // ---------- Parts lost to impacts (TRUCK_DAMAGE.md) ----------
+
+    TruckDamage damage;
+    [Header("Lost parts")]
+    [Tooltip("Impacts below this damage never tear a part off.")]
+    public float shedMinDamage = 4f;
+    [Tooltip("Chance = damage / this (capped at shedMaxChance).")]
+    public float shedDamageForFull = 40f;
+    [Range(0f, 1f)] public float shedMaxChance = 0.6f;
+    [Tooltip("Only pieces this close to the impact point (m) can come off.")]
+    public float shedReach = 3f;
+    [Tooltip("A torn-off part lies on the ground this long (s).")]
+    public float shedLifetime = 20f;
+
+    // A hard hit may tear off the upgrade piece nearest to the impact; the garage repair (Repaired) puts it back.
+    void OnDamageHit(TruckDamage.Zone zone, Vector3 point, float dmg)
+    {
+        if (dmg < shedMinDamage || Random.value > Mathf.Min(shedMaxChance, dmg / Mathf.Max(1f, shedDamageForFull))) return;
+        if (entity != null && entity.Loadout != null && entity.Loadout.Previewing) return;
+        GameObject best = null;
+        float bestD = shedReach * shedReach;
+        foreach (var go in spawned)
+        {
+            if (go == null || !go.activeInHierarchy) continue;
+            float d = (PieceCentre(go) - point).sqrMagnitude;
+            if (d < bestD) { bestD = d; best = go; }
+        }
+        if (best == null) return;
+        spawned.Remove(best);
+        Detach(best, point);
+    }
+
+    static Vector3 PieceCentre(GameObject go)
+    {
+        var rs = go.GetComponentsInChildren<Renderer>();
+        if (rs.Length == 0) return go.transform.position;
+        Bounds b = rs[0].bounds;
+        for (int i = 1; i < rs.Length; i++) b.Encapsulate(rs[i].bounds);
+        return b.center;
+    }
+
+    void Detach(GameObject go, Vector3 point)
+    {
+        var rs = go.GetComponentsInChildren<Renderer>();
+        Bounds b = new Bounds(go.transform.position, Vector3.zero);
+        for (int i = 0; i < rs.Length; i++) { if (i == 0) b = rs[0].bounds; else b.Encapsulate(rs[i].bounds); }
+        var t = go.transform;
+        t.SetParent(null, true);
+        foreach (var child in go.GetComponentsInChildren<Transform>(true)) child.gameObject.layer = 0;
+        var box = go.AddComponent<BoxCollider>();
+        Vector3 s = t.lossyScale;
+        box.center = t.InverseTransformPoint(b.center);
+        box.size = new Vector3(b.size.x / Mathf.Max(0.001f, Mathf.Abs(s.x)), b.size.y / Mathf.Max(0.001f, Mathf.Abs(s.y)), b.size.z / Mathf.Max(0.001f, Mathf.Abs(s.z)));
+        foreach (var c in GetComponentsInChildren<Collider>()) Physics.IgnoreCollision(box, c);
+        var rb = go.AddComponent<Rigidbody>();
+        rb.mass = 10f;
+        Vector3 away = (b.center - point); away.y = 0f;
+        Vector3 truckV = entity != null && entity.Body != null ? entity.Body.linearVelocity : Vector3.zero;
+        rb.linearVelocity = truckV * 0.6f + (away.sqrMagnitude > 0.01f ? away.normalized : transform.forward) * 3f + Vector3.up * 3f;
+        rb.angularVelocity = Random.insideUnitSphere * 6f;
+        Sfx.Play(Sfx.Id.Hit, b.center, 0.8f);
+        Destroy(go, shedLifetime);
     }
 
     void MarkDirty() => dirty = true;

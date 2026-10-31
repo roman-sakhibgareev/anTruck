@@ -61,6 +61,17 @@ public static class BaseUpgrades
     public const float MineBandFar = 30f;
     public const float MineSpacing = 6.2f;              // along the perimeter
 
+    // ---------- Command center / mini-nuke (Docs/Design/COMMAND_CENTER_NUKE.md) ----------
+    public const int CommandCenterPrice = 5000;         // the building
+    public const int WarheadPrice = 1800;               // one warhead, consumed per launch
+    public const int MaxWarheads = 2;                   // stock the silo holds
+    public const float NukeCooldown = 600f;             // seconds of game time between launches
+    public const float NukeRadius = 160f;               // kill zone, metres
+    public const float NukeMinDistance = 300f;          // target must be this far from the base centre and every truck
+    public const float NukeMissileSpeed = 220f;         // m/s along the ground, sets the flight time
+    public const float NukeGiantDamageNear = 0.9f;      // share of max HP a giant loses at the centre ...
+    public const float NukeGiantDamageFar = 0.4f;       // ... and at the edge of the radius
+
     public static string LayerName(int n) => n <= 0 ? "Одна стена" : n == 1 ? "Две стены" : "Три стены";
     public static string ThornName(int n) => n <= 0 ? "Нет" : n == 1 ? "Шипы" : "Шипы и колючая проволока";
     public static string LampName(int n) => n <= 0 ? "Нет" : n == 1 ? "Тёплый свет" : "Яркий белый свет";

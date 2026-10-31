@@ -17,7 +17,7 @@ MonoBehaviour:
   prefab: {fileID: 2039427658086293995, guid: 879c1087c3898ca428568514cf30612c, type: 3}
   limbsPrefab: {fileID: 919132149155446097, guid: 5b65c010ca4dd174581347143d0e4269, type: 3}
   rigPrefab: {fileID: 2201265712064337308, guid: 87bfd3115bc53784ab30f454a41cbfff, type: 3}
-  scale: 1
+  scale: 1.6
   modelSize: {x: 21.7, y: 14, z: 22.6}
   bodyCenterHeight: 7.5
   hitRadius: 4
@@ -34,9 +34,9 @@ MonoBehaviour:
   walkSpeed: 3
   runSpeed: 7
   turnSpeed: 0
-  health: 3600
+  health: 55000
   damageToUnits: 35
-  damageToStructures: 130
+  damageToStructures: 200
   biteInterval: 2
   attackReach: 3.5
   jumpMinRange: 8

@@ -62,6 +62,7 @@ public class TruckHealth : MonoBehaviour, IDamageable
     public void TakeDamage(float amount, int sourceId)
     {
         if (IsDead || DebugOptions.Invulnerable || ReviveShielded) return;
+        if (Entity.Armor != null) amount = Entity.Armor.Absorb(amount, sourceId);   // bolt-on plates (ARMOR_PLATES.md)
         amount *= stats.DamageTakenMultiplier; // plating cards
         State.health -= amount;
         Damaged?.Invoke(amount, sourceId);
@@ -81,12 +82,8 @@ public class TruckHealth : MonoBehaviour, IDamageable
         return true;
     }
 
-    // In the hangar: charges back to what the bought Revive tier gives (also drops them to 0 after a death reset).
-    public void RefillReviveCharges()
-    {
-        if (Entity.Loadout == null) return;
-        State.reviveCharges = Entity.Loadout.CommittedReviveCharges;
-    }
+    // Bought survive-death charges (a tier upgrade passes only the difference). Not refilled at the base.
+    public void GrantReviveCharges(int n) => State.reviveCharges = Mathf.Max(0, State.reviveCharges + n);
 
     public void Kill(int sourceId)
     {

@@ -9,7 +9,7 @@ using UnityEngine.UI;
 public class BaseWindow
 {
     const float ButtonW = 380f, ButtonH = 72f;
-    static readonly string[] TabNames = { "Ремонт", "Башни", "Стены", "Свет", "Окраска", "Мины" };
+    static readonly string[] TabNames = { "Ремонт", "Башни", "Стены", "Свет", "Окраска", "Мины", "Штаб" };
 
     readonly GameManager game;
     readonly BaseController baseController;
@@ -298,6 +298,7 @@ public class BaseWindow
             h = h * 31 + d.LampTier;
             h = h * 31 + d.Paint;
             h = h * 31 + (d.Mines != null ? d.Mines.Alive * 2 + (d.Mines.Laid ? 1 : 0) : 0);
+            if (d.Command != null) h = h * 31 + (d.Command.Built ? 1 : 0) + d.Command.Warheads * 2 + Mathf.CeilToInt(d.Command.CooldownLeft) * 8 + (d.Command.Flying ? 4 : 0);
             foreach (StructureKind k in new[] { StructureKind.Wall, StructureKind.Gate, StructureKind.Tower, StructureKind.Garage })
             {
                 h = h * 31 + d.TotalHealth(k, out _);
@@ -334,7 +335,8 @@ public class BaseWindow
             case 2: WallsTab(d); break;
             case 3: LampsTab(d); break;
             case 4: PaintTab(d); break;
-            default: MinesTab(d); break;
+            case 5: MinesTab(d); break;
+            default: CommandTab(d); break;
         }
         content.anchoredPosition = new Vector2(0f, keep);
     }
@@ -559,6 +561,31 @@ public class BaseWindow
             Look(card, BasePreview.Kind.Mines, -1, "Минное поле", mines.Laid ? mines.RearmCost : BaseUpgrades.MinefieldPrice, () => true,
                 () => WorldActions.TryLayMines(PlayerId), () => mines.Preview(true));
         Buy(card, label, can, () => WorldActions.TryLayMines(PlayerId));
+    }
+
+    void CommandTab(BaseDefense d)
+    {
+        var cc = d.Command;
+        if (cc == null) { hint.text = "Штаб недоступен"; return; }
+        hint.text = "Мини-ядерный удар по точке карты: радиус " + BaseUpgrades.NukeRadius.ToString("0") + " м, цель не ближе " + BaseUpgrades.NukeMinDistance.ToString("0") + " м от базы и грузовика";
+        var card = Card(170f);
+        Info(card, "Командный центр\n" + SovietUI.Rich.Small(cc.Built ? SovietUI.Rich.Ok("построен") + "\nРадар, антенна и ракетная шахта на территории базы" : "Не построен\n" + SovietUI.Rich.Mute("Нужен для запуска ракет"), 21));
+        Buy(card, cc.Built ? "Построен" : $"Построить\n{BaseUpgrades.CommandCenterPrice} био", !cc.Built && Storage >= BaseUpgrades.CommandCenterPrice, () => WorldActions.TryBuildCommandCenter(PlayerId));
+        if (!cc.Built) return;
+
+        card = Card(170f);
+        Info(card, "Боеголовка\n" + SovietUI.Rich.Small($"В шахте: {SovietUI.Rich.Hi(cc.Warheads.ToString())} / {BaseUpgrades.MaxWarheads}\nРасходуется при каждом пуске", 21));
+        Buy(card, cc.Warheads >= BaseUpgrades.MaxWarheads ? "Шахта полна" : $"Купить\n{BaseUpgrades.WarheadPrice} био", cc.Warheads < BaseUpgrades.MaxWarheads && Storage >= BaseUpgrades.WarheadPrice, () => WorldActions.TryBuyWarhead(PlayerId));
+
+        card = Card(170f);
+        string blocker = cc.LaunchBlocker();
+        Info(card, "Пуск\n" + SovietUI.Rich.Small((blocker == null ? SovietUI.Rich.Ok("готов к пуску") : blocker) + $"\nПерезарядка {BaseUpgrades.NukeCooldown / 60f:0} мин. Клавиша K на базе", 21));
+        Buy(card, "Выбрать цель\nна карте", blocker == null, () =>
+        {
+            game.garage.Close();
+            cc.RequestTargeting(game);
+            return false;
+        });
     }
 
     // ---------- Building blocks ----------

@@ -1,0 +1,57 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b27839f12ff687f468f744d2ff1a3917, type: 3}
+  m_Name: mlrs_tos1a
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
+  id: mlrs_tos1a
+  displayName: "\u0422\u041E\u0421-1\u0410 \xAB\u0411\u0443\u0440\u0430\u0442\u0438\u043D\u043E\xBB"
+  model: {fileID: 4304848436354822400, guid: 67262a3832fd7e044b50253d77079fec, type: 3}
+  spacerClass: XL
+  barrelAxisHeight: 0.98075
+  barrelReach: 2.8
+  damage: 300
+  pellets: 1
+  fireRate: 2.5
+  range: 60
+  spread: 3
+  turnSpeedMultiplier: 0.3
+  baseTurnSpeed: 120
+  pitchSpeedFactor: 0.75
+  falloffStart: 0
+  falloffEnd: 0
+  falloffMinFactor: 1
+  caliberMm: 220
+  splashRadius: 9
+  piercingChance: 0
+  rocket: 1
+  guidance: 0
+  guideTurnRate: 90
+  guideCone: 35
+  magazine: 24
+  reloadTime: 15
+  spinSpeed: 0
+  minChassisMassKg: 10000
+  ammoBlockMask: 6
+  projectileSpeed: 85
+  projectileModel: {fileID: 279968847531471956, guid: fca61f44c85b44245b0cb94a9bad4918, type: 3}
+  tracerLength: 1.8
+  tracerWidth: 0.26
+  muzzleFlashSize: 1.8
+  recoil: 0.5
+  minElevation: -40
+  maxElevation: 40
+  baseProfile:
+  - {x: -0.00000005199274, y: 0.09999995, z: 0.8973812}
+  - {x: 0.09999995, y: 0.19999996, z: 0.8407336}
+  - {x: 0.9, y: 0.99999994, z: 0.88138807}
+  - {x: 0.99999994, y: 1.1, z: 0.8973812}
+  standRadius: 0.88574994

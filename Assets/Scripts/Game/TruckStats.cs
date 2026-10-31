@@ -16,6 +16,10 @@ public enum UpgradeType
     BlastRadius, DotDuration,
     // Luck: raises the tier odds of dropped cards (Cards.LuckFactor).
     Luck,
+    // Weapon magazine reload speed (all magazine weapons of the truck).
+    ReloadSpeed,
+    // Magazine size of every truck weapon with a magazine (all of them; base tower guns have none).
+    AmmoCapacity,
 }
 
 // Final truck characteristics. Each stat is
@@ -236,7 +240,6 @@ public class TruckStats : MonoBehaviour
 
     public float CritChance => Mathf.Clamp01(CardSum(UpgradeType.CritChance));
     public float CritMultiplier => 1.5f * (1f + CardSum(UpgradeType.CritDamage));
-    public float DoubleShotChance => Mathf.Clamp01(CardSum(UpgradeType.DoubleShot));
     public float DamageTakenMultiplier => Mathf.Max(0.4f, cardKeep[(int)UpgradeType.Plating]);
     // Skill cooldown cards: Π(1 − value), at most 60% shorter.
     public float SkillCooldownFactor(UpgradeType card) => Mathf.Max(0.4f, cardKeep[(int)card]);
@@ -261,12 +264,17 @@ public class TruckStats : MonoBehaviour
     }
     public float XpGainMultiplier => 1f + CardSum(UpgradeType.XpGain);
     public float Luck => CardSum(UpgradeType.Luck);
+    public float ReloadSpeed => 1f + CardSum(UpgradeType.ReloadSpeed);
+    public float MagazineFactor => 1f + CardSum(UpgradeType.AmmoCapacity);
     public float RamMultiplier => 1f + CardSum(UpgradeType.Ram);
-    public float TorqueCardMult => (1f + CardSum(UpgradeType.Horsepower)) * Engine.torque;
-    public float TopSpeedCardMult => (1f + CardSum(UpgradeType.Speed)) * Engine.speed;
+    // Diminishing returns: linear up to 'knee', then an exponential approach to knee + room (DRIVING_FIXES.md).
+    public static float SoftCap(float v, float knee, float room) => v <= knee ? v : knee + room * (1f - Mathf.Exp(-(v - knee) / room));
+    // Cards alone: speed x1.5 knee, never above x2.0; torque x1.6 knee, never above x2.6. The engine multiplies on top.
+    public float TorqueCardMult => SoftCap(1f + CardSum(UpgradeType.Horsepower), 1.6f, 1f) * Engine.torque;
+    public float TopSpeedCardMult => SoftCap(1f + CardSum(UpgradeType.Speed), 1.5f, 0.5f) * Engine.speed;
     public float ShiftCardMult => 1f + CardSum(UpgradeType.Transmission);
     // Max speed as the HUD shows it: the Speed stat (chassis, parts) with the max-speed cards.
-    public float TopSpeed => Speed * TopSpeedCardMult;
+    public float TopSpeed => Mathf.Min(Speed * TopSpeedCardMult, CarController.MaxSpeedMs);
 
     public const float RegenBasePerSecond = 0.5f / 30f;
     public bool HasRegen => regenCount > 0;
@@ -282,7 +290,6 @@ public class TruckStats : MonoBehaviour
     {
         switch (type)
         {
-            case UpgradeType.Range: return StatType.Range;
             case UpgradeType.Damage: return StatType.Damage;
             case UpgradeType.FireRate: return StatType.FireRate;
             case UpgradeType.Health: return StatType.MaxHealth;

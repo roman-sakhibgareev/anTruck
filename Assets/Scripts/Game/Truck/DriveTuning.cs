@@ -72,6 +72,11 @@ public class DriveTuning : ScriptableObject
     public float massScale = 1f;
     [Tooltip("Height of the centre of mass, truck-local m (lower = harder to flip).")]
     public float centerOfMassY = -0.7f;
+    [Tooltip("The low centre of mass above keeps the truck from flipping, but puts it below the tyres, so braking lifted the nose. " +
+             "Tyre forces get an extra pitch torque as if the mass sat this much higher, m (0 = off): brakes dip the nose, gas squats the tail.")]
+    public float pitchTransferHeight = 1.6f;
+    [Tooltip("The same for cornering, m: the body leans out of the turn (kept small so the truck still does not roll over).")]
+    public float rollTransferHeight = 1.0f;
 
     [Header("Tyres")]
     [Tooltip("Multiplies the forward (traction / braking) grip of every wheel.")]
@@ -148,12 +153,12 @@ public class DriveTuning : ScriptableObject
     {
         if (tire == null) return GripOf(s);
         float grip = Mathf.Lerp(BaseGripOf(s), gripRoad, tire.mastery);
-        return grip * Mathf.Lerp(WeatherSystem.GripMultiplier, 1f, tire.wetKeep);
+        return grip * tire.gripMul * Mathf.Lerp(WeatherSystem.GripMultiplier, 1f, tire.wetKeep);
     }
 
     public float RollOf(Surface s, TireProfile tire)
     {
-        return tire == null ? RollOf(s) : Mathf.Lerp(RollOf(s), rollRoad, tire.mastery);
+        return tire == null ? RollOf(s) : Mathf.Lerp(RollOf(s), rollRoad, tire.mastery) * tire.rollMul;
     }
 
     float BaseGripOf(Surface s)

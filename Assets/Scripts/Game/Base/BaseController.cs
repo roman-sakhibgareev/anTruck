@@ -131,11 +131,13 @@ public class BaseController : MonoBehaviour
     [Header("Hangar service (GARAGE_EQUIPMENT.md)")]
     [Tooltip("Seconds from empty to full tank inside the hangar, whatever the tank size (replaced the fuel station).")]
     public float refuelSeconds = 8f;
+    [Tooltip("Seconds in the hangar to mend a fully dented truck.")]
+    public float dentRepairSeconds = 6f;
 
-    // Inside the hangar: free refuelling (the old fuel station's rate) and survive-death charges back to full.
+    // Inside the hangar: free refuelling (the old fuel station's rate) and dent repair.
     void ServiceInHangar(TruckEntity truck, float dt)
     {
-        truck.Health.RefillReviveCharges();
+        if (truck.Damage != null && !Invaded) truck.Damage.RepairStep(dt / Mathf.Max(0.5f, dentRepairSeconds));
         if (truck.Fuel == null) return;
         float want = Mathf.Min(truck.Fuel.Capacity / Mathf.Max(0.5f, refuelSeconds) * dt, truck.Fuel.Capacity - truck.Fuel.Amount);
         if (want > 0f) WorldActions.Refuel(truck.Id, want);
