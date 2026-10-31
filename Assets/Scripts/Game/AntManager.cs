@@ -1921,8 +1921,7 @@ public partial class AntManager : MonoBehaviour
             return false;
         }
         // Walls of the base block the spit: no wind-up while the line to the truck is blocked.
-        Vector3 mouth = a.position + Vector3.up * (a.role.Height * 0.7f);
-        bool blocked = BaseDefense.Instance != null && BaseDefense.Instance.LineBlocked(mouth, target.transform.position + Vector3.up * 1.2f);
+        bool blocked = BaseDefense.Instance != null && BaseDefense.Instance.CrossesWall(a.position, target.transform.position);
         if (blocked) { intent = new Intent { move = toTruck.normalized * a.role.RunSpeed * 0.5f }; return false; }
         intent = new Intent();
         TurnTowards(a, toTruck, a.role.TurnSpeed * dt);
@@ -2310,7 +2309,7 @@ public partial class AntManager : MonoBehaviour
         Vector3 hull = truck.ClosestHullPoint(a.position);
         float dist = Flat(hull - a.position).magnitude;
         if (dist < role.jumpMinRange || dist > maxRange) return false;
-        if (defense != null && !(a.group is Raid sr && sr.Storming) && defense.IsInside(a.position) != defense.IsInside(hull)) return false;
+        if (defense != null && defense.CrossesWall(a.position, hull)) return false;   // never over / through a wall
         // Not on every frame, not every hopper at once.
         if (Range(0f, 1f) > 0.8f) { a.jumpCooldown = 0.08f; return false; }
         a.jumpPhase = 1;
@@ -2397,6 +2396,19 @@ public partial class AntManager : MonoBehaviour
                 Vector3 dir = dist > 0.01f ? to / dist : a.heading;
                 // Lands with the mandibles at the hull.
                 float len = Mathf.Max(2f, dist - a.role.AttackRange * 0.5f);
+                // A wall on the way (scatter, lead or a hop along the path): the leap stops short of it.
+                if (defense != null && defense.CrossesWall(a.position, a.position + dir * len, out float wt))
+                {
+                    len = wt * len - WallRadius(a) - a.role.HitHalfLength;
+                    if (len < 1f)
+                    {
+                        a.jumpPhase = 0;
+                        a.actionTimer = 0f;
+                        a.animState = -1;
+                        a.jumpCooldown = a.jumpTravel ? 0.5f : 1f;
+                        return;
+                    }
+                }
                 a.jumpFrom = a.position;
                 a.jumpTo = a.position + dir * len;
                 a.jumpTime = Mathf.Max(JumpMinAirTime, len / a.role.jumpSpeed);

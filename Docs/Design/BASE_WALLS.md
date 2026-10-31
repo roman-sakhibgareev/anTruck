@@ -35,7 +35,7 @@
 - LOS checked with a truck inside the base and ants outside/inside the east wall and the closed gate; the **open gate** case was not played (the gate would not open from a teleported truck), it relies on the shared `Blocks()`.
 - Giants now stop ~10 m from walls (their `hitHalfLength`); `attackReach` 4 m is added on top. Not checked that they still reach the wall visually.
 - A ground-level bullet can still be stopped by the wall when the truck is at the foot of the wall: the weapon simply refuses those targets.
-- Hoppers are only pushed out when they land, not during the flight (they still visually cross a wall in the air).
+- ~~Hoppers are only pushed out when they land, not during the flight (they still visually cross a wall in the air).~~ Fixed 2026-11-01: leaps and hops are clipped before the first wall (see log).
 
 ## Process notes
 - No scene rebuild needed.
@@ -43,6 +43,7 @@
 
 ## Implementation log
 - 2026-10-17: capsule-aware ant standoff, hangar footprint blocking, sub-stepped blocking, analytic weapon LOS against base walls; doc.
+- 2026-11-01: fix hoppers/spitters through walls. New `BaseDefense.CrossesWall(from, to, out t)` (flat footprint test, height ignored). Hopper attack leap refused if the path to the hull crosses a wall (old test compared only the inner rectangle, missed outer rings, and was skipped for storming raids); every leap/hop is cut short before the first wall at launch (cancelled if < 1 m). Spitters: AI, launch (to truck and to the landing spot), in-flight glob, burst damage and acid-puddle damage all use `CrossesWall`, so globs no longer arc over walls and puddles against a wall do not hurt across it. Compiled, not play-tested.
 
 ## Update 2026-10-17: new base layout
 The base is now a 64 x 128 m rectangle with two gates, the HQ building is gone and the hangar (28 x 38 m, drive-through) is the ants' objective. Wall runs: north / south (gates in the middle) 66.4 m, east / west 128 m; `Block` / `LineBlocked` use the rectangle; the hangar footprint (28 x 38 + 0.3 m) and the garage structure both block ants. See [BASE_LAYOUT.md](BASE_LAYOUT.md). Older text above that says "HQ", "square" or "24x30 hangar" is superseded.

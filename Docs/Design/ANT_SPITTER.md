@@ -21,6 +21,7 @@ Example: truck at 20 m/s, spitter 40 m away: flight ~1.7 s, shot lands ~12 m ahe
 - **Through walls (cause):** the spit never consulted `BaseDefense.LineBlocked`, so globs lobbed over the walls and the splash/hull check hit the truck inside the base.
 - **Fix:** `SpitterBehaviour` starts no wind-up while the mouth-to-truck line is blocked (the ant walks closer at half speed instead); `AcidShots.Launch` refuses a blocked line; in flight a glob bursts at the wall segment it crosses; splash damage is skipped if a wall lies between burst and truck. Open gates do not block (LineBlocked already ignores them).
 - **Less sniper:** wind-up 0.4 -> 0.9 s with the Attack clip plus a low squelch sound at wind-up start; speed 24 -> 20 m/s (longer flight); spread 2.5 -> 3.5 m. Values are written into `AnthillSettings.asset` too (the asset keeps old serialized values).
+- **Round 3 (2026-11-01):** still leaked: `LineBlocked` is height-aware, so a glob arcing above a wall top passed, and acid puddles against a wall hurt trucks across it. All spitter wall checks now use the flat `BaseDefense.CrossesWall` (see BASE_WALLS.md log), puddle damage included. Compiled, not play-tested.
 - Tested: at the base `LineBlocked` is true from all four sides to the truck, and `Launch` from outside spawns nothing. Not tested: in-flight wall burst, open-gate case, feel of the new numbers at the polygon with live spitters.
 
 ## Known gaps

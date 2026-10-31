@@ -762,6 +762,34 @@ public class BaseDefense : MonoBehaviour
         return false;
     }
 
+    // Ground path check, height ignored: true if the flat segment crosses a standing wall / closed gate
+    // footprint; t = fraction of the segment where it first enters one. For ant leaps and acid (nothing
+    // of theirs passes a wall, over its top or not).
+    public bool CrossesWall(Vector3 from, Vector3 to, out float t)
+    {
+        t = 1f;
+        if (OnPolygon(from) && OnPolygon(to)) return false;
+        float rx = FarHalfX, rz = FarHalfZ;
+        Vector3 a = from - Center, b = to - Center;
+        if ((a.x > rx && b.x > rx) || (a.x < -rx && b.x < -rx) || (a.z > rz && b.z > rz) || (a.z < -rz && b.z < -rz)) return false;
+        bool hit = false;
+        for (int i = 0; i < walls.Count; i++)
+        {
+            var s = walls[i];
+            if (!Blocks(s)) continue;
+            Vector3 l0 = from - s.center, l1 = to - s.center;
+            float x0 = Vector3.Dot(l0, s.right), z0 = Vector3.Dot(l0, s.forward);
+            float x1 = Vector3.Dot(l1, s.right), z1 = Vector3.Dot(l1, s.forward);
+            float t0 = 0f, t1 = 1f;
+            if (!Slab(x0, x1 - x0, s.half.x, ref t0, ref t1) || !Slab(z0, z1 - z0, s.half.y, ref t0, ref t1)) continue;
+            if (t0 < t) t = t0;
+            hit = true;
+        }
+        return hit;
+    }
+
+    public bool CrossesWall(Vector3 from, Vector3 to) => CrossesWall(from, to, out _);
+
     static bool Slab(float o, float d, float half, ref float t0, ref float t1)
     {
         if (Mathf.Abs(d) < 1e-6f) return Mathf.Abs(o) <= half;
