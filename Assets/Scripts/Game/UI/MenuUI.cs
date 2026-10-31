@@ -72,10 +72,11 @@ public class MenuUI : MonoBehaviour
 
         // Tall metal plate down the left edge: title banner, buttons, ants. The 3D backdrop shows to its right.
         var strip = SovietUI.SidePanel("Strip", frame.transform);
+        strip.color = new Color(1f, 1f, 1f, 0f);   // transparent: the buttons sit straight on the 3D backdrop
         UIFactory.Place(strip.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(-30f, -30f), new Vector2(680f, 30f));
 
         var banner = SovietUI.RedPlate("TitlePlate", frame.transform);
-        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0f, 0.5f), new Vector2(PanelX, 310f), new Vector2(580f, 330f));
+        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0f, 0.5f), new Vector2(PanelX, 250f), new Vector2(440f, 160f));
         var title = SovietUI.Label("Title", banner.transform, 84, TextAnchor.MiddleCenter);
         title.text = "anTruck";
         title.lineSpacing = 0.85f;
@@ -272,12 +273,12 @@ public class MenuUI : MonoBehaviour
         var plate = SovietUI.Panel("Plate", dim.transform);
         UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 15f), new Vector2(610f, 820f));
         var banner = SovietUI.RedPlate("Banner", plate.transform);
-        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 330f), new Vector2(470f, 92f));
+        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 345f), new Vector2(470f, 92f));
         var pTitle = SovietUI.Label("Title", banner.transform, 58, TextAnchor.MiddleCenter);
         pTitle.text = "ПАУЗА";
         UIFactory.Stretch(pTitle.rectTransform);
         pauseDifficulty = SovietUI.Label("Difficulty", plate.transform, 24, TextAnchor.MiddleCenter, false);
-        UIFactory.PlaceCentered(pauseDifficulty.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 280f), new Vector2(470f, 36f));
+        UIFactory.PlaceCentered(pauseDifficulty.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 283f), new Vector2(470f, 30f));
 
         PauseButton(plate.transform, "Продолжить (Esc)", () => game.SetPause(PauseReason.Escape, false), 230f);
         PauseButton(plate.transform, "Сохранить игру", () => ShowSlots(SlotMode.Save), 160f);
@@ -295,7 +296,7 @@ public class MenuUI : MonoBehaviour
         manualPanel = panel.rectTransform;
         UIFactory.PlaceCentered(manualPanel, new Vector2(1f, 1f), new Vector2(-250f, -150f), new Vector2(460f, 260f));
         var head = SovietUI.Label("Title", panel.transform, 26, TextAnchor.MiddleCenter);
-        head.text = "Ручной огонь (T): оружие";
+        head.text = "Режим оружия (в ручном режиме T)";
         UIFactory.PlaceCentered(head.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -30f), new Vector2(430f, 44f));
 
         // Below it: bullets damaging the player's own base walls, gate and towers.
@@ -327,10 +328,10 @@ public class MenuUI : MonoBehaviour
             var b = SovietUI.Button("Mount" + i, manualPanel, () => { }, out var label, 24);
             void Set()
             {
-                bool on = TruckWeapons.IsManualMount(mount);
-                label.text = $"{mount + 1}. {name}:  {(on ? SovietUI.Rich.Hi("РУЧНОЙ") : "авто")}";
+                bool on = weapons.IsManualMountOf(mount);
+                label.text = $"{mount + 1}. {name}:  режим — {(on ? SovietUI.Rich.Hi("РУЧНОЙ") : "АВТО")}";
             }
-            b.onClick.AddListener(() => { TruckWeapons.SetManualMount(mount, !TruckWeapons.IsManualMount(mount)); Set(); });
+            b.onClick.AddListener(() => { weapons.SetManualMountOf(mount, !weapons.IsManualMountOf(mount)); Set(); });
             Set();
             UIFactory.PlaceCentered((RectTransform)b.transform, new Vector2(0.5f, 1f), new Vector2(0f, -78f - i * 60f), new Vector2(420f, 52f));
             manualRows.Add(b.gameObject);
@@ -362,7 +363,7 @@ public class MenuUI : MonoBehaviour
         UIFactory.Stretch(title.rectTransform);
         var t = plate.transform;
 
-        const float pitch = 54f;
+        const float pitch = 49f;
         float y = 276f;
         Func<float, string> mult = v => $"x{v:0.##}";
         Func<float, string> percent = v => $"{Mathf.RoundToInt(v * 100f)}%";
@@ -378,6 +379,9 @@ public class MenuUI : MonoBehaviour
         SliderRow(t, "Громкость двигателя", y -= pitch, 0f, 1f, 0.01f,
             () => GameSettings.EngineVolume,
             v => { GameSettings.EngineVolume = v; Sfx.EngineVolume = v; }, percent);
+        SliderRow(t, "Громкость музыки", y -= pitch, 0f, 1f, 0.01f,
+            () => GameSettings.MusicVolume,
+            v => { GameSettings.MusicVolume = v; MusicManager.Volume = v; }, percent);
         SliderRow(t, "Размер интерфейса", y -= pitch, GameSettings.MinUiScale, GameSettings.MaxUiScale, 0.1f,
             () => GameSettings.UiScale, v => GameSettings.UiScale = v, percent, true);
 
@@ -413,12 +417,12 @@ public class MenuUI : MonoBehaviour
         "H — фары\nX — ночное видение (куплено в гараже)\nE — действие (гараж, отцепить)\nВорота базы и ангара открываются сами издалека, если рядом нет врагов\nМышь — камера (Alt — курсор)\nКолесо — зум\nИгровой автомат на базе: подъехать, E — открыть, Enter — крутить (50 био)\n";
     static readonly string HelpCombat =
         SovietUI.Rich.Hi("Бой") + "\n" +
-        "T — ручной огонь (ЛКМ — выстрел)\nЛента патронов (4 слота на орудие) настраивается в гараже\nTab — сменить цель (ближайшая → следующая)\nCtrl+1 / Ctrl+2 / Ctrl+3 — режим автоприцела: ближайший / самый жирный / слабый\n1 / 2 / 3 — выбор карты на экранах улучшений\n(красная — огонь, зелёная — мобильность, синяя — защита)\nУмения (покупка в гараже): Z — шипы, V — ледяная волна, G — гром, B — нитро, N — огненная волна\nВсегда доступны: Y — ремонт дефектов кузова (только стоя; улучшается в гараже), U — вытащить застрявший грузовик (5 с)";
+        "R — досрочная перезарядка магазинов (ракетные установки)\nT — ручной огонь (ЛКМ — выстрел)\nЛента патронов (4 слота на орудие) настраивается в гараже\nTab — сменить цель (ближайшая → следующая)\nCtrl+1 / Ctrl+2 / Ctrl+3 — режим автоприцела: ближайший / самый жирный / слабый\n1 / 2 / 3 — выбор карты на экранах улучшений\n(красная — огонь, зелёная — мобильность, синяя — защита)\nУмения (покупка в гараже): Z — шипы, V — ледяная волна, G — гром, B — нитро, N — огненная волна\nВсегда доступны: Y — ремонт дефектов кузова (только стоя; улучшается в гараже), U — вытащить застрявший грузовик (5 с)";
     static readonly string HelpInterface =
         SovietUI.Rich.Hi("Интерфейс") + "\n" +
-        "M — карта (колесо / + − — масштаб, ЛКМ-перетаскивание — сдвиг, Home — к грузовику)\nI — панель статистики\nC — мои карточки\nJ — показать / скрыть задание\nГараж: колесо над списком — прокрутка\nEsc — пауза\n" +
+        "M — карта (колесо / + − — масштаб, ЛКМ-перетаскивание — сдвиг, Home — к грузовику)\nI — панель статистики\nC — мои карточки\nJ — показать / скрыть задание\nK — пуск ракеты с базы: выбор цели на карте (нужны штаб и боеголовка; ЛКМ — цель, кнопка ПУСК)\nГараж: колесо над списком — прокрутка\nEsc — пауза\n" +
         SovietUI.Rich.Hi("Отладка") + "\n" +
-        "F1 — меню отладки\nF2 — скорость времени\nF3 — настройка езды";
+        "F1 — меню отладки\nF2 — скорость времени\nF3 — настройка езды\nF4 — замедление времени (x2, x5, x10)";
 
     void BuildHelp(Transform root)
     {

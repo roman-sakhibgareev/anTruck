@@ -370,9 +370,10 @@ public class GarageView : MonoBehaviour
                 int swapCost = EngineConfig.Engines[eng.EngineIndex + 1].swapPrice;
                 return new Deal { label = $"Заменить двигатель — {swapCost} био", enabled = Storage >= swapCost, run = () => WorldActions.TryBuyEngineSwap(pid) };
             }
-            if (o.engineStage > eng.Stage) return new Deal { label = "Сначала купи предыдущую ступень", enabled = false };
-            int stageCost = EngineConfig.Stages[o.engineStage].price;
-            return new Deal { label = $"Купить — {stageCost} био", enabled = Storage >= stageCost, run = () => WorldActions.TryBuyEngineStage(pid) };
+            int stageCost = WorldActions.EngineStagesPrice(eng.Stage, o.engineStage);   // skipped lower stages are paid too
+            int target = o.engineStage;
+            string skipped = o.engineStage > eng.Stage ? $" (с {o.engineStage - eng.Stage} пред. ступ.)" : "";
+            return new Deal { label = $"Купить — {stageCost} био{skipped}", enabled = Storage >= stageCost, run = () => WorldActions.TryBuyEngineStage(pid, target) };
         }
         if (o.isSkill)
         {
@@ -729,7 +730,7 @@ public class GarageView : MonoBehaviour
                 var weapons = Truck.Weapons;
                 if (h.mount >= weapons.MountCount) return t.position;
                 var slot = weapons.GetSlot(h.mount);
-                float height = slot.weapon != null ? SpacerCatalog.Height(slot.spacers) + slot.weapon.barrelAxisHeight + 0.6f : 0.5f;
+                float height = slot.weapon != null ? slot.standHeight + slot.weapon.barrelAxisHeight + 0.6f : 0.5f;
                 return weapons.mounts[h.mount].position + Vector3.up * height;
             case Place.Platform: return t.TransformPoint(new Vector3(-spec.halfWidth - 0.4f, spec.platformHeight + 0.3f, bedZ));
             case Place.Trailers: return t.TransformPoint(new Vector3(0f, 1.1f, spec.zRear - 0.5f));
@@ -866,7 +867,7 @@ public class GarageView : MonoBehaviour
         if (o.isEngine)
         {
             if (IsCommitted(o)) return "куплено";
-            int ep = o.engineStage < 0 ? EngineConfig.Engines[Truck.Engine.EngineIndex + 1].swapPrice : EngineConfig.Stages[o.engineStage].price;
+            int ep = o.engineStage < 0 ? EngineConfig.Engines[Truck.Engine.EngineIndex + 1].swapPrice : WorldActions.EngineStagesPrice(Truck.Engine.Stage, o.engineStage);
             return (Storage >= ep ? "" : "<color=#" + SovietUI.Hex(SovietUI.Danger) + ">") + ep + " био" + (Storage >= ep ? "" : "</color>");
         }
         if (o.isSkill)
@@ -919,7 +920,7 @@ public class GarageView : MonoBehaviour
             return $"бак {Truck.Stats.Preview(StatType.FuelCapacity, TruckLoadout.SourceKey(PartSlot.Fuel), p.modifiers):0} л";
         if (p.slot == PartSlot.Wheels && p.modifiers.Length == 0) return p.tire.Summary();
         if (p.slot == PartSlot.Magnet) return $"радиус сбора био и опыта +{Mathf.RoundToInt(p.orbRadiusBonus * 100f)}%";
-        if (p.slot == PartSlot.Revive) return $"переживает смертельный удар: {p.reviveCharges} {Charges(p.reviveCharges)} за выезд";
+        if (p.slot == PartSlot.Revive) return $"переживает смертельный удар: {p.reviveCharges} {Charges(p.reviveCharges)} (разово)";
         if (p.slot == PartSlot.NightVision) return p.nvgLevel >= 2 ? "зелёно-синее изображение, 4 трубки, клавиша X" : "зелёное изображение, 1 трубка, клавиша X";
         if (p.slot == PartSlot.Optics) return $"дальность всех орудий +{Mathf.RoundToInt(p.modifiers[0].value * 100f)}%";
         if (p.slot == PartSlot.Cargo && !p.isDefault) return "не нужен — кузов без лимита";
@@ -1005,7 +1006,7 @@ public class GarageView : MonoBehaviour
             var w = (after ?? now).weapon;
             if (w.rocket) sb.Append("<size=18>").Append(w.guidance == WeaponDefinition.Guidance.Homing ? "Управляемые ракеты: самонаведение на цель"
                 : w.guidance == WeaponDefinition.Guidance.TopAttack ? "Управляемые ракеты: заходят на цель сверху" : "Неуправляемые ракеты: летят по прямой").Append("</size>\n");
-            if (w.magazine > 0) sb.Append($"<size=18>Обойма {w.magazine}, перезарядка {w.reloadTime / Truck.Stats.ReloadSpeed:0.#} с</size>\n");
+            if (w.magazine > 0) sb.Append($"<size=18>Обойма {Mathf.Max(w.magazine, Mathf.RoundToInt(w.magazine * Truck.Stats.MagazineFactor))}, перезарядка {w.reloadTime / Truck.Stats.ReloadSpeed:0.#} с</size>\n");
             if (w.minChassisMassKg > 0f) sb.Append($"<size=18>Грузовик от {w.minChassisMassKg / 1000f:0.#} т ({MinTruckName(w.minChassisMassKg)})</size>\n");
             if (w.splashRadius > 0f) sb.Append($"<size=18>Разрыв: {w.splashRadius:0.#} м</size>\n");
             if (w.falloffMinFactor < 1f) sb.Append($"<size=18>Урон {w.falloffMinFactor * 100f:0}% на {w.falloffEnd:0} м</size>\n");
@@ -1034,7 +1035,7 @@ public class GarageView : MonoBehaviour
         int max = Loadout.CommittedReviveCharges;
         sb.Append("<size=19>Второе дыхание: ").Append(max > 0 ? $"{max} {Charges(max)} за выезд" : "нет").Append("</size>\n");
         sb.Append("<size=17><color=#" + SovietUI.Hex(SovietUI.Muted) + ">Смертельный удар оставляет " + Mathf.RoundToInt(Truck.Health.reviveHealthShare * 100f) + "% прочности и "
-          + Truck.Health.reviveInvulnSeconds.ToString("0.#") + " с неуязвимости. Заряды пополняются в ангаре.</color></size>\n");
+          + Truck.Health.reviveInvulnSeconds.ToString("0.#") + " с неуязвимости. Заряд тратится при спасении и покупается заново.</color></size>\n");
         int nvg = Loadout.CommittedNvgLevel;
         sb.Append("<size=19>Ночное видение: ").Append(nvg >= 2 ? "II (4 трубки)" : nvg == 1 ? "I (1 трубка)" : "нет").Append("</size>\n");
     }

@@ -31,10 +31,10 @@ Hits to break (armor-scaled): 7.62 mm house 2781, shed 75, vehicle 129, rock >30
 Counts at build: 49874 objects (fence 12782, tree 18875, barrel 125, crate 113, rock 1381, pole 3, haystack 759, house 1088, shed 458, vehicle 604, bush 13053, gate 633).
 
 ## Known gaps
-- Ruins are procedural boxes (`RuinBuilder`), not the `House_Ruined` model; capped at 300, not saved.
+- Ruins are procedural low-poly meshes (`RuinBuilder`, no colliders), not the `House_Ruined` model; capped at 300. See [DEBRIS_AND_RUINS.md](DEBRIS_AND_RUINS.md).
 - Not destroyable on purpose: infested props, ground decals/water/roads, covers, tow gear, static livestock.
-- Destroyed state is not saved: props come back on reload / new scene load.
-- No tree-fall animation (accepted), only burst debris of plain cubes.
+- Smashed props are saved (`SaveData.destroyedProps`); shoved loose bodies are not.
+- No tree-fall animation (accepted), debris is now per-kind pooled chunks (DEBRIS_AND_RUINS.md).
 - Bushes and gates have no collider, so bullets pass through; only blasts and the truck sweep break them.
 - Loose bodies are boxy, a loose rock can pop up ~0.5 m when it settles, and the cap is 24.
 - Collider rebuild is synchronous per chunk (max 2 per frame).
@@ -45,3 +45,5 @@ Counts at build: 49874 objects (fence 12782, tree 18875, barrel 125, crate 113, 
 - 2026-10-28: built; first scene build showed "No script asset" warnings because `ChunkDestructibleData` shared a file with `DestructibleChunk` (moved to its own file). Verified render tris and collider shrink; barrel, rock (explosion) and crate (bullet damage) break; console clean.
 - 2026-10-28: round 2: momentum ramming, loose shoved props, houses/sheds/vehicles/bushes/gates, caliber-based `Shot`/`Blast`, oriented footprints. Verified: rock shove (1 loose body, truck keeps 35%), GAZ-AA (1840 kg, 14 m/s) does not break a house while an 11 t truck does, 7.62 mm needs 2781 hits on a house, 80 mm explosive blast destroys one, bush sweep breaks bushes, console clean.
 - 2026-10-28: round 3: `KindOf` is now default-destroyable with a skip list; new kinds Junk (12, shoveable) and Prop (13); bullets test collider-less props via `SegmentHit` (footprint boxes) and the truck sweep covers every record without a collider (`DestructibleChunk.Soft`); armor/hp lowered for tree, pole, shed, vehicle, house (7.62 mm: tree 30 hits, pole 12, shed 35, car 48, junk 14, prop 7); `RuinBuilder` rubble for House/Shed. Counts now 55746 objects. Verified: soft prop hit by segment and broken in 7 hits, house break spawns a ruin, console clean.
+- 2026-10-28: debris/ruins/saved destroyed state added (DEBRIS_AND_RUINS.md); `GibPool` no longer used for props.
+- 2026-10-31: truck contact at >= 30 km/h along the normal smashes any non-rock prop with footprint <= 6 m and height <= 2.5 m (`MapDestructibles.Ram`). Builder fix: `SolidPost` colliders (lamps, signs, km posts, scarecrows, dead trees) now join the prop's destruction record; before, breaking the prop left an invisible collider. Takes effect after the next Build Scene. Untested.

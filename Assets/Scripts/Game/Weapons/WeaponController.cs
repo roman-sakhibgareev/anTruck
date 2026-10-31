@@ -11,6 +11,7 @@ public interface IWeaponStats
     float Spread { get; }        // full cone angle, degrees
     float TurnSpeed { get; }     // degrees per second
     float ReloadSpeed => 1f;     // magazine reload speed factor (cards)
+    float MagazineFactor => 1f;  // magazine size factor (cards)
 }
 
 // Plain weapon values, for mounts without an upgrade system.
@@ -131,8 +132,8 @@ public class WeaponController : MonoBehaviour
         ownerId = owner;
         pitchRest = pitch.localPosition;
         rng = new System.Random(seed);
-        magLeft = def.magazine;
         if (Stats == null) Stats = new BaseWeaponStats(def);
+        magLeft = MagazineSize;
     }
 
     float MinElevation(float yaw) => Mathf.Max(weapon.minElevation, MinElevationAt != null ? MinElevationAt(yaw) : weapon.minElevation);
@@ -161,7 +162,16 @@ public class WeaponController : MonoBehaviour
             }
         }
 
-        bool manual = truckWeapon && TruckWeapons.ManualAim && ownerWeapons != null && ownerWeapons.IsManualMountOf(mountIndex);
+        // Manual aim (T) takes every truck weapon. The pause-menu "manual" switch only stops a mount from
+        // auto-firing: with T off it holds fire, with T on it shoots like the rest.
+        bool manualMount = truckWeapon && ownerWeapons != null && ownerWeapons.IsManualMountOf(mountIndex);
+        if (manualMount && !TruckWeapons.ManualAim)
+        {
+            antTarget = null;
+            hillTarget = null;
+            return;
+        }
+        bool manual = truckWeapon && TruckWeapons.ManualAim;
         if (manual)
         {
             antTarget = null;
@@ -246,7 +256,7 @@ public class WeaponController : MonoBehaviour
         else
         {
             // Nothing to shoot yet: face the nearest ant that is within the range plus PreAimMargin, so the barrel is ready when it closes in.
-            AntManager.Ant look = truckWeapon && !Ignoring && ants != null ? PreAimAnt(ants, range) : null;
+            AntManager.Ant look = !Ignoring && ants != null ? PreAimAnt(ants, range) : null;
             if (look != null)
             {
                 idleTime = 0f;
@@ -287,8 +297,23 @@ public class WeaponController : MonoBehaviour
     // Rocket pods and other magazine weapons: rounds in the magazine, its size and the reload progress (0..1, -1 when not reloading).
     public bool HasMagazine => weapon != null && weapon.magazine > 0;
     public int MagazineLeft => magLeft;
-    public int MagazineSize => weapon != null ? weapon.magazine : 0;
+    // Ammo capacity cards scale it (rounded, never below the base size).
+    public int MagazineSize => weapon != null && weapon.magazine > 0
+        ? Mathf.Max(weapon.magazine, Mathf.RoundToInt(weapon.magazine * (Stats != null ? Stats.MagazineFactor : 1f))) : 0;
     public float ReloadProgress => reloadStart >= 0f && Time.time - reloadStart < reloadLength ? (Time.time - reloadStart) / reloadLength : -1f;
+
+    // Early reload (R): refill a partly spent magazine, paying the usual reload pause. No-op if full or already reloading.
+    public bool ReloadNow()
+    {
+        if (weapon == null || weapon.magazine <= 0 || ReloadProgress >= 0f || magLeft >= MagazineSize) return false;
+        magLeft = MagazineSize;
+        float reload = weapon.reloadTime / Mathf.Max(0.1f, Stats.ReloadSpeed);
+        cooldown = Mathf.Max(cooldown, 0f) + reload;
+        reloadStart = Time.time;
+        reloadLength = Mathf.Max(0.1f, reload);
+        nextMuzzle = 0;
+        return true;
+    }
 
     // Next shot delay; an empty magazine (tubes) adds the reload pause.
     void AfterShot()
@@ -298,7 +323,7 @@ public class WeaponController : MonoBehaviour
         if (weapon.magazine <= 0) return;
         magLeft--;
         if (magLeft > 0) return;
-        magLeft = weapon.magazine;
+        magLeft = MagazineSize;
         float reload = weapon.reloadTime / Mathf.Max(0.1f, Stats.ReloadSpeed);
         cooldown += reload;
         reloadStart = Time.time;
@@ -598,10 +623,17 @@ public class WeaponController : MonoBehaviour
         projectiles.MuzzleFlash(muzzle.position, forward, weapon.muzzleFlashSize * flashScale);
         recoil = 1f;
         ShotsFired++;
-        bool heavy = weapon.splashRadius > 0f || weapon.damage >= 40f;
-        // Rockets: the heavy shot sound, higher for small rockets and lower for big ones.
-        float pitch = weapon.rocket ? Mathf.Clamp(1.5f - weapon.CaliberMm * 0.004f, 0.7f, 1.3f) : heavy ? 1f : Mathf.Clamp(1.4f - weapon.damage * 0.03f, 0.8f, 1.4f);
-        Sfx.Play(heavy ? Sfx.Id.ShotHeavy : Sfx.Id.Shot, muzzle.position, truckWeapon ? 1f : 0.8f, pitch);
+        // Sound class: rockets, rotary / fast guns, then by caliber (recorded banks, see SFX_AND_LICENSES.md).
+        float cal = weapon.CaliberMm;
+        Sfx.Id sound;
+        float pitch = 1f;
+        // Pitch only nudges within a class (+-10%): a big pitch-up turns a gunshot into a pop.
+        if (weapon.rocket) { sound = Sfx.Id.ShotRocket; pitch = Mathf.Clamp(1.1f - cal * 0.001f, 0.85f, 1.08f); }
+        else if (weapon.fireRate >= 12f && cal < 40f) { sound = Sfx.Id.ShotAuto; pitch = Mathf.Clamp(1.1f - cal * 0.006f, 0.9f, 1.08f); }
+        else if (cal >= 76f) { sound = Sfx.Id.ShotBig; pitch = Mathf.Clamp(1.1f - cal * 0.0015f, 0.85f, 1.02f); }
+        else if (cal >= 20f || weapon.splashRadius > 0f) { sound = Sfx.Id.ShotCannon; pitch = Mathf.Clamp(1.12f - cal * 0.003f, 0.92f, 1.08f); }
+        else { sound = Sfx.Id.ShotRifle; pitch = Mathf.Clamp(1.1f - weapon.damage * 0.008f, 0.92f, 1.08f); }
+        Sfx.Play(sound, muzzle.position, truckWeapon ? 1f : 0.8f, pitch);
     }
 
     // Does the barrel line pass through a live, engageable ant within range right now (slew fire)?
@@ -658,10 +690,10 @@ public class WeaponController : MonoBehaviour
     public void ResetAim()
     {
         Yaw = 0f;
-        Elevation = 0f;
+        Elevation = weapon != null ? Mathf.Max(0f, MinElevation(0f)) : 0f;   // never rest aimed into the cab
         antTarget = null;
         hillTarget = null;
         if (yawPivot != null) yawPivot.localRotation = Quaternion.identity;
-        if (pitchPivot != null) pitchPivot.localRotation = Quaternion.identity;
+        if (pitchPivot != null) pitchPivot.localRotation = Quaternion.Euler(-Elevation, 0f, 0f);
     }
 }

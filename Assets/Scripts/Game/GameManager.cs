@@ -71,7 +71,11 @@ public class GameManager : MonoBehaviour
     BaseDefense Defense => baseController.defense;
     public float TruckLifetime => localTruck.State.lifetime;
     public bool IsPaused => pause != PauseReason.None;
-    public float TimeSpeed => timeSpeeds[speedIndex];
+    public bool PauseMenuOpen => (pause & PauseReason.Escape) != 0;   // the Esc pause menu (music pauses with it)
+    // F4 cycles slow motion (x1, x2, x5, x10 slower); it multiplies the F2 speed.
+    static readonly float[] slowFactors = { 1f, 0.5f, 0.2f, 0.1f };
+    int slowIndex;
+    public float TimeSpeed => timeSpeeds[speedIndex] * slowFactors[slowIndex];
     // World time, persisted in saves.
     public float GameTime { get; private set; }
     public int Seed { get; private set; }
@@ -188,6 +192,11 @@ public class GameManager : MonoBehaviour
             speedIndex = (speedIndex + 1) % timeSpeeds.Length;
             ApplyTimeScale();
         }
+        if (kb != null && kb.f4Key.wasPressedThisFrame)
+        {
+            slowIndex = (slowIndex + 1) % slowFactors.Length;
+            ApplyTimeScale();
+        }
     }
 
     void ProcessActions(TruckEntity truck, TruckActions actions)
@@ -200,7 +209,7 @@ public class GameManager : MonoBehaviour
         {
             if (hiddenTrucks != null && hiddenTrucks.HandleInteract(truck)) { }
             else if (garage.IsOpen) garage.Close();
-            else if (truck.InGarage && string.IsNullOrEmpty(SlotMachine.Hint)) garage.Open();
+            else if ((truck.InGarage || TestPolygon.Contains(truck.transform.position)) && string.IsNullOrEmpty(SlotMachine.Hint)) garage.Open();
             else if (baseController.hangar != null && baseController.hangar.TryManualOpen(truck)) { }
             else baseController.TryOpenGate(truck);
         }
@@ -292,11 +301,13 @@ public class GameManager : MonoBehaviour
             loaded = true;
             savedSpots = data.hiddenTrucks;
             ApplySave(data);
+            MapDestructibles.ResetWorld(data.destroyedProps);
         }
         else
         {
             DebugPresets.ResetToDefaults();
             FogOfWar.Reset();
+            MapDestructibles.ResetWorld(null);
             Seed = anthillSettings.useFixedSeed ? anthillSettings.seed : new System.Random().Next(1, int.MaxValue);
             GameTime = 0f;
             baseController.SetState(new BaseState());
@@ -372,6 +383,8 @@ public class GameManager : MonoBehaviour
             version = SaveSystem.Version,
             seed = Seed,
             gameTime = GameTime,
+            clockOffsetHours = DayNightCycle.Instance != null ? DayNightCycle.Instance.debugOffsetHours : 0f,
+            forcedWeather = WeatherSystem.Instance != null && WeatherSystem.Instance.forced.HasValue ? (int)WeatherSystem.Instance.forced.Value : -1,
             level = localTruck.Experience != null ? localTruck.Experience.Level : 1,
             difficulty = (int)Difficulty.Current,
             nextEntityId = EntityIds.Peek,
@@ -380,6 +393,7 @@ public class GameManager : MonoBehaviour
             world = anthills.CaptureState(),
             fog = FogOfWar.Encode(),
             quest = StartQuest.Capture(),
+            destroyedProps = MapDestructibles.CaptureDestroyed(),
             hiddenTrucks = hiddenTrucks != null ? hiddenTrucks.CaptureSpots() : null,
         };
         foreach (var p in players)
@@ -403,6 +417,12 @@ public class GameManager : MonoBehaviour
         Seed = data.seed;
         Difficulty.Current = Difficulty.Sanitize(data.difficulty);
         GameTime = data.gameTime;
+        if (DayNightCycle.Instance != null) DayNightCycle.Instance.debugOffsetHours = data.clockOffsetHours;
+        if (WeatherSystem.Instance != null)
+        {
+            WeatherSystem.Instance.forced = data.forcedWeather >= 0 ? (WeatherType)data.forcedWeather : (WeatherType?)null;
+            WeatherSystem.Instance.Snap();
+        }
         EntityIds.Restore(data.nextEntityId);
         baseController.SetState(data.playerBase);
         Defense.Restore(baseController.State);
@@ -537,6 +557,7 @@ public class GameManager : MonoBehaviour
         if (!truck.Health.IsDead) return;
         TargetModes.Current = TargetMode.Closest;
         truck.Health.Revive();
+        truck.ClearStatus();
         truck.State.kills = 0;
         truck.State.lifetime = 0f;
         PlaceTruckAtBase(truck);
@@ -556,6 +577,7 @@ public class GameManager : MonoBehaviour
         if (truck.Ammo != null) truck.Ammo.Clear();
         if (truck.Skills != null) truck.Skills.Clear();
         if (truck.Engine != null) truck.Engine.Clear();
+        truck.ClearStatus();
         if (!truck.Health.IsDead) truck.Health.Revive();
     }
 

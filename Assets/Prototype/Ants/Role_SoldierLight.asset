@@ -31,10 +31,10 @@ MonoBehaviour:
   deathRestHeight: 0.03
   nativeCrippleSpeed: 0.91
   alertLength: 1
-  walkSpeed: 7.06
-  runSpeed: 15.29
+  walkSpeed: 8.825
+  runSpeed: 19.1125
   turnSpeed: 0
-  health: 63
+  health: 25.2
   damageToUnits: 5
   damageToStructures: 2.5
   biteInterval: 1.2

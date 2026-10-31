@@ -28,7 +28,8 @@ public static class AntAssetBuilder
     public const string ShieldModel = "A09_Shield", ShieldName = "Shield";
     // The light soldier: a thin, fragile soldier with its own model (A10_SoldierLight); role index AntRoleType.Light.
     public const string LightModel = "A10_SoldierLight", LightName = "SoldierLight";
-    public static readonly string[] AnthillModels = { "H01_Anthill_L1", "H02_Anthill_L2", "H03_Anthill_L3", "H04_Anthill_L4" };
+    public static readonly string[] AnthillModels = { "H01_Anthill_L1", "H02_Anthill_L2", "H03_Anthill_L3", "H04_Anthill_L4",
+        "H06_Anthill_L5", "H07_Anthill_L6", "H08_Anthill_L7", "H09_Anthill_L8", "H10_Anthill_L9" };
     // Abomination hives A / B / C (their giants: Brute / Titan / Horror); size from abominations_manifest.json.
     public static readonly string[] HiveModels = { "H05_Abomination_A", "H05_Abomination_B", "H05_Abomination_C" };
     static readonly float[] HiveDiameters = { 190.4f, 164.9f, 204f };
@@ -76,7 +77,12 @@ public static class AntAssetBuilder
             AssetDatabase.ImportAsset(dst, ImportAssetOptions.ForceUpdate);
             BuildAntPrefab(rigModel, LightName + "_Rig", overrides, LightModel);
         }
-        for (int i = 0; i < AnthillModels.Length; i++) BuildAnthillPrefab(AnthillModels[i], "Anthill_L" + (i + 1));
+        for (int i = 0; i < AnthillModels.Length; i++)
+        {
+            // Levels 5-9 (H06..H10) may be missing: SetupAnthillLevels then falls back to the scaled L4 model.
+            if (AssetDatabase.LoadAssetAtPath<GameObject>(ModelFolder + AnthillModels[i] + ".fbx") == null) continue;
+            BuildAnthillPrefab(AnthillModels[i], "Anthill_L" + (i + 1));
+        }
         for (int i = 0; i < HiveModels.Length; i++) BuildAnthillPrefab(HiveModels[i], HivePrefabName(i));
         AssetDatabase.SaveAssets();
     }
@@ -93,8 +99,10 @@ public static class AntAssetBuilder
             settings.levelsV2 = true;
         }
         // Dome sizes (collider) x ~1.1: the skirt of the Intact model is wider than the dome.
-        float[] heights = { 5f, 9f, 14f, 21f };
-        float[] diameters = { 13f, 24f, 40f, 59f };
+        // Levels 5-9 have their own models H06..H10 (diameter/height below, scale 1); when a model or
+        // its prefab is missing they fall back to the L4 model scaled up (defaults[i].modelScale).
+        float[] heights = { 5f, 9f, 14f, 21f, 25f, 29f, 34f, 38f, 42f };
+        float[] diameters = { 13f, 24f, 40f, 59f, 71f, 83f, 94f, 106f, 118f };
         // One-time move to the supply economy (anthill health, caps, supplies, bigger hills).
         bool migrate = !settings.suppliesMigrated;
         if (settings.levels[0].workerCap <= 0) migrate = true;
@@ -102,11 +110,23 @@ public static class AntAssetBuilder
         {
             var l = settings.levels[i];
             if (migrate) l = defaults[i];
-            l.modelScale = 1f;
-            l.prefab = AnthillPrefab(i + 1);
+            var own = i < diameters.Length ? AnthillPrefab(i + 1) : null;
+            if (own != null)
+            {
+                l.modelScale = 1f;
+                l.prefab = own;
+                l.diameter = diameters[i];
+                l.height = heights[i];
+            }
+            else
+            {
+                int m = Mathf.Min(i, 3);   // fallback: the L4 model scaled
+                l.modelScale = i < 4 ? 1f : defaults[i].modelScale;
+                l.prefab = AnthillPrefab(m + 1);
+                l.diameter = diameters[m];
+                l.height = heights[m];
+            }
             l.color = defaults[i].color;
-            l.diameter = diameters[i];
-            l.height = heights[i];
             settings.levels[i] = l;
         }
         // The abomination hives: their own models A / B / C at scale 1 (balance values stay as tuned).
@@ -181,19 +201,19 @@ public static class AntAssetBuilder
                 targetWalk = 1.6f, targetRun = 3.2f },
             new RoleSpec { type = AntRoleType.Hopper, name = "Прыгун", scale = 1f, size = new Vector3(3.3f, 1.9f, 4.2f), center = 0.9f,
                 hitRadius = 0.5f, hitHalf = 1.3f, collision = 1.3f, walk = 1.5f, run = 3.75f, sprint = 12.3f, turn = 71f, deathRest = 0.02f, cripple = 1.09f,
-                cube = new Color(0.3f, 0.7f, 0.2f), health = 70f, dmgUnits = 8f, dmgStructures = 4f, bite = 1.1f, reach = 0.6f, xp = 3, biomass = 2,
+                cube = new Color(0.3f, 0.7f, 0.2f), health = 56f, dmgUnits = 8f, dmgStructures = 4f, bite = 1.1f, reach = 0.6f, xp = 3, biomass = 2,
                 targetWalk = 2.6f, targetRun = 6f },
             new RoleSpec { type = AntRoleType.Giant, name = "Гигант-громила", scale = 1f, size = new Vector3(25.8f, 13f, 35.2f), center = 6f,
                 hitRadius = 3.8f, hitHalf = 10.5f, collision = 10.5f, walk = 3.58f, run = 7.81f, sprint = 12f, turn = 20.6f, deathRest = 0.76f, cripple = 2.14f,
-                cube = new Color(0.2f, 0.45f, 0.15f), health = 2600f, dmgUnits = 40f, dmgStructures = 90f, bite = 1.8f, reach = 4f, xp = 60, biomass = 40,
+                cube = new Color(0.2f, 0.45f, 0.15f), health = 26000f, dmgUnits = 40f, dmgStructures = 90f, bite = 1.8f, reach = 4f, xp = 60, biomass = 40,
                 targetWalk = 3.5f, targetRun = 8f },
-            new RoleSpec { type = AntRoleType.GiantTitan, name = "Гигант-титан", scale = 1f, size = new Vector3(21.7f, 14f, 22.6f), center = 7.5f,
+            new RoleSpec { type = AntRoleType.GiantTitan, name = "Гигант-титан", scale = 1.6f, size = new Vector3(21.7f, 14f, 22.6f), center = 7.5f,
                 hitRadius = 4f, hitHalf = 6.5f, collision = 9.5f, walk = 2.91f, run = 6.73f, sprint = 14f, turn = 22.5f, deathRest = 0.76f, cripple = 1.74f,
-                cube = new Color(0.35f, 0.25f, 0.45f), health = 3600f, dmgUnits = 35f, dmgStructures = 130f, bite = 2f, reach = 3.5f, xp = 80, biomass = 50,
+                cube = new Color(0.35f, 0.25f, 0.45f), health = 55000f, dmgUnits = 35f, dmgStructures = 200f, bite = 2f, reach = 3.5f, xp = 80, biomass = 50,
                 targetWalk = 3f, targetRun = 7f },
-            new RoleSpec { type = AntRoleType.GiantHorror, name = "Гигант-ужас", scale = 1f, size = new Vector3(23.5f, 10.6f, 33.2f), center = 5f,
+            new RoleSpec { type = AntRoleType.GiantHorror, name = "Гигант-ужас", scale = 2.2f, size = new Vector3(23.5f, 10.6f, 33.2f), center = 5f,
                 hitRadius = 3.6f, hitHalf = 10f, collision = 10f, walk = 3.78f, run = 8.28f, sprint = 11f, turn = 25.7f, deathRest = 0.55f, cripple = 2.27f,
-                cube = new Color(0.55f, 0.15f, 0.12f), health = 2200f, dmgUnits = 55f, dmgStructures = 70f, bite = 1.4f, reach = 4f, xp = 70, biomass = 45,
+                cube = new Color(0.55f, 0.15f, 0.12f), health = 100000f, dmgUnits = 80f, dmgStructures = 160f, bite = 1.4f, reach = 4f, xp = 70, biomass = 45,
                 targetWalk = 3.8f, targetRun = 8.5f },
         };
         var roles = new AntRole[specs.Length];
@@ -341,7 +361,7 @@ public static class AntAssetBuilder
         public float hp, speed, damage, biteInterval;
         public int xp, biomass;
     }
-    static readonly LightTuning LightVsSoldier = new LightTuning { hp = 0.35f, speed = 1.4f, damage = 0.5f, biteInterval = 1f, xp = 1, biomass = 1 };
+    static readonly LightTuning LightVsSoldier = new LightTuning { hp = 0.28f, speed = 1.75f, damage = 0.5f, biteInterval = 1f, xp = 1, biomass = 1 };
 
     // Light soldier (A10_SoldierLight): the soldier's skeleton and clips on a thin, small-headed body. Model data
     // follows the files; the soldier's values are only the starting point of the balance table above.

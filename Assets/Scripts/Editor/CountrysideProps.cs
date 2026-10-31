@@ -263,8 +263,19 @@ public static partial class CountrysideBuilder
     }
 
     // Upright post / trunk collider (lamps, signs, stumps): a thin prism from the ground up.
+    // Called right after Place(): the post's triangles join that object's destruction record (when it is the last one
+    // in the chunk and sits at the same spot), else breaking the prop would leave an invisible collider behind.
     static void SolidPost(float x, float z, float radius, float height)
-        => Prism(ChunkAt(x, z).solid, new Vector3(x, Ground(x, z), z), radius, height, 4);
+    {
+        var chunk = ChunkAt(x, z);
+        int before = chunk.solid.t.Count;
+        Prism(chunk.solid, new Vector3(x, Ground(x, z), z), radius, height, 4);
+        if (recChunk != null || chunk.recs.Count == 0) return;
+        var last = chunk.recs[chunk.recs.Count - 1];
+        var d = new Vector2(last.pos.x - x, last.pos.z - z);
+        if (last.solidFrom + last.solidCount == before && d.sqrMagnitude < 2.5f * 2.5f)
+            last.solidCount += chunk.solid.t.Count - before;
+    }
 
     // Box collider for a small prop only when it is tall enough to matter for the truck.
     static bool SolidIfTall(string name, float minHeight = 0.7f)
@@ -589,11 +600,13 @@ public static partial class CountrysideBuilder
         float half = lay.mapSize * 0.5f;
 
         // Boulders and rocks, more of them where it is wild.
-        for (int i = 0; i < N(520); i++)
+        for (int i = 0; i < N(1100); i++)
         {
             float x = R(-half + 40f, half - 40f), z = R(-half + 40f, half - 40f);
             if (lay.Occupied(x, z) || Blocked(x, z)) continue;
             float r = R();
+            if (r < 0.3f) { Place("Rock_Small", x, z, R(0f, 360f), R(0.6f, 1.2f), true, -0.05f, 0.7f); if (R() < 0.6f) Place("Rock_Small", x + R(-2f, 2f), z + R(-2f, 2f), R(0f, 360f), R(0.5f, 1f), true, -0.05f, 0.7f); continue; }
+            r = (r - 0.3f) / 0.7f;
             if (r < 0.2f) { Place("Rock_Large", x, z, R(0f, 360f), R(0.8f, 1.4f), true, -0.1f, 0.75f); Place("Rock_Small", x + 3f, z + 1f, R(0f, 360f)); }
             else if (r < 0.4f) Place("Boulder_Tall", x, z, R(0f, 360f), R(0.8f, 1.3f), true, -0.1f, 0.7f);
             else if (r < 0.55f) Place("Rocks_Cluster", x, z, R(0f, 360f), R(0.9f, 1.4f), true, -0.05f, 0.7f);
@@ -603,7 +616,7 @@ public static partial class CountrysideBuilder
         }
 
         // Wild plants, stumps, logs, dead trees.
-        for (int i = 0; i < N(700); i++)
+        for (int i = 0; i < N(1400); i++)
         {
             float x = R(-half + 40f, half - 40f), z = R(-half + 40f, half - 40f);
             if (lay.Occupied(x, z) || Blocked(x, z)) continue;
@@ -612,6 +625,17 @@ public static partial class CountrysideBuilder
             float ws = R(0.8f, 1.5f);
             Place(name, x, z, R(0f, 360f), ws, name == "Log_Pile_Fallen", -0.05f, 0.8f);
             if (name == "Tree_Dead") SolidPost(x, z, 0.3f * ws, 5f);
+        }
+
+        // Rubbish dumped in the open: small heaps of scrap, tyres, barrels and crates.
+        for (int i = 0; i < N(420); i++)
+        {
+            float x = R(-half + 40f, half - 40f), z = R(-half + 40f, half - 40f);
+            if (lay.Occupied(x, z) || Blocked(x, z)) continue;
+            float r = R();
+            string name = r < 0.4f ? "Scrap_Heap" : r < 0.6f ? "Tires_Stack" : r < 0.8f ? "Barrels_Rusty" : "Crates_Stack";
+            Place(name, x, z, R(0f, 360f), R(0.8f, 1.2f), true, 0f, 0.8f);
+            if (R() < 0.4f) Place(name == "Scrap_Heap" ? "Tires_Stack" : "Scrap_Heap", x + R(-3f, 3f), z + R(-3f, 3f), R(0f, 360f), R(0.7f, 1f), true, 0f, 0.8f);
         }
 
         // Infested sites out in the wild: the ants dragged their dirt over everything.

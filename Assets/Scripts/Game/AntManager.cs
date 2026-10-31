@@ -80,6 +80,7 @@ public partial class AntManager : MonoBehaviour
         public float jumpTimer, jumpTime, jumpHeight, jumpCooldown;
         public bool jumpTravel;         // the hop is plain locomotion, not an attack leap
         public Vector3 jumpFrom, jumpTo;
+        public TruckEntity jumpTruck;   // the truck an attack leap is aimed at (tracked during the wind-up)
         // Emerging along the entrance path (anthill models: HoleIn > Hole > Spawn > Ground)
         public Vector3[] emergePath;
         public float emergeDistance, emergeSpeed;
@@ -305,7 +306,10 @@ public partial class AntManager : MonoBehaviour
     const float AttackClipLength = 1f;
     const float HurtAttackClipLength = 1.67f;
     const float GrabLength = 1.2f, GrabAttachAt = 0.6f, DropLength = 1f, DropReleaseAt = 0.27f;
-    const float JumpWindupLength = 0.6f, JumpLandLength = 0.6f;
+    const float JumpWindupLength = 0.3f, JumpLandLength = 0.35f, JumpMinAirTime = 0.45f;
+    const float HopperAimError = 0.1f;   // leap scatter radius, share of the range
+    const float HopperMissChance = 0.5f; // share of attack leaps that land clearly off the truck
+    const float HopperMissMin = 7f, HopperMissRange = 0.3f;   // miss offset: at least 7 m or 30% of the range
     // Crawl clips are built for Walk x factor (README).
     const float HurtSpeedFactor = 0.7f, DyingSpeedFactor = 0.4f;
 
@@ -324,6 +328,25 @@ public partial class AntManager : MonoBehaviour
     Material[] cubeMaterials;
     MaterialPropertyBlock flashBlock;
     MaterialPropertyBlock[] tierBlocks;
+    // Per tier, a few stripe-phase variants so evolved ants do not all look alike (picked by ant hash).
+    const int StripeVariants = 4;
+    MaterialPropertyBlock[][] tierStripeBlocks;
+    static readonly int StripeColorId = Shader.PropertyToID("_StripeColor");
+    static readonly int StripeParamId = Shader.PropertyToID("_StripeParam");
+
+    // Evolution stripes (the model keeps its natural colour; Ps1/Lit paints the bands).
+    static void SetStripes(MaterialPropertyBlock b, int tier, int variant)
+    {
+        Color sc = Evolution.StripeColor(tier);
+        b.SetVector(StripeColorId, new Vector4(sc.r, sc.g, sc.b, Evolution.StripeCoverage(tier)));
+        b.SetVector(StripeParamId, new Vector4(0.85f + 0.12f * (variant % 3), (variant * 0.37f) % 1f, 0f, 0f));
+    }
+
+    MaterialPropertyBlock TierBlock(Ant a)
+    {
+        var arr = tierStripeBlocks[Mathf.Clamp(a.tier, 0, Evolution.MaxTier)];
+        return arr[(a.GetHashCode() & 0x7fffffff) % StripeVariants];
+    }
     float maxHitReach;
     bool cubesMode;
     int frame;
@@ -368,7 +391,20 @@ public partial class AntManager : MonoBehaviour
         for (int i = 1; i <= Evolution.MaxTier; i++)
         {
             tierBlocks[i] = new MaterialPropertyBlock();
-            tierBlocks[i].SetColor(BaseColorId, Evolution.Tint(i));
+            tierBlocks[i].SetColor(BaseColorId, Color.white);
+            SetStripes(tierBlocks[i], i, 0);
+        }
+        tierStripeBlocks = new MaterialPropertyBlock[Evolution.MaxTier + 1][];
+        for (int i = 1; i <= Evolution.MaxTier; i++)
+        {
+            tierStripeBlocks[i] = new MaterialPropertyBlock[StripeVariants];
+            for (int v = 0; v < StripeVariants; v++)
+            {
+                var b = new MaterialPropertyBlock();
+                b.SetColor(BaseColorId, Color.white);
+                SetStripes(b, i, v);
+                tierStripeBlocks[i][v] = b;
+            }
         }
 
         if (terrain != null)
@@ -444,6 +480,7 @@ public partial class AntManager : MonoBehaviour
             UpdateAnt(alive[i], dt);
         ProcessSplits();
         ProcessBlasts();
+        UpdateChatter();
         UpdateCorpses(dt);
         UpdateLootPiles();
     }
@@ -1198,7 +1235,9 @@ public partial class AntManager : MonoBehaviour
         }
         if (dist > reach * 0.9f)
         {
-            float speed = dist > reach * 2f ? a.role.RunSpeed : a.role.WalkSpeed;
+            // Slow down for the last metres only at a (nearly) standing truck: a moving one would outrun a walking ant,
+            // which then trails behind it and never gets into biting range.
+            float speed = dist > reach * 2f || truck.Speed > 1.5f ? a.role.RunSpeed : a.role.WalkSpeed;
             intent.move = (dist > reach * 3f ? Approach(a, truck, closest, dist) : to / Mathf.Max(dist, 0.01f)) * speed;
         }
         // The workers of the group follow a soldier (or the queen) that has reached the truck.
@@ -1292,7 +1331,9 @@ public partial class AntManager : MonoBehaviour
                 }
                 Blood.Hit(a.AimPoint, truck.transform.forward + Vector3.up * 0.3f, roadkillDamage, false);
                 Sfx.Play(Sfx.Id.Squash, a.position);
+                ramKill = true;
                 WorldActions.ApplyDamage(a.id, roadkillDamage * truck.Speed / roadkillSpeed * (truck.Stats != null ? truck.Stats.RamMultiplier : 1f) * (a.role.IsGiant ? ramGiantDamageFactor : 1f), truck.Id);
+                ramKill = false;
                 if (!a.alive) return true;
             }
             Vector3 normal = dist > 0.001f ? delta / dist : t.right * (Vector3.Dot(a.position - t.position, t.right) >= 0f ? 1f : -1f);
@@ -1639,11 +1680,11 @@ public partial class AntManager : MonoBehaviour
         if (a.renderers == null) return;
         if (a.cube)
         {
-            if (a.tier > 0 && !flash) a.renderers[0].SetPropertyBlock(tierBlocks[a.tier]);
+            if (a.tier > 0 && !flash) a.renderers[0].SetPropertyBlock(TierBlock(a));
             else a.renderers[0].SetPropertyBlock(null);
             return;
         }
-        var block = flash ? flashBlock : a.eliteBlock != null ? a.eliteBlock : a.tier > 0 ? tierBlocks[a.tier] : null;
+        var block = flash ? flashBlock : a.eliteBlock != null ? a.eliteBlock : a.tier > 0 ? TierBlock(a) : null;
         foreach (var r in a.renderers) r.SetPropertyBlock(block);
     }
 
@@ -1705,8 +1746,8 @@ public partial class AntManager : MonoBehaviour
         }
         var block = new MaterialPropertyBlock();
         Color c = Color.Lerp(Color.white, Elites.Tint(affixes), 0.65f);
-        if (a.tier > 0) c *= Evolution.Tint(a.tier);
         block.SetColor(BaseColorId, c);
+        if (a.tier > 0) SetStripes(block, a.tier, a.GetHashCode() & 0x7fffffff);
         a.eliteBlock = block;
         ApplyTint(a);
     }
@@ -2097,6 +2138,7 @@ public partial class AntManager : MonoBehaviour
         for (int k = 0; k < n; k++)
         {
             var b = blasts[k];
+            BlastOrigin = b.position;
             blastHits.Clear();
             QueryRadius(b.position, b.radius, blastHits);
             DamageNumbersFx.Context = DamageNumbersFx.Kind.Explosion;
@@ -2160,7 +2202,7 @@ public partial class AntManager : MonoBehaviour
 
     // ---------- Hopper leap ----------
 
-    // The hopper leaps at a truck 8-120 m away (not through walls): wind-up, flight along a
+    // The hopper leaps at a truck 8-60 m away (not through walls): wind-up, flight along a
     // parabola, a landing that hurts whatever it lands on. Without both hind legs it can't
     // leap, with one it jumps half as far.
     bool TryStartJump(Ant a, TruckEntity truck)
@@ -2179,16 +2221,28 @@ public partial class AntManager : MonoBehaviour
         if (dist < role.jumpMinRange || dist > maxRange) return false;
         if (defense != null && !(a.group is Raid sr && sr.Storming) && defense.IsInside(a.position) != defense.IsInside(hull)) return false;
         // Not on every frame, not every hopper at once.
-        if (Range(0f, 1f) > 0.35f) { a.jumpCooldown = 0.25f; return false; }
+        if (Range(0f, 1f) > 0.8f) { a.jumpCooldown = 0.08f; return false; }
         a.jumpPhase = 1;
         a.jumpTravel = false;
         a.jumpTimer = JumpWindupLength;
-        a.jumpTo = hull;
+        a.jumpTruck = truck;
+        a.jumpTo = LeadHull(a, truck, JumpWindupLength);
         a.moveSpeed = 0f;
         a.speed = 0f;
         a.animState = -1;
         SetState(a, StateJumpWindup);
         return true;
+    }
+
+    // Where the truck's hull will be after 'ahead' seconds plus the flight time of a leap there (one refinement pass).
+    Vector3 LeadHull(Ant a, TruckEntity truck, float ahead)
+    {
+        Vector3 v = Flat(truck.Velocity);
+        Vector3 hull = truck.ClosestHullPoint(a.position);
+        float flight = Mathf.Max(JumpMinAirTime, Flat(hull - a.position).magnitude / a.role.jumpSpeed);
+        Vector3 spot = hull + v * (ahead + flight);
+        flight = Mathf.Max(JumpMinAirTime, Flat(spot - a.position).magnitude / a.role.jumpSpeed);
+        return hull + v * (ahead + flight);
     }
 
     // Locomotion of a hopper: a short hop along the wanted velocity (a hind leg short, half the length).
@@ -2211,6 +2265,7 @@ public partial class AntManager : MonoBehaviour
             len = Mathf.Min(len, Flat(intent.attack.ClosestHullPoint(a.position) - a.position).magnitude);
         Vector3 dir = want / speed;
         a.jumpTravel = true;
+        a.jumpTruck = null;
         a.jumpTo = a.position + dir * len;
         a.jumpTimer = JumpWindupLength;
         a.jumpPhase = 1;
@@ -2229,18 +2284,31 @@ public partial class AntManager : MonoBehaviour
         if (a.jumpPhase == 1)
         {
             a.speed = 0f;
-            TurnTowards(a, Flat(a.jumpTo - a.position), a.role.TurnSpeed * 2f * dt);
+            if (a.jumpTruck != null && !a.jumpTravel && a.jumpTruck.IsAlive) a.jumpTo = LeadHull(a, a.jumpTruck, Mathf.Max(0f, a.jumpTimer));
+            TurnTowards(a, Flat(a.jumpTo - a.position), a.role.TurnSpeed * 4f * dt);
             a.jumpTimer -= dt;
             if (a.jumpTimer <= 0f)
             {
                 Vector3 to = Flat(a.jumpTo - a.position);
+                // Aim error of an attack leap (hoppers are 1.5x less accurate than the perfect lead): a scatter that grows with the range.
+                if (a.jumpTruck != null && !a.jumpTravel)
+                {
+                    Vector2 miss = UnityEngine.Random.insideUnitCircle * (HopperAimError * Mathf.Max(3f, to.magnitude));
+                    to += new Vector3(miss.x, 0f, miss.y);
+                    // Half of the leaps are badly aimed: they land well off the hull (hoppers were sniping).
+                    if (UnityEngine.Random.value < HopperMissChance)
+                    {
+                        Vector2 off = UnityEngine.Random.insideUnitCircle.normalized * Mathf.Max(HopperMissMin, to.magnitude * HopperMissRange);
+                        to += new Vector3(off.x, 0f, off.y);
+                    }
+                }
                 float dist = to.magnitude;
                 Vector3 dir = dist > 0.01f ? to / dist : a.heading;
                 // Lands with the mandibles at the hull.
                 float len = Mathf.Max(2f, dist - a.role.AttackRange * 0.5f);
                 a.jumpFrom = a.position;
                 a.jumpTo = a.position + dir * len;
-                a.jumpTime = Mathf.Max(0.7f, len / a.role.jumpSpeed);
+                a.jumpTime = Mathf.Max(JumpMinAirTime, len / a.role.jumpSpeed);
                 a.jumpHeight = Mathf.Clamp(len * 0.22f, 2f, 14f);
                 a.jumpTimer = 0f;
                 a.jumpPhase = 2;
@@ -2284,7 +2352,7 @@ public partial class AntManager : MonoBehaviour
         a.jumpPhase = 3;
         a.jumpTimer = JumpLandLength;
         a.yOffset = 0f;
-        a.jumpCooldown = a.jumpTravel ? Range(0.3f, 0.8f) : a.role.jumpCooldown * Range(0.8f, 1.4f);
+        a.jumpCooldown = a.jumpTravel ? Range(0.1f, 0.3f) : a.role.jumpCooldown * Range(0.4f, 0.7f);
         SetState(a, StateJumpLand);
         Sfx.Play(Sfx.Id.Bite, a.position, 0.9f);
         // The landing hurts every truck it touches.
@@ -2889,6 +2957,7 @@ public partial class AntManager : MonoBehaviour
             return;
         }
         LoseLimbs(a, amount, sourceId, false);
+        if (a.role.IsGiant) UpdateGiantParts(a, sourceId);
         if (a.Role == AntRoleType.Queen && a.group != null) a.group.system.OnQueenDamaged(a.group, a.health);
         // The group turns on whoever shot it (a fleeing one just runs faster).
         var source = TruckEntity.Find(sourceId);
@@ -2909,7 +2978,8 @@ public partial class AntManager : MonoBehaviour
     void LoseLimbs(Ant a, float amount, int sourceId, bool dead)
     {
         if (a.limbs == null || !a.limbs.HasLimbs || a.cube) return;
-        float fraction = amount / Mathf.Max(1f, a.maxHealth);
+        if (dead && ExplosiveDamage && ExplosionGore(a)) return;
+        float fraction = amount / Mathf.Max(1f, a.maxHealth) * (a.role.IsGiant ? 10f : 1f);   // giants have x10 HP: same share of a hit as before
         int n;
         if (dead)
             n = UnityEngine.Random.value < 0.85f ? 1 + (fraction > 0.5f ? 1 : 0) + (UnityEngine.Random.value < 0.4f ? 1 : 0) : 0;
@@ -3252,7 +3322,17 @@ public partial class AntManager : MonoBehaviour
         }
 
         if (killed) Blood.Pool(a.position, a.role.type == AntRoleType.Queen || a.role.IsGiant ? 3f : a.role.type == AntRoleType.Soldier ? 1.3f : 1f);
-        if (killed) Sfx.Play(a.Role == AntRoleType.Queen ? Sfx.Id.QueenDeath : Sfx.Id.AntDeath, a.position);
+        if (killed)
+        {
+            bool big = a.role.IsGiant || a.Role == AntRoleType.Queen;
+            Sfx.Id death = a.Role == AntRoleType.Queen ? Sfx.Id.QueenDeath
+                : a.role.IsGiant ? Sfx.Id.DeathGiga
+                : a.role.type == AntRoleType.Soldier || a.role.type == AntRoleType.Shield ? Sfx.Id.DeathMid
+                : Sfx.Id.AntDeath;
+            Sfx.Play(death, a.position);
+            // Run over or blown up: a wet splash on top of the death cry.
+            if (ExplosiveDamage || ramKill) Sfx.Play(big ? Sfx.Id.SplashBig : Sfx.Id.SplashSmall, a.position);
+        }
         if (killed && maxCorpses > 0)
         {
             AddCorpse(a);

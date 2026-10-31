@@ -104,11 +104,11 @@ public class TruckEngine : MonoBehaviour
     }
 
     // No payment here: WorldActions does that.
-    public void GrantStage()
+    public void GrantStage(int count = 1)
     {
         EnsureArray();
         int i = EngineIndex;
-        State.engineStages[i] = Mathf.Min(EngineConfig.StageCount, State.engineStages[i] + 1);
+        State.engineStages[i] = Mathf.Clamp(State.engineStages[i] + count, 0, EngineConfig.StageCount);
         Apply();
         Changed?.Invoke();
     }

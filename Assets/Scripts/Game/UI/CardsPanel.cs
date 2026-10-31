@@ -14,6 +14,7 @@ public class CardsPanel : MonoBehaviour
     Text title, footer;
     readonly Text[] columns = new Text[3];
     bool pausedByMe;
+    readonly System.Action[] autoLabels = new System.Action[3];
 
     public bool IsOpen => root != null && root.activeSelf;
 
@@ -53,11 +54,23 @@ public class CardsPanel : MonoBehaviour
             UIFactory.Stretch(headText.rectTransform);
 
             var back = SovietUI.Inset("Back" + c, plate.transform);
-            UIFactory.PlaceCentered(back.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, -22f), new Vector2(490f, 530f));
+            UIFactory.PlaceCentered(back.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, -2f), new Vector2(490f, 490f));
             columns[c] = SovietUI.Label("Rows" + c, plate.transform, 26, TextAnchor.UpperLeft, false);
             columns[c].supportRichText = true;
             columns[c].horizontalOverflow = HorizontalWrapMode.Wrap;
-            UIFactory.PlaceCentered(columns[c].rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, -22f), new Vector2(466f, 510f));
+            UIFactory.PlaceCentered(columns[c].rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, -2f), new Vector2(466f, 470f));
+
+            // Auto-pick switch for this category (same setting as on the level-up screen; needed here because
+            // with auto-pick on the level-up screen no longer opens, so it could not be turned off there).
+            int bit = 1 << c;
+            var toggle = SovietUI.Button("AutoPick" + c, plate.transform, () => { }, out var tLabel, 22);
+            void SetLabel() => tLabel.text = $"автовыбор: {((GameSettings.CardAutoPickMask & bit) != 0 ? SovietUI.Rich.Hi("ВКЛ") : "выкл")}";
+            toggle.onClick.AddListener(() => { GameSettings.CardAutoPickMask ^= bit; SetLabel(); });
+            SetLabel();
+            var tImg = toggle.GetComponent<Image>();
+            if (tImg != null) tImg.color = Color.Lerp(Color.white, Cards.CategoryColor(cat), 0.45f);
+            UIFactory.PlaceCentered((RectTransform)toggle.transform, new Vector2(0.5f, 0.5f), new Vector2(x, -272f), new Vector2(380f, 40f));
+            autoLabels[c] = SetLabel;
         }
 
         footer = SovietUI.Label("Footer", plate.transform, 24, TextAnchor.MiddleCenter, false);
@@ -89,6 +102,7 @@ public class CardsPanel : MonoBehaviour
         title.text = heading;
         for (int c = 0; c < 3; c++) columns[c].text = ColumnText((CardCategory)c, picks);
         footer.text = Tally(picks);
+        foreach (var refresh in autoLabels) refresh?.Invoke();
         root.SetActive(true);
         if (pauseGame && GameManager.Instance != null && !pausedByMe)
         {

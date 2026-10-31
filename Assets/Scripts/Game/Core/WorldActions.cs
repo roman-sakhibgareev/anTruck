@@ -281,15 +281,26 @@ public static class WorldActions
     // Engine upgrades (ENGINE_UPGRADES.md). Price of the next stage of the installed engine, 0 when all are bought.
     public static int EngineStagePrice(int stage) => stage >= 0 && stage < EngineConfig.StageCount ? EngineConfig.Stages[stage].price : 0;
 
-    // Buys the next stage (1 -> 2 -> 3, in order) of the installed engine.
-    public static bool TryBuyEngineStage(int playerId)
+    // Price of reaching stage index 'target' (0-based) from 'owned' stages: the skipped lower stages are paid too.
+    public static int EngineStagesPrice(int owned, int target)
+    {
+        int sum = 0;
+        for (int s = Mathf.Max(0, owned); s <= target && s < EngineConfig.StageCount; s++) sum += EngineConfig.Stages[s].price;
+        return sum;
+    }
+
+    // Buys stage index 'target' (0-based; -1 = the next one) of the installed engine. Stages below it that are not
+    // owned yet come with it, so the price is the sum of all of them.
+    public static bool TryBuyEngineStage(int playerId, int target = -1)
     {
         var game = GameManager.Instance;
         var truck = game != null ? game.TruckOfPlayer(playerId) : null;
         if (truck == null || truck.Engine == null || truck.Health.IsDead || truck.Loadout.Previewing) return false;
         int stage = truck.Engine.Stage;
-        if (stage >= EngineConfig.StageCount || !game.baseController.TrySpend(EngineStagePrice(stage))) return false;
-        truck.Engine.GrantStage();
+        if (target < 0) target = stage;
+        if (stage >= EngineConfig.StageCount || target < stage || target >= EngineConfig.StageCount) return false;
+        if (!game.baseController.TrySpend(EngineStagesPrice(stage, target))) return false;
+        truck.Engine.GrantStage(target - stage + 1);
         game.Save();
         return true;
     }
@@ -422,7 +433,10 @@ public static class WorldActions
         if (part.upgradeOf != null && loadout.GetWeapon(mountIndex) != part.upgradeOf) return false;
         if (part.slot == PartSlot.Cargo && !part.isDefault) return false;   // no carry limit any more: cargo tiers are off sale
         if (!game.baseController.TrySpend(part.price)) return false;
+        var oldRevive = part.slot == PartSlot.Revive ? loadout.Get(PartSlot.Revive) : null;
         loadout.Install(part);
+        // Second wind is consumable: the purchase grants its charges once, the hangar does not refill them.
+        if (part.slot == PartSlot.Revive) truck.Health.GrantReviveCharges(part.reviveCharges - (oldRevive != null ? oldRevive.reviveCharges : 0));
         game.Save();
         return true;
     }

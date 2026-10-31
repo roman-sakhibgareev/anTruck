@@ -26,6 +26,7 @@ public class LocalTruckInput : MonoBehaviour
 
             if (kb.fKey.wasPressedThisFrame) truck.QueueAction(TruckActions.Flip);
             if (kb.enterKey.wasPressedThisFrame || kb.rKey.wasPressedThisFrame) truck.QueueAction(TruckActions.Respawn);
+            if (kb.rKey.wasPressedThisFrame && truck.IsAlive && truck.Weapons != null) truck.Weapons.ReloadAll();
             if (kb.eKey.wasPressedThisFrame) truck.QueueAction(TruckActions.Interact);
             if (kb.tKey.wasPressedThisFrame) TruckWeapons.ManualAim = !TruckWeapons.ManualAim;
             // Tab: the weapons' target moves to the next enemy (nearest first).

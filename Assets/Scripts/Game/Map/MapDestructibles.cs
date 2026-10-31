@@ -57,7 +57,7 @@ public static class MapDestructibles
     public static KindParams Params(DestructKind k) => table[(int)k];
 
     const float DebrisRange = 140f;      // no debris pieces for breaks farther than this from the camera
-    const int DebrisPerFrame = 24;
+    const int DebrisPerFrame = 60;
     const int RebuildsPerFrame = 2;
 
     static readonly Dictionary<long, DestructibleChunk> chunks = new Dictionary<long, DestructibleChunk>();
@@ -68,7 +68,7 @@ public static class MapDestructibles
     static Updater updater;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-    static void ResetStatics() { chunks.Clear(); dirty.Clear(); looseProps.Clear(); ruins.Clear(); ruinRoot = null; updater = null; cube = null; }
+    static void ResetStatics() { chunks.Clear(); dirty.Clear(); looseProps.Clear(); ruins.Clear(); ruinRoot = null; updater = null; cube = null; broken.Clear(); ruinKeys.Clear(); liveScene = ulong.MaxValue; }
 
     public static Mesh CubeMesh
     {
@@ -91,6 +91,8 @@ public static class MapDestructibles
         if (c.data == null) return;
         mapHalf = c.data.mapHalf; chunkSize = c.data.chunkSize;
         chunks[Key(c.data.cx, c.data.cz)] = c;
+        // A chunk that appears after a load (or is re-enabled) gets the saved destroyed state.
+        if (c.gameObject.scene.handle.GetRawData() == liveScene) ApplyPending(c);
     }
 
     internal static void Unregister(DestructibleChunk c)
@@ -206,6 +208,16 @@ public static class MapDestructibles
         return broke;
     }
 
+    const float SmashSpeed = 30f / 3.6f;      // m/s along the contact normal
+    const float SmallLength = 6f, SmallHeight = 2.5f;   // footprint side / height below which a prop counts as smaller than a truck
+
+    static bool IsSmall(DestructibleChunk c, int i)
+    {
+        if ((DestructKind)c.data.kind[i] == DestructKind.Rock) return false;
+        if (c.data.halfX == null || c.data.halfX.Length == 0) return false;
+        return Mathf.Max(c.data.halfX[i], c.data.halfZ[i]) * 2f <= SmallLength && c.data.height[i] <= SmallHeight;
+    }
+
     // Truck contact. Momentum along the contact normal decides: smashed (break), shoved loose (rocks, barrels,
     // crates, cars) or nothing (a normal collision). 'keep' = share of the truck's speed it keeps, 'damageScale' =
     // share of the impact damage that still applies. Returns false when nothing happened.
@@ -217,6 +229,13 @@ public static class MapDestructibles
         var kp = Params((DestructKind)c.data.kind[i]);
         float momentum = truckMass * approach;
         if (momentum >= kp.breakMomentum)
+        {
+            c.Break(i, -normal);
+            keep = kp.speedKeep; damageScale = kp.ramDamage;
+            return true;
+        }
+        // Anything smaller than a truck (not a rock) is smashed at 30 km/h whatever the truck weighs.
+        if (approach >= SmashSpeed && IsSmall(c, i))
         {
             c.Break(i, -normal);
             keep = kp.speedKeep; damageScale = kp.ramDamage;
@@ -288,6 +307,98 @@ public static class MapDestructibles
     {
         float f = ArmorFactor((DestructKind)c.data.kind[i], caliberMm);
         return f > 0f && c.Hurt(i, PropDamage(caliberMm) * f, dir);
+    }
+
+    // ---- Saved destroyed state (DEBRIS_AND_RUINS.md): objects smashed by the player (not shoved loose ones) ----
+    // Packed (cx << 48 | cz << 32 | index). Applied to a chunk when it registers in the live scene.
+    static readonly HashSet<long> broken = new HashSet<long>();
+    static readonly HashSet<long> ruinKeys = new HashSet<long>();
+    static ulong liveScene = ulong.MaxValue;
+
+    static long Pack(int cx, int cz, int i) => ((long)cx << 48) | ((long)cz << 32) | (uint)i;
+
+    internal static void NoteBroken(int cx, int cz, int i) => broken.Add(Pack(cx, cz, i));
+
+    // One ruin per object, even if the chunk re-registers.
+    internal static bool ClaimRuin(int cx, int cz, int i) => ruinKeys.Add(Pack(cx, cz, i));
+
+    public static int BrokenCount => broken.Count;
+
+    public static long[] CaptureDestroyed()
+    {
+        var a = new long[broken.Count];
+        broken.CopyTo(a);
+        return a;
+    }
+
+    static void ApplyPending(DestructibleChunk c)
+    {
+        var list = new List<int>();
+        long pre = Pack(c.data.cx, c.data.cz, 0);
+        foreach (long k in broken) if ((k & ~0xffffffffL) == pre) list.Add((int)(k & 0xffffffffL));
+        if (list.Count > 0) c.ApplyDestroyed(list);
+    }
+
+    // Start of a game: new game = everything intact, load = the saved list (null in old saves).
+    public static void ResetWorld(long[] saved)
+    {
+        broken.Clear(); ruinKeys.Clear();
+        foreach (var c in chunks.Values) c.Revive();
+        dirty.Clear();
+        foreach (var g in ruins) if (g != null) Object.Destroy(g);
+        ruins.Clear();
+        foreach (var g in looseProps) if (g != null) Object.Destroy(g);
+        looseProps.Clear();
+        DebrisSystem.Clear();
+        liveScene = ulong.MaxValue;
+        foreach (var c in chunks.Values) { liveScene = c.gameObject.scene.handle.GetRawData(); break; }
+        if (saved != null)
+        {
+            foreach (long k in saved) broken.Add(k);
+            foreach (var c in chunks.Values) ApplyPending(c);
+        }
+    }
+
+    // ---- Test helpers (F1 debug) ----
+
+    // Breaks the nearest live object of a kind within 'reach' of a point, pushed along 'dir'. Returns false when none is near.
+    public static bool DebugBreakNearest(Vector3 p, float reach, int kind, Vector3 dir)
+    {
+        float best = reach;
+        DestructibleChunk bc = null; int bi = -1;
+        int x1 = ChunkRange(p, reach + 12f, out int x0, out int z0, out int z1);
+        for (int cx = x0; cx <= x1; cx++)
+        for (int cz = z0; cz <= z1; cz++)
+        {
+            if (!chunks.TryGetValue(Key(cx, cz), out var c)) continue;
+            for (int i = 0; i < c.Count; i++)
+            {
+                if (!c.IsAlive(i) || (kind >= 0 && c.data.kind[i] != kind)) continue;
+                float gap = c.GapTo(i, p, 4f);
+                if (gap < best) { best = gap; bc = c; bi = i; }
+            }
+        }
+        if (bc == null) return false;
+        bc.Break(bi, dir);
+        return true;
+    }
+
+    // Any scenery material (colour source for synthetic debris), or null when no chunk is loaded.
+    public static Material AnyMaterial()
+    {
+        foreach (var c in chunks.Values) { var mr = c.GetComponent<MeshRenderer>(); if (mr != null && mr.sharedMaterial != null) return mr.sharedMaterial; }
+        return null;
+    }
+
+    // Spawns a debris burst of a kind at a point without needing a real prop (uses 'template' for colours).
+    public static void DebugBurst(DestructKind kind, Vector3 pos, Vector3 dir, Material template)
+    {
+        var kp = Params(kind);
+        float half = kind == DestructKind.House ? 4f : kind == DestructKind.Shed ? 2f : kind == DestructKind.Vehicle ? 1.2f : kind == DestructKind.Rock ? 1.2f : 0.6f;
+        float h = kind == DestructKind.House ? 4f : kind == DestructKind.Tree ? 5f : 1.2f;
+        DebrisSystem.Burst(kind, pos, half, half, 0f, h, dir, null, template);
+        if (kp.ruin > 0f && template != null)
+            RegisterRuin(RuinBuilder.Build(pos, half, half, 0f, h, kp.ruin, new[] { template }));
     }
 
     static GameObject ruinRoot;

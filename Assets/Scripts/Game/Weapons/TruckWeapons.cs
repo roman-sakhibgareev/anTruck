@@ -2,10 +2,10 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 
-// Weapon mount points of a truck. Every mount has a slot: a weapon standing on a stack of
-// spacers. Any number of slots can be filled at once (the garage currently offers only the
-// first, unlockedMounts = 1). Installing a weapon picks the spacer stack (see ChooseSpacers),
-// builds spacers + weapon model on the mount and drives it with a WeaponController.
+// Weapon mount points of a truck. Every mount has a slot: a weapon cradle on a fixed pedestal.
+// Any number of slots can be filled at once (the garage currently offers only the first,
+// unlockedMounts = 1). Installing a weapon picks the pedestal height (see ChooseStandHeight),
+// builds pedestal + weapon model on the mount and drives it with a WeaponController.
 public class TruckWeapons : MonoBehaviour
 {
     public TruckStats stats;
@@ -35,10 +35,10 @@ public class TruckWeapons : MonoBehaviour
     {
         public int mountIndex;
         public WeaponDefinition weapon;
-        public SpacerCatalog.Spacer[] spacers = new SpacerCatalog.Spacer[0];
+        public float standHeight;           // fixed pedestal (WeaponStand) under the cradle
         public WeaponClearance.Result clearance;
         public WeaponController controller;
-        public GameObject root;             // spacers + weapon model
+        public GameObject root;             // pedestal + weapon model
     }
 
     // Stat values of one mounted weapon with this truck's cards and parts.
@@ -53,6 +53,18 @@ public class TruckWeapons : MonoBehaviour
         public float Spread => stats.GetWeapon(weapon, StatType.Spread);
         public float TurnSpeed => stats.GetWeapon(weapon, StatType.TurnSpeed);
         public float ReloadSpeed => stats.ReloadSpeed;
+        public float MagazineFactor => stats.MagazineFactor;
+    }
+
+    // True when some mounted weapon has a magazine (the ammo capacity card is offered then).
+    public bool HasMagazineWeapon
+    {
+        get
+        {
+            foreach (var s in Slots)
+                if (s.weapon != null && s.weapon.magazine > 0) return true;
+            return false;
+        }
     }
 
     // Manual mode (T): truck weapons aim at the crosshair and fire while the left mouse button is held.
@@ -73,7 +85,7 @@ public class TruckWeapons : MonoBehaviour
         }
     }
 
-    // Which mounts switch to manual fire when manual mode is on (default: all). Saved per mount index.
+    // Which mounts are manual (default: none = auto). A manual mount holds fire unless manual aim (T) is on. Saved per mount index.
     // Trailer guns are keyed by trailer, not by mount index: the index shifts when the mount set changes.
     string ManualMountKey(int mount) => IsTrailerMount(mount) ? "weapons.manualTrailer" + TrailerOfMount(mount) : "weapons.manualMount" + mount;
     public bool IsManualMountOf(int mount) => PlayerPrefs.GetInt(ManualMountKey(mount), 0) != 0;
@@ -160,6 +172,13 @@ public class TruckWeapons : MonoBehaviour
         stats.PrimaryWeapon = null;
     }
 
+    // R: reload every magazine weapon that is not full.
+    public void ReloadAll()
+    {
+        foreach (var s in Slots)
+            if (s.controller != null) s.controller.ReloadNow();
+    }
+
     public Slot GetSlot(int mount) => Slots[mount];
     public WeaponController Primary => Slots.Length > 0 && Slots[0].controller != null ? Slots[0].controller : null;
     public WeaponDefinition PrimaryWeapon => Slots.Length > 0 ? Slots[0].weapon : null;
@@ -191,13 +210,13 @@ public class TruckWeapons : MonoBehaviour
         slot.controller = null;
         slot.weapon = weapon;
         slot.clearance = null;
-        slot.spacers = new SpacerCatalog.Spacer[0];
+        slot.standHeight = 0f;
 
         if (weapon != null)
         {
-            slot.spacers = IsTrailerMount(mountIndex)
-                ? ChooseTrailerSpacers(mountIndex, weapon, out slot.clearance)
-                : ChooseSpacers(mountIndex, weapon, out slot.clearance, null);
+            slot.standHeight = IsTrailerMount(mountIndex)
+                ? ChooseTrailerStand(mountIndex, weapon, out slot.clearance)
+                : ChooseStandHeight(mountIndex, weapon, out slot.clearance, null);
             Build(slot);
         }
         if (mountIndex == 0) stats.PrimaryWeapon = weapon;
@@ -218,54 +237,58 @@ public class TruckWeapons : MonoBehaviour
             if (s.controller != null) s.controller.ResetAim();
     }
 
-    // ---------- Spacer choice ----------
+    // ---------- Pedestal height ----------
 
-    // Spacer stack of the weapon's class. A stack is acceptable when the barrel axis is at least
-    // 0.35 m above the cab roof (README rule), the barrel clears the truck through 360° at level
-    // aim, the rotating base never touches the truck and the barrel can dip at least
-    // TruckDefinition.requiredDepressionOverCab over the cab. Among acceptable stacks the one
-    // with the smallest ground dead zone next to the truck wins (the lower one on a tie): a
-    // little height lets the barrel dip over the cab, too much height lifts it over ants that
-    // hug the truck. 'report' gets every candidate.
-    public SpacerCatalog.Spacer[] ChooseSpacers(int mountIndex, WeaponDefinition weapon, out WeaponClearance.Result result,
-        List<KeyValuePair<SpacerCatalog.Spacer[], WeaponClearance.Result>> report)
+    const float StandStep = 0.05f;
+    const float StandMax = 3f;
+    // How far the barrel may have to lift when it swings over the cab (degrees above level; negative = it must still be
+    // able to aim that far DOWN over the cab). Above 0 the short launchers rested aimed into the cab (user report: RK-5,
+    // RPG-7, S-5/S-8/S-13, Ataka, Vikhr, Fagot, Kornet); at 0 the barrel only skimmed the roof level, leaving a blind zone
+    // of several metres in front of the cab (user report 2026-10-30). Capped by the weapon's own minElevation.
+    const float MaxLiftOverCab = -10f;
+
+    // Pedestal height: the lowest one at which the rotating cradle never touches the truck and the barrel never has to
+    // lift more than MaxLiftOverCab to clear it (real truck mounts carry the barrel just over the cab roof). The limit only shrinks as the pedestal grows, so it is a bisection
+    // (a few clearance checks instead of one per step). 'report' gets every candidate checked.
+    public float ChooseStandHeight(int mountIndex, WeaponDefinition weapon, out WeaponClearance.Result result,
+        List<KeyValuePair<float, WeaponClearance.Result>> report)
     {
-        result = null;
-        var stacks = spacerCatalog != null ? spacerCatalog.Stacks(weapon.spacerClass) : new List<SpacerCatalog.Spacer[]> { new SpacerCatalog.Spacer[0] };
-        SpacerCatalog.Spacer[] chosen = null;
-        foreach (var stack in stacks)
+        bool Ok(float h, out WeaponClearance.Result r)
         {
-            var r = Analyze(mountIndex, weapon, SpacerCatalog.Height(stack));
-            report?.Add(new KeyValuePair<SpacerCatalog.Spacer[], WeaponClearance.Result>(stack, r));
-            bool ok = r.readmeRuleOk && r.barrelClearAtLevel && r.baseClear
-                      && -r.lowestLimitOverCab >= definition.requiredDepressionOverCab - 0.01f;
-            if (ok && (chosen == null || r.deadZoneMax < result.deadZoneMax - 0.05f))
-            {
-                chosen = stack;
-                result = r;
-            }
+            r = Analyze(mountIndex, weapon, h);
+            report?.Add(new KeyValuePair<float, WeaponClearance.Result>(h, r));
+            return r.baseClear && r.lowestLimitOverCab <= Mathf.Max(MaxLiftOverCab, weapon.minElevation);
         }
-        if (chosen == null)
+
+        float lo = WeaponStand.MinHeight, hi = StandMax;
+        if (Ok(lo, out result)) return lo;
+        if (!Ok(hi, out var top))
         {
-            // Nothing passes: take the tallest stack and let the elevation limits keep the barrel safe.
-            chosen = stacks[stacks.Count - 1];
-            result = Analyze(mountIndex, weapon, SpacerCatalog.Height(chosen));
-            Debug.LogWarning($"{weapon.displayName}: no spacer stack passes the clearance checks on mount {mountIndex}. {result.Summary()}");
+            result = top;
+            Debug.LogWarning($"{weapon.displayName}: no pedestal height clears the truck on mount {mountIndex}. {result.Summary()}");
+            return hi;
         }
-        return chosen;
+        result = top;
+        while (hi - lo > StandStep)
+        {
+            float mid = (lo + hi) * 0.5f;
+            if (Ok(mid, out var r)) { hi = mid; result = r; }
+            else lo = mid;
+        }
+        return Mathf.Ceil(hi / 0.01f) * 0.01f;
     }
 
-    // A trailer gun stands on the trailer's deck: the lowest spacer stack, and the barrel checked against the
-    // deck and the truck body (as they are with the trailer straight behind the truck). No cab-roof rule:
-    // the gun is behind the cab, the clearance only keeps the barrel out of the truck and the deck.
-    SpacerCatalog.Spacer[] ChooseTrailerSpacers(int mountIndex, WeaponDefinition weapon, out WeaponClearance.Result result)
+    // A trailer gun stands on the trailer's deck: the lowest pedestal whose barrel clears the deck and the truck body at
+    // level aim (as they are with the trailer straight behind the truck). No cab-roof rule: the gun is behind the cab.
+    float ChooseTrailerStand(int mountIndex, WeaponDefinition weapon, out WeaponClearance.Result result)
     {
-        var stacks = spacerCatalog != null ? spacerCatalog.Stacks(weapon.spacerClass) : new List<SpacerCatalog.Spacer[]> { new SpacerCatalog.Spacer[0] };
-        SpacerCatalog.Spacer[] chosen = stacks[0];
-        foreach (var stack in stacks)
-            if (SpacerCatalog.Height(stack) < SpacerCatalog.Height(chosen)) chosen = stack;
-        result = AnalyzeTrailer(mountIndex, weapon, SpacerCatalog.Height(chosen));
-        return chosen;
+        for (float h = WeaponStand.MinHeight; h <= WeaponStand.MinHeight + 1.5f; h += StandStep)
+        {
+            result = AnalyzeTrailer(mountIndex, weapon, h);
+            if (result.barrelClearAtLevel && result.baseClear) return h;
+        }
+        result = AnalyzeTrailer(mountIndex, weapon, WeaponStand.MinHeight);
+        return WeaponStand.MinHeight;
     }
 
     WeaponClearance.Result AnalyzeTrailer(int mountIndex, WeaponDefinition weapon, float spacerHeight)
@@ -338,13 +361,7 @@ public class TruckWeapons : MonoBehaviour
         root.SetParent(mount, false);
         slot.root = root.gameObject;
 
-        Transform top = root;
-        foreach (var spacer in slot.spacers)
-        {
-            var s = Instantiate(spacer.model, top, false);
-            s.name = spacer.id;
-            top = FindDeep(s.transform, spacer.id + "_Top") ?? s.transform;
-        }
+        Transform top = WeaponStand.Build(root, slot.weapon, slot.standHeight);
 
         var model = Instantiate(slot.weapon.model, top, false);
         model.name = slot.weapon.id;
@@ -373,6 +390,7 @@ public class TruckWeapons : MonoBehaviour
         int owner = entity != null ? entity.Id : 0;
         controller.Initialize(slot.weapon, yaw, pitch, muzzles.ToArray(), owner, owner * 31 + slot.mountIndex + 1);
         controller.rocketStubs = stubs.ToArray();
+        controller.ResetAim();   // rest pose inside the clearance limits
         controller.spinNode = FindDeep(model.transform, prefix + "_Spin");
         controller.enabled = firing;
         slot.controller = controller;
