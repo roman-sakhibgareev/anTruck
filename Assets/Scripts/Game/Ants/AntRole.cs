@@ -78,7 +78,7 @@ public class AntRole : ScriptableObject
     public float jumpMaxRange = 24f;
     public float jumpCooldown = 4f;
     [Tooltip("Damage of the landing (to the truck it lands on).")]
-    public float jumpDamage = 18f;
+    public float jumpDamage = 6f;
     [Tooltip("Flight speed along the ground, m/s.")]
     public float jumpSpeed = 16f;
     [HideInInspector] public bool modelV2;

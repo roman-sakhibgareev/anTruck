@@ -34,15 +34,15 @@ MonoBehaviour:
   walkSpeed: 5.46
   runSpeed: 12.599999
   turnSpeed: 0
-  health: 56
-  damageToUnits: 8
-  damageToStructures: 4
-  biteInterval: 1.1
+  health: 25.2
+  damageToUnits: 5
+  damageToStructures: 2.5
+  biteInterval: 1.2
   attackReach: 0.6
   jumpMinRange: 8
   jumpMaxRange: 60
   jumpCooldown: 4
-  jumpDamage: 18
+  jumpDamage: 6
   jumpSpeed: 80
   modelV2: 1
   giantModel: 0

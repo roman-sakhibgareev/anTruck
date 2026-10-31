@@ -201,7 +201,7 @@ public static class AntAssetBuilder
                 targetWalk = 1.6f, targetRun = 3.2f },
             new RoleSpec { type = AntRoleType.Hopper, name = "Прыгун", scale = 1f, size = new Vector3(3.3f, 1.9f, 4.2f), center = 0.9f,
                 hitRadius = 0.5f, hitHalf = 1.3f, collision = 1.3f, walk = 1.5f, run = 3.75f, sprint = 12.3f, turn = 71f, deathRest = 0.02f, cripple = 1.09f,
-                cube = new Color(0.3f, 0.7f, 0.2f), health = 56f, dmgUnits = 8f, dmgStructures = 4f, bite = 1.1f, reach = 0.6f, xp = 3, biomass = 2,
+                cube = new Color(0.3f, 0.7f, 0.2f), health = 25.2f, dmgUnits = 5f, dmgStructures = 2.5f, bite = 1.2f, reach = 0.6f, xp = 3, biomass = 2,
                 targetWalk = 2.6f, targetRun = 6f },
             new RoleSpec { type = AntRoleType.Giant, name = "Гигант-громила", scale = 1f, size = new Vector3(25.8f, 13f, 35.2f), center = 6f,
                 hitRadius = 3.8f, hitHalf = 10.5f, collision = 10.5f, walk = 3.58f, run = 7.81f, sprint = 12f, turn = 20.6f, deathRest = 0.76f, cripple = 2.14f,
