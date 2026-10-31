@@ -1331,10 +1331,16 @@ public partial class AntManager : MonoBehaviour
 
         if (dist < r)
         {
-            if (truck.Speed >= roadkillSpeed && a.Role != AntRoleType.Queen && a.rammedTimer <= 0f)
+            Vector3 normal = dist > 0.001f ? delta / dist : Flat(a.position - t.position);
+            if (normal.sqrMagnitude < 1e-6f) normal = t.right;
+            normal = Flat(normal).normalized;
+            // Ram only by the truck's speed INTO the ant: an ant catching the rear bumper of a fleeing truck
+            // (or brushed along the side) is not run over.
+            float impactSpeed = Vector3.Dot(Flat(truck.Velocity), normal);
+            if (impactSpeed >= roadkillSpeed && a.Role != AntRoleType.Queen && a.rammedTimer <= 0f)
             {
                 a.rammedTimer = roadkillCooldown;
-                RamImpact(a, truck, closest);
+                RamImpact(a, truck, closest, 1f, 1f, impactSpeed);
                 if ((a.affixes & EliteAffix.Spiked) != 0)
                 {
                     WorldActions.ApplyDamage(truck.Id, settings.spikeDamage, a.id);
@@ -1343,12 +1349,10 @@ public partial class AntManager : MonoBehaviour
                 Blood.Hit(a.AimPoint, truck.transform.forward + Vector3.up * 0.3f, roadkillDamage, false);
                 Sfx.Play(Sfx.Id.Squash, a.position);
                 ramKill = true;
-                WorldActions.ApplyDamage(a.id, roadkillDamage * truck.Speed / roadkillSpeed * (truck.Stats != null ? truck.Stats.RamMultiplier : 1f) * (a.role.IsGiant ? ramGiantDamageFactor : 1f), truck.Id);
+                WorldActions.ApplyDamage(a.id, roadkillDamage * impactSpeed / roadkillSpeed * (truck.Stats != null ? truck.Stats.RamMultiplier : 1f) * (a.role.IsGiant ? ramGiantDamageFactor : 1f), truck.Id);
                 ramKill = false;
                 if (!a.alive) return true;
             }
-            Vector3 normal = dist > 0.001f ? delta / dist : t.right * (Vector3.Dot(a.position - t.position, t.right) >= 0f ? 1f : -1f);
-            normal = Flat(normal).normalized;
             // Soft: move out a part of the overlap per frame; never deeper than half the radius.
             float depth = r - dist;
             float push = Mathf.Max(depth * Mathf.Min(1f, truckPushStrength * dt), depth - r * 0.5f);
@@ -1468,9 +1472,9 @@ public partial class AntManager : MonoBehaviour
 
     // The truck hits an ant at speed: the ant is stunned (longer the faster), the truck takes damage
     // by speed and ant weight. Shield ants stay in the wall (no stun, light impact); giants stun briefly.
-    void RamImpact(Ant a, TruckEntity truck, Vector3 point, float stunMul = 1f, float selfMul = 1f)
+    void RamImpact(Ant a, TruckEntity truck, Vector3 point, float stunMul = 1f, float selfMul = 1f, float impactSpeed = -1f)
     {
-        float speed = truck.Speed;
+        float speed = impactSpeed >= 0f ? impactSpeed : truck.Speed;
         float k = Mathf.InverseLerp(roadkillSpeed, Mathf.Max(roadkillSpeed + 1f, ramFullSpeed), speed);
         if (a.role.type != AntRoleType.Shield)
         {
