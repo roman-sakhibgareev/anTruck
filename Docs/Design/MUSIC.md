@@ -17,6 +17,7 @@ Known gaps: only calmMusic1/fightMusic1 are verified as a matched pair by name; 
 
 ## Implementation log
 - 2026-10-31: first version.
+- 2026-11-01: first-run volume defaults: music 15%, engine 30%, effects 30% (`GameSettings.Default*Volume`; saved slider values still win).
 
 ## Ant voices (2026-10-31)
 Recordings from `FromUser/*` copied to `Resources/Sfx` as banks: `death_small_` (worker/hopper/light/other), `death_mid_` (soldier/shield), `death_giga_` (giants), `death_queen_`, `splash_small_`/`splash_big_` (played on top of the death cry when the kill was a ram or an explosive hit, via `ramKill` / `AntManager.ExplosiveDamage` in `Kill`), `chat_` (idle/attack chatter, `AntManager.Chatter.cs`; giants use `ChatterGiga` = same clips at 0.55 pitch, louder, as the bass boost). Not yet tested in the editor.

@@ -62,25 +62,28 @@ public static class GameSettings
         set { targetMode = value; }
     }
 
+    // First-run audio levels (used until the player moves a slider).
+    public const float DefaultEffectsVolume = 0.3f, DefaultEngineVolume = 0.3f, DefaultMusicVolume = 0.15f;
+
     // Volume of all sound except the truck engine (guns, impacts, ants, interface, weather), 0..1.
     // Migrates the old single "audio.volume" value when the new key was never saved.
     public static float EffectsVolume
     {
-        get { return PlayerPrefs.GetFloat("audio.effects", PlayerPrefs.GetFloat("audio.volume", 1f)); }
+        get { return PlayerPrefs.GetFloat("audio.effects", PlayerPrefs.GetFloat("audio.volume", DefaultEffectsVolume)); }
         set { PlayerPrefs.SetFloat("audio.effects", Mathf.Clamp01(value)); PlayerPrefs.Save(); }
     }
 
     // Background music volume, 0..1.
     public static float MusicVolume
     {
-        get { return PlayerPrefs.GetFloat("audio.music", 0.5f); }
+        get { return PlayerPrefs.GetFloat("audio.music", DefaultMusicVolume); }
         set { PlayerPrefs.SetFloat("audio.music", Mathf.Clamp01(value)); PlayerPrefs.Save(); }
     }
 
     // Volume of the truck engine only, 0..1 (same migration from the old single value).
     public static float EngineVolume
     {
-        get { return PlayerPrefs.GetFloat("audio.engine", PlayerPrefs.GetFloat("audio.volume", 1f)); }
+        get { return PlayerPrefs.GetFloat("audio.engine", PlayerPrefs.GetFloat("audio.volume", DefaultEngineVolume)); }
         set { PlayerPrefs.SetFloat("audio.engine", Mathf.Clamp01(value)); PlayerPrefs.Save(); }
     }
 

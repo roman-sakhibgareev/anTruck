@@ -14,7 +14,7 @@ public class MusicManager : MonoBehaviour
     static readonly string[] CalmNames = { "calmMusic1", "calm4", "calm5" };
     static readonly string[] FightNames = { "fightMusic1", "fightMusic2", "fightMusic3", "fightWithBeat" };
 
-    public static float Volume = 0.5f;  // set from GameSettings by the menu
+    public static float Volume = GameSettings.DefaultMusicVolume;  // set from GameSettings by the menu
 
     AudioSource[] src = new AudioSource[2];
     int cur;                            // index of the audible source

@@ -19,8 +19,8 @@ public class Sfx : MonoBehaviour
 
     static Sfx instance;
     // Volume of everything but the engine (effects slider) and of the engine alone (engine slider).
-    public static float MasterVolume = 1f;
-    public static float EngineVolume = 1f;
+    public static float MasterVolume = GameSettings.DefaultEffectsVolume;
+    public static float EngineVolume = GameSettings.DefaultEngineVolume;
 
     // Test readout of what the engine voice is doing (pitch / volume before the sliders).
     // Tests: set to a list to record one line per frame (gear, shift flag, rpm, pitch, volume).
