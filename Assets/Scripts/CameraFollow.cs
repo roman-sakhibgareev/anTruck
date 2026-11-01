@@ -28,8 +28,11 @@ public class CameraFollow : MonoBehaviour
     // Caps a single frame's mouse delta so hitches / cursor capture don't snap the camera around.
     public float maxDeltaPerFrame = 150f;
 
+    // Base zoom speed x3 (2026-11-01). Applied in code because the scene serializes zoomPerScroll.
+    const float ZoomBoost = 3f;
+
     [Header("Scroll wheel zoom")]
-    // Distance per scroll unit, times GameSettings.ZoomSpeed.
+    // Distance per scroll unit, times ZoomBoost and GameSettings.ZoomSpeed.
     public float zoomPerScroll = 0.08f;
 
     [Header("Speed feel (physics-neutral)")]
@@ -218,7 +221,7 @@ public class CameraFollow : MonoBehaviour
             if (TruckWeapons.ManualAim && mouse.rightButton.wasPressedThisFrame) Scoped = !Scoped;
             if (Mathf.Abs(scroll) > 0.01f)
             {
-                float step = scroll * zoomPerScroll * GameSettings.ZoomSpeed;
+                float step = scroll * zoomPerScroll * ZoomBoost * GameSettings.ZoomSpeed;
                 if (Scoped) scopeFov = Mathf.Clamp(scopeFov - step * 4f, minScopeFov, maxScopeFov);
                 else if (TruckWeapons.ManualAim)
                 {

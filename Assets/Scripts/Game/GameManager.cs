@@ -162,7 +162,13 @@ public class GameManager : MonoBehaviour
         if (garage != null && garage.IsOpen && (IsDefeated || (IsStarted && IsTruckDead))) garage.Close();
         float wanted = WantedTimeScale();
         if (!Mathf.Approximately(Time.timeScale, wanted)) Time.timeScale = wanted;
-        if (!IsStarted) return;
+        if (!IsStarted)
+        {
+            // Main menu: Esc closes the topmost sub-screen (slots, settings, help, stats, confirm).
+            var mkb = Keyboard.current;
+            if (mkb != null && mkb.escapeKey.wasPressedThisFrame && menu != null) menu.CloseTopScreen();
+            return;
+        }
         float dt = Time.deltaTime;
         GameTime += dt;
         Streak.Tick(dt);

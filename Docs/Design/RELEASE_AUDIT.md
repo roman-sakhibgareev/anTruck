@@ -9,7 +9,7 @@ Status: in progress (started 2026-11-01). Pass 1 (release gating, allocations, s
 ## Decisions / fixes
 | Area | Finding | Fix |
 |---|---|---|
-| Release gating | F1 overlay (cheats, teleport, grants), F2/F4 time speed, F3 tuning, F5 coords worked in release builds | `DevMode.Enabled` = Editor, Development build, or `-dev` command-line arg; keys and the help "Отладка" block only then |
+| Release gating | F1 overlay (cheats, teleport, grants), F2/F4 time speed, F3 tuning, F5 coords worked in release builds | Was: `DevMode.Enabled` = Editor, Development build, or `-dev` arg. Now always on (see log 2026-11-01) |
 | Release gating | `DebugOptions` cheat flags are serialized in the scene; one saved on would ship | Cleared in `Awake` when not `DevMode` (scene values were all 0) |
 | Surfaces bug | `Surfaces.building` stayed true when the build coroutine died with its owner (scene reload for New game/Load, destroyed truck) -> map never rebuilt, every point read as Grass (road grip lost) | Build counts as alive only while it advances each frame; generation counter drops superseded builds |
 | Saves perf | Menus parsed whole saves (80-270 KB) 6-12 times per refresh | Small `SaveHeader` parse, cached by file time + size, cleared on save/delete; `TryLoad` still does the full parse |
@@ -41,3 +41,5 @@ New game; polygon: rocket pod 24 / top-attack ATGM / rail missiles given, tracke
 ## Implementation log
 - 2026-11-01: pass 1 (table above).
 - 2026-11-01: pass 2: timed autosave, hangar-ray culling, polygon height bug, Play Mode smoke test.
+
+- 2026-11-01: DevMode.Enabled is now always true (user decision): F1-F5 work in every build, test zips go to friends. -dev arg no longer needed.
