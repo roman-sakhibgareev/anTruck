@@ -10,15 +10,17 @@ using UnityEngine;
 // palette texture (colours come from mesh UVs), so extra plant kinds add few state changes. Draw distance/density are
 // the "Трава" graphics option (GraphicsApplier).
 // Not destructible: trucks and ammo pass through; only explosions clear it (Clear, called from shell bursts and
-// exploding ants) and it does not regrow. Nothing is saved: a reloaded game has all of it back. The terrain asset is
-// left as found (prototypes emptied when this object is destroyed) because Play Mode edits of the TerrainData persist
-// in the Editor.
+// exploding ants) and it does not regrow. Nothing is saved: a reloaded game has all of it back. Prototypes are prefab
+// assets baked onto the terrain by Build Scene (Editor/FoliageBaker): a player cannot draw runtime-made mesh
+// prototypes. Only the density layers are computed here; they are wiped again on exit (Play Mode edits of the
+// TerrainData persist in the Editor).
 public class MapGrass : MonoBehaviour
 {
     static MapGrass instance;
     Terrain terrain;
     int res;
     Material material;
+    bool baked;   // prototypes are FoliageBaker prefab assets (not runtime objects)
 
     // Palette slots (one texel each in a 16x1 point-sampled texture).
     const int GrassBase = 0, GrassMid = 1, GrassTip = 2, LushBase = 3, LushTip = 4, DryBase = 5, DryTip = 6,
@@ -35,7 +37,32 @@ public class MapGrass : MonoBehaviour
     };
 
     // Prototype indices (detail layers).
-    const int PGreen = 0, PLush = 1, PDry = 2, PFlowers = 3, PPebble = 4, PWheat = 5, PSunflower = 6, PShrub = 7, PDryBush = 8, ProtoCount = 9;
+    public const int PGreen = 0, PLush = 1, PDry = 2, PFlowers = 3, PPebble = 4, PWheat = 5, PSunflower = 6, PShrub = 7, PDryBush = 8, ProtoCount = 9;
+
+    // Per prototype: min/max width, min/max height scale.
+    public static readonly Vector4[] SizeRange =
+    {
+        new Vector4(0.8f, 1.5f, 0.7f, 1.3f),     // green
+        new Vector4(0.9f, 1.6f, 0.8f, 1.4f),     // lush
+        new Vector4(0.8f, 1.4f, 0.8f, 1.4f),     // dry
+        new Vector4(0.8f, 1.3f, 0.8f, 1.2f),     // flowers
+        new Vector4(0.5f, 1.4f, 0.5f, 1.2f),     // pebble
+        new Vector4(0.9f, 1.2f, 0.9f, 1.15f),    // wheat
+        new Vector4(0.9f, 1.15f, 0.85f, 1.1f),   // sunflower
+        new Vector4(1.2f, 2.0f, 1.2f, 1.9f),     // shrub: hedge height ~1.2-2 m
+        new Vector4(1.0f, 1.6f, 0.9f, 1.5f),     // dry bush
+    };
+
+    // Plant meshes in prototype order (also drawn by the main-menu diorama, MenuBackdrop.Foliage).
+    public static Mesh[] BuildMeshes() => new[]
+    {
+        MakeTuft(7, 0.55f, 1.3f, 0.06f, 1, GrassBase, GrassMid, GrassTip),
+        MakeTuft(9, 0.8f, 1.6f, 0.07f, 4, LushBase, LushTip, GrassMid),
+        MakeTuft(6, 0.9f, 1.8f, 0.045f, 2, DryBase, DryTip, DryTip),
+        MakeFlowers(5), MakePebble(3), MakeWheat(6), MakeSunflowers(7), MakeShrub(8), MakeDryBush(9),
+    };
+
+    public static Material BuildMaterial() => MakeMaterial();
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Install()
@@ -55,9 +82,12 @@ public class MapGrass : MonoBehaviour
             if (terrain == null) yield return new WaitForSeconds(1f);
         }
         var data = terrain.terrainData;
-        // Builder grass (valid prototypes) wins. Mesh prototypes whose source object is gone are leftovers of an
-        // earlier Play session saved into the asset: they draw nothing, so they are rebuilt.
-        if (data.detailPrototypes != null && data.detailPrototypes.Length > 0 && !HasStalePrototypes(data)) yield break;
+        // Build Scene bakes the plants as prefab assets onto the terrain (FoliageBaker): the only kind a player build
+        // can draw. Without them (scene not rebuilt yet) runtime GameObject prototypes are made: Editor only, a
+        // player logs "only implemented in editor" for each and draws nothing.
+        baked = data.detailPrototypes != null && data.detailPrototypes.Length == ProtoCount && !HasStalePrototypes(data);
+        if (!baked && !Application.isEditor)
+            Debug.LogWarning("[MapGrass] terrain has no baked foliage prototypes (run Build Scene before building): no grass.");
         yield return Surfaces.Build(terrain);
         while (!Surfaces.Ready) yield return null;
 
@@ -67,38 +97,50 @@ public class MapGrass : MonoBehaviour
         data.SetDetailScatterMode(DetailScatterMode.InstanceCountMode);
         data.SetDetailResolution(res, 16);
 
-        material = MakeMaterial();
-        var protos = new DetailPrototype[ProtoCount];
-        protos[PGreen] = MeshPrototype(MakeTuft(7, 0.55f, 1.3f, 0.06f, 1, GrassBase, GrassMid, GrassTip), 0.8f, 1.5f, 0.7f, 1.3f);
-        protos[PLush] = MeshPrototype(MakeTuft(9, 0.8f, 1.6f, 0.07f, 4, LushBase, LushTip, GrassMid), 0.9f, 1.6f, 0.8f, 1.4f);
-        protos[PDry] = MeshPrototype(MakeTuft(6, 0.9f, 1.8f, 0.045f, 2, DryBase, DryTip, DryTip), 0.8f, 1.4f, 0.8f, 1.4f);
-        protos[PFlowers] = MeshPrototype(MakeFlowers(5), 0.8f, 1.3f, 0.8f, 1.2f);
-        protos[PPebble] = MeshPrototype(MakePebble(3), 0.5f, 1.4f, 0.5f, 1.2f);
-        protos[PWheat] = MeshPrototype(MakeWheat(6), 0.9f, 1.2f, 0.9f, 1.15f);
-        protos[PSunflower] = MeshPrototype(MakeSunflowers(7), 0.9f, 1.15f, 0.85f, 1.1f);
-        protos[PShrub] = MeshPrototype(MakeShrub(8), 1.2f, 2.0f, 1.2f, 1.9f);       // hedge height ~1.2-2 m
-        protos[PDryBush] = MeshPrototype(MakeDryBush(9), 1.0f, 1.6f, 0.9f, 1.5f);
-        data.detailPrototypes = protos;
+        if (!baked)
+        {
+            material = MakeMaterial();
+            var meshes = BuildMeshes();
+            var protos = new DetailPrototype[ProtoCount];
+            for (int k = 0; k < ProtoCount; k++) protos[k] = MeshPrototype(meshes[k], k);
+            data.detailPrototypes = protos;
+        }
 
+        // The layers are computed on a worker thread (~1.5 s of Perlin noise on a fast CPU: on the main thread it
+        // dropped the first seconds to ~10 fps); the main thread only hands them to the terrain, one layer per frame.
+        // Two slices in flight: the worker fills the next slice while the current one is being applied.
         var rng = new System.Random(5);
         const int slice = 128;
-        var layers = new int[ProtoCount][,];
-        for (int z0 = 0; z0 < res; z0 += slice)
+        Vector3 origin = terrain.transform.position, size = data.size;
+        int[][,] Compute(int z0)
         {
             int rows = Mathf.Min(slice, res - z0);
-            for (int k = 0; k < ProtoCount; k++)
-                if (layers[k] == null || layers[k].GetLength(0) != rows) layers[k] = new int[rows, res];
+            var L = new int[ProtoCount][,];
+            for (int k = 0; k < ProtoCount; k++) L[k] = new int[rows, res];
             for (int z = 0; z < rows; z++)
             for (int x = 0; x < res; x++)
             {
-                for (int k = 0; k < ProtoCount; k++) layers[k][z, x] = 0;
-                Vector3 w = CellToWorld(x, z0 + z);
+                var w = new Vector3(origin.x + x / (float)(res - 1) * size.x, 0f, origin.z + (z0 + z) / (float)(res - 1) * size.z);
                 if (Mathf.Abs(w.x) < 100f && Mathf.Abs(w.z) < 100f) continue;   // the base
-                Fill(layers, z, x, Surfaces.RawLayer(x, z0 + z), w, rng);
-                Bushes(layers, z, x, z0 + z, w, rng);
+                Fill(L, z, x, Surfaces.RawLayer(x, z0 + z), w, rng);
+                Bushes(L, z, x, z0 + z, w, rng);
             }
-            for (int k = 0; k < ProtoCount; k++) data.SetDetailLayer(0, z0, k, layers[k]);
-            yield return null;
+            return L;
+        }
+        var next = System.Threading.Tasks.Task.Run(() => Compute(0));
+        for (int z0 = 0; z0 < res; z0 += slice)
+        {
+            while (!next.IsCompleted) yield return null;
+            if (next.IsFaulted) { Debug.LogException(next.Exception); yield break; }
+            var layers = next.Result;
+            int nz = z0 + slice;
+            if (nz < res) next = System.Threading.Tasks.Task.Run(() => Compute(nz));
+            for (int k = 0; k < ProtoCount; k++)
+            {
+                if (this == null || terrain == null) yield break;
+                data.SetDetailLayer(0, z0, k, layers[k]);
+                yield return null;
+            }
         }
     }
 
@@ -272,7 +314,7 @@ public class MapGrass : MonoBehaviour
 
     // A detail prototype drawn as a real mesh with the shared foliage material. The source object only carries
     // mesh + material, so it is kept inactive.
-    DetailPrototype MeshPrototype(Mesh mesh, float minW, float maxW, float minH, float maxH)
+    DetailPrototype MeshPrototype(Mesh mesh, int k)
     {
         var go = new GameObject("DetailMesh_" + mesh.name);
         go.transform.SetParent(transform, false);
@@ -282,12 +324,19 @@ public class MapGrass : MonoBehaviour
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;   // thousands of tufts in the shadow pass cost a lot for little look
         mr.receiveShadows = true;
         go.SetActive(false);
+        return Prototype(go, k);
+    }
+
+    // Detail prototype k drawn from 'source' (a mesh + foliage material object: a baked prefab or a runtime object).
+    public static DetailPrototype Prototype(GameObject source, int k)
+    {
+        var s = SizeRange[k];
         return new DetailPrototype
         {
-            prototype = go,
+            prototype = source,
             usePrototypeMesh = true,
             renderMode = DetailRenderMode.VertexLit,
-            minWidth = minW, maxWidth = maxW, minHeight = minH, maxHeight = maxH,
+            minWidth = s.x, maxWidth = s.y, minHeight = s.z, maxHeight = s.w,
             noiseSpread = 12f,
             healthyColor = Color.white,
             dryColor = new Color(0.9f, 0.85f, 0.7f),
@@ -582,6 +631,10 @@ public class MapGrass : MonoBehaviour
     void OnDestroy()
     {
         if (instance == this) instance = null;
-        if (terrain != null && res != 0) terrain.terrainData.detailPrototypes = new DetailPrototype[0];
+        if (terrain == null || res == 0) return;
+        // Play Mode edits of the TerrainData persist in the Editor: runtime prototypes are dropped, baked ones keep
+        // their prototypes but lose the density layers (a later save would otherwise store a whole map of grass).
+        if (!baked) terrain.terrainData.detailPrototypes = new DetailPrototype[0];
+        else if (Application.isEditor) terrain.terrainData.SetDetailResolution(res, 16);
     }
 }

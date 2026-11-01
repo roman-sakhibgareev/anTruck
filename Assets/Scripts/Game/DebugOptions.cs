@@ -77,6 +77,34 @@ public class DebugOptions : MonoBehaviour
             infiniteFuel = infiniteAmmo = baseInvincible = antsIgnoreBase = revealMap = false;
             autopilot = manualOverride = manualBrake = false;
         }
+        // Player-build visual checks: "-quickstart -dev -tp <x> <z>" starts a game and drops the truck at x,z.
+        var args = System.Environment.GetCommandLineArgs();
+        for (int i = 0; i + 2 < args.Length; i++)
+            if (args[i] == "-tp" && DevMode.Enabled
+                && float.TryParse(args[i + 1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float tx)
+                && float.TryParse(args[i + 2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float tz))
+                StartCoroutine(TeleportWhenStarted(new Vector3(tx, 0f, tz)));
+    }
+
+    System.Collections.IEnumerator TeleportWhenStarted(Vector3 p)
+    {
+        while (GameManager.Instance == null || !GameManager.Instance.IsStarted || truckBody == null) yield return null;
+        yield return new WaitForSecondsRealtime(2f);
+        TeleportTruck(p);
+        // Player visual checks: a screenshot once the truck has settled (persistentDataPath/tp_shot.png).
+        yield return new WaitForSecondsRealtime(6f);
+        ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(Application.persistentDataPath, "tp_shot.png"));
+        var t = Terrain.activeTerrain;
+        if (t != null && truckBody != null)
+        {
+            var d = t.terrainData; var pos = truckBody.position - t.transform.position;
+            int ax = Mathf.Clamp((int)(pos.x / d.size.x * d.alphamapWidth), 0, d.alphamapWidth - 1);
+            int az = Mathf.Clamp((int)(pos.z / d.size.z * d.alphamapHeight), 0, d.alphamapHeight - 1);
+            var a = d.GetAlphamaps(ax, az, 1, 1);
+            var sb = new System.Text.StringBuilder("[DebugOptions] tp at " + truckBody.position + " splat:");
+            for (int i = 0; i < d.alphamapLayers; i++) sb.Append(' ').Append(a[0, 0, i].ToString("0.00"));
+            Debug.Log(sb.ToString());
+        }
     }
 
     void Update()

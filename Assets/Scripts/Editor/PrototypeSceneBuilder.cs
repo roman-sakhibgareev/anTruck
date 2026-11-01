@@ -339,6 +339,7 @@ public static class PrototypeSceneBuilder
         // The splat maps (roads, fields) are written once more at the very end: this is what survives the save.
         terrain.terrainData.SetAlphamaps(0, 0, lastAlphamaps);
         terrain.terrainData.SyncTexture(TerrainData.AlphamapTextureName);
+        FoliageBaker.Bake(terrain.terrainData);   // grass/crop/bush prototypes as assets: the only kind a player draws
         EditorUtility.SetDirty(terrain.terrainData);
         var scene = EditorSceneManager.GetActiveScene();
         EditorSceneManager.MarkSceneDirty(scene);

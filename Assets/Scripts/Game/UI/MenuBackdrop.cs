@@ -1,7 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Living background of the main menu: workers haul supplies from a pile to a hole, and far away
+// Living background of the main menu: foragers walk in from off screen, pick up supplies lying at random
+// spots (a few big ones up front, a crowd in the middle by the village) and carry them away; far away
 // in the fog stand stage 2 abomination hives while a colossal giant ant slowly crosses the
 // horizon. A separate diorama high above the map, seen by its own camera; the real world (paused
 // behind the menu) is not touched, only the fog / ambient / sun are borrowed and restored in
@@ -11,17 +12,13 @@ public partial class MenuBackdrop : MonoBehaviour
 {
     // ---- Tuning ----
     const float RootHeight = 4000f;                    // above the map: the real world is never in view
-    static readonly Vector3 Pile = new Vector3(12f, 0f, 9f);
-    static readonly Vector3 Hole = new Vector3(2f, 0f, 11f);
-    const int WorkerCount = 3;
-    // The near workers come in from, and go back out of, the right edge of the picture.
-    static readonly Vector3 NearExit = new Vector3(75f, 0f, 16f);
-    // A second, smaller and more distant column working another pile.
-    static readonly Vector3 FarPile = new Vector3(46f, 0f, 62f);
-    static readonly Vector3 FarHole = new Vector3(14f, 0f, 70f);
-    const int FarWorkerCount = 9;
-    const float FarWorkerScale = 1.3f;
+    // Foragers walk in from off screen (left or right), pick up supplies lying at a random spot in view and
+    // carry them off screen on the other side. Bands are distance from the camera (m); the camera looks
+    // ~22 deg right of +Z and sees about -20..65 deg (the menu buttons cover the left part).
+    const float ViewYawMin = 8f, ViewYawMax = 58f, OffYawLeft = -55f, OffYawRight = 100f;
+    const float FrontDistMin = 14f, FrontDistMax = 24f, MidDistMin = 52f, MidDistMax = 78f;
     const float WorkerScale = 1.8f;                    // bigger than in the game: the menu is a close-up
+    const float FarWorkerScale = 1.4f;
     const float GiantScale = 3.2f;                     // twice as far as before, twice as big: same size on screen
     const float GiantZ = 660f, GiantRange = 760f;
     static readonly Color FogColor = new Color(0.40f, 0.30f, 0.34f);
@@ -48,15 +45,16 @@ public partial class MenuBackdrop : MonoBehaviour
         public Transform t;
         public Animator anim;
         public AntLimbRig limbs;
-        public GameObject loot;
-        public int phase;               // 0 to the pile, 1 grabbing, 2 to the hole, 3 dropping
+        public GameObject loot;         // carried (in the carry socket)
+        public GameObject groundLoot;   // waiting at the pick-up spot
+        public Vector3 lootFrom;        // socket-local pose of the item at pick-up, blended to the socket
+        public Quaternion lootFromRot;
+        public float lootBlend = 1f;
+        public int phase;               // 0 to the spot, 1 grabbing, 2 carrying off screen
         public float timer, wait;
-        public Vector3 target;
-        public Vector3 pile, hole;
+        public Vector3 target, exit;
         public float scale;
-        public bool leaves;             // walks off screen after each delivery (phase 4), returns later
-        public Vector3 exit;
-        public float lane;              // z offset of this worker's route: keeps the column spread in depth
+        public float distMin, distMax;  // the band of the scene this forager works in
     }
 
     class Fading
@@ -123,6 +121,7 @@ public partial class MenuBackdrop : MonoBehaviour
         // The diorama is not needed any more in this scene.
         Destroy(root.gameObject);
         root = null;
+        DestroyFoliage();
         workers.Clear();
         fading.Clear();
         giant = null;
@@ -220,14 +219,10 @@ public partial class MenuBackdrop : MonoBehaviour
         BuildGround();
         BuildSky();
         BuildScenery();
-        BuildHole(Hole, 1f);
-        BuildPile(Pile, 1f);
-        BuildHole(FarHole, 0.7f);
-        BuildPile(FarPile, 0.7f);
         BuildHives();
         BuildGiant();
-        BuildWorkers(workerRole, WorkerCount, Pile, Hole, WorkerScale, true);
-        BuildWorkers(workerRole, FarWorkerCount, FarPile, FarHole, FarWorkerScale, false);
+        BuildWorkers(workerRole, rng.Next(2, 5), WorkerScale, FrontDistMin, FrontDistMax);
+        BuildWorkers(workerRole, rng.Next(8, 13), FarWorkerScale, MidDistMin, MidDistMax);
         UpdateCamera();
     }
 
@@ -252,96 +247,14 @@ public partial class MenuBackdrop : MonoBehaviour
             near.transform.localScale = new Vector3(NearHalfX * 2f / 10f, 1f, (NearMaxZ - NearMinZ) / 10f);
             near.GetComponent<Renderer>().sharedMaterial = nearMat;
         }
-        // Trodden dirt under the two ant sites.
-        var dirt = Mat(new Color(0.34f, 0.24f, 0.15f), 0f);
-        foreach (var site in new[] { new Vector4(7f, 10f, 22f, 12f), new Vector4(30f, 66f, 14f, 8f) })
-        {
-            var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-            Destroy(disc.GetComponent<Collider>());
-            disc.transform.SetParent(root, false);
-            disc.transform.localPosition = new Vector3(site.x, 0.02f, site.y);
-            disc.transform.localScale = new Vector3(site.z, 0.01f, site.w);
-            disc.GetComponent<Renderer>().sharedMaterial = dirt;
-        }
-
-        // Pebbles and tufts so the dirt is not a flat sheet.
-        var stone = Mat(new Color(0.28f, 0.24f, 0.2f), 0.1f);
-        var grass = Mat(new Color(0.17f, 0.40f, 0.10f), 0.05f);
-        for (int i = 0; i < 90; i++)
-        {
-            float x = Rand(-40f, 40f), z = Rand(-4f, 60f);
-            if (Mathf.Abs(x - Pile.x) < 3f && Mathf.Abs(z - Pile.z) < 3f) continue;
-            if (rng.NextDouble() < 0.5)
-            {
-                var s = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                Destroy(s.GetComponent<Collider>());
-                s.transform.SetParent(root, false);
-                float size = Rand(0.15f, 0.7f);
-                s.transform.localPosition = new Vector3(x, size * 0.15f, z);
-                s.transform.localScale = new Vector3(size, size * 0.55f, size * Rand(0.7f, 1.2f));
-                s.transform.localRotation = Quaternion.Euler(0f, Rand(0f, 360f), 0f);
-                s.GetComponent<Renderer>().sharedMaterial = stone;
-            }
-            else
-            {
-                for (int b = 0; b < 4; b++)
-                {
-                    var blade = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-                    Destroy(blade.GetComponent<Collider>());
-                    blade.transform.SetParent(root, false);
-                    float h = Rand(0.5f, 1.4f);
-                    blade.transform.localPosition = new Vector3(x + Rand(-0.25f, 0.25f), h * 0.5f, z + Rand(-0.25f, 0.25f));
-                    blade.transform.localScale = new Vector3(0.05f, h * 0.5f, 0.05f);
-                    blade.transform.localRotation = Quaternion.Euler(Rand(-18f, 18f), 0f, Rand(-18f, 18f));
-                    blade.GetComponent<Renderer>().sharedMaterial = grass;
-                }
-            }
-        }
-    }
-
-    // The entrance the supplies are carried into: a low dark mound with a hole.
-    void BuildHole(Vector3 at, float size)
-    {
-        var mound = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        Destroy(mound.GetComponent<Collider>());
-        mound.name = "Mound";
-        mound.transform.SetParent(root, false);
-        mound.transform.localPosition = at + new Vector3(0f, -0.2f, 1.6f) * size;
-        mound.transform.localScale = new Vector3(5.5f, 1.5f, 4.2f) * size;
-        mound.GetComponent<Renderer>().sharedMaterial = Mat(new Color(0.15f, 0.11f, 0.08f), 0f);
-        var hole = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        Destroy(hole.GetComponent<Collider>());
-        hole.name = "HoleMouth";
-        hole.transform.SetParent(root, false);
-        hole.transform.localPosition = at + new Vector3(0f, 0.34f, 0.9f) * size;
-        hole.transform.localScale = new Vector3(1.9f, 0.02f, 1.5f) * size;
-        hole.GetComponent<Renderer>().sharedMaterial = Mat(new Color(0.01f, 0.01f, 0.01f), 0f);
-    }
-
-    void BuildPile(Vector3 at, float size)
-    {
-        if (ants.lootPrefabs == null) return;
-        var parent = new GameObject("SupplyPile").transform;
-        parent.SetParent(root, false);
-        parent.localPosition = at;
-        parent.localScale = Vector3.one * size;
-        int n = 0;
-        for (int i = 0; i < 14; i++)
-        {
-            var prefab = RandomLoot();
-            if (prefab == null) break;
-            var go = Instantiate(prefab, parent, false);
-            StripColliders(go);
-            float r = Rand(0f, 1.9f), a = Rand(0f, Mathf.PI * 2f);
-            go.transform.localPosition = new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r * 0.8f);
-            go.transform.localRotation = Quaternion.Euler(0f, Rand(0f, 360f), 0f);
-            n++;
-        }
+        // Plants (grass, crops, hedges, pebbles): MenuBackdrop.Foliage, same meshes as in the game.
+        BuildFoliage();
     }
 
     GameObject RandomLoot()
     {
         var all = ants.lootPrefabs;
+        if (all == null) return null;
         for (int tries = 0; tries < 6; tries++)
         {
             var p = all.Length > 0 ? all[rng.Next(all.Length)] : null;
@@ -432,7 +345,7 @@ public partial class MenuBackdrop : MonoBehaviour
         giant.localRotation = Quaternion.Euler(0f, -90f, 0f);
     }
 
-    void BuildWorkers(AntRole role, int count, Vector3 pile, Vector3 hole, float scale, bool leaves)
+    void BuildWorkers(AntRole role, int count, float scale, float distMin, float distMax)
     {
         for (int i = 0; i < count; i++)
         {
@@ -445,39 +358,71 @@ public partial class MenuBackdrop : MonoBehaviour
                 t = go.transform,
                 anim = go.GetComponent<Animator>(),
                 limbs = go.GetComponent<AntLimbRig>(),
-                phase = leaves ? (i == 0 ? 2 : 0) : (i % 2 == 0 ? 0 : 2),
-                leaves = leaves,
-                pile = pile,
-                hole = hole,
                 scale = scale,
-                lane = (i % 3 - 1) * 3.2f * scale / WorkerScale + Rand(-0.6f, 0.6f),
+                distMin = distMin,
+                distMax = distMax,
             };
             if (w.anim != null)
             {
                 w.anim.updateMode = AnimatorUpdateMode.UnscaledTime;
                 w.anim.SetFloat(MoveSpeedParam, 1f);
             }
-            // Spread along the route so the column is already moving when the menu opens.
-            float f = (i + 0.5f) / count;
-            w.t.localPosition = Vector3.Lerp(pile, hole, f) + new Vector3(Rand(-1.2f, 1.2f), 0f, w.lane);
-            w.t.localRotation = Quaternion.LookRotation(w.phase == 0 ? pile - hole : hole - pile);
-            w.wait = i * 0.5f;
-            if (leaves)
-            {
-                w.exit = NearExit + new Vector3(0f, 0f, w.lane);
-                if (i > 0)
-                {
-                    // Not on screen yet: arrives from the right after a pause.
-                    w.t.localPosition = w.exit;
-                    w.t.localRotation = Quaternion.LookRotation(pile - w.exit);
-                    w.wait = 3f + (i - 1) * 6f;
-                }
-                else w.t.localPosition = Vector3.Lerp(pile, hole, 0.45f) + new Vector3(0f, 0f, w.lane);
-            }
-            PickTarget(w);
-            if (w.phase == 2) AttachLoot(w);
-            if (w.anim != null) w.anim.Play(w.phase == 2 ? CarryHash : LocomotionHash, 0, Rand(0f, 1f));
             workers.Add(w);
+            NewTrip(w);
+            // The first ones are already on their way when the menu opens; the rest trickle in.
+            if (i < Mathf.Max(1, count / 2))
+            {
+                Vector3 from = w.t.localPosition;
+                w.t.localPosition = Vector3.Lerp(from, w.target, Rand(0.25f, 0.8f));
+                w.t.localRotation = Quaternion.LookRotation(w.target - from);
+                w.wait = 0f;
+            }
+            else w.wait = Rand(1f, 14f);
+            if (w.anim != null) w.anim.Play(LocomotionHash, 0, Rand(0f, 1f));
+        }
+    }
+
+    // Point in the diorama at a distance from the camera and a yaw (deg) around +Z.
+    static Vector3 AtView(float dist, float yaw)
+    {
+        float a = yaw * Mathf.Deg2Rad;
+        return new Vector3(Mathf.Sin(a) * dist, 0f, -2.5f + Mathf.Cos(a) * dist);
+    }
+
+    // A new errand: appear off screen on one side, supplies wait at a random spot in view, leave on the other side.
+    void NewTrip(Worker w)
+    {
+        bool fromLeft = rng.NextDouble() < 0.5;
+        Vector3 start = AtView(Rand(w.distMin, w.distMax), fromLeft ? OffYawLeft : OffYawRight);
+        w.exit = AtView(Rand(w.distMin, w.distMax), fromLeft ? OffYawRight : OffYawLeft);
+        Vector3 item = AtView(Rand(w.distMin, w.distMax), Rand(ViewYawMin, ViewYawMax));
+        Vector3 dir = item - start;
+        dir.y = 0f;
+        dir.Normalize();
+        w.t.localPosition = start;
+        w.t.localRotation = Quaternion.LookRotation(dir);
+        // Stop short by the jaws' reach (carry socket ahead of the body centre), so the jaws end up over the item.
+        float reach = 0f;
+        if (w.limbs != null && w.limbs.CarrySocket != null)
+            reach = Mathf.Max(0f, Vector3.Dot(w.limbs.CarrySocket.position - w.t.position, w.t.forward));
+        // -0.55 m: WalkTo stops within 0.4 m of the target and the grab pose reaches a bit further (measured).
+        w.target = item - dir * Mathf.Max(0f, reach - 0.55f);
+        w.phase = 0;
+        if (w.loot != null) { Destroy(w.loot); w.loot = null; }
+        if (w.groundLoot != null) Destroy(w.groundLoot);
+        w.groundLoot = null;
+        var prefab = RandomLoot();
+        if (prefab != null)
+        {
+            var go = Instantiate(prefab, root, false);
+            StripColliders(go);
+            go.name = "MenuSupply";
+            go.transform.localPosition = item;
+            go.transform.localRotation = Quaternion.Euler(0f, Rand(0f, 360f), 0f);
+            // Same size as when carried: the carry socket's scale.
+            float s = w.limbs != null && w.limbs.CarrySocket != null ? w.limbs.CarrySocket.lossyScale.x : w.scale;
+            go.transform.localScale = go.transform.localScale * s;
+            w.groundLoot = go;
         }
     }
 
@@ -489,6 +434,7 @@ public partial class MenuBackdrop : MonoBehaviour
     void LateUpdate()
     {
         if (!shown) return;
+        PushFoliageGlobals();
         RenderSettings.fog = true;
         RenderSettings.fogMode = FogMode.Exponential;
         RenderSettings.fogColor = FogColor;
@@ -508,6 +454,7 @@ public partial class MenuBackdrop : MonoBehaviour
         time += dt;
         UpdateCamera();
         UpdateSky();
+        DrawFoliage();
         for (int i = 0; i < workers.Count; i++) UpdateWorker(workers[i], dt);
         Separate();
         UpdateGiant(dt);
@@ -561,16 +508,21 @@ public partial class MenuBackdrop : MonoBehaviour
     {
         if (w.wait > 0f) { w.wait -= dt; return; }
         var role = ants.roles[(int)AntRoleType.Worker];
-        var pos = w.t.localPosition;
+        if (w.loot != null && w.lootBlend < 1f)
+        {
+            w.lootBlend = Mathf.Min(1f, w.lootBlend + dt / 0.25f);
+            float k = Mathf.SmoothStep(0f, 1f, w.lootBlend);
+            w.loot.transform.localPosition = Vector3.Lerp(w.lootFrom, Vector3.zero, k);
+            w.loot.transform.localRotation = Quaternion.Slerp(w.lootFromRot, Quaternion.identity, k);
+        }
         switch (w.phase)
         {
             case 0:
-            case 2:
                 if (WalkTo(w, role, dt))
                 {
-                    w.timer = w.phase == 0 ? GrabLength : DropLength;
-                    w.phase = w.phase == 0 ? 1 : 3;
-                    Cross(w, w.phase == 1 ? GrabHash : DropHash);
+                    w.timer = GrabLength;
+                    w.phase = 1;
+                    Cross(w, GrabHash);
                     SetGait(w, 0f);
                 }
                 break;
@@ -580,42 +532,18 @@ public partial class MenuBackdrop : MonoBehaviour
                 if (w.timer <= 0f)
                 {
                     w.phase = 2;
-                    PickTarget(w);
+                    w.target = w.exit;
                     Cross(w, CarryHash);
                 }
                 break;
-            case 3:
-                w.timer -= dt;
-                if (w.loot != null && w.timer <= DropLength - DropReleaseAt)
-                {
-                    var go = w.loot;
-                    w.loot = null;
-                    go.transform.SetParent(root, true);
-                    fading.Add(new Fading { go = go, scale = go.transform.localScale });
-                }
-                if (w.timer <= 0f)
-                {
-                    if (w.leaves)
-                    {
-                        w.phase = 4;
-                        w.target = w.exit;
-                    }
-                    else
-                    {
-                        w.phase = 0;
-                        PickTarget(w);
-                    }
-                    Cross(w, LocomotionHash);
-                }
-                break;
-            case 4:
-                // Off screen: wait a while, then come back in for the next load.
+            case 2:
+                // Off screen with the load: wait a while, then the next errand.
                 if (WalkTo(w, role, dt))
                 {
-                    w.phase = 0;
-                    w.wait = Rand(4f, 9f);
-                    PickTarget(w);
+                    NewTrip(w);
+                    w.wait = Rand(3f, 10f);
                     SetGait(w, 0f);
+                    Cross(w, LocomotionHash);
                 }
                 break;
         }
@@ -640,22 +568,28 @@ public partial class MenuBackdrop : MonoBehaviour
         return false;
     }
 
-    void PickTarget(Worker w)
-    {
-        Vector3 j = new Vector3(Rand(-1.4f, 1.4f), 0f, Rand(-0.5f, 0.5f)) + new Vector3(0f, 0f, w.lane);
-        // phase 0 / 1 → the pile; 2 / 3 → the mouth of the hole.
-        w.target = (w.phase == 0 || w.phase == 1 ? w.pile : w.hole + new Vector3(0f, 0f, 0.6f) * w.scale / WorkerScale) + j * (w.phase == 0 || w.phase == 1 ? 1f : 0.5f);
-    }
-
+    // The supplies lying at the spot go into the jaws.
     void AttachLoot(Worker w)
     {
-        if (w.limbs == null || w.limbs.CarrySocket == null) return;
-        var prefab = RandomLoot();
-        if (prefab == null) return;
-        var go = Instantiate(prefab, w.limbs.CarrySocket, false);
-        StripColliders(go);
-        go.transform.localPosition = Vector3.zero;
-        go.transform.localRotation = Quaternion.identity;
+        if (w.limbs == null || w.limbs.CarrySocket == null)
+        {
+            if (w.groundLoot != null) Destroy(w.groundLoot);
+            w.groundLoot = null;
+            return;
+        }
+        var go = w.groundLoot;
+        w.groundLoot = null;
+        if (go == null)
+        {
+            var prefab = RandomLoot();
+            if (prefab == null) return;
+            go = Instantiate(prefab);
+            StripColliders(go);
+        }
+        go.transform.SetParent(w.limbs.CarrySocket, true);   // keeps its size and pose; slides into the jaws (UpdateWorker)
+        w.lootFrom = go.transform.localPosition;
+        w.lootFromRot = go.transform.localRotation;
+        w.lootBlend = 0f;
         w.loot = go;
     }
 

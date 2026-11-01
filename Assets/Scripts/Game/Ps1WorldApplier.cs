@@ -83,12 +83,18 @@ public class Ps1WorldApplier : MonoBehaviour
     // copy of at most TexCap px. Same-size textures are left alone. UI never goes through here (world renderers only).
     public const int TexCap = 64;
     static readonly Dictionary<Texture, Texture> capped = new Dictionary<Texture, Texture>();
+    static readonly HashSet<Texture> keepFull = new HashSet<Texture>();
+
+    // Runtime textures that are already pixel-exact bakes of PS1 tiles (menu ground): never shrunk.
+    public static void KeepFullSize(Texture t) { if (t != null) keepFull.Add(t); }
+
     static void CapTexture(Material m)
     {
         if (!m.HasProperty("_BaseMap")) return;
         if (m.HasProperty("_WorldMap") && m.GetFloat("_WorldMap") > 0.5f) return;   // world tiles are already tiny
         var t = m.GetTexture("_BaseMap");
         if (t == null || t.dimension != UnityEngine.Rendering.TextureDimension.Tex2D) return;
+        if (keepFull.Contains(t)) return;
         if (!capped.TryGetValue(t, out var small) || small == null)
         {
             if (t.width <= TexCap && t.height <= TexCap) { t.filterMode = FilterMode.Point; capped[t] = t; return; }
@@ -168,11 +174,12 @@ public class Ps1WorldApplier : MonoBehaviour
         for (int i = 0; i < layers.Length; i++)
         {
             if (layers[i] == null) continue;
+            string name = layers[i].name;
             var copy = Instantiate(layers[i]);
-            var tile = Ps1Style.Tile(GroundTile(layers[i].name));
+            var tile = Ps1Style.Tile(GroundTile(name));
             if (tile != null) { copy.diffuseTexture = tile; copy.tileSize = new Vector2(6.25f, 6.25f); copy.tileOffset = Vector2.zero; }
             // Wheat stubble: warm straw tint over the dry-hill tile (Docs/Design/FOLIAGE.md).
-            copy.diffuseRemapMax = layers[i].name == "Wheat" ? new Vector4(1.35f, 1.18f, 0.6f, 1f) : Vector4.one;
+            copy.diffuseRemapMax = name == "Wheat" ? new Vector4(1.35f, 1.18f, 0.6f, 1f) : Vector4.one;
             copy.diffuseRemapMin = Vector4.zero;
             copy.normalMapTexture = null;
             copy.maskMapTexture = null;

@@ -23,6 +23,13 @@ public static class PlayerBuild
     public static string Run()
     {
         EnsureAlwaysIncludedShaders();
+        // Grass needs prefab-asset detail prototypes on the terrain (runtime ones draw nothing in a player).
+        var terrainData = AssetDatabase.LoadAssetAtPath<TerrainData>("Assets/Prototype/Terrain/MapTerrain.asset");
+        if (terrainData != null)
+        {
+            FoliageBaker.Bake(terrainData);
+            AssetDatabase.SaveAssets();
+        }
         string stamp = DateTime.Now.ToString("yyyy-MM-dd") + " " + GitHash();
         File.WriteAllText("Assets/Resources/BuildInfo.txt", stamp);
         AssetDatabase.ImportAsset("Assets/Resources/BuildInfo.txt");

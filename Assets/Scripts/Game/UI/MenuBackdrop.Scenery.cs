@@ -68,6 +68,7 @@ public partial class MenuBackdrop
         }
         tex.SetPixels(px);
         tex.Apply();
+        Ps1WorldApplier.KeepFullSize(tex);
         var m = Mat(Color.white, 0f);
         m.SetTexture("_BaseMap", tex);
         m.mainTexture = tex;
@@ -90,6 +91,7 @@ public partial class MenuBackdrop
         const int w = 1024, h = 1024;
         var tex = new Texture2D(w, h, TextureFormat.RGB24, true);
         tex.wrapMode = TextureWrapMode.Clamp;
+        tex.filterMode = FilterMode.Point;   // crisp tile pixels, like the PS1 terrain
         tex.anisoLevel = 8;
         var px = new Color[w * h];
         for (int y = 0; y < h; y++)
@@ -111,6 +113,7 @@ public partial class MenuBackdrop
         }
         tex.SetPixels(px);
         tex.Apply();
+        Ps1WorldApplier.KeepFullSize(tex);   // the PS1 pass would shrink it to 64 px and blur the tile detail away
         var m = Mat(Color.white, 0f);
         m.SetTexture("_BaseMap", tex);
         m.mainTexture = tex;

@@ -33,7 +33,7 @@ public static class Surfaces
         size = data.alphamapWidth;
         var result = new byte[size * size];
         int layers = data.alphamapLayers;
-        const int slice = 128;
+        const int slice = 32;   // ~2-4 ms per frame on a fast CPU (128 rows cost 6-16 ms: a hitch on weak PCs)
         for (int z0 = 0; z0 < size; z0 += slice)
         {
             int rows = Mathf.Min(slice, size - z0);
