@@ -97,5 +97,6 @@ Known gaps: migration and menu title not run yet; Quest/other UI texts mentionin
 - Nothing pushed; no other PC tested; new features unverified in the player.
 - 2026-10-17: renamed game to anTruck (settings, menu title, build paths, save migration); not compiled or built.
 - 2026-11-01: F1 debug overlay no longer stubbed out in release builds (`DebugOverlay.cs` gate removed), so friend builds have it. Rule added to CLAUDE.md: bump `bundleVersion` before every zip.
+- 2026-11-02: v0.2.5 friend build (`Builds/anTruck_v0.2.5.zip`, 341.3 MB, 214 entries, README_TEST.txt kept): Build Scene + `BuildGame` succeeded (1162 MB, 0 errors), includes tyre tracks/gibs/blood + quests (85f9eda), per-truck guns (2737300), legs under 10% HP + queen flight (c95baea). Not smoke-tested. Built from the working tree.
 - 2026-11-02: v0.2.4 friend build (`Builds/anTruck_v0.2.4.zip`, 341.3 MB, 214 entries, README_TEST.txt from the previous build kept): Build Scene + `BuildGame` succeeded (1162 MB, 0 errors), includes Ant Director work (860a021). Not smoke-tested. Built from the working tree.
 - 2026-11-01: v0.2.3 friend build (`Builds/anTruck_v0.2.3.zip`): grass/crops/bushes finally draw in the player (baked foliage prototypes, FOLIAGE.md), dev tools always on, `-quickstart -dev -tp x z` player check. Grass and a road spot verified in the exe.
