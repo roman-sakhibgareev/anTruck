@@ -55,7 +55,9 @@ public partial class AnthillSystem
     public float StyleStatic => dirStill;
     // Night: bolder ants while the truck is out (x1.25); a truck sheltering at base at night is not pushed.
     float NightMul => 1f + 0.25f * dirNight * (1f - dirCamp);
-    public float Pressure => Mathf.Clamp01((0.15f + 0.45f * Dominance + 0.4f * dirRating + 0.3f * dirCamp + 0.15f * StyleFast) * NightMul)
+    // Overall anger multiplier on the raw pressure (x1.5 since 2026-11-02).
+    const float DirAnger = 1.5f;
+    public float Pressure => Mathf.Clamp01((0.15f + 0.45f * Dominance + 0.4f * dirRating + 0.3f * dirCamp + 0.15f * StyleFast) * NightMul * DirAnger)
                              * (1f - Stress) * Difficulty.PressureMul;
     public float AttackBudget => dirBudget;
     public int Attackers => dirAttackers;
