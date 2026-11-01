@@ -455,6 +455,19 @@ MonoBehaviour:
   queenSpawnInterval: 1
   queenSpawnCapMultiplier: 1.5
   queenReturnDelay: 8
+  queenFlees: 1
+  queenFleeSpeedMult: 1.4
+  queenEscapeDistance: 130
+  queenAllyReach: 12
+  queenAllyRange: 500
+  queenFleeDistance: 250
+  queenEscapeRetinue: 4
+  queenSiteMin: 40
+  queenSiteMax: 220
+  queenBroodBase: 12
+  queenBroodPerLevel: 4
+  queenBroodRegen: 0.1
+  queenSizePerLevel: 0.06
   ruinsLifetime: 90
   maxAnthills: 220
   raidSpeed: 4.2
@@ -496,6 +509,14 @@ MonoBehaviour:
   queenSpawnFoodMult: 1
   startFood: 30
   foodStorePerLevel: 40
+  broodWaves: 1
+  broodSiegeMemory: 20
+  broodWaveRest: 25
+  broodWaveRestPerLevel: -1
+  broodWaveRestMin: 14
+  broodWaveSize: 4
+  broodWaveSizePerLevel: 0.5
+  broodSiegeCostMult: 3
   hopperShare:
   - 0.12
   - 0.2
