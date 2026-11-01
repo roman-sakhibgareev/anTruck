@@ -250,6 +250,7 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Время: 22:00 (ночь)", () => options.SetHour(22f));
         AddButton(() => "Время: 09:00 (день)", () => options.SetHour(9f));
         AddButton(() => perf != null && perf.Running ? "Замер идёт…" : "Замер производительности", () => { if (perf != null) perf.Begin(); });
+        AddButton(() => perf != null && perf.Running ? "Замер идёт…" : "Замер пейзажа (трава)", () => { if (perf != null) perf.BeginScenery(); });
 
         BuildTabs();
         SetTab(0);

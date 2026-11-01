@@ -145,6 +145,11 @@ public static class GameSettings
     public const int MaxShadowQuality = 2;
     public static int ShadowQuality { get => GfxInt("gfx.shadows", 0, 0, MaxShadowQuality); set => SetGfxInt("gfx.shadows", value, 0, MaxShadowQuality); }
 
+    // Grass and small ground detail (terrain details): 0 off, 1 low, 2 medium, 3 high (default), 4 ultra.
+    // Distance/density per tier in GraphicsApplier. Docs/Design/FOLIAGE.md.
+    public const int MaxGrassQuality = 4;
+    public static int GrassQuality { get => GfxInt("gfx.grass", 3, 0, MaxGrassQuality); set => SetGfxInt("gfx.grass", value, 0, MaxGrassQuality); }
+
     // Anti-aliasing: 0 off, 1 SMAA, 2 TAA.
     public const int MaxAntiAliasing = 2;
     public static int AntiAliasing { get => GfxInt("gfx.aa", 0, 0, MaxAntiAliasing); set => SetGfxInt("gfx.aa", value, 0, MaxAntiAliasing); }

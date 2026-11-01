@@ -21,7 +21,7 @@ public class MenuUI : MonoBehaviour
     readonly Text[] slotLabels = new Text[SaveSystem.SlotCount];
     readonly Button[] slotDeletes = new Button[SaveSystem.SlotCount];
     Text statsLabel, followLabel, fullscreenLabel, resolutionLabel, invertLabel, invertManualLabel;
-    Text gfxMasterLabel, gfxShadowsLabel, gfxAaLabel, gfxStpLabel, gfxSsaoLabel, gfxBloomLabel, gfxBlurLabel, gfxVignetteLabel, gfxFogValue, gfxViewDistValue, gfxDamageNumbersLabel, gfxStreakLabel;
+    Text gfxMasterLabel, gfxShadowsLabel, gfxGrassLabel, gfxAaLabel, gfxStpLabel, gfxSsaoLabel, gfxBloomLabel, gfxBlurLabel, gfxVignetteLabel, gfxFogValue, gfxViewDistValue, gfxDamageNumbersLabel, gfxStreakLabel;
     MenuBackdrop backdrop;
 
     const float PanelX = 340f;          // centre of the left column
@@ -536,6 +536,7 @@ public class MenuUI : MonoBehaviour
     // ---------- Graphics page (see GraphicsApplier / Docs/Design/GRAPHICS_OPTIONS.md) ----------
 
     static readonly string[] ShadowNames = { "Низкие", "Средние", "Высокие" };
+    static readonly string[] GrassNames = { "Выкл", "Низкая", "Средняя", "Высокая", "Ультра" };
     static readonly string[] AaNames = { "Выкл", "SMAA", "TAA" };
 
     void BuildGraphics(Transform root)
@@ -544,18 +545,19 @@ public class MenuUI : MonoBehaviour
         UIFactory.Stretch(bg.rectTransform);
         graphicsMenu = bg.gameObject;
         var plate = SovietUI.LargePanel("Plate", bg.transform);
-        UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1160f, 860f));
+        UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1160f, 900f));
         var banner = SovietUI.RedPlate("Banner", plate.transform);
-        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 366f), new Vector2(620f, 84f));
+        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 376f), new Vector2(620f, 84f));
         var title = SovietUI.Label("Title", banner.transform, 54, TextAnchor.MiddleCenter);
         title.text = "ГРАФИКА";
         UIFactory.Stretch(title.rectTransform);
         var t = plate.transform;
 
-        const float pitch = 46f;
-        float y = 330f;
+        const float pitch = 43f;
+        float y = 334f;
         ToggleRow(t, "Улучшенная графика (общий выключатель)", y, () => GameSettings.GfxEnhanced = !GameSettings.GfxEnhanced, out gfxMasterLabel);
         ToggleRow(t, "Тени (дальность)", y -= pitch, () => GameSettings.ShadowQuality = (GameSettings.ShadowQuality + 1) % (GameSettings.MaxShadowQuality + 1), out gfxShadowsLabel);
+        ToggleRow(t, "Трава (дальность и густота)", y -= pitch, () => GameSettings.GrassQuality = (GameSettings.GrassQuality + 1) % (GameSettings.MaxGrassQuality + 1), out gfxGrassLabel);
         ToggleRow(t, "Сглаживание", y -= pitch, () => GameSettings.AntiAliasing = (GameSettings.AntiAliasing + 1) % (GameSettings.MaxAntiAliasing + 1), out gfxAaLabel);
         ToggleRow(t, "Апскейлер STP", y -= pitch, () => GameSettings.UpscalerStp = !GameSettings.UpscalerStp, out gfxStpLabel);
         ToggleRow(t, "Затенение углов (SSAO)", y -= pitch, () => GameSettings.Ssao = !GameSettings.Ssao, out gfxSsaoLabel);
@@ -759,6 +761,7 @@ public class MenuUI : MonoBehaviour
         string OnOff(bool v) => v ? "Вкл" : "Выкл";
         gfxMasterLabel.text = OnOff(GameSettings.GfxEnhanced);
         gfxShadowsLabel.text = ShadowNames[GameSettings.ShadowQuality];
+        gfxGrassLabel.text = GrassNames[GameSettings.GrassQuality];
         gfxAaLabel.text = AaNames[GameSettings.AntiAliasing];
         gfxStpLabel.text = OnOff(GameSettings.UpscalerStp);
         gfxSsaoLabel.text = OnOff(GameSettings.Ssao);

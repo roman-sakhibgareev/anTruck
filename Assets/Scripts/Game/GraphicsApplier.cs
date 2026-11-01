@@ -15,6 +15,11 @@ public class GraphicsApplier : MonoBehaviour
     static readonly float[] ShadowDistances = { 0f, 100f, 150f };      // tier 0 keeps the asset's own value
     static readonly int[] ShadowMaps = { 0, 2048, 4096 };
 
+    // Grass tiers (GameSettings.GrassQuality): detail draw distance from the camera (m) and density.
+    // At the default zoom the top screen edge is ~45 m away, so medium already fills the view.
+    public static readonly float[] GrassDistances = { 0f, 35f, 55f, 80f, 120f };
+    public static readonly float[] GrassDensities = { 0f, 0.35f, 0.75f, 1f, 1f };
+
     UniversalRenderPipelineAsset urp;
     bool captured;
     float origShadowDistance, origRenderScale;
@@ -77,6 +82,9 @@ public class GraphicsApplier : MonoBehaviour
         foreach (var kv in origSsao) if (kv.Key != null) kv.Key.SetActive(kv.Value);
     }
 
+    // The scenery benchmark drives the grass settings itself.
+    static bool PerfTestRunning() => PerfTest.SceneryRunning;
+
     void ApplyNow()
     {
         Capture();
@@ -87,6 +95,15 @@ public class GraphicsApplier : MonoBehaviour
         int tier = on ? GameSettings.ShadowQuality : 0;
         urp.shadowDistance = tier == 0 ? origShadowDistance : ShadowDistances[tier];
         if (!Ps1Atmosphere.Active) urp.mainLightShadowmapResolution = tier == 0 ? origShadowMap : ShadowMaps[tier];   // PS1 mode owns shadow res
+
+        // Grass (terrain details). Applies with the master switch off too: it is a performance option.
+        int grass = GameSettings.GrassQuality;
+        var terrain = Terrain.activeTerrain;
+        if (terrain != null && !PerfTestRunning())
+        {
+            terrain.detailObjectDistance = GrassDistances[grass];
+            terrain.detailObjectDensity = GrassDensities[grass];
+        }
 
         // Render scale + STP upscaler.
         // Native resolution: the look comes from the world tile textures, not from pixelation.

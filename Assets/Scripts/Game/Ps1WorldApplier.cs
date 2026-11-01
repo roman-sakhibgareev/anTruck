@@ -199,8 +199,7 @@ public class Ps1WorldApplier : MonoBehaviour
             foreach (var amap in t.terrainData.alphamapTextures)
                 if (amap != null) { amap.filterMode = FilterMode.Point; amap.anisoLevel = 0; }
             t.heightmapPixelError = Mathf.Max(t.heightmapPixelError, 8f);
-            t.detailObjectDistance = Mathf.Min(t.detailObjectDistance, 65f);   // less tiny detail (grass) in the distance
-            t.detailObjectDensity *= 0.85f;
+            // Grass distance/density belong to the "Трава" graphics option (GraphicsApplier), not to the PS1 pass.
             terrains.Add(t);
         }
     }
