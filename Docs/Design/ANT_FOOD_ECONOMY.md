@@ -41,3 +41,4 @@ Refilling an empty L1 hill to its caps costs 35x2 + 50x1 = 120 food. A full stor
 
 ## Implementation log
 - 2026-10-22: food store added (AnthillSystem.Produce/UpdateQueen/AddSupplies, AntGroups.Anthill.food, SaveData.AnthillSave.food/foodSaved, AnthillSettings "Food store"). Defaults were 40/60 at first, then lowered to 30/40 after the first test.
+- 2026-11-01: a fought-over hill lays in paid waves (x3 cost) instead of the drip/queen 1/s; the queen's squirt pays too. See BROOD_WAVES.md.

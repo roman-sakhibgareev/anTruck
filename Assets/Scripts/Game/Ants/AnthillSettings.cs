@@ -15,7 +15,7 @@ public class AnthillSettings : ScriptableObject
         public float height;
         [Tooltip("The model is built this much bigger in the world (0 = 1).")]
         public float modelScale;
-        [Tooltip("Hit points of the anthill itself (the queen has her own, small, amount).")]
+        [Tooltip("Hit points of the anthill itself. The queen has the same (SetAnthillLevel); the queenHealth field below is unused.")]
         public float health;
         [Tooltip("Most workers / soldiers the anthill owns (at home and out foraging).")]
         public int workerCap;
@@ -173,22 +173,22 @@ public class AnthillSettings : ScriptableObject
     {
         new AnthillLevel { diameter = 13f, height = 5f, modelScale = 1f, productionInterval = 12f, guardLimit = 6, workerShare = 0.58f, queenHealth = 150f, queenOnTop = false, raidSoldiers = 14, raidWorkers = 0,
             health = 1500f, workerCap = 35, soldierCap = 25, levelUpSupplies = 250f, queenSupplies = 500f, color = new Color(0.8f, 0.55f, 0.3f) },
-        new AnthillLevel { diameter = 24f, height = 9f, modelScale = 1f, productionInterval = 9f, guardLimit = 9, workerShare = 0.58f, queenHealth = 200f, queenOnTop = true, raidSoldiers = 20, raidWorkers = 0,
+        new AnthillLevel { diameter = 24f, height = 9f, modelScale = 1f, productionInterval = 10.7f, guardLimit = 9, workerShare = 0.58f, queenHealth = 200f, queenOnTop = true, raidSoldiers = 20, raidWorkers = 0,
             health = 3000f, workerCap = 55, soldierCap = 40, levelUpSupplies = 700f, queenSupplies = 600f, color = new Color(0.85f, 0.35f, 0.2f) },
-        new AnthillLevel { diameter = 40f, height = 14f, modelScale = 1f, productionInterval = 6f, guardLimit = 12, workerShare = 0.58f, queenHealth = 250f, queenOnTop = true, raidSoldiers = 28, raidWorkers = 0,
+        new AnthillLevel { diameter = 40f, height = 14f, modelScale = 1f, productionInterval = 9.6f, guardLimit = 12, workerShare = 0.58f, queenHealth = 250f, queenOnTop = true, raidSoldiers = 28, raidWorkers = 0,
             health = 5200f, workerCap = 80, soldierCap = 60, levelUpSupplies = 1400f, queenSupplies = 700f, color = new Color(0.75f, 0.12f, 0.1f) },
-        new AnthillLevel { diameter = 59f, height = 21f, modelScale = 1f, productionInterval = 4f, guardLimit = 16, workerShare = 0.55f, queenHealth = 320f, queenOnTop = true, raidSoldiers = 40, raidWorkers = 0,
+        new AnthillLevel { diameter = 59f, height = 21f, modelScale = 1f, productionInterval = 8.7f, guardLimit = 16, workerShare = 0.55f, queenHealth = 320f, queenOnTop = true, raidSoldiers = 40, raidWorkers = 0,
             health = 8500f, workerCap = 110, soldierCap = 85, levelUpSupplies = 2600f, queenSupplies = 800f, color = new Color(0.5f, 0.1f, 0.55f) },
         // Levels 5-9: placeholder model = the L4 hill scaled (modelScale), until Blender H06..H10 exist (Docs/Blender/REQUESTS.md).
-        new AnthillLevel { diameter = 59f, height = 21f, modelScale = 1.2f, productionInterval = 3.4f, guardLimit = 20, workerShare = 0.55f, queenHealth = 400f, queenOnTop = true, raidSoldiers = 52, raidWorkers = 0,
+        new AnthillLevel { diameter = 59f, height = 21f, modelScale = 1.2f, productionInterval = 8f, guardLimit = 20, workerShare = 0.55f, queenHealth = 400f, queenOnTop = true, raidSoldiers = 52, raidWorkers = 0,
             health = 12000f, workerCap = 140, soldierCap = 110, levelUpSupplies = 4200f, queenSupplies = 900f, color = new Color(0.35f, 0.15f, 0.65f) },
-        new AnthillLevel { diameter = 59f, height = 21f, modelScale = 1.4f, productionInterval = 3f, guardLimit = 24, workerShare = 0.55f, queenHealth = 500f, queenOnTop = true, raidSoldiers = 64, raidWorkers = 0,
+        new AnthillLevel { diameter = 59f, height = 21f, modelScale = 1.4f, productionInterval = 7.4f, guardLimit = 24, workerShare = 0.55f, queenHealth = 500f, queenOnTop = true, raidSoldiers = 64, raidWorkers = 0,
             health = 16500f, workerCap = 170, soldierCap = 135, levelUpSupplies = 6500f, queenSupplies = 1000f, color = new Color(0.2f, 0.2f, 0.7f) },
-        new AnthillLevel { diameter = 59f, height = 21f, modelScale = 1.6f, productionInterval = 2.6f, guardLimit = 28, workerShare = 0.55f, queenHealth = 620f, queenOnTop = true, raidSoldiers = 78, raidWorkers = 0,
+        new AnthillLevel { diameter = 59f, height = 21f, modelScale = 1.6f, productionInterval = 6.9f, guardLimit = 28, workerShare = 0.55f, queenHealth = 620f, queenOnTop = true, raidSoldiers = 78, raidWorkers = 0,
             health = 22000f, workerCap = 200, soldierCap = 160, levelUpSupplies = 9500f, queenSupplies = 1100f, color = new Color(0.1f, 0.35f, 0.75f) },
-        new AnthillLevel { diameter = 59f, height = 21f, modelScale = 1.8f, productionInterval = 2.3f, guardLimit = 32, workerShare = 0.55f, queenHealth = 760f, queenOnTop = true, raidSoldiers = 92, raidWorkers = 0,
+        new AnthillLevel { diameter = 59f, height = 21f, modelScale = 1.8f, productionInterval = 6.4f, guardLimit = 32, workerShare = 0.55f, queenHealth = 760f, queenOnTop = true, raidSoldiers = 92, raidWorkers = 0,
             health = 29000f, workerCap = 235, soldierCap = 190, levelUpSupplies = 13500f, queenSupplies = 1200f, color = new Color(0.1f, 0.55f, 0.7f) },
-        new AnthillLevel { diameter = 59f, height = 21f, modelScale = 2f, productionInterval = 2f, guardLimit = 36, workerShare = 0.55f, queenHealth = 900f, queenOnTop = true, raidSoldiers = 108, raidWorkers = 0,
+        new AnthillLevel { diameter = 59f, height = 21f, modelScale = 2f, productionInterval = 6f, guardLimit = 36, workerShare = 0.55f, queenHealth = 900f, queenOnTop = true, raidSoldiers = 108, raidWorkers = 0,
             health = 38000f, workerCap = 270, soldierCap = 220, levelUpSupplies = 0f, queenSupplies = 1300f, color = new Color(0.1f, 0.7f, 0.55f) },
     };
     [Tooltip("Anthill below this share of its health: the hill shows its Damaged model.")]
@@ -202,6 +202,30 @@ public class AnthillSettings : ScriptableObject
     public float queenSpawnCapMultiplier = 1.5f;
     [Tooltip("The hill left in peace this long: she walks back in, s.")]
     public float queenReturnDelay = 8f;
+
+    [Header("Queen escape and her own brood (Docs/Design/BROOD_WAVES.md)")]
+    [Tooltip("On: the queen who comes out runs to the nearest allied hill (else away from the truck); saved, she founds a new hill.")]
+    public bool queenFlees = true;
+    public float queenFleeSpeedMult = 1.4f;
+    [Tooltip("She is saved once no truck is within this distance of her, m.")]
+    public float queenEscapeDistance = 130f;
+    [Tooltip("...or once she reaches an allied hill (within its radius + this), m.")]
+    public float queenAllyReach = 12f;
+    [Tooltip("Allied hills farther than this are not worth running to: she runs straight away from the truck instead, m.")]
+    public float queenAllyRange = 500f;
+    [Tooltip("With no ally: how far away from the truck she aims, m.")]
+    public float queenFleeDistance = 250f;
+    [Tooltip("Workers that come along with the saved queen to build her new hill.")]
+    public int queenEscapeRetinue = 4;
+    [Tooltip("Open ground for her new hill is searched this far from where she was saved, m.")]
+    public float queenSiteMin = 40f, queenSiteMax = 220f;
+    [Tooltip("Soldiers the queen herself can squirt out (her own limit, apart from the hill's food): base + per level above 1.")]
+    public int queenBroodBase = 12;
+    public float queenBroodPerLevel = 4f;
+    [Tooltip("Inside and left in peace, she grows back this many of them a second.")]
+    public float queenBroodRegen = 0.1f;
+    [Tooltip("The queen's model grows this much per hill level above 1 (L9 = 1 + 8x).")]
+    public float queenSizePerLevel = 0.06f;
 
     [Tooltip("Seconds the ruins of a destroyed anthill stay on the map.")]
     public float ruinsLifetime = 90f;
@@ -301,6 +325,22 @@ public class AnthillSettings : ScriptableObject
     public float startFood = 30f;
     [Tooltip("The store holds at most this much per hill level (a cleared rich hill cannot refill forever).")]
     public float foodStorePerLevel = 40f;
+
+    [Header("Brood waves (a hill under attack, Docs/Design/BROOD_WAVES.md)")]
+    [Tooltip("Off = the old drip: an ant every productionInterval and the queen out of the hill one a second, also while fought over.")]
+    public bool broodWaves = true;
+    [Tooltip("A hill counts as fought over while aggro or this many s after its dome or its ants were last hurt.")]
+    public float broodSiegeMemory = 20f;
+    [Tooltip("Quiet time once the home guard is down below one wave, s (at level 1).")]
+    public float broodWaveRest = 25f;
+    [Tooltip("Rest change per level above 1, s (negative = shorter).")]
+    public float broodWaveRestPerLevel = -1f;
+    public float broodWaveRestMin = 14f;
+    [Tooltip("Soldiers in one wave at level 1, plus this per level above 1.")]
+    public int broodWaveSize = 4;
+    public float broodWaveSizePerLevel = 0.5f;
+    [Tooltip("Laying under fire is wasteful: a wave ant costs this times its normal food.")]
+    public float broodSiegeCostMult = 3f;
 
     [Header("Mutants (hopper = ant x grasshopper)")]
     [Tooltip("Share of an anthill's soldiers that are hoppers, per evolution tier 0..3.")]

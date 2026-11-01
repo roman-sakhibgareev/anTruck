@@ -46,6 +46,11 @@ public class GameUI : MonoBehaviour
     readonly List<RectTransform> hillBars = new List<RectTransform>();
     readonly List<RectTransform> hillFills = new List<RectTransform>();
     readonly List<Text> hillTexts = new List<Text>();
+    // Brood bar under each hill bar: soldiers the store can still pay for, and the next wave (AnthillSystem.Brood).
+    readonly List<RectTransform> broodBars = new List<RectTransform>();
+    readonly List<RectTransform> broodFills = new List<RectTransform>();
+    readonly List<Text> broodTexts = new List<Text>();
+    readonly List<int> broodKeys = new List<int>();
     public float hillBarDistance = 120f;
     float alertTimer;
     RectTransform infoRect, ammoRect;
@@ -399,7 +404,9 @@ public class GameUI : MonoBehaviour
                 RectTransformUtility.ScreenPointToLocalPointInRectangle(hudRect, screen, null, out Vector2 local);
                 bar.anchoredPosition = local;
                 queenFills[used].anchorMax = new Vector2(Mathf.Clamp01(a.health / Mathf.Max(1f, a.maxHealth)), 1f);
-                queenTexts[used].text = $"Королева  {Mathf.CeilToInt(a.health)} / {Mathf.CeilToInt(a.maxHealth)}";
+                queenTexts[used].text = a.group is Anthill qh && AnthillSystem.Instance != null
+                    ? $"Королева  {Mathf.CeilToInt(a.health)} / {Mathf.CeilToInt(a.maxHealth)}  ·  кладка {AnthillSystem.Instance.QueenBroodLeft(qh)}{(qh.queenFleeing ? "  ·  бежит" : "")}"
+                    : $"Королева  {Mathf.CeilToInt(a.health)} / {Mathf.CeilToInt(a.maxHealth)}";
                 if (!bar.gameObject.activeSelf) bar.gameObject.SetActive(true);
                 used++;
             }
@@ -438,6 +445,7 @@ public class GameUI : MonoBehaviour
                 bar.anchoredPosition = local;
                 hillFills[used].anchorMax = new Vector2(Mathf.Clamp01(h.health / Mathf.Max(1f, h.maxHealth)), 1f);
                 hillTexts[used].text = $"{(h.abomination ? "Мерзость" : $"Муравейник ур.{h.level}")}  {Mathf.CeilToInt(h.health)} / {Mathf.CeilToInt(h.maxHealth)}";
+                UpdateBroodBar(used, h, system);
                 if (!bar.gameObject.activeSelf) bar.gameObject.SetActive(true);
                 used++;
             }
@@ -456,6 +464,45 @@ public class GameUI : MonoBehaviour
         hillBars.Add(bar);
         hillFills.Add(fill);
         hillTexts.Add(label);
+
+        var broodFill = SovietUI.Bar("BroodBar", bar, new Color(0.9f, 0.85f, 0.55f), out var broodLabel, out _);
+        var broodBar = (RectTransform)broodFill.parent.parent;
+        broodBar.anchorMin = broodBar.anchorMax = new Vector2(0.5f, 0f);
+        broodBar.pivot = new Vector2(0.5f, 1f);
+        broodBar.anchoredPosition = new Vector2(0f, -2f);
+        broodBar.sizeDelta = new Vector2(240f, 20f);
+        broodLabel.fontSize = 13;
+        broodBars.Add(broodBar);
+        broodFills.Add(broodFill);
+        broodTexts.Add(broodLabel);
+        broodKeys.Add(int.MinValue);
+    }
+
+    // "Выводок N" = soldiers the hill can still lay under fire; "волна через N с" while the next wave is
+    // counting down; "иссяк" once the store is empty. Text is rebuilt only when the numbers change.
+    void UpdateBroodBar(int i, Anthill h, AnthillSystem system)
+    {
+        bool show = system.UsesBroodWaves(h);
+        var bar = broodBars[i];
+        if (bar.gameObject.activeSelf != show) bar.gameObject.SetActive(show);
+        if (!show) return;
+        // The queen is dead or got away: the hill lays nothing any more.
+        if (!h.hasQueen)
+        {
+            broodFills[i].anchorMax = new Vector2(0f, 1f);
+            if (broodKeys[i] != -2) { broodKeys[i] = -2; broodTexts[i].text = "Нет королевы — не плодится"; }
+            return;
+        }
+        broodFills[i].anchorMax = new Vector2(Mathf.Clamp01(h.food / Mathf.Max(1f, system.FoodCap(h))), 1f);
+        int left = system.BroodLeft(h);
+        float waveIn = system.BroodWaveIn(h);
+        int secs = waveIn < 0f ? -1 : Mathf.CeilToInt(waveIn);
+        int key = left * 1000 + secs + 1;
+        if (key == broodKeys[i]) return;
+        broodKeys[i] = key;
+        broodTexts[i].text = left <= 0 ? "Выводок иссяк"
+            : secs >= 0 ? $"Выводок {left}  ·  волна через {secs} с"
+            : $"Выводок {left}";
     }
 
     void AddQueenBar()

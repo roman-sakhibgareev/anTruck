@@ -315,7 +315,7 @@ MonoBehaviour:
     soldierCap: 40
     levelUpSupplies: 700
     queenSupplies: 600
-    productionInterval: 9
+    productionInterval: 10.7
     guardLimit: 9
     workerShare: 0.58
     raiderCap: 0
@@ -333,7 +333,7 @@ MonoBehaviour:
     soldierCap: 60
     levelUpSupplies: 1400
     queenSupplies: 700
-    productionInterval: 6
+    productionInterval: 9.6
     guardLimit: 12
     workerShare: 0.58
     raiderCap: 0
@@ -351,7 +351,7 @@ MonoBehaviour:
     soldierCap: 85
     levelUpSupplies: 2600
     queenSupplies: 800
-    productionInterval: 4
+    productionInterval: 8.7
     guardLimit: 16
     workerShare: 0.55
     raiderCap: 0
@@ -369,7 +369,7 @@ MonoBehaviour:
     soldierCap: 110
     levelUpSupplies: 4200
     queenSupplies: 900
-    productionInterval: 3.4
+    productionInterval: 8
     guardLimit: 20
     workerShare: 0.55
     raiderCap: 0
@@ -387,7 +387,7 @@ MonoBehaviour:
     soldierCap: 135
     levelUpSupplies: 6500
     queenSupplies: 1000
-    productionInterval: 3
+    productionInterval: 7.4
     guardLimit: 24
     workerShare: 0.55
     raiderCap: 0
@@ -405,7 +405,7 @@ MonoBehaviour:
     soldierCap: 160
     levelUpSupplies: 9500
     queenSupplies: 1100
-    productionInterval: 2.6
+    productionInterval: 6.9
     guardLimit: 28
     workerShare: 0.55
     raiderCap: 0
@@ -423,7 +423,7 @@ MonoBehaviour:
     soldierCap: 190
     levelUpSupplies: 13500
     queenSupplies: 1200
-    productionInterval: 2.3
+    productionInterval: 6.4
     guardLimit: 32
     workerShare: 0.55
     raiderCap: 0
@@ -441,7 +441,7 @@ MonoBehaviour:
     soldierCap: 220
     levelUpSupplies: 0
     queenSupplies: 1300
-    productionInterval: 2
+    productionInterval: 6
     guardLimit: 36
     workerShare: 0.55
     raiderCap: 0

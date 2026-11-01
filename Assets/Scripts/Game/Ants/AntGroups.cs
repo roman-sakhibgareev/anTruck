@@ -201,6 +201,11 @@ public class Anthill : AntGroup, IDamageable
     public int outSoldiers;
     public float totalSupplies;        // statistics
     public float food;                 // stored supplies that pay for laying ants (settings.foodEconomy)
+    public float broodTimer;           // fought over: quiet time so far before the next wave (AnthillSystem.Brood; not saved)
+    public float queenLaid;            // soldiers the queen squirted out of her own brood, grows back inside (not saved)
+    public bool queenFleeing;          // out and running for her life (not saved: a reload puts her back inside)
+    public Vector3 queenFleeTarget;
+    public Vector3 queenFleePos;       // where she was last seen while running
     public float ruinsTimer;
     public float queenYaw;             // where she looks
     public float expeditionTimer;      // retry timer while a young queen waits for a site

@@ -1034,6 +1034,13 @@ public partial class AntManager : MonoBehaviour
             Vector3 home = Flat(hill.position - a.position);
             return home.sqrMagnitude < 0.01f ? default : new Intent { move = home.normalized * a.role.WalkSpeed };
         }
+        // Running for her life (AnthillSystem.QueenEscape): to an ally or away, squirting soldiers behind her.
+        if (hill.queenFleeing)
+        {
+            if (nearest != null) QueenLayDefenders(a, hill, nearest, dt);
+            Vector3 run = Flat(hill.queenFleeTarget - a.position);
+            return run.sqrMagnitude < 1f ? default : new Intent { move = run.normalized * a.role.WalkSpeed * settings.queenFleeSpeedMult };
+        }
         if (hill.aggro)
         {
             TruckEntity target = TruckEntity.Find(hill.targetTruckId);
@@ -1055,6 +1062,9 @@ public partial class AntManager : MonoBehaviour
         if (Flat(target.transform.position - a.position).sqrMagnitude > Sq(settings.queenSpitRange)) return;
         a.queenSpawnTimer = Range(settings.queenSpitIntervalMin, settings.queenSpitIntervalMax);
         int n = Mathf.Min(settings.queenSpitMax, settings.queenSpitMin + (int)(Range(0f, 1f) * (settings.queenSpitMax - settings.queenSpitMin + 1)));
+        // From her own brood (apart from the hill's food): spent, she squirts nothing until it grows back.
+        if (AnthillSystem.Instance != null) n = AnthillSystem.Instance.PayQueenSoldiers(hill, n);
+        if (n <= 0) return;
         Vector3 back = -Flat(a.heading).normalized;
         if (back.sqrMagnitude < 0.01f) back = Vector3.back;
         Vector3 rear = a.position + back * (a.role.Length * 0.5f);
@@ -3529,6 +3539,14 @@ public partial class AntManager : MonoBehaviour
                 a.animState = StateLoco;
             }
         }
+    }
+
+    // Size on top of the role scale (elites, the queen growing with her hill). Kept through visual swaps and pooling via eliteScale.
+    public void SetSizeScale(Ant a, float s)
+    {
+        if (Mathf.Approximately(a.eliteScale, s)) return;
+        if (a.visual != null) a.visual.transform.localScale *= s / a.eliteScale;
+        a.eliteScale = s;
     }
 
     GameObject CreateModel(AntRole role, bool rigged = false)

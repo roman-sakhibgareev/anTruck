@@ -187,6 +187,7 @@ public partial class AnthillSystem : MonoBehaviour
             Anthill h = anthills[i];
             if (h.IsRuins)
             {
+                UpdateQueenFlight(h);   // a queen who got out of the ruins can still get away
                 SyncMounds(h);
                 h.ruinsTimer -= t;
                 if (h.ruinsTimer <= 0f)
@@ -1009,6 +1010,8 @@ public partial class AnthillSystem : MonoBehaviour
     void Produce(Anthill h, float t)
     {
         if (!h.hasQueen) return;
+        // Fought over: waves with rests instead of the drip (AnthillSystem.Brood).
+        if (UpdateBroodWaves(h, t)) return;
         var level = LevelOf(h);
         h.productionTimer += t;
         // The newly laid ants carry the current evolution (the hill moves up with them).
@@ -1176,6 +1179,7 @@ public partial class AnthillSystem : MonoBehaviour
                 h.queenReturning = false;
                 h.queenCalmTimer = 0f;
                 h.queenSpawnTimer = 0f;
+                StartQueenFlight(h, source);
             }
         }
     }
@@ -1189,8 +1193,11 @@ public partial class AnthillSystem : MonoBehaviour
         if (!h.queenOut)
         {
             if (h.queenReturning && h.queenAnt == null) h.queenReturning = false;
+            RegrowQueenBrood(h, t);
             return;
         }
+        // Running for her life (AnthillSystem.QueenEscape): no going home, no laying of her own here.
+        if (h.queenFleeing) { UpdateQueenFlight(h); return; }
         if (!h.aggro)
         {
             h.queenSpawnTimer = 0f;
@@ -1204,8 +1211,10 @@ public partial class AnthillSystem : MonoBehaviour
             return;
         }
         h.queenCalmTimer = 0f;
+        // With brood waves she lays nothing of her own: the waves come faster while she is out.
+        if (UsesBroodWaves(h)) { h.queenSpawnTimer = 0f; return; }
         var level = LevelOf(h);
-        int cap = Mathf.RoundToInt((level.workerCap + level.soldierCap) * settings.queenSpawnCapMultiplier);
+        int cap =Mathf.RoundToInt((level.workerCap + level.soldierCap) * settings.queenSpawnCapMultiplier);
         // The brood mother of a hive lays giants: much slower.
         float interval = settings.queenSpawnInterval * (h.abomination ? settings.hiveLayMult : 1f);
         h.queenSpawnTimer += t;
@@ -1288,7 +1297,7 @@ public partial class AnthillSystem : MonoBehaviour
         {
             h.queenReady = false;
             h.queenProgress = 0f;
-            h.queenOut = h.queenReturning = false;
+            h.queenOut = h.queenReturning = h.queenFleeing = false;
         }
         else if (g is Expedition e)
         {
@@ -1301,6 +1310,8 @@ public partial class AnthillSystem : MonoBehaviour
     {
         g.queenAnt.maxHealth = g.queenMaxHealth;
         g.queenAnt.health = g.queenHealth;
+        // She grows with her hill (hives keep the role size).
+        if (g is Anthill qh && !qh.abomination) ants.SetSizeScale(g.queenAnt, 1f + settings.queenSizePerLevel * (qh.level - 1));
     }
 
     // ---------- Save / load ----------

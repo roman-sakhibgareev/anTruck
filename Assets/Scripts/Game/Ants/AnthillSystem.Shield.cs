@@ -73,7 +73,7 @@ public partial class AnthillSystem
     // A killed shield ant is replaced slowly (the hill raises a new one).
     void UpdateShieldReplace(Anthill h, float t)
     {
-        if (h.shieldLost <= 0) return;
+        if (h.shieldLost <= 0 || !h.hasQueen) return;   // no queen, nobody raises new ones
         h.shieldReplace += t;
         if (h.shieldReplace < settings.shieldReplaceSeconds) return;
         h.shieldReplace = 0f;
