@@ -23,6 +23,9 @@ public class DebugOverlay : MonoBehaviour
     Text stressText;
     Text coordsText;
     bool showCoords;
+    Text directorText;
+    bool showDirector = true;
+    float directorRefresh;
     bool visible;
     UpgradeType debugCard = UpgradeType.Damage;
     int debugTier = -1; // -1 = natural odds
@@ -78,6 +81,13 @@ public class DebugOverlay : MonoBehaviour
         coordsRt.anchorMin = coordsRt.anchorMax = new Vector2(0.5f, 1f);
         coordsRt.offsetMin = new Vector2(-300f, -200f);
         coordsRt.offsetMax = new Vector2(300f, -160f);
+        // Ant Director readout (dev builds), on by default, hidden while the F1 panel shows the same lines.
+        directorText = NewText(canvasGo.transform, font, 17, TextAnchor.LowerLeft, Vector2.zero, Vector2.zero, true);
+        directorText.color = new Color(0.75f, 0.9f, 1f);
+        var dirRt = directorText.rectTransform;
+        dirRt.anchorMin = dirRt.anchorMax = new Vector2(0f, 0.5f);
+        dirRt.offsetMin = new Vector2(20f, -40f);
+        dirRt.offsetMax = new Vector2(900f, 60f);
         panel.SetActive(false);
     }
 
@@ -215,6 +225,9 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Муравьям рядом: −задние", () => options.MaimNearbyAnts("Leg_L3", "Leg_R3"));
 
         Group("Муравейники");
+        AddToggle(() => showDirector, v => showDirector = v, "Директор на экране");
+        AddButton(() => "Директор: спровоцировать", () => anthills?.DebugProvoke());
+        AddButton(() => "Директор: передышка вкл/выкл", () => anthills?.DebugDirectorRelax(!anthills.Relaxing));
         AddButton(() => "→ к ближайшему муравейнику", options.TeleportToNearestAnthill);
         AddButton(() => "+ 6 муравейников ур.3", () => options.SpawnAnthillsAroundTruck());
         AddButton(() => "Заполнить муравейники", options.FillAnthills);
@@ -419,6 +432,14 @@ public class DebugOverlay : MonoBehaviour
             coordsText.text = $"X {p.x:0.0}   Y {p.y:0.0}   Z {p.z:0.0}   курс {heading:0}°";
         }
         else coordsText.text = "";
+
+        bool dir = showDirector && !visible && DevMode.Enabled && anthills != null && anthills.Active && game.IsStarted;
+        if (!dir) directorText.text = "";
+        else if ((directorRefresh -= dt) <= 0f)
+        {
+            directorRefresh = 0.5f;
+            directorText.text = anthills.DirectorReport();
+        }
 
         if (!visible) return;
         text.text = BuildReport();

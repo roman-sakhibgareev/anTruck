@@ -91,3 +91,4 @@ User: "fucking timers is stupid.. enemies should react to what player does". On 
 
 ## Implementation log
 - 2026-11-02: director, budget, relax, provocation, anger spread, evolution kill scale/hold, mega hold, AntAdaptation, save fields, F1 lines. Removed the soft-difficulty raid rest and wave break. Budget floor 12 -> 30 after the test.
+- 2026-11-02: director readout is on screen by default in dev builds: `DebugOverlay.directorText`, at the left middle, refreshed every 0.5 s, hidden while F1 is open. F1 "Муравейники" has the toggle "Директор на экране" and the buttons "спровоцировать" and "передышка вкл/выкл". Checked on screen.
