@@ -166,7 +166,7 @@ public class MenuUI : MonoBehaviour
         // New game only: which difficulty the new game starts on.
         difficultyButton = SovietUI.Button("Difficulty", plate.transform, () =>
         {
-            newDifficulty = newDifficulty == GameDifficulty.Standard ? GameDifficulty.VeryEasy : GameDifficulty.Standard;
+            newDifficulty = Difficulty.Next(newDifficulty);
             RefreshDifficulty();
         }, out difficultyLabel, 30);
         UIFactory.PlaceCentered((RectTransform)difficultyButton.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -240f), new Vector2(640f, 66f));
@@ -422,7 +422,7 @@ public class MenuUI : MonoBehaviour
         SovietUI.Rich.Hi("Интерфейс") + "\n" +
         "M — карта (колесо / + − — масштаб, ЛКМ-перетаскивание — сдвиг, Home — к грузовику)\nI — панель статистики\nC — мои карточки\nJ — показать / скрыть задание\nK — пуск ракеты с базы: выбор цели на карте (нужны штаб и боеголовка; ЛКМ — цель, кнопка ПУСК)\nГараж: колесо над списком — прокрутка\nEsc — пауза\n" +
         SovietUI.Rich.Hi("Отладка") + "\n" +
-        "F1 — меню отладки\nF2 — скорость времени\nF3 — настройка езды\nF4 — замедление времени (x2, x5, x10)";
+        "F1 — меню отладки\nF2 — скорость времени\nF3 — настройка езды\nF4 — замедление времени (x2, x5, x10)\nF5 — координаты машины";
 
     void BuildHelp(Transform root)
     {

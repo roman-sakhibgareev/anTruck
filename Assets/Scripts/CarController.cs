@@ -705,9 +705,10 @@ public class CarController : MonoBehaviour
         float load = throttleNow;
         float soot = spec.diesel ? Mathf.Lerp(0.25f, 0.85f, load) : Mathf.Lerp(0.1f, 0.35f, load);
         Color c = Color.Lerp(new Color(0.75f, 0.76f, 0.78f), new Color(0.12f, 0.12f, 0.12f), soot);
-        Vector3 local = new Vector3(-spec.halfWidth + 0.25f, 0.45f, spec.cabRear - 0.2f);
-        Vector3 pipe = transform.TransformPoint(local);
-        ImpactFx.Puff(pipe - transform.right * 0.2f, Mathf.Lerp(0.25f, 0.6f, Mathf.Max(load, rpm01)), c, 1, 0.8f, 0.6f, 1.2f + soot);
+        // The tailpipe tip is a marker in the truck model (TRUCK_UNDERSIDE.md); old models fall back to a point under the cab.
+        var tip = chassis != null ? chassis.Marker("ExhaustTip") : null;
+        Vector3 pipe = tip != null ? tip.position : transform.TransformPoint(new Vector3(-spec.halfWidth + 0.25f, 0.45f, spec.cabRear - 0.2f));
+        ImpactFx.Puff(pipe, Mathf.Lerp(0.25f, 0.6f, Mathf.Max(load, rpm01)), c, 1, 0.8f, 0.6f, 1.2f + soot);
     }
 
     // Lays a segment of track behind a wheel (dark ruts in soft ground, a faint trace on the road).

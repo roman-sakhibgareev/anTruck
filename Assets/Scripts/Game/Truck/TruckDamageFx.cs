@@ -12,6 +12,7 @@ public class TruckDamageFx : MonoBehaviour
 
     TruckEntity truck;
     TruckDamage damage;
+    TruckChassis chassis;
     Transform root;
     ParticleSystem smoke, fire;
     // [zone, 0] shed at half damage, [zone, 1] at full damage.
@@ -40,29 +41,44 @@ public class TruckDamageFx : MonoBehaviour
     {
         root = new GameObject("DamageFx").transform;
         root.SetParent(transform, false);
-        if (smokeMat == null)
-        {
-            var tex = SoftTexture();
-            var shader = Shader.Find("Sprites/Default");
-            smokeMat = new Material(shader) { mainTexture = tex };
-            fireMat = new Material(shader) { mainTexture = tex };
-        }
-        smoke = MakeSystem("Smoke", smokeMat, 2.4f, 0.5f, 1.8f, new Gradient
+        smoke = MakeSmoke(root);
+        fire = MakeFire(root);
+    }
+
+    // Engine smoke / fire emitters (rate 0 until set); also used by burning wrecks (TruckWreck).
+    public static ParticleSystem MakeSmoke(Transform parent)
+    {
+        EnsureMaterials();
+        return MakeSystem(parent, "Smoke", smokeMat, 2.4f, 0.5f, 1.8f, new Gradient
         {
             colorKeys = new[] { new GradientColorKey(new Color(0.25f, 0.25f, 0.25f), 0f), new GradientColorKey(new Color(0.55f, 0.55f, 0.55f), 1f) },
             alphaKeys = new[] { new GradientAlphaKey(0.7f, 0f), new GradientAlphaKey(0f, 1f) }
         }, 1.6f);
-        fire = MakeSystem("Fire", fireMat, 0.8f, 0.3f, 0.7f, new Gradient
+    }
+
+    public static ParticleSystem MakeFire(Transform parent)
+    {
+        EnsureMaterials();
+        return MakeSystem(parent, "Fire", fireMat, 0.8f, 0.3f, 0.7f, new Gradient
         {
             colorKeys = new[] { new GradientColorKey(new Color(1f, 0.85f, 0.3f), 0f), new GradientColorKey(new Color(1f, 0.25f, 0.05f), 1f) },
             alphaKeys = new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0f, 1f) }
         }, 1.2f);
     }
 
-    ParticleSystem MakeSystem(string name, Material mat, float life, float startSize, float endSize, Gradient colour, float speed)
+    static void EnsureMaterials()
+    {
+        if (smokeMat != null) return;
+        var tex = SoftTexture();
+        var shader = Shader.Find("Sprites/Default");
+        smokeMat = new Material(shader) { mainTexture = tex };
+        fireMat = new Material(shader) { mainTexture = tex };
+    }
+
+    static ParticleSystem MakeSystem(Transform parent, string name, Material mat, float life, float startSize, float endSize, Gradient colour, float speed)
     {
         var go = new GameObject(name);
-        go.transform.SetParent(root, false);
+        go.transform.SetParent(parent, false);
         var ps = go.AddComponent<ParticleSystem>();
         ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         var main = ps.main;
@@ -115,14 +131,17 @@ public class TruckDamageFx : MonoBehaviour
         float max = Mathf.Max(1f, truck.Health.Max);
         float hp = truck.Health.Current / max;
 
-        // Smoke and fire come out of the worst zone.
-        root.localPosition = ZoneAnchor(WorstZone(), 0.35f);
+        // Smoke and fire come out of the engine: the model's EngineFx marker (hood top over the block, or the grille
+        // of a cab-over, TRUCK_UNDERSIDE.md); old models fall back to the worst zone.
+        if (chassis == null) chassis = GetComponent<TruckChassis>();
+        var engine = chassis != null ? chassis.Marker("EngineFx") : null;
+        root.localPosition = engine != null ? transform.InverseTransformPoint(engine.position) : ZoneAnchor(WorstZone(), 0.35f);
         root.rotation = Quaternion.identity;
         SetRate(smoke, hp < smokeBelow ? Mathf.Lerp(6f, 28f, (smokeBelow - hp) / smokeBelow) : 0f);
         SetRate(fire, hp < fireBelow ? Mathf.Lerp(8f, 26f, (fireBelow - hp) / fireBelow) : 0f);
     }
 
-    static void SetRate(ParticleSystem ps, float rate)
+    public static void SetRate(ParticleSystem ps, float rate)
     {
         var em = ps.emission;
         em.rateOverTime = rate;

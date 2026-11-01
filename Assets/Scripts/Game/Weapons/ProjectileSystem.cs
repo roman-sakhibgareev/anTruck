@@ -369,9 +369,11 @@ public class ProjectileSystem : MonoBehaviour
                     if (mound != null) mound.Damage(damage * Difficulty.PlayerDamage(p.ownerId));
                     if (hitStructure != null && FriendlyFire) WorldActions.ApplyDamage(hitStructure.id, damage, p.ownerId);
                     Vector3 dir = p.velocity.normalized;
-                    if (softChunk != null) MapDestructibles.ShotRecord(softChunk, softIndex, p.weapon.CaliberMm, dir);
+                    var wreck = mound == null && hitStructure == null && softChunk == null ? TruckWreck.Of(sceneryHit.collider) : null;
+                    if (wreck != null) wreck.Shot(p.weapon.CaliberMm, dir);
+                    else if (softChunk != null) MapDestructibles.ShotRecord(softChunk, softIndex, p.weapon.CaliberMm, dir);
                     else if (mound == null && hitStructure == null) MapDestructibles.Shot(impact, p.weapon.CaliberMm, dir);
-                    ImpactFx.Hit(impact, sceneryHit.normal, dir, ImpactFx.Surface.Hill, Mathf.Clamp01(damage / 40f));
+                    ImpactFx.Hit(impact, sceneryHit.normal, dir, wreck != null ? ImpactFx.Surface.Metal : ImpactFx.Surface.Hill, Mathf.Clamp01(damage / 40f));
                     Sfx.Play(Sfx.Id.Hit, impact, 0.6f, 0.9f);
                 }
                 else if (hitGround)
@@ -550,6 +552,7 @@ public class ProjectileSystem : MonoBehaviour
         Sfx.Play(radius < 2.5f ? Sfx.Id.ExplosionSmall : radius < 6f ? Sfx.Id.Explosion : Sfx.Id.ExplosionBig, point, Mathf.Clamp(0.6f + radius * 0.08f, 0.6f, 1.2f));
         if (anthills != null) anthills.SplashHills(point, radius, damage, p.ownerId);
         MapDestructibles.Blast(point, radius, p.weapon.CaliberMm, p.ammo == AmmoType.Explosive ? 4f : 1.5f);
+        TruckWreck.Blast(point, radius, p.weapon.CaliberMm, p.ammo == AmmoType.Explosive ? 4f : 1.5f);
         MapGrass.Clear(point, radius);
 
         Transform t = explosionPool.Count > 0 ? explosionPool.Pop() : CreateSphere("Burst", explosionMaterial);

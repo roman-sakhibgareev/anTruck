@@ -31,6 +31,18 @@ public class SaveData
     public StartQuestSave quest;
     // Scenery objects the player smashed (packed cx<<48|cz<<32|index, MapDestructibles). null in older saves: nothing destroyed.
     public long[] destroyedProps;
+    // Burnt-out trucks left where the player died (TruckWreck, TRUCK_WRECKS.md). null in older saves: none.
+    public WreckSave[] wrecks;
+}
+
+[Serializable]
+public class WreckSave
+{
+    public string modelId;      // chassis id (null = starting truck)
+    public Vector3 position;
+    public Quaternion rotation;
+    public float hp;
+    public int seed;            // look (dents, lost wheel)
 }
 
 [Serializable]

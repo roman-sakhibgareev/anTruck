@@ -83,7 +83,10 @@ public static partial class CountrysideBuilder
     static PropData Bake(string name, GameObject go)
     {
         var data = new PropData { name = name };
-        Matrix4x4 toRoot = go.transform.worldToLocalMatrix;
+        // Drop the root's position/rotation but KEEP its scale: some FBX exports put the unit scale on the
+        // root node (Tree_Walnut: root x100, mesh in cm), and worldToLocalMatrix would bake them 100x too small
+        // while the trunk collider stays full size (invisible obstacles).
+        Matrix4x4 toRoot = Matrix4x4.TRS(go.transform.position, go.transform.rotation, Vector3.one).inverse;
         bool first = true;
         foreach (var mf in go.GetComponentsInChildren<MeshFilter>())
         {

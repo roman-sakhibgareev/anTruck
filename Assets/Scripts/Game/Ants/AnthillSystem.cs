@@ -78,7 +78,9 @@ public partial class AnthillSystem : MonoBehaviour
     public float YoungQueenSpeed => ants.Role(AntRoleType.Queen).WalkSpeed;
     // Debug switch: the grace period is over right away.
     public bool GraceSkipped { get; set; }
-    public float GraceLeft => GraceSkipped ? 0f : Mathf.Max(0f, settings.gracePeriod - GameTime);
+    public float GraceLeft => GraceSkipped ? 0f : Mathf.Max(0f, GraceSeconds - GameTime);
+    // Grace length scaled by difficulty (Standard / Very easy x1.5, DIFFICULTY.md).
+    float GraceSeconds => settings.gracePeriod * Difficulty.GraceMul;
     public bool GraceActive => GraceLeft > 0f;
     static float GameTime => GameManager.Instance != null ? GameManager.Instance.GameTime : 0f;
     public int RaidsLaunched { get; private set; }
@@ -640,6 +642,7 @@ public partial class AnthillSystem : MonoBehaviour
     void TryLaunchRaid(Anthill h)
     {
         if (!MayRaid(h)) return;
+        if (GameTime < h.nextRaidAt) return;               // resting after its last raid (difficulty, DIFFICULTY.md)
         if (BandsOn && !BandRaidRoll(h)) return;
         var level = LevelOf(h);
         int raidSoldiers = NightMods.RaidSoldiers(settings, level.raidSoldiers);   // night: smaller raids, sooner
@@ -651,11 +654,14 @@ public partial class AnthillSystem : MonoBehaviour
         h.counts[(int)AntRoleType.Soldier] -= raidSoldiers;
         h.counts[(int)AntRoleType.Worker] -= level.raidWorkers;
         MoveExcess(h, r);
+        RestAfterRaid(h);
         // Now and then one or two of the hill's shield ants march with the raid.
         if (ShieldQuota(h) > 0 && Range(0f, 1f) < settings.raidShieldChance)
             r.shields = Mathf.Min(raidSoldiers, rng.Next(1, Mathf.Max(1, settings.raidShieldMax) + 1));
         RaidsLaunched++;
     }
+
+    void RestAfterRaid(Anthill h) => h.nextRaidAt = GameTime + Difficulty.RaidRest(GameTime, GraceSeconds);
 
     Raid CreateRaid(Vector3 pos, int soldiers, int workers, int sourceId, int id = 0)
     {

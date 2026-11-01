@@ -92,6 +92,18 @@ public class TruckDamage : MonoBehaviour
         return scale;
     }
 
+    // Burnt-out truck (TRUCK_WRECKS.md): a fast hit smashes it and the truck keeps most of its speed; a slower one chips it.
+    float RamWreck(Collision c)
+    {
+        var wreck = TruckWreck.Of(c.collider);
+        if (wreck == null || c.contactCount == 0) return 1f;
+        ContactPoint cp = c.GetContact(0);
+        if (!wreck.Ram(cp.normal, preVelocity, entity.Body.mass, out float keep, out float dmgScale)) return 1f;
+        Vector3 v = entity.Body.linearVelocity;
+        entity.Body.linearVelocity = v + (preVelocity - v) * (keep < 1f ? keep : 0f);
+        return dmgScale;
+    }
+
     void OnCollisionStay(Collision c)
     {
         if (entity == null || !entity.IsAlive || entity.Body == null || entity.Body.isKinematic) return;
@@ -102,7 +114,7 @@ public class TruckDamage : MonoBehaviour
     {
         if (entity == null || !entity.IsAlive || entity.Body == null || entity.Body.isKinematic) return;
         if (entity.Loadout != null && entity.Loadout.Previewing) return;
-        float ramScale = RamScenery(c);
+        float ramScale = RamScenery(c) * RamWreck(c);
         if (Time.time - lastImpactTime < impactCooldown || c.contactCount == 0) return;
 
         ContactPoint cp = c.GetContact(0);

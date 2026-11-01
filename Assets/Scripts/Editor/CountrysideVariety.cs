@@ -132,7 +132,8 @@ public static partial class CountrysideBuilder
             {
                 float s = R(0.9f, 1.3f);
                 Place("Tree_Maple_Autumn", x, z, R(0f, 360f), s, false, -0.1f);
-                Prism(ChunkAt(x, z).solid, new Vector3(x, Ground(x, z) - 0.2f, z), 0.45f * s, 5f, 4);
+                // SolidPost, not a raw Prism: the trunk must join the tree's destruction record, else it stays as an invisible collider.
+                SolidPost(x, z, 0.45f * s, 5f);
             }
         }
 

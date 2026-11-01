@@ -93,14 +93,92 @@ public class TruckSuspensionVisuals : MonoBehaviour
 
         var spec = TruckSpecs.Get(chassis != null ? chassis.Current : null);
         bool awd = spec != null && spec.allWheelDrive;
+        ReadFrame();
+        foreach (var w in front) PlaceSpringLine(w);
+        foreach (var pair in rears) foreach (var w in pair) PlaceSpringLine(w);
         Axle(front, awd);
         foreach (var pair in rears) Axle(pair, true);
+        TieRod(front);
 
-        foreach (var w in front) SingleSpring(w, true);
+        foreach (var w in front) SingleSpring(w, 0);
         if (rears.Count == 1)
-            foreach (var w in rears[0]) SingleSpring(w, false);
+            foreach (var w in rears[0]) SingleSpring(w, 1);
         else if (rears.Count >= 2)
             for (int side = 0; side < 2; side++) TandemSpring(rears[0][side], rears[1][side]);
+
+        // Driveshafts from the gearbox / transfer case outputs (model markers) to the pinions, and the tandem's
+        // inter-axle shaft; they follow the axles, so nothing is left hanging when the wheels move.
+        if (rears.Count > 0 && driveRear.HasValue) Shaft(() => driveRear.Value, () => Nose(rears[0], 1f));
+        if (rears.Count >= 2) Shaft(() => Nose(rears[0], -1f), () => Nose(rears[1], 1f));
+        if (awd && driveFront.HasValue) Shaft(() => driveFront.Value, () => Nose(front, 1f));
+    }
+
+    // ---- frame markers (TRUCK_UNDERSIDE.md); without them the old free-standing layout is used ----
+    bool hasFrame;
+    float frameX, frameBottom, frameTop;
+    Vector3? driveRear, driveFront, balancer;
+    readonly float[] springFore = new float[2], springAft = new float[2];
+    readonly bool[] hasSpring = new bool[2];
+
+    Vector3? MarkerLocal(string suffix)
+    {
+        var t = chassis != null ? chassis.Marker(suffix) : null;
+        return t != null ? transform.InverseTransformPoint(t.position) : (Vector3?)null;
+    }
+
+    void ReadFrame()
+    {
+        var fb = MarkerLocal("Gear_FrameBottom");
+        var ft = MarkerLocal("Gear_FrameTop");
+        hasFrame = fb.HasValue && ft.HasValue;
+        if (hasFrame) { frameX = Mathf.Abs(fb.Value.x); frameBottom = fb.Value.y; frameTop = ft.Value.y; }
+        driveRear = MarkerLocal("Gear_DriveRear");
+        driveFront = MarkerLocal("Gear_DriveFront");
+        balancer = MarkerLocal("Gear_Balancer");
+        for (int k = 0; k < 2; k++)
+        {
+            var f = MarkerLocal("Gear_Spring" + k + "_Fore");
+            var a = MarkerLocal("Gear_Spring" + k + "_Aft");
+            hasSpring[k] = f.HasValue && a.HasValue;
+            if (hasSpring[k]) { springFore[k] = f.Value.z; springAft[k] = a.Value.z; }
+        }
+    }
+
+    // Springs sit right under the frame rails (as on the real trucks), not against the tyres.
+    void PlaceSpringLine(Wheel w)
+    {
+        if (hasFrame) w.springX = w.side * frameX;
+    }
+
+    // Pinion nose of a driven axle: dir +1 = toward the middle of the truck (input), -1 = away (through-drive output).
+    Vector3 Nose(Wheel[] pair, float dir)
+    {
+        Wheel l = pair[0], r = pair[1];
+        var hl = l.Hub(transform); var hr = r.Hub(transform);
+        Vector3 mid = (new Vector3(l.innerX, hl.y, hl.z) + new Vector3(r.innerX, hr.y, hr.z)) * 0.5f;
+        float toMiddle = l.z > 0f ? -1f : 1f;
+        return mid + new Vector3(0f, 0.02f, dir * toMiddle * l.r * 0.45f);
+    }
+
+    void Shaft(Func<Vector3> a, Func<Vector3> b)
+    {
+        Add(steel, true, a, b, 0.075f, 0.075f);
+        // Universal-joint yokes at both ends.
+        Add(steel, false, () => a() + (b() - a()).normalized * 0.001f, a, 0.09f, 0.09f, fixedScale: new Vector3(0.09f, 0.09f, 0.07f));
+        Add(steel, false, () => b(), () => b() + (a() - b()).normalized * 0.001f, 0.09f, 0.09f, fixedScale: new Vector3(0.09f, 0.09f, 0.07f));
+    }
+
+    // Steering tie rod behind the front axle, between the knuckles.
+    void TieRod(Wheel[] pair)
+    {
+        Wheel l = pair[0], r = pair[1];
+        float back = l.r * 0.3f;
+        Vector3 L() { var h = l.Hub(transform); return new Vector3(l.innerX + l.side * 0.02f, h.y - 0.04f, h.z - back); }
+        Vector3 R() { var h = r.Hub(transform); return new Vector3(r.innerX + r.side * 0.02f, h.y - 0.04f, h.z - back); }
+        Add(steel, true, L, R, 0.036f, 0.036f);
+        // Steering arms from the knuckles to the rod ends.
+        Add(steel, false, () => { var h = l.Hub(transform); return new Vector3(l.innerX, h.y, h.z); }, L, 0.03f, 0.05f);
+        Add(steel, false, () => { var h = r.Hub(transform); return new Vector3(r.innerX, h.y, h.z); }, R, 0.03f, 0.05f);
     }
 
     Wheel Make(Transform mesh)
@@ -138,24 +216,39 @@ public class TruckSuspensionVisuals : MonoBehaviour
     }
 
     // Leaf spring of a single axle: two halves from the body hangers down to the axle clamp, and a shock absorber.
-    void SingleSpring(Wheel w, bool frontAxle)
+    void SingleSpring(Wheel w, int axleIndex)
     {
         float br = BeamRadius(w);
-        float span = w.r * 1.6f;   // longer than the tyre, so the spring shows past it from the side
         float restTop = w.modelY - w.gap + br;
         Vector3 Clamp() { var h = w.Hub(transform); return new Vector3(w.springX, h.y + br, w.z); }
-        Vector3 hf = new Vector3(w.springX, restTop + 0.06f, w.z + span);
-        Vector3 hr = new Vector3(w.springX, restTop + 0.06f, w.z - span);
+        Vector3 hf, hr;
+        if (hasFrame && hasSpring[axleIndex])
+        {
+            // Hanger ends from the model: the spring length there is clear of steps, tanks and brackets. The eyes
+            // hang a little under the rail (deeper on high frames) and a bracket ties each one into the rail.
+            float eyeY = Mathf.Min(frameBottom - 0.07f, restTop + 0.2f);
+            hf = new Vector3(w.springX, eyeY, springFore[axleIndex]);
+            hr = new Vector3(w.springX, eyeY, springAft[axleIndex]);
+        }
+        else
+        {
+            float span = w.r * 1.6f;   // longer than the tyre, so the spring shows past it from the side
+            hf = new Vector3(w.springX, restTop + 0.06f, w.z + span);
+            hr = new Vector3(w.springX, restTop + 0.06f, w.z - span);
+        }
         LeafHalf(w, Clamp, hf);
         LeafHalf(w, Clamp, hr);
         Bracket(hf, w.r);
         Bracket(hr, w.r);
         Add(steel, false, () => Clamp() + Vector3.down * 0.03f, () => Clamp() + Vector3.up * 0.05f, 0.08f, 0.13f);
 
-        // Shock: the body end leans toward the middle of the truck; the cylinder hangs from it, the rod rises from the axle.
+        // Shock: the body end sits on the outer face of the frame rail and leans toward the middle of the truck;
+        // the cylinder hangs from it, the rod rises from the axle.
         float toMiddle = w.z > 0f ? -1f : 1f;
-        float sx = w.springX - w.side * 0.09f;
-        Vector3 top = new Vector3(sx, w.modelY + w.r * 0.55f, w.z + toMiddle * w.r * 0.55f);
+        float sx = hasFrame ? w.side * (frameX + 0.06f) : w.springX - w.side * 0.09f;
+        Vector3 top = hasFrame
+            ? new Vector3(sx, (frameBottom + frameTop) * 0.5f, w.z + toMiddle * w.r * 0.45f)
+            : new Vector3(sx, w.modelY + w.r * 0.55f, w.z + toMiddle * w.r * 0.55f);
         Vector3 Bottom() { var h = w.Hub(transform); return new Vector3(sx, h.y - w.r * 0.12f, w.z + toMiddle * w.r * 0.12f); }
         float restLen = Vector3.Distance(top, new Vector3(sx, w.modelY - w.gap - w.r * 0.12f, w.z + toMiddle * w.r * 0.12f));
         Add(steel, true, () => top, Bottom, 0.075f, 0.075f, length: restLen * 0.62f);
@@ -167,7 +260,10 @@ public class TruckSuspensionVisuals : MonoBehaviour
     void TandemSpring(Wheel a, Wheel b)
     {
         float br = BeamRadius(a);
-        Vector3 pivot = new Vector3(a.springX, Mathf.Max(a.modelY, b.modelY) - a.gap + br + 0.1f, (a.z + b.z) * 0.5f);
+        float restTop = Mathf.Max(a.modelY, b.modelY) - a.gap + br;
+        Vector3 pivot = hasFrame
+            ? new Vector3(a.springX, Mathf.Min(frameBottom - 0.12f, restTop + 0.2f), balancer.HasValue ? balancer.Value.z : (a.z + b.z) * 0.5f)
+            : new Vector3(a.springX, restTop + 0.1f, (a.z + b.z) * 0.5f);
         Vector3 TopA() { var h = a.Hub(transform); return new Vector3(a.springX, h.y + br, a.z); }
         Vector3 TopB() { var h = b.Hub(transform); return new Vector3(b.springX, h.y + br, b.z); }
         LeafHalf(a, TopA, pivot);
@@ -199,7 +295,9 @@ public class TruckSuspensionVisuals : MonoBehaviour
     // A short hanger plate from a body point up into the frame.
     void Bracket(Vector3 at, float r)
     {
-        Add(steel, false, () => at + Vector3.down * 0.03f, () => at + Vector3.up * (0.1f + r * 0.1f), 0.04f, 0.09f);
+        // Up into the rail when the frame is known, so the hanger never floats under it.
+        Vector3 top = hasFrame ? new Vector3(at.x, frameBottom + 0.03f, at.z) : at + Vector3.up * (0.1f + r * 0.1f);
+        Add(steel, false, () => at + Vector3.down * 0.03f, () => top, 0.04f, 0.09f);
     }
 
     Seg Add(Material mat, bool round, Func<Vector3> a, Func<Vector3> b, float thick, float width, float length = -1f, Vector3? fixedScale = null)

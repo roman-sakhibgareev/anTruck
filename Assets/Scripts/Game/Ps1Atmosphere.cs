@@ -12,7 +12,7 @@ public class Ps1Atmosphere : MonoBehaviour
 {
     // --- tuning ---
     public static bool Fog = true, Sky = true, Shadows = true, Post = true;
-    public static float FogStartDay = 8f, FogEndDay = 150f;     // clear day (horror fog: dark and close)
+    public static float FogStartDay = 60f, FogEndDay = 700f;    // clear day: only a far horizon haze (was 8-150 m horror fog, 2026-11-01)
     public static float FogEndNight = 450f;                      // night must not cut the view (was 70 m); darkness comes from light, not fog
     public static float FogEndStorm = 110f;                      // rain / cloud pulls the far end in
     public static float FogEndThick = 26f;                      // WeatherType.Fog

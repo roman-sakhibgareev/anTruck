@@ -42,7 +42,7 @@ public partial class AnthillSystem
         return Mathf.Clamp(Mathf.RoundToInt((d - settings.bandFirst) / Mathf.Max(100f, settings.bandStep)), 0, BandCount - 1);
     }
 
-    public float AngerKills => Mathf.Clamp01(Evolution.Kills / Mathf.Max(1f, settings.angerKillsFull));
+    public float AngerKills => Mathf.Clamp01(Evolution.Kills * Difficulty.AngerMul / Mathf.Max(1f, settings.angerKillsFull));
     public float Anger => Mathf.Clamp01(angerTime + AngerKills);
     public float AngerTime => angerTime;
 
@@ -62,10 +62,10 @@ public partial class AnthillSystem
         if (!BandsOn) return;
         if (angerFromOldSave)
         {
-            angerTime = Mathf.Clamp01(GameTime / Mathf.Max(1f, settings.angerTimeFull));
+            angerTime = Mathf.Clamp01(GameTime * Difficulty.AngerMul / Mathf.Max(1f, settings.angerTimeFull));
             angerFromOldSave = false;
         }
-        angerTime = Mathf.Min(1f, angerTime + t / Mathf.Max(1f, settings.angerTimeFull));
+        angerTime = Mathf.Min(1f, angerTime + t * Difficulty.AngerMul / Mathf.Max(1f, settings.angerTimeFull));
         int n = BandCount;
         if (bandHills.Length != n)
         {

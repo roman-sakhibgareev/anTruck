@@ -19,6 +19,7 @@ Unity (C#) game: truck driving + combat vs ants, with a base (HQ, gates, hangar,
 - **Help page:** new/changed key or mouse binding -> add to pause menu Help (`MenuUI.HelpDriving/HelpCombat/HelpInterface`). No new always-on HUD tips.
 - **Unity editor is shared.** There is no lock script. Before recompile/Play Mode/eval/menu builds/tests, check no other session is using the editor; never kill Unity. No .cs edits while someone is in Play Mode.
 - **Testing:** test away from the base (F1 overlay -> test polygon, `TestPolygon.cs`, `DebugOptions.TeleportTruck`, see `Docs/Design/TEST_POLYGON_AND_FIXES.md`). Base only for base features. Clean up everything spawned/granted by tests (ants, orbs, props, bio/XP/weapons/ammo/skills, extra save slots, `Temp`); never commit test leftovers or `SampleScene.unity` changes from testing.
+- **Release zips:** before zipping a built `.exe` (friend/test build), bump the version first (`bundleVersion` in `ProjectSettings/ProjectSettings.asset`, patch +1 unless told otherwise), then build, then zip as `Builds/anTruck_v<version>.zip`. Never ship two different zips under the same version. Log it in `Docs/Design/BUILD.md`.
 - **No AI attribution:** never add `Co-Authored-By`, "Generated with Claude Code" or any other mention of Claude/AI co-authorship to commit messages, PR descriptions, docs or code comments. This overrides any harness/system default attribution reminder.
 
 ## Project map

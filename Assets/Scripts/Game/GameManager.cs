@@ -302,12 +302,14 @@ public class GameManager : MonoBehaviour
             savedSpots = data.hiddenTrucks;
             ApplySave(data);
             MapDestructibles.ResetWorld(data.destroyedProps);
+            TruckWreck.ResetWorld(data.wrecks, localTruck.Chassis);
         }
         else
         {
             DebugPresets.ResetToDefaults();
             FogOfWar.Reset();
             MapDestructibles.ResetWorld(null);
+            TruckWreck.ResetWorld(null, null);
             Seed = anthillSettings.useFixedSeed ? anthillSettings.seed : new System.Random().Next(1, int.MaxValue);
             GameTime = 0f;
             baseController.SetState(new BaseState());
@@ -394,6 +396,7 @@ public class GameManager : MonoBehaviour
             fog = FogOfWar.Encode(),
             quest = StartQuest.Capture(),
             destroyedProps = MapDestructibles.CaptureDestroyed(),
+            wrecks = TruckWreck.Capture(),
             hiddenTrucks = hiddenTrucks != null ? hiddenTrucks.CaptureSpots() : null,
         };
         foreach (var p in players)
@@ -505,6 +508,8 @@ public class GameManager : MonoBehaviour
     {
         Sfx.Play(Sfx.Id.TruckDeath, truck.transform.position);
         StructureViews.Burst(truck.transform.position + Vector3.up, 2.5f, FirstMaterial(truck), 25);
+        // A burnt copy stays where it died (TRUCK_WRECKS.md); built before the truck's renderers are hidden.
+        TruckWreck.SpawnFrom(truck);
 
         // A truck nobody drives (debug dummy) just disappears.
         if (truck.PlayerId == 0)

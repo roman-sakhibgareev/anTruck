@@ -1,0 +1,26 @@
+# Truck cabs: recognisable faces
+
+**Status:** done 2026-11-01 for ZIL-130, ZIL-131, GAZ-53, KamAZ-5320 (Blender source + FBX). GAZ-AA, GAZ-66, Ural-4320 and KrAZ-255 were reviewed and left as they were.
+
+## Where the code is
+- Meshes: `<Truck>_Body` / `<Truck>_Glass` in `F:/projects/blenderStuff/Trucks/SovietTrucks.blend`, exported to `Assets/Models/Trucks/*.fbx` (node transforms unchanged, checked with `compare_raw.py`).
+- The original build scripts are text blocks inside that .blend (`build_<Truck>.py`), but their core module `truckgen` is lost, so they cannot be re-run. Edits are mesh-level: each primitive is its own island, so parts were deleted and added island by island.
+- References: `F:/projects/blenderStuff/refs/` (side profiles were traced from these; front views were not).
+
+## Decisions
+| Truck | Problem | Change |
+|---|---|---|
+| ZIL-130 | Split grille with a gap, black boxes round the headlights, flat windshield | One wide white grille (19 vertical bars) between the headlights, badge, black boxes removed; wrap-around glass strips on the windshield corners (panoramic screen); tow hooks lowered onto the bumper |
+| ZIL-131 | Same split grille | One wide body-coloured grille with 15 vertical slots and a tie bar; tow hooks moved to the bumper face |
+| GAZ-53 | Grille too small and low, blank panel above | Shield-shaped chrome grille (wider top, rounded bottom corners, 13 bars) sized from the blueprint front view, slot band above it |
+| KamAZ-5320 | Windshield too shallow (63-94 % of the cab front height; blueprint 51-92 %) | Glass extended down to z 1.86 following the cab surface, centre post and wipers moved down |
+| Others | Read correctly | none |
+
+Unity `TruckSpecs` cab numbers (`cabRoof`, `cabRear`, `windshield`) are unchanged: the cab surfaces did not move.
+
+## Known gaps
+- Not seen in Play Mode yet (only Blender renders).
+- ZIL-131 wings are still the rounded ZIL-130 shape (the real ones are flat-topped).
+
+## Implementation log
+- 2026-11-01: four cab faces reworked.

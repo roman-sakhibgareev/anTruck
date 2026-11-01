@@ -32,3 +32,4 @@
 
 ## Implementation log
 - 2026-11-01: weight transfer torque, ride gap + arch clamp, `TruckSuspensionVisuals`, trailer wheel copies. Leaf span raised 1.15 r -> 1.6 r so springs show past the tyres.
+- 2026-11-01: baked axle gear removed from the FBX; springs now hang under the frame rails between model markers, shocks on the rail, driveshafts + tie rod added (TRUCK_UNDERSIDE.md).

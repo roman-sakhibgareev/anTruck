@@ -34,3 +34,4 @@ Status: done 2026-10-30 (uncommitted). Every truck / trailer / tower weapon is a
 - 2026-10-30: clearance margin to the truck 0.05 -> 0.12 m (pods skimmed the cab roof). Base truck heights: UB-16 / UB-32 / S-8 0.77, RPG-7 / Fagot 0.86, Kornet 0.81, Vikhr / Ataka 0.73, S-13 0.68, MLRS 1.07 m.
 - 2026-10-30: user: guns have a blind zone toward the cab. Height rule now needs 10° depression over the cab. Base truck, mount 0: pedestals 0.73-1.46 m (was 0.29-1.15), front dead zone 1.3-4.0 m beyond the hull (was 5-41 m or unbounded); measured with `ChooseStandHeight` per weapon in the editor (one weapon per eval, ~1 s each).
 - 2026-10-31: neighbour guns are clearance obstacles (barrel lift / interlock), tail mounts use `ChooseTailStand`, pedestal height cached in `StandFor`. See WEAPON_PLATFORMS.md.
+- 2026-11-01: neighbour-gun interlock and cab depression limit removed at runtime (guns fire 360°), see WEAPON_PLATFORMS.md.

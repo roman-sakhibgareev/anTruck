@@ -390,6 +390,18 @@ public class DebugOptions : MonoBehaviour
         return MapDestructibles.DebugBreakNearest(truckBody.position + fwd.normalized * 14f, 40f, kind, fwd.normalized);
     }
 
+    // Truck wreck tests (TRUCK_WRECKS.md): a burning copy of the current truck 14 m ahead.
+    public void SpawnWreckAhead()
+    {
+        if (truckBody == null) return;
+        Vector3 fwd = truckBody.transform.forward; fwd.y = 0f; fwd.Normalize();
+        Vector3 pos = truckBody.position + fwd * 14f;
+        if (Physics.Raycast(pos + Vector3.up * 50f, Vector3.down, out var hit, 200f, ~(1 << MapLayers.Scenery))) pos = hit.point + Vector3.up * 0.3f;
+        TruckWreck.SpawnCopy(Truck, pos, Quaternion.LookRotation(Quaternion.Euler(0f, 70f, 0f) * fwd));
+    }
+
+    public void RemoveAllWrecks() => TruckWreck.ResetWorld(null, null);
+
     // Brings every destroyed prop back and removes ruins / debris (cleanup after tests).
     public void RestoreAllProps() => MapDestructibles.ResetWorld(null);
 

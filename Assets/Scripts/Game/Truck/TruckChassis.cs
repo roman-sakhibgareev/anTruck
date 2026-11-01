@@ -28,6 +28,25 @@ public class TruckChassis : MonoBehaviour
 
     public string Current { get; private set; }
 
+    // Marker empties in the truck FBX (<Truck>_ExhaustTip, <Truck>_Gear_FrameBottom, ... see Docs/Design/TRUCK_UNDERSIDE.md),
+    // looked up in the active variant's model by name suffix; null when the model has none.
+    public Transform Marker(string suffix)
+    {
+        Variant cur = null;
+        foreach (var v in variants)
+            if (v.id == Current) cur = v;
+        if (cur == null || cur.model == null) return null;
+        if (markerOwner != cur.model) { markerOwner = cur.model; markers.Clear(); }
+        if (markers.TryGetValue(suffix, out var t)) return t;
+        t = null;
+        foreach (var c in cur.model.GetComponentsInChildren<Transform>(true))
+            if (c.name.EndsWith("_" + suffix)) { t = c; break; }
+        markers[suffix] = t;
+        return t;
+    }
+    GameObject markerOwner;
+    readonly System.Collections.Generic.Dictionary<string, Transform> markers = new System.Collections.Generic.Dictionary<string, Transform>();
+
     // Gap between the tyre top and the fender at rest, m: the visible suspension travel (CarController clamps the
     // wheel mesh at the model height, so it never goes into the body).
     public static float RideGap(float wheelRadius) => Mathf.Clamp(wheelRadius * 0.25f, 0.11f, 0.16f);

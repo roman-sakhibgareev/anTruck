@@ -61,3 +61,4 @@ Phase 5, destroyable map objects (separate task)
 - 2026-10-28: round 3: all props destroyable (skip list), ruins, bullets hit collider-less props (see `DESTRUCTIBLE_PROPS.md`).
 - 2026-10-28: garage repairs dents gradually (BaseController.dentRepairSeconds, TruckDamage.RepairStep -> Mending -> TruckDent.Mend). Rear wheels now emit wheelspin smoke/dust (CarController.EmitWheelSpin). Uncompiled.
 - 2026-10-28: hard hits can tear the nearest upgrade piece off the truck (TruckUpgradeVisuals.OnDamageHit/Detach; tunables shed*); the garage repair restores them (Repaired -> Refresh). Tyre tracks darken at night (unlit material). Untested in play.
+- 2026-11-01: smoke and fire come out of the engine (model marker `EngineFx`: hood top, or the grille on cab-overs) instead of the worst zone (TRUCK_UNDERSIDE.md).

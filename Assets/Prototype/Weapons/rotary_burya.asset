@@ -40,6 +40,7 @@ MonoBehaviour:
   reloadTime: 5
   spinSpeed: 1800
   minChassisMassKg: 10000
+  weightKg: 0
   ammoBlockMask: 0
   projectileSpeed: 140
   projectileModel: {fileID: 919132149155446097, guid: cf2a489415a3a0d44aedff0c4a7b769a, type: 3}

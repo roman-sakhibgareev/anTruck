@@ -299,6 +299,7 @@ public class CommandCenter : MonoBehaviour
         if (hills != null) hills.NukeBlast(point, radius, sourceId);
 
         MapDestructibles.Blast(point, radius, 400f, 30f);
+        TruckWreck.Blast(point, radius, 400f, 30f);
         MapGrass.Clear(point, radius);
 
         // Trucks caught inside (the player can drive into the zone during the flight).

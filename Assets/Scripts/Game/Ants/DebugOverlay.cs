@@ -7,14 +7,7 @@ using UnityEngine.UI;
 
 // F1: anthill/ant statistics plus clickable DebugOptions switches. The current game speed
 // (F2 in GameManager) is always shown when it differs from x1.
-// Compiled only in the Editor and development builds; release builds get an empty stub so the
-// component on the scene object stays valid.
-#if !(UNITY_EDITOR || DEVELOPMENT_BUILD)
-public class DebugOverlay : MonoBehaviour
-{
-    public bool IsVisible => false;
-}
-#else
+// Available in every build, release included (friends' test builds use it).
 public class DebugOverlay : MonoBehaviour
 {
     public GameManager game;
@@ -28,6 +21,8 @@ public class DebugOverlay : MonoBehaviour
     Text text;
     Text speedText;
     Text stressText;
+    Text coordsText;
+    bool showCoords;
     bool visible;
     UpgradeType debugCard = UpgradeType.Damage;
     int debugTier = -1; // -1 = natural odds
@@ -76,6 +71,13 @@ public class DebugOverlay : MonoBehaviour
         stressRt.anchorMin = stressRt.anchorMax = new Vector2(0f, 1f);
         stressRt.offsetMin = new Vector2(20f, -180f);
         stressRt.offsetMax = new Vector2(520f, -60f);
+        // F5: truck world coordinates (for reporting map bugs like invisible colliders).
+        coordsText = NewText(canvasGo.transform, font, 24, TextAnchor.UpperCenter, Vector2.zero, Vector2.zero, true);
+        coordsText.color = new Color(0.6f, 1f, 0.6f);
+        var coordsRt = coordsText.rectTransform;
+        coordsRt.anchorMin = coordsRt.anchorMax = new Vector2(0.5f, 1f);
+        coordsRt.offsetMin = new Vector2(-300f, -200f);
+        coordsRt.offsetMax = new Vector2(300f, -160f);
         panel.SetActive(false);
     }
 
@@ -187,6 +189,8 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Сломать ближайший реальный объект этого типа", () => options.BreakNearestProp(debugDebris));
         AddButton(() => "Сломать ближайший объект (любой)", () => options.BreakNearestProp(-1));
         AddButton(() => "Вернуть все объекты, убрать руины", options.RestoreAllProps);
+        AddButton(() => $"Остов моего грузовика в 14 м впереди (всего {TruckWreck.All.Count})", options.SpawnWreckAhead);
+        AddButton(() => "Убрать все остовы", options.RemoveAllWrecks);
 
         Group("Муравьи");
         AddStepper(() => $"Аффикс: {Elites.Title(Elites.All[debugAffix])}", () => debugAffix = (debugAffix + Elites.All.Length - 1) % Elites.All.Length, () => debugAffix = (debugAffix + 1) % Elites.All.Length);
@@ -405,6 +409,16 @@ public class DebugOverlay : MonoBehaviour
         FpsStress.Update(options, Time.deltaTime);
         stressText.text = FpsStress.Active ? FpsStress.Label(ants.AliveCount, fps) : "";
 
+        if (kb != null && kb.f5Key.wasPressedThisFrame) showCoords = !showCoords;
+        var truck = showCoords ? game.LocalTruck : null;
+        if (truck != null)
+        {
+            Vector3 p = truck.transform.position;
+            float heading = truck.transform.eulerAngles.y;
+            coordsText.text = $"X {p.x:0.0}   Y {p.y:0.0}   Z {p.z:0.0}   курс {heading:0}°";
+        }
+        else coordsText.text = "";
+
         if (!visible) return;
         text.text = BuildReport();
         foreach (var (label, caption) in buttons) label.text = caption();
@@ -555,4 +569,3 @@ public class DebugOverlay : MonoBehaviour
         return t;
     }
 }
-#endif

@@ -33,3 +33,4 @@ No scene rebuild needed. Blender MCP failed to connect this session.
 - 2026-10-17: ants on the polygon: `AntManager.GroundHeight/GroundNormal` now use the slab (before, debug-spawned ants fell to terrain y~0 and despawned). FPS stress mode: `FPS_STRESS_POLYGON.md`.
 
 - 2026-10-28: E opens the garage on the test polygon (GameManager.ProcessActions, GarageUI.Update, GameUI hint use TestPolygon.Contains). Untested in Play Mode.
+- 2026-11-01: F5 toggles a truck world-coordinates readout (X/Y/Z + heading) under the speed label (`DebugOverlay.coordsText`), for reporting map bugs like invisible colliders. Listed in pause Help.

@@ -156,6 +156,7 @@ public partial class AnthillSystem
             var h = m.contributors[k];
             if (h == null || h.removed) continue;
             if (h.raidMuster == m) h.raidMuster = null;
+            RestAfterRaid(h);
             if (outcome == 0 && m.phase == 0) continue;   // never left: nothing to learn
             float baseSize = settings.RaidBase;
             float cap = Mathf.Max(baseSize, settings.RaidMax);

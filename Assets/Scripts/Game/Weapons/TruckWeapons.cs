@@ -321,8 +321,8 @@ public class TruckWeapons : MonoBehaviour
         column = new Vector3(mountY, mountY + stand, Mathf.Min(WeaponStand.RadiusOf(w), 0.5f));
     }
 
-    // Neighbours changed: every truck gun's clearance is recomputed with the other guns' cradles and columns as
-    // obstacles, so barrels lift over them and hold fire through them (superfiring, fire interlock).
+    // Neighbours changed: clearance is refreshed per gun. Neighbour guns are no longer obstacles (the old fire
+    // interlock blocked whole firing sectors when two guns were installed).
     bool neighboursDirty;
 
     void LateUpdate()
@@ -335,25 +335,11 @@ public class TruckWeapons : MonoBehaviour
     public void RefreshNeighbourClearance()
     {
         int n = TruckMountCount;
-        int filled = 0;
-        for (int m = 0; m < n && m < Slots.Length; m++) if (Slots[m].weapon != null) filled++;
         for (int m = 0; m < n && m < Slots.Length; m++)
         {
             var slot = Slots[m];
             if (slot.weapon == null) continue;
-            if (filled < 2) { StandFor(m, slot.weapon, out slot.clearance); continue; }
-            var extra = new List<WeaponClearance.Obb>();
-            for (int j = 0; j < n; j++)
-            {
-                if (j == m || Slots[j].weapon == null) continue;
-                Vector3 pj = transform.InverseTransformPoint(mounts[j].position);
-                Cyl(Slots[j].weapon, pj.y, Slots[j].standHeight, out var cradle, out var column);
-                float cr = cradle.z * 0.85f;   // the swept radius is the worst heading; the cradle body is narrower
-                extra.Add(new WeaponClearance.Obb(new Vector3(pj.x, (cradle.x + cradle.y) * 0.5f, pj.z), new Vector3(cr, (cradle.y - cradle.x) * 0.5f, cr), Quaternion.identity));
-                if (column.y - column.x > 0.05f)
-                    extra.Add(new WeaponClearance.Obb(new Vector3(pj.x, (column.x + column.y) * 0.5f, pj.z), new Vector3(column.z, (column.y - column.x) * 0.5f, column.z), Quaternion.identity));
-            }
-            slot.clearance = Analyze(m, slot.weapon, slot.standHeight, extra);
+            StandFor(m, slot.weapon, out slot.clearance);
         }
     }
 
@@ -550,8 +536,9 @@ public class TruckWeapons : MonoBehaviour
         controller.ownerWeapons = this;
         controller.mountIndex = slot.mountIndex;
         controller.Stats = new SlotStats(stats, slot.weapon);
-        // Reads the slot, not a copy: the clearance is recomputed when a neighbouring gun changes.
-        controller.MinElevationAt = yawAngle => slot.clearance != null ? slot.clearance.MinElevationAt(yawAngle) : -90f;
+        // No geometric aim limit: truck guns turn and fire freely in every direction (projectiles do not hit
+        // the own truck or other guns). The clearance result only picks the pedestal height and feeds the reports.
+        controller.MinElevationAt = null;
         int owner = entity != null ? entity.Id : 0;
         controller.Initialize(slot.weapon, yaw, pitch, muzzles.ToArray(), owner, owner * 31 + slot.mountIndex + 1);
         controller.rocketStubs = stubs.ToArray();

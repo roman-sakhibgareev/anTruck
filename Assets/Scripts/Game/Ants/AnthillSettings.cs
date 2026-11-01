@@ -253,8 +253,9 @@ public class AnthillSettings : ScriptableObject
     public float musterOutMax = 600f;
     // Zero-safe readers: an AnthillSettings asset saved before these fields existed may show 0.
     public int RaidBase => raidBaseSize > 0 ? raidBaseSize : 20;
-    public float RaidGrowth => raidGrowth > 1f ? raidGrowth : 1.2f;
-    public int RaidMax => raidMaxSize > 0 ? raidMaxSize : 200;
+    // Difficulty-scaled (Standard / Very easy are softer, Hardcore = as set here; DIFFICULTY.md).
+    public float RaidGrowth => Difficulty.RaidGrowth(raidGrowth > 1f ? raidGrowth : 1.2f);
+    public int RaidMax => Difficulty.RaidMax(raidMaxSize > 0 ? raidMaxSize : 200);
     public float RaidDecay => raidSuccessDecay > 0f ? raidSuccessDecay : 0.9f;
     public float RaidCalm => raidCalmReset > 0f ? raidCalmReset : 1500f;
     public float MusterRadius => musterRadius > 0f ? musterRadius : 450f;
