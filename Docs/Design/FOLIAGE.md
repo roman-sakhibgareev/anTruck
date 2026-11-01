@@ -1,6 +1,6 @@
 # Foliage (grass, crops, bushes) and low-end performance
 
-Status: IN PROGRESS (2026-11-01). Grass renders (scatter-mode fix), "Трава" option, 7 foliage kinds (crops, flowers, zones) verified in Play Mode and benchmarked. Next: distance blend tint, crop flattening, more bushes.
+Status: IN PROGRESS (2026-11-01). Grass renders (scatter-mode fix), "Трава" option, 7 foliage kinds, foliage shader (distance fade + wind), crop lanes, straw ground under wheat: verified in Play Mode and benchmarked. Next: more bushes, weather-driven wind.
 
 ## Where the code is
 - `Game/Map/MapGrass.cs`: runtime terrain details (tufts, dry grass, pebbles), built from `Surfaces` at scene start.
@@ -38,14 +38,29 @@ Colours are a 16x1 point-sampled palette (`MapGrass.Palette`); each mesh face ha
 ## Graphics option "Трава"
 `GameSettings.GrassQuality` (pref `gfx.grass`, default 3), tiers in `GraphicsApplier.GrassDistances/GrassDensities`: Off 0 / Low 35 m x0.5 / Medium 55 m x0.75 / High 80 m x1 / Ultra 120 m x1. Applies even with the master switch off (it is a performance option). The default camera sees ~45 m to the top screen edge, so Medium already fills the view. PS1 pass no longer clamps details; the scenery benchmark sets its own values (`PerfTest.SceneryRunning`).
 
+## Foliage shader (`Assets/Resources/Shaders/Foliage.shader`, "AnTruck/Foliage")
+- Distance fade: plants shrink to nothing between 60% and 97% of `Terrain.detailObjectDistance` (globals `_FoliageFade`, pushed by `MapGrass.Update`), so the terrain's detail cut never pops, also when the orbit camera looks at the horizon.
+- Wind: tops sway with height^1.5 plus slow gust waves (`_FoliageWind`, `MapGrass.Wind`).
+- Lighting: URP main light (received shadows, 35% floor in shadow) + SH ambient; fog = the `_Ps1_Fog` override like Ps1/Lit, else scene fog.
+- DepthOnly / DepthNormals passes apply the same vertex fade + wind (otherwise the deferred G-buffer gets holes where the prepass drew full-size plants). No ShadowCaster pass.
+- Gotcha: do NOT multiply by `main.distanceAttenuation`: it comes from per-object `unity_LightData.z`, which the terrain's instanced detail draws leave at 0 (the sun vanished, wheat went brown).
+
+## Crop lanes
+`MapGrass.Update` every 0.15 s: when the local truck moved >= 3 m on the ground (within 3 m of the terrain), `Flatten` clears wheat/sunflowers/flowers and halves meadow grass in a 3.2 m lane along the segment. Pebbles stay. Not saved.
+
+## Wheat field ground
+PS1 pass maps the Wheat splat layer to `g_dry_hill` with a straw tint (`TerrainLayer.diffuseRemapMax` 1.35/1.18/0.6) so fields read golden from the top-down camera (the stalks alone looked thin over green). Sunflower fields keep `g_grass_dark` (leafy).
+
 ## Known gaps
 - No real low-end hardware tested; tiers are set from budgets (Low should stay under ~100k extra tris). Graphics menu row not seen on screen yet.
 - Detail meshes get a random yaw from the terrain, so sunflower heads do not all face the sun.
-- No distance blend: the grass edge can pop; a ground tint under thick grass is the planned fix.
-- Trucks drive through crops without flattening them (idea: Clear a strip behind the wheels at a low rate).
+- Wind is constant (not tied to WeatherSystem).
+- Only the local truck flattens crops (not trailers, ants, other trucks).
 - Bushes are only the baked destructible chunk bushes (more need a CountrysideBuilder change + scene rebuild).
 
 ## Implementation log
 - 2026-11-01: found the grass never rendered (Coverage mode + stale prototypes); fixed in MapGrass, shadows off; scenery benchmark added; measured as above. Verified in Play Mode with screenshots. The blank areas seen next to grass were wheat/sunflower fields (PS1 repaints them with grass tiles because the tile kit has no crop tiles), not a render bug.
 - 2026-11-01: "Трава" graphics option (MenuUI graphics panel row, pitch 46 -> 43, plate 860 -> 900); Ps1WorldApplier detail clamp removed; MapGrass rewritten: shared palette material, lush/dry/flower zones, wheat and sunflower crops, sparse dry grass on dirt. Compiles; not yet run.
 - 2026-11-01: seen in Play Mode (meadow with lush/dry/flowers/pebbles, wheat field, sunflower field). Benchmark across the sunflower field (start 560,-1474, +X): grass off 2.73 ms CPU / 1.19 GPU / 432k tris; High 80 m +0.26 ms CPU, +0.16 ms GPU, +240k tris, only +2 setpass (shared material); Ultra +368k tris. Tuned: wheat 14 -> 11 stalks per clump, Low density 0.5 -> 0.35, sunflower leaves bigger (3, lush colour) because from the high camera the heads looked like they floated.
+- 2026-11-01: foliage shader (distance fade, wind, lighting fix for instanced detail draws), crop lanes, straw ground under wheat. Verified in Play Mode: low horizon view fades smoothly, lane visible through wheat after an autopilot drive, field reads golden top-down. Bench (field route, other camera angle so other baseline): High +0.32 ms CPU, +0.07 ms GPU, +246k tris; shader cost within noise. Final tint bump (1.2/1.05/0.55 -> 1.35/1.18/0.6) compiled, not re-shot.
+- 2026-11-01 process: a Play test overwrote the user's slot 1: a game was already running in slot 1 when the test script ran (a new game started at Play with gameTime 0; `NewGame()` deletes the current slot first), so the script skipped its NewGame(3) and the stop-save wrote the test game. Trigger NOT confirmed (QuickStart pref read 0 afterwards and the other session never set it). Restored from the pre-test backup (verified byte-identical by both sessions). Test scripts now abort unless CurrentSlot is the scratch slot.

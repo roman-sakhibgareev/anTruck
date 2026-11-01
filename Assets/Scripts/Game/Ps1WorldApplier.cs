@@ -156,7 +156,7 @@ public class Ps1WorldApplier : MonoBehaviour
         {
             case "Dirt": return "g_dry_hill";
             case "Road": return "g_gravel";
-            case "Wheat": return "g_grass_light";
+            case "Wheat": return "g_dry_hill";   // tinted to straw in CloneLayers: the field reads golden under the wheat details
             case "Sunflower": return "g_grass_dark";
             default: return "g_grass_mid";
         }
@@ -171,6 +171,9 @@ public class Ps1WorldApplier : MonoBehaviour
             var copy = Instantiate(layers[i]);
             var tile = Ps1Style.Tile(GroundTile(layers[i].name));
             if (tile != null) { copy.diffuseTexture = tile; copy.tileSize = new Vector2(6.25f, 6.25f); copy.tileOffset = Vector2.zero; }
+            // Wheat stubble: warm straw tint over the dry-hill tile (Docs/Design/FOLIAGE.md).
+            copy.diffuseRemapMax = layers[i].name == "Wheat" ? new Vector4(1.35f, 1.18f, 0.6f, 1f) : Vector4.one;
+            copy.diffuseRemapMin = Vector4.zero;
             copy.normalMapTexture = null;
             copy.maskMapTexture = null;
             cloned[i] = copy;

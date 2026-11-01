@@ -99,6 +99,83 @@ public class MapGrass : MonoBehaviour
         }
     }
 
+    // ---------- Per frame: shader globals and the truck's lane through crops ----------
+
+    static readonly int FadeId = Shader.PropertyToID("_FoliageFade");
+    static readonly int WindId = Shader.PropertyToID("_FoliageWind");
+    // Wind: sway in metres at 1 m height, speed, extra strength of the slow gust waves.
+    public static Vector3 Wind = new Vector3(0.05f, 1.6f, 0.06f);
+
+    Vector3 lastFlat;
+    bool haveLastFlat;
+    float nextFlat;
+
+    void Update()
+    {
+        if (terrain == null) return;
+        // Plants shrink away over the last ~40% of the detail distance (the terrain cut itself is then invisible).
+        float dist = terrain.detailObjectDistance;
+        Shader.SetGlobalVector(FadeId, new Vector4(dist * 0.6f, dist * 0.97f, 0f, 0f));
+        Shader.SetGlobalVector(WindId, Wind);
+
+        if (res == 0 || Time.time < nextFlat) return;
+        nextFlat = Time.time + 0.15f;
+        var game = GameManager.Instance;
+        var truck = game != null ? game.LocalTruck : null;
+        if (truck == null) { haveLastFlat = false; return; }
+        Vector3 p = truck.transform.position;
+        float ground = terrain.SampleHeight(p) + terrain.transform.position.y;
+        // Airborne, on the test polygon (y = 600) or teleported: no lane.
+        if (p.y - ground > 3f) { haveLastFlat = false; return; }
+        if (!haveLastFlat || (p - lastFlat).sqrMagnitude > 900f) { lastFlat = p; haveLastFlat = true; return; }
+        if ((p - lastFlat).sqrMagnitude < 9f) return;   // ~one cell per step, so meadow cells are not halved over and over
+        Flatten(lastFlat, p, 1.6f);
+        lastFlat = p;
+    }
+
+    // The truck's lane: crops and flowers are crushed, meadow grass is halved per pass (so it thins, not goes bald).
+    // Pebbles stay. Not saved, like explosion clearing.
+    void Flatten(Vector3 a, Vector3 b, float halfWidth)
+    {
+        var data = terrain.terrainData;
+        if (data.detailPrototypes == null || data.detailPrototypes.Length != ProtoCount) return;
+        float cell = data.size.x / (res - 1);
+        Vector3 o = terrain.transform.position;
+        Vector2 a2 = new Vector2(a.x - o.x, a.z - o.z) / cell, b2 = new Vector2(b.x - o.x, b.z - o.z) / cell;
+        float hw = halfWidth / cell;
+        int x0 = Mathf.Clamp(Mathf.FloorToInt(Mathf.Min(a2.x, b2.x) - hw), 0, res - 1), x1 = Mathf.Clamp(Mathf.CeilToInt(Mathf.Max(a2.x, b2.x) + hw), 0, res - 1);
+        int z0 = Mathf.Clamp(Mathf.FloorToInt(Mathf.Min(a2.y, b2.y) - hw), 0, res - 1), z1 = Mathf.Clamp(Mathf.CeilToInt(Mathf.Max(a2.y, b2.y) + hw), 0, res - 1);
+        int w = x1 - x0 + 1, h = z1 - z0 + 1;
+        if (w <= 0 || h <= 0) return;
+        Vector2 ab = b2 - a2;
+        float len2 = Mathf.Max(ab.sqrMagnitude, 1e-4f);
+        var hit = new bool[h, w];
+        bool any = false;
+        for (int z = 0; z < h; z++)
+        for (int x = 0; x < w; x++)
+        {
+            var c = new Vector2(x0 + x, z0 + z);
+            float t = Mathf.Clamp01(Vector2.Dot(c - a2, ab) / len2);
+            if ((a2 + ab * t - c).sqrMagnitude <= hw * hw) { hit[z, x] = true; any = true; }
+        }
+        if (!any) return;
+        for (int k = 0; k < ProtoCount; k++)
+        {
+            if (k == PPebble) continue;
+            bool crush = k == PWheat || k == PSunflower || k == PFlowers;
+            var layer = data.GetDetailLayer(x0, z0, w, h, k);
+            bool changed = false;
+            for (int z = 0; z < h; z++)
+            for (int x = 0; x < w; x++)
+            {
+                if (!hit[z, x] || layer[z, x] == 0) continue;
+                layer[z, x] = crush ? 0 : layer[z, x] / 2;
+                changed = true;
+            }
+            if (changed) data.SetDetailLayer(x0, z0, k, layer);
+        }
+    }
+
     // What grows in one detail cell (~3.1 m). raw = splat layer: 0 Ground, 1 Dirt, 2 Road, 3 Wheat, 4 Sunflower.
     static void Fill(int[][,] L, int z, int x, int raw, Vector3 w, System.Random rng)
     {
@@ -150,7 +227,10 @@ public class MapGrass : MonoBehaviour
         { name = "FoliagePalette", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
         tex.SetPixels(Palette);
         tex.Apply(false, true);
-        var mat = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "Foliage", enableInstancing = true };
+        // Own shader (distance fade + wind, Resources/Shaders/Foliage.shader); URP Lit as a fallback.
+        var shader = Resources.Load<Shader>("Shaders/Foliage");
+        if (shader == null || !shader.isSupported) shader = Shader.Find("Universal Render Pipeline/Lit");
+        var mat = new Material(shader) { name = "Foliage", enableInstancing = true };
         mat.SetTexture("_BaseMap", tex);
         mat.SetColor("_BaseColor", Color.white);
         if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.05f);
