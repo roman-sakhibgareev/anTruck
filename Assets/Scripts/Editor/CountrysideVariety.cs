@@ -391,12 +391,9 @@ public static partial class CountrysideBuilder
             Vector2 p = v.center + dir * R(-half - 10f, half + 10f) + normal * (R() < 0.5f ? -1f : 1f) * R(12f, 22f);
             if (!Blocked(p.x, p.y, 1f)) VarietyAnimals(p.x, p.y, 0.5f);
         }
-        // A dirt path leaving the village, and some wildflowers along it.
-        if (index % 2 == 1)
-        {
-            Vector2 start = v.center + dir * (half + 18f) - normal * 3f;
-            PlaceStrip("Path_Dirt_Straight", start, dir, rng.Next(3, 7));
-        }
+        // No dirt path tiles: flat Path_Dirt_Straight slabs don't follow slopes and read as stray planks.
+        // The rng draw is kept so the rest of the map layout stays the same.
+        if (index % 2 == 1) rng.Next(3, 7);
         // Graveyard on the hill behind some villages.
         if (index % 5 == 2)
         {

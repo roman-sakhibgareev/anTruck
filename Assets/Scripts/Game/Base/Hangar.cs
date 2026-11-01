@@ -405,7 +405,7 @@ public class Hangar : MonoBehaviour
         float dt = Time.deltaTime;
         if (dt > 0f) UpdateDoor(dt);
         UpdateCutaway();
-        UpdateSun(dt);
+        UpdateSun(Time.unscaledDeltaTime);   // the garage pauses the world; the inside light must still settle
     }
 
     // The roof shadows the whole hall from the sun, but the shadow map shimmers there (stripy light

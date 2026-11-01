@@ -30,6 +30,16 @@ public static class FireFx
 
     static Material MakeMat(string name, Texture2D tex, bool additive)
     {
+        // Templates are real assets (Resources/Fx): a player build only ships the transparent variant of the URP
+        // particle shader when a material asset uses it; runtime keywords alone gave opaque black squares there.
+        var template = Resources.Load<Material>(additive ? "Fx/ParticleAdditive" : "Fx/ParticleAlpha");
+        if (template != null)
+        {
+            var t = new Material(template) { name = name };
+            if (t.HasProperty("_BaseMap")) t.SetTexture("_BaseMap", tex);
+            t.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent + (additive ? 2 : 1);
+            return t;
+        }
         var shader = Shader.Find("Universal Render Pipeline/Particles/Unlit");
         bool urp = shader != null;
         if (!urp) shader = Shader.Find("Sprites/Default");

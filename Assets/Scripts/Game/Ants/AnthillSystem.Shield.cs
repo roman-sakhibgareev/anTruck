@@ -487,7 +487,9 @@ public partial class AnthillSystem
     {
         var w = h.wall;
         if (w == null) return;
-        w.pool -= damage * settings.shieldDamageTaken;
+        // Each disc also wears out on its own: after enough hits (or one huge one) it shatters and that slot stops covering.
+        bool shattered = ants.ShieldDiscHit(disc, damage);
+        w.pool -= shattered ? damage : damage * settings.shieldDamageTaken;
         w.lastHit = Time.time;
         var source = TruckEntity.Find(sourceId);
         if (source != null && !source.IgnoredByAnts)

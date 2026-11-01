@@ -130,6 +130,7 @@ public partial class AntManager : MonoBehaviour
         public float shieldTimer, shieldDuration;
         public Vector3 shieldFrom, shieldTo;     // climb path (pivot positions)
         public bool discCracked, discBroken;
+        public int discHits;   // hits taken on the disc (it shatters at settings.shieldHitsToShatter)
         public float hiddenTime;                 // audit: seconds spent hidden underground / inside a hill
 
         public int Id => id;
@@ -2982,11 +2983,10 @@ public partial class AntManager : MonoBehaviour
         if (a.alive) a.slowUntil = Mathf.Max(a.slowUntil, Time.time + seconds);
     }
 
-    // Electric ammo: the hit ant is stunned and the charge arcs to the nearest ants around it.
+    // Electric ammo: the charge arcs to the nearest ants around the hit one (chain lightning, no stun).
     public void Shock(Ant a, float damage, int sourceId)
     {
         if (!a.alive) return;
-        a.stunUntil = Time.time + AmmoInfo.ElectricStun;
         AmmoVfx.Spark(a.AimPoint, 8);
         // Shared scratch list (a nested Shock from inside Damage gets its own), no closures: this runs per electric hit.
         bool outer = !shocking;
@@ -3003,7 +3003,6 @@ public partial class AntManager : MonoBehaviour
         {
             for (int i = 0; i < n; i++)
             {
-                near[i].stunUntil = Time.time + AmmoInfo.ElectricStun;
                 AmmoVfx.Arc(a.AimPoint, near[i].AimPoint);
                 DamageNumbersFx.Context = DamageNumbersFx.Kind.Electric;
                 Damage(near[i], damage * AmmoInfo.ElectricArcFactor, sourceId);
@@ -3058,7 +3057,8 @@ public partial class AntManager : MonoBehaviour
         if ((a.burrow >= 1 && a.burrow <= 3) || a.inside) return;
         amount *= Difficulty.PlayerDamage(sourceId);
         if (a.role.type == AntRoleType.Leafcutter) amount *= settings.leafcutterArmor;
-        if (a.role.type == AntRoleType.Shield) amount *= settings.shieldDamageTaken;
+        // The disc soaks most of the hit until it shatters (hit count or one huge hit); then full damage.
+        if (a.role.type == AntRoleType.Shield && !a.discBroken && !ShieldDiscHit(a, amount)) amount *= settings.shieldDamageTaken;
         if (a.affixes != EliteAffix.None) amount = EliteDamageTaken(a, amount);
         a.lastDamaged = Time.time;
         if (amount > 0f)
@@ -3302,6 +3302,7 @@ public partial class AntManager : MonoBehaviour
         a.role = role;
         a.discCracked = false;
         a.discBroken = false;
+        a.discHits = 0;
         a.shieldSlot = null;
         a.shieldPhase = 0;
         AttachVisual(a);

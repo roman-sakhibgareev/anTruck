@@ -174,6 +174,18 @@ public partial class AntManager
         SetFlash(a, true);
     }
 
+    // One hit on a shield ant's disc. True = the disc shatters now (after shieldHitsToShatter hits, or one hit of
+    // shieldShatterHpMult x max health); the caller lets that hit through in full.
+    public bool ShieldDiscHit(Ant a, float rawDamage)
+    {
+        if (a == null || !a.alive || a.role.type != AntRoleType.Shield || a.discBroken || rawDamage <= 0f) return false;
+        a.discHits++;
+        bool shatter = a.discHits >= settings.shieldHitsToShatter || rawDamage >= a.maxHealth * settings.shieldShatterHpMult;
+        if (shatter) SetDiscBroken(a);
+        else if (!a.discCracked && a.discHits * 2 >= settings.shieldHitsToShatter) SetDisc(a, true);
+        return shatter;
+    }
+
     public static bool IsShield(Ant a) => a.alive && a.role.type == AntRoleType.Shield;
 
     // The disc: whole or cracked (the model carries both, LODGroup picks the detail).

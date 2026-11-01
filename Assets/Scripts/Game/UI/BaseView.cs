@@ -15,7 +15,12 @@ public class BaseView
         public Button button;
         public Text label;
         public RectTransform rect;
+        public bool visible;
+        public Vector2 pos;
     }
+
+    readonly List<Spot> placed = new List<Spot>();
+    const float LabelW = 150f, LabelH = 36f, LabelGap = 4f;
 
     readonly BaseWindow window;
     readonly BaseController baseController;
@@ -140,15 +145,39 @@ public class BaseView
         if (!show) return;
         if (builtFor != (d.Towers != null ? d.Towers.Towers.Count : 0) || spots.Count == 0) Build();
         var cam = Camera.main;
+        placed.Clear();
         foreach (var s in spots)
         {
             bool selected = s.tab == window.CurrentTab && (s.tower < 0 || s.tower == window.CurrentTower);
             s.button.GetComponent<Image>().color = selected ? Color.white : new Color(0.7f, 0.7f, 0.7f, 1f);
             Vector3 screen = cam != null ? cam.WorldToScreenPoint(s.point()) : Vector3.back;
-            bool visible = screen.z > 0f;
-            s.button.gameObject.SetActive(visible);
-            if (visible && RectTransformUtility.ScreenPointToLocalPointInRectangle(canvas, screen, null, out var local))
-                s.rect.anchoredPosition = local + canvas.rect.size * 0.5f;
+            Vector2 local = Vector2.zero;
+            s.visible = screen.z > 0f && RectTransformUtility.ScreenPointToLocalPointInRectangle(canvas, screen, null, out local);
+            if (s.visible) s.pos = local + canvas.rect.size * 0.5f;
+            s.button.gameObject.SetActive(s.visible);
+            if (s.visible) placed.Add(s);
+        }
+        // Labels whose anchors land close on screen (tower 5 next to the walls) would cover each other:
+        // bottom-up, each label is lifted above any already placed label it overlaps.
+        placed.Sort((a, b) => a.pos.y.CompareTo(b.pos.y));
+        for (int i = 0; i < placed.Count; i++)
+        {
+            var s = placed[i];
+            for (int pass = 0; pass < placed.Count; pass++)
+            {
+                bool moved = false;
+                for (int j = 0; j < i; j++)
+                {
+                    var o = placed[j];
+                    if (Mathf.Abs(s.pos.x - o.pos.x) < LabelW + LabelGap && Mathf.Abs(s.pos.y - o.pos.y) < LabelH + LabelGap)
+                    {
+                        s.pos.y = o.pos.y + LabelH + LabelGap;
+                        moved = true;
+                    }
+                }
+                if (!moved) break;
+            }
+            s.rect.anchoredPosition = s.pos;
         }
     }
 }

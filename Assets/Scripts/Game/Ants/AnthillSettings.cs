@@ -697,6 +697,10 @@ public class AnthillSettings : ScriptableObject
     public float flankAngle = 70f;
     [Tooltip("Share of the damage that shield ants (and their wall's pool) actually take.")]
     [Range(0f, 1f)] public float shieldDamageTaken = 0.05f;
+    [Tooltip("A shield ant's disc shatters after this many hits (then it takes full damage).")]
+    public int shieldHitsToShatter = 12;
+    [Tooltip("...or at once on a single hit of at least this x the ant's max health (that hit goes through in full).")]
+    public float shieldShatterHpMult = 2f;
     [Tooltip("The wall follows the shooter round the hill: its speed, m/s (the bottom row walks, the rest ride on it).")]
     public float wallMoveSpeed = 1.3f;
     [HideInInspector] public bool shieldV2Migrated;

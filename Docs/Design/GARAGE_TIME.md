@@ -34,3 +34,4 @@
 
 ## Implementation log
 - 2026-10-17: slowed garage time (0.2x), list scrollbar.
+- 2026-11-01: garage now pauses the world (`GarageTimeFactor = 0`); hangar sun fade on unscaled time; hangar servicing waits while the menu is open.

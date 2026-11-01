@@ -169,10 +169,11 @@ public class AmmoVfx : MonoBehaviour
         sc.color = new Gradient
         {
             colorKeys = new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(0.6f, 0.6f, 0.6f), 1f) },
-            alphaKeys = new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.5f, 0.2f), new GradientAlphaKey(0f, 1f) }
+            alphaKeys = new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.3f, 0.25f), new GradientAlphaKey(0f, 1f) }
         };
         var ss = soot.sizeOverLifetime; ss.enabled = true;
-        ss.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.6f, 1f, 2f));
+        ss.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.5f, 1f, 1.6f));
+        FireFx.Turbulence(soot, 0.5f, 0.8f);
     }
 
     // ---- update ----
@@ -315,7 +316,7 @@ public class AmmoVfx : MonoBehaviour
                 k.velocity = Vector3.up * Random.Range(1f, 1.8f) + Random.insideUnitSphere * 0.3f;
                 k.startLifetime = Random.Range(0.8f, 1.3f);
                 k.startSize = Random.Range(0.5f, 0.8f) * s * far;
-                k.startColor = new Color(0.08f, 0.07f, 0.06f, 1f);
+                k.startColor = new Color(0.22f, 0.2f, 0.18f, 1f);   // dark grey smoke, not black
                 k.rotation = Random.Range(0f, 360f);
                 soot.Emit(k, 1);
             }

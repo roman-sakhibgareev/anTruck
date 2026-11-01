@@ -755,6 +755,8 @@ MonoBehaviour:
   wallRegen: 0.05
   flankAngle: 70
   shieldDamageTaken: 0.05
+  shieldHitsToShatter: 12
+  shieldShatterHpMult: 2
   wallMoveSpeed: 1.3
   shieldV2Migrated: 1
   stunTime: 2.5

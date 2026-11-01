@@ -42,3 +42,5 @@ Damage per bullet stays equal to the truck gun (parity from [BASE_TOWERS.md](BAS
 
 ## Update 2026-10-17: new base layout
 The base is now a 64 x 128 m rectangle with two gates, the HQ building is gone and the hangar (28 x 38 m, drive-through) is the ants' objective. Tower gun tier applies to all **six** towers and needs all six standing (GarageUI text updated). See [BASE_LAYOUT.md](BASE_LAYOUT.md). Older text above that says "HQ", "square" or "24x30 hangar" is superseded.
+
+- 2026-11-01: 3D base view labels no longer overlap (`BaseView.Sync` lifts a label above any already placed one, e.g. tower 5 vs WALLS).

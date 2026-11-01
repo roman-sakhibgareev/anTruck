@@ -258,8 +258,9 @@ public class GameManager : MonoBehaviour
         if (menu != null) menu.SetPauseMenuVisible((pause & PauseReason.Escape) != 0);
     }
 
-    // While the garage is open the world runs at this fraction of its speed (pause still wins: 0).
-    public const float GarageTimeFactor = 0.2f;
+    // While the garage is open the world runs at this fraction of its speed: 0 = paused (user's wish, was 0.2 slow-mo).
+    // The garage camera and UI run on unscaled time.
+    public const float GarageTimeFactor = 0f;
 
     float WantedTimeScale()
     {
