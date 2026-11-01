@@ -63,7 +63,7 @@ public class DebugOverlay : MonoBehaviour
         panelRt.anchorMin = Vector2.zero;
         panelRt.anchorMax = Vector2.one;
         panelRt.offsetMin = panelRt.offsetMax = Vector2.zero;
-        panel.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.6f); // dims the HUD behind the panel
+        panel.GetComponent<Image>().color = new Color(0.02f, 0.03f, 0.05f, 0.85f); // hides the HUD behind the panel
         // Report text: right of the button grid on wide screens, under it on narrow ones (LayoutReport).
         text = NewText(panel.transform, font, 18, TextAnchor.UpperLeft, Vector2.zero, Vector2.zero);
         text.horizontalOverflow = HorizontalWrapMode.Wrap;
@@ -338,7 +338,9 @@ public class DebugOverlay : MonoBehaviour
             var label = NewText(go.transform, font, 20, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, true);
             label.rectTransform.anchorMin = Vector2.zero;
             label.rectTransform.anchorMax = Vector2.one;
-            label.rectTransform.offsetMin = label.rectTransform.offsetMax = Vector2.zero;
+            label.rectTransform.offsetMin = new Vector2(4f, 0f);
+            label.rectTransform.offsetMax = new Vector2(-4f, 0f);
+            FitInside(label, 20);
             label.text = groupNames[i];
         }
     }
@@ -433,6 +435,7 @@ public class DebugOverlay : MonoBehaviour
         go.GetComponent<Image>().color = new Color(0.1f, 0.12f, 0.16f, 0.85f);
         go.GetComponent<Button>().onClick.AddListener(() => onClick());
         var label = NewText(go.transform, font, 18, TextAnchor.MiddleLeft, Vector2.zero, Vector2.zero);
+        FitInside(label, 18);
         var lrt = label.rectTransform;
         lrt.anchorMin = Vector2.zero;
         lrt.anchorMax = Vector2.one;
@@ -606,6 +609,16 @@ public class DebugOverlay : MonoBehaviour
                 sb.Append('\n');
             }
         }
+    }
+
+    // Long captions shrink (down to 11) and wrap instead of spilling into the next cell.
+    static void FitInside(Text t, int max)
+    {
+        t.horizontalOverflow = HorizontalWrapMode.Wrap;
+        t.verticalOverflow = VerticalWrapMode.Truncate;
+        t.resizeTextForBestFit = true;
+        t.resizeTextMinSize = 11;
+        t.resizeTextMaxSize = max;
     }
 
     static Text NewText(Transform parent, Font font, int size, TextAnchor anchor, Vector2 min, Vector2 max, bool bold = false)

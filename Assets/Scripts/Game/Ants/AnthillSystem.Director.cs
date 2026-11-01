@@ -4,7 +4,9 @@
 // Hardcore keeps the old timers. Every sim tick it reads what the player does:
 //   stress    - recent damage to the truck and the base, recent deaths (the player is hurting)
 //   dominance - recent kills and hills destroyed (the player is winning)
-//   rating    - how dangerous the truck is (weapon DPS, max HP, armour tier)
+//   rating    - how dangerous the truck is (effective DPS with ammo/splash/reloads, HP and armour incl. trailers)
+//   behaviour - hiding at base (bolder ants, faster spread, provokes), fast/ramming or static driving
+//               (pressure and style counter-affixes), night (bolder while the truck is out)
 // and turns that into a pressure 0..1. Pressure sets the attack budget: how many raiding ants may be
 // out on the map at once (new raids and musters only fit into what is left). After a big wave or
 // when stress runs high the director relaxes: no new raids, no evolution, until the player has
@@ -20,7 +22,7 @@ public partial class AnthillSystem
     const float DirBudgetMin = 30f;            // one L1 raid (28 soldiers) always fits
     const int DirProvokeKills = 25;
     const float DirProvokeRating = 0.35f;
-    const float DirDpsLow = 30f, DirDpsHigh = 1500f;
+    const float DirDpsLow = 30f, DirDpsHigh = 2500f;   // effective DPS (splash, ammo, reloads counted)
 
     float dirTruckHurt, dirBaseHurt, dirDeaths, dirKillHeat, dirHillHeat;
     int dirLastKills = -1, dirLastHills = -1;
@@ -35,10 +37,26 @@ public partial class AnthillSystem
     int dirAttackers;
     float dirBudget = DirBudgetMin;
 
+    // Behaviour (not saved: it is about the last minutes).
+    const float DirCampFill = 240f;            // s at base (day) from 0 to full "hiding"
+    const float DirCampHalfLife = 90f;         // fades once the truck is out
+    const float DirStyleTau = 40f;             // s, smoothing of speed / ram share / standing still
+    const float DirFastSpeed = 22f;            // m/s average that counts as fully fast driving
+    float dirCamp, dirSpeedAvg, dirRamShare, dirStill, dirNight;
+    bool dirCampWarned;
+
     public float Stress => dirWasDead ? 1f : Mathf.Clamp01(dirTruckHurt + 0.8f * dirBaseHurt + 0.7f * dirDeaths);
     public float Dominance => Mathf.Clamp01(dirKillHeat / DirKillsFull + 0.3f * dirHillHeat);
     public float TruckRating => dirRating;
-    public float Pressure => Mathf.Clamp01(0.15f + 0.45f * Dominance + 0.4f * dirRating) * (1f - Stress) * Difficulty.PressureMul;
+    // 0..1: the truck has been sitting at the base (the ants grow bold and come to the walls).
+    public float Camping => dirCamp;
+    // 0..1: fast roaming and ramming / slow standing-off in the field.
+    public float StyleFast => Mathf.Clamp01(0.65f * Mathf.Clamp01(dirSpeedAvg / DirFastSpeed) + 0.35f * Mathf.Clamp01(dirRamShare * 3f));
+    public float StyleStatic => dirStill;
+    // Night: bolder ants while the truck is out (x1.25); a truck sheltering at base at night is not pushed.
+    float NightMul => 1f + 0.25f * dirNight * (1f - dirCamp);
+    public float Pressure => Mathf.Clamp01((0.15f + 0.45f * Dominance + 0.4f * dirRating + 0.3f * dirCamp + 0.15f * StyleFast) * NightMul)
+                             * (1f - Stress) * Difficulty.PressureMul;
     public float AttackBudget => dirBudget;
     public int Attackers => dirAttackers;
     public bool Relaxing => dirRelaxing;
@@ -47,8 +65,9 @@ public partial class AnthillSystem
     float BudgetRoom => Mathf.Max(0f, dirBudget - dirAttackers);
     // Evolution / mega hives wait while the director relaxes the ants.
     bool EvolutionHeld => Difficulty.Directed && dirRelaxing;
-    // Anger (map spread) while left alone: half speed, and not while the player is hurting.
-    float DirectorSpreadMul => Difficulty.Directed ? 0.5f * (1f - Stress) : 1f;
+    // Anger (map spread) while left alone: half speed, and not while the player is hurting;
+    // full speed again while the player hides at base.
+    float DirectorSpreadMul => Difficulty.Directed ? Mathf.Lerp(0.5f, 1f, dirCamp) * (1f - Stress) : 1f;
 
     void ResetDirector()
     {
@@ -58,6 +77,8 @@ public partial class AnthillSystem
         dirRelaxUntil = -1f; dirRelaxPeak = 0f;
         dirPeakRating = dirRating = 0f; dirRatingTimer = 0f;
         dirAttackers = 0; dirBudget = DirBudgetMin;
+        dirCamp = dirSpeedAvg = dirRamShare = dirStill = dirNight = 0f;
+        dirCampWarned = false;
         AntAdaptation.Reset();
         HookEvolution();
     }
@@ -112,7 +133,10 @@ public partial class AnthillSystem
             dirPeakRating = Mathf.Max(dirPeakRating, dirRating);
         }
 
-        if (!dirProvoked && (kills >= DirProvokeKills || hills > 0 || dirRating >= DirProvokeRating)) dirProvoked = true;
+        UpdateBehaviour(truck, dead, t);
+
+        // Provoked by a fight, a strong truck, or by hiding at base long enough for the ants to grow bold.
+        if (!dirProvoked && (kills >= DirProvokeKills || hills > 0 || dirRating >= DirProvokeRating || dirCamp >= 0.99f)) dirProvoked = true;
 
         // Rhythm: relax after a wave or while the player is hurting.
         float stress = Stress;
@@ -137,6 +161,44 @@ public partial class AnthillSystem
 
         AntAdaptation.Tick(t, EvolutionHeld);
         Evolution.Poll();
+    }
+
+    // Hiding at base, driving style, night.
+    void UpdateBehaviour(TruckEntity truck, bool dead, float t)
+    {
+        dirNight = DayNightCycle.Instance != null ? DayNightCycle.Instance.Night : 0f;
+        bool home = truck != null && !dead && (truck.AtBase || truck.InGarage);
+        if (home)
+        {
+            // Sheltering at night is normal: hiding fills 4x slower in the dark.
+            dirCamp = Mathf.Min(1f, dirCamp + t / DirCampFill * (1f - 0.75f * dirNight));
+            if (dirCamp >= 0.8f && !dirCampWarned && Difficulty.Directed)
+            {
+                dirCampWarned = true;
+                var ui = GameManager.Instance != null ? GameManager.Instance.ui : null;
+                if (ui != null) ui.ShowToast("Муравьи осмелели: грузовик засиделся на базе");
+            }
+        }
+        else
+        {
+            dirCamp = Decay(dirCamp, t, DirCampHalfLife);
+            if (dirCamp < 0.3f) dirCampWarned = false;
+        }
+
+        // Style is read only out in the field.
+        float k = 1f - Mathf.Exp(-t / DirStyleTau);
+        AntAdaptation.TakeRecent(out float ram, out float all);
+        if (truck != null && !dead && !home)
+        {
+            float speed = truck.Speed;
+            dirSpeedAvg += (speed - dirSpeedAvg) * k;
+            // Standing off: slow while the truck is dealing damage (turret fighting from one spot).
+            bool fighting = all > 0f;
+            if (fighting || speed >= 3f) dirStill += ((speed < 3f ? 1f : 0f) - dirStill) * k;
+            if (all > 0f) dirRamShare += (Mathf.Clamp01(ram / all) - dirRamShare) * k;
+        }
+        AntAdaptation.StyleFast = Difficulty.Directed ? StyleFast : 0f;
+        AntAdaptation.StyleStatic = Difficulty.Directed ? StyleStatic : 0f;
     }
 
     void EnterRelax(float peak)
@@ -174,40 +236,99 @@ public partial class AnthillSystem
         dirBaseHurt += amount / s.maxHealth;
     }
 
-    // 0..1: weapon DPS on a log scale (60%), max HP (20%), armour tier (20%).
+    // 0..1: effective DPS on a log scale (60%), HP incl. trailers (20%), armour incl. trailers and dozer (20%).
     static float RateTruck(TruckEntity truck)
     {
         if (truck == null) return 0f;
-        float dps = 0f;
-        var w = truck.Weapons;
-        if (w != null)
-        {
-            for (int i = 0; i < w.MountCount; i++)
-            {
-                var slot = w.GetSlot(i);
-                var def = slot != null ? slot.weapon : null;
-                if (def == null) continue;
-                float dmg = def.damage, rate = def.fireRate;
-                if (truck.Stats != null)
-                {
-                    dmg = truck.Stats.GetWeapon(def, StatType.Damage);
-                    rate = truck.Stats.GetWeapon(def, StatType.FireRate);
-                }
-                dps += dmg * Mathf.Max(1, def.pellets) * rate;
-            }
-        }
+        float dps = TruckDps(truck);
         float dpsN = dps <= DirDpsLow ? 0f : Mathf.Clamp01(Mathf.Log(dps / DirDpsLow) / Mathf.Log(DirDpsHigh / DirDpsLow));
         float hp = truck.Stats != null ? truck.Stats.MaxHealth : 0f;
+        float armor = truck.Armor != null ? Mathf.Clamp01(truck.Armor.CommittedTier / 4f) : 0f;
+        var tr = truck.Trailers;
+        if (tr != null && tr.Count > 0)
+        {
+            // Trailers soak hits for the truck: half their HP counts, their armour averages in.
+            float trArmor = 0f;
+            for (int i = 0; i < tr.Count; i++)
+            {
+                hp += 0.5f * tr.MaxHealthOf(i);
+                trArmor += Mathf.Clamp01(tr.ArmorOf(i) / (float)TruckTrailers.MaxArmor);
+            }
+            armor = (armor + trArmor) / (1 + tr.Count);
+        }
+        if (truck.Dozer != null) armor = Mathf.Clamp01(armor + 0.08f * truck.Dozer.Tier);
         float hpN = Mathf.Clamp01((hp - 100f) / 900f);
-        float armorN = truck.Armor != null ? Mathf.Clamp01(truck.Armor.CommittedTier / 4f) : 0f;
-        return 0.6f * dpsN + 0.2f * hpN + 0.2f * armorN;
+        return 0.6f * dpsN + 0.2f * hpN + 0.2f * armor;
+    }
+
+    // Sustained damage per second of every gun (truck + trailer mounts): cards, pellets, the gun's own
+    // splash and piercing, the loaded ammo belt, and magazine reload pauses (rocket pods, MLRS).
+    public static float TruckDps(TruckEntity truck)
+    {
+        float dps = 0f;
+        var w = truck != null ? truck.Weapons : null;
+        if (w == null) return 0f;
+        for (int i = 0; i < w.MountCount; i++)
+        {
+            var slot = w.GetSlot(i);
+            var def = slot != null ? slot.weapon : null;
+            if (def == null) continue;
+            float dmg = def.damage, rate = def.fireRate;
+            if (truck.Stats != null)
+            {
+                dmg = truck.Stats.GetWeapon(def, StatType.Damage);
+                rate = truck.Stats.GetWeapon(def, StatType.FireRate);
+            }
+            int pellets = Mathf.Max(1, def.pellets);
+            float gun = dmg * pellets * rate;
+            if (def.splashRadius > 0f) gun *= 1f + 0.35f * Mathf.Min(def.splashRadius, 8f);   // ants caught per burst
+            gun *= 1f + def.piercingChance;
+            if (def.magazine > 0 && rate > 0f)
+            {
+                float burst = def.magazine / rate;
+                gun *= burst / (burst + Mathf.Max(0f, def.reloadTime));
+            }
+            gun *= BeltFactor(truck.Ammo, i, def, dmg, pellets);
+            dps += gun;
+        }
+        return dps;
+    }
+
+    // Average damage factor of the 4 belt slots of a mount.
+    static float BeltFactor(TruckAmmo ammo, int mount, WeaponDefinition def, float dmg, int pellets)
+    {
+        if (ammo == null) return 1f;
+        float sum = 0f;
+        for (int s = 0; s < AmmoInfo.BeltSlots; s++)
+            sum += AmmoFactor(ammo.Effective(mount, s), def, dmg, pellets);
+        return sum / AmmoInfo.BeltSlots;
+    }
+
+    static float AmmoFactor(AmmoType t, WeaponDefinition def, float dmg, int pellets)
+    {
+        if (!def.Accepts(t)) return 1f;
+        float hit = Mathf.Max(1f, dmg);
+        switch (t)
+        {
+            case AmmoType.Explosive:
+                return def.splashRadius > 0f ? 1f : pellets > 1 ? 1f + 0.6f * AmmoInfo.ExplosivePelletFactor : 1.6f;
+            case AmmoType.Piercing: return 1f + 0.5f * AmmoInfo.PierceTargets;
+            // Damage over time: a flat amount per hit, worth a lot on light guns and little on cannons.
+            case AmmoType.Poison: return 1f + Mathf.Min(1.5f, AmmoInfo.PoisonDps * AmmoInfo.PoisonSeconds / (hit * pellets));
+            case AmmoType.Fire: return 1f + Mathf.Min(1.5f, AmmoInfo.FireDps * AmmoInfo.FireSeconds / (hit * pellets));
+            case AmmoType.Electric: return 1f + 0.6f * AmmoInfo.ElectricArcTargets * AmmoInfo.ElectricArcFactor;
+            case AmmoType.Frozen: return 1.15f;
+            default: return 1f;
+        }
     }
 
     public string DirectorReport() =>
         !Difficulty.Directed ? "director: off (Hardcore timers)" :
         $"director: pressure {Pressure:0.00} (stress {Stress:0.00}, dominance {Dominance:0.00}, truck {dirRating:0.00}/peak {dirPeakRating:0.00}), " +
         $"attackers {dirAttackers}/{dirBudget:0}, {(dirRelaxing ? $"RELAX {Mathf.Max(0f, dirRelaxUntil - GameTime):0} s" : "active")}, " +
-        $"{(dirProvoked ? "provoked" : "not provoked")}{(EvolutionHeld ? ", evolution held" : "")}\n{AntAdaptation.Report()}";
+        $"{(dirProvoked ? "provoked" : "not provoked")}{(EvolutionHeld ? ", evolution held" : "")}\n" +
+        $"behaviour: camping {dirCamp:0.00}, fast {StyleFast:0.00} (speed {dirSpeedAvg:0} m/s, ram {dirRamShare * 100f:0}%), static {dirStill:0.00}, night {dirNight:0.00} (x{NightMul:0.00}), truck dps {TruckDps(GameManager.Instance != null ? GameManager.Instance.LocalTruck : null):0}\n" +
+        AntAdaptation.Report();
 
     void SaveDirector(AntWorldSave save)
     {

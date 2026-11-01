@@ -33,9 +33,16 @@ User: "fucking timers is stupid.. enemies should react to what player does". On 
 | truck deaths (x0.7; 1 while dead) | stress | 150 s |
 | ant kills (80 = full) | dominance | 90 s |
 | hills destroyed (x0.3) | dominance | 240 s |
-| truck rating: 60% weapon DPS on a log scale 30..1500, 20% max HP 100..1000, 20% armour tier /4 | rating | recomputed every 5 s |
+| truck rating: 60% effective DPS on a log scale 30..2500, 20% HP 100..1000 (truck + half of each trailer), 20% armour (truck tier/4 averaged with trailer tiers/3, +0.08 per dozer tier) | rating | recomputed every 5 s |
+| camping: truck at base or in garage fills it over 240 s (4x slower at night) | camping | 90 s once out |
+| style fast: 65% average speed /22 m/s + 35% ram share of damage x3 (field only) | style | 40 s smoothing |
+| style static: share of time standing (< 3 m/s) while dealing damage (field only) | style | 40 s smoothing |
+| night (`DayNightCycle.Night`) | night | live |
 
-- `Pressure = clamp01(0.15 + 0.45*dominance + 0.4*rating) * (1 - stress)`, then x0.7 on Very easy.
+- **Effective DPS** (`AnthillSystem.TruckDps`), per mount incl. trailer mounts: card damage x pellets x card rate, x(1 + 0.35·min(splash, 8)) for the gun's own splash, x(1 + piercingChance), x burst/(burst + reload) for magazine weapons (rocket pods, MLRS), x the belt's average ammo factor (explosive 1.6 / shotgun 1.21 / none on splash guns, piercing 1.5, poison/fire 1 + min(1.5, DoT per hit / hit damage), electric 1.9, frozen 1.15). Blocked ammo counts as 1.
+- `Pressure = clamp01((0.15 + 0.45*dominance + 0.4*rating + 0.3*camping + 0.15*fast) * night) * (1 - stress)`, then x0.7 on Very easy. `night = 1 + 0.25·night·(1 − camping)`: bolder ants while the truck is out, not when it shelters.
+- **Hiding at base:** camping also raises the anger spread back toward full speed (x lerp(0.5, 1, camping)), provokes at 1.0, and shows the toast "Муравьи осмелели: грузовик засиделся на базе" at 0.8 (once per stay).
+- **Driving style counters:** each elite affix roll first takes a style counter with chance 0.35·max(fast, static): fast → Berserker / Exploder, static → Burrower / AcidBlood (`AntAdaptation.StyleAffix`). Fast driving also adds pressure.
 - **Attack budget** = lerp(30, `RaidMax` (120 on soft), pressure). Attackers are all non-retreating raids from hills (`sourceId != 0`). A raid or muster share starts only if it fits into budget − attackers.
 - **Relax:** entered when stress ≥ 0.6, or when a muster wave that set off ends (longer after a bigger wave). It lasts lerp(60, 180 s, peak stress) and ends only once stress < 0.15. While relaxing: no new raids, no evolution tier rise, no mega hives, no adaptation rise.
 - **Provoked** (saved) after 25 kills, any hill destroyed, or truck rating ≥ 0.35. Before that the grace is on: no base assaults, no hunters, no musters. Expeditions, foragers and bands go on as before.
@@ -74,8 +81,9 @@ User: "fucking timers is stupid.. enemies should react to what player does". On 
 
 ## Known gaps
 - Not play-tested by hand. Balance (budget range, relax lengths, provocation thresholds, adaptation speed) is untuned.
-- "Player behaviour" only means damage, kills and hills. Hiding at base, driving style and night are not inputs.
-- The truck-rating DPS is raw stats; ammo type, trailers' own modifiers and rocket burst reload are not modelled well.
+- Behaviour inputs (camping, style, night) are not saved; they rebuild within a few minutes after a load.
+- DPS factors for splash and ammo are estimates (ants per burst, arcs finding targets), not measured.
+- Skills (thunder, novas, caltrops) and the dozer's ram damage are not in the DPS rating.
 - Only the local truck is read (no co-op).
 - Hunters and enraged leftovers do not count against the budget.
 - No HUD for pressure or relax; the player only notices through the adaptation toasts.
@@ -92,4 +100,6 @@ User: "fucking timers is stupid.. enemies should react to what player does". On 
 ## Implementation log
 - 2026-11-02: director, budget, relax, provocation, anger spread, evolution kill scale/hold, mega hold, AntAdaptation, save fields, F1 lines. Removed the soft-difficulty raid rest and wave break. Budget floor 12 -> 30 after the test.
 - 2026-11-02: director readout is on screen by default in dev builds: `DebugOverlay.directorText`, at the left middle, refreshed every 0.5 s, hidden while F1 is open. F1 "Муравейники" has the toggle "Директор на экране" and the buttons "спровоцировать" and "передышка вкл/выкл". Checked on screen.
-- 2026-11-02: readout now toggled by F6 (off by default), moved to top middle under the coords line. F1 panel layout fixed: canvas matches height (21:9 no longer cuts the grid), sort order 50 (above skills bar), dimmed backdrop, tabs+grid at the top-left, report wraps/best-fits in the right column (under the grid on narrow screens). F6 added to the Help dev keys. Not yet viewed on screen (editor busy).
+- 2026-11-02: readout now toggled by F6 (off by default), moved to top middle under the coords line. F1 panel layout fixed: canvas matches height (21:9 no longer cuts the grid), sort order 50 (above skills bar), dimmed backdrop, tabs+grid at the top-left, report wraps/best-fits in the right column (under the grid on narrow screens). F6 added to the Help dev keys. Viewed on screen later the same day (fits on 21:9).
+- 2026-11-02: behaviour inputs: camping at base, driving style (fast/ram, static), night; style counter-affixes. Truck rating: effective DPS (ammo belt, own splash, piercing, magazine reloads), trailer HP/armour, dozer. DPS scale top 1500 -> 2500. Readout gets a behaviour line. F1 captions best-fit, backdrop 0.85. Checked in Play Mode: camping rises at base, DPS 28 -> 56 with a special belt, F1 and F6 layout on screen.
+- 2026-11-02: (not director) ant chatter stops the moment its ant dies: `Sfx.PlayStoppable` / `Sfx.Stop` handles with per-voice generations, `Ant.chatterSound`, stopped in `AntManager.Kill`.

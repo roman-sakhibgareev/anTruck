@@ -56,7 +56,32 @@ public static class AntAdaptation
 
     public static void Record(DamageKind k, float amount)
     {
-        if (amount > 0f) pending[(int)k] += amount;
+        if (amount <= 0f) return;
+        pending[(int)k] += amount;
+        recentAll += amount;
+        if (k == DamageKind.Ram) recentRam += amount;
+    }
+
+    // Damage dealt since the director last asked (driving style: ram share, fighting or not).
+    static float recentRam, recentAll;
+    public static void TakeRecent(out float ram, out float all)
+    {
+        ram = recentRam; all = recentAll;
+        recentRam = recentAll = 0f;
+    }
+
+    // Driving style from the director (0..1): fast roaming / ramming, or standing off in one spot.
+    // Elites answer it: Berserker / Exploder catch a fast truck; Burrower / AcidBlood punish a parked one.
+    public static float StyleFast, StyleStatic;
+    const float StylePick = 0.35f;
+
+    static EliteAffix StyleAffix(System.Random rng)
+    {
+        float fast = StyleFast, still = StyleStatic;
+        if (rng.NextDouble() >= StylePick * Mathf.Max(fast, still)) return EliteAffix.None;
+        bool pickFast = rng.NextDouble() * (fast + still) < fast;
+        if (pickFast) return rng.Next(2) == 0 ? EliteAffix.Berserker : EliteAffix.Exploder;
+        return rng.Next(2) == 0 ? EliteAffix.Burrower : EliteAffix.AcidBlood;
     }
 
     public static float ResistMul(DamageKind k)
@@ -86,6 +111,8 @@ public static class AntAdaptation
     // One affix roll: the counter affix of a random adapted kind (weighted by adaptation), or None (= uniform roll).
     public static EliteAffix CounterAffix(System.Random rng)
     {
+        var style = StyleAffix(rng);
+        if (style != EliteAffix.None) return style;
         float sum = 0f;
         for (int i = 0; i < KindCount; i++) sum += adapt[i];
         if (sum <= 0f) return EliteAffix.None;
@@ -139,6 +166,8 @@ public static class AntAdaptation
     {
         for (int i = 0; i < KindCount; i++) pending[i] = total[i] = adapt[i] = 0f;
         for (int i = 0; i < KindCount; i++) announced[i] = 0;
+        recentRam = recentAll = 0f;
+        StyleFast = StyleStatic = 0f;
     }
 
     public static float[] SaveAdapt() => (float[])adapt.Clone();

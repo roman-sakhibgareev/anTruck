@@ -34,6 +34,8 @@ public class Sfx : MonoBehaviour
     AudioClip[][] tails;
     float[] tailVolume, tailGap, lastTail;
     AudioSource[] voices;
+    int[] voiceGen;     // bumped each time a voice starts a sound, so stale stop handles do nothing
+    int lastVoice = -1; // voice used by the last main (non-tail) sound
     float[] lastPlayed;
     float[] minGap;
     float[] baseVolume;
@@ -56,6 +58,25 @@ public class Sfx : MonoBehaviour
     public static void Play(Id id, Vector3 position, float volume = 1f, float pitch = 1f)
     {
         if (instance != null) instance.PlayAt(id, position, volume, pitch, true);
+    }
+
+    // 3D sound that can be cut off later (ant chatter stops when the ant dies). Returns a handle or -1.
+    public static int PlayStoppable(Id id, Vector3 position, float volume = 1f, float pitch = 1f)
+    {
+        if (instance == null) return -1;
+        instance.lastVoice = -1;
+        instance.PlayAt(id, position, volume, pitch, true);
+        int k = instance.lastVoice;
+        return k < 0 ? -1 : (instance.voiceGen[k] << 8) | k;
+    }
+
+    // Stops a sound from PlayStoppable if that voice still plays it (not reused for another sound).
+    public static void Stop(int handle)
+    {
+        if (handle < 0 || instance == null) return;
+        int k = handle & 0xFF;
+        if (k >= instance.voices.Length || instance.voiceGen[k] != handle >> 8) return;
+        if (instance.voices[k].isPlaying) instance.voices[k].Stop();
     }
 
     // Interface sound (no position).
@@ -151,6 +172,7 @@ public class Sfx : MonoBehaviour
         Bank(all, Id.TruckDeath, 1f, 0.65f, "boom_big_", "boom_mid_");
 
         voices = new AudioSource[Voices];
+        voiceGen = new int[Voices];
         for (int i = 0; i < Voices; i++)
         {
             var s = new GameObject("Voice" + i).AddComponent<AudioSource>();
@@ -248,19 +270,24 @@ public class Sfx : MonoBehaviour
         float p = bank != null ? pitch * bankPitch[i] * (0.97f + (float)rng.NextDouble() * 0.06f) : pitch * (0.92f + (float)rng.NextDouble() * 0.16f);
         if (!Voice(position, spatial, maxDistance[i], bank != null ? bank[rng.Next(bank.Length)] : clips[i], vol, p)) return;
         lastPlayed[i] = now;
+        int main = lastVoice;
 
         var tail = tails[i];
         if (tail != null && now - lastTail[i] >= tailGap[i]
             && Voice(position, spatial, maxDistance[i] * 1.5f, tail[rng.Next(tail.Length)], vol * tailVolume[i], p))
             lastTail[i] = now;
+        lastVoice = main;
     }
 
     bool Voice(Vector3 position, bool spatial, float maxDist, AudioClip clip, float volume, float pitch)
     {
-        AudioSource v = null;
+        int free = -1;
         for (int k = 0; k < voices.Length; k++)
-            if (!voices[k].isPlaying) { v = voices[k]; break; }
-        if (v == null) return false;
+            if (!voices[k].isPlaying) { free = k; break; }
+        if (free < 0) return false;
+        var v = voices[free];
+        voiceGen[free] = (voiceGen[free] + 1) & 0x7FFFFF;
+        lastVoice = free;
         v.transform.position = position;
         v.spatialBlend = spatial ? 1f : 0f;
         v.maxDistance = maxDist;

@@ -25,7 +25,7 @@ public partial class AntManager
             if ((a.position - cp).sqrMagnitude > r2) continue;
             bool active = a.actionTimer > 0f || a.chaseTruck != null;
             if (Random.value > (active ? 0.3f : 0.08f)) return;
-            Sfx.Play(a.role.IsGiant ? Sfx.Id.ChatterGiga : Sfx.Id.Chatter, a.position, 1f, Random.Range(0.9f, 1.15f));
+            a.chatterSound = Sfx.PlayStoppable(a.role.IsGiant ? Sfx.Id.ChatterGiga : Sfx.Id.Chatter, a.position, 1f, Random.Range(0.9f, 1.15f));
             return;
         }
     }

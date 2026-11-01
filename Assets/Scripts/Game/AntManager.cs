@@ -106,6 +106,7 @@ public partial class AntManager : MonoBehaviour
         public float poisonUntil, fireUntil, dotTick;
         public int dotSource;
         public float stunUntil, slowUntil;      // electric stun / frozen slow end times
+        public int chatterSound = -1;           // Sfx.PlayStoppable handle; cut off when the ant dies
         public float bleedUntil, dazeUntil, bleedTick;   // truck skills (SKILLS.md): bleeding DoT, dazed (slowed)
         public int bleedSource;
         public float fireScale = 1f;             // fire nova damage factor (cards); fire ammo raises it to the shooter's damage factor
@@ -3418,6 +3419,8 @@ public partial class AntManager : MonoBehaviour
     {
         if (!a.alive) return;
         a.alive = false;
+        Sfx.Stop(a.chatterSound);
+        a.chatterSound = -1;
         a.shieldPhase = 0;
         a.shieldSlot = null;
         WorldActions.Unregister(a.id);
