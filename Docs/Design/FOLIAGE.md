@@ -1,6 +1,6 @@
 # Foliage (grass, crops, bushes) and low-end performance
 
-Status: IN PROGRESS (2026-11-01). Grass renders (scatter-mode fix), "Трава" option, 7 foliage kinds, foliage shader (distance fade + wind), crop lanes, straw ground under wheat: verified in Play Mode and benchmarked. Next: more bushes, weather-driven wind.
+Status: IN PROGRESS (2026-11-01). Grass renders (scatter-mode fix), "Трава" option, 7 foliage kinds, foliage shader (distance fade + wind), crop lanes, straw ground under wheat: hedgerow shrubs and dry bushes: verified in Play Mode and benchmarked. Next: weather-driven wind.
 
 ## Where the code is
 - `Game/Map/MapGrass.cs`: runtime terrain details (tufts, dry grass, pebbles), built from `Surfaces` at scene start.
@@ -23,7 +23,7 @@ High (80 m): +0.16 ms CPU, +0.11 ms GPU, +60k tris, +8 setpass. Ultra (120 m): +
 Driving vs parked makes no real difference: patch streaming is cheap. Conclusion: terrain details are cheap enough; no custom GPU grass needed. Budget for a low-end PC (CPU ~3x slower, GPU ~10x slower): keep Low under ~100k grass tris.
 Detail instances per cell are capped (`maxDetailScatterPerRes` = 16).
 
-## Content (MapGrass, 7 prototypes, one shared material)
+## Content (MapGrass, 9 prototypes, one shared material)
 | Prototype | Where |
 |---|---|
 | Green tuft | Ground layer, Perlin patches (thin scatter between) |
@@ -33,6 +33,8 @@ Detail instances per cell are capped (`maxDetailScatterPerRes` = 16).
 | Pebbles | Ground and dirt, rocky Perlin zones |
 | Wheat clump (14 stalks + ears) | Wheat fields, 4-5 per cell, thinner spots |
 | Sunflowers (3 per clump, heads face one way) | Sunflower fields, 3-4 per cell |
+| Shrub (5 leaf puffs + yellow blossoms, 1.2-2 m) | Hedgerows on meadow cells next to fields (2-3 per cell, Perlin gaps), 12% of road-side cells, scrub Perlin patches |
+| Dry bush (twig fan + brown core) | Same rules in dry zones and on dirt (3% of dirt cells) |
 Colours are a 16x1 point-sampled palette (`MapGrass.Palette`); each mesh face has one palette colour via UVs, normals point up for blades (lit like the ground).
 
 ## Graphics option "Трава"
@@ -56,7 +58,7 @@ PS1 pass maps the Wheat splat layer to `g_dry_hill` with a straw tint (`TerrainL
 - Detail meshes get a random yaw from the terrain, so sunflower heads do not all face the sun.
 - Wind is constant (not tied to WeatherSystem).
 - Only the local truck flattens crops (not trailers, ants, other trucks).
-- Bushes are only the baked destructible chunk bushes (more need a CountrysideBuilder change + scene rebuild).
+- Shrubs/dry bushes are decor details (no collider, crushed by the truck lane, bullets pass); the baked destructible chunk bushes are unchanged.
 
 ## Implementation log
 - 2026-11-01: found the grass never rendered (Coverage mode + stale prototypes); fixed in MapGrass, shadows off; scenery benchmark added; measured as above. Verified in Play Mode with screenshots. The blank areas seen next to grass were wheat/sunflower fields (PS1 repaints them with grass tiles because the tile kit has no crop tiles), not a render bug.
@@ -64,3 +66,4 @@ PS1 pass maps the Wheat splat layer to `g_dry_hill` with a straw tint (`TerrainL
 - 2026-11-01: seen in Play Mode (meadow with lush/dry/flowers/pebbles, wheat field, sunflower field). Benchmark across the sunflower field (start 560,-1474, +X): grass off 2.73 ms CPU / 1.19 GPU / 432k tris; High 80 m +0.26 ms CPU, +0.16 ms GPU, +240k tris, only +2 setpass (shared material); Ultra +368k tris. Tuned: wheat 14 -> 11 stalks per clump, Low density 0.5 -> 0.35, sunflower leaves bigger (3, lush colour) because from the high camera the heads looked like they floated.
 - 2026-11-01: foliage shader (distance fade, wind, lighting fix for instanced detail draws), crop lanes, straw ground under wheat. Verified in Play Mode: low horizon view fades smoothly, lane visible through wheat after an autopilot drive, field reads golden top-down. Bench (field route, other camera angle so other baseline): High +0.32 ms CPU, +0.07 ms GPU, +246k tris; shader cost within noise. Final tint bump (1.2/1.05/0.55 -> 1.35/1.18/0.6) compiled, not re-shot.
 - 2026-11-01 process: a Play test overwrote the user's slot 1: a game was already running in slot 1 when the test script ran (a new game started at Play with gameTime 0; `NewGame()` deletes the current slot first), so the script skipped its NewGame(3) and the stop-save wrote the test game. Trigger NOT confirmed (QuickStart pref read 0 afterwards and the other session never set it). Restored from the pre-test backup (verified byte-identical by both sessions). Test scripts now abort unless CurrentSlot is the scratch slot.
+- 2026-11-01: shrubs and dry bushes as detail prototypes 7/8 (hedgerows along field borders, road sides, scrub patches; ~56k shrubs + ~38k dry bushes map-wide before the hedge density bump). Scaled up after the first look (low mounds -> 1.2-2 m hedges). Bench over a meadow/field-border route: +2 setpass, +100-150k tris at High/Ultra, CPU/GPU deltas within run noise (~0.3 ms).

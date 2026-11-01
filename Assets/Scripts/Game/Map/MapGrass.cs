@@ -35,7 +35,7 @@ public class MapGrass : MonoBehaviour
     };
 
     // Prototype indices (detail layers).
-    const int PGreen = 0, PLush = 1, PDry = 2, PFlowers = 3, PPebble = 4, PWheat = 5, PSunflower = 6, ProtoCount = 7;
+    const int PGreen = 0, PLush = 1, PDry = 2, PFlowers = 3, PPebble = 4, PWheat = 5, PSunflower = 6, PShrub = 7, PDryBush = 8, ProtoCount = 9;
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
     static void Install()
@@ -76,6 +76,8 @@ public class MapGrass : MonoBehaviour
         protos[PPebble] = MeshPrototype(MakePebble(3), 0.5f, 1.4f, 0.5f, 1.2f);
         protos[PWheat] = MeshPrototype(MakeWheat(6), 0.9f, 1.2f, 0.9f, 1.15f);
         protos[PSunflower] = MeshPrototype(MakeSunflowers(7), 0.9f, 1.15f, 0.85f, 1.1f);
+        protos[PShrub] = MeshPrototype(MakeShrub(8), 1.2f, 2.0f, 1.2f, 1.9f);       // hedge height ~1.2-2 m
+        protos[PDryBush] = MeshPrototype(MakeDryBush(9), 1.0f, 1.6f, 0.9f, 1.5f);
         data.detailPrototypes = protos;
 
         var rng = new System.Random(5);
@@ -93,6 +95,7 @@ public class MapGrass : MonoBehaviour
                 Vector3 w = CellToWorld(x, z0 + z);
                 if (Mathf.Abs(w.x) < 100f && Mathf.Abs(w.z) < 100f) continue;   // the base
                 Fill(layers, z, x, Surfaces.RawLayer(x, z0 + z), w, rng);
+                Bushes(layers, z, x, z0 + z, w, rng);
             }
             for (int k = 0; k < ProtoCount; k++) data.SetDetailLayer(0, z0, k, layers[k]);
             yield return null;
@@ -162,7 +165,7 @@ public class MapGrass : MonoBehaviour
         for (int k = 0; k < ProtoCount; k++)
         {
             if (k == PPebble) continue;
-            bool crush = k == PWheat || k == PSunflower || k == PFlowers;
+            bool crush = k == PWheat || k == PSunflower || k == PFlowers || k == PShrub || k == PDryBush;
             var layer = data.GetDetailLayer(x0, z0, w, h, k);
             bool changed = false;
             for (int z = 0; z < h; z++)
@@ -213,6 +216,34 @@ public class MapGrass : MonoBehaviour
                 L[PSunflower][z, x] = 3 + (rng.NextDouble() < 0.4 ? 1 : 0);
                 break;
         }
+    }
+
+    // Shrubs (decor only: no collider, the truck crushes them like crops; the baked destructible bushes are separate).
+    // Hedgerows along field borders, a few by the roads, scrub patches in meadows, dry bushes in dry zones and on dirt.
+    // zAbs = absolute detail row (neighbour lookups); z = row inside the current slice.
+    void Bushes(int[][,] L, int z, int x, int zAbs, Vector3 w, System.Random rng)
+    {
+        int raw = Surfaces.RawLayer(x, zAbs);
+        if (raw != 0 && raw != 1) return;
+        bool fieldEdge = false, roadEdge = false;
+        for (int d = 0; d < 4; d++)
+        {
+            int nx = Mathf.Clamp(x + (d == 0 ? 1 : d == 1 ? -1 : 0), 0, res - 1);
+            int nz = Mathf.Clamp(zAbs + (d == 2 ? 1 : d == 3 ? -1 : 0), 0, res - 1);
+            int n = Surfaces.RawLayer(nx, nz);
+            if (n == 3 || n == 4) fieldEdge = true;
+            else if (n == 2) roadEdge = true;
+        }
+        float dry = Mathf.PerlinNoise(w.x * 0.015f + 77f, w.z * 0.015f + 5f);
+        float scrub = Mathf.PerlinNoise(w.x * 0.011f + 211f, w.z * 0.011f + 97f);
+        float gap = Mathf.PerlinNoise(w.x * 0.06f + 19f, w.z * 0.06f + 43f);   // hedges have gaps
+        int bush = dry > 0.62f || raw == 1 ? PDryBush : PShrub;
+        int n0 = 0;
+        if (fieldEdge && gap > 0.35f) n0 = 2 + (rng.NextDouble() < 0.5 ? 1 : 0);
+        else if (roadEdge && rng.NextDouble() < 0.12) n0 = 1;
+        else if (scrub > 0.68f && rng.NextDouble() < (scrub - 0.68f) * 1.6f) n0 = 1;
+        else if (raw == 1 && rng.NextDouble() < 0.03) n0 = 1;
+        if (n0 > 0) L[bush][z, x] = n0;
     }
 
     static void Pebbles(int[][,] L, int z, int x, Vector3 w, System.Random rng)
@@ -424,6 +455,66 @@ public class MapGrass : MonoBehaviour
             }
         }
         return b.Build("Sunflowers" + seed);
+    }
+
+    // One leaf puff: a jittered octahedron (8 faces), lighter on top, darker underneath; normals bent outwards from
+    // the centre so the clump shades like a soft ball.
+    static void Puff(Builder b, System.Random rng, Vector3 c, float r, int top, int top2, int bottom)
+    {
+        Vector3 up = c + Vector3.up * r * R(rng, 0.8f, 1.1f), down = c - Vector3.up * r * 0.55f;
+        var ring = new Vector3[4];
+        float a0 = R(rng, 0f, 6.3f);
+        for (int k = 0; k < 4; k++)
+        {
+            float a = a0 + k * Mathf.PI * 0.5f;
+            ring[k] = c + new Vector3(Mathf.Cos(a), R(rng, -0.15f, 0.15f), Mathf.Sin(a)) * r * R(rng, 0.85f, 1.15f);
+        }
+        for (int k = 0; k < 4; k++)
+        {
+            Vector3 p = ring[k], q = ring[(k + 1) % 4];
+            Vector3 nTop = ((p + q + up) / 3f - c).normalized + Vector3.up * 0.4f;
+            Vector3 nBot = ((p + q + down) / 3f - c).normalized;
+            b.Tri(up, q, p, k % 2 == 0 ? top : top2, nTop.normalized);
+            b.Tri(down, p, q, bottom, nBot);
+        }
+    }
+
+    // A leafy shrub: five puffs in a low mound, with a few yellow blossoms (gorse / broom look).
+    static Mesh MakeShrub(int seed)
+    {
+        var rng = new System.Random(seed);
+        var b = new Builder();
+        for (int i = 0; i < 5; i++)
+        {
+            float a = i * 1.26f + R(rng, -0.3f, 0.3f);
+            float d = i == 0 ? 0f : R(rng, 0.25f, 0.45f);
+            float r = i == 0 ? 0.5f : R(rng, 0.3f, 0.42f);
+            Vector3 c = new Vector3(Mathf.Cos(a) * d, (i == 0 ? 0.6f : 0.35f) + R(rng, -0.05f, 0.1f), Mathf.Sin(a) * d);
+            Puff(b, rng, c, r, LushTip, GrassMid, LushBase);
+        }
+        for (int i = 0; i < 4; i++)
+        {
+            float a = R(rng, 0f, 6.3f);
+            Vector3 p = new Vector3(Mathf.Cos(a) * R(rng, 0.2f, 0.4f), R(rng, 0.75f, 1.05f), Mathf.Sin(a) * R(rng, 0.2f, 0.4f));
+            const float s = 0.06f;
+            b.Quad(p + new Vector3(-s, 0f, -s), p + new Vector3(s, 0f, -s), p + new Vector3(-s, 0.02f, s), p + new Vector3(s, 0.02f, s), Petal);
+        }
+        return b.Build("Shrub" + seed);
+    }
+
+    // A dry bush: a fan of bare twigs around a small brown core.
+    static Mesh MakeDryBush(int seed)
+    {
+        var rng = new System.Random(seed);
+        var b = new Builder();
+        Puff(b, rng, new Vector3(0f, 0.25f, 0f), 0.3f, DryBase, DryTip, DryBase);
+        for (int i = 0; i < 10; i++)
+        {
+            float yaw = R(rng, 0f, 6.3f);
+            Vector3 root = new Vector3(R(rng, -0.12f, 0.12f), 0f, R(rng, -0.12f, 0.12f));
+            b.Blade(root, yaw, R(rng, 0.6f, 1.15f), 0.025f, R(rng, 0.3f, 0.65f), DryBase, DryBase, DryTip);
+        }
+        return b.Build("DryBush" + seed);
     }
 
     // A flattened rough stone: a squashed, jittered low-poly ball, two greys.
