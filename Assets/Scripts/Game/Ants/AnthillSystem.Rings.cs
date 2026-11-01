@@ -65,7 +65,7 @@ public partial class AnthillSystem
             angerTime = Mathf.Clamp01(GameTime * Difficulty.AngerMul / Mathf.Max(1f, settings.angerTimeFull));
             angerFromOldSave = false;
         }
-        angerTime = Mathf.Min(1f, angerTime + t * Difficulty.AngerMul / Mathf.Max(1f, settings.angerTimeFull));
+        angerTime = Mathf.Min(1f, angerTime + t * Difficulty.AngerMul * DirectorSpreadMul / Mathf.Max(1f, settings.angerTimeFull));
         int n = BandCount;
         if (bandHills.Length != n)
         {

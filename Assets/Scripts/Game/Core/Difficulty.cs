@@ -10,13 +10,10 @@ public static class Difficulty
     public const float VeryEasyPlayerDamage = 1.2f;
 
     // Ant pressure on Standard / Very easy (Hardcore = 1 everywhere, the settings asset as tuned).
-    public const float SoftGraceMul = 1.5f;        // 10 -> 15 min without base assaults
+    public const float SoftGraceMul = 1.5f;        // unused on directed difficulties (provocation replaces the grace)
     public const float SoftAngerMul = 0.7f;        // ants' anger (band wake-up, map fill) grows 70% as fast
     public const float SoftRaidGrowthMul = 0.5f;   // failed-raid size growth x1.2 -> x1.1
     public const float SoftRaidMaxMul = 0.6f;      // pooled raid cap 200 -> 120
-    // Per-hill rest between two raids: RaidRestStart s right after the grace, easing down to RaidRestEnd s
-    // at RaidRampSeconds of play (smoothstep). Hardcore: no rest (raid whenever soldiers are spare).
-    public const float RaidRestStart = 300f, RaidRestEnd = 75f, RaidRampSeconds = 5400f;
 
     public static GameDifficulty Current { get; set; } = GameDifficulty.Standard;
 
@@ -49,24 +46,9 @@ public static class Difficulty
     public static float RaidGrowth(float growth) => Hardcore ? growth : 1f + (growth - 1f) * SoftRaidGrowthMul;
     public static int RaidMax(int max) => Hardcore ? max : Mathf.Max(1, Mathf.RoundToInt(max * SoftRaidMaxMul));
 
-    // Seconds a hill rests after its raid before it may raid again (0 on Hardcore).
-    public static float RaidRest(float gameTime, float graceEnd)
-    {
-        if (Hardcore) return 0f;
-        float p = Mathf.Clamp01((gameTime - graceEnd) / Mathf.Max(1f, RaidRampSeconds - graceEnd));
-        return Mathf.Lerp(RaidRestStart, RaidRestEnd, p * p * (3f - 2f * p));
-    }
-
-    // Global quiet break after a raid wave (a muster that set off, or a lone raid) before the next one may form:
-    // WaveBreakStart s right after the grace, easing to WaveBreakEnd s at RaidRampSeconds; Very easy x1.5, Hardcore 0.
-    // Only one muster gathers at a time on these difficulties.
-    public const float WaveBreakStart = 420f, WaveBreakEnd = 180f, VeryEasyWaveMul = 1.5f;
-
-    public static float WaveBreak(float gameTime, float graceEnd)
-    {
-        if (Hardcore) return 0f;
-        float p = Mathf.Clamp01((gameTime - graceEnd) / Mathf.Max(1f, RaidRampSeconds - graceEnd));
-        float s = Mathf.Lerp(WaveBreakStart, WaveBreakEnd, p * p * (3f - 2f * p));
-        return Current == GameDifficulty.VeryEasy ? s * VeryEasyWaveMul : s;
-    }
+    // Standard / Very easy: raids are paced by the Ant Director (what the player does), not by timers
+    // (ANT_DIRECTOR.md). Hardcore keeps the old grace timer and raids whenever soldiers are spare.
+    public static bool Directed => !Hardcore;
+    // Very easy: the director's pressure x0.7.
+    public static float PressureMul => Current == GameDifficulty.VeryEasy ? 0.7f : 1f;
 }

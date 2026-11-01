@@ -78,8 +78,11 @@ public partial class AnthillSystem : MonoBehaviour
     public float YoungQueenSpeed => ants.Role(AntRoleType.Queen).WalkSpeed;
     // Debug switch: the grace period is over right away.
     public bool GraceSkipped { get; set; }
-    public float GraceLeft => GraceSkipped ? 0f : Mathf.Max(0f, GraceSeconds - GameTime);
-    // Grace length scaled by difficulty (Standard / Very easy x1.5, DIFFICULTY.md).
+    // Hardcore: a timer. Standard / Very easy: no base assaults until the player provokes the ants
+    // (director, ANT_DIRECTOR.md); GraceLeft is then 1 while not provoked.
+    public float GraceLeft => GraceSkipped ? 0f
+        : Difficulty.Directed ? (Provoked ? 0f : 1f)
+        : Mathf.Max(0f, GraceSeconds - GameTime);
     float GraceSeconds => settings.gracePeriod * Difficulty.GraceMul;
     public bool GraceActive => GraceLeft > 0f;
     static float GameTime => GameManager.Instance != null ? GameManager.Instance.GameTime : 0f;
@@ -156,6 +159,7 @@ public partial class AnthillSystem : MonoBehaviour
         simTimer = 0f;
         ResetRing();
         ResetBands();
+        ResetDirector();
     }
 
     float Range(float min, float max) => min + (float)rng.NextDouble() * (max - min);
@@ -171,6 +175,7 @@ public partial class AnthillSystem : MonoBehaviour
 
     void SimTick(float t)
     {
+        UpdateDirector(t);
         UpdateColonies();
         UpdateRing(t);
         UpdateBands(t);
@@ -643,33 +648,24 @@ public partial class AnthillSystem : MonoBehaviour
     void TryLaunchRaid(Anthill h)
     {
         if (!MayRaid(h)) return;
-        if (GameTime < h.nextRaidAt) return;               // resting after its last raid (difficulty, DIFFICULTY.md)
         if (BandsOn && !BandRaidRoll(h)) return;
         var level = LevelOf(h);
         int raidSoldiers = NightMods.RaidSoldiers(settings, level.raidSoldiers);   // night: smaller raids, sooner
         if (SpareSoldiers(h) < raidSoldiers || h.Workers < level.raidWorkers) return;
         // Performance: only so many giant raids walk the map at once.
         if (h.abomination && settings.maxGiantRaids > 0 && GiantRaidCount() >= settings.maxGiantRaids) return;
+        // Standard / Very easy: the director decides (relax phase, attack budget; ANT_DIRECTOR.md).
+        if (Difficulty.Directed && !DirectorAllowsRaid(raidSoldiers + level.raidWorkers)) return;
         if (!settings.legacyRaids && !h.giants && !h.abomination && TryMusterRaid(h, raidSoldiers, level.raidWorkers)) return;
-        if (!Difficulty.Hardcore && GameTime < nextWaveAt) return;     // quiet break between waves (DIFFICULTY.md)
-        StartWaveBreak();
         var r = CreateRaid(h.position + RandomOffset(h.radius + 10f), raidSoldiers, level.raidWorkers, h.id);
         h.counts[(int)AntRoleType.Soldier] -= raidSoldiers;
         h.counts[(int)AntRoleType.Worker] -= level.raidWorkers;
         MoveExcess(h, r);
-        RestAfterRaid(h);
         // Now and then one or two of the hill's shield ants march with the raid.
-        if (ShieldQuota(h) > 0 && Range(0f, 1f) < settings.raidShieldChance)
+        if (ShieldQuota(h) > 0 && Range(0f, 1f) < settings.raidShieldChance + AntAdaptation.RaidShieldBonus)
             r.shields = Mathf.Min(raidSoldiers, rng.Next(1, Mathf.Max(1, settings.raidShieldMax) + 1));
         RaidsLaunched++;
     }
-
-    void RestAfterRaid(Anthill h) => h.nextRaidAt = GameTime + Difficulty.RaidRest(GameTime, GraceSeconds);
-
-    // Standard / Very easy: no new raid wave anywhere before this GameTime (not saved; a load starts with none).
-    float nextWaveAt;
-
-    void StartWaveBreak() => nextWaveAt = GameTime + Difficulty.WaveBreak(GameTime, GraceSeconds);
 
     Raid CreateRaid(Vector3 pos, int soldiers, int workers, int sourceId, int id = 0)
     {
@@ -1381,6 +1377,7 @@ public partial class AnthillSystem : MonoBehaviour
         save.ringPatienceTimer = ringPatienceTimer;
         save.angerTime = angerTime;
         save.bandsVersion = 1;
+        SaveDirector(save);
         return save;
     }
 
@@ -1477,6 +1474,7 @@ public partial class AnthillSystem : MonoBehaviour
         // Saves from before the bands have no anger: it is rebuilt from the play time on the first tick.
         if (save.bandsVersion >= 1) angerTime = save.angerTime;
         else angerFromOldSave = true;
+        LoadDirector(save);
         // Hills of saves from before the towns are grouped into towns here.
         UpdateColonies();
     }

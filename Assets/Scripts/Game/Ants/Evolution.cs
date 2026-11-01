@@ -49,14 +49,33 @@ public static class Evolution
     public static bool Reached(int i, int kills, int hills) =>
         kills >= killsForTier[i] || (kills >= mixedKills[i] && hills >= mixedHills[i]);
 
-    public static int Tier
+    // Ant Director hooks (ANT_DIRECTOR.md, Standard / Very easy): KillScale > 1 makes kills count more
+    // for a strong truck; Hold() keeps the tier from rising while the player is under stress.
+    public static Func<float> KillScale;
+    public static Func<bool> Hold;
+
+    // Kills as the tier tables see them (scaled by the truck rating).
+    public static int EffectiveKills => Mathf.RoundToInt(Kills * (KillScale != null ? Mathf.Max(1f, KillScale()) : 1f));
+
+    public static bool Held => Hold != null && Hold();
+
+    public static int RawTier
     {
         get
         {
             if (forcedTier >= 0) return Mathf.Min(forcedTier, MaxTier);
-            int kills = Kills, hills = HillKills, tier = 0;
+            int kills = EffectiveKills, hills = HillKills, tier = 0;
             for (int i = 1; i <= MaxTier; i++) if (Reached(i, kills, hills)) tier = i;
             return tier;
+        }
+    }
+
+    public static int Tier
+    {
+        get
+        {
+            int raw = RawTier;
+            return forcedTier < 0 && raw > lastTier && Held ? lastTier : raw;
         }
     }
 
@@ -67,7 +86,7 @@ public static class Evolution
         {
             int t = Tier;
             if (t >= MaxTier) return "max";
-            int n = t + 1, k = Kills, h = HillKills;
+            int n = t + 1, k = EffectiveKills, h = HillKills;
             return $"{Name(n)}: {k}/{killsForTier[n]} kills, or {k}/{mixedKills[n]} kills + {h}/{mixedHills[n]} hills";
         }
     }
@@ -105,7 +124,10 @@ public static class Evolution
     }
 
     // Call after loading / resetting the world so a tier change is not announced as news.
-    public static void Sync() => lastTier = Tier;
+    public static void Sync() => lastTier = RawTier;
+
+    // The director calls this every sim tick so a released hold or a changed truck rating is announced.
+    public static void Poll() => Refresh();
 
     static void Refresh()
     {

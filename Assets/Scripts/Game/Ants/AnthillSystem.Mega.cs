@@ -66,7 +66,8 @@ public partial class AnthillSystem
             }
             if (near || h.aggro) h.quiet = 0f;
             else h.quiet += step;
-            if (roll && h.quiet >= settings.megaQuietSeconds && h.hasQueen) TryMegaEvolve(h);
+            // Not while the director holds evolution (player under stress, ANT_DIRECTOR.md).
+            if (roll && h.quiet >= settings.megaQuietSeconds && h.hasQueen && !EvolutionHeld) TryMegaEvolve(h);
         }
     }
 

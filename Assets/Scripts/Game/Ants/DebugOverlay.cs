@@ -450,8 +450,9 @@ public class DebugOverlay : MonoBehaviour
                 if (r.Storming) storming++;
                 raidAnts += r.Population;
             }
-            sb.Append($"Рейдов: {anthills.Raids.Count} (штурмуют {storming}, муравьёв {raidAnts}, всего вышло {anthills.RaidsLaunched})   льготный период: {(anthills.GraceActive ? $"{anthills.GraceLeft:0} с" : "закончился")}\n");
+            sb.Append($"Рейдов: {anthills.Raids.Count} (штурмуют {storming}, муравьёв {raidAnts}, всего вышло {anthills.RaidsLaunched})   льготный период: {(anthills.GraceActive ? (Difficulty.Directed ? "до провокации" : $"{anthills.GraceLeft:0} с") : "закончился")}\n");
             sb.Append(anthills.MusterReport()).Append('\n');
+            sb.Append(anthills.DirectorReport()).Append('\n');
             int building = 0;
             foreach (var e in anthills.Expeditions) if (e.Building) building++;
             int ready = 0;

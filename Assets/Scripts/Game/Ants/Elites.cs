@@ -135,7 +135,10 @@ public static class Elites
         count = Mathf.Clamp(count, 1, All.Length);
         for (int guard = 0; guard < 60 && Count(result) < count; guard++)
         {
-            var next = All[rng.Next(All.Length)];
+            // Counter-mutation (AntAdaptation): a guaranteed-chance pick of the affix that answers
+            // the player's main damage type, otherwise uniform.
+            var counter = AntAdaptation.CounterAffix(rng);
+            var next = counter != EliteAffix.None ? counter : All[rng.Next(All.Length)];
             if ((result & next) != 0 || Conflicts(result, next)) continue;
             result |= next;
         }

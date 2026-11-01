@@ -63,12 +63,20 @@ public partial class AnthillSystem
         }
         if (m == null)
         {
-            // Standard / Very easy: one wave at a time, then a quiet break (DIFFICULTY.md).
-            if (!Difficulty.Hardcore && (GameTime < nextWaveAt || musters.Count > 0)) return true;
-            m = new RaidMuster { anchor = h.position, target = h.raidTarget, created = now };
+            float target = h.raidTarget;
+            // Standard / Very easy: a new wave only fits into what is left of the director's attack budget.
+            if (Difficulty.Directed)
+            {
+                if (!Provoked) return true;               // nobody picked a fight yet: no waves gather
+                float room = BudgetRoom;
+                if (room < baseSize) return true;
+                target = Mathf.Min(target, room);
+            }
+            m = new RaidMuster { anchor = h.position, target = target, created = now };
         }
 
         int need = Mathf.CeilToInt(m.target) - Committed(m);
+        if (Difficulty.Directed) need = Mathf.Min(need, Mathf.FloorToInt(BudgetRoom));
         int unit = Mathf.Max(1, unitS + unitW);
         int units = Mathf.CeilToInt(need / (float)unit);
         if (unitS > 0) units = Mathf.Min(units, SpareSoldiers(h) / unitS);
@@ -80,7 +88,7 @@ public partial class AnthillSystem
         h.counts[(int)AntRoleType.Soldier] -= soldiers;
         h.counts[(int)AntRoleType.Worker] -= workers;
         MoveExcess(h, r);
-        if (soldiers > 0 && ShieldQuota(h) > 0 && Range(0f, 1f) < settings.raidShieldChance)
+        if (soldiers > 0 && ShieldQuota(h) > 0 && Range(0f, 1f) < settings.raidShieldChance + AntAdaptation.RaidShieldBonus)
             r.shields = Mathf.Min(soldiers, rng.Next(1, Mathf.Max(1, settings.raidShieldMax) + 1));
         r.muster = m;
         m.members.Add(r);
@@ -161,7 +169,6 @@ public partial class AnthillSystem
             var h = m.contributors[k];
             if (h == null || h.removed) continue;
             if (h.raidMuster == m) h.raidMuster = null;
-            RestAfterRaid(h);
             if (outcome == 0 && m.phase == 0) continue;   // never left: nothing to learn
             float baseSize = settings.RaidBase;
             float cap = Mathf.Max(baseSize, settings.RaidMax);
@@ -173,7 +180,7 @@ public partial class AnthillSystem
         }
         if (m.phase > 0)
         {
-            StartWaveBreak();
+            DirectorWaveEnded(m.launched);   // a wave that set off ends: the ants relax (Standard / Very easy)
             if (outcome > 0) MusterSuccesses++;
             else if (outcome < 0) MusterFailures++;
         }
