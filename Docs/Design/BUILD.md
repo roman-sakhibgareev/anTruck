@@ -97,3 +97,4 @@ Known gaps: migration and menu title not run yet; Quest/other UI texts mentionin
 - Nothing pushed; no other PC tested; new features unverified in the player.
 - 2026-10-17: renamed game to anTruck (settings, menu title, build paths, save migration); not compiled or built.
 - 2026-11-01: F1 debug overlay no longer stubbed out in release builds (`DebugOverlay.cs` gate removed), so friend builds have it. Rule added to CLAUDE.md: bump `bundleVersion` before every zip.
+- 2026-11-01: v0.2.3 friend build (`Builds/anTruck_v0.2.3.zip`): grass/crops/bushes finally draw in the player (baked foliage prototypes, FOLIAGE.md), dev tools always on, `-quickstart -dev -tp x z` player check. Grass and a road spot verified in the exe.
