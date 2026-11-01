@@ -9,6 +9,10 @@ public partial class AntManager
 {
     // Centre of the blast that is currently dealing damage (set next to ExplosiveDamage = true).
     public static Vector3 BlastOrigin;
+    // Strength of that blast, 0 (explosive bullet, ~2 m) .. 1 (big rocket, 7+ m); set next to BlastOrigin.
+    // Weak blasts throw the parts gently in every direction, strong ones hurl them far away from the centre.
+    public static float BlastPower = 1f;
+    public static float BlastPowerFromRadius(float radius) => Mathf.InverseLerp(1.5f, 7f, radius);
 
     public static bool GoreEnabled = true;
     const float GoreRange = 110f, GiantGoreRange = 70f;
@@ -35,14 +39,17 @@ public partial class AntManager
         EnsureRigged(a);
         if (a.limbs == null) return false;
         int maxLimbs = GibPool.Crowded ? 2 : 11;
-        a.limbs.Explode(away, maxLimbs);
+        float power = Mathf.Clamp01(BlastPower);
+        a.limbs.Explode(away, maxLimbs, power);
 
         if (a.role.IsGiant && goreGiants == 0 && distSq < GiantGoreRange * GiantGoreRange && a.role.rigPrefab != null)
         {
             goreGiants++;
             a.limbs.BodyParts.DetachUpTo(GiantBodyParts.PartCount, away);
         }
-        Blood.Burst(a.AimPoint, away, a.role.IsGiant ? 3f : a.role.type == AntRoleType.Soldier ? 1.4f : 1f);
+        float size = a.role.IsGiant ? 3f : a.role.type == AntRoleType.Soldier ? 1.4f : 1f;
+        Blood.Burst(a.AimPoint, away * power, size);
+        Blood.Cloud(a.AimPoint, size, power);
         a.severCooldown = limbCooldown;
         UpdateCondition(a);
         return true;

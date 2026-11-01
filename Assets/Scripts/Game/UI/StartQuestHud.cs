@@ -52,6 +52,9 @@ public class StartQuestHud
         return done ? SovietUI.Rich.Ok("[x] " + text) : "[ ] " + text + SovietUI.Rich.Mute(SovietUI.Rich.Small(pay, 15));
     }
 
+    static string FollowLine(bool done, string text, int xp, int bio)
+        => done ? SovietUI.Rich.Ok("[x] " + text) : "[ ] " + text + SovietUI.Rich.Mute(SovietUI.Rich.Small($" +{xp} оп +{bio} био", 15));
+
     float textTimer;
 
     public void Update(AnthillSystem hills, Vector3 truckPos)
@@ -61,12 +64,22 @@ public class StartQuestHud
         if (kb != null && kb.jKey.wasPressedThisFrame && (gm == null || !gm.IsPaused)) Visible = !Visible;
         float alpha = 1f;
         bool show = StartQuest.Active && Visible;
+        // After the opening quest: its "done" board for HoldAfterDone s, then the two follow-ups until both are done
+        // (then their "done" board fades the same way). A save loaded with everything done shows nothing.
+        bool followUps = false;
         if (show && StartQuest.Completed)
         {
-            // A quest finished in an earlier session (loaded save) has no completion time: hidden.
             float since = StartQuest.CompletedAt < 0f ? 1e9f : Time.unscaledTime - StartQuest.CompletedAt;
-            alpha = Mathf.Clamp01(1f - (since - HoldAfterDone) / FadeTime);
-            show = alpha > 0f;
+            if (since > HoldAfterDone)
+            {
+                followUps = true;
+                if (!StartQuest.FollowUpsOpen)
+                {
+                    float after = StartQuest.FollowUpsDoneAt < 0f ? 1e9f : Time.unscaledTime - StartQuest.FollowUpsDoneAt;
+                    alpha = Mathf.Clamp01(1f - (after - HoldAfterDone) / FadeTime);
+                    show = alpha > 0f;
+                }
+            }
         }
         if (!show) { if (root.activeSelf) root.SetActive(false); return; }
         if (!root.activeSelf) root.SetActive(true);
@@ -76,6 +89,18 @@ public class StartQuestHud
         textTimer -= Time.unscaledDeltaTime;
         if (textTimer > 0f) return;
         textTimer = 0.25f;
+        if (followUps)
+        {
+            bool allDone = !StartQuest.FollowUpsOpen;
+            title.text = allDone ? "ЗАДАНИЯ ВЫПОЛНЕНЫ" : "НОВЫЕ ЗАДАНИЯ";
+            title.color = allDone ? SovietUI.Good : SovietUI.Amber;
+            where.text = $"Разбивайте рейды на подходе к базе (до {Mathf.RoundToInt(StartQuest.DefendRadius)} м) и разрушайте муравейники.";
+            lines.text =
+                FollowLine(StartQuest.DefendDone, $"Учимся обороняться: отряды у базы {StartQuest.DefendCount}/{StartQuest.DefendGoal}", StartQuest.DefendXp, StartQuest.DefendBio) + "\n" +
+                FollowLine(StartQuest.AngryDone, $"Разозлить их: муравейники {StartQuest.HillsCount}/{StartQuest.HillsGoal}", StartQuest.AngryXp, StartQuest.AngryBio);
+            reward.text = allDone ? "Все награды получены" : "Награда за каждое задание отдельно";
+            return;
+        }
         bool done = StartQuest.Completed;
         title.text = done ? "ЗАДАНИЕ ВЫПОЛНЕНО" : "ЗАДАНИЕ: РАСЧИСТИТЬ ПОДСТУПЫ";
         title.color = done ? SovietUI.Good : SovietUI.Amber;

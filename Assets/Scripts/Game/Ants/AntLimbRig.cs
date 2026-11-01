@@ -108,7 +108,7 @@ public class AntLimbRig : MonoBehaviour
         return false;
     }
 
-    bool Sever(int index, Vector3 hitDir, float power = 1f, float up = -1f)
+    bool Sever(int index, Vector3 hitDir, float power = 1f, float up = -1f, bool trail = false)
     {
         var l = limbs[index];
         if (l.severed || l.bone == null) return false;
@@ -116,18 +116,21 @@ public class AntLimbRig : MonoBehaviour
         remaining.Remove(index);
         severedCount++;
         if (l.name.StartsWith("Leg")) LegsLost++;
-        if (l.gib != null) GibPool.Throw(this, l.gib, l.bone, l.restInv, hitDir, impulse * power, torque * power, up >= 0f ? up : upward);
+        if (l.gib != null) GibPool.Throw(this, l.gib, l.bone, l.restInv, hitDir, impulse * power, torque * power, up >= 0f ? up : upward, trail);
         return true;
     }
 
-    // Blast: up to 'max' remaining limbs fly off, each in its own direction (away from the blast, spread wide).
-    public void Explode(Vector3 away, int max)
+    // Blast: up to 'max' remaining limbs fly off, each in its own direction. 'power' 0..1 (AntManager.BlastPower):
+    // a weak blast pops them out in every direction with a small push, a strong one hurls them away from the centre.
+    public void Explode(Vector3 away, int max, float power = 1f)
     {
+        float awayBias = Mathf.Lerp(0.15f, 1f, power);
+        float push = Mathf.Lerp(0.35f, 1f, power);
         for (int n = 0; n < max && remaining.Count > 0; n++)
         {
             int index = remaining[Random.Range(0, remaining.Count)];
-            Vector3 dir = (away + Random.onUnitSphere * 0.9f).normalized;
-            Sever(index, dir, Random.Range(2.2f, 4.5f), Random.Range(0.6f, 1.4f));
+            Vector3 dir = (away * awayBias + Random.onUnitSphere * 0.9f).normalized;
+            Sever(index, dir, Random.Range(2.2f, 4.5f) * push, Random.Range(0.6f, 1.4f) * Mathf.Lerp(0.7f, 1f, power), true);
         }
     }
 
@@ -204,7 +207,13 @@ public class GibPool : MonoBehaviour
         public MeshRenderer renderer;
         public float age;
         public Vector3 scale;
+        public float trail;   // seconds of blood trail left (blast-thrown limbs), 0 = none
+        public float nextDrop;
     }
+
+    // Blood trail behind a blast-thrown limb: one drop every TrailStep s while it flies faster than TrailMinSpeed.
+    public static float TrailTime = 1.4f;
+    const float TrailStep = 0.045f, TrailMinSpeed = 2.5f;
 
     static GibPool Instance
     {
@@ -226,10 +235,10 @@ public class GibPool : MonoBehaviour
         while (instance.active.Count > 0) instance.Recycle(instance.active.Dequeue());
     }
 
-    internal static void Throw(AntLimbRig rig, Transform gibSource, Transform bone, Matrix4x4 restInv, Vector3 dir, float impulse, float torque, float upward)
-        => Instance.Spawn(rig, gibSource, bone, restInv, dir, impulse, torque, upward);
+    internal static void Throw(AntLimbRig rig, Transform gibSource, Transform bone, Matrix4x4 restInv, Vector3 dir, float impulse, float torque, float upward, bool trail = false)
+        => Instance.Spawn(rig, gibSource, bone, restInv, dir, impulse, torque, upward, trail);
 
-    void Spawn(AntLimbRig rig, Transform src, Transform bone, Matrix4x4 restInv, Vector3 dir, float impulse, float torque, float upward)
+    void Spawn(AntLimbRig rig, Transform src, Transform bone, Matrix4x4 restInv, Vector3 dir, float impulse, float torque, float upward, bool trail)
     {
         var srcFilter = src.GetComponentInChildren<MeshFilter>();
         var srcRenderer = src.GetComponentInChildren<MeshRenderer>();
@@ -259,14 +268,16 @@ public class GibPool : MonoBehaviour
         Vector3 d = (dir.normalized + Vector3.up * upward).normalized;
         g.body.AddForce(d * impulse * Random.Range(0.7f, 1.4f), ForceMode.Impulse);
         g.body.AddTorque(Random.onUnitSphere * torque, ForceMode.Impulse);
+        g.trail = trail ? TrailTime : 0f;
+        g.nextDrop = 0f;
         active.Enqueue(g);
     }
 
     // A free-standing piece of debris (truck scrap panels, TRUCK_DAMAGE.md): any mesh, pooled and faded like the limbs.
-    public static void ThrowPiece(Mesh mesh, Material[] mats, Vector3 pos, Quaternion rot, Vector3 scale, Vector3 dir, float impulse, float torque, float mass)
-        => Instance.SpawnPiece(mesh, mats, pos, rot, scale, dir, impulse, torque, mass);
+    public static void ThrowPiece(Mesh mesh, Material[] mats, Vector3 pos, Quaternion rot, Vector3 scale, Vector3 dir, float impulse, float torque, float mass, bool trail = false)
+        => Instance.SpawnPiece(mesh, mats, pos, rot, scale, dir, impulse, torque, mass, trail);
 
-    void SpawnPiece(Mesh mesh, Material[] mats, Vector3 pos, Quaternion rot, Vector3 scale, Vector3 dir, float impulse, float torque, float mass)
+    void SpawnPiece(Mesh mesh, Material[] mats, Vector3 pos, Quaternion rot, Vector3 scale, Vector3 dir, float impulse, float torque, float mass, bool trail)
     {
         if (mesh == null) return;
         Gib g;
@@ -290,6 +301,8 @@ public class GibPool : MonoBehaviour
         g.body.angularVelocity = Vector3.zero;
         g.body.AddForce(dir.normalized * impulse * Random.Range(0.8f, 1.3f), ForceMode.Impulse);
         g.body.AddTorque(Random.onUnitSphere * torque, ForceMode.Impulse);
+        g.trail = trail ? TrailTime : 0f;
+        g.nextDrop = 0f;
         active.Enqueue(g);
     }
 
@@ -348,6 +361,17 @@ public class GibPool : MonoBehaviour
         {
             var g = active.Dequeue();
             g.age += dt;
+            if (g.trail > 0f)
+            {
+                g.trail -= dt;
+                if (g.age >= g.nextDrop)
+                {
+                    g.nextDrop = g.age + TrailStep;
+                    Vector3 v = g.body.linearVelocity;
+                    if (v.sqrMagnitude > TrailMinSpeed * TrailMinSpeed) Blood.Trail(g.tf.position, v);
+                    else if (g.age > 0.3f) g.trail = 0f;   // landed: the trail ends
+                }
+            }
             if (g.age > Lifetime)
             {
                 float k = 1f - (g.age - Lifetime) / ShrinkTime;

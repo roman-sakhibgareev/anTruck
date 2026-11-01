@@ -141,11 +141,12 @@ public class TyreTracks : MonoBehaviour
         quad.triangles = new[] { 0, 2, 1, 0, 3, 2 };
         quad.bounds = new Bounds(Vector3.zero, new Vector3(1f, 1f, 1f));
 
-        // Soft ground: the tint is the ground colour at the raised edges, the groove is the texture's darker shade of it.
+        // Multiply blend: a mark scales the lit ground under it (groove darker, raised edges a little lighter), so it
+        // matches the ground by day, at night, in headlights. The colour is a per-channel tint of that darkening.
         var tex = MakeTexture(true);
-        var dirt = new Color(0.45f, 0.34f, 0.22f);
-        var grass = new Color(0.30f, 0.41f, 0.14f);   // mean colour of the g_grass_mid ground tile
-        var field = new Color(0.55f, 0.44f, 0.2f);
+        var dirt = new Color(1f, 0.94f, 0.86f);
+        var grass = new Color(0.95f, 0.88f, 0.7f);    // pressed grass shows browner soil
+        var field = new Color(1f, 0.93f, 0.82f);
         materials[0] = MakeMaterial(tex, dirt, 0.8f);
         materials[1] = MakeMaterial(tex, dirt, 1f);
         materials[2] = MakeMaterial(tex, grass, 0.8f);
@@ -154,7 +155,7 @@ public class TyreTracks : MonoBehaviour
         materials[5] = MakeMaterial(tex, field, 1f);
         // Road: faint dust / rubber, a skid shows darker.
         var flat = MakeTexture(false);
-        var road = new Color(0.22f, 0.2f, 0.18f);
+        var road = new Color(1f, 1f, 1f);
         materials[6] = MakeMaterial(flat, road, 0.16f);
         materials[7] = MakeMaterial(flat, road, 0.5f);
         for (int k = 0; k < Kinds; k++)
@@ -167,12 +168,17 @@ public class TyreTracks : MonoBehaviour
         if (Instance == this) Instance = null;
     }
 
-    static Material MakeMaterial(Texture2D tex, Color color, float alpha)
+    // Multiply blend (src*dst + dst*(1-srcA)): with texture rgb = a*v/2 and colour = (2*s*tint, s) the result is
+    // ground * (1 + a*s*(v*tint - 1)), v = the texture's light factor (below 1 darkens, above lightens).
+    static Color BlendColor(Color tint, float strength)
+        => new Color(2f * strength * tint.r, 2f * strength * tint.g, 2f * strength * tint.b, strength);
+
+    static Material MakeMaterial(Texture2D tex, Color tint, float strength)
     {
         var shader = Shader.Find("Universal Render Pipeline/Unlit");
         if (shader == null) shader = Shader.Find("Sprites/Default");
         var m = new Material(shader) { enableInstancing = true, name = "TyreTrack" };
-        color.a = alpha;
+        var color = BlendColor(tint, strength);
         if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", color);
         if (m.HasProperty("_Color")) m.SetColor("_Color", color);
         if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
@@ -183,8 +189,13 @@ public class TyreTracks : MonoBehaviour
             m.SetFloat("_Surface", 1f);
             m.SetFloat("_Blend", 0f);
             m.SetOverrideTag("RenderType", "Transparent");
-            m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.DstColor);
             m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            if (m.HasProperty("_SrcBlendAlpha"))
+            {
+                m.SetFloat("_SrcBlendAlpha", (float)UnityEngine.Rendering.BlendMode.Zero);
+                m.SetFloat("_DstBlendAlpha", (float)UnityEngine.Rendering.BlendMode.One);
+            }
             m.SetFloat("_ZWrite", 0f);
             m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
         }
@@ -207,9 +218,12 @@ public class TyreTracks : MonoBehaviour
             float ends = Mathf.Clamp01(Mathf.Min(v, 1f - v) / 0.1f);
             float tread = (y / 4) % 2 == 0 ? 1f : 0.72f;
             if (x < 3 || x >= w - 3) tread = 1f;
+            // Stored for the multiply blend: rgb = alpha * light factor / 2 (see BlendColor).
             if (!relief)
             {
-                pixels[y * w + x] = new Color(1f, 1f, 1f, across * ends * tread);
+                float a = across * ends * tread;
+                const float rubber = 0.3f;   // a skid / dust trace on asphalt: the road under it at 30 %
+                pixels[y * w + x] = new Color(a * rubber * 0.5f, a * rubber * 0.5f, a * rubber * 0.5f, a);
                 continue;
             }
             float t = Mathf.Abs(u - 0.5f) * 2f;   // 0 centre, 1 outer edge
@@ -217,8 +231,10 @@ public class TyreTracks : MonoBehaviour
             float berm = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 0.45f) / 0.2f)) * (1f - Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - 0.75f) / 0.25f)));
             float depth = groove * ((y / 4) % 2 == 0 ? 1f : 0.65f);   // tread blocks press deeper than the gaps
             float shade = Mathf.Lerp(1f, 0.62f, depth);   // pressed soil / grass is only a little darker than its surroundings
+            float light = Mathf.Lerp(1.12f, shade, Mathf.Clamp01(groove * 1.6f));   // raised edges catch a bit more light
             float alpha = Mathf.Clamp01(groove * 0.7f + berm * 0.45f) * ends;
-            pixels[y * w + x] = new Color(shade, shade, shade, alpha);
+            float c = alpha * light * 0.5f;
+            pixels[y * w + x] = new Color(c, c, c, alpha);
         }
         var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Point };
         tex.SetPixels(pixels);
@@ -410,8 +426,6 @@ public class TyreTracks : MonoBehaviour
         if (cam == null || quad == null || total == 0) return;
         Vector3 at = cam.transform.position;
         float now = Now;
-        var cycle = DayNightCycle.Instance;
-        float shade = cycle != null ? Mathf.Lerp(1f, 0.2f, cycle.Night) : 1f;
         float reach = DrawRadius + CellSize * 0.75f;
         foreach (var cell in cells.Values)
         {
@@ -432,13 +446,11 @@ public class TyreTracks : MonoBehaviour
                         receiveShadows = false,
                         worldBounds = bounds,
                     };
-                    if (fade < 1f || shade < 1f)
+                    if (fade < 1f)
                     {
                         // The block is copied when the draw is queued, so one is reused for every slice.
-                        // The material is unlit: darken the colour at night so the tracks do not glow.
-                        var c = colors[k];
-                        c.r *= shade; c.g *= shade; c.b *= shade;
-                        c.a *= fade;
+                        // Multiply blend: scaling rgb and alpha together fades the mark out (no night shading needed).
+                        var c = colors[k] * fade;
                         fadeProps.SetColor(BaseColorId, c);
                         fadeProps.SetColor(ColorId, c);
                         rp.matProps = fadeProps;

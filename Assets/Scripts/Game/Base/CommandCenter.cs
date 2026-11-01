@@ -274,6 +274,7 @@ public class CommandCenter : MonoBehaviour
             ants.QueryRadius(point, radius, hits);
             AntManager.ExplosiveDamage = true;
             AntManager.BlastOrigin = point;
+            AntManager.BlastPower = 1f;
             DamageNumbersFx.Context = DamageNumbersFx.Kind.Explosion;
             int blood = 0;
             foreach (var a in hits)

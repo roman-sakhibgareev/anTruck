@@ -491,7 +491,7 @@ public class GiantBodyParts : MonoBehaviour
             outward.y = 0f;
             Vector3 dir = outward.normalized * 0.7f + (hitDir.sqrMagnitude > 1e-4f ? hitDir.normalized * 0.5f : Vector3.zero) + Vector3.up * 0.6f;
             float mass = Mathf.Clamp(size.x * size.y * size.z * 0.3f, 60f, 800f);
-            GibPool.ThrowPiece(chunk, capMats[i], world, tf.rotation, Vector3.one, dir, mass * 4f, mass * 4f, mass);
+            GibPool.ThrowPiece(chunk, capMats[i], world, tf.rotation, Vector3.one, dir, mass * 4f, mass * 4f, mass, true);
             Object.Destroy(chunk, GibPool.Lifetime + GibPool.ShrinkTime + 2f);
             if (throwSet[i]) Splash(world, dir, size.magnitude);
         }

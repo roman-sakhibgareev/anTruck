@@ -16,3 +16,4 @@
 
 ## Implementation log
 - 2026-10-17: gibs ignore truck colliders.
+- 2026-11-02: blast strength `AntManager.BlastPower` (0..1 = `BlastPowerFromRadius`: 1.5 m -> 0, 7 m -> 1), set next to `BlastOrigin` by shells (splash radius), exploder ants, mines, nuke (1). `AntLimbRig.Explode(away, max, power)`: weak blasts (explosive bullets, 2 m) pop limbs out in every direction at ~35-50 % impulse, strong ones throw them away from the centre as before. Blast-thrown limbs and giant chunks leave a blood trail (`GibPool` drops `Blood.Trail` every 0.045 s for 1.4 s while faster than 2.5 m/s; trail drops splat 30 %). Blown ants also leave a blood cloud (`Blood.Cloud`: 7-13 alpha-blended puffs that swell, drift up and fade in 4 steps, max 400 / 60 per frame, dimmed at night). Compiles, not tested in play.

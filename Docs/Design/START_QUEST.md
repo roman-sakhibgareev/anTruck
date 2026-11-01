@@ -1,6 +1,6 @@
 # Opening quest (start quest)
 
-**Status:** BUILT, compiles, Play Mode tested (see Verified). Reward balance is a first guess.
+**Status:** BUILT, compiles, Play Mode tested (see Verified). Reward balance is a first guess. Follow-up quests (2026-11-02): compile only, not play-tested.
 
 ## Game concept (target)
 > **The opening quest keeps the player entertained while the real threat grows in the distance.**
@@ -73,3 +73,4 @@ At the F1 polygon a queued J key event hid the panel (capture shows no panel). L
 - 2026-10-17: reward reworked to level-scaled thirds per stage (`paid` bitmask in the save), HUD shows payouts.
 - 2026-10-17: built; first reward 150 XP gave level 15 in the test, cut to 30 XP; quest marker enlarged after the first map capture.
 - 2026-10-17: J key toggle for the panel + Help line.
+- 2026-11-02: reward x1.5 (`XpPerLevel` 10 -> 15, `BioBase` 120 -> 180). Two follow-ups open together right after the opening quest: «Учимся обороняться» = wipe `DefendGoal` 10 raid squads (not hunters) with the group within `DefendRadius` 350 m of `BaseCenter`; «Разозлить их» = destroy `HillsGoal` 3 anthills (any, abominations count). Save fields `defend`, `hills` (old saves start at 0, also when the opening quest was done earlier); paid bits 3/4; reward on completion: defend = 1x full opening reward, angry = 1.5x, at the level then. HUD: the opening quest's done board for 8 s, then «НОВЫЕ ЗАДАНИЯ» with both lines until both are done. `DebugAdvance(3/4)` steps them.

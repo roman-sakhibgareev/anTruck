@@ -24,6 +24,7 @@ Folders: Ants, Base, Cards, Core, Economy, Environment, Quests, Save, Skills, Tr
 - Armor plates (ARMOR_PLATES.md): `TruckState.armorHits` / `ParkedTruck.armorHits` (negative = full); tier values in `TruckArmor.ReductionInc` / `HitsInc`, not in the part assets.
 - Recent fields: `TruckState.parkedTrucks` (`ParkedTruck`: truck-bound upgrades of the trucks not driven, WEAPON_PLATFORMS.md; a new truck-bound slot goes in `TruckLoadout.TruckBoundSlots`). `TruckState.reviveCharges` (survive-death charges left, refilled in the hangar). `AnthillSave.food` + `foodSaved` (hill food store; old saves get `startFood`, see `Docs/Design/ANT_FOOD_ECONOMY.md`). `TruckState.parts` is indexed by `PartSlot` (append only).
 - Ant Director (ANT_DIRECTOR.md): `AntWorldSave.directorProvoked`, `directorPeakRating`, `adaptation[]` / `adaptTotals[]` (indexed by `AntAdaptation.DamageKind`, append only; null on old saves = no adaptation).
+- Quests (START_QUEST.md): `SaveData.quest` (`StartQuestSave`, `Quests/StartQuest.cs`); follow-up counters `defend`, `hills`, `paid` bits 0-4.
 - Truck wrecks (TRUCK_WRECKS.md): `SaveData.wrecks` (`WreckSave`: chassis id, pose, hp, look seed), `Truck/TruckWreck.cs`.
 - New field: add to the state class with a safe default, handle null/0 for old saves, capture + restore it. Do NOT bump `SaveSystem.Version` unless intended (marks all old saves Incompatible).
 - Options live outside the save: `GameSettings.cs` (PlayerPrefs).

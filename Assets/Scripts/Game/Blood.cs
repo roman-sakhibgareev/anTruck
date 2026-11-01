@@ -14,6 +14,14 @@ public class Blood : MonoBehaviour
     {
         public Vector3 position, velocity;
         public float size, age, life;
+        public bool trail;   // a drop of a flying limb's trail: small, rarely leaves a splat
+    }
+
+    // Blood cloud of a body blown apart: soft puffs that swell, drift and fade (alpha-blended, 4 fade steps).
+    struct Puff
+    {
+        public Vector3 position, velocity;
+        public float size, age, life;
     }
 
     public static bool Enabled = true;
@@ -87,6 +95,18 @@ public class Blood : MonoBehaviour
         if (instance != null && Enabled) instance.BurstSpray(point, away, scale);
     }
 
+    // One drop of the trail behind a flying limb ('velocity' = the limb's).
+    public static void Trail(Vector3 point, Vector3 velocity)
+    {
+        if (instance != null && Enabled) instance.TrailDrop(point, velocity);
+    }
+
+    // Blood mist where a body was blown apart; 'scale' = body size (1 worker .. 3 giant), 'power' 0..1 blast strength.
+    public static void Cloud(Vector3 point, float scale, float power)
+    {
+        if (instance != null && Enabled) instance.SpawnCloud(point, scale, power);
+    }
+
     // Puddle where something died.
     public static void Pool(Vector3 position, float size)
     {
@@ -97,6 +117,7 @@ public class Blood : MonoBehaviour
     {
         if (instance == null) return;
         instance.particleCount = 0;
+        instance.puffCount = 0;
         instance.cells.Clear();
         instance.decalTotal = 0;
     }
@@ -114,6 +135,142 @@ public class Blood : MonoBehaviour
         if (shader == null) shader = Shader.Find("Unlit/Transparent Cutout");
         material = MakeMaterial(Resources.Load<Material>("Blood/BloodSpray"), shader, new Color(0.38f, 0.42f, 0.14f), MakeSplat(1));
         decalMaterial = MakeMaterial(Resources.Load<Material>("Blood/BloodDecal"), shader, new Color(0.22f, 0.26f, 0.08f), MakeSplat(2));
+        cloudMaterial = MakeCloudMaterial();
+        puffProps = new MaterialPropertyBlock();
+    }
+
+    // ---------- Blood cloud ----------
+
+    const int MaxPuffs = 400, PuffsPerFrame = 60, FadeSteps = 4;
+    static readonly Color CloudColor = new Color(0.36f, 0.4f, 0.13f, 0.55f);
+    static readonly int BaseColorId = Shader.PropertyToID("_BaseColor"), ColorId = Shader.PropertyToID("_Color");
+    Material cloudMaterial;
+    MaterialPropertyBlock puffProps;
+    readonly Puff[] puffs = new Puff[MaxPuffs];
+    int puffCount, puffFrame, puffUsed;
+    readonly Matrix4x4[][] puffBatch = { new Matrix4x4[MaxPuffs], new Matrix4x4[MaxPuffs], new Matrix4x4[MaxPuffs], new Matrix4x4[MaxPuffs] };
+    readonly int[] puffBatchCount = new int[FadeSteps];
+
+    // Same runtime setup as the tyre tracks (URP Unlit, transparent, instanced).
+    static Material MakeCloudMaterial()
+    {
+        var shader = Shader.Find("Universal Render Pipeline/Unlit");
+        if (shader == null) shader = Shader.Find("Sprites/Default");
+        var m = new Material(shader) { enableInstancing = true, name = "BloodCloud" };
+        var tex = MakePuff();
+        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", CloudColor);
+        if (m.HasProperty("_Color")) m.SetColor("_Color", CloudColor);
+        if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
+        if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex);
+        if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f);
+        if (m.HasProperty("_Surface"))
+        {
+            m.SetFloat("_Surface", 1f);
+            m.SetFloat("_Blend", 0f);
+            m.SetOverrideTag("RenderType", "Transparent");
+            m.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            m.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            m.SetFloat("_ZWrite", 0f);
+            m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        }
+        m.renderQueue = (int)UnityEngine.Rendering.RenderQueue.Transparent;
+        return m;
+    }
+
+    // A lumpy soft blob (PS1: low-res, point filtered).
+    static Texture2D MakePuff()
+    {
+        const int n = 16;
+        var rnd = new System.Random(5);
+        var pixels = new Color[n * n];
+        for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++)
+        {
+            float u = (x + 0.5f) / n * 2f - 1f, v = (y + 0.5f) / n * 2f - 1f;
+            float r = Mathf.Sqrt(u * u + v * v);
+            float a = Mathf.Clamp01(1f - r) * (0.75f + 0.25f * (float)rnd.NextDouble());
+            a = a * a * (3f - 2f * a);
+            float shade = 0.8f + 0.2f * (float)rnd.NextDouble();
+            pixels[y * n + x] = new Color(shade, shade, shade, a);
+        }
+        var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Point };
+        tex.SetPixels(pixels);
+        tex.Apply();
+        return tex;
+    }
+
+    void SpawnCloud(Vector3 point, float scale, float power)
+    {
+        if (puffFrame != Time.frameCount) { puffFrame = Time.frameCount; puffUsed = 0; }
+        int count = Mathf.RoundToInt((4f + 3f * scale) * Mathf.Lerp(0.8f, 1.3f, power) * Amount);
+        count = Mathf.Min(count, PuffsPerFrame - puffUsed, MaxPuffs - puffCount);
+        for (int i = 0; i < count; i++)
+        {
+            Vector3 dir = (Random.onUnitSphere + Vector3.up * 0.4f).normalized;
+            puffs[puffCount++] = new Puff
+            {
+                position = point + Jitter(0.25f * scale),
+                velocity = dir * Range(1f, 3.5f) * Mathf.Lerp(0.7f, 1.6f, power) * Mathf.Sqrt(scale),
+                size = Range(0.9f, 1.6f) * scale * Mathf.Lerp(0.8f, 1.3f, power) * SizeScale,
+                life = Range(0.9f, 1.6f) * Mathf.Lerp(0.85f, 1.2f, power),
+            };
+        }
+        puffUsed += Mathf.Max(0, count);
+    }
+
+    void DrawCloud(Camera cam, float dt)
+    {
+        if (puffCount == 0 || cloudMaterial == null) return;
+        float drag = Mathf.Max(0f, 1f - 3f * dt);
+        for (int k = 0; k < FadeSteps; k++) puffBatchCount[k] = 0;
+        Quaternion face = cam.transform.rotation;
+        for (int i = puffCount - 1; i >= 0; i--)
+        {
+            ref Puff p = ref puffs[i];
+            p.age += dt;
+            if (p.age >= p.life) { puffs[i] = puffs[--puffCount]; continue; }
+            p.velocity *= drag;
+            p.velocity.y += 0.4f * dt;   // a mist hangs and drifts up a little
+            p.position += p.velocity * dt;
+            float t = p.age / p.life;
+            float size = p.size * (0.45f + 0.75f * Mathf.Sqrt(t));   // swells fast, then slowly
+            int step = Mathf.Min(FadeSteps - 1, (int)(t * FadeSteps));
+            puffBatch[step][puffBatchCount[step]++] = Matrix4x4.TRS(p.position, face, Vector3.one * size);
+        }
+        // Unlit: dim at night so the mist does not glow.
+        var cycle = DayNightCycle.Instance;
+        float shade = cycle != null ? Mathf.Lerp(1f, 0.35f, cycle.Night) : 1f;
+        var rp = new RenderParams(cloudMaterial)
+        {
+            shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off,
+            receiveShadows = false,
+            worldBounds = new Bounds(cam.transform.position, Vector3.one * 2000f),
+        };
+        for (int k = 0; k < FadeSteps; k++)
+        {
+            int n = puffBatchCount[k];
+            if (n == 0) continue;
+            var c = CloudColor;
+            c.r *= shade; c.g *= shade; c.b *= shade;
+            c.a *= 1f - (k + 0.5f) / FadeSteps;
+            puffProps.SetColor(BaseColorId, c);
+            puffProps.SetColor(ColorId, c);
+            rp.matProps = puffProps;
+            Graphics.RenderMeshInstanced(rp, quad, 0, puffBatch[k], n, 0);
+        }
+    }
+
+    void TrailDrop(Vector3 point, Vector3 velocity)
+    {
+        if (particleCount >= MaxParticles - 200) return;   // keep room for hits
+        particles[particleCount++] = new Particle
+        {
+            position = point,
+            velocity = velocity * 0.2f + Jitter(0.6f),
+            size = Range(0.12f, 0.24f) * SizeScale,
+            life = 1.2f,
+            trail = true,
+        };
     }
 
     Material MakeMaterial(Material asset, Shader shader, Color color, Texture2D tex)
@@ -406,7 +563,7 @@ public class Blood : MonoBehaviour
                 bool landed = p.position.y <= ground + 0.05f;
                 if (landed || p.age >= p.life)
                 {
-                    if (landed && Rand() < 0.75f)
+                    if (landed && Rand() < (p.trail ? 0.3f : 0.75f))
                         AddDecalAt(new Vector3(p.position.x, ground, p.position.z), ants.GroundNormal(p.position), p.size * Range(2f, 3.6f));
                     particles[i] = particles[--particleCount];
                 }
@@ -415,6 +572,7 @@ public class Blood : MonoBehaviour
 
         if (quad == null || cam == null) return;
         if (selfTest) SelfTest(cam);
+        DrawCloud(cam, dt);
         // Flying sprites face the camera.
         Quaternion face = cam.transform.rotation;
         int n = 0;

@@ -535,6 +535,7 @@ public class ProjectileSystem : MonoBehaviour
         ants.QueryRadius(point, radius, splashHits);
         AntManager.ExplosiveDamage = true;
         AntManager.BlastOrigin = point;
+        AntManager.BlastPower = AntManager.BlastPowerFromRadius(radius);
         DamageNumbersFx.Context = DamageNumbersFx.Kind.Explosion;
         foreach (var b in splashHits)
         {

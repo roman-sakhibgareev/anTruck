@@ -2244,6 +2244,7 @@ public partial class AntManager : MonoBehaviour
         {
             var b = blasts[k];
             BlastOrigin = b.position;
+            BlastPower = BlastPowerFromRadius(b.radius);
             blastHits.Clear();
             QueryRadius(b.position, b.radius, blastHits);
             DamageNumbersFx.Context = DamageNumbersFx.Kind.Explosion;
