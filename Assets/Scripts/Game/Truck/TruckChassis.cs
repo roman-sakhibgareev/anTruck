@@ -119,6 +119,7 @@ public class TruckChassis : MonoBehaviour
             if (platforms == null) platforms = gameObject.AddComponent<TruckPlatforms>();
             sets = platforms.SetsFor(chosen);
             if (GetComponent<TruckSuspensionVisuals>() == null) gameObject.AddComponent<TruckSuspensionVisuals>();
+            if (GetComponent<TruckLights>() == null) gameObject.AddComponent<TruckLights>();
         }
         GetComponent<TruckWeapons>().SetChassis(sets, chosen.collidersRoot, chosen.cabRoofHeight);
         var loadout = GetComponent<TruckLoadout>();

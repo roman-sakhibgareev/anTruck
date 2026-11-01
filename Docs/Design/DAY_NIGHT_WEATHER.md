@@ -21,7 +21,7 @@
 | Procedural skybox cloned at runtime (`_Exposure`, `_SkyTint`) | Does not edit the shared material asset. Skipped silently if the skybox shader has no `_Exposure`. |
 | Hangar no longer touches sun intensity when the cycle exists | Both fought over `sun.intensity`. Hangar keeps its own fallback if the cycle is absent. |
 | Wet grip = lerp(1, 0.78, rain) on every surface | Simple, readable gameplay hook. Value is a guess. |
-| Headlights: two spot lights child of the local truck, no shadows | Night is unplayable without them. Offsets (+-0.9, 1.0, 2.8) are tuned for one chassis only. |
+| Headlights: two spot lights child of the local truck, no shadows | Night is unplayable without them. Since 2026-11-01 placed on each chassis' lenses (TRUCK_LIGHTS.md). |
 | Dusk: sun keeps lighting until it is 0.30 below the horizon; ambient and skybox follow sqrt(day) | Direct sun fades fast near the horizon, which made 18:30 near black. Sky glow now outlasts the sun (about 17:00 to 19:00 gradual). |
 | H cycles headlights Auto / On / Off | Auto = from dusk and heavy rain. Shown in the info panel and key help. Not saved between sessions. |
 | Rain and thunder are synthesized (noise clips built at startup) | Same approach as Sfx; no audio assets. Rain loop muted while paused, 30% indoors. |
@@ -32,7 +32,7 @@
 - Rain/thunder sounds were only confirmed playing (volume read back), not listened to for quality; they are plain filtered noise. Not on the Sfx master mixer beyond `Sfx.MasterVolume`.
 - Headlight mode resets to Auto each launch; H press itself not exercised (mode set by script).
 - Rain streaks are not occluded by roofs (rain falls through the hangar), no ground splashes, no wet-ground look.
-- Headlights not checked on other chassis; not checked while driving or with the menu backdrop.
+- Headlights not checked with the menu backdrop.
 - No gameplay tie-in for ants (night aggro, rain slowing them, fog hiding hives). Ideas only.
 - Stars / moon disc / cloud layer not drawn (would need a skybox or Blender kit; not requested).
 - Tested with Time.timeScale 1, one new game; saves/loads not exercised.
@@ -43,6 +43,7 @@
 - Files left out of the commit: `MenuUI.cs`, `AntAnimator.controller`, scratch/untracked dirs (not mine).
 
 ## Implementation log
+- 2026-11-01: headlight spots moved onto the chassis lenses; glowing lenses, brake and reverse lamps in `TruckLights.cs` (see TRUCK_LIGHTS.md).
 - 2026-10-22: rain/storm weights 11/4 -> 3.2/1.2 (freed weight to clear): wet-slot share 13.3% -> 4.49% measured over 200k slots (x0.34), duration unchanged; nights 2x shorter than days: clock hour is warped to a sun-path hour (`DayNightCycle.SunHour`, sunrise 05:15 / sunset 18:45, cycle still 20 min) so Night>0.5 lasts 7.98 h vs 16.0 h of light (was 9.1 / 14.9); `Ps1Atmosphere` reads `SunHour`. Clock, save, tracks (2 in-game days) unchanged. Checked by formula and eval in the editor, not by eye in Play Mode.
 - 2026-10-22: rain fixes: slot 240 -> 180 s, rain/storm weights 20/7 -> 11/4, never two wet slots in a row (second becomes Cloudy); sun dim `1-0.30c-0.04r`; PS1 rain fog end pull halved (`rain*0.5+cloud*0.25`, `FogEndStorm` 110) and rain horizon/sky colours brighter. Stuck darkness after rain NOT reproduced: forced and natural Storm->Clear both blend back to the clear values in ~15 s (sampled in Play Mode); likely cause was back-to-back wet/cloudy slots. Note: `Hangar.IsInside` ignores Y, so the test polygon (above the base) reads as indoors, use a point away from x,z=0.
 - 2026-10-31: fix: Environment (DayNightCycle + WeatherSystem) was created only once per app run (AfterSceneLoad), so any scene reload (load save, quit to menu -> continue) lost the clock and left authored daylight. Now recreated on `SceneManager.sceneLoaded`.

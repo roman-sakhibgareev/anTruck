@@ -236,6 +236,10 @@ public class DayNightCycle : MonoBehaviour
         float want = Headlights == HeadlightMode.On ? 1f : Headlights == HeadlightMode.Off ? 0f
             : Mathf.Clamp01(Night * 1.4f + rain * 0.25f);
         HeadlightFactor = Mathf.MoveTowards(HeadlightFactor, want, Time.deltaTime * 2f);
+        // Sit on the current chassis' lenses (TruckLights finds them in the model), a little in front of the glass.
+        var lamps = truck.GetComponent<TruckLights>();
+        if (lamps != null && lamps.HasHeadlights)
+            for (int i = 0; i < 2; i++) headlights[i].transform.localPosition = lamps.HeadlightPos(i) + Vector3.forward * 0.15f;
         foreach (var l in headlights)
         {
             l.intensity = Mathf.MoveTowards(l.intensity, want * HeadlightIntensity, Time.deltaTime * HeadlightIntensity * 2f);
