@@ -34,3 +34,4 @@
 ## Implementation log
 - 2026-10-17: AmmoVfx.cs + hooks written; Play Mode check (5 soldiers, 2 shocked, 3 burning): flames and bolts render. Flames enlarged x1.6 and bolts widened after the first capture.
 - Committed: `AntManager.cs`/`ProjectileSystem.cs` staged with only the hook lines (the working copy had other sessions' uncommitted edits).
+- 2026-11-01: fire look reworked (`FireFx.cs`, shared with truck/wreck fire): procedural 4x2 flame-tongue flipbook (alpha) + additive glow core (URP Particles/Unlit, Sprites/Default fallback), noise turbulence, stretched embers, black soot puffs; tongues stay upright (+-14 deg). Truck/wreck fire adds a flickering point light via `FireRig` (`TruckDamageFx.SetRate` drives all layers). Seen only at gameplay zoom (flames + soot render); close-up check cut short by another session's recompile.

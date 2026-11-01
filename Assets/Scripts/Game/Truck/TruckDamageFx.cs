@@ -7,7 +7,7 @@ public class TruckDamageFx : MonoBehaviour
     [Range(0f, 1f)] public float smokeBelow = 0.5f;
     [Range(0f, 1f)] public float fireBelow = 0.2f;
 
-    static Material smokeMat, fireMat;
+    static Material smokeMat;
     static Mesh scrapMesh;
 
     TruckEntity truck;
@@ -56,14 +56,107 @@ public class TruckDamageFx : MonoBehaviour
         }, 1.6f);
     }
 
+    // Layered fire (FireFx): flame tongues + additive hot core + embers + black soot + a flickering light, all driven
+    // by one emission rate through FireRig (SetRate below).
     public static ParticleSystem MakeFire(Transform parent)
     {
-        EnsureMaterials();
-        return MakeSystem(parent, "Fire", fireMat, 0.8f, 0.3f, 0.7f, new Gradient
+        var fire = FireLayer(parent, "Fire", FireFx.Flame, 160, new Vector2(0.55f, 0.9f), new Vector2(1.6f, 2.6f), new Vector2(0.5f, 0.9f), 18f, 0.3f);
+        var col = fire.colorOverLifetime; col.enabled = true; col.color = FireFx.FlameGradient(0.95f);
+        FireFx.Turbulence(fire, 0.8f, 1.2f);
+
+        var glow = FireLayer(fire.transform, "Glow", FireFx.Glow, 100, new Vector2(0.3f, 0.5f), new Vector2(1f, 1.6f), new Vector2(0.35f, 0.6f), 10f, 0.18f);
+        var gcol = glow.colorOverLifetime; gcol.enabled = true;
+        gcol.color = new Gradient
         {
-            colorKeys = new[] { new GradientColorKey(new Color(1f, 0.85f, 0.3f), 0f), new GradientColorKey(new Color(1f, 0.25f, 0.05f), 1f) },
-            alphaKeys = new[] { new GradientAlphaKey(0.9f, 0f), new GradientAlphaKey(0f, 1f) }
-        }, 1.2f);
+            colorKeys = new[] { new GradientColorKey(new Color(1f, 0.9f, 0.55f), 0f), new GradientColorKey(new Color(1f, 0.45f, 0.1f), 1f) },
+            alphaKeys = new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.8f, 0.15f), new GradientAlphaKey(0f, 1f) }
+        };
+        FireFx.Turbulence(glow, 0.5f, 1.5f);
+
+        var embers = FireFx.NewSystem(fire.transform, "Embers", FireFx.Ember, 80, false);
+        var em = embers.main;
+        em.loop = true;
+        em.startLifetime = new ParticleSystem.MinMaxCurve(0.8f, 1.8f);
+        em.startSpeed = new ParticleSystem.MinMaxCurve(2f, 4.5f);
+        em.startSize = new ParticleSystem.MinMaxCurve(0.04f, 0.09f);
+        em.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.85f, 0.4f), new Color(1f, 0.4f, 0.08f));
+        em.gravityModifier = -0.12f;
+        ConeUp(embers, 30f, 0.3f);
+        var ecol = embers.colorOverLifetime; ecol.enabled = true;
+        ecol.color = new Gradient
+        {
+            colorKeys = new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(1f, 0.5f, 0.2f), 1f) },
+            alphaKeys = new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 0.6f), new GradientAlphaKey(0f, 1f) }
+        };
+        FireFx.Turbulence(embers, 1.4f, 1.8f);
+        var er = embers.GetComponent<ParticleSystemRenderer>();
+        er.renderMode = ParticleSystemRenderMode.Stretch;
+        er.velocityScale = 0.04f;
+        er.lengthScale = 1.5f;
+
+        var soot = FireFx.NewSystem(fire.transform, "Soot", FireFx.Soot, 80, false);
+        soot.transform.localPosition = new Vector3(0f, 0.7f, 0f);
+        var sm = soot.main;
+        sm.loop = true;
+        sm.startLifetime = new ParticleSystem.MinMaxCurve(1.1f, 1.7f);
+        sm.startSpeed = new ParticleSystem.MinMaxCurve(1.8f, 2.6f);
+        sm.startSize = new ParticleSystem.MinMaxCurve(0.5f, 0.8f);
+        sm.startColor = new Color(0.07f, 0.06f, 0.05f, 1f);
+        ConeUp(soot, 14f, 0.25f);
+        var scol = soot.colorOverLifetime; scol.enabled = true;
+        scol.color = new Gradient
+        {
+            colorKeys = new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(0.6f, 0.6f, 0.6f), 1f) },
+            alphaKeys = new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.6f, 0.2f), new GradientAlphaKey(0f, 1f) }
+        };
+        var ssz = soot.sizeOverLifetime; ssz.enabled = true;
+        ssz.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.6f, 1f, 2.2f));
+        FireFx.Turbulence(soot, 0.6f, 0.8f);
+
+        var lampGo = new GameObject("FireLight");
+        lampGo.transform.SetParent(fire.transform, false);
+        var lamp = lampGo.AddComponent<Light>();
+        lamp.type = LightType.Point;
+        lamp.color = new Color(1f, 0.55f, 0.2f);
+        lamp.range = 7f;
+        lamp.shadows = LightShadows.None;
+        lamp.renderMode = LightRenderMode.Auto;
+        lamp.enabled = false;
+
+        var rig = fire.gameObject.AddComponent<FireRig>();
+        rig.links = new[] { fire, glow, embers, soot };
+        rig.ratios = new[] { 1f, 0.7f, 0.3f, 0.35f };
+        rig.lamp = lamp;
+        foreach (var ps in rig.links) ps.Play();
+        return fire;
+    }
+
+    static ParticleSystem FireLayer(Transform parent, string name, Material mat, int max, Vector2 life, Vector2 speed, Vector2 size, float angle, float radius)
+    {
+        var ps = FireFx.NewSystem(parent, name, mat, max, true);
+        var main = ps.main;
+        main.loop = true;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(life.x, life.y);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(speed.x, speed.y);
+        main.startSize = new ParticleSystem.MinMaxCurve(size.x, size.y);
+        main.gravityModifier = -0.05f;
+        ConeUp(ps, angle, radius);
+        var sz = ps.sizeOverLifetime; sz.enabled = true;
+        sz.size = new ParticleSystem.MinMaxCurve(1f, FireFx.FlameSize());
+        return ps;
+    }
+
+    static void ConeUp(ParticleSystem ps, float angle, float radius)
+    {
+        var shape = ps.shape;
+        shape.enabled = true;
+        shape.shapeType = ParticleSystemShapeType.Cone;
+        shape.angle = angle;
+        shape.radius = radius;
+        shape.rotation = new Vector3(-90f, 0f, 0f);
+        var em = ps.emission;
+        em.enabled = true;
+        em.rateOverTime = 0f;
     }
 
     static void EnsureMaterials()
@@ -72,7 +165,6 @@ public class TruckDamageFx : MonoBehaviour
         var tex = SoftTexture();
         var shader = Shader.Find("Sprites/Default");
         smokeMat = new Material(shader) { mainTexture = tex };
-        fireMat = new Material(shader) { mainTexture = tex };
     }
 
     static ParticleSystem MakeSystem(Transform parent, string name, Material mat, float life, float startSize, float endSize, Gradient colour, float speed)
@@ -143,6 +235,7 @@ public class TruckDamageFx : MonoBehaviour
 
     public static void SetRate(ParticleSystem ps, float rate)
     {
+        if (ps.TryGetComponent(out FireRig rig)) { rig.SetRate(rate); return; }
         var em = ps.emission;
         em.rateOverTime = rate;
     }

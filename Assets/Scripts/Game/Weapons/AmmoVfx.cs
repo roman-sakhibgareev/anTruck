@@ -30,7 +30,7 @@ public class AmmoVfx : MonoBehaviour
     int nextBolt;
     Flame[] flames = new Flame[MaxFlames];
     int flameCount;
-    ParticleSystem flame, sparks;
+    ParticleSystem flame, sparks, glow, embers, soot;
     readonly Vector3[] buf = new Vector3[BoltPoints];
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -66,9 +66,8 @@ public class AmmoVfx : MonoBehaviour
     void Awake()
     {
         var shader = Shader.Find("Sprites/Default");
-        var soft = MakeSoft();
-        flame = BuildPs("AmmoFlame", shader, soft, 220);
         sparks = BuildPs("AmmoSparks", shader, null, 160);
+        BuildFire();
         var mat = new Material(shader);
         for (int i = 0; i < MaxBolts; i++)
         {
@@ -133,18 +132,47 @@ public class AmmoVfx : MonoBehaviour
         return ps;
     }
 
-    static Texture2D MakeSoft()
+    // Burning-ant layers (FireFx look): flame tongues, additive hot core, embers, a little black soot.
+    void BuildFire()
     {
-        const int n = 16;
-        var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
-        for (int y = 0; y < n; y++)
-            for (int x = 0; x < n; x++)
-            {
-                float d = Vector2.Distance(new Vector2(x + 0.5f, y + 0.5f), new Vector2(n * 0.5f, n * 0.5f)) / (n * 0.5f);
-                t.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(1.2f - d * 1.2f)));
-            }
-        t.Apply();
-        return t;
+        flame = FireFx.NewSystem(transform, "AmmoFlame", FireFx.Flame, 260, true);
+        var fc = flame.colorOverLifetime; fc.enabled = true; fc.color = FireFx.FlameGradient(0.95f);
+        var fs = flame.sizeOverLifetime; fs.enabled = true; fs.size = new ParticleSystem.MinMaxCurve(1f, FireFx.FlameSize());
+        FireFx.Turbulence(flame, 0.6f, 1.6f);
+
+        glow = FireFx.NewSystem(transform, "AmmoFlameGlow", FireFx.Glow, 160, true);
+        var gc = glow.colorOverLifetime; gc.enabled = true;
+        gc.color = new Gradient
+        {
+            colorKeys = new[] { new GradientColorKey(new Color(1f, 0.9f, 0.55f), 0f), new GradientColorKey(new Color(1f, 0.45f, 0.1f), 1f) },
+            alphaKeys = new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.85f, 0.15f), new GradientAlphaKey(0f, 1f) }
+        };
+        var gs = glow.sizeOverLifetime; gs.enabled = true; gs.size = new ParticleSystem.MinMaxCurve(1f, FireFx.FlameSize());
+        FireFx.Turbulence(glow, 0.4f, 1.8f);
+
+        embers = FireFx.NewSystem(transform, "AmmoEmbers", FireFx.Ember, 120, false);
+        var ec = embers.colorOverLifetime; ec.enabled = true;
+        ec.color = new Gradient
+        {
+            colorKeys = new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(1f, 0.5f, 0.2f), 1f) },
+            alphaKeys = new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 0.6f), new GradientAlphaKey(0f, 1f) }
+        };
+        var em = embers.main; em.gravityModifier = -0.1f;
+        FireFx.Turbulence(embers, 1.2f, 2f);
+        var er = embers.GetComponent<ParticleSystemRenderer>();
+        er.renderMode = ParticleSystemRenderMode.Stretch;
+        er.velocityScale = 0.04f;
+        er.lengthScale = 1.5f;
+
+        soot = FireFx.NewSystem(transform, "AmmoSoot", FireFx.Soot, 100, false);
+        var sc = soot.colorOverLifetime; sc.enabled = true;
+        sc.color = new Gradient
+        {
+            colorKeys = new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(0.6f, 0.6f, 0.6f), 1f) },
+            alphaKeys = new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(0.5f, 0.2f), new GradientAlphaKey(0f, 1f) }
+        };
+        var ss = soot.sizeOverLifetime; ss.enabled = true;
+        ss.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.6f, 1f, 2f));
     }
 
     // ---- update ----
@@ -249,16 +277,48 @@ public class AmmoVfx : MonoBehaviour
     void EmitFlames(Vector3 at, int count, float scale, float spread, Vector3 dir)
     {
         float far = Mathf.Sqrt(Far(at));
+        float s = Mathf.Clamp(scale, 0.4f, 2f);
         for (int i = 0; i < count; i++)
         {
             var p = new ParticleSystem.EmitParams();
             p.position = at + Random.insideUnitSphere * (0.12f * scale);
             p.velocity = dir * Random.Range(0.8f, 1.8f) + Random.insideUnitSphere * (0.5f * spread);
-            p.startLifetime = Random.Range(0.3f, 0.6f);
-            p.startSize = Random.Range(0.4f, 0.7f) * Mathf.Clamp(scale, 0.4f, 2f) * far;
-            p.startColor = Color.Lerp(new Color(1f, 0.55f, 0.1f), new Color(1f, 0.9f, 0.35f), Random.value);
-            p.rotation = Random.Range(0f, 360f);
+            p.startLifetime = Random.Range(0.35f, 0.65f);
+            p.startSize = Random.Range(0.45f, 0.8f) * s * far;
+            p.startColor = Color.Lerp(new Color(1f, 0.85f, 0.7f), Color.white, Random.value);
+            p.rotation = Random.Range(-14f, 14f); // tongues stay upright
             flame.Emit(p, 1);
+
+            if (Random.value < 0.5f)
+            {
+                p.position = at + Random.insideUnitSphere * (0.06f * scale);
+                p.velocity *= 0.8f;
+                p.startLifetime *= 0.6f;
+                p.startSize *= 0.6f;
+                p.startColor = Color.white;
+                glow.Emit(p, 1);
+            }
+            if (Random.value < 0.15f)
+            {
+                var e = new ParticleSystem.EmitParams();
+                e.position = at + Random.insideUnitSphere * (0.15f * scale);
+                e.velocity = dir * Random.Range(1.5f, 3.5f) + Random.insideUnitSphere * 1.2f;
+                e.startLifetime = Random.Range(0.6f, 1.3f);
+                e.startSize = Random.Range(0.03f, 0.07f) * Mathf.Sqrt(s) * far;
+                e.startColor = Color.Lerp(new Color(1f, 0.45f, 0.1f), new Color(1f, 0.9f, 0.5f), Random.value);
+                embers.Emit(e, 1);
+            }
+            if (Random.value < 0.08f)
+            {
+                var k = new ParticleSystem.EmitParams();
+                k.position = at + Vector3.up * (0.5f * scale);
+                k.velocity = Vector3.up * Random.Range(1f, 1.8f) + Random.insideUnitSphere * 0.3f;
+                k.startLifetime = Random.Range(0.8f, 1.3f);
+                k.startSize = Random.Range(0.5f, 0.8f) * s * far;
+                k.startColor = new Color(0.08f, 0.07f, 0.06f, 1f);
+                k.rotation = Random.Range(0f, 360f);
+                soot.Emit(k, 1);
+            }
         }
     }
 
