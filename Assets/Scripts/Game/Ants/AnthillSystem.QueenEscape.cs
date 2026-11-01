@@ -14,25 +14,41 @@ public partial class AnthillSystem
         if (!h.queenFleeing) return;
         Vector3 from = attacker != null ? attacker.transform.position : h.position;
         h.queenFleePos = h.position;
-        h.queenFleeTarget = PickFleeTarget(h, h.position, from);
+        h.queenFleeTarget = PickFleeTarget(h, h.position, from, out h.queenFleeToAlly);
     }
 
     // She only counts as escaped this far from her old hill (a hidden, dematerialized queen is judged by the truck alone).
     bool RanFarEnough(Anthill h, Vector3 pos) => h.queenAnt == null || FlatDistance(pos, h.position) >= settings.queenEscapeMinRun;
 
-    // The nearest living allied hill in reach (and far enough from the old hill), else a point queenFleeDistance
-    // straight away from the threat.
-    Vector3 PickFleeTarget(Anthill h, Vector3 queenPos, Vector3 threat)
+    // The best living allied hill in reach (and far enough from the old hill): the nearest, but one that lies
+    // toward the truck counts up to QueenTowardThreatCost m farther. Else a point queenFleeDistance straight away
+    // from the threat.
+    const float QueenTowardThreatCost = 600f;
+
+    Vector3 PickFleeTarget(Anthill h, Vector3 queenPos, Vector3 threat, out bool ally)
     {
         Anthill best = null;
-        float bestDist = settings.queenAllyRange;
+        float bestCost = float.MaxValue;
+        Vector3 toThreat = threat - queenPos;
+        toThreat.y = 0f;
+        bool threatNear = toThreat.sqrMagnitude > 1f && toThreat.sqrMagnitude < settings.queenEscapeDistance * settings.queenEscapeDistance;
+        if (threatNear) toThreat.Normalize();
         for (int i = 0; i < anthills.Count; i++)
         {
             var o = anthills[i];
             if (o == h || !o.IsAlive || FlatDistance(h.position, o.position) < settings.queenEscapeMinRun) continue;
             float d = FlatDistance(queenPos, o.position);
-            if (d < bestDist) { bestDist = d; best = o; }
+            if (d > settings.queenAllyRange) continue;
+            float cost = d;
+            if (threatNear && d > 1f)
+            {
+                Vector3 dir = o.position - queenPos;
+                dir.y = 0f;
+                cost += Mathf.Max(0f, Vector3.Dot(dir / d, toThreat)) * QueenTowardThreatCost;
+            }
+            if (cost < bestCost) { bestCost = cost; best = o; }
         }
+        ally = best != null;
         if (best != null) return best.position;
         Vector3 away = queenPos - threat;
         away.y = 0f;
@@ -65,8 +81,15 @@ public partial class AnthillSystem
             if (TryFoundFromFlight(h, pos)) return;
         }
         // Reached the point she ran to but still chased (or not far enough yet): run on, away from the truck.
+        Vector3 threat = nearest != null ? nearest.transform.position : h.position;
         if (FlatDistance(pos, h.queenFleeTarget) < 8f && !(atAlly && far))
-            h.queenFleeTarget = PickFleeTarget(h, pos, nearest != null ? nearest.transform.position : h.position);
+            h.queenFleeTarget = PickFleeTarget(h, pos, threat, out h.queenFleeToAlly);
+        // Running into open ground: turn to an allied hill as soon as one comes in reach.
+        else if (!h.queenFleeToAlly)
+        {
+            Vector3 t = PickFleeTarget(h, pos, threat, out bool ally);
+            if (ally) { h.queenFleeTarget = t; h.queenFleeToAlly = true; }
+        }
     }
 
     // Saved: she walks to open ground with a few workers and builds a level-1 hill there.

@@ -912,6 +912,7 @@ public partial class AntManager : MonoBehaviour
 
     // All six legs torn off: the ant cannot walk, charge, jump or burrow any more (it still turns and bites).
     const float CrippleSpeedHealth = 0.25f;
+    const float LeglessHealth = 0.1f;   // HP share under which a hit may take the last leg (LoseLimbs)
     static bool Legless(Ant a) => a.limbs != null && a.limbs.LegsLost >= 6;
 
     static void TurnTowards(Ant a, Vector3 dir, float maxDegrees)
@@ -3130,7 +3131,9 @@ public partial class AntManager : MonoBehaviour
             return;
         Vector3 dir = HitDirection(a, sourceId);
         EnsureRigged(a);
-        for (int i = 0; i < n; i++) a.limbs.SeverRandom(dir);
+        // Every leg (no moving at all) only under LeglessHealth; until then the last leg stays on.
+        bool keepLeg = !dead && a.health >= a.maxHealth * LeglessHealth;
+        for (int i = 0; i < n; i++) a.limbs.SeverRandom(dir, keepLeg);
         a.severCooldown = limbCooldown;
         UpdateCondition(a);
     }

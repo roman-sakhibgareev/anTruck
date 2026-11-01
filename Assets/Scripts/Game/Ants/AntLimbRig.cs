@@ -150,18 +150,23 @@ public class AntLimbRig : MonoBehaviour
     }
 
     // Cuts a random remaining limb: legs most likely, then the mandibles / antennae, the
-    // gaster rarely. Returns the cut limb or null.
-    public string SeverRandom(Vector3 hitDir)
+    // gaster rarely. Returns the cut limb or null. 'keepLastLeg': the last leg stays (an ant only loses every leg,
+    // and with them the ability to move, once it is nearly dead; AntManager.LoseLimbs).
+    public string SeverRandom(Vector3 hitDir, bool keepLastLeg = false)
     {
         if (remaining.Count == 0) return null;
+        bool spareLeg = keepLastLeg && LegsLost >= 5;
         float total = 0f;
-        foreach (int i in remaining) total += Weight(i);
+        foreach (int i in remaining) if (!(spareLeg && i < 6)) total += Weight(i);
+        if (total <= 0f) return null;
         float pick = Random.value * total;
-        int chosen = remaining[remaining.Count - 1];
+        int chosen = -1;
         foreach (int i in remaining)
         {
+            if (spareLeg && i < 6) continue;
+            chosen = i;
             pick -= Weight(i);
-            if (pick <= 0f) { chosen = i; break; }
+            if (pick <= 0f) break;
         }
         Sever(chosen, hitDir);
         return limbs[chosen].name;

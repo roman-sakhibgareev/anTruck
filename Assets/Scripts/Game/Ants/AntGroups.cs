@@ -204,6 +204,7 @@ public class Anthill : AntGroup, IDamageable
     public float queenLaid;            // soldiers the queen squirted out of her own brood, grows back inside (not saved)
     public bool queenFleeing;          // out and running for her life (not saved: a reload puts her back inside)
     public Vector3 queenFleeTarget;
+    public bool queenFleeToAlly;       // the target is an allied hill (else a point away from the truck)
     public Vector3 queenFleePos;       // where she was last seen while running
     public float ruinsTimer;
     public float queenYaw;             // where she looks

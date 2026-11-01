@@ -214,7 +214,7 @@ public class AnthillSettings : ScriptableObject
     [Tooltip("...or once she reaches an allied hill (within its radius + this), m.")]
     public float queenAllyReach = 12f;
     [Tooltip("Allied hills farther than this are not worth running to: she runs straight away from the truck instead, m.")]
-    public float queenAllyRange = 500f;
+    public float queenAllyRange = 1200f;
     [Tooltip("With no ally: how far away from the truck she aims, m.")]
     public float queenFleeDistance = 450f;
     [Tooltip("Workers that come along with the saved queen to build her new hill.")]

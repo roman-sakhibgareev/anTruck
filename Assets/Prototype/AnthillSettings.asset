@@ -460,7 +460,7 @@ MonoBehaviour:
   queenEscapeDistance: 350
   queenEscapeMinRun: 400
   queenAllyReach: 12
-  queenAllyRange: 500
+  queenAllyRange: 1200
   queenFleeDistance: 450
   queenEscapeRetinue: 4
   queenSiteMin: 40
