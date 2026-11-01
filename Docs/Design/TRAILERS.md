@@ -71,7 +71,7 @@ Force on the truck (`UpdateHitchForce`, applied at the hook every physics step):
 - Turret headlight is only on mount 0. The F3 mass slider reaches the trailer every 30 frames.
 - Garage camera framing is unchanged; with two trailers the far one is at the edge of the orbit view. Hotspot labels overlap (already true with many mounts).
 - v2 models are ~1.8k / 2.6k tris; the Blender agent may restyle them (keep names: Hitch, Hitch_Rear, Sock_TrailerGun, TR_Body, Armor_1..3, Axle, Wheel_* with origin at the wheel centre; all directly under the root).
-- Tail lights are plain meshes (no emission), no brake light logic.
+- Tail lights glow with the headlights and brake (TruckLights, 2026-11-01); no light source of their own.
 - v2 gaps: ammo belts are per mount index, so when trailer 1 is destroyed trailer 2's gun inherits mount 1's belt slots; heavy-trailer deck clearance box is a guess (6.5 x 2.4 m); suspension heave is only driven by ground changes (flat polygon shows 0); ants mostly still go for the truck (trailer bites happen when the trailer is the nearest hull); no wreck left behind; the garage page with armor rows and the HUD bars after the label shortening were not looked at by a human.
 - `DriveTuningDefaults.json` was not regenerated: "reset to defaults" leaves the four new trailer values as they are.
 

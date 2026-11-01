@@ -190,6 +190,9 @@ public class TruckTrailers : MonoBehaviour
     }
 
     public Transform RootOf(int index) => trailers[index].root.transform;
+    // Model markers: front hitch eye and the rear hitch (tail end of the trailer); null when the model has none.
+    public Transform HitchOf(int index) => trailers[index].hitch;
+    public Transform RearHitchOf(int index) => trailers[index].hitchRear;
     public float LengthOf(int index) => trailers[index].length;
 
     // Trailer-local deck box (centre, half size) for the gun clearance check.
