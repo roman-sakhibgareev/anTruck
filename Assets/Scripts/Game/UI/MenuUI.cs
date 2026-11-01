@@ -420,8 +420,10 @@ public class MenuUI : MonoBehaviour
         "R — досрочная перезарядка магазинов (ракетные установки)\nT — ручной огонь (ЛКМ — выстрел)\nЛента патронов (4 слота на орудие) настраивается в гараже\nTab — сменить цель (ближайшая → следующая)\nCtrl+1 / Ctrl+2 / Ctrl+3 — режим автоприцела: ближайший / самый жирный / слабый\n1 / 2 / 3 — выбор карты на экранах улучшений\n(красная — огонь, зелёная — мобильность, синяя — защита)\nУмения (покупка в гараже): Z — шипы, V — ледяная волна, G — гром, B — нитро, N — огненная волна\nВсегда доступны: Y — ремонт дефектов кузова (только стоя; улучшается в гараже), U — вытащить застрявший грузовик (5 с)";
     static readonly string HelpInterface =
         SovietUI.Rich.Hi("Интерфейс") + "\n" +
-        "M — карта (колесо / + − — масштаб, ЛКМ-перетаскивание — сдвиг, Home — к грузовику)\nI — панель статистики\nC — мои карточки\nJ — показать / скрыть задание\nK — пуск ракеты с базы: выбор цели на карте (нужны штаб и боеголовка; ЛКМ — цель, кнопка ПУСК)\nГараж: колесо над списком — прокрутка\nEsc — пауза\n" +
-        SovietUI.Rich.Hi("Отладка") + "\n" +
+        "M — карта (колесо / + − — масштаб, ЛКМ-перетаскивание — сдвиг, Home — к грузовику)\nI — панель статистики\nC — мои карточки\nJ — показать / скрыть задание\nK — пуск ракеты с базы: выбор цели на карте (нужны штаб и боеголовка; ЛКМ — цель, кнопка ПУСК)\nГараж: колесо над списком — прокрутка\nEsc — пауза";
+    // Shown only when the developer tools are on (DevMode: Editor, Development build or -dev).
+    static readonly string HelpDebug =
+        "\n" + SovietUI.Rich.Hi("Отладка") + "\n" +
         "F1 — меню отладки\nF2 — скорость времени\nF3 — настройка езды\nF4 — замедление времени (x2, x5, x10)\nF5 — координаты машины";
 
     void BuildHelp(Transform root)
@@ -448,7 +450,7 @@ public class MenuUI : MonoBehaviour
         // Three columns (the combat page grew with the skill keys).
         Column("Driving", HelpDriving, -560f, -10f, 640f);
         Column("Combat", HelpCombat, 0f, -10f, 640f);
-        Column("Interface", HelpInterface, 560f, -10f, 640f);
+        Column("Interface", DevMode.Enabled ? HelpInterface + HelpDebug : HelpInterface, 560f, -10f, 640f);
 
         var back = SovietUI.Button("Back", t, () => helpMenu.SetActive(false), out var bLabel, 32);
         bLabel.text = "Назад";

@@ -1,6 +1,6 @@
 # Command center and mini-nuke
 
-Status: implemented, NOT compiled or run (written without the Unity editor). Needs a compile pass and F1 testing.
+Status: implemented; compiles (checked 2026-11-01 release audit). NOT run yet: needs F1 testing.
 
 ## Where the code is
 - `Base/CommandCenter.cs`: state, placeholder building (bunker, radar dish, antenna, silo hatch), launch, flight, blast, debug helpers.

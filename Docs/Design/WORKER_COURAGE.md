@@ -1,6 +1,6 @@
 # Worker courage: run only if you can get there, else fight
 
-**Status:** code written, NOT compiled or play-tested; numbers are first guesses.
+**Status:** code written; compiles (checked 2026-11-01 release audit), NOT play-tested; numbers are first guesses.
 
 ## Behaviour
 - Soldier-less forager columns and weak/broken raids used to retreat at once, even from a truck they cannot outrun, and with no refuge ran 120 m away from it.
@@ -21,7 +21,7 @@
 | Forager escape judged by nearest refuge, not its home hill | Simple; forager still walks home (`ForagerState.Return`). |
 
 ## Known gaps
-- Untested, uncompiled. Truck speed check is straight-line and crude. Retreating raid is not re-evaluated if the truck closes in.
+- Not play-tested (compiles). Truck speed check is straight-line and crude. Retreating raid is not re-evaluated if the truck closes in.
 - Mid-run retreaters still only bite what is in reach.
 
 ## Process notes

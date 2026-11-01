@@ -7,7 +7,11 @@ using UnityEngine;
 public class EngineVisuals : MonoBehaviour
 {
     TruckEngine engine;
-    string builtFor;
+    // Rebuilt only when the engine, stage or chassis changes (no per-frame string or GetComponent).
+    int builtEngine = -1, builtStage = -1;
+    string builtChassis;
+    TruckChassis chassis;
+    bool chassisLooked;
     readonly List<GameObject> built = new List<GameObject>();
     static Material steel, dark;
 
@@ -16,10 +20,11 @@ public class EngineVisuals : MonoBehaviour
     void LateUpdate()
     {
         if (engine == null) return;
-        var chassis = GetComponent<TruckChassis>();
-        string key = $"{engine.EngineIndex}/{engine.Stage}/{(chassis != null ? chassis.Current : null)}";
-        if (key == builtFor) return;
-        builtFor = key;
+        if (!chassisLooked) { chassis = GetComponent<TruckChassis>(); chassisLooked = true; }
+        int index = engine.EngineIndex, stage = engine.Stage;
+        string chassisName = chassis != null ? chassis.Current : null;
+        if (index == builtEngine && stage == builtStage && chassisName == builtChassis) return;
+        builtEngine = index; builtStage = stage; builtChassis = chassisName;
         Rebuild(TruckSpecs.Get(chassis != null ? chassis.Current : null));
     }
 

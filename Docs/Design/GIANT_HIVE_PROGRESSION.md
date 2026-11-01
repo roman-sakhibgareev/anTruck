@@ -1,6 +1,6 @@
 # Giant hive progression
 
-Status: SUPERSEDED for hive building by HILL_MEGA_EVOLUTION.md (edge-spawn hives are off by default; the giant raid rules below still apply). Was implemented by code reading only, NOT compiled or tested in the editor (2026-10-28). Balance untested.
+Status: SUPERSEDED for hive building by HILL_MEGA_EVOLUTION.md (edge-spawn hives are off by default; the giant raid rules below still apply). Was implemented by code reading only, not tested in the editor (2026-10-28); compiles (checked 2026-11-01 release audit). Balance untested.
 
 Code: `AnthillSystem.Colonies.cs` (HiveCap, HiveProgress, WantedHiveKind, CanBuildHive, FindHiveSpot), `AnthillSystem.Rings.cs` (HiveProtected, BandRaidAllowed), `AnthillSystem.cs` (TryLaunchRaid cap, NextWaypoint giants, merge cap). Tuning: `AnthillSettings` "Giant hive progression" header. Debug: F1 overlay line "Мерзости по видам".
 
@@ -22,7 +22,7 @@ Code: `AnthillSystem.Colonies.cs` (HiveCap, HiveProgress, WantedHiveKind, CanBui
 | Giant raids | Hive raids bypass the band wake/ramp gate. Walk with giantBaseBias 0.85. Max maxGiantRaids (10) live at once, merged giant raid <= giantRaidMax (8). Hives still skip the adaptive musters. |
 
 ## Known gaps
-- Not compiled/tested. Hive needs a young queen from a town in an eligible band, so real counts depend on supplies; the cap is an upper bound.
+- Not play-tested (compiles). Hive needs a young queen from a town in an eligible band, so real counts depend on supplies; the cap is an upper bound.
 - Only 3 bands on the 6400 m map (900/1800/2700): inner hives sit in the middle band at best.
 - Kind sampling is random-with-bias; with few hives a kind may be missing for a while.
 - Cooldown timestamps are not saved (reset on load, harmless).

@@ -1,6 +1,6 @@
 # Adaptive pooled raids
 
-Status: implemented 2026-10-28, NOT compiled or play-tested (written without the editor).
+Status: implemented 2026-10-28; compiles (checked 2026-11-01 release audit), NOT play-tested.
 
 Code: `Assets/Scripts/Game/Ants/AnthillSystem.Musters.cs` (muster logic, `RaidMuster`), hooks in `AnthillSystem.cs` (`TryLaunchRaid`, `MoveRaid`, `UpdateRaids`, `SimTick`), fields on `Anthill`/`Raid` (`AntGroups.cs`), tuning in `AnthillSettings` "Adaptive pooled raids", save field `AnthillSave.raidTarget`.
 
@@ -26,7 +26,7 @@ Code: `Assets/Scripts/Game/Ants/AnthillSystem.Musters.cs` (muster logic, `RaidMu
 - Staging walks are straight lines; a sub-raid sent to the far side may cross the base's tower range.
 - Sub-raids below `siegeMinSize` still storm (forced at the assault moment).
 - Hills near the base (inside `siegeRadius`) gather but then walk out to staging first.
-- Not compiled or play-tested.
+- Not play-tested (compiles).
 
 ## Implementation log
 - 2026-10-28: first version (pooling, adaptive size x1.2 to 200, 2-4 bearings, staged assault, save field, debug line).

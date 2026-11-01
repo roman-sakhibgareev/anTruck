@@ -76,6 +76,27 @@ public class GameUI : MonoBehaviour
         cards.AddComponent<CardsPanel>();
     }
 
+    // Context hint under the HUD (first match wins).
+    string HintText()
+    {
+        bool inBaseArea = baseController.IsInside(Truck.transform.position);
+        if (!string.IsNullOrEmpty(HiddenTruckSystem.Hint)) return HiddenTruckSystem.Hint;
+        else if (!string.IsNullOrEmpty(SlotMachine.Hint)) return SlotMachine.Hint;
+        else if (baseController.GatePromptFor(Truck) == BaseController.GatePrompt.CanOpen)
+            return SovietUI.Rich.Hi("E") + " — открыть ворота (враги рядом)";
+        else if (baseController.hangar != null && baseController.hangar.CanManualOpen(Truck))
+            return SovietUI.Rich.Hi("E") + " — открыть ангар (враги рядом)";
+        else if (baseController.Invaded && inBaseArea && health.Current < health.Max && !Truck.InGarage)
+            return SovietUI.Rich.Bad("Враги на базе — ремонт недоступен");
+        else if (Truck.Fuel != null && Truck.Fuel.Refueling) return $"Заправка…  {Truck.Fuel.Amount:0} / {Truck.Fuel.Capacity:0} л";
+        else if (Truck.InGarage || TestPolygon.Contains(Truck.transform.position)) return SovietUI.Rich.Hi("E") + " — открыть гараж";
+        else if (Truck.AtBase) return health.Current < health.Max ? (baseController.Invaded ? SovietUI.Rich.Bad("Враги на базе — ремонт недоступен") : "На базе — ремонт") : "На базе";
+        return "";
+    }
+
+    const float HudTextInterval = 0.1f;
+    float hudTextTimer;
+
     void Start()
     {
         lastHealth = health.Current;
@@ -90,26 +111,37 @@ public class GameUI : MonoBehaviour
 
         if (streakHud != null) { if (game.Streak != null) streakHud.Bind(game.Streak); streakHud.Update(); }
         if (questHud != null) questHud.Update(game.anthills, game.LocalTruck != null ? game.LocalTruck.transform.position : Vector3.zero);
+        // Text is rebuilt at 10 Hz (bars stay per frame): formatting ~10 strings every frame was steady GC garbage.
+        hudTextTimer -= Time.unscaledDeltaTime;
+        bool refreshText = hudTextTimer <= 0f;
+        if (refreshText) hudTextTimer = HudTextInterval;
+
         hpFill.anchorMax = new Vector2(health.Max > 0f ? health.Current / health.Max : 0f, 1f);
-        string status = Truck != null ? (Truck.Venomed ? "  " + SovietUI.Rich.Ok("ЯД") : "") + (Truck.Slowed ? "  " + SovietUI.Rich.Hi("ЗАМЕДЛЕН") : "") : "";
-        hpText.text = $"Прочность  {Mathf.CeilToInt(health.Current)} / {Mathf.CeilToInt(health.Max)}{status}";
+        if (refreshText)
+        {
+            string status = Truck != null ? (Truck.Venomed ? "  " + SovietUI.Rich.Ok("ЯД") : "") + (Truck.Slowed ? "  " + SovietUI.Rich.Hi("ЗАМЕДЛЕН") : "") : "";
+            hpText.text = $"Прочность  {Mathf.CeilToInt(health.Current)} / {Mathf.CeilToInt(health.Max)}{status}";
+        }
         UpdateTrailerBars();
 
         xpFill.anchorMax = new Vector2((float)experience.Xp / experience.XpToNext, 1f);
-        xpText.text = $"Уровень {experience.Level}    {experience.Xp} / {experience.XpToNext}";
+        if (refreshText) xpText.text = $"Уровень {experience.Level}    {experience.Xp} / {experience.XpToNext}";
 
         bool full = cargo.Overloaded;
         cargoFill.anchorMax = new Vector2(cargo.Capacity > 0 ? Mathf.Clamp01((float)cargo.Amount / cargo.Capacity) : 0f, 1f);
         cargoFillImage.color = full ? CargoFullColor : CargoColor;
-        cargoText.text = full ? $"ПЕРЕГРУЗ  {cargo.Amount} / {cargo.Capacity}" : $"Кузов  {cargo.Amount} / {cargo.Capacity}";
-        storageText.text = $"Склад базы: {baseController.Storage} био";
+        if (refreshText)
+        {
+            cargoText.text = full ? $"ПЕРЕГРУЗ  {cargo.Amount} / {cargo.Capacity}" : $"Кузов  {cargo.Amount} / {cargo.Capacity}";
+            storageText.text = $"Склад базы: {baseController.Storage} био";
 
-        var time = TimeSpan.FromSeconds(game.GameTime);
-        timeText.text = $"{(int)time.TotalMinutes:00}:{time.Seconds:00}";
+            var time = TimeSpan.FromSeconds(game.GameTime);
+            timeText.text = $"{(int)time.TotalMinutes:00}:{time.Seconds:00}";
+        }
 
         ApplyStatsLayout();
         int statsMode = GameSettings.StatsPanel;
-        if (statsMode != 0)
+        if (statsMode != 0 && refreshText)
         {
             string clock = DayNightCycle.Instance != null && WeatherSystem.Instance != null
                 ? $"{DayNightCycle.Clock(DayNightCycle.Instance.Hour)}  {WeatherSystem.Label(WeatherSystem.Instance.Current)}" : "";
@@ -139,23 +171,11 @@ public class GameUI : MonoBehaviour
         }
 
         var defense = baseController.defense;
-        bool inBaseArea = baseController.IsInside(Truck.transform.position);
-        if (!string.IsNullOrEmpty(HiddenTruckSystem.Hint)) hintText.text = HiddenTruckSystem.Hint;
-        else if (!string.IsNullOrEmpty(SlotMachine.Hint)) hintText.text = SlotMachine.Hint;
-        else if (baseController.GatePromptFor(Truck) == BaseController.GatePrompt.CanOpen)
-            hintText.text = SovietUI.Rich.Hi("E") + " — открыть ворота (враги рядом)";
-        else if (baseController.hangar != null && baseController.hangar.CanManualOpen(Truck))
-            hintText.text = SovietUI.Rich.Hi("E") + " — открыть ангар (враги рядом)";
-        else if (baseController.Invaded && inBaseArea && health.Current < health.Max && !Truck.InGarage)
-            hintText.text = SovietUI.Rich.Bad("Враги на базе — ремонт недоступен");
-        else if (Truck.Fuel != null && Truck.Fuel.Refueling) hintText.text = $"Заправка…  {Truck.Fuel.Amount:0} / {Truck.Fuel.Capacity:0} л";
-        else if (Truck.InGarage || TestPolygon.Contains(Truck.transform.position)) hintText.text = SovietUI.Rich.Hi("E") + " — открыть гараж";
-        else if (Truck.AtBase) hintText.text = health.Current < health.Max ? (baseController.Invaded ? SovietUI.Rich.Bad("Враги на базе — ремонт недоступен") : "На базе — ремонт") : "На базе";
-        else hintText.text = "";
+        if (refreshText) hintText.text = HintText();
 
         bool manualAim = TruckWeapons.ManualAim;
         crosshair.enabled = manualAim;
-        aimModeText.text = manualAim ? SovietUI.Rich.Hi("РУЧНОЙ ОГОНЬ") + "  ЛКМ — стрелять,  ПКМ — прицел,  T — автоприцел" : "";
+        if (refreshText) aimModeText.text = manualAim ? SovietUI.Rich.Hi("РУЧНОЙ ОГОНЬ") + "  ЛКМ — стрелять,  ПКМ — прицел,  T — автоприцел" : "";
 
         gauges.Update(Truck.Car, Truck.Fuel);
         WatchFuel();

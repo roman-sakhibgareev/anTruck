@@ -87,7 +87,7 @@ public class BaseController : MonoBehaviour
 
     bool InsideGateReach(GateRun g, Vector3 local)
     {
-        if (Mathf.Abs(local.x) >= innerHalfSize.x || Mathf.Abs(local.z) >= innerHalfSize.y) return false;
+        if (Mathf.Abs(local.x) >= innerHalfSize.x || Mathf.Abs(local.z) >= innerHalfSize.y || !WithinBaseHeight(local.y)) return false;
         float side = g.unit.wallLocalZ >= 0f ? 1f : -1f;
         return Mathf.Abs(local.x - g.unit.centerX) < gateHalfWidth && innerHalfSize.y - local.z * side < gateApproachDepth;
     }
@@ -151,12 +151,13 @@ public class BaseController : MonoBehaviour
         bool invaded = Invaded;
         enemyCheckTimer -= dt;
         if (enemyCheckTimer <= 0f) RefreshEnemiesNearGate();
-        var wantOpen = new bool[gates.Count];
+        if (wantOpen == null || wantOpen.Length != gates.Count) wantOpen = new bool[gates.Count];
+        else System.Array.Clear(wantOpen, 0, wantOpen.Length);
         foreach (var truck in TruckEntity.All)
         {
             Vector3 local = transform.InverseTransformPoint(truck.transform.position);
             bool alive = truck.IsAlive;
-            bool inside = alive && Mathf.Abs(local.x) < innerHalfSize.x && Mathf.Abs(local.z) < innerHalfSize.y;
+            bool inside = alive && Mathf.Abs(local.x) < innerHalfSize.x && Mathf.Abs(local.z) < innerHalfSize.y && WithinBaseHeight(local.y);
             // Ants inside the walls block only the truck's repair; unloading, ammo and the rest keep working.
             bool arrived = inside;
             // Instant unload: on entry and every frame inside (orbs picked up in the base go straight to storage).
@@ -195,8 +196,12 @@ public class BaseController : MonoBehaviour
     public bool IsInside(Vector3 position)
     {
         Vector3 local = transform.InverseTransformPoint(position);
-        return Mathf.Abs(local.x) < innerHalfSize.x && Mathf.Abs(local.z) < innerHalfSize.y;
+        return Mathf.Abs(local.x) < innerHalfSize.x && Mathf.Abs(local.z) < innerHalfSize.y && WithinBaseHeight(local.y);
     }
+
+    // The test polygon (y=600) lies right above the base: without a height limit a truck up there counted as
+    // at the base (instant unload, free repair), which skewed cargo and damage tests.
+    static bool WithinBaseHeight(float localY) => localY > -20f && localY < 60f;
 
     void UnloadTruck(TruckEntity truck)
     {
@@ -231,6 +236,8 @@ public class BaseController : MonoBehaviour
         closed.Expand(new Vector3(0.5f, 0f, 0.5f));
         return truck.HullBounds.Intersects(closed);
     }
+
+    bool[] wantOpen;   // per-gate scratch for Update, reused to avoid a per-frame allocation
 
     void UpdateGate(GateRun g, float dt, bool wantOpen)
     {

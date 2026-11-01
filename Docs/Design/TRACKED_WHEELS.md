@@ -1,6 +1,6 @@
 # Tracked wheels (Wheels slot, tier 6)
 
-**Status:** written 2026-10-28 without the Unity editor (another session owned it): NOT compiled and NOT tested. Placeholder procedural visuals only; the Blender track model is optional and not started.
+**Status:** written 2026-10-28 without the Unity editor (another session owned it): compiles (checked 2026-11-01 release audit); NOT play-tested. Placeholder procedural visuals only; the Blender track model is optional and not started.
 
 ## Idea
 Top of the tire ladder (`TIRES.md`): the wheels are replaced by tank tracks. Grip everywhere, strong pull and hill climbing, heavier ram, wide ruts; costs top speed, steering feel, fuel and weight.

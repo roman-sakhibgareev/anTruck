@@ -1602,6 +1602,8 @@ public partial class AnthillSystem : MonoBehaviour
 
     // ---------- Materialization ----------
 
+    readonly HashSet<AntGroup> wantQueenScratch = new HashSet<AntGroup>();
+
     void Materialize()
     {
         float enter = settings.materializeRadius;
@@ -1639,7 +1641,8 @@ public partial class AnthillSystem : MonoBehaviour
         // off the far ones.
         candidates.Sort((a, b) => a.playerDistance.CompareTo(b.playerDistance));
         int budget = settings.maxMaterializedAnts - ants.FeralCount;
-        var wantQueen = new HashSet<AntGroup>();
+        var wantQueen = wantQueenScratch;   // reused: Materialize runs every frame
+        wantQueen.Clear();
         for (int i = 0; i < candidates.Count; i++)
         {
             AntGroup g = candidates[i];

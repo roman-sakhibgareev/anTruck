@@ -1,6 +1,6 @@
 # Debris and ruins for destroyed props
 
-Status: CODE WRITTEN, NOT COMPILED OR PLAYTESTED (2026-10-28, authored without the Unity editor). Per-kind pooled debris, dust/smoke, persistent low-poly ruins and saved destroyed state. Procedural placeholder meshes; optional Blender meshes are picked up from `Resources/Debris`. Extends [DESTRUCTIBLE_PROPS.md](DESTRUCTIBLE_PROPS.md).
+Status: code written 2026-10-28; compiles (checked 2026-11-01 release audit), NOT play-tested. Per-kind pooled debris, dust/smoke, persistent low-poly ruins and saved destroyed state. Procedural placeholder meshes; optional Blender meshes are picked up from `Resources/Debris`. Extends [DESTRUCTIBLE_PROPS.md](DESTRUCTIBLE_PROPS.md).
 
 ## What happened before
 Break = `ImpactFx.Hit` bursts + up to 14 plain cubes through `GibPool` (shared 160 cap with ant gibs, one Rigidbody + BoxCollider each) + a sound; houses/sheds left a box-built ruin with SOLID wall stubs (capped 300, not saved). Destroyed state was lost on reload.
@@ -29,7 +29,7 @@ Break = `ImpactFx.Hit` bursts + up to 14 plain cubes through `GibPool` (shared 1
 | Ruins are rebuilt from the saved list (one per object via `ClaimRuin`), no debris on load | cheap restore |
 
 ## Known gaps
-- Not compiled or run: first thing to do is a compile, then F1 > "Обломки и руины" for each kind, then ram a house, save, load.
+- Not run (compiles): F1 > "Обломки и руины" for each kind, then ram a house, save, load.
 - Resting debris is not saved and does not follow a moving truck it landed on (trucks are ignored by the ray, so it falls to the ground).
 - Debris lies where it settled: no collision with other debris; pieces thrown inside geometry can sink until the pool timeout.
 - Ruin cap stays 300 (oldest removed; they come back after load only while under the cap).

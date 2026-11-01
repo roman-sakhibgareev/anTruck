@@ -181,6 +181,8 @@ public class DriveGauges
         fuelLamp.color = new Color(0.95f, 0.12f, 0.05f, blink ? 1f : fuel.IsLow ? 0.25f : 0.08f);
     }
 
+    int lastRpmShown = int.MinValue, lastSpeedShown = int.MinValue;
+
     public void Update(CarController car, TruckFuel fuel = null)
     {
         if (car == null) return;
@@ -200,8 +202,10 @@ public class DriveGauges
 
         gearText.text = car.GearLabel;
         gearText.color = car.Shifting ? ShiftColor : car.Gear < 0 ? SovietUI.StampRed : SovietUI.Ink;
-        rpmText.text = $"{rpm:0} об/мин";
-        speedText.text = car.SpeedKmh.ToString("0");
+        // Strings only when the shown number changes (rpm to the nearest 10): no per-frame garbage.
+        int rpmShown = Mathf.RoundToInt(rpm / 10f) * 10, speedShown = Mathf.RoundToInt(car.SpeedKmh);
+        if (rpmShown != lastRpmShown) { lastRpmShown = rpmShown; rpmText.text = $"{rpmShown} об/мин"; }
+        if (speedShown != lastSpeedShown) { lastSpeedShown = speedShown; speedText.text = speedShown.ToString(); }
 
         // Rear wheels' surface, and a warning when the tyres are sliding.
         var surface = car.SurfaceUnder(2);

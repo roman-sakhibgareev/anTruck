@@ -52,6 +52,8 @@ public class StartQuestHud
         return done ? SovietUI.Rich.Ok("[x] " + text) : "[ ] " + text + SovietUI.Rich.Mute(SovietUI.Rich.Small(pay, 15));
     }
 
+    float textTimer;
+
     public void Update(AnthillSystem hills, Vector3 truckPos)
     {
         var kb = Keyboard.current;
@@ -70,6 +72,10 @@ public class StartQuestHud
         if (!root.activeSelf) root.SetActive(true);
         group.alpha = alpha;
 
+        // Texts at 4 Hz: the distance changes every frame and each rebuild allocates several strings.
+        textTimer -= Time.unscaledDeltaTime;
+        if (textTimer > 0f) return;
+        textTimer = 0.25f;
         bool done = StartQuest.Completed;
         title.text = done ? "ЗАДАНИЕ ВЫПОЛНЕНО" : "ЗАДАНИЕ: РАСЧИСТИТЬ ПОДСТУПЫ";
         title.color = done ? SovietUI.Good : SovietUI.Amber;

@@ -12,14 +12,22 @@ public static class Surfaces
     static int size;
     static Terrain terrain;
     static bool building;
+    static int buildFrame;   // last frame the running build advanced
+    static int buildGen;     // a newer build supersedes an older one
 
-    public static bool Ready => cells != null && !building;
+    public static bool Ready => cells != null && !Building;
+
+    // A build whose coroutine died with its owner (scene reload, destroyed truck) stops advancing:
+    // it no longer counts, so the next Build call starts over instead of waiting forever.
+    static bool Building => building && Time.frameCount - buildFrame <= 2;
 
     // Reads the splat map in slices over several frames; call once per scene, from a MonoBehaviour.
     public static IEnumerator Build(Terrain t)
     {
-        if (t == null || building || (terrain == t && cells != null)) yield break;
+        if (t == null || Building || (terrain == t && cells != null)) yield break;
         building = true;
+        buildFrame = Time.frameCount;
+        int gen = ++buildGen;
         terrain = t;
         var data = t.terrainData;
         size = data.alphamapWidth;
@@ -43,6 +51,8 @@ public static class Surfaces
                 result[(z0 + z) * size + x] = (byte)best;
             }
             yield return null;
+            if (gen != buildGen) yield break;
+            buildFrame = Time.frameCount;
         }
         cells = result;
         building = false;

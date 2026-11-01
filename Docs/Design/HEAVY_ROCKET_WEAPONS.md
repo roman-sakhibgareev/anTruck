@@ -1,6 +1,6 @@
 # Heavy rocket weapons
 
-Status: implemented in code 2026-10-28, NOT compiled or tested (the editor was off limits). Models are procedural placeholders. 10 rocket weapons plus an endgame rotary cannon.
+Status: implemented in code 2026-10-28, compiles (checked 2026-11-01 release audit); NOT play-tested. Models are procedural placeholders. 10 rocket weapons plus an endgame rotary cannon.
 
 ## Where the code is
 - `Game/Weapons/WeaponDefinition.cs`: `rocket`, `guidance` (`None/Homing/TopAttack`), `guideTurnRate`, `guideCone`, `magazine`, `reloadTime`, `spinSpeed`.

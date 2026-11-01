@@ -1,6 +1,6 @@
 # Weapon ranges and Optics
 
-Status: code written, NOT compiled or tested (Unity editor not run). The scene builder must be run once to create the `optics_*` part assets and add them to `PartCatalog`.
+Status: code written; compiles (checked 2026-11-01 release audit), NOT play-tested. `optics_none/t1/t2/t3` part assets exist and are in `PartCatalog`.
 
 Code: `WeaponDefinition.BaseStat(Range)` (now reads each weapon's own `range`), `PartSlot.Optics` (`TruckPart.cs`), `OpticsPart` in `PrototypeSceneBuilder.cs`, garage "Оснащение" page (`GarageView.cs`), `Cards.Disabled` / `TruckStats.CardStat` (Range card removed).
 

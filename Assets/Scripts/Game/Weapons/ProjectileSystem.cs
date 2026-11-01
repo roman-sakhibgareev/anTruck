@@ -278,7 +278,7 @@ public class ProjectileSystem : MonoBehaviour
             if (stepLength > 1e-4f && BaseDefense.Instance != null && BaseDefense.Instance.Raycast(from, to, out RaycastHit baseHit, out BaseStructure structure, p.ownerId)
                 && (!solid || baseHit.distance < sceneryHit.distance)) { sceneryHit = baseHit; solid = true; hitStructure = structure; }
             // The hangar is built from plain colliders on the default layer (trucks share it, so filter by parent).
-            if (stepLength > 1e-4f)
+            if (stepLength > 1e-4f && NearHangar(from, to))
             {
                 int n = Physics.RaycastNonAlloc(from, step / stepLength, rayBuffer, stepLength, ~0, QueryTriggerInteraction.Ignore);
                 for (int k = 0; k < n; k++)
@@ -340,8 +340,7 @@ public class ProjectileSystem : MonoBehaviour
                     DamageNumbersFx.CritContext = false;
                     Blood.Hit(impact, p.velocity, damage, !hitAnt.alive);
                     Sfx.Play(Sfx.Id.Hit, impact);
-                    if (p.ammo == AmmoType.Poison || p.ammo == AmmoType.Fire) ants.ApplyStatus(hitAnt, p.ammo, p.ownerId);
-                    if (p.ammo == AmmoType.Frozen) ants.ApplyStatus(hitAnt, p.ammo, p.ownerId);
+                    if (p.ammo == AmmoType.Poison || p.ammo == AmmoType.Fire || p.ammo == AmmoType.Frozen) ants.ApplyStatus(hitAnt, p.ammo, p.ownerId);
                     if (p.ammo == AmmoType.Electric) ants.Shock(hitAnt, damage, p.ownerId);
                     if (p.pierceLeft > 0 && !expired)
                     {
@@ -647,6 +646,17 @@ public class ProjectileSystem : MonoBehaviour
         r.sharedMaterial = material;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         return go.transform;
+    }
+
+    // The all-layer hangar raycast runs only for segments that come near a hangar (most rounds fly in the field).
+    static bool NearHangar(Vector3 a, Vector3 b)
+    {
+        var all = Hangar.All;
+        if (all.Count == 0) return false;
+        var seg = new Bounds(a, Vector3.zero);
+        seg.Encapsulate(b);
+        for (int i = 0; i < all.Count; i++) if (all[i].OuterBounds.Intersects(seg)) return true;
+        return false;
     }
 
     static Vector3 ClosestOnSegment(Vector3 a, Vector3 b, Vector3 p)

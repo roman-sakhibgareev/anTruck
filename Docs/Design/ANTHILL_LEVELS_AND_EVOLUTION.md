@@ -1,6 +1,6 @@
 # Anthill levels 5-9 and evolution progress
 
-Status: implemented, not compiled/verified in the editor.
+Status: implemented; compiles (checked 2026-11-01 release audit), not verified in Play Mode.
 
 ## Where
 - `AnthillSettings.levels` (9 entries), `PlacementLevels`, `MaxDiameter`, `TopDiameter`; `AnthillSystem.CanGrow`/`AddSupplies`; `AntAssetBuilder.SetupAnthillLevels`.

@@ -81,10 +81,35 @@ public class Hangar : MonoBehaviour
         }
     }
 
+    // Live hangars, for cheap "is this near a hangar" tests (ProjectileSystem skips its hangar raycast otherwise).
+    public static readonly List<Hangar> All = new List<Hangar>();
+    void OnEnable() => All.Add(this);
+    void OnDisable() => All.Remove(this);
+
+    // Whole building with a margin (walls, roof, open doors), recomputed at most once per frame.
+    int outerFrame = -1;
+    Bounds outer;
+    public Bounds OuterBounds
+    {
+        get
+        {
+            if (outerFrame != Time.frameCount)
+            {
+                outerFrame = Time.frameCount;
+                outer = InteriorBounds;
+                outer.Expand(wallThickness * 2f + 6f);
+            }
+            return outer;
+        }
+    }
+
     public bool IsInside(Vector3 world)
     {
         Vector3 l = transform.InverseTransformPoint(world);
-        return Mathf.Abs(l.x) < outerSize.x * 0.5f - wallThickness && Mathf.Abs(l.z) < outerSize.z * 0.5f - wallThickness;
+        // Height too: the test polygon (y=600) lies right above the base, and a truck up there counted as in the hangar
+        // (InGarage; its guns refused every ant outside the hangar footprint).
+        return Mathf.Abs(l.x) < outerSize.x * 0.5f - wallThickness && Mathf.Abs(l.z) < outerSize.z * 0.5f - wallThickness
+            && l.y > -5f && l.y < outerSize.y + 5f;
     }
 
     void Awake()

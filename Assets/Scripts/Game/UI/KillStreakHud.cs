@@ -77,6 +77,9 @@ public class KillStreakHud
 
     void OnKill(int n) => killPop = 0f;
 
+    int shownCount = -1;
+    float shownMul = -1f;
+
     public void Update()
     {
         if (streak == null) return;
@@ -95,8 +98,12 @@ public class KillStreakHud
             letter.color = r > 0 ? Color.white : SovietUI.Muted;
             word.text = r > 0 ? streak.Word : "Серия";
             word.color = c;
-            count.text = $"Убито подряд: {streak.Count}";
-            bonus.text = streak.XpMultiplier > 1f ? $"x{streak.XpMultiplier:0.##} опыта" : "";
+            if (streak.Count != shownCount || streak.XpMultiplier != shownMul)
+            {
+                shownCount = streak.Count; shownMul = streak.XpMultiplier;
+                count.text = $"Убито подряд: {streak.Count}";
+                bonus.text = streak.XpMultiplier > 1f ? $"x{streak.XpMultiplier:0.##} опыта" : "";
+            }
             bonus.color = SovietUI.Good;
             timerFill.anchorMax = new Vector2(streak.Fraction, 1f);
             timerImage.color = Color.Lerp(SovietUI.Danger, c, streak.Fraction);

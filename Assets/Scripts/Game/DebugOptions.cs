@@ -69,6 +69,14 @@ public class DebugOptions : MonoBehaviour
     void Awake()
     {
         instance = this;
+        // Release build without -dev: a cheat flag accidentally saved on in the scene must not ship.
+        if (!DevMode.Enabled)
+        {
+            noLevelUps = antsIgnorePlayer = turretIgnoresAnts = freezeTruck = invulnerable = false;
+            showWeaponDebug = showEvolution = antsAsCubes = towersHoldFire = showIntents = false;
+            infiniteFuel = infiniteAmmo = baseInvincible = antsIgnoreBase = revealMap = false;
+            autopilot = manualOverride = manualBrake = false;
+        }
     }
 
     void Update()

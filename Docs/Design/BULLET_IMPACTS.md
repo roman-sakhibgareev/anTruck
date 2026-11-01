@@ -28,7 +28,7 @@
 | `BiteFx` skips bites farther than 120 m from the camera; strength = role scale / 4 | Many ants bite at once; far puffs are invisible anyway. |
 
 ## Known gaps
-- Ant-bite, jump-landing, spiked-ram and spit-burst truck effects (`BiteFx` in `AntManager`, `Burst` in `Elites.cs`) are not compiled/seen in-game; abstract (off-screen) raid sieges in `AnthillSystem` and acid puddle ticks emit nothing. Exploder blasts (`Detonate`) add a ground burst plus sparks on each truck hit, with no distance culling.
+- Ant-bite, jump-landing, spiked-ram and spit-burst truck effects (`BiteFx` in `AntManager`, `Burst` in `Elites.cs`) compile but are not seen in-game; abstract (off-screen) raid sieges in `AnthillSystem` and acid puddle ticks emit nothing. Exploder blasts (`Detonate`) add a ground burst plus sparks on each truck hit, with no distance culling.
 - Not seen in-game: sizes, colours and counts are untuned.
 - No persistent bullet-hole / scorch decals; no impact sound variety per surface (reuses `Sfx.Id.Hit`).
 - Timed-out shots (max range) make no effect.

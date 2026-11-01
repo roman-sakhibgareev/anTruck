@@ -12,7 +12,7 @@ public enum PauseReason { None = 0, LevelUp = 1, Menu = 2, Escape = 4, Defeat = 
 // everything on a truck (parts, cards, level, cargo) is lost with it. Players are a list
 // (one local player for now, no networking); each owns a truck. Trucks act through their
 // TruckCommands / TruckActions, kills reward the truck that made them. Autosaves on entering
-// the base, after garage purchases, after death and on quit.
+// the base, after garage purchases, after death, every 5 minutes of play and on quit.
 public class GameManager : MonoBehaviour
 {
     // What the player lost with the truck, for the death screen.
@@ -169,6 +169,7 @@ public class GameManager : MonoBehaviour
         foreach (var truck in TruckEntity.All)
             if (truck.PlayerId != 0 && truck.IsAlive) truck.State.lifetime += dt;
         TrackDistance();
+        TickAutosave();
 
         // Menu keys are the local client's UI, not truck input.
         var kb = Keyboard.current;
@@ -187,12 +188,12 @@ public class GameManager : MonoBehaviour
             var truck = TruckEntity.All[i];
             ProcessActions(truck, truck.ConsumeActions());
         }
-        if (kb != null && kb.f2Key.wasPressedThisFrame)
+        if (kb != null && DevMode.Enabled && kb.f2Key.wasPressedThisFrame)
         {
             speedIndex = (speedIndex + 1) % timeSpeeds.Length;
             ApplyTimeScale();
         }
-        if (kb != null && kb.f4Key.wasPressedThisFrame)
+        if (kb != null && DevMode.Enabled && kb.f4Key.wasPressedThisFrame)
         {
             slowIndex = (slowIndex + 1) % slowFactors.Length;
             ApplyTimeScale();
@@ -213,6 +214,20 @@ public class GameManager : MonoBehaviour
             else if (baseController.hangar != null && baseController.hangar.TryManualOpen(truck)) { }
             else baseController.TryOpenGate(truck);
         }
+    }
+
+    // Timed autosave so a crash or power cut out in the field loses minutes, not the whole trip since the last base visit.
+    // Same rules as the save on quit (the truck reloads at the base with what it carried). Real playing seconds only.
+    const float AutosaveInterval = 300f;
+    float autosaveTimer = AutosaveInterval;
+
+    void TickAutosave()
+    {
+        if (IsPaused || IsDefeated || IsTruckDead || (garage != null && garage.IsOpen)) return;
+        autosaveTimer -= Time.unscaledDeltaTime;
+        if (autosaveTimer > 0f) return;
+        autosaveTimer = AutosaveInterval;
+        Save();
     }
 
     void OnApplicationQuit()

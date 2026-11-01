@@ -38,7 +38,7 @@ public class TuningPanel : MonoBehaviour
     void Update()
     {
         var kb = Keyboard.current;
-        if (kb != null && kb.f3Key.wasPressedThisFrame)
+        if (kb != null && DevMode.Enabled && kb.f3Key.wasPressedThisFrame)
         {
             if (!built) Build();
             Visible = !Visible;

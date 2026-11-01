@@ -395,7 +395,7 @@ public class DebugOverlay : MonoBehaviour
     void Update()
     {
         var kb = Keyboard.current;
-        if (kb != null && kb.f1Key.wasPressedThisFrame)
+        if (kb != null && DevMode.Enabled && kb.f1Key.wasPressedThisFrame)
         {
             visible = !visible;
             panel.SetActive(visible);
@@ -409,7 +409,7 @@ public class DebugOverlay : MonoBehaviour
         FpsStress.Update(options, Time.deltaTime);
         stressText.text = FpsStress.Active ? FpsStress.Label(ants.AliveCount, fps) : "";
 
-        if (kb != null && kb.f5Key.wasPressedThisFrame) showCoords = !showCoords;
+        if (kb != null && DevMode.Enabled && kb.f5Key.wasPressedThisFrame) showCoords = !showCoords;
         var truck = showCoords ? game.LocalTruck : null;
         if (truck != null)
         {

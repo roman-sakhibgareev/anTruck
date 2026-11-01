@@ -1,6 +1,6 @@
 # Ants vanishing while chasing the truck
 
-**Status:** fix written 2026-10-17 in `AnthillSystem.Materialize`; NOT compiled and NOT play-tested (the editor was in Play Mode with the user's running game, so the lock/recompile was deliberately not taken). Root cause is from code reading; logs held nothing (Player.log/Editor.log are stubs, no exceptions).
+**Status:** fix written 2026-10-17 in `AnthillSystem.Materialize`; compiles (checked 2026-11-01 release audit); NOT play-tested (originally written while the editor was in Play Mode with the user's running game, so the lock/recompile was deliberately not taken). Root cause is from code reading; logs held nothing (Player.log/Editor.log are stubs, no exceptions).
 
 ## Symptom
 Ants chasing the truck suddenly disappear; earlier (a few versions back) ants appeared "out of nowhere" behind the truck.
@@ -20,7 +20,7 @@ Ants chasing the truck suddenly disappear; earlier (a few versions back) ants ap
 
 ## Known gaps
 - Other possible causes were not found but not excluded: the 800-ant cap cutting the group with the farthest anchor first; ant healing/last stand (ants run into the hill, by design).
-- Not compiled/tested. Test at the polygon: hill + truck driven to 310+ m from it with ants in pursuit; watch `AliveCount` stays stable.
+- Not play-tested (compiles). Test at the polygon: hill + truck driven to 310+ m from it with ants in pursuit; watch `AliveCount` stays stable.
 
 ## Implementation log
 - 2026-10-17: analysis, fix in `Materialize`, this doc.

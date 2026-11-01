@@ -1,6 +1,6 @@
 # Hill mega evolution
 
-Status: implemented by code reading only, NOT compiled or tested in the editor (2026-10-28). Balance untested.
+Status: implemented by code reading only, not tested in the editor (2026-10-28); compiles (checked 2026-11-01 release audit). Balance untested.
 
 Idea: a late-game "punishment for slowness". Hills the player leaves alone in the rear evolve into mega hives (Tier I / II / III = Brute / Titan / Horror hive, big -> bigger -> enormous) that lay giants.
 
@@ -26,7 +26,7 @@ Code: `AnthillSystem.Mega.cs` (UpdateMega, TryMegaEvolve, EvolveHill, MegaRoom, 
 | Giant raids | Unchanged: hive raids bypass the band wake gate, walk with giantBaseBias, capped by maxGiantRaids. |
 
 ## Known gaps
-- Not compiled / tested. Animation is procedural (shake + dust + scale pop), no dedicated mutation model or sound.
+- Not play-tested (compiles). Animation is procedural (shake + dust + scale pop), no dedicated mutation model or sound.
 - Giant scales are an unseen first pass (collision radius of a Horror is 22 m now; check pathing, hit capsules, model look at x2.2, limb/gib sizes). Real "big/bigger/enormous" models from Blender are still an option (Docs/Blender/REQUESTS.md row not added).
 - A consumed hill's soldiers just vanish into ruins-feral state; raids that targeted it keep their stale destination until they notice (same as a destroyed hill).
 - The view is re-sunk with the 22 m footprint of the old hive code; slopes may show gaps under a big model.

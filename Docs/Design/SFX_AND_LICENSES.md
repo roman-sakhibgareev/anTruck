@@ -1,6 +1,6 @@
 # Sound effects and licenses
 
-Status: gun shots (incl. rocket launch) use our own layered synthesized clips (`shot_*` + `tail_*`, uncompiled, not heard in game yet); explosions use recorded CC0 banks.
+Status: gun shots (incl. rocket launch) use our own layered synthesized clips (`shot_*` + `tail_*`, compiles, not heard in game yet); explosions use recorded CC0 banks.
 
 ## Where
 - `Assets/Scripts/Game/Sfx.cs`: synthesized fallback for every `Id`; `Bank(...)` replaces it with random variants from `Assets/Resources/Sfx/` (matched by file name prefix); `Tail(...)` adds an echo clip layered on a shot, at most once per gap (0.22-0.6 s) so automatic fire does not stack tails.

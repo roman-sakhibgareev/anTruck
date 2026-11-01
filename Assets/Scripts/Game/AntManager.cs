@@ -2978,20 +2978,36 @@ public partial class AntManager : MonoBehaviour
         if (!a.alive) return;
         a.stunUntil = Time.time + AmmoInfo.ElectricStun;
         AmmoVfx.Spark(a.AimPoint, 8);
-        var near = new List<Ant>();
+        // Shared scratch list (a nested Shock from inside Damage gets its own), no closures: this runs per electric hit.
+        bool outer = !shocking;
+        var near = outer ? shockScratch : new List<Ant>();
+        near.Clear();
         QueryRadius(a.position, AmmoInfo.ElectricArcRadius, near);
-        near.RemoveAll(o => o == a || !o.alive);
-        near.Sort((x, y) => (x.position - a.position).sqrMagnitude.CompareTo((y.position - a.position).sqrMagnitude));
+        for (int i = near.Count - 1; i >= 0; i--)
+            if (near[i] == a || !near[i].alive) near.RemoveAt(i);
+        shockCenter = a.position;
+        near.Sort(ByShockDistance);
         int n = Mathf.Min(AmmoInfo.ElectricArcTargets, near.Count);
-        for (int i = 0; i < n; i++)
+        shocking = true;
+        try
         {
-            near[i].stunUntil = Time.time + AmmoInfo.ElectricStun;
-            AmmoVfx.Arc(a.AimPoint, near[i].AimPoint);
-            DamageNumbersFx.Context = DamageNumbersFx.Kind.Electric;
-            Damage(near[i], damage * AmmoInfo.ElectricArcFactor, sourceId);
-            DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;
+            for (int i = 0; i < n; i++)
+            {
+                near[i].stunUntil = Time.time + AmmoInfo.ElectricStun;
+                AmmoVfx.Arc(a.AimPoint, near[i].AimPoint);
+                DamageNumbersFx.Context = DamageNumbersFx.Kind.Electric;
+                Damage(near[i], damage * AmmoInfo.ElectricArcFactor, sourceId);
+                DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;
+            }
         }
+        finally { if (outer) { shocking = false; near.Clear(); } }
     }
+
+    static readonly List<Ant> shockScratch = new List<Ant>();
+    static Vector3 shockCenter;
+    static bool shocking;
+    static readonly Comparison<Ant> ByShockDistance =
+        (x, y) => (x.position - shockCenter).sqrMagnitude.CompareTo((y.position - shockCenter).sqrMagnitude);
 
     // Damage over time every AmmoInfo.DotTick seconds (not every frame: each hit flashes the ant and can cut limbs).
     void UpdateStatus(Ant a, float dt)

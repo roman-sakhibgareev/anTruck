@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 
@@ -73,7 +74,7 @@ public static class SaveSystem
     }
 
     public static SlotState GetState(int slot) =>
-        ReadValid(slot, out _, out _) ? SlotState.Valid
+        ReadValidHeader(slot, out _) ? SlotState.Valid
         : File.Exists(SlotPath(slot)) || File.Exists(BackupPath(slot)) ? SlotState.Incompatible
         : SlotState.Empty;
 
@@ -102,7 +103,7 @@ public static class SaveSystem
         long bestTime = -1;
         for (int i = 1; i <= SlotCount; i++)
         {
-            if (!ReadValid(i, out var d, out _)) continue;
+            if (!ReadValidHeader(i, out var d)) continue;
             if (d.savedAtUtc > bestTime) { bestTime = d.savedAtUtc; best = i; }
         }
         return best;
@@ -111,7 +112,7 @@ public static class SaveSystem
     public static bool TryGetInfo(int slot, out SaveInfo info)
     {
         info = default;
-        if (!ReadValid(slot, out var data, out _)) return false;
+        if (!ReadValidHeader(slot, out var data)) return false;
         info.gameTime = data.gameTime;
         info.level = data.level;
         info.difficulty = data.difficulty;
@@ -128,6 +129,7 @@ public static class SaveSystem
     {
         data.version = Version;
         data.savedAtUtc = DateTime.UtcNow.Ticks;
+        headers.Clear();
         string path = SlotPath(slot);
         string tmp = path + ".tmp";
         try
@@ -171,6 +173,7 @@ public static class SaveSystem
         TryDelete(path + ".bak");
         TryDelete(path + ".tmp");
         WorldMarks.Delete(slot);
+        headers.Clear();
     }
 
     static void TryDelete(string path)
@@ -185,6 +188,43 @@ public static class SaveSystem
         if (TryRead(SlotPath(slot), out data)) return true;
         if (TryRead(BackupPath(slot), out data)) { fromBackup = true; return true; }
         return false;
+    }
+
+    // Only what the menus need; JsonUtility skips the rest of the file's fields.
+    [Serializable]
+    class SaveHeader
+    {
+        public int version;
+        public float gameTime;
+        public long savedAtUtc;
+        public int level;
+        public int difficulty;
+    }
+
+    struct CachedHeader { public DateTime stamp; public long length; public SaveHeader header; }
+    static readonly Dictionary<string, CachedHeader> headers = new Dictionary<string, CachedHeader>();
+
+    static bool ReadValidHeader(int slot, out SaveHeader header) =>
+        TryReadHeader(SlotPath(slot), out header) || TryReadHeader(BackupPath(slot), out header);
+
+    static bool TryReadHeader(string path, out SaveHeader header)
+    {
+        header = null;
+        try
+        {
+            var file = new FileInfo(path);
+            if (!file.Exists) return false;
+            if (headers.TryGetValue(path, out var c) && c.stamp == file.LastWriteTimeUtc && c.length == file.Length)
+                header = c.header;
+            else
+            {
+                try { header = JsonUtility.FromJson<SaveHeader>(File.ReadAllText(path)); }
+                catch (Exception e) { Debug.LogError($"Failed to read save {path}: {e.Message}"); }
+                headers[path] = new CachedHeader { stamp = file.LastWriteTimeUtc, length = file.Length, header = header };
+            }
+            return header != null && header.version == Version;
+        }
+        catch (Exception) { return false; }
     }
 
     static bool TryRead(string path, out SaveData data)
