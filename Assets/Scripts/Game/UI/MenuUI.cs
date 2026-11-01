@@ -424,7 +424,7 @@ public class MenuUI : MonoBehaviour
     // Shown only when the developer tools are on (DevMode: Editor, Development build or -dev).
     static readonly string HelpDebug =
         "\n" + SovietUI.Rich.Hi("Отладка") + "\n" +
-        "F1 — меню отладки\nF2 — скорость времени\nF3 — настройка езды\nF4 — замедление времени (x2, x5, x10)\nF5 — координаты машины";
+        "F1 — меню отладки\nF2 — скорость времени\nF3 — настройка езды\nF4 — замедление времени (x2, x5, x10)\nF5 — координаты машины\nF6 — директор муравьёв (отладка)";
 
     void BuildHelp(Transform root)
     {

@@ -24,7 +24,9 @@ public class DebugOverlay : MonoBehaviour
     Text coordsText;
     bool showCoords;
     Text directorText;
-    bool showDirector = true;
+    bool showDirector;
+    RectTransform canvasRt;
+    float reportLayoutWidth = -1f;
     float directorRefresh;
     bool visible;
     UpgradeType debugCard = UpgradeType.Damage;
@@ -47,20 +49,28 @@ public class DebugOverlay : MonoBehaviour
         canvasGo.transform.SetParent(transform, false);
         var canvas = canvasGo.GetComponent<Canvas>();
         canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-        canvas.sortingOrder = 2;
+        canvas.sortingOrder = 50; // above HUD, skills bar, cards and menus
         var scaler = canvasGo.GetComponent<CanvasScaler>();
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
-        scaler.matchWidthOrHeight = 0.5f;
+        scaler.matchWidthOrHeight = 1f; // canvas is always 1080 tall, so ultrawide never pushes the grid off screen
+        canvasRt = (RectTransform)canvasGo.transform;
 
         font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        panel = new GameObject("DebugPanel", typeof(RectTransform));
+        panel = new GameObject("DebugPanel", typeof(RectTransform), typeof(Image));
         panel.transform.SetParent(canvasGo.transform, false);
         var panelRt = (RectTransform)panel.transform;
         panelRt.anchorMin = Vector2.zero;
         panelRt.anchorMax = Vector2.one;
         panelRt.offsetMin = panelRt.offsetMax = Vector2.zero;
-        text = NewText(panel.transform, font, 20, TextAnchor.UpperLeft, new Vector2(20f, -600f), new Vector2(900f, -190f));
+        panel.GetComponent<Image>().color = new Color(0f, 0f, 0f, 0.6f); // dims the HUD behind the panel
+        // Report text: right of the button grid on wide screens, under it on narrow ones (LayoutReport).
+        text = NewText(panel.transform, font, 18, TextAnchor.UpperLeft, Vector2.zero, Vector2.zero);
+        text.horizontalOverflow = HorizontalWrapMode.Wrap;
+        text.verticalOverflow = VerticalWrapMode.Truncate;
+        text.resizeTextForBestFit = true;
+        text.resizeTextMinSize = 10;
+        text.resizeTextMaxSize = 18;
         BuildButtons();
         speedText = NewText(canvasGo.transform, font, 30, TextAnchor.UpperCenter, Vector2.zero, Vector2.zero, true);
         speedText.color = new Color(1f, 0.85f, 0.3f);
@@ -81,13 +91,13 @@ public class DebugOverlay : MonoBehaviour
         coordsRt.anchorMin = coordsRt.anchorMax = new Vector2(0.5f, 1f);
         coordsRt.offsetMin = new Vector2(-300f, -200f);
         coordsRt.offsetMax = new Vector2(300f, -160f);
-        // Ant Director readout (dev builds), on by default, hidden while the F1 panel shows the same lines.
-        directorText = NewText(canvasGo.transform, font, 17, TextAnchor.LowerLeft, Vector2.zero, Vector2.zero, true);
+        // F6: Ant Director readout (dev builds), top middle, off by default, hidden while the F1 panel shows the same lines.
+        directorText = NewText(canvasGo.transform, font, 17, TextAnchor.UpperCenter, Vector2.zero, Vector2.zero, true);
         directorText.color = new Color(0.75f, 0.9f, 1f);
         var dirRt = directorText.rectTransform;
-        dirRt.anchorMin = dirRt.anchorMax = new Vector2(0f, 0.5f);
-        dirRt.offsetMin = new Vector2(20f, -40f);
-        dirRt.offsetMax = new Vector2(900f, 60f);
+        dirRt.anchorMin = dirRt.anchorMax = new Vector2(0.5f, 1f);
+        dirRt.offsetMin = new Vector2(-700f, -270f);
+        dirRt.offsetMax = new Vector2(700f, -205f);
         panel.SetActive(false);
     }
 
@@ -225,7 +235,7 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Муравьям рядом: −задние", () => options.MaimNearbyAnts("Leg_L3", "Leg_R3"));
 
         Group("Муравейники");
-        AddToggle(() => showDirector, v => showDirector = v, "Директор на экране");
+        AddToggle(() => showDirector, v => showDirector = v, "Директор на экране (F6)");
         AddButton(() => "Директор: спровоцировать", () => anthills?.DebugProvoke());
         AddButton(() => "Директор: передышка вкл/выкл", () => anthills?.DebugDirectorRelax(!anthills.Relaxing));
         AddButton(() => "→ к ближайшему муравейнику", options.TeleportToNearestAnthill);
@@ -318,9 +328,11 @@ public class DebugOverlay : MonoBehaviour
             go.transform.SetParent(panel.transform, false);
             var rt = (RectTransform)go.transform;
             rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
-            float left = 20f + i * (width + 6f);
-            rt.offsetMin = new Vector2(left, TabTop - 38f);
-            rt.offsetMax = new Vector2(left + width, TabTop);
+            // Up to 8 tabs per row (1168 px, the grid width); a second row sits right under the first.
+            float left = 20f + (i % 8) * (width + 6f);
+            float top = TabTop - (i / 8) * 42f;
+            rt.offsetMin = new Vector2(left, top - 38f);
+            rt.offsetMax = new Vector2(left + width, top);
             tabImages.Add(go.GetComponent<Image>());
             go.GetComponent<Button>().onClick.AddListener(() => SetTab(index));
             var label = NewText(go.transform, font, 20, TextAnchor.MiddleCenter, Vector2.zero, Vector2.zero, true);
@@ -340,8 +352,32 @@ public class DebugOverlay : MonoBehaviour
             tabImages[i].color = i == tab ? new Color(0.75f, 0.55f, 0.15f, 0.95f) : new Color(0.15f, 0.18f, 0.24f, 0.9f);
     }
 
-    const float TabTop = -600f;
-    const float GridTop = -646f;
+    // Layout (canvas is 1080 tall): two tab rows at the top, 11 grid rows to y -532, report beside or below.
+    const float TabTop = -16f;
+    const float GridTop = -104f;
+    const float GridRight = 1180f;
+    const float GridBottom = -532f;
+
+    // Wide screens: report in the column right of the grid. Narrow: under the grid, full width.
+    void LayoutReport()
+    {
+        float w = canvasRt.rect.width;
+        if (Mathf.Approximately(w, reportLayoutWidth)) return;
+        reportLayoutWidth = w;
+        var rt = text.rectTransform;
+        rt.anchorMin = Vector2.zero;
+        rt.anchorMax = Vector2.one;
+        if (w - GridRight >= 560f)
+        {
+            rt.offsetMin = new Vector2(GridRight + 20f, 16f);
+            rt.offsetMax = new Vector2(-20f, -16f);
+        }
+        else
+        {
+            rt.offsetMin = new Vector2(20f, 16f);
+            rt.offsetMax = new Vector2(-20f, GridBottom - 12f);
+        }
+    }
 
     void AddToggle(Func<bool> get, Action<bool> set, string title)
     {
@@ -433,6 +469,7 @@ public class DebugOverlay : MonoBehaviour
         }
         else coordsText.text = "";
 
+        if (kb != null && DevMode.Enabled && kb.f6Key.wasPressedThisFrame) showDirector = !showDirector;
         bool dir = showDirector && !visible && DevMode.Enabled && anthills != null && anthills.Active && game.IsStarted;
         if (!dir) directorText.text = "";
         else if ((directorRefresh -= dt) <= 0f)
@@ -442,6 +479,7 @@ public class DebugOverlay : MonoBehaviour
         }
 
         if (!visible) return;
+        LayoutReport();
         text.text = BuildReport();
         foreach (var (label, caption) in buttons) label.text = caption();
     }
