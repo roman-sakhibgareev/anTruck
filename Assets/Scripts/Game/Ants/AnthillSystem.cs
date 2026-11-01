@@ -651,6 +651,8 @@ public partial class AnthillSystem : MonoBehaviour
         // Performance: only so many giant raids walk the map at once.
         if (h.abomination && settings.maxGiantRaids > 0 && GiantRaidCount() >= settings.maxGiantRaids) return;
         if (!settings.legacyRaids && !h.giants && !h.abomination && TryMusterRaid(h, raidSoldiers, level.raidWorkers)) return;
+        if (!Difficulty.Hardcore && GameTime < nextWaveAt) return;     // quiet break between waves (DIFFICULTY.md)
+        StartWaveBreak();
         var r = CreateRaid(h.position + RandomOffset(h.radius + 10f), raidSoldiers, level.raidWorkers, h.id);
         h.counts[(int)AntRoleType.Soldier] -= raidSoldiers;
         h.counts[(int)AntRoleType.Worker] -= level.raidWorkers;
@@ -663,6 +665,11 @@ public partial class AnthillSystem : MonoBehaviour
     }
 
     void RestAfterRaid(Anthill h) => h.nextRaidAt = GameTime + Difficulty.RaidRest(GameTime, GraceSeconds);
+
+    // Standard / Very easy: no new raid wave anywhere before this GameTime (not saved; a load starts with none).
+    float nextWaveAt;
+
+    void StartWaveBreak() => nextWaveAt = GameTime + Difficulty.WaveBreak(GameTime, GraceSeconds);
 
     Raid CreateRaid(Vector3 pos, int soldiers, int workers, int sourceId, int id = 0)
     {

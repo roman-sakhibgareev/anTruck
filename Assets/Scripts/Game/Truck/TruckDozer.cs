@@ -10,7 +10,7 @@ public class TruckDozer : MonoBehaviour
 {
     // Per tier (0 = none).
     public static readonly float[] DamageMul = { 1f, 1.6f, 2.5f, 4f };      // ram damage to the ant
-    public static readonly float[] SelfMul = { 1f, 0.6f, 0.35f, 0.15f };     // ram damage to the truck
+    public static readonly float[] SelfMul = { 1f, 0.5f, 0.25f, 0.1f };      // ram damage to the truck (also hull rams and front prop smashes)
     public static readonly float[] MinSpeed = { 10f, 8f, 6f, 4f };           // m/s from which a front hit is a ram
     public static readonly float[] StunMul = { 1f, 1.2f, 1.4f, 1.7f };
     public static readonly float[] GiantFactor = { 0.25f, 0.35f, 0.5f, 0.7f }; // share of the ram damage giants take

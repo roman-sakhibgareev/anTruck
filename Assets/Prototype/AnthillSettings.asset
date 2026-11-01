@@ -457,10 +457,11 @@ MonoBehaviour:
   queenReturnDelay: 8
   queenFlees: 1
   queenFleeSpeedMult: 1.4
-  queenEscapeDistance: 130
+  queenEscapeDistance: 350
+  queenEscapeMinRun: 400
   queenAllyReach: 12
   queenAllyRange: 500
-  queenFleeDistance: 250
+  queenFleeDistance: 450
   queenEscapeRetinue: 4
   queenSiteMin: 40
   queenSiteMax: 220

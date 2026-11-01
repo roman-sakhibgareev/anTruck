@@ -61,7 +61,12 @@ public partial class AnthillSystem
             m = c;
             break;
         }
-        if (m == null) m = new RaidMuster { anchor = h.position, target = h.raidTarget, created = now };
+        if (m == null)
+        {
+            // Standard / Very easy: one wave at a time, then a quiet break (DIFFICULTY.md).
+            if (!Difficulty.Hardcore && (GameTime < nextWaveAt || musters.Count > 0)) return true;
+            m = new RaidMuster { anchor = h.position, target = h.raidTarget, created = now };
+        }
 
         int need = Mathf.CeilToInt(m.target) - Committed(m);
         int unit = Mathf.Max(1, unitS + unitW);
@@ -168,6 +173,7 @@ public partial class AnthillSystem
         }
         if (m.phase > 0)
         {
+            StartWaveBreak();
             if (outcome > 0) MusterSuccesses++;
             else if (outcome < 0) MusterFailures++;
         }

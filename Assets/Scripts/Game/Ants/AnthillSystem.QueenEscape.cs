@@ -17,7 +17,11 @@ public partial class AnthillSystem
         h.queenFleeTarget = PickFleeTarget(h, h.position, from);
     }
 
-    // The nearest living allied hill in reach, else a point queenFleeDistance straight away from the threat.
+    // She only counts as escaped this far from her old hill (a hidden, dematerialized queen is judged by the truck alone).
+    bool RanFarEnough(Anthill h, Vector3 pos) => h.queenAnt == null || FlatDistance(pos, h.position) >= settings.queenEscapeMinRun;
+
+    // The nearest living allied hill in reach (and far enough from the old hill), else a point queenFleeDistance
+    // straight away from the threat.
     Vector3 PickFleeTarget(Anthill h, Vector3 queenPos, Vector3 threat)
     {
         Anthill best = null;
@@ -25,7 +29,7 @@ public partial class AnthillSystem
         for (int i = 0; i < anthills.Count; i++)
         {
             var o = anthills[i];
-            if (o == h || !o.IsAlive) continue;
+            if (o == h || !o.IsAlive || FlatDistance(h.position, o.position) < settings.queenEscapeMinRun) continue;
             float d = FlatDistance(queenPos, o.position);
             if (d < bestDist) { bestDist = d; best = o; }
         }
@@ -54,13 +58,14 @@ public partial class AnthillSystem
             var o = anthills[i];
             if (o != h && o.IsAlive && FlatDistance(pos, o.position) < o.radius + settings.queenAllyReach) atAlly = true;
         }
+        bool far = RanFarEnough(h, pos);
         bool safe = nearest == null || truckDist > settings.queenEscapeDistance;
-        if (safe || atAlly)
+        if (far && (safe || atAlly))
         {
             if (TryFoundFromFlight(h, pos)) return;
         }
-        // Reached the point she ran to but still chased: run on, away from the truck.
-        if (FlatDistance(pos, h.queenFleeTarget) < 8f && !atAlly)
+        // Reached the point she ran to but still chased (or not far enough yet): run on, away from the truck.
+        if (FlatDistance(pos, h.queenFleeTarget) < 8f && !(atAlly && far))
             h.queenFleeTarget = PickFleeTarget(h, pos, nearest != null ? nearest.transform.position : h.position);
     }
 

@@ -56,4 +56,17 @@ public static class Difficulty
         float p = Mathf.Clamp01((gameTime - graceEnd) / Mathf.Max(1f, RaidRampSeconds - graceEnd));
         return Mathf.Lerp(RaidRestStart, RaidRestEnd, p * p * (3f - 2f * p));
     }
+
+    // Global quiet break after a raid wave (a muster that set off, or a lone raid) before the next one may form:
+    // WaveBreakStart s right after the grace, easing to WaveBreakEnd s at RaidRampSeconds; Very easy x1.5, Hardcore 0.
+    // Only one muster gathers at a time on these difficulties.
+    public const float WaveBreakStart = 420f, WaveBreakEnd = 180f, VeryEasyWaveMul = 1.5f;
+
+    public static float WaveBreak(float gameTime, float graceEnd)
+    {
+        if (Hardcore) return 0f;
+        float p = Mathf.Clamp01((gameTime - graceEnd) / Mathf.Max(1f, RaidRampSeconds - graceEnd));
+        float s = Mathf.Lerp(WaveBreakStart, WaveBreakEnd, p * p * (3f - 2f * p));
+        return Current == GameDifficulty.VeryEasy ? s * VeryEasyWaveMul : s;
+    }
 }

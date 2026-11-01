@@ -61,6 +61,7 @@ Reading: the frame is CPU-bound in the editor (fps 84-118), so compare GPU ms. S
 
 ## Implementation log
 - 2026-10-10: settings, applier, fog scale, menu page, F1 toggles. Compiled clean. Eval test: tier 2 -> 150 m/4096, TAA applied to camera, SSAO/Bloom off, master off restores 50 m/2048, AA none, SSAO on; URP asset unchanged after exit.
+- 2026-11-01: FPS limit row (30 / 60 / Без огр., `GameSettings.FpsLimit` pref `gfx.fps`, default unlimited; capped modes turn vSync off; applied in `GraphicsApplier.ApplyNow`). Every multi-choice row (shadows, grass, AA, fog, day view, stats panel, resolution) is now a stepped slider (`MenuUI.ChoiceSliderRow`, `ResolutionSlider` applies on release); on/off rows stay buttons. Checked by menu screenshot only.
 
 ## PS1 style
 PS1 look is permanent (no toggle). It overrides render scale, upscaler, AA, SSAO, bloom, motion blur and vignette rows on this page (now ineffective). See PS1_STYLE.md.

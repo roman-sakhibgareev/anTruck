@@ -84,6 +84,11 @@ public class TruckDamage : MonoBehaviour
             ContactPoint cp = c.GetContact(i);
             if (cp.normal.y > groundNormalY) continue;
             if (!MapDestructibles.Ram(cp.point, cp.normal, preVelocity, entity.Body.mass, out float keep, out float dmgScale)) continue;
+            // Dozer (DOZER.md): a prop smashed with the front takes the tier's share of the impact.
+            var dozer = entity.Dozer;
+            if (dozer != null && dozer.Tier > 0 && Vector3.Dot(cp.point - transform.position, transform.forward) > 0f
+                && Vector3.Dot(-cp.normal, transform.forward) > 0.5f)
+                dmgScale *= TruckDozer.SelfMul[dozer.Tier];
             scale = Mathf.Min(scale, dmgScale);
             // Give back part of the speed the solver took.
             Vector3 v = entity.Body.linearVelocity;

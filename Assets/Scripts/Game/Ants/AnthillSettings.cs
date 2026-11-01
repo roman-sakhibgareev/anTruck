@@ -208,13 +208,15 @@ public class AnthillSettings : ScriptableObject
     public bool queenFlees = true;
     public float queenFleeSpeedMult = 1.4f;
     [Tooltip("She is saved once no truck is within this distance of her, m.")]
-    public float queenEscapeDistance = 130f;
+    public float queenEscapeDistance = 350f;
+    [Tooltip("...and only once she is at least this far from her old hill, m (allied hills nearer than this are not refuges).")]
+    public float queenEscapeMinRun = 400f;
     [Tooltip("...or once she reaches an allied hill (within its radius + this), m.")]
     public float queenAllyReach = 12f;
     [Tooltip("Allied hills farther than this are not worth running to: she runs straight away from the truck instead, m.")]
     public float queenAllyRange = 500f;
     [Tooltip("With no ally: how far away from the truck she aims, m.")]
-    public float queenFleeDistance = 250f;
+    public float queenFleeDistance = 450f;
     [Tooltip("Workers that come along with the saved queen to build her new hill.")]
     public int queenEscapeRetinue = 4;
     [Tooltip("Open ground for her new hill is searched this far from where she was saved, m.")]

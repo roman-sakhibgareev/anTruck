@@ -20,8 +20,8 @@ public class MenuUI : MonoBehaviour
     readonly Button[] slotCards = new Button[SaveSystem.SlotCount];
     readonly Text[] slotLabels = new Text[SaveSystem.SlotCount];
     readonly Button[] slotDeletes = new Button[SaveSystem.SlotCount];
-    Text statsLabel, followLabel, fullscreenLabel, resolutionLabel, invertLabel, invertManualLabel;
-    Text gfxMasterLabel, gfxShadowsLabel, gfxGrassLabel, gfxAaLabel, gfxStpLabel, gfxSsaoLabel, gfxBloomLabel, gfxBlurLabel, gfxVignetteLabel, gfxFogValue, gfxViewDistValue, gfxDamageNumbersLabel, gfxStreakLabel;
+    Text followLabel, fullscreenLabel, invertLabel, invertManualLabel;
+    Text gfxMasterLabel, gfxStpLabel, gfxSsaoLabel, gfxBloomLabel, gfxBlurLabel, gfxVignetteLabel, gfxDamageNumbersLabel, gfxStreakLabel;
     MenuBackdrop backdrop;
 
     const float PanelX = 340f;          // centre of the left column
@@ -385,8 +385,8 @@ public class MenuUI : MonoBehaviour
         SliderRow(t, "Размер интерфейса", y -= pitch, GameSettings.MinUiScale, GameSettings.MaxUiScale, 0.1f,
             () => GameSettings.UiScale, v => GameSettings.UiScale = v, percent, true);
 
-        ToggleRow(t, "Статистика (верх справа, клавиша I)", y -= pitch,
-            () => GameSettings.StatsPanel = (GameSettings.StatsPanel + 1) % 3, out statsLabel);
+        ChoiceSliderRow(t, "Статистика (верх справа, клавиша I)", y -= pitch, 3,
+            () => GameSettings.StatsPanel, v => GameSettings.StatsPanel = v, GameUI.StatsModeName);
         ToggleRow(t, "Камера следует за грузовиком\n<size=20>(через 10 с без движения мыши)</size>", y -= pitch,
             () => GameSettings.CameraFollow = !GameSettings.CameraFollow, out followLabel);
         ToggleRow(t, "Инвертировать вертикаль (обзор)", y -= pitch,
@@ -394,7 +394,7 @@ public class MenuUI : MonoBehaviour
         ToggleRow(t, "Инвертировать вертикаль (ручной огонь)", y -= pitch,
             () => GameSettings.InvertVerticalManual = !GameSettings.InvertVerticalManual, out invertManualLabel);
         ToggleRow(t, "Полный экран", y -= pitch, () => { ScreenSetup.ToggleFullscreen(); RefreshScreenLater(); }, out fullscreenLabel);
-        ResolutionDropdown(t, "Разрешение экрана", y -= pitch);
+        ResolutionSlider(t, "Разрешение экрана", y -= pitch);
 
         var hint = SovietUI.Label("Hint", t, 20, TextAnchor.MiddleCenter, false);
         hint.text = "Камера крутится движением мыши. Зажми Alt, чтобы освободить курсор.";
@@ -547,25 +547,32 @@ public class MenuUI : MonoBehaviour
         var plate = SovietUI.LargePanel("Plate", bg.transform);
         UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1160f, 900f));
         var banner = SovietUI.RedPlate("Banner", plate.transform);
-        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 376f), new Vector2(620f, 84f));
+        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 390f), new Vector2(620f, 84f));
         var title = SovietUI.Label("Title", banner.transform, 54, TextAnchor.MiddleCenter);
         title.text = "ГРАФИКА";
         UIFactory.Stretch(title.rectTransform);
         var t = plate.transform;
 
-        const float pitch = 43f;
-        float y = 334f;
+        const float pitch = 41f;
+        float y = 316f;
         ToggleRow(t, "Улучшенная графика (общий выключатель)", y, () => GameSettings.GfxEnhanced = !GameSettings.GfxEnhanced, out gfxMasterLabel);
-        ToggleRow(t, "Тени (дальность)", y -= pitch, () => GameSettings.ShadowQuality = (GameSettings.ShadowQuality + 1) % (GameSettings.MaxShadowQuality + 1), out gfxShadowsLabel);
-        ToggleRow(t, "Трава (дальность и густота)", y -= pitch, () => GameSettings.GrassQuality = (GameSettings.GrassQuality + 1) % (GameSettings.MaxGrassQuality + 1), out gfxGrassLabel);
-        ToggleRow(t, "Сглаживание", y -= pitch, () => GameSettings.AntiAliasing = (GameSettings.AntiAliasing + 1) % (GameSettings.MaxAntiAliasing + 1), out gfxAaLabel);
+        ChoiceSliderRow(t, "Ограничение FPS", y -= pitch, GameSettings.MaxFpsLimit + 1,
+            () => GameSettings.FpsLimit, v => GameSettings.FpsLimit = v, v => GameSettings.FpsLimitNames[v]);
+        ChoiceSliderRow(t, "Тени (дальность)", y -= pitch, GameSettings.MaxShadowQuality + 1,
+            () => GameSettings.ShadowQuality, v => GameSettings.ShadowQuality = v, v => ShadowNames[v]);
+        ChoiceSliderRow(t, "Трава (дальность и густота)", y -= pitch, GameSettings.MaxGrassQuality + 1,
+            () => GameSettings.GrassQuality, v => GameSettings.GrassQuality = v, v => GrassNames[v]);
+        ChoiceSliderRow(t, "Сглаживание", y -= pitch, GameSettings.MaxAntiAliasing + 1,
+            () => GameSettings.AntiAliasing, v => GameSettings.AntiAliasing = v, v => AaNames[v]);
         ToggleRow(t, "Апскейлер STP", y -= pitch, () => GameSettings.UpscalerStp = !GameSettings.UpscalerStp, out gfxStpLabel);
         ToggleRow(t, "Затенение углов (SSAO)", y -= pitch, () => GameSettings.Ssao = !GameSettings.Ssao, out gfxSsaoLabel);
         ToggleRow(t, "Свечение (Bloom)", y -= pitch, () => GameSettings.Bloom = !GameSettings.Bloom, out gfxBloomLabel);
         ToggleRow(t, "Размытие движения", y -= pitch, () => GameSettings.MotionBlur = !GameSettings.MotionBlur, out gfxBlurLabel);
         ToggleRow(t, "Виньетка", y -= pitch, () => GameSettings.Vignette = !GameSettings.Vignette, out gfxVignetteLabel);
-        gfxFogValue = StepperRow(t, "Туман и дымка", y -= pitch, d => GameSettings.FogHalves += d);
-        gfxViewDistValue = StepperRow(t, "Дальность видимости днём", y -= pitch, d => GameSettings.ViewDistHalves += d);
+        ChoiceSliderRow(t, "Туман и дымка", y -= pitch, 5,
+            () => GameSettings.FogHalves, v => GameSettings.FogHalves = v, v => v == 0 ? "нет" : $"x{v * 0.5f:0.#}");
+        ChoiceSliderRow(t, "Дальность видимости днём", y -= pitch, 5,
+            () => GameSettings.ViewDistHalves - 2, v => GameSettings.ViewDistHalves = v + 2, v => $"x{(v + 2) * 0.5f:0.#}");
         ToggleRow(t, "Цифры урона", y -= pitch, () => GameSettings.DamageNumbers = !GameSettings.DamageNumbers, out gfxDamageNumbersLabel);
         ToggleRow(t, "Серия убийств", y -= pitch, () => GameSettings.KillStreakHud = !GameSettings.KillStreakHud, out gfxStreakLabel);
         SliderRow(t, "Дальность видимости врагов", y -= pitch, GameSettings.MinAntView, GameSettings.MaxAntView, 1f,
@@ -595,8 +602,6 @@ public class MenuUI : MonoBehaviour
         UIFactory.PlaceCentered((RectTransform)button.transform, new Vector2(0.5f, 0.5f), new Vector2(290f, y), new Vector2(260f, 54f));
     }
 
-    GameObject resolutionList;
-
     // Screen.SetResolution takes effect a frame or two later; refresh the labels once it has.
     void RefreshScreenLater() { StartCoroutine(RefreshScreenRoutine()); }
     System.Collections.IEnumerator RefreshScreenRoutine()
@@ -604,77 +609,39 @@ public class MenuUI : MonoBehaviour
         for (int i = 0; i < 4; i++) { yield return null; RefreshSettings(); }
     }
 
-    // "Name   [current v]" row; the button opens a list of monitor resolutions above it.
-    void ResolutionDropdown(Transform parent, string name, float y)
+    // Monitor resolutions as a slider (smallest left); applied when the handle is let go.
+    void ResolutionSlider(Transform parent, string name, float y)
     {
-        var label = SovietUI.Label("Name", parent, 28, TextAnchor.MiddleLeft);
-        label.text = name;
-        UIFactory.PlaceCentered(label.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-170f, y), new Vector2(560f, 60f));
-        var button = SovietUI.Button("Resolution", parent, () => ToggleResolutionList(parent, y), out resolutionLabel, 28);
-        UIFactory.PlaceCentered((RectTransform)button.transform, new Vector2(0.5f, 0.5f), new Vector2(290f, y), new Vector2(260f, 54f));
-    }
-
-    void ToggleResolutionList(Transform parent, float rowY)
-    {
-        if (resolutionList != null) { Destroy(resolutionList); resolutionList = null; return; }
         var list = ScreenSetup.Resolutions();
-        list.Reverse();
-        const float item = 42f;
-        const int maxVisible = 6;
-        var box = SovietUI.Panel("ResolutionList", parent);
-        resolutionList = box.gameObject;
-        float viewH = Mathf.Min(list.Count, maxVisible) * item;
-        float h = viewH + 16f;
-        UIFactory.PlaceCentered(box.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(290f, rowY + 27f + h * 0.5f), new Vector2(260f, h));
-
-        var viewGo = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
-        var view = (RectTransform)viewGo.transform;
-        view.SetParent(box.transform, false);
-        UIFactory.PlaceCentered(view, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(250f, viewH));
-        var contentGo = new GameObject("Content", typeof(RectTransform));
-        var content = (RectTransform)contentGo.transform;
-        content.SetParent(view, false);
-        content.anchorMin = new Vector2(0f, 1f); content.anchorMax = new Vector2(1f, 1f); content.pivot = new Vector2(0.5f, 1f);
-        content.anchoredPosition = Vector2.zero;
-        content.sizeDelta = new Vector2(0f, list.Count * item);
-        var scroll = viewGo.AddComponent<ScrollRect>();
-        scroll.viewport = view; scroll.content = content;
-        scroll.horizontal = false; scroll.vertical = true;
-        scroll.movementType = ScrollRect.MovementType.Clamped;
-        scroll.scrollSensitivity = item;
-
-        for (int i = 0; i < list.Count; i++)
+        list.Sort((a, b) => (a.x * a.y).CompareTo(b.x * b.y));
+        if (list.Count == 0) list.Add(new Vector2Int(Screen.width, Screen.height));
+        int Current()
         {
-            var r = list[i];
-            var b = SovietUI.Button("Res", content, () =>
+            int best = 0, bestD = int.MaxValue;
+            for (int i = 0; i < list.Count; i++)
             {
-                Screen.SetResolution(r.x, r.y, Screen.fullScreenMode);
-                Destroy(resolutionList); resolutionList = null;
-                RefreshScreenLater();
-            }, out var l, 26);
-            l.text = $"{r.x}x{r.y}";
-            UIFactory.PlaceCentered((RectTransform)b.transform, new Vector2(0.5f, 1f), new Vector2(0f, -item * (i + 0.5f)), new Vector2(230f, item - 4f));
+                int d = Mathf.Abs(list[i].x - Screen.width) + Mathf.Abs(list[i].y - Screen.height);
+                if (d < bestD) { bestD = d; best = i; }
+            }
+            return best;
         }
-        // Start scrolled to the current resolution.
-        int cur = list.IndexOf(new Vector2Int(Screen.width, Screen.height));
-        if (cur > 0) content.anchoredPosition = new Vector2(0f, Mathf.Clamp(item * cur - viewH * 0.5f, 0f, Mathf.Max(0f, list.Count * item - viewH)));
+        SliderRow(parent, name, y, 0f, Mathf.Max(1, list.Count - 1), 1f, () => Current(), v =>
+        {
+            var r = list[Mathf.Clamp(Mathf.RoundToInt(v), 0, list.Count - 1)];
+            if (r.x == Screen.width && r.y == Screen.height) return;
+            Screen.SetResolution(r.x, r.y, Screen.fullScreenMode);
+            RefreshScreenLater();
+        }, v => { var r = list[Mathf.Clamp(Mathf.RoundToInt(v), 0, list.Count - 1)]; return $"{r.x}x{r.y}"; }, true);
     }
 
-    // "Name   [-] value [+]" row; returns the value label.
-    Text StepperRow(Transform parent, string name, float y, Action<int> step)
+    // A setting with a few named options, as a stepped slider (0..count-1). Stored only when the step changes.
+    void ChoiceSliderRow(Transform parent, string name, float y, int count, Func<int> get, Action<int> set, Func<int, string> format)
     {
-        var label = SovietUI.Label(name, parent, 28, TextAnchor.MiddleLeft);
-        label.text = name;
-        UIFactory.PlaceCentered(label.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-170f, y), new Vector2(560f, 54f));
-        var minus = SovietUI.Button("Minus", parent, () => { step(-1); RefreshSettings(); }, out var mLabel, 34);
-        mLabel.text = "−";
-        UIFactory.PlaceCentered((RectTransform)minus.transform, new Vector2(0.5f, 0.5f), new Vector2(192f, y), new Vector2(56f, 54f));
-        var value = SovietUI.Label("Value", parent, 28, TextAnchor.MiddleCenter);
-        UIFactory.PlaceCentered(value.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(290f, y), new Vector2(120f, 54f));
-        var plus = SovietUI.Button("Plus", parent, () => { step(1); RefreshSettings(); }, out var pLabel, 34);
-        pLabel.text = "+";
-        UIFactory.PlaceCentered((RectTransform)plus.transform, new Vector2(0.5f, 0.5f), new Vector2(388f, y), new Vector2(56f, 54f));
-        return value;
+        SliderRow(parent, name, y, 0f, Mathf.Max(1, count - 1), 1f, () => get(), v =>
+        {
+            int i = Mathf.Clamp(Mathf.RoundToInt(v), 0, count - 1);
+            if (i != get()) set(i);
+        }, v => format(Mathf.Clamp(Mathf.RoundToInt(v), 0, count - 1)));
     }
 
     // "Name   ----o----  value" row. `get` reads the stored setting (used to sync the handle when the
@@ -688,7 +655,7 @@ public class MenuUI : MonoBehaviour
         label.text = name;
         UIFactory.PlaceCentered(label.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-170f, y), new Vector2(560f, 54f));
         var value = SovietUI.Label("Value", parent, 28, TextAnchor.MiddleCenter);
-        UIFactory.PlaceCentered(value.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(410f, y), new Vector2(120f, 54f));
+        UIFactory.PlaceCentered(value.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(425f, y), new Vector2(170f, 54f));
 
         var go = new GameObject("Slider", typeof(RectTransform), typeof(Slider));
         go.transform.SetParent(parent, false);
@@ -750,19 +717,14 @@ public class MenuUI : MonoBehaviour
 
     void RefreshSettings()
     {
-        statsLabel.text = GameUI.StatsModeName(GameSettings.StatsPanel);
         foreach (var sync in sliderSyncs) sync();
         followLabel.text = GameSettings.CameraFollow ? "Вкл" : "Выкл";
         invertManualLabel.text = GameSettings.InvertVerticalManual ? "Вкл" : "Выкл";
         invertLabel.text = GameSettings.InvertVertical ? "Вкл" : "Выкл";
         fullscreenLabel.text = Screen.fullScreenMode != FullScreenMode.Windowed ? "Вкл" : "Выкл";
-        resolutionLabel.text = $"{Screen.width}x{Screen.height}";
 
         string OnOff(bool v) => v ? "Вкл" : "Выкл";
         gfxMasterLabel.text = OnOff(GameSettings.GfxEnhanced);
-        gfxShadowsLabel.text = ShadowNames[GameSettings.ShadowQuality];
-        gfxGrassLabel.text = GrassNames[GameSettings.GrassQuality];
-        gfxAaLabel.text = AaNames[GameSettings.AntiAliasing];
         gfxStpLabel.text = OnOff(GameSettings.UpscalerStp);
         gfxSsaoLabel.text = OnOff(GameSettings.Ssao);
         gfxBloomLabel.text = OnOff(GameSettings.Bloom);
@@ -770,13 +732,10 @@ public class MenuUI : MonoBehaviour
         gfxVignetteLabel.text = OnOff(GameSettings.Vignette);
         gfxDamageNumbersLabel.text = OnOff(GameSettings.DamageNumbers);
         gfxStreakLabel.text = OnOff(GameSettings.KillStreakHud);
-        gfxViewDistValue.text = $"x{GameSettings.ViewDistHalves * 0.5f:0.#}";
-        gfxFogValue.text = GameSettings.FogHalves == 0 ? "нет" : $"x{GameSettings.FogHalves * 0.5f:0.#}";
     }
 
     void ShowSettings(bool show)
     {
-        if (resolutionList != null) resolutionList.SetActive(false);
         if (show) RefreshSettings();
         settingsMenu.SetActive(show);
     }

@@ -187,6 +187,19 @@ public static class GameSettings
         set { PlayerPrefs.SetInt("cards.autoPick", value & 7); PlayerPrefs.Save(); }
     }
 
+    // Frame rate cap: 0 = 30, 1 = 60, 2 = unlimited (default). A cap turns vsync off so targetFrameRate applies.
+    // Not under the graphics master switch.
+    public const int MaxFpsLimit = 2;
+    public static readonly string[] FpsLimitNames = { "30", "60", "Без огр." };
+    public static int FpsLimit { get => GfxInt("gfx.fps", 2, 0, MaxFpsLimit); set => SetGfxInt("gfx.fps", value, 0, MaxFpsLimit); }
+
+    public static void ApplyFpsLimit()
+    {
+        int l = FpsLimit;
+        if (l < MaxFpsLimit) QualitySettings.vSyncCount = 0;
+        Application.targetFrameRate = l == 0 ? 30 : l == 1 ? 60 : -1;
+    }
+
     // Weather fog / haze density multiplier in halves (0 = no weather fog, 2 = original, 4 = double).
     public static int FogHalves { get => GfxInt("gfx.fog", 2, 0, 4); set => SetGfxInt("gfx.fog", value, 0, 4); }
     public static float FogScale => GfxEnhanced ? FogHalves * 0.5f : 1f;

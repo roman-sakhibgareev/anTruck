@@ -87,6 +87,7 @@ public class GraphicsApplier : MonoBehaviour
 
     void ApplyNow()
     {
+        GameSettings.ApplyFpsLimit();
         Capture();
         if (urp == null) return;
         bool on = GameSettings.GfxEnhanced;

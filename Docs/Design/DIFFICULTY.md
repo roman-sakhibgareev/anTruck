@@ -47,3 +47,4 @@ No scene rebuild needed (UI is built at runtime). Committed only the files liste
 ## Implementation log
 - 2026-10-17: added Difficulty system, hooks, save field, menu UI, doc.
 - 2026-11-01: added Хардкор (= old Standard); Standard/Very easy get the soft ant curve (grace x1.5, anger x0.7, raid rest 300->75 s, growth x1.1, cap 120). Toggle cycles Very easy -> Standard -> Hardcore.
+- 2026-11-01: global wave break on Standard/Very easy (user: nonstop raids at 15 min). After a muster sets off or a lone/giant raid launches, no new wave for `Difficulty.WaveBreak` (420 s after grace easing to 180 s at 90 min; Very easy x1.5; Hardcore none), and only one muster gathers at a time. `nextWaveAt` is not saved (resets on load). Not play-tested.

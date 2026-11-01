@@ -1351,7 +1351,9 @@ public partial class AntManager : MonoBehaviour
             if (impactSpeed >= roadkillSpeed && a.Role != AntRoleType.Queen && a.rammedTimer <= 0f)
             {
                 a.rammedTimer = roadkillCooldown;
-                RamImpact(a, truck, closest, 1f, 1f, impactSpeed);
+                // A fitted dozer reinforces the frame: hull rams also take the tier's share (DOZER.md).
+                float self = truck.Dozer != null ? TruckDozer.SelfMul[truck.Dozer.Tier] : 1f;
+                RamImpact(a, truck, closest, 1f, self, impactSpeed);
                 if ((a.affixes & EliteAffix.Spiked) != 0)
                 {
                     WorldActions.ApplyDamage(truck.Id, settings.spikeDamage, a.id);

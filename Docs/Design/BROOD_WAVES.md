@@ -41,3 +41,4 @@ After you kill a hill's guard, one ant keeps coming out every `productionInterva
 - 2026-11-01: brood waves + brood bar (AnthillSystem.Brood.cs, Produce hook, GameUI brood bar, AnthillSettings "Brood waves").
 - 2026-11-01: queen's own brood instead of paying from the hill; queen escape and founding (AnthillSystem.QueenEscape.cs, QueenIntent flee branch, queen bar "кладка"); productionInterval L1..L9 = 12..6 s (asset too).
 - 2026-11-01: queen brood x2 (12 + 4/level), regen 0.1/s; queen grows 6%/level; queenless hill: no shield replacement, brood bar says so.
+- 2026-11-01: queen runs far before founding: `queenEscapeMinRun` 400 m from her old hill (allies closer are not flee targets), truck at least `queenEscapeDistance` 350 m behind, flee scan 450 m (asset too). Defender squirting checked in code (`AntManager.QueenLayDefenders`: 2-4 soldiers from her rear every 6-14 s while the truck is within 60 m, paid from her brood); not play-tested.

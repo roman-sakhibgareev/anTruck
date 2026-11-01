@@ -9,9 +9,9 @@ User request: "buldoze upgrade for ramming the enemies most efficiently (and rem
 
   | Tier | Part | Price | Ram dmg | From | Truck takes | Stun | Giants take | Shove | Speed |
   |---|---|---|---|---|---|---|---|---|---|
-  | 1 | `dozer_t1` Таранные брусья | 350 | ×1.6 | 8 m/s | 60% | ×1.2 | 35% | — | 0 |
-  | 2 | `dozer_t2` Бульдозерный отвал | 1100 | ×2.5 | 6 m/s | 35% | ×1.4 | 50% | 0.6 × speed | −3% |
-  | 3 | `dozer_t3` Танковый отвал | 2800 | ×4 | 4 m/s | 15% | ×1.7 | 70% | 0.9 × speed | −6% |
+  | 1 | `dozer_t1` Таранные брусья | 350 | ×1.6 | 8 m/s | 50% | ×1.2 | 35% | — | 0 |
+  | 2 | `dozer_t2` Бульдозерный отвал | 1100 | ×2.5 | 6 m/s | 25% | ×1.4 | 50% | 0.6 × speed | −3% |
+  | 3 | `dozer_t3` Танковый отвал | 2800 | ×4 | 4 m/s | 10% | ×1.7 | 70% | 0.9 × speed | −6% |
   (no dozer: hull ram from 10 m/s, giants 25%.)
 - Only the **front** counts: the blade has its own contact box in front of the hull (`TruckDozer.ClosestPoint`). An ant touching it while the truck drives forward at the tier's minimum speed is rammed (damage, stun, truck damage scaled down); slower, the blade only plows ants aside. Side and rear contacts use the old hull ram.
 - From tier 2 Spiked elites no longer hurt the truck on a blade ram. Shove: ants are thrown sideways-forward (giants 15%, shield ants 50%), max 14 m/s, decaying (`Ant.shove`).
@@ -50,3 +50,4 @@ Procedural boxes (`ArmorKit.Builder`, not breakable), fitted per chassis from th
 
 ## Implementation log
 - 2026-11-01: slot, 3 tiers, blade contact / ram / shove, procedural models, Ram card disabled.
+- 2026-11-01: truck share of ram damage 50/25/10% (user: 10% at the tank blade); now also on hull rams (side/corner) and on props smashed with the front (`TruckDamage.RamScenery`). Compiles offline, not play-tested.
