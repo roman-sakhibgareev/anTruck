@@ -483,7 +483,7 @@ public class GameManager : MonoBehaviour
         var trailerArmor = state.trailerArmor;
         var trailerArmorHits = state.trailerArmorHits;
         float armorHits = state.armorHits;   // a chassis switch below would unpark another value
-        if (truck.Chassis != null) truck.Chassis.Select(state.modelId);
+        if (truck.Chassis != null) truck.Loadout.SelectChassisForRestore(truck.Chassis, state.modelId);   // keeps the parked trucks as saved
         truck.Loadout.Restore(parts, weaponIds, mountSet, ownedSets, stockIds, stockCounts, trailerCount, trailerIds, trailerHealth, trailerArmor, trailerArmorHits);
         state.armorHits = armorHits;
         truck.Stats.RefreshCards();

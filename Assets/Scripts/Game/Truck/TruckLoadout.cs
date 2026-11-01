@@ -144,7 +144,55 @@ public class TruckLoadout : MonoBehaviour
         int trailers = Previewing ? TruckTrailers.CountOf(committed.trailerLayout) : TrailerCount;
         for (int t = 0; t < trailers; t++)
             if ((Previewing ? committed.trailerParts[t] : trailerParts[t]) == part) onMounts++;
-        return WeaponOwned(part) - onMounts;
+        return WeaponOwned(part) - onMounts - WeaponOnOtherTrucks(part);
+    }
+
+    // Copies of 'part' left on the guns of the parked trucks (they stay owned; WEAPON_PLATFORMS.md).
+    public int WeaponOnOtherTrucks(TruckPart part) => part == null ? 0 : ParkedWeapon(part.id, false, out _);
+
+    // Takes one copy of 'part' off a parked truck so it can go on this one (free, no stock change);
+    // 'chassisName' = the truck it came from. False when no parked truck carries it.
+    public bool TakeWeaponFromParked(TruckPart part, out string chassisName)
+    {
+        chassisName = null;
+        if (part == null || Previewing || ParkedWeapon(part.id, true, out chassisName) == 0) return false;
+        SyncState();
+        return true;
+    }
+
+    // Name of a parked truck that carries 'part' (null when none).
+    public string ParkedTruckWith(TruckPart part)
+    {
+        if (part == null) return null;
+        ParkedWeapon(part.id, false, out string name);
+        return name;
+    }
+
+    // Counts (or, with 'take', removes the first) copies of gun 'id' on the parked trucks; 'chassisName' = the first one's truck.
+    int ParkedWeapon(string id, bool take, out string chassisName)
+    {
+        chassisName = null;
+        var list = GetComponent<TruckEntity>().State.parkedTrucks;
+        if (list == null || id == null) return 0;
+        string current = CommittedChassis;
+        int n = 0;
+        foreach (var p in list)
+        {
+            if (p == null || p.chassis == current) continue;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                var guns = pass == 0 ? p.weapons : p.trailerWeapons;
+                if (guns == null) continue;
+                for (int i = 0; i < guns.Length; i++)
+                {
+                    if (guns[i] != id) continue;
+                    if (n == 0) chassisName = TruckSpecs.Get(p.chassis) != null ? TruckSpecs.Get(p.chassis).name : p.chassis;
+                    if (take) { guns[i] = null; return 1; }
+                    n++;
+                }
+            }
+        }
+        return n;
     }
 
     public void AddWeaponStock(TruckPart part, int delta = 1)
@@ -180,6 +228,18 @@ public class TruckLoadout : MonoBehaviour
         var seen = new System.Collections.Generic.Dictionary<string, int>();
         foreach (var w in AllInstalledWeapons())
             seen[w.id] = (seen.TryGetValue(w.id, out int n) ? n : 0) + 1;
+        // The guns left on the parked trucks are owned too.
+        var parked = GetComponent<TruckEntity>().State.parkedTrucks;
+        string current = CommittedChassis;
+        if (parked != null)
+            foreach (var p in parked)
+            {
+                if (p == null || p.chassis == current) continue;
+                foreach (var guns in new[] { p.weapons, p.trailerWeapons })
+                    if (guns != null)
+                        foreach (var id in guns)
+                            if (id != null && catalog.Find(id) != null) seen[id] = (seen.TryGetValue(id, out int k) ? k : 0) + 1;
+            }
         foreach (var kv in seen)
             if (WeaponOwned(catalog.Find(kv.Key)) < kv.Value) stock[kv.Key] = kv.Value;
     }
@@ -249,7 +309,15 @@ public class TruckLoadout : MonoBehaviour
     // chassis change parks them in TruckState.parkedTrucks and puts on what the new truck had (defaults when new).
     // Equipment, skills, ammo and the guns stay with the player. All of it is lost with the truck (GameManager.ResetTruck).
     public static readonly PartSlot[] TruckBoundSlots = { PartSlot.Wheels, PartSlot.Armor, PartSlot.Cargo, PartSlot.Fuel, PartSlot.Dozer };
-    bool noPark;   // EndPreview goes back to the committed chassis: the previewed one keeps nothing
+    bool noPark;   // EndPreview / a save load: the chassis switch neither parks nor unparks (Restore follows)
+
+    // Loading a save: the scene's truck is not parked over the saved parked one (GameManager.ApplyTruckState).
+    public void SelectChassisForRestore(TruckChassis chassis, string id)
+    {
+        noPark = true;
+        try { chassis.Select(id); }
+        finally { noPark = false; }
+    }
 
     ParkedTruck FindParked(string chassis)
     {
@@ -258,7 +326,8 @@ public class TruckLoadout : MonoBehaviour
         return null;
     }
 
-    void Park(string chassis)
+    // 'guns' = the truck mounts' weapons (RefitMounts has already taken them off); the trailer guns are still on.
+    void Park(string chassis, TruckPart[] guns)
     {
         var state = GetComponent<TruckEntity>().State;
         var p = new ParkedTruck
@@ -280,17 +349,31 @@ public class TruckLoadout : MonoBehaviour
             var part = installed[(int)TruckBoundSlots[i]];
             p.parts[i] = part != null && !part.isDefault ? part.id : null;
         }
+        // The guns stay on the truck (WEAPON_PLATFORMS.md): still owned, free to move to another truck from the garage.
+        p.weapons = Ids(guns ?? new TruckPart[0]);
+        p.trailerWeapons = new string[TrailerCount];
+        for (int t = 0; t < TrailerCount; t++) p.trailerWeapons[t] = trailerParts[t] != null ? trailerParts[t].id : null;
         var list = new System.Collections.Generic.List<ParkedTruck>();
         if (state.parkedTrucks != null) foreach (var q in state.parkedTrucks) if (q != null && q.chassis != chassis) list.Add(q);
         list.Add(p);
         state.parkedTrucks = list.ToArray();
     }
 
-    // Puts on the truck-bound parts of 'chassis' (parked or defaults); returns the mount set it had.
-    int Unpark(string chassis)
+    // Puts on the truck-bound parts of 'chassis' (parked or defaults); returns the mount set it had and, in
+    // 'guns', the weapons for its mounts (its parked guns; a never-bought truck gets the default gun on mount 0).
+    int Unpark(string chassis, out TruckPart[] guns)
     {
         var state = GetComponent<TruckEntity>().State;
-        ParkedTruck p = Previewing && chassis == committed.chassis ? null : FindParked(chassis);
+        bool back = Previewing && chassis == committed.chassis;
+        // noPark (EndPreview / a save being loaded): Restore puts the whole loadout on right after, the parked list stays.
+        ParkedTruck p = back || noPark ? null : FindParked(chassis);
+        if (back) guns = (TruckPart[])committed.weapons.Clone();
+        else if (p != null && p.weapons != null)
+        {
+            guns = new TruckPart[p.weapons.Length];
+            for (int m = 0; m < guns.Length; m++) guns[m] = catalog.Find(p.weapons[m]);
+        }
+        else guns = new[] { catalog.GetDefault(PartSlot.Weapon) };
         for (int i = 0; i < TruckBoundSlots.Length; i++)
         {
             var slot = TruckBoundSlots[i];
@@ -303,28 +386,42 @@ public class TruckLoadout : MonoBehaviour
         int set;
         if (Previewing && chassis == committed.chassis) { OwnedMountSets = committed.ownedSets; set = committed.mountSet; }
         else { OwnedMountSets = p != null ? Mathf.Max(1, p.ownedMountSets) : 1; set = p != null ? p.mountSet : 0; }
-        bool back = Previewing && chassis == committed.chassis;
         int trailers = back ? committed.trailerLayout : p != null ? p.trailers : 0;
         if (Trailers != null)
         {
-            Array.Clear(trailerParts, 0, trailerParts.Length);   // trailer guns go to storage
+            // The trailer guns stay with their truck too (the parked ones come back; RefitMounts puts them on).
+            Array.Clear(trailerParts, 0, trailerParts.Length);
+            for (int t = 0; t < trailerParts.Length; t++)
+                if (back) trailerParts[t] = t < committed.trailerParts.Length ? committed.trailerParts[t] : null;
+                else if (p != null && p.trailerWeapons != null && t < p.trailerWeapons.Length) trailerParts[t] = catalog.Find(p.trailerWeapons[t]);
             Trailers.SetLayout(TruckTrailers.ClampLayout(trailers));
             if (back) Trailers.SetCondition(committed.trailerHealth, committed.trailerArmor, committed.trailerArmorHits);
             else Trailers.SetCondition(p != null ? p.trailerHealth : null, p != null ? p.trailerArmor : null, p != null ? p.trailerArmorHits : null);
         }
         // The engine lives in the truck state, which a preview must not change (the preview shows the current engine).
-        if (!Previewing)
+        if (!Previewing && !noPark)
         {
             state.armorHits = p != null ? p.armorHits : -1f;
             state.engineIndex = p != null ? p.engineIndex : 0;
             state.engineStages = p != null && p.engineStages != null ? (int[])p.engineStages.Clone() : null;
         }
+        // The truck is out again: its entry goes, so its guns are not counted as parked ones.
+        if (!Previewing) RemoveParked(chassis);
         return set;
     }
 
-    // After a chassis change ('from' = the previous chassis): the old truck's upgrades are parked and the new
-    // truck's put on; the weapons of the old mounts that still exist (by index) go back on when they fit the new
-    // truck (payload, mount class), the rest go to storage.
+    void RemoveParked(string chassis)
+    {
+        var state = GetComponent<TruckEntity>().State;
+        if (state.parkedTrucks == null) return;
+        var list = new System.Collections.Generic.List<ParkedTruck>();
+        foreach (var q in state.parkedTrucks) if (q != null && q.chassis != chassis) list.Add(q);
+        if (list.Count != state.parkedTrucks.Length) state.parkedTrucks = list.ToArray();
+    }
+
+    // After a chassis change ('from' = the previous chassis): the old truck's upgrades and guns are parked and the
+    // new truck's put on (its own parked guns; a new truck gets the default gun). Without a chassis change the mounts
+    // keep their guns by index. A gun that does not fit (payload, mount class) goes to storage.
     public void RefitMounts(string from = null, string to = null)
     {
         var keep = weaponParts;
@@ -332,8 +429,8 @@ public class TruckLoadout : MonoBehaviour
         int wanted = weapons.PreviousSet;
         if (Application.isPlaying && from != null && to != null && from != to)
         {
-            if (!Previewing && !noPark) Park(from);
-            wanted = Unpark(to);
+            if (!Previewing && !noPark) Park(from, keep);
+            wanted = Unpark(to, out keep);
         }
         int set = Mathf.Clamp(wanted, 0, Mathf.Max(0, weapons.mountSets.Length - 1));
         while (set > 0 && !OwnsMountSet(set)) set--;

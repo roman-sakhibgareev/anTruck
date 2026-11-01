@@ -71,6 +71,10 @@ public class ParkedTruck
     public float armorHits = -1f;
     public int engineIndex;
     public int[] engineStages;
+    // Guns left on the truck (TruckPart ids per truck mount / per trailer; null = empty). Still owned: the garage
+    // can move one to the current truck for free (TruckLoadout.TakeWeaponFromParked). Null in older saves.
+    public string[] weapons;
+    public string[] trailerWeapons;
 }
 
 // The shared player base.

@@ -336,7 +336,7 @@ public static class WorldActions
         var truck = game != null ? game.TruckOfPlayer(playerId) : null;
         if (truck == null || truck.Chassis == null || truck.Health.IsDead || !(truck.InGarage || TestPolygon.Contains(truck.transform.position))) return false;
         if (!game.baseController.IsTruckUnlocked(chassisId) || truck.Chassis.Current == chassisId) return false;
-        // Guns that do not fit the new truck (payload, mount class) go to storage (TruckLoadout.RefitMounts).
+        // The old truck keeps its guns (parked); the new one gets its own (TruckLoadout.RefitMounts).
         truck.Chassis.Select(chassisId);
         game.Save();
         return true;
@@ -429,10 +429,15 @@ public static class WorldActions
     // one is in storage; a twin whose single is not at hand also pays for that single.
     // usesSingle: the twin is built from a single that is on the mount / in storage (it is used up).
     public static int WeaponCost(TruckLoadout loadout, TruckPart part, int mount, out bool fromStorage, out bool usesSingle)
+        => WeaponCost(loadout, part, mount, out fromStorage, out usesSingle, out _);
+
+    // fromTruck: no spare in storage, but a parked truck carries one: free, it is taken off that truck (the name).
+    public static int WeaponCost(TruckLoadout loadout, TruckPart part, int mount, out bool fromStorage, out bool usesSingle, out string fromTruck)
     {
         fromStorage = loadout.WeaponSpare(part) > 0;
         usesSingle = false;
-        if (fromStorage) return 0;
+        fromTruck = fromStorage ? null : loadout.ParkedTruckWith(part);
+        if (fromStorage || fromTruck != null) return 0;
         int cost = part.price;
         var single = part.upgradeOf;
         if (single != null)
@@ -484,9 +489,11 @@ public static class WorldActions
             // Payload, mount class and room next to the other guns (WEAPON_PLATFORMS.md); trailers have their own payload.
             if (part.weapon != null && truck.Weapons.FitProblem(mountIndex, part.weapon) != null) return false;
             loadout.EnsureStock(); // what is on the mounts now is owned, so replacing it moves it to storage
-            int cost = WeaponCost(loadout, part, mountIndex, out bool fromStorage, out bool usesSingle);
-            if (!game.baseController.TrySpend(cost)) return false;
-            if (!fromStorage)
+            int cost = WeaponCost(loadout, part, mountIndex, out bool fromStorage, out bool usesSingle, out string fromTruck);
+            // From another truck: the garage asked first (GarageView confirm); the gun leaves that truck, no stock change.
+            if (fromTruck != null) { if (!loadout.TakeWeaponFromParked(part, out _)) return false; }
+            else if (!game.baseController.TrySpend(cost)) return false;
+            if (!fromStorage && fromTruck == null)
             {
                 loadout.AddWeaponStock(part);
                 if (usesSingle) loadout.AddWeaponStock(part.upgradeOf, -1);

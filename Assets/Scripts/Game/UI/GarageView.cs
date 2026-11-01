@@ -45,6 +45,39 @@ public class GarageView : MonoBehaviour
         public string label;
         public bool enabled;
         public Func<bool> run;
+        public string confirm;   // non-null: Buy asks Yes/No first (a gun taken off another truck)
+    }
+
+    // ---------- Yes/No dialog (a gun moved from a parked truck, WEAPON_PLATFORMS.md) ----------
+    GameObject confirmDialog;
+    Text confirmText;
+    Action confirmAction;
+
+    void AskConfirm(string title, string detail, Action onYes)
+    {
+        if (confirmDialog == null) BuildConfirm((RectTransform)root.transform);
+        confirmText.text = $"{title}\n<size=24>{detail}</size>";
+        confirmAction = onYes;
+        confirmDialog.transform.SetAsLastSibling();
+        confirmDialog.SetActive(true);
+    }
+
+    void BuildConfirm(RectTransform parent)
+    {
+        var dim = UIFactory.Image("Confirm", parent, SovietUI.Dim);
+        UIFactory.Stretch(dim.rectTransform);
+        confirmDialog = dim.gameObject;
+        var box = SovietUI.LargePanel("Box", dim.transform);
+        UIFactory.PlaceCentered(box.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820f, 380f));
+        confirmText = SovietUI.Label("Text", box.transform, 34, TextAnchor.MiddleCenter);
+        UIFactory.PlaceCentered(confirmText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 70f), new Vector2(740f, 190f));
+        var yes = SovietUI.Button("Yes", box.transform, () => { confirmDialog.SetActive(false); var a = confirmAction; confirmAction = null; a?.Invoke(); }, out var yLabel, 32);
+        yLabel.text = "Да";
+        UIFactory.PlaceCentered((RectTransform)yes.transform, new Vector2(0.5f, 0.5f), new Vector2(-190f, -105f), new Vector2(340f, 76f));
+        var no = SovietUI.Button("No", box.transform, () => { confirmDialog.SetActive(false); confirmAction = null; }, out var nLabel, 32);
+        nLabel.text = "Нет";
+        UIFactory.PlaceCentered((RectTransform)no.transform, new Vector2(0.5f, 0.5f), new Vector2(190f, -105f), new Vector2(340f, 76f));
+        confirmDialog.SetActive(false);
     }
 
     class Row
@@ -129,6 +162,7 @@ public class GarageView : MonoBehaviour
     {
         if (!IsOpen) return;
         CancelPreview();
+        if (confirmDialog != null) { confirmDialog.SetActive(false); confirmAction = null; }
         root.SetActive(false);
         if (cameraFollow != null) cameraFollow.EndGarageOrbit();
         ClearHotspots();
@@ -326,7 +360,9 @@ public class GarageView : MonoBehaviour
         if (o.part.slot == PartSlot.Weapon && Loadout.WeaponOwned(o.part) > 0)
         {
             int spare = Loadout.WeaponSpare(o.part);
-            owned = $"  <size=15>(уст. {Loadout.WeaponOwned(o.part) - spare}, склад {spare})</size>";
+            int away = Loadout.WeaponOnOtherTrucks(o.part);
+            string awayText = away > 0 ? $", на др. грузовиках {away}" : "";
+            owned = $"  <size=15>(уст. {Loadout.WeaponOwned(o.part) - spare - away}, склад {spare}{awayText})</size>";
         }
         return (o.indent ? "↳ " : "") + o.part.displayName + owned;
     }
@@ -458,8 +494,14 @@ public class GarageView : MonoBehaviour
         {
             string problem = part.weapon != null ? Truck.Weapons.FitProblem(m, part.weapon, geometry) : null;
             if (problem != null) return new Deal { label = problem, enabled = false };
-            int cost = WorldActions.WeaponCost(Loadout, part, m, out bool fromStorage, out _);
+            int cost = WorldActions.WeaponCost(Loadout, part, m, out bool fromStorage, out _, out string fromTruck);
             if (fromStorage) return new Deal { label = "Установить со склада — бесплатно", enabled = true, run = buy };
+            if (fromTruck != null)
+                return new Deal
+                {
+                    label = $"Снять с «{fromTruck}» — бесплатно", enabled = true, run = buy,
+                    confirm = $"{part.displayName} уже куплено: деньги не спишутся, но орудие будет снято с грузовика «{fromTruck}».",
+                };
             if (cost <= 0) return new Deal { label = "Установить — бесплатно", enabled = true, run = buy };
             return new Deal { label = $"Купить — {cost} био", enabled = Storage >= cost, run = buy };
         }
@@ -543,6 +585,20 @@ public class GarageView : MonoBehaviour
     {
         if (previewing == null) return;
         var deal = DealFor(previewing);
+        if (deal.enabled && deal.confirm != null)
+        {
+            var asked = previewing;
+            AskConfirm("Снять орудие с другого грузовика?", deal.confirm, () =>
+            {
+                if (IsOpen && previewing != null && SameOption(previewing, asked)) BuyNow(DealFor(previewing));
+            });
+            return;
+        }
+        BuyNow(deal);
+    }
+
+    void BuyNow(Deal deal)
+    {
         var bought = previewing;
         CancelPreview();
         if (deal.enabled && deal.run != null && deal.run()) Sfx.Play2D(Sfx.Id.Unload);
@@ -949,8 +1005,9 @@ public class GarageView : MonoBehaviour
         int price = o.set >= 0 ? Truck.Weapons.mountSets[o.set].price : WorldActions.PartCost(Loadout, o.part);
         if (o.set < 0 && o.part.slot == PartSlot.Weapon)
         {
-            price = WorldActions.WeaponCost(Loadout, o.part, mount, out bool fromStorage, out _);
+            price = WorldActions.WeaponCost(Loadout, o.part, mount, out bool fromStorage, out _, out string fromTruck);
             if (fromStorage) return "на складе";
+            if (fromTruck != null) return "на др. грузовике";
         }
         if (price <= 0) return "бесплатно";
         return (Storage >= price ? "" : "<color=#" + SovietUI.Hex(SovietUI.Danger) + ">") + price + " био" + (Storage >= price ? "" : "</color>");
