@@ -276,7 +276,8 @@ public class WeaponController : MonoBehaviour
     }
 
     const float ManualReach = 700f;
-    const float PreAimMargin = 0.15f;    // weapons start turning to an ant at range x (1 + this)
+    const float PreAimMargin = 0.3f;     // weapons start turning to an ant at range x (1 + this)...
+    const float PreAimMinExtra = 15f;    // ...but at least this many metres beyond range (short-range guns, slow traverse)
 
     AntManager.Ant preAim;
     int preAimId;
@@ -288,7 +289,7 @@ public class WeaponController : MonoBehaviour
         preAimTimer -= Time.deltaTime;
         if (preAimTimer > 0f) return preAim;
         preAimTimer = 0.25f;
-        float wide = range * (1f + PreAimMargin);
+        float wide = range + Mathf.Max(range * PreAimMargin, PreAimMinExtra);
         preAim = ants.FindNearest(PivotPosition, wide, b => CanEngage(b.AimPoint, wide));
         if (preAim != null) preAimId = preAim.id;
         return preAim;
