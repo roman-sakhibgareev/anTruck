@@ -447,7 +447,7 @@ public class DebugOverlay : MonoBehaviour
                 foragerAnts += f.Population;
                 if (f.carrying) carriers++;
             }
-            sb.Append($"Эволюция: {Evolution.Name(Evolution.Tier)} (убийств {Evolution.Kills} + муравейников {Evolution.HillKills}, прогресс {Evolution.Progress}, до следующей {Evolution.KillsToNext})   крови: {Blood.ParticleCount} брызг, {Blood.DecalCount} пятен\n");
+            sb.Append($"Эволюция: {Evolution.Name(Evolution.Tier)} (next {Evolution.NextGoalText})   крови: {Blood.ParticleCount} брызг, {Blood.DecalCount} пятен\n");
             sb.Append($"Колонны за припасами: {anthills.Foragers.Count} ({foragerAnts} муравьёв, с грузом {carriers}), привезено {anthills.SuppliesDelivered}, королев готово {ready}\n");
             sb.Append($"Экспедиций королев: {anthills.Expeditions.Count - building} в пути, {building} строят\n");
             sb.Append($"Элит на карте: {ants.EliteCount}, охотников: {anthills.HunterCount}, луж кислоты: {AcidPools.Active}\n");
@@ -498,10 +498,7 @@ public class DebugOverlay : MonoBehaviour
                 sb.Append($"  королева: {(nearest.queenReady ? "ГОТОВА, ждёт свиту" : $"{nearest.queenProgress:0}/{anthills.QueenNeed(nearest):0}")}   привезено всего {nearest.totalSupplies:0}, еда {nearest.food:0}/{anthills.FoodCap(nearest):0}\n");
                 if (options.showEvolution)
                 {
-                    int tier = Evolution.Tier;
-                    sb.Append(tier >= Evolution.MaxTier
-                        ? $"  глобальная эволюция: {Evolution.Name(tier)} (максимум), прогресс {Evolution.Progress}\n"
-                        : $"  глобальная эволюция: {Evolution.Name(tier)}, прогресс {Evolution.Progress}/{Evolution.killsForTier[tier + 1]} до «{Evolution.Name(tier + 1)}» (осталось {Evolution.KillsToNext})\n");
+                    sb.Append($"  глобальная эволюция: {Evolution.Name(Evolution.Tier)}, next {Evolution.NextGoalText}\n");
                     sb.Append(anthills.MegaRequirements(nearest));
                 }
             }

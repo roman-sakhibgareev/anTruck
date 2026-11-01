@@ -14,15 +14,16 @@ Status: implemented, not compiled/verified in the editor.
 | Spacing | `MaxDiameter` = L4 size (site planning unchanged, hill density same). Hills grow past L4 only if no living hill overlaps the bigger dome (`CanGrow`); otherwise the bar waits full. |
 | Saves | Hill level is saved as an int; old saves (level <= 4) load unchanged. Arrays `shieldQuota`/`moundSlots` clamp, so an old settings asset keeps working. Builder resets the level table once (length changed), which drops inspector tuning of levels. |
 | Hive | Abomination uses `settings.abomination`/`hiveModels`, unaffected. |
-| Evolution | Progress = max(kills + hill kills, kills x 2); thresholds unchanged (360/1350/3300). Queen kill still counts 10 kills. Hill kill = 1. Debug overlay shows both. |
+| Evolution | 5 tiers. Tier reached by EITHER ant kills alone OR fewer kills + anthills destroyed: green 1000 or 500+10 hills, blue 3000 or 1500+20, red 8000 or 3000+30, black 16000 or 6000+40. Queen kill = 10 kills. HP x 1/1.6/2.5/4/6, damage x 1/1.4/2/3/4 (black values are a guess, not specified). Old rule max(kills+hills, kills*2) dropped: hills never counted in practice. |
 
 ## Known gaps
 - L5-L9 models are procedural (not hand-sculpted) and not yet seen in Play Mode; no LODs, no `_QueenSeat` (same as H04).
 - Level-5+ hills only appear by growth (spawns planned at L<=4).
-- Kills x2 makes pure ant-killing evolve twice as fast as before (intended).
+- Black (tier 4) uses the dark tint; mega hives still cap at tier III; hunter/leafcutter/burrower tables clamp to their last entry for tier 4.
 
 ## Implementation log
 - 2026-10-28: levels 5-9, CanGrow, evolution progress rule.
+- 2026-11-01: evolution rework: two-path thresholds (kills, or kills + hills), new black tier 4; `Evolution.Reached/NextGoalText`, `Progress/KillsToNext/EvolutionSlowdown` removed. Uncompiled.
 - 2026-10-28: H06..H10 models (Intact/Damaged/Ruins/Collider/Collider_Ruins + 10-14 Hole/HoleIn/Spawn/Ground markers; first pass had terraces/arches/palisade, since replaced (see next lines); ~7-11k tris Intact). Source `Docs/Blender/scripts/hills_l5_l9.py`; postprocessor accepts `H10_`; builder skips missing FBX and falls back to scaled L4.
 - 2026-10-28: look redone to match L1-L4 (the terraces, spires, arch "mouths", gate arches and palisade of the first L5-L9 pass are gone): smooth dome with the H04 profile, small rimmed round holes, needles/twigs/pebbles. Same marker names and counts (10-14 holes), same collider. Abominations A/B/C: giant maw tubes and the flesh "tongue" strips removed from Intact/LODs/Damaged, replaced by small round holes high on the dome (`Docs/Blender/scripts/abomination_holes.py`; Hole/HoleIn markers moved onto them, Spawn/Ground unchanged). Not yet seen in Play Mode.
 - 2026-10-28: fix: L5-L9 Collider now smaller than the dome (was poking out as a grey cone); abomination FBXs re-exported with root rotation 0 (they stood on edge, 90 deg X, after the Blender round trip). Showcase rebuilt.

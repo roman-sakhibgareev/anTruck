@@ -2,27 +2,29 @@ using System;
 using UnityEngine;
 
 // Global ant evolution: the more ants the players kill, the stronger the new ones are.
-// Tier 0 = standard, 1 = green, 2 = blue, 3 = red. Every ant group (anthill and what it sends
-// out) has a tier it was born with; an anthill moves up to the current global tier when it lays
+// Tier 0 = standard, 1 = green, 2 = blue, 3 = red, 4 = black. Every ant group (anthill and what it
+// sends out) has a tier it was born with; an anthill moves up to the current global tier when it lays
 // its next ant, new anthills start at the current one. The tier scales health and damage and
 // tints the models.
 public static class Evolution
 {
-    public const int MaxTier = 3;
+    public const int MaxTier = 4;
 
-    // Evolution runs this many times slower than the original tuning (kills needed x this).
-    public const int EvolutionSlowdown = 3;
-    // Kills needed to reach tier 1, 2, 3 (original 120 / 450 / 1100, x EvolutionSlowdown).
-    public static int[] killsForTier = { 0, 120 * EvolutionSlowdown, 450 * EvolutionSlowdown, 1100 * EvolutionSlowdown };
-    public static float[] hpMultiplier = { 1f, 1.6f, 2.5f, 4f };
-    public static float[] damageMultiplier = { 1f, 1.4f, 2f, 3f };
-    public static readonly string[] names = { "обычные", "зелёные", "синие", "красные" };
+    // A tier is reached by EITHER path: killsForTier ant kills, OR mixedKills ant kills plus
+    // mixedHills anthills destroyed (Docs/Design/ANTHILL_LEVELS_AND_EVOLUTION.md).
+    public static int[] killsForTier = { 0, 1000, 3000, 8000, 16000 };
+    public static int[] mixedKills   = { 0,  500, 1500, 3000,  6000 };
+    public static int[] mixedHills   = { 0,   10,   20,   30,    40 };
+    public static float[] hpMultiplier = { 1f, 1.6f, 2.5f, 4f, 6f };
+    public static float[] damageMultiplier = { 1f, 1.4f, 2f, 3f, 4f };
+    public static readonly string[] names = { "обычные", "зелёные", "синие", "красные", "чёрные" };
     public static readonly Color[] tints =
     {
         Color.white,
         new Color(0.55f, 1f, 0.5f),
         new Color(0.5f, 0.65f, 1f),
         new Color(1f, 0.4f, 0.35f),
+        new Color(0.3f, 0.3f, 0.35f),
     };
 
     // Debug: fixed global tier (-1 = from kills).
@@ -43,21 +45,30 @@ public static class Evolution
         get { var a = AnthillSystem.Instance; return a != null ? a.AnthillsDestroyed : 0; }
     }
 
-    // Evolution progress = whichever is bigger: kills + hill kills, or kills x 2 (so a pure ant-killer
-    // evolves twice as fast as the old rule, and hill raids add on top for a player who hunts hills).
-    public static int Progress
-    {
-        get { int k = Kills; return Mathf.Max(k + HillKills, k * 2); }
-    }
+    // Tier i is reached by kills >= killsForTier[i], or by kills >= mixedKills[i] with hills >= mixedHills[i].
+    public static bool Reached(int i, int kills, int hills) =>
+        kills >= killsForTier[i] || (kills >= mixedKills[i] && hills >= mixedHills[i]);
 
     public static int Tier
     {
         get
         {
             if (forcedTier >= 0) return Mathf.Min(forcedTier, MaxTier);
-            int kills = Progress, tier = 0;
-            for (int i = 1; i <= MaxTier; i++) if (kills >= killsForTier[i]) tier = i;
+            int kills = Kills, hills = HillKills, tier = 0;
+            for (int i = 1; i <= MaxTier; i++) if (Reached(i, kills, hills)) tier = i;
             return tier;
+        }
+    }
+
+    // Debug text: what the next tier still needs on each path.
+    public static string NextGoalText
+    {
+        get
+        {
+            int t = Tier;
+            if (t >= MaxTier) return "max";
+            int n = t + 1, k = Kills, h = HillKills;
+            return $"{Name(n)}: {k}/{killsForTier[n]} kills, or {k}/{mixedKills[n]} kills + {h}/{mixedHills[n]} hills";
         }
     }
 
@@ -81,9 +92,6 @@ public static class Evolution
     // tier <= 0 ? 0f : Mathf.Min(0.3f + 0.08f * tier, 0.62f).
     public static float StripeCoverage(int tier) => 0f;
     public static string Name(int tier) => names[Mathf.Clamp(tier, 0, MaxTier)];
-
-    // Kills still needed for the next tier (0 at the top).
-    public static int KillsToNext => Tier >= MaxTier ? 0 : Mathf.Max(0, killsForTier[Tier + 1] - Progress);
 
     // Call when the hill-kill count changes (an anthill was destroyed).
     public static void NotifyHillKill() => Refresh();
