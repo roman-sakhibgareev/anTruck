@@ -15,6 +15,10 @@
 
 **v0.2.0 (2026-11-01):** tag `v0.2.0` (annotated) on the version-bump commit; `Builds/anTruck_v0.2.0.zip`. No compile errors, Build Scene + `PlayerBuild` succeeded (1112 MB). Smoke test: exe to main menu only (40 s, no quickstart, saves untouched), no Exception/Error in the log; menu not looked at, gameplay not played. Built from the working tree (scene and Build Scene-regenerated `Assets/Prototype/*` assets uncommitted).
 
+**v0.2.0 rebuild (2026-11-01):** friend build after the hopper nerf and the maple-trunk fix; no version bump. Build Scene + player build, no errors; `Builds/anTruck_v0.2.0_2026-11-01.zip` (341.9 MB, 214 entries, README_TEST.txt inside). Not smoke-tested (user asked for no tests).
+
+**v0.2.1 (2026-11-01):** tag `v0.2.1` (annotated) on the version-bump commit. Build Scene + `PlayerBuild` succeeded (1111 MB, 0 errors); `Builds/anTruck_v0.2.1.zip` (341.7 MB, 214 entries, DoNotShip excluded). Not smoke-tested (user asked for no tests). Built from the working tree.
+
 ## Black screen: cause and fix
 - **Cause:** `PC_Renderer` held a `ScreenSpaceAmbientOcclusion` renderer feature (inactive). URP's global settings had dropped the SSAO resource entries (inactive feature, so the editor did not serialize them). In the player `ScreenSpaceAmbientOcclusion.Create()` still runs, found no resources, threw NullReference, the render pipeline failed to create, and the screen stayed black after the splash. Player log: "Couldn't find the required resources for the ScreenSpaceAmbientOcclusion render feature" followed by ~800k "Blitter is already initialized" exceptions.
 - **Fix:** removed the SSAO feature from `Assets/Settings/PC_Renderer.asset` (`m_RendererFeatures: []`). PS1 mode owns SSAO anyway (off); `GraphicsApplier`/`Ps1Atmosphere` iterate `FindObjectsOfTypeAll<ScreenSpaceAmbientOcclusion>()`, so with no feature they simply do nothing. The Settings "SSAO" toggle is now a no-op.
@@ -90,3 +94,4 @@ Known gaps: migration and menu title not run yet; Quest/other UI texts mentionin
 - Duplicate menu item path (BuildGame vs PlayerBuild) should be merged by someone.
 - Nothing pushed; no other PC tested; new features unverified in the player.
 - 2026-10-17: renamed game to anTruck (settings, menu title, build paths, save migration); not compiled or built.
+- 2026-11-01: F1 debug overlay no longer stubbed out in release builds (`DebugOverlay.cs` gate removed), so friend builds have it. Rule added to CLAUDE.md: bump `bundleVersion` before every zip.
