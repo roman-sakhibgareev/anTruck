@@ -56,6 +56,31 @@ public class TruckSpec
         }
     }
 
+    // Driving character on top of the factory numbers (DRIVING.md "Truck character"). Multipliers of the shared DriveTuning:
+    // rev = how fast the engine gains / loses revs (flywheel), shift = shift duration (crash box vs synchro / splitter),
+    // throttle = how fast the pedal reaches full power (diesel lag), steerRate = how fast the wheel turns (manual vs power
+    // steering, truck weight), steerLock = reachable lock (short 4x4 vs long 6x6). The torque curve follows 'diesel'.
+    public struct Feel { public float rev, shift, throttle, steerRate, steerLock; }
+
+    public Feel DriveFeel
+    {
+        get
+        {
+            switch (id)
+            {
+                case "GAZ_AA":     return new Feel { rev = 0.70f, shift = 1.60f, throttle = 0.90f, steerRate = 1.10f, steerLock = 1.00f };
+                case "GAZ_53":     return new Feel { rev = 1.30f, shift = 1.10f, throttle = 1.30f, steerRate = 1.10f, steerLock = 1.00f };
+                case "GAZ_66":     return new Feel { rev = 1.30f, shift = 1.10f, throttle = 1.30f, steerRate = 1.15f, steerLock = 1.08f };
+                case "ZIL_130":    return new Feel { rev = 1.15f, shift = 1.00f, throttle = 1.15f, steerRate = 1.05f, steerLock = 1.00f };
+                case "ZIL_131":    return new Feel { rev = 1.00f, shift = 1.15f, throttle = 1.00f, steerRate = 0.95f, steerLock = 0.95f };
+                case "Ural_4320":  return new Feel { rev = 0.75f, shift = 1.30f, throttle = 0.70f, steerRate = 0.85f, steerLock = 0.92f };
+                case "KamAZ_5320": return new Feel { rev = 0.85f, shift = 1.00f, throttle = 0.80f, steerRate = 0.95f, steerLock = 0.95f };
+                case "KrAZ_255":   return new Feel { rev = 0.60f, shift = 1.50f, throttle = 0.60f, steerRate = 0.70f, steerLock = 0.85f };
+                default:           return new Feel { rev = 1f, shift = 1f, throttle = 1f, steerRate = 1f, steerLock = 1f };
+            }
+        }
+    }
+
     // How many weapon mounts the bed has room for (WEAPON_PLATFORMS.md layouts).
     public int MaxMounts => id == "GAZ_AA" ? 2 : (id == "GAZ_53" || id == "GAZ_66") ? 3 : 4;
 

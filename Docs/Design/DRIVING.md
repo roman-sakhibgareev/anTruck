@@ -134,5 +134,16 @@ Each chassis has its own engine in `TruckSpecs` (`cylinders`, `diesel`, `redline
 - Exhaust: `EmitExhaust` puffs from the left rear of the cab; the rate follows rpm, and the soot follows load (darker on diesels).
 
 Test, road 0-60 km/h at full throttle (almost no spin): GAZ-AA 12.0 s, GAZ-53 8.0, GAZ-66 7.1, ZIL-130 7.7, ZIL-131 10.0, Ural 10.1, KamAZ 8.7, KrAZ 10.3 (before the fix it could not reach 40). On a field, AWD trucks reach 0-60 in about 14 s with little spin; rear-drive trucks spin somewhat (intended). Spin particles were counted in Play Mode (dust and chips emit on grass). They are small from the chase camera, so the size is to be judged by eye.
+
+## Truck character (2026-11-02)
+Complaint: "all trucks have the same speed and acceleration". The factory numbers already differed, but power-to-weight is only 21-35 hp/t across the range and everything else (torque curve, rev rate, shift time, pedal, steering) was shared, so they drove alike. Now:
+- **Power spread:** torque x (hp per tonne / 28)^0.5 in `Drivetrain.Profile.Of`, so light petrol trucks pull clearly harder than heavy 6x6 diesels.
+- **Torque curves:** petrol (weak low end, wants revs) vs diesel (pulls from idle, flat, falls at the governor), chosen by `TruckSpec.diesel` (`Drivetrain.PetrolY/DieselY`, replaced the one shared curve).
+- **`TruckSpec.DriveFeel`** (per-id table, multipliers of DriveTuning): `rev` engine inertia, `shift` shift duration (GAZ-AA crash box 1.6, KrAZ 1.5, KamAZ 1.0), `throttle` pedal rise (diesel lag, KrAZ 0.6), `steerRate` (KrAZ 0.7 ... GAZ-66 1.15), `steerLock` (GAZ-66 1.08 ... KrAZ 0.85). Applied in `Drivetrain.Step` and `CarController.FixedUpdate`.
+- Unchanged: real top speeds (70-95 km/h), brakes (one fixed torque, so heavy trucks already stop longer), wheel positions per chassis (wheelbase / turning circle).
+
+Test, test-polygon slab, full throttle (0-40 / 0-60 s): GAZ-AA 7.4/14.9, GAZ-53 3.9/7.0, GAZ-66 3.4/6.6, ZIL-130 3.7/6.6, ZIL-131 5.9/11.1, Ural 7.1/12.3, KamAZ 4.8/8.0, KrAZ 8.5/13.6 (old 0-60 spread 7.1-12.0). Known gap: the starting GAZ-AA got slower (12.0 to 14.9 s); if the early game drags, raise its row in `DriveFeel` / exempt it from the spread. Steering/throttle feel not judged by hand.
+
+- 2026-11-02: truck character (section above): power-to-weight spread, petrol/diesel curves, per-truck rev/shift/throttle/steer. Compiled, acceleration measured by script.
 - 2026-10-30: per-truck engines, AWD/6x6 torque split, wheel substeps and mass, KamAZ skip-shift, surface wheelspin effects, exhaust (see the section above). Compiled and tested by script in Play Mode.
 - 2026-11-02: tyre tracks were black at night (unlit colour x0.2). Now multiply-blended (`_SrcBlend=DstColor`, `_DstBlend=OneMinusSrcAlpha`, URP Unlit, no extra keyword): a mark scales the lit ground under it (groove ~0.62, raised edges 1.12, road trace 0.3), so it matches day, night and headlights; texture stores alpha*light/2, colour = (2*strength*tint, strength), fade scales both. No night shading any more. Compiles, not looked at in Play Mode.

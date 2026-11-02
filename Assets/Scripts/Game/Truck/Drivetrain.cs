@@ -11,9 +11,11 @@ using UnityEngine;
 //    fuel at the redline; kickdown drops a gear when the pedal is floored at low revs.
 public class Drivetrain
 {
-    // Torque as a fraction of the peak over rpm / redline: diesel-like, strong in the middle.
+    // Torque as a fraction of the peak over rpm / redline (DRIVING.md "Truck character").
+    // Petrol: weak at the bottom, peaks high, wants revs. Diesel: pulls hard from idle, flat, falls at the governor.
     static readonly float[] CurveX = { 0f, 0.2f, 0.4f, 0.6f, 0.8f, 1f };
-    static readonly float[] CurveY = { 0.45f, 0.8f, 1f, 0.95f, 0.78f, 0.5f };
+    static readonly float[] PetrolY = { 0.38f, 0.68f, 0.93f, 1f, 0.9f, 0.62f };
+    static readonly float[] DieselY = { 0.72f, 0.92f, 1f, 0.98f, 0.88f, 0.6f };
 
     const float TransmissionEfficiency = 0.92f;
     // Minimum time between two shifts = the shift itself + this recovery (torque comes back over 0.25 s), so a
@@ -36,13 +38,14 @@ public class Drivetrain
     bool limiterCut;
     float shiftDuration = 0.3f;
 
-    public static float TorqueFraction(float rpmFraction)
+    public static float TorqueFraction(float rpmFraction, bool diesel)
     {
+        var curveY = diesel ? DieselY : PetrolY;
         rpmFraction = Mathf.Clamp01(rpmFraction);
         for (int i = 1; i < CurveX.Length; i++)
             if (rpmFraction <= CurveX[i])
-                return Mathf.Lerp(CurveY[i - 1], CurveY[i], Mathf.InverseLerp(CurveX[i - 1], CurveX[i], rpmFraction));
-        return CurveY[CurveY.Length - 1];
+                return Mathf.Lerp(curveY[i - 1], curveY[i], Mathf.InverseLerp(CurveX[i - 1], CurveX[i], rpmFraction));
+        return curveY[curveY.Length - 1];
     }
 
     // The engine / gearbox / weight of the truck model that is driving, from its factory data.
@@ -57,25 +60,38 @@ public class Drivetrain
         // of its range as a 3400 rpm petrol V8. The wheel torque does not depend on the redline (the ratios scale with it).
         public float rpmScale;
         public float redline, idle;
+        // Truck character (TruckSpec.DriveFeel): torque curve, engine inertia, shift duration.
+        public bool diesel;
+        public float revMul, shiftMul;
 
         // Game power is the real power times this: real trucks of the period are too sluggish to be fun.
         const float ArcadePower = 2.2f;
         public const float ReferenceRpm = 3800f;
+        // Power-to-weight spread: the real trucks sit within 21-35 hp/t, which drove too much alike. The torque is
+        // scaled by (hp per tonne / ReferenceHpPerTonne)^PowerSpread, so the light petrol trucks pull clearly harder
+        // than the heavy 6x6 diesels (DRIVING.md "Truck character").
+        const float ReferenceHpPerTonne = 28f, PowerSpread = 0.5f;
 
         public static Profile Of(TruckSpec spec, DriveTuning t)
         {
             float scale = spec.redlineRpm > 0f ? spec.redlineRpm / ReferenceRpm : 1f;
             float redline = t.redlineRpm * scale;
             float omega = redline * Mathf.PI / 30f;
+            float hpPerTonne = spec.massKg > 0f ? spec.powerHp / (spec.massKg / 1000f) : ReferenceHpPerTonne;
+            float spread = Mathf.Pow(hpPerTonne / ReferenceHpPerTonne, PowerSpread);
+            var feel = spec.DriveFeel;
             return new Profile
             {
                 topSpeed = spec.topSpeedKmh / 3.6f * t.topSpeedScale,
-                torque = spec.powerHp * 735.5f / (omega * 0.83f) * ArcadePower * t.enginePowerScale,
+                torque = spec.powerHp * 735.5f / (omega * 0.83f) * ArcadePower * spread * t.enginePowerScale,
                 mass = spec.massKg * t.massScale,
                 gears = Mathf.Clamp(spec.gears, 1, MaxGears),
                 rpmScale = scale,
                 redline = redline,
                 idle = t.idleRpm * scale,
+                diesel = spec.diesel,
+                revMul = feel.rev > 0f ? feel.rev : 1f,
+                shiftMul = feel.shift > 0f ? feel.shift : 1f,
             };
         }
     }
@@ -131,7 +147,7 @@ public class Drivetrain
         float k = p.rpmScale > 0f ? p.rpmScale : 1f;
         float idleRpm = p.idle, redlineRpm = p.redline;
         // Close-ratio boxes (splitter) shift quicker: the cut shrinks with the number of speeds past 5.
-        shiftDuration = t.shiftTime / Mathf.Max(0.2f, shiftScale) * Mathf.Sqrt(5f / Mathf.Max(5, GearCount));
+        shiftDuration = t.shiftTime * (p.shiftMul > 0f ? p.shiftMul : 1f) / Mathf.Max(0.2f, shiftScale) * Mathf.Sqrt(5f / Mathf.Max(5, GearCount));
         sinceShift += dt;
         shiftTimer = Mathf.Max(0f, shiftTimer - dt);
 
@@ -150,7 +166,7 @@ public class Drivetrain
         bool launching = Mathf.Abs(Gear) == 1 && mechRpm < slipRpm;
         float target = launching ? slipRpm : Mathf.Max(idleRpm, mechRpm);
         // The engine has inertia: it gains revs at revRate (a little less during a shift), loses them a bit faster.
-        float revRate = t.revRate * k;
+        float revRate = t.revRate * k * (p.revMul > 0f ? p.revMul : 1f);
         float rate = shiftTimer > 0f ? revRate * 0.8f : target > Rpm ? revRate : revRate * 1.3f;
         Rpm = Mathf.MoveTowards(Rpm, target, rate * dt);
         Rpm = Mathf.Clamp(Rpm, idleRpm * 0.7f, redlineRpm * 1.08f);
@@ -177,7 +193,7 @@ public class Drivetrain
         {
             // The torque comes back over a moment after a shift instead of slamming into the tyres.
             float comeback = Mathf.Clamp01((sinceShift - shiftDuration) / 0.25f);
-            float fraction = TorqueFraction(Rpm / redlineRpm);
+            float fraction = TorqueFraction(Rpm / redlineRpm, p.diesel);
             // A slipping clutch passes a bit less.
             float clutch = launching ? Mathf.Lerp(0.55f, 1f, Mathf.Clamp01(mechRpm / Mathf.Max(1f, slipRpm))) : 1f;
             torque = p.torque * power * power * torqueScale * fraction * throttle * clutch * Mathf.Lerp(0.3f, 1f, comeback);

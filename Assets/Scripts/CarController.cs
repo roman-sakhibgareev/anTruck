@@ -437,7 +437,8 @@ public class CarController : MonoBehaviour
         else if (crawl) throttle = Mathf.Min(throttle, crawlThrottle);
         // Pedals and the wheel are not instant (DriveTuning pedal feel).
         // Releasing the pedal is fast (at least 10/s): no lingering drive torque tail that grows with the power cards.
-        float pedalRate = throttle > pedalPosition ? t.throttleRise : (throttle <= 0.01f ? Mathf.Max(t.throttleFall, 10f) : t.throttleFall);
+        var feel = spec.DriveFeel;   // truck character: diesel lag, steering weight (DRIVING.md "Truck character")
+        float pedalRate = throttle > pedalPosition ? t.throttleRise * feel.throttle : (throttle <= 0.01f ? Mathf.Max(t.throttleFall, 10f) : t.throttleFall);
         throttle = Mathf.MoveTowards(pedalPosition, throttle, pedalRate * dt);
         pedalPosition = throttle;
         throttleNow = throttle;
@@ -477,10 +478,10 @@ public class CarController : MonoBehaviour
         // Gun trailers: a train turns wider (TRAILERS.md).
         if (entity != null && entity.Trailers != null && entity.Trailers.Count > 0)
             lockAtSpeed *= Mathf.Max(0.5f, 1f - t.trailerSteerPenalty * (entity.Trailers.IsHeavy ? 2 : entity.Trailers.Count));   // the heavy trailer steers like two
-        lockAtSpeed *= Tire.steerMul;
+        lockAtSpeed *= Tire.steerMul * feel.steerLock;
         if (Tire.yawRate > 0f) lockAtSpeed = 0f;   // tracks turn by yaw (below), not by steering the road wheels
         float targetSteer = horizontal * lockAtSpeed;
-        float rate = Mathf.Approximately(horizontal, 0f) ? t.steerReturnRate : t.steerRate;
+        float rate = (Mathf.Approximately(horizontal, 0f) ? t.steerReturnRate : t.steerRate) * feel.steerRate;
         currentSteer = Mathf.MoveTowards(currentSteer, targetSteer, rate * dt);
         frontLeft.steerAngle = currentSteer;
         frontRight.steerAngle = currentSteer;
