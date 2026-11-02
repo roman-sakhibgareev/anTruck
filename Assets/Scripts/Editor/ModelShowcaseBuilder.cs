@@ -5,7 +5,7 @@ using UnityEditor.SceneManagement;
 using UnityEngine;
 
 // Tools > Truck Prototype > Build Model Showcase: a scene (Assets/Scenes/ModelShowcase.unity) that lays out every
-// model of the project in labelled rows (one row per Assets/Models folder, rows wrap), for checking looks and scale.
+// model the game build uses (build scenes + Resources dependencies) in labelled rows (one row per Assets/Models folder, rows wrap), for checking looks and scale.
 // Docs/Design/MODEL_SHOWCASE.md. Re-run after adding models; the scene is generated, never hand-edited.
 public static class ModelShowcaseBuilder
 {
@@ -32,14 +32,14 @@ public static class ModelShowcaseBuilder
         int count = 0;
         foreach (var g in groups)
         {
-            var header = Label(root, g.name.ToUpperInvariant() + "  (" + g.items.Count + ")", new Vector3(0f, 0.1f, z + 4f), 6f);
-            header.name = "Group_" + g.name;
-            z += 12f;
-            float x = 0f, rowDepth = 0f;
             var shown = new List<Shown>();
             foreach (var path in g.items)
                 shown.Add(new Shown { prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path), scale = 1f, label = Path.GetFileNameWithoutExtension(path) });
             if (g.name == InGameGroup) shown = InGameScaled();
+            var header = Label(root, g.name.ToUpperInvariant() + "  (" + shown.Count + ")", new Vector3(0f, 0.1f, z + 4f), 6f);
+            header.name = "Group_" + g.name;
+            z += 12f;
+            float x = 0f, rowDepth = 0f;
             foreach (var item in shown)
             {
                 var prefab = item.prefab;
@@ -107,22 +107,45 @@ public static class ModelShowcaseBuilder
         return list;
     }
 
-    // One group per Assets/Models subfolder (Props split by its own subfolders), plus the weapon / prefab folders.
+    // Asset paths that end up in the game build: everything the build scenes and Resources folders depend on.
+    static HashSet<string> UsedInGame()
+    {
+        var roots = new List<string>();
+        foreach (var s in EditorBuildSettings.scenes) if (s.enabled) roots.Add(s.path);
+        foreach (var guid in AssetDatabase.FindAssets("", new[] { "Assets/Resources" }))
+        {
+            string p = AssetDatabase.GUIDToAssetPath(guid);
+            if (!AssetDatabase.IsValidFolder(p)) roots.Add(p);
+        }
+        return new HashSet<string>(AssetDatabase.GetDependencies(roots.ToArray(), true));
+    }
+
+    // Only models the game uses (UsedInGame). One group per Assets/Models subfolder (Props split by its own
+    // subfolders), Resources_<folder> for runtime-loaded ones, plus the weapon / prefab folders.
     static List<Group> Collect()
     {
+        var used = UsedInGame();
         var map = new SortedDictionary<string, Group>();
+        int skipped = 0;
         void Add(string key, string path)
         {
+            if (!used.Contains(path)) { skipped++; return; }
             if (!map.TryGetValue(key, out var g)) map[key] = g = new Group { name = key };
             g.items.Add(path);
         }
-        foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { "Assets/Models" }))
+        foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { "Assets" }))
         {
             string path = AssetDatabase.GUIDToAssetPath(guid);
             if (!path.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase)) continue;
-            string[] parts = path.Split('/');   // Assets / Models / <area> / [<sub> /] file
-            string key = parts.Length <= 3 ? "Misc" : parts[2];
-            if (parts[2] == "Props" && parts.Length > 4) key = "Props_" + parts[3];
+            string[] parts = path.Split('/');   // Assets / <top> / [<area> / [<sub> /]] file
+            string key;
+            if (parts[1] == "Models")
+            {
+                key = parts.Length <= 3 ? "Misc" : parts[2];
+                if (parts[2] == "Props" && parts.Length > 4) key = "Props_" + parts[3];
+            }
+            else if (parts[1] == "Resources") key = parts.Length <= 3 ? "Resources" : "Resources_" + parts[2];
+            else key = parts.Length <= 2 ? "Misc" : parts[1];
             Add(key, path);
         }
         foreach (var guid in AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/Prototype/WeaponModels", "Assets/Prefabs" }))
@@ -130,6 +153,7 @@ public static class ModelShowcaseBuilder
             string path = AssetDatabase.GUIDToAssetPath(guid);
             Add(path.StartsWith("Assets/Prefabs") ? "Prefabs" : "WeaponPrefabs", path);
         }
+        Debug.Log("ModelShowcase: skipped " + skipped + " models not used by the game build");
         map[InGameGroup] = new Group { name = InGameGroup };
         var list = new List<Group>(map.Values);
         foreach (var g in list) g.items.Sort();
