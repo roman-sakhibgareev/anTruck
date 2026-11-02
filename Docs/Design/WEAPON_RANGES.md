@@ -18,10 +18,9 @@ Code: `WeaponDefinition.BaseStat(Range)` (now reads each weapon's own `range`), 
 
 | Weapon | Range |
 |---|---|
-| spas12 (+twin) | 14 |
 | canister | 20 |
 | minigun (+twin) | 25 |
-| hmg127 (+twin) | 28 |
+| spas12 (+twin), hmg127 (+twin) | 28 |
 | rotary_burya, cannon20 (+twin) | 32 |
 | cannon30 (+twin) | 35 |
 | gun50 (+twin) | 38 |
@@ -44,3 +43,4 @@ Code: `WeaponDefinition.BaseStat(Range)` (now reads each weapon's own `range`), 
 
 - Range card removed, per-weapon ranges (previous table x0.7), Optics slot with three tiers added.
 - 2026-10-29: all rocket weapons x1.5 range (see HEAVY_ROCKET_WEAPONS.md).
+- 2026-11-02: spas12 (+twin) range x2, 14 -> 28 m, capped at the 12.7 mm HMG's 28 m (user: never more than the 12.7). Falloff 6..35 m already covers it.
