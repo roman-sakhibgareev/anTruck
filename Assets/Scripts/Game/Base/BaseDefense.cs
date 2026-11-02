@@ -932,7 +932,7 @@ public class BaseDefense : MonoBehaviour
             missing += s.maxHealth - s.health;
             count++;
         }
-        return Mathf.CeilToInt(missing * settings.repairCostPerHp);
+        return Mathf.CeilToInt(missing * settings.repairCostPerHp * Balance.Prices);
     }
 
     // Destroyed structures of a kind and the price to put them back.
@@ -946,7 +946,7 @@ public class BaseDefense : MonoBehaviour
             hp += s.maxHealth;
             count++;
         }
-        return Mathf.CeilToInt(hp * settings.repairCostPerHp * settings.rebuildCostFactor);
+        return Mathf.CeilToInt(hp * settings.repairCostPerHp * settings.rebuildCostFactor * Balance.Prices);
     }
 
     public void Repair(StructureKind kind)

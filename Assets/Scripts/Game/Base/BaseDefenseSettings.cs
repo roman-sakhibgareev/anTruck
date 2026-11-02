@@ -10,7 +10,8 @@ public class BaseDefenseSettings : ScriptableObject
     public struct TowerTier
     {
         [Tooltip("Biomass to reach this tier (tier 1 is free).")]
-        public int price;
+        [UnityEngine.Serialization.FormerlySerializedAs("price")] public int basePrice;
+        public int price { get => Balance.Price(basePrice); set => basePrice = value; }
         [Tooltip("Weapon of all towers at this tier (single / twin 12.7 mm).")]
         public WeaponDefinition weapon;
         [Tooltip("Stat modifiers over this weapon's base values (the towers' own handicap).")]
@@ -21,7 +22,8 @@ public class BaseDefenseSettings : ScriptableObject
     public struct WallTier
     {
         [Tooltip("Biomass to reach this tier (tier 1 is free).")]
-        public int price;
+        [UnityEngine.Serialization.FormerlySerializedAs("price")] public int basePrice;
+        public int price { get => Balance.Price(basePrice); set => basePrice = value; }
         [Tooltip("Segment and gate health × this.")]
         public float healthMultiplier;
         [Tooltip("Placeholder look until a Blender model exists: tints the wall / gate models.")]

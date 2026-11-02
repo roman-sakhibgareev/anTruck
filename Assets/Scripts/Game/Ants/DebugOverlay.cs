@@ -269,6 +269,11 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => $"Башни: {(BaseDefense.Instance != null && BaseDefense.Instance.Towers != null && BaseDefense.Instance.Towers.Towers.Count > 0 ? BaseDefense.Instance.Towers.Towers[0].WeaponName : "-")} → след.", options.TowersLevelUp);
         AddButton(() => $"Стены: ур. {(BaseDefense.Instance != null ? BaseDefense.Instance.WallTier : 0)} → +1", options.WallsTierUp);
 
+        Group("Баланс");
+        AddSlider(() => $"Злость муравьёв x{Balance.Anger:0.00}", () => Balance.Anger, v => Balance.Anger = v, Balance.AngerMin, Balance.AngerMax);
+        AddSlider(() => $"Цены x{Balance.Prices:0.00} (кроме 50-60 и патронов)", () => Balance.Prices, v => Balance.Prices = v, Balance.PricesMin, Balance.PricesMax);
+        AddButton(() => "Баланс: сбросить на x1", () => { Balance.Reset(); Toast("Баланс: x1"); });
+
         Group("Мир");
         AddButton(() => "Время: 22:00 (ночь)", () => options.SetHour(22f));
         AddButton(() => "Время: 09:00 (день)", () => options.SetHour(9f));
@@ -417,6 +422,55 @@ public class DebugOverlay : MonoBehaviour
         }
     }
 
+    // A label cell (click = back to x1) and a slider in the next cell of the same row; snaps to 0.05.
+    void AddSlider(Func<string> caption, Func<float> get, Action<float> set, float min, float max)
+    {
+        EnsureRoom();
+        if (groupCounts[groupCounts.Count - 1] % 4 == 3) AddButton(() => "", () => { });   // keep the pair on one row
+        AddButton(caption, () => set(1f));
+        int g = groupCounts.Count - 1;
+        int cell = groupCounts[g]++;
+        float top = GridTop - (cell / 4) * 38f;
+        float left = 20f + (cell % 4) * 290f;
+
+        var go = new GameObject("DebugSlider", typeof(RectTransform), typeof(Image), typeof(Slider));
+        go.transform.SetParent(panel.transform, false);
+        groupObjects[g].Add(go);
+        var rt = (RectTransform)go.transform;
+        rt.anchorMin = rt.anchorMax = new Vector2(0f, 1f);
+        rt.offsetMin = new Vector2(left, top - 34f);
+        rt.offsetMax = new Vector2(left + 280f, top);
+        go.GetComponent<Image>().color = new Color(0.1f, 0.12f, 0.16f, 0.85f);
+
+        RectTransform Child(string name, Transform parent, Vector2 aMin, Vector2 aMax, Vector2 oMin, Vector2 oMax, Color? color)
+        {
+            var c = new GameObject(name, typeof(RectTransform));
+            c.transform.SetParent(parent, false);
+            var r = (RectTransform)c.transform;
+            r.anchorMin = aMin; r.anchorMax = aMax; r.offsetMin = oMin; r.offsetMax = oMax;
+            if (color.HasValue) c.AddComponent<Image>().color = color.Value;
+            return r;
+        }
+        Child("Track", go.transform, new Vector2(0f, 0.4f), new Vector2(1f, 0.6f), new Vector2(14f, 0f), new Vector2(-14f, 0f), new Color(0.25f, 0.28f, 0.34f, 1f));
+        var fillArea = Child("Fill Area", go.transform, new Vector2(0f, 0.4f), new Vector2(1f, 0.6f), new Vector2(14f, 0f), new Vector2(-14f, 0f), null);
+        var fill = Child("Fill", fillArea, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.75f, 0.55f, 0.15f, 0.95f));
+        var handleArea = Child("Handle Area", go.transform, Vector2.zero, Vector2.one, new Vector2(14f, 0f), new Vector2(-14f, 0f), null);
+        var handle = Child("Handle", handleArea, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(-8f, 4f), new Vector2(8f, -4f), new Color(0.9f, 0.9f, 0.85f, 1f));
+
+        var slider = go.GetComponent<Slider>();
+        slider.fillRect = fill;
+        slider.handleRect = handle;
+        slider.targetGraphic = handle.GetComponent<Image>();
+        slider.direction = Slider.Direction.LeftToRight;
+        slider.minValue = min;
+        slider.maxValue = max;
+        slider.SetValueWithoutNotify(get());
+        slider.onValueChanged.AddListener(v => set(Mathf.Round(v * 20f) / 20f));
+        sliders.Add((slider, get));
+    }
+
+    readonly List<(Slider slider, Func<float> get)> sliders = new List<(Slider, Func<float>)>();
+
     Text AddButton(Func<string> caption, Action onClick)
     {
         // Four columns per tab under the tab bar.
@@ -485,6 +539,7 @@ public class DebugOverlay : MonoBehaviour
         LayoutReport();
         text.text = BuildReport();
         foreach (var (label, caption) in buttons) label.text = caption();
+        foreach (var (slider, get) in sliders) slider.SetValueWithoutNotify(get());
     }
 
     string BuildReport()

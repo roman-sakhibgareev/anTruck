@@ -42,7 +42,7 @@ public static class Difficulty
     }
 
     public static float GraceMul => Hardcore ? 1f : SoftGraceMul;
-    public static float AngerMul => Hardcore ? 1f : SoftAngerMul;
+    public static float AngerMul => (Hardcore ? 1f : SoftAngerMul) * Balance.Anger;   // x the debug anger slider
     public static float RaidGrowth(float growth) => Hardcore ? growth : 1f + (growth - 1f) * SoftRaidGrowthMul;
     public static int RaidMax(int max) => Hardcore ? max : Mathf.Max(1, Mathf.RoundToInt(max * SoftRaidMaxMul));
 

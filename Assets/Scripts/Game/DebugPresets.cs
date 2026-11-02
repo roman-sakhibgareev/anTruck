@@ -14,6 +14,7 @@ public static class DebugPresets
             antsAsCubes, towersHoldFire, showIntents, infiniteFuel, infiniteAmmo, baseInvincible, antsIgnoreBase;
         public bool nightMods, bloodEnabled;
         public float forageSplit, bloodAmount, bloodSize, materializeRadius;
+        public float balanceAnger = 1f, balancePrices = 1f;   // "Баланс" tab (0 in slots saved before it = 1)
         public int forcedTier, maxDecals, maxMaterializedAnts;
     }
 
@@ -55,6 +56,7 @@ public static class DebugPresets
             nightMods = NightMods.Enabled, bloodEnabled = Blood.Enabled,
             forageSplit = AnthillSystem.ForageSplit, bloodAmount = Blood.Amount, bloodSize = Blood.SizeScale,
             forcedTier = Evolution.forcedTier, maxDecals = Blood.MaxDecals,
+            balanceAnger = Balance.Anger, balancePrices = Balance.Prices,
         };
         if (settings != null)
         {
@@ -87,6 +89,8 @@ public static class DebugPresets
         Blood.SizeScale = v.bloodSize;
         Blood.MaxDecals = v.maxDecals;
         Evolution.forcedTier = v.forcedTier;
+        Balance.Anger = v.balanceAnger > 0f ? v.balanceAnger : 1f;
+        Balance.Prices = v.balancePrices > 0f ? v.balancePrices : 1f;
         if (settings != null)
         {
             settings.materializeRadius = v.materializeRadius;

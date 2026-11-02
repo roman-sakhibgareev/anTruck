@@ -25,7 +25,8 @@ public class TruckWeapons : MonoBehaviour
     {
         public string name;
         [Tooltip("Garage price of the platform (free when owned already).")]
-        public int price;
+        [UnityEngine.Serialization.FormerlySerializedAs("price")] public int basePrice;
+        public int price { get => Balance.Price(basePrice); set => basePrice = value; }
         [Tooltip("Model object holding the platform visuals and its mount points; enabled only while the set is active.")]
         public Transform root;
         public Transform[] mounts = new Transform[0];

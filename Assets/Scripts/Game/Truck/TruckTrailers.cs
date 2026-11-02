@@ -22,8 +22,8 @@ public class TruckTrailers : MonoBehaviour
     public static int ClampLayout(int layout) => layout == HeavyLayout ? HeavyLayout : Mathf.Clamp(layout, 0, Max);
 
     static readonly string[] ResourcePaths = { "Trailer/TR_Gun_Trailer", "Trailer/TR_Heavy_Trailer" };
-    public static readonly int[] Prices = { 1125, 3000 };   // small trailers 1 and 2 (WEAPON_PLATFORMS.md)
-    public const int HeavyPrice = 4500;
+    public static readonly PriceList Prices = new PriceList(1125, 3000);   // small trailers 1 and 2 (WEAPON_PLATFORMS.md)
+    public static int HeavyPrice => Balance.Price(4500);
 
     public const float BaseMassKg = 450f;      // empty small trailer
     public const float PayloadKg = 1500f;      // small one-axle trailer: light / medium guns (+ the rotary gun, see FitProblem)
@@ -43,7 +43,7 @@ public class TruckTrailers : MonoBehaviour
     // Armor no longer adds health (it reduces damage while the plates last); 'armor' kept for the callers.
     public static float MaxHealthOf(Kind k, int armor) => KindHealth[(int)k];
     // Price of armor tier 'tier' (1..MaxArmor) on a trailer of kind k; 0 past the top.
-    public static int ArmorPrice(Kind k, int tier) => tier >= 1 && tier <= MaxArmor ? ArmorPrices[(int)k][tier - 1] : 0;
+    public static int ArmorPrice(Kind k, int tier) => tier >= 1 && tier <= MaxArmor ? Balance.Price(ArmorPrices[(int)k][tier - 1]) : 0;
 
     // Why this gun cannot go on a trailer of kind k, or null. The rotary "Burya-6" is a Vulcan-type gun: heavy but no
     // recoil worth speaking of, so the small trailer takes it. Rocket artillery (BM-13, BM-21, TOS-1A, Uragan, Smerch)

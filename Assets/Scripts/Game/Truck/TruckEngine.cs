@@ -20,7 +20,9 @@ public static class EngineConfig
     {
         public string name;
         public float torque, speed, fuel, mass;     // base multipliers of this engine (stock = 1, 1, 1, 0)
-        public int swapPrice;                       // price of switching TO this engine (0 = the stock one)
+        public int baseSwapPrice;
+        public int swapPrice { get => Balance.Price(baseSwapPrice); set => baseSwapPrice = value; }
+        //                  // price of switching TO this engine (0 = the stock one)
         public int extraCylinders;                  // engine sound: cylinders added to the weight-class guess (EngineSynth)
         public bool turboSound;                     // engine sound: turbo hum even without stage 3
     }
@@ -28,7 +30,8 @@ public static class EngineConfig
     public class StageDef
     {
         public string name, what;
-        public int price;
+        public int basePrice;
+        public int price { get => Balance.Price(basePrice); set => basePrice = value; }
         public float torque, speed, fuel, mass;     // additive deltas (fuel and mass are added to the engine's)
         public bool turbo;                          // placeholder turbo + whistle in the engine sound
     }

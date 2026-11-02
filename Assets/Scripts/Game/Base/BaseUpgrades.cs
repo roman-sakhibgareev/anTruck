@@ -10,11 +10,11 @@ public static class BaseUpgrades
     // ---------- Wall layers ----------
     public const int MaxLayers = 2;                     // extra rings besides the perimeter wall
     public const float LayerGap = 4f;                   // free ground between two rings
-    public static readonly int[] LayerPrice = { 450, 825 };   // layer 1, layer 2
+    public static readonly PriceList LayerPrice = new PriceList(450, 825);   // layer 1, layer 2
 
     // ---------- Spikes / barbed wire ----------
     public const int MaxThorns = 2;                     // 1 = spikes, 2 = spikes + barbed wire
-    public static readonly int[] ThornPrice = { 375, 675 };
+    public static readonly PriceList ThornPrice = new PriceList(375, 675);
     public const float SpikeDps = 14f;                  // damage per second to every ant touching a wall
     public const float WireDps = 9f;                    // extra, from level 2
     public const float WireSlowSeconds = 0.6f;          // frozen-style slow refreshed while an ant is in the wire
@@ -26,7 +26,8 @@ public static class BaseUpgrades
         public string name;
         public string note;
         public Color a, b, c;       // three blotch colours of the pattern (a = ground tone)
-        public int price;
+        public int basePrice;
+        public int price { get => Balance.Price(basePrice); set => basePrice = value; }
     }
 
     public static readonly Paint[] Paints =
@@ -41,7 +42,7 @@ public static class BaseUpgrades
 
     // ---------- Lamps ----------
     public const int MaxLamps = 2;
-    public static readonly int[] LampPrice = { 340, 600 };
+    public static readonly PriceList LampPrice = new PriceList(340, 600);
     public static readonly Color LampWarm = new Color(1f, 0.74f, 0.42f);        // level 1: dim, warm
     public static readonly Color LampNeutral = new Color(1f, 0.93f, 0.78f);     // level 2: bright, soft white (pure neutral white read as grey pools)
     public static Color LampColor(int level) => level >= 2 ? LampNeutral : LampWarm;
@@ -52,8 +53,8 @@ public static class BaseUpgrades
 
     // ---------- Minefield ----------
     public const int MineCount = 96;
-    public static int MinefieldPrice = 525;             // lay the field
-    public const int MineRearmPrice = 6;                // per missing mine
+    public static int MinefieldPrice => Balance.Price(525);         // lay the field
+    public static int MineRearmPrice => Balance.Price(6);            // per missing mine
     public const float MineTrigger = 1.4f;              // an ant this close sets it off
     public const float MineRadius = 4f;
     public const float MineDamage = 240f;
@@ -62,8 +63,8 @@ public static class BaseUpgrades
     public const float MineSpacing = 6.2f;              // along the perimeter
 
     // ---------- Command center / mini-nuke (Docs/Design/COMMAND_CENTER_NUKE.md) ----------
-    public const int CommandCenterPrice = 3750;         // the building
-    public const int WarheadPrice = 1350;               // one warhead, consumed per launch
+    public static int CommandCenterPrice => Balance.Price(3750);     // the building
+    public static int WarheadPrice => Balance.Price(1350);           // one warhead, consumed per launch
     public const int MaxWarheads = 2;                   // stock the silo holds
     public const float NukeCooldown = 600f;             // seconds of game time between launches
     public const float NukeRadius = 160f;               // kill zone, metres

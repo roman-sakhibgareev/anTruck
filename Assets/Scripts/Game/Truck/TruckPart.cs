@@ -88,7 +88,9 @@ public class TruckPart : ScriptableObject
     public string id;
     public PartSlot slot;
     public string displayName;
-    public int price;
+    [UnityEngine.Serialization.FormerlySerializedAs("price")] public int basePrice;
+    // Shop price after the debug price multiplier (Balance.Price).
+    public int price { get => Balance.Price(basePrice); set => basePrice = value; }
     public bool isDefault;
     public PartVisual visual;
     [Tooltip("Weapon parts: the weapon put on the mount.")]
