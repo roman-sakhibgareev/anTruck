@@ -88,6 +88,8 @@ public class GameManager : MonoBehaviour
     {
         Instance = this;
         SetPause(PauseReason.Menu, true);
+        // Points of interest (MAP_POI.md): built before the ants pick hill sites, so their colliders keep hills out.
+        PoiSystem.Build(anthillSettings);
     }
 
     void OnEnable()
@@ -325,6 +327,7 @@ public class GameManager : MonoBehaviour
             ApplySave(data);
             MapDestructibles.ResetWorld(data.destroyedProps);
             TruckWreck.ResetWorld(data.wrecks, localTruck.Chassis);
+            PoiSystem.ResetWorld(data.poiBuildings);
         }
         else
         {
@@ -332,6 +335,7 @@ public class GameManager : MonoBehaviour
             FogOfWar.Reset();
             MapDestructibles.ResetWorld(null);
             TruckWreck.ResetWorld(null, null);
+            PoiSystem.ResetWorld(null);
             Seed = anthillSettings.useFixedSeed ? anthillSettings.seed : new System.Random().Next(1, int.MaxValue);
             GameTime = 0f;
             baseController.SetState(new BaseState());
@@ -419,6 +423,7 @@ public class GameManager : MonoBehaviour
             quest = StartQuest.Capture(),
             destroyedProps = MapDestructibles.CaptureDestroyed(),
             wrecks = TruckWreck.Capture(),
+            poiBuildings = PoiSystem.Capture(),
             hiddenTrucks = hiddenTrucks != null ? hiddenTrucks.CaptureSpots() : null,
         };
         foreach (var p in players)

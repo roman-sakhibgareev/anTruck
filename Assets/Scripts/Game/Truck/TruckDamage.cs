@@ -109,6 +109,22 @@ public class TruckDamage : MonoBehaviour
         return dmgScale;
     }
 
+    // POI building (MAP_POI.md): the hit hurts it; small ones (fountain, watchtower, booth) are smashed by a fast truck.
+    float RamPoi(Collision c)
+    {
+        var poi = PoiBuilding.Of(c.collider);
+        if (poi == null || c.contactCount == 0) return 1f;
+        ContactPoint cp = c.GetContact(0);
+        if (cp.normal.y > groundNormalY) return 1f;
+        if (!poi.Ram(cp.point, cp.normal, preVelocity, entity.Body.mass, out float keep, out float dmgScale)) return 1f;
+        if (keep < 1f)
+        {
+            Vector3 v = entity.Body.linearVelocity;
+            entity.Body.linearVelocity = v + (preVelocity - v) * keep;
+        }
+        return dmgScale;
+    }
+
     void OnCollisionStay(Collision c)
     {
         if (entity == null || !entity.IsAlive || entity.Body == null || entity.Body.isKinematic) return;
@@ -119,7 +135,7 @@ public class TruckDamage : MonoBehaviour
     {
         if (entity == null || !entity.IsAlive || entity.Body == null || entity.Body.isKinematic) return;
         if (entity.Loadout != null && entity.Loadout.Previewing) return;
-        float ramScale = RamScenery(c) * RamWreck(c);
+        float ramScale = RamScenery(c) * RamWreck(c) * RamPoi(c);
         if (Time.time - lastImpactTime < impactCooldown || c.contactCount == 0) return;
 
         ContactPoint cp = c.GetContact(0);

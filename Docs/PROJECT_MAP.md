@@ -26,11 +26,15 @@ Folders: Ants, Base, Cards, Core, Economy, Environment, Quests, Save, Skills, Tr
 - Ant Director (ANT_DIRECTOR.md): `AntWorldSave.directorProvoked`, `directorPeakRating`, `adaptation[]` / `adaptTotals[]` (indexed by `AntAdaptation.DamageKind`, append only; null on old saves = no adaptation).
 - Quests (START_QUEST.md): `SaveData.quest` (`StartQuestSave`, `Quests/StartQuest.cs`); follow-up counters `defend`, `hills`, `paid` bits 0-4.
 - Truck wrecks (TRUCK_WRECKS.md): `SaveData.wrecks` (`WreckSave`: chassis id, pose, hp, look seed), `Truck/TruckWreck.cs`.
+- POIs (MAP_POI.md): `SaveData.poiBuildings` (`PoiBuildingSave`: site index, building index, hp; only damaged ones). Site/building indices come from the deterministic plan, so a scene rebuild with a new seed invalidates them.
 - New field: add to the state class with a safe default, handle null/0 for old saves, capture + restore it. Do NOT bump `SaveSystem.Version` unless intended (marks all old saves Incompatible).
 - Options live outside the save: `GameSettings.cs` (PlayerPrefs).
 
 ## New destroyable map prop
 - Scenery is baked by `Editor/Countryside*.cs`; add the prop name to `KindOf` (or a `DestructKind` + `MapDestructibles` tuning row, append-only), rebuild the scene. Runtime in `Game/Map/` (`Destr_*.asset` per chunk). See `Docs/Design/DESTRUCTIBLE_PROPS.md`. New destroyable kinds: `DestructKind` row + `KindOf`; new weapon/rocket: set `WeaponDefinition.caliberMm` (0 = auto by id); shoved props use `LooseProp`. `Junk`/`Prop` kinds catch everything unlisted; skip list is in `KindOf`. Debris recipe per kind (`DebrisSystem.recipes`, dust in `puffs`) must get a row for a new `DestructKind`; ruins in `RuinBuilder`; smashed props saved in `SaveData.destroyedProps` (`Docs/Design/DEBRIS_AND_RUINS.md`).
+
+## New point of interest (POI) / POI building
+- Layout: `Game/Map/Poi/PoiPlanner.cs` (one static method per `PoiKind`: buildings, roads, plazas, fences, props; `HalfExtents` per kind). Kinds/roles/styles are append-only enums in `PoiTypes.cs`. Buildings are built at runtime by `PoiSystem` from `AnthillSettings.pois` (5 damage stages in `PoiBuilding`/`PoiGeometry`); fences, props and asphalt are baked by `Editor/CountrysidePoi.cs`. Site choice: `CountrysidePoi.PickPois`. Rebuild the scene after any planner change. See `Docs/Design/MAP_POI.md`.
 
 ## UI
 - All UI is built in code (uGUI): `UIFactory` (canvases, layout), `SovietUI` (player-facing style; debug UI stays plain `UIFactory`).

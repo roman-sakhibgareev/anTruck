@@ -1,0 +1,66 @@
+# Map points of interest (POI)
+
+**Status (2026-11-02):** code complete and compiles (runtime + editor, offline Roslyn check). The scene has NOT been rebuilt and nothing is play-tested yet: the Unity editor was not reachable. Next steps: `Tools/Truck Prototype/Build Scene`, then the F1 → "Объекты карты (POI)" tab.
+
+Ten villages become unique places:
+- НИИ «Вектор», a research institute.
+- Two sanatoriums.
+- Two factories.
+- Five small towns.
+
+Each one is a planned set of buildings: roads, squares, fences with gates, trees and props. Every building has five damage stages. The ordinary villages got crossroads variants. Trunk roads and the roads into POIs are paved with asphalt.
+
+## Where the code is
+| Part | File |
+|---|---|
+| Types (site, plan, building spec, kinds/roles/styles: append-only enums) | `Game/Map/Poi/PoiTypes.cs` |
+| Deterministic layout per kind (`Plan(site)`, `HalfExtents`) | `Game/Map/Poi/PoiPlanner.cs` |
+| Building geometry: full detail mesh made of pieces, cheap shell, rubble | `Game/Map/Poi/PoiGeometry.cs`, `PoiMesh.cs` |
+| Destructible building: HP, stages, colliders, falling pieces, LOD | `Game/Map/Poi/PoiBuilding.cs` |
+| Runtime: builds every site from `AnthillSettings.pois`, blast, nearest, save | `Game/Map/Poi/PoiSystem.cs` |
+| Bake: site choice, ground levelling, road skip mask, fences/gates/props, asphalt | `Editor/CountrysidePoi.cs` (+ hooks in `CountrysideBuilder.Generate/Build/Blocked`) |
+| Terrain levelling | `PrototypeSceneBuilder.BuildTerrain` → `CountrysideBuilder.PoiLevel` |
+| Damage hooks | `ProjectileSystem` (shots/blasts), `TruckDamage.RamPoi`, `CommandCenter` nuke → `PoiSystem.Blast` |
+| Save | `SaveData.poiBuildings` (damaged buildings only) |
+| Debug | F1 → "Объекты карты (POI)": choose a POI, teleport to it, deal -25% to the nearest building, repair all |
+
+## Decisions
+| Topic | Decision | Why |
+|---|---|---|
+| Buildings | Procedural at runtime from the same plan (seeded), not baked meshes or FBX | 5 damage stages × many unique buildings; no Blender kit exists yet; deterministic, so the save only stores HP per index |
+| Stages | 100 / 75 / 45 / 15 / 0 % HP. Each piece of the detail mesh has a "drop" stage; when the building reaches that stage the piece falls off as a physics chunk. At 0 % the building turns to rubble | As the user asked |
+| HP | `1500 × (volume/256)^0.55`, clamped to 800-40000. Armour is 20 mm: calibres below 5 mm do nothing, below 20 mm do less damage | Small arms barely scratch a factory; rockets and the nuke level it |
+| Ram | Small buildings (under 40 m², fountain, watchtower) are smashed when the truck's momentum is over 60000. Big ones take `mass × speed / 400` | Buildings must not be a free speed bump |
+| Site choice | НИИ at ≥2000 m from the base. Sanatoriums and factories at ≥900 m. Towns are made from the biggest villages. POIs keep 900 m apart (towns 700 m from each other) | Spread over the 6400 m map; the dangerous НИИ is far out |
+| Villages near a POI | Removed (reach + 170 m) | The POI takes their place in the road network |
+| Map size | Kept at 6400 m | Ten POIs fit with 900 m spacing |
+| Ground | The whole site rectangle is fully flat (+6 m), easing back to the hills over 40 m | Runtime buildings stand on one floor level |
+| Map roads through a POI | A building that a road or track crosses is left out (bit in `PoiSite.skip`); fence sections on the road are dropped (`Blocked`) | Generated MST roads can cross a site |
+| Asphalt | A ribbon mesh along the road polyline (3 m steps) using the colours of the showcase road tiles (`Road_Asphalt_Straight/_Worn`). Main roads get a dashed centre line. Village streets stay dirt | The road tiles are straight pieces and cannot follow the curved `WavyPath` roads |
+| Everything destructible | POI fences/props go through `Place` (destructible records). The procedural fallbacks are now destructible too: house, church, well, haystack, pole, windmill, tree, bush, fence | The user asked for everything on the map to be destructible |
+| Villages | Big villages (≥14 houses) get a crossroads variant 50 % of the time, with a cross street holding a third of the houses and the well on the corner | Less cloning |
+
+## Known gaps
+- Not play-tested. Watch for:
+  - Building/terrain floor mismatch.
+  - The asphalt ribbon z-fighting or floating at a distance (terrain LOD).
+  - Fences cut by map roads.
+  - Performance of the detail meshes (detail is built only near the truck).
+- Asphalt has no collider of its own (the terrain carries the truck) and cannot be destroyed.
+- Hooks for ants conquering POIs, hidden upgrades and missions are not built yet. `PoiSystem.SiteAt` and `Sites` are ready for them.
+- `poiBuildings` indices only hold for the same scene build (same seed and planner). Rebuilding the scene after a planner change mismatches old saves: buildings would get the wrong damage, but nothing breaks.
+- Blender: no POI building kit yet. Everything is procedural, with props from `Assets/Models/Props`.
+
+## Process notes
+- Any change to `PoiPlanner` needs a scene rebuild, because the bake places fences and props from the same plan.
+- Offline compile: Unity's bundled Roslyn (see `offline-compile-check` memory).
+
+## Implementation log
+- 2026-11-02:
+  - First version: PoiTypes/Planner/Geometry/Mesh/Building/System.
+  - Bake in `CountrysidePoi.cs`.
+  - Crossroads villages.
+  - Destructible fallbacks.
+  - Asphalt ribbons.
+  - F1 POI tab.
+  - Not play-tested (editor unavailable).

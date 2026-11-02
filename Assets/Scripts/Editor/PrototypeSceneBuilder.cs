@@ -159,8 +159,10 @@ public static class PrototypeSceneBuilder
         // Where the villages are: the ants loot them and settle in them.
         var villageSites = new System.Collections.Generic.List<AnthillSettings.VillageSite>();
         foreach (var v in CountrysideBuilder.LastLayout.villages)
-            villageSites.Add(new AnthillSettings.VillageSite { center = v.center, radius = v.length * 0.5f + 40f, houses = v.houses });
+            villageSites.Add(new AnthillSettings.VillageSite { center = v.center, radius = v.length * 0.5f + 40f, houses = v.houses, kind = v.kind });
         anthillSettings.villages = villageSites.ToArray();
+        // Points of interest (MAP_POI.md): PoiSystem builds their buildings at runtime from these sites.
+        anthillSettings.pois = CountrysideBuilder.PoiSites(CountrysideBuilder.LastLayout);
         EditorUtility.SetDirty(anthillSettings);
 
         // Truck: start on the hangar turntable facing the door.
@@ -887,6 +889,8 @@ public static class PrototypeSceneBuilder
             h *= Mathf.SmoothStep(0f, 1f, fromBase / 40f);
             // Villages, roads and fields lie on much gentler ground.
             h *= 1f - 0.93f * Mathf.SmoothStep(0f, 1f, layout.FlatAt(wx, wz));
+            // POI sites (MAP_POI.md) are fully level: the runtime buildings stand on the base level.
+            h *= 1f - CountrysideBuilder.PoiLevel(layout, wx, wz);
 
             heights[z, x] = Mathf.Clamp01((BaseLevel + h) / MapHeight);
         }

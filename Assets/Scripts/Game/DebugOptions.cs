@@ -441,6 +441,41 @@ public class DebugOptions : MonoBehaviour
     // Brings every destroyed prop back and removes ruins / debris (cleanup after tests).
     public void RestoreAllProps() => MapDestructibles.ResetWorld(null);
 
+    // ---- POIs (MAP_POI.md) ----
+
+    public string PoiLabel(int i)
+    {
+        var s = PoiSystem.Sites;
+        if (s.Length == 0) return "POI: нет (пересобрать сцену)";
+        i = Mathf.Clamp(i, 0, s.Length - 1);
+        return $"POI {i + 1}/{s.Length}: {s[i].name}";
+    }
+
+    // Truck to the main entrance side of a POI, facing its centre.
+    public void TeleportToPoi(int i)
+    {
+        var s = PoiSystem.Sites;
+        if (s.Length == 0 || truckBody == null) return;
+        var site = s[Mathf.Clamp(i, 0, s.Length - 1)];
+        Vector2 d = site.dir.sqrMagnitude > 1e-4f ? site.dir.normalized : Vector2.up;
+        Vector2 p = site.center + d * (site.radius + 25f);
+        TeleportTruck(new Vector3(p.x, 0f, p.y));
+        truckBody.transform.rotation = Quaternion.LookRotation(new Vector3(-d.x, 0f, -d.y));
+        truckBody.rotation = truckBody.transform.rotation;
+    }
+
+    // Knocks a quarter of max HP off the nearest standing POI building (walks it through the damage stages).
+    public void DamageNearestPoi()
+    {
+        if (truckBody == null) return;
+        var b = PoiSystem.Nearest(truckBody.position);
+        if (b == null) return;
+        Vector3 dir = b.transform.position - truckBody.position; dir.y = 0f;
+        b.Hurt(b.MaxHp * 0.25f + 0.01f, b.transform.position + Vector3.up * 3f, dir.sqrMagnitude > 0.01f ? dir.normalized : Vector3.forward);
+    }
+
+    public void RestorePois() => PoiSystem.ResetWorld(null);
+
     public void RemoveDummyTrucks()
     {
         for (int i = TruckEntity.All.Count - 1; i >= 0; i--)

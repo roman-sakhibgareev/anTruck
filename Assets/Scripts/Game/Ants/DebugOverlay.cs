@@ -34,6 +34,7 @@ public class DebugOverlay : MonoBehaviour
     CardTier? DebugTier => debugTier < 0 ? (CardTier?)null : (CardTier)debugTier;
     int debugAffix;
     int debugDebris;
+    int debugPoi;
     int debugWeapon;
     int debugHidden;
 
@@ -211,6 +212,13 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Вернуть все объекты, убрать руины", options.RestoreAllProps);
         AddButton(() => $"Остов моего грузовика в 14 м впереди (всего {TruckWreck.All.Count})", options.SpawnWreckAhead);
         AddButton(() => "Убрать все остовы", options.RemoveAllWrecks);
+
+        Group("Объекты карты (POI)");
+        AddStepper(() => options.PoiLabel(debugPoi),
+            () => debugPoi = Mathf.Max(0, debugPoi - 1), () => debugPoi = Mathf.Min(Mathf.Max(0, PoiSystem.Sites.Length - 1), debugPoi + 1));
+        AddButton(() => "→ к этому POI", () => options.TeleportToPoi(debugPoi));
+        AddButton(() => "Ближайшее здание POI: -25% прочности", options.DamageNearestPoi);
+        AddButton(() => "Починить все здания POI", options.RestorePois);
 
         Group("Муравьи");
         AddStepper(() => $"Аффикс: {Elites.Title(Elites.All[debugAffix])}", () => debugAffix = (debugAffix + Elites.All.Length - 1) % Elites.All.Length, () => debugAffix = (debugAffix + 1) % Elites.All.Length);

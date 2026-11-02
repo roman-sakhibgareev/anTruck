@@ -61,10 +61,14 @@ public class AnthillSettings : ScriptableObject
         public Vector2 center;      // world x, z
         public float radius;        // the built-up area, m
         public int houses;
+        public PoiKind kind;        // village, town, sanatorium, factory, research institute (Docs/Design/MAP_POI.md)
     }
 
     [Tooltip("Villages of the map (written by the scene builder): foraging loot and places for ant towns.")]
     public VillageSite[] villages;
+
+    [Tooltip("Points of interest (written by the scene builder): towns and complexes whose buildings PoiSystem builds at runtime.")]
+    public PoiSite[] pois;
 
     [Header("World")]
     [Tooltip("Use 'seed' for every new game instead of a random one (to reproduce a layout).")]

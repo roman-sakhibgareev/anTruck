@@ -25,6 +25,15 @@ public static partial class CountrysideBuilder
         public float length;
         public int houses;
         public bool church;
+        public int variant;         // 0 one street, 1 crossroads (a second street across the middle)
+        // Point of interest (MAP_POI.md): Village = an ordinary village; else the site replaces it.
+        public PoiKind kind;
+        public int seed;
+        public string name;
+        public PoiPlan plan;        // built once the direction is known
+        public bool IsPoi => kind != PoiKind.Village;
+        public Vector2 CrossDir => new Vector2(dir.y, -dir.x);
+        public float CrossLength => Mathf.Max(length * 0.8f, 140f);   // houses sit 38 m+ from the centre, past the main street's yards
     }
 
     public class Road
@@ -33,6 +42,7 @@ public static partial class CountrysideBuilder
         public float halfWidth;
         public bool main;
         public bool track;          // off-road dirt track: narrow, not flattened, painted as dirt
+        public bool asphalt;        // gets a paved ribbon mesh (trunk roads, roads to the POIs, POI streets)
     }
 
     public class Field
@@ -48,6 +58,8 @@ public static partial class CountrysideBuilder
         public readonly List<Village> villages = new List<Village>();
         public readonly List<Road> roads = new List<Road>();
         public readonly List<Field> fields = new List<Field>();
+        public readonly List<Road> poiRoads = new List<Road>();         // paved streets inside the POIs (asphalt ribbons)
+        public readonly List<PoiPlan> poiPlans = new List<PoiPlan>();   // one per POI village, same order as they appear in 'villages'
         public float[,] road = new float[Grid, Grid];       // [z, x] road coverage 0..1
         public float[,] flat = new float[Grid, Grid];       // how much the hills are flattened here
         public byte[,] field = new byte[Grid, Grid];        // field kind
@@ -93,6 +105,10 @@ public static partial class CountrysideBuilder
             int houses = 8 + rng.Next(0, 17);
             L.villages.Add(new Village { center = c, houses = houses, church = houses >= 17 && R() < 0.8f, length = 50f + houses * 6f });
         }
+        // Points of interest (MAP_POI.md): some villages become a sanatorium, a factory, the НИИ or a small town.
+        PickPois(L, seed);
+        foreach (var v in L.villages)
+            if (!v.IsPoi && v.houses >= 14 && R() < 0.5f) v.variant = 1;   // crossroads village
 
         // Road network: the base gate (node 0) and every village, joined by a minimum spanning
         // tree grown from the base. Roads that carry five or more villages behind them are
@@ -131,7 +147,7 @@ public static partial class CountrysideBuilder
         {
             int u = order[s];
             int kind = sub[u] >= 5 ? 2 : 1;
-            if (sub[u] == 1 && best[u] > 480f && R() < 0.4f) { kind = 0; remote[u] = true; }
+            if (sub[u] == 1 && best[u] > 480f && R() < 0.4f && !L.villages[u - 1].IsPoi) { kind = 0; remote[u] = true; }
             edges.Add((parent[u], u, kind));
             linked.Add(Pair(parent[u], u));
         }
@@ -157,10 +173,50 @@ public static partial class CountrysideBuilder
             var v = L.villages[i - 1];
             Vector2 toParent = nodes[parent[i]] - v.center;
             v.dir = toParent.sqrMagnitude > 1f ? toParent.normalized : Vector2.right;
+            if (v.IsPoi)
+            {
+                // The site faces its parent: the front gate / main street looks down the road to the base.
+                var plan = PoiPlanner.Plan(SiteOf(v, 0L));
+                L.poiPlans.Add(plan);
+                v.plan = plan;
+                foreach (var r in plan.roads)
+                {
+                    var pr = new Road { halfWidth = r.halfWidth, main = false, asphalt = true };
+                    pr.points.Add(plan.World(r.a));
+                    pr.points.Add(plan.World(r.b));
+                    L.poiRoads.Add(pr);
+                }
+                foreach (var pz in plan.plazas)
+                {
+                    // Road coverage over the square (a fat segment along its long side).
+                    bool alongX = pz.half.x >= pz.half.y;
+                    float hw = Mathf.Min(pz.half.x, pz.half.y), run = Mathf.Max(pz.half.x, pz.half.y) - hw;
+                    Vector2 ax = alongX ? new Vector2(run, 0f) : new Vector2(0f, run);
+                    var pr = new Road { halfWidth = hw, main = false, asphalt = false };
+                    pr.points.Add(plan.World(pz.center - ax));
+                    pr.points.Add(plan.World(pz.center + ax));
+                    L.poiRoads.Add(pr);
+                }
+                continue;
+            }
             var street = new Road { halfWidth = 4f, main = false };
             street.points.Add(v.center - v.dir * v.length * 0.5f);
             street.points.Add(v.center + v.dir * v.length * 0.5f);
             L.roads.Add(street);
+            if (v.variant == 1)
+            {
+                var cross = new Road { halfWidth = 3.4f, main = false };
+                cross.points.Add(v.center - v.CrossDir * v.CrossLength * 0.5f);
+                cross.points.Add(v.center + v.CrossDir * v.CrossLength * 0.5f);
+                L.roads.Add(cross);
+            }
+        }
+        // A map road ends at a village's centre (its street runs through it) or at the POI entrance nearest to the other end.
+        Vector2 End(int node, Vector2 other)
+        {
+            if (node == 0) return nodes[0];
+            var vv = L.villages[node - 1];
+            return vv.IsPoi ? NearestEntrance(vv.plan, other) : nodes[node];
         }
         // The south gate: a road to the nearest village in the south (none if there is no village there).
         {
@@ -176,19 +232,27 @@ public static partial class CountrysideBuilder
             if (bj > 0)
             {
                 var southRoad = new Road { halfWidth = 2.6f, main = false };
-                southRoad.points = WavyPath(southGate, nodes[bj], rng, 0.07f, 35f, 1.5f);
+                southRoad.points = WavyPath(southGate, End(bj, southGate), rng, 0.07f, 35f, 1.5f);
+                southRoad.asphalt = L.villages[bj - 1].IsPoi;
                 L.roads.Add(southRoad);
             }
         }
         foreach (var e in edges)
         {
             bool track = e.kind == 0;
-            var road = new Road { halfWidth = track ? TrackHalfWidth : e.kind == 2 ? 3.6f : 2.6f, main = e.kind == 2, track = track };
-            road.points = WavyPath(nodes[e.a], nodes[e.b], rng, track ? 0.12f : 0.07f, track ? 60f : 35f, track ? 2.5f : 1.5f);
+            bool toPoi = (e.a > 0 && L.villages[e.a - 1].IsPoi) || (e.b > 0 && L.villages[e.b - 1].IsPoi);
+            var road = new Road { halfWidth = track ? TrackHalfWidth : e.kind == 2 ? 3.6f : 2.6f, main = e.kind == 2, track = track,
+                asphalt = !track && (e.kind == 2 || toPoi) };
+            Vector2 pa = End(e.a, nodes[e.b]);
+            Vector2 pb = End(e.b, pa);
+            pa = End(e.a, pb);
+            road.points = WavyPath(pa, pb, rng, track ? 0.12f : 0.07f, track ? 60f : 35f, track ? 2.5f : 1.5f);
             L.roads.Add(road);
         }
 
         foreach (var road in L.roads) { if (road.track) StampTrack(L, road); else StampRoad(L, road); }
+        foreach (var road in L.poiRoads) StampRoad(L, road);
+        foreach (var plan in L.poiPlans) StampFlatRect(L, plan, 10f, 40f);
 
         // Fields around the villages.
         foreach (var v in L.villages)
@@ -211,9 +275,15 @@ public static partial class CountrysideBuilder
                 want--;
             }
         }
-        foreach (var v in L.villages) StampFlat(L, v.center - v.dir * v.length * 0.5f, v.center + v.dir * v.length * 0.5f, 62f, 24f);
+        foreach (var v in L.villages)
+        {
+            if (v.IsPoi) continue;
+            StampFlat(L, v.center - v.dir * v.length * 0.5f, v.center + v.dir * v.length * 0.5f, 62f, 24f);
+            if (v.variant == 1) StampFlat(L, v.center - v.CrossDir * v.CrossLength * 0.5f, v.center + v.CrossDir * v.CrossLength * 0.5f, 50f, 22f);
+        }
 
         AddTracks(L, rng, nodes, remote, k);
+        MarkSkippedBuildings(L);
         LastLayout = L;
         return L;
     }
@@ -230,6 +300,7 @@ public static partial class CountrysideBuilder
 
         Vector2 NearestStreetEnd(Village v, Vector2 to)
         {
+            if (v.IsPoi) return NearestEntrance(v.plan, to);
             Vector2 a = v.center - v.dir * v.length * 0.5f, b = v.center + v.dir * v.length * 0.5f;
             return (to - a).sqrMagnitude < (to - b).sqrMagnitude ? a : b;
         }
@@ -237,7 +308,7 @@ public static partial class CountrysideBuilder
         // Field tracks.
         foreach (var v in L.villages)
         {
-            if (R() > 0.55f) continue;
+            if (R() > 0.55f || v.IsPoi) continue;
             Field nearest = null;
             float bestD = 420f;
             foreach (var f in L.fields)
@@ -800,7 +871,12 @@ public static partial class CountrysideBuilder
     {
         if (Mathf.Abs(x) > mapHalf - 30f || Mathf.Abs(z) > mapHalf - 30f) return true;
         if (new Vector2(x, z).magnitude < 150f) return true;
-        return layout.RoadAt(x, z) > 0.04f || layout.TrailAt(x, z) > 0.04f;
+        if (layout.RoadAt(x, z) > 0.04f || layout.TrailAt(x, z) > 0.04f) return true;
+        // The POI buildings are built at runtime: keep their footprints clear.
+        var w = new Vector2(x, z);
+        foreach (var plan in layout.poiPlans)
+            if (plan.Contains(w, 0f) && plan.InBuilding(plan.Local(w), 1.5f + margin)) return true;
+        return false;
     }
 
     static void House(float x, float z, float yaw, bool big)
@@ -817,6 +893,7 @@ public static partial class CountrysideBuilder
         var chunk = ChunkAt(x, z);
         float y = Ground(x, z);
         var f = new Frame(new Vector3(x, y, z), yaw);
+        RecBegin(chunk, DestructKind.House);
         string wall = Walls[rng.Next(Walls.Length)], roof = Roofs[rng.Next(Roofs.Length)];
         Box(Mat(chunk, wall), f.P(0f, wallH * 0.5f - 0.2f, 0f), new Vector3(w, wallH + 0.4f, d), yaw);
         Box(chunk.solid, f.P(0f, 2.2f, 0f), new Vector3(w, 5f, d), yaw);
@@ -828,12 +905,14 @@ public static partial class CountrysideBuilder
         Box(Mat(chunk, "window"), f.P(w * 0.5f + 0.04f, 1.7f, 0f), new Vector3(0.1f, 1.2f, 1.1f), yaw);
         Box(Mat(chunk, "window"), f.P(-w * 0.5f - 0.04f, 1.7f, 0f), new Vector3(0.1f, 1.2f, 1.1f), yaw);
         Box(Mat(chunk, "brick"), f.P(w * 0.25f, wallH + 1.9f, -d * 0.15f), new Vector3(0.7f, 1.8f, 0.7f), yaw);
+        RecEnd(new Vector3(x, y, z), Mathf.Max(w, d) * 0.5f, wallH + 2.3f, w * 0.5f, d * 0.5f, yaw);
     }
 
     static void Church(float x, float z, float yaw)
     {
         var chunk = ChunkAt(x, z);
         var f = new Frame(new Vector3(x, Ground(x, z), z), yaw);
+        RecBegin(chunk, DestructKind.House);
         Box(Mat(chunk, "wallWhite"), f.P(0f, 3f, 0f), new Vector3(7f, 6.4f, 12f), yaw);
         Box(chunk.solid, f.P(0f, 3f, 0f), new Vector3(7f, 6.4f, 12f), yaw);
         // Ridge along local z for the nave.
@@ -848,6 +927,8 @@ public static partial class CountrysideBuilder
         Box(Mat(chunk, "window"), f.P(3.54f, 3.2f, 0f), new Vector3(0.1f, 2f, 1.1f), yaw);
         Box(Mat(chunk, "window"), f.P(-3.54f, 3.2f, 0f), new Vector3(0.1f, 2f, 1.1f), yaw);
         Box(Mat(chunk, "door"), f.P(0f, 1.3f, 9.64f), new Vector3(1.6f, 2.6f, 0.1f), yaw);
+        // Nave z -6..6 plus the bell tower to 9.6: one record over the whole footprint.
+        RecEnd(f.P(0f, 0f, 1.8f), 8f, 17.5f, 3.5f, 7.8f, yaw);
     }
 
     static void Well(float x, float z)
@@ -855,18 +936,24 @@ public static partial class CountrysideBuilder
         if (PropWell(x, z)) return;
         var chunk = ChunkAt(x, z);
         float y = Ground(x, z);
+        RecBegin(chunk, DestructKind.Shed);
         Prism(Mat(chunk, "stone"), new Vector3(x, y, z), 0.95f, 1f, 8);
         Prism(chunk.solid, new Vector3(x, y, z), 0.95f, 1.2f, 6);
         Box(Mat(chunk, "wood"), new Vector3(x - 0.9f, y + 1.5f, z), new Vector3(0.15f, 3f, 0.15f), 0f);
         Box(Mat(chunk, "wood"), new Vector3(x + 0.9f, y + 1.5f, z), new Vector3(0.15f, 3f, 0.15f), 0f);
         GableRoof(Mat(chunk, "roofRed"), new Frame(new Vector3(x, y, z), 0f), 2.2f, 1.8f, 3f, 0.9f, 0.3f);
+        RecEnd(new Vector3(x, y, z), 1.2f, 3.9f, 1.1f, 1.1f, 0f);
     }
 
     static void Haystack(float x, float z)
     {
         if (PropHaystack(x, z)) return;
         if (Blocked(x, z)) return;
-        Blob(Mat(ChunkAt(x, z), "hay"), new Vector3(x, Ground(x, z) + 1.1f, z), new Vector3(2.1f, 2.3f, 2.1f), 0.06f);
+        var chunk = ChunkAt(x, z);
+        float y = Ground(x, z);
+        RecBegin(chunk, DestructKind.Haystack);
+        Blob(Mat(chunk, "hay"), new Vector3(x, y + 1.1f, z), new Vector3(2.1f, 2.3f, 2.1f), 0.06f);
+        RecEnd(new Vector3(x, y, z), 2.1f, 3.4f, 2.1f, 2.1f, 0f);
     }
 
     static void Pole(float x, float z, float yaw)
@@ -874,14 +961,17 @@ public static partial class CountrysideBuilder
         if (PropPole(x, z, yaw)) return;
         var chunk = ChunkAt(x, z);
         float y = Ground(x, z);
+        RecBegin(chunk, DestructKind.Pole);
         Prism(Mat(chunk, "pole"), new Vector3(x, y, z), 0.13f, 7.8f, 5);
         Box(Mat(chunk, "pole"), new Vector3(x, y + 7.2f, z), new Vector3(2.4f, 0.14f, 0.14f), yaw);
+        RecEnd(new Vector3(x, y, z), 0.5f, 7.8f, 0.4f, 0.4f, 0f);
     }
 
     static void Windmill(float x, float z, float yaw)
     {
         var chunk = ChunkAt(x, z);
         float y = Ground(x, z);
+        RecBegin(chunk, DestructKind.House);
         Prism(Mat(chunk, "wallWhite"), new Vector3(x, y - 0.3f, z), 3.6f, 10f, 8, 2.4f);
         Prism(chunk.solid, new Vector3(x, y - 0.3f, z), 3.6f, 10f, 6, 2.4f);
         Cone(Mat(chunk, "roofRed"), new Vector3(x, y + 9.7f, z), 3f, 3f, 8);
@@ -893,6 +983,7 @@ public static partial class CountrysideBuilder
             Vector3 along = rot * Vector3.up;
             BladeBox(Mat(chunk, "wood"), hub, along, f.q * Vector3.forward, 8.4f, 0.5f);
         }
+        RecEnd(new Vector3(x, y, z), 3.6f, 12.7f, 3.6f, 3.6f, 0f);
     }
 
     // Thin slab from 'hub' along 'along' (length), 'width' wide, facing 'normal'.
@@ -915,6 +1006,13 @@ public static partial class CountrysideBuilder
         float y = Ground(x, z) - 0.2f;
         Vector3 p = new Vector3(x, y, z);
         float s = scale * R(0.85f, 1.25f);
+        RecBegin(chunk, DestructKind.Tree);
+        TreeShape(chunk, p, s, kind);
+        RecEnd(p, Mathf.Max(0.5f, 0.45f * s), 8f * s, 0.5f, 0.5f, 0f);
+    }
+
+    static void TreeShape(Chunk chunk, Vector3 p, float s, TreeKind kind)
+    {
         switch (kind)
         {
             case TreeKind.Pine:
@@ -983,7 +1081,11 @@ public static partial class CountrysideBuilder
         if (PropBush(x, z)) return;
         if (Blocked(x, z)) return;
         float rx = R(0.9f, 1.9f), ry = R(0.6f, 1.1f);
-        Blob(Mat(ChunkAt(x, z), "bush"), new Vector3(x, Ground(x, z) + ry * 0.5f, z), new Vector3(rx, ry, rx * R(0.8f, 1.2f)), 0.15f);
+        var chunk = ChunkAt(x, z);
+        float y = Ground(x, z);
+        RecBegin(chunk, DestructKind.Bush);
+        Blob(Mat(chunk, "bush"), new Vector3(x, y + ry * 0.5f, z), new Vector3(rx, ry, rx * R(0.8f, 1.2f)), 0.15f);
+        RecEnd(new Vector3(x, y, z), rx, ry * 1.5f, rx, rx, 0f);
     }
 
     static void Fence(float x0, float z0, float x1, float z1)
@@ -997,6 +1099,13 @@ public static partial class CountrysideBuilder
         float yaw = Mathf.Atan2(b.x - a.x, b.y - a.y) * Mathf.Rad2Deg;
         var chunk = ChunkAt(mid.x, mid.y);
         float y = Ground(mid.x, mid.y);
+        RecBegin(chunk, DestructKind.Fence);
+        FenceShape(chunk, a, b, mid, y, len, yaw);
+        RecEnd(new Vector3(mid.x, y, mid.y), len * 0.5f, 1.1f, 0.1f, len * 0.5f, yaw);
+    }
+
+    static void FenceShape(Chunk chunk, Vector2 a, Vector2 b, Vector2 mid, float y, float len, float yaw)
+    {
         Box(Mat(chunk, "wood"), new Vector3(mid.x, y + 0.75f, mid.y), new Vector3(0.1f, 0.12f, len), yaw);
         Box(Mat(chunk, "wood"), new Vector3(mid.x, y + 0.45f, mid.y), new Vector3(0.1f, 0.12f, len), yaw);
         int posts = Mathf.Max(2, Mathf.RoundToInt(len / 2.5f));
@@ -1013,54 +1122,27 @@ public static partial class CountrysideBuilder
         villageInfest = R() < 0.26f ? R(0.25f, 0.55f) : 0f;
         Vector2 dir = v.dir, normal = new Vector2(dir.y, -dir.x);
         float half = v.length * 0.5f;
-        // Houses on both sides of the street, facing it.
-        int placed = 0;
-        for (int side = -1; side <= 1; side += 2)
+        // Crossroads village: a third of the houses line the cross street, beyond the main street's back yards.
+        int crossHouses = v.variant == 1 ? v.houses / 3 : 0;
+        StreetHouses(v, v.center, dir, half, v.houses - crossHouses, v.church, 0f);
+        if (crossHouses > 0)
         {
-            float s = -half + 8f + R(0f, 6f);
-            while (s < half - 8f && placed < v.houses)
-            {
-                float offset = side * R(11f, 14f);
-                Vector2 pos = v.center + dir * s + normal * offset;
-                Vector2 toStreet = -normal * side;
-                float yaw = Mathf.Atan2(toStreet.x, toStreet.y) * Mathf.Rad2Deg + R(-6f, 6f);
-                if (v.church && placed == 0 && side == 1)
-                {
-                    Church(pos.x, pos.y, yaw);
-                }
-                else
-                {
-                    House(pos.x, pos.y, yaw, placed % 7 == 3);
-                    // Yard: fence along the street, orchard and haystack behind the house.
-                    Vector2 along = dir * 6f;
-                    Vector2 fenceLine = v.center + dir * s + normal * (side * 7.2f);
-                    Fence(fenceLine.x - along.x, fenceLine.y - along.y, fenceLine.x + along.x, fenceLine.y + along.y);
-                    PropYard(v, pos, yaw, dir, normal, side, s);
-                    for (int k = 0; k < 3; k++)
-                    {
-                        Vector2 back = v.center + dir * (s + R(-7f, 7f)) + normal * (side * R(21f, 32f));
-                        Tree(back.x, back.y, TreeKind.Fruit);
-                    }
-                    if (R() < 0.35f)
-                    {
-                        Vector2 hay = v.center + dir * (s + R(-5f, 5f)) + normal * (side * R(19f, 24f));
-                        Haystack(hay.x, hay.y);
-                    }
-                }
-                placed++;
-                s += R(15f, 22f);
-            }
+            Vector2 cd = v.CrossDir;
+            StreetHouses(v, v.center, cd, v.CrossLength * 0.5f, crossHouses, false, 38f);
         }
         // Second row of farmsteads for the bigger villages.
         for (int k = 0; k < v.houses / 5; k++)
         {
             int side = k % 2 == 0 ? 1 : -1;
-            Vector2 pos = v.center + dir * R(-half + 12f, half - 12f) + normal * (side * R(38f, 50f));
+            float along = R(-half + 12f, half - 12f);
+            if (v.variant == 1 && Mathf.Abs(along) < 24f) continue;     // the cross street's houses are there
+            Vector2 pos = v.center + dir * along + normal * (side * R(38f, 50f));
             Vector2 toStreet = -normal * side;
             House(pos.x, pos.y, Mathf.Atan2(toStreet.x, toStreet.y) * Mathf.Rad2Deg + R(-20f, 20f), false);
         }
         // Well and poplars by the street, bushes around.
         Vector2 wp = v.center + normal * 6f + dir * R(-6f, 6f);
+        if (v.variant == 1) wp = v.center + (normal + dir) * 6.5f;    // on the corner of the crossroads
         Well(wp.x, wp.y);
         for (int k = 0; k < 6; k++)
         {
@@ -1074,6 +1156,51 @@ public static partial class CountrysideBuilder
         }
         PropVillage(v, villageIndex);
         villageInfest = 0f;
+    }
+
+    // Houses on both sides of a street (centre c, direction dir, half length), facing it; 'skipNear' keeps the
+    // first metres from the centre free (the cross street starts behind the main street's yards).
+    static void StreetHouses(Village v, Vector2 c, Vector2 dir, float half, int count, bool church, float skipNear)
+    {
+        Vector2 normal = new Vector2(dir.y, -dir.x);
+        int placed = 0;
+        for (int side = -1; side <= 1; side += 2)
+        {
+            float s = -half + 8f + R(0f, 6f);
+            while (s < half - 8f && placed < count)
+            {
+                if (Mathf.Abs(s) < skipNear) { s = skipNear + R(0f, 4f); continue; }
+                float offset = side * R(11f, 14f);
+                Vector2 pos = c + dir * s + normal * offset;
+                Vector2 toStreet = -normal * side;
+                float yaw = Mathf.Atan2(toStreet.x, toStreet.y) * Mathf.Rad2Deg + R(-6f, 6f);
+                if (church && placed == 0 && side == 1)
+                {
+                    Church(pos.x, pos.y, yaw);
+                }
+                else
+                {
+                    House(pos.x, pos.y, yaw, placed % 7 == 3);
+                    // Yard: fence along the street, orchard and haystack behind the house.
+                    Vector2 along = dir * 6f;
+                    Vector2 fenceLine = c + dir * s + normal * (side * 7.2f);
+                    Fence(fenceLine.x - along.x, fenceLine.y - along.y, fenceLine.x + along.x, fenceLine.y + along.y);
+                    PropYard(v, pos, yaw, dir, normal, side, s);
+                    for (int k = 0; k < 3; k++)
+                    {
+                        Vector2 back = c + dir * (s + R(-7f, 7f)) + normal * (side * R(21f, 32f));
+                        Tree(back.x, back.y, TreeKind.Fruit);
+                    }
+                    if (R() < 0.35f)
+                    {
+                        Vector2 hay = c + dir * (s + R(-5f, 5f)) + normal * (side * R(19f, 24f));
+                        Haystack(hay.x, hay.y);
+                    }
+                }
+                placed++;
+                s += R(15f, 22f);
+            }
+        }
     }
 
     // --- assembling ---
@@ -1090,12 +1217,18 @@ public static partial class CountrysideBuilder
         propsMissing = 0;
         villageInfest = 0f;
 
-        for (villageIndex = 0; villageIndex < lay.villages.Count; villageIndex++) BuildVillage(lay.villages[villageIndex]);
+        for (villageIndex = 0; villageIndex < lay.villages.Count; villageIndex++)
+        {
+            var v = lay.villages[villageIndex];
+            if (v.IsPoi) BuildPoi(v.plan); else BuildVillage(v);
+        }
+        PaveRoads(lay);
 
         // Windmills on the edge of a few villages.
         for (int i = 0; i < lay.villages.Count; i += 6)
         {
             var v = lay.villages[i];
+            if (v.IsPoi) continue;
             Vector2 p = v.center + new Vector2(v.dir.y, -v.dir.x) * R(90f, 130f) + v.dir * R(-40f, 40f);
             if (!Blocked(p.x, p.y) && !lay.Occupied(p.x, p.y)) Windmill(p.x, p.y, R(0f, 360f));
         }
@@ -1202,7 +1335,7 @@ public static partial class CountrysideBuilder
         PropScatter(lay);
         LogPropStats();
         var vl = new System.Text.StringBuilder("Villages:");
-        foreach (var vv in lay.villages) vl.Append($" ({vv.center.x:0},{vv.center.y:0} h{vv.houses})");
+        foreach (var vv in lay.villages) vl.Append(vv.IsPoi ? $" [{vv.kind} {vv.name} {vv.center.x:0},{vv.center.y:0}]" : $" ({vv.center.x:0},{vv.center.y:0} h{vv.houses}{(vv.variant == 1 ? " +" : "")})");
         Debug.Log(vl.ToString());
         if (propsMissing > 0) Debug.LogWarning($"Countryside: {propsMissing} props missing, procedural ones used.");
         Emit();

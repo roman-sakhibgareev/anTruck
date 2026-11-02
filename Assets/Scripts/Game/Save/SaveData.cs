@@ -33,6 +33,16 @@ public class SaveData
     public long[] destroyedProps;
     // Burnt-out trucks left where the player died (TruckWreck, TRUCK_WRECKS.md). null in older saves: none.
     public WreckSave[] wrecks;
+    // Damaged buildings of the points of interest (PoiSystem, MAP_POI.md). null in older saves: all intact.
+    public PoiBuildingSave[] poiBuildings;
+}
+
+[Serializable]
+public class PoiBuildingSave
+{
+    public int site;            // index in AnthillSettings.pois
+    public int index;           // building index in the site's plan
+    public float hp;
 }
 
 [Serializable]

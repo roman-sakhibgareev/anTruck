@@ -369,7 +369,9 @@ public class ProjectileSystem : MonoBehaviour
                     if (hitStructure != null && FriendlyFire) WorldActions.ApplyDamage(hitStructure.id, damage, p.ownerId);
                     Vector3 dir = p.velocity.normalized;
                     var wreck = mound == null && hitStructure == null && softChunk == null ? TruckWreck.Of(sceneryHit.collider) : null;
+                    var poi = mound == null && hitStructure == null && softChunk == null && wreck == null ? PoiBuilding.Of(sceneryHit.collider) : null;
                     if (wreck != null) wreck.Shot(p.weapon.CaliberMm, dir);
+                    else if (poi != null) poi.Shot(p.weapon.CaliberMm, impact, dir);
                     else if (softChunk != null) MapDestructibles.ShotRecord(softChunk, softIndex, p.weapon.CaliberMm, dir);
                     else if (mound == null && hitStructure == null) MapDestructibles.Shot(impact, p.weapon.CaliberMm, dir);
                     ImpactFx.Hit(impact, sceneryHit.normal, dir, wreck != null ? ImpactFx.Surface.Metal : ImpactFx.Surface.Hill, Mathf.Clamp01(damage / 40f));
@@ -553,6 +555,7 @@ public class ProjectileSystem : MonoBehaviour
         if (anthills != null) anthills.SplashHills(point, radius, damage, p.ownerId);
         MapDestructibles.Blast(point, radius, p.weapon.CaliberMm, p.ammo == AmmoType.Explosive ? 4f : 1.5f);
         TruckWreck.Blast(point, radius, p.weapon.CaliberMm, p.ammo == AmmoType.Explosive ? 4f : 1.5f);
+        PoiSystem.Blast(point, radius, p.weapon.CaliberMm, p.ammo == AmmoType.Explosive ? 4f : 1.5f);
         MapGrass.Clear(point, radius);
 
         Transform t = explosionPool.Count > 0 ? explosionPool.Pop() : CreateSphere("Burst", explosionMaterial);

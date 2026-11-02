@@ -1,0 +1,349 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// One destructible building of a point of interest (Docs/Design/MAP_POI.md). Always present: box colliders on the
+// Scenery layer and a cheap shell mesh. Within the detail range the full mesh (window holes, slabs, roof) is built;
+// damage drops its pieces in four stages: 75% HP, 45%, 15%, 0% = rubble.
+public class PoiBuilding : MonoBehaviour
+{
+    public const float ArmorMm = 20f;
+    public static readonly float[] StageAt = { 0.75f, 0.45f, 0.15f, 0f };
+
+    public int SiteIndex { get; private set; }
+    public int Index { get; private set; }
+    public PoiBuildingSpec Spec { get; private set; }
+    public float Hp { get; private set; }
+    public float MaxHp { get; private set; }
+    public int Stage { get; private set; }
+    public bool Ruined => Stage >= 4;
+    public bool DetailBuilt => detail != null;
+    public Vector3 Center => transform.TransformPoint(new Vector3(0f, PoiGeometry.Y0 + height * 0.5f, 0f));
+
+    int seed;
+    float plinth, height;
+    Material[] mats;
+    readonly List<BoxCollider> colliders = new List<BoxCollider>();
+    GameObject shell, detail, rubble;
+    PoiMesh detailData;
+    Mesh detailMesh, shellMesh, rubbleMesh;
+
+    public static PoiBuilding Of(Collider c) => c == null ? null : c.GetComponentInParent<PoiBuilding>();
+
+    public static PoiBuilding Create(Transform parent, int siteIndex, int index, PoiBuildingSpec spec, int seed, Vector3 pos, float yaw, float plinthDepth)
+    {
+        var go = new GameObject($"{spec.name} #{index}");
+        go.layer = MapLayers.Scenery;
+        go.transform.SetParent(parent, false);
+        go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
+        var b = go.AddComponent<PoiBuilding>();
+        b.SiteIndex = siteIndex;
+        b.Index = index;
+        b.Spec = spec;
+        b.seed = seed;
+        b.plinth = plinthDepth;
+        b.height = PoiGeometry.TopOf(spec);
+        b.mats = PoiMaterials.For(spec);
+        b.MaxHp = MaxHpOf(spec, b.height);
+        b.Hp = b.MaxHp;
+        b.Stage = 0;
+        b.MakeColliders();
+        b.MakeShell();
+        return b;
+    }
+
+    static float MaxHpOf(PoiBuildingSpec s, float h)
+    {
+        float vol = s.width * s.depth * h;
+        if (s.role == PoiRole.Chimney || s.role == PoiRole.WaterTower) vol *= 0.8f;
+        return Mathf.Clamp(1500f * Mathf.Pow(Mathf.Max(1f, vol) / 256f, 0.55f), 800f, 40000f);
+    }
+
+    public static int StageOf(float hp, float max)
+    {
+        float f = max > 0f ? hp / max : 0f;
+        if (f <= 0f) return 4;
+        if (f <= StageAt[2]) return 3;
+        if (f <= StageAt[1]) return 2;
+        if (f <= StageAt[0]) return 1;
+        return 0;
+    }
+
+    // ---- colliders ----
+
+    void MakeColliders()
+    {
+        foreach (var c in colliders) if (c != null) Destroy(c);
+        colliders.Clear();
+        var s = Spec;
+        float k = Stage >= 3 ? 0.55f : 1f;
+        float h = height * k;
+        switch (s.role)
+        {
+            case PoiRole.Chimney:
+            case PoiRole.WaterTower:
+            {
+                float r = s.role == PoiRole.Chimney ? Mathf.Max(1.3f, s.floorH * 0.05f) * 1.6f : 4.6f;
+                AddBox(new Vector3(0f, h * 0.5f, 0f), new Vector3(r, h, r));
+                break;
+            }
+            case PoiRole.Fountain:
+                AddBox(new Vector3(0f, 0.45f, 0f), new Vector3(s.width * 0.9f, 0.9f, s.width * 0.9f));
+                break;
+            case PoiRole.Dome:
+                AddBox(new Vector3(0f, h * 0.5f, 0f), new Vector3(s.width * 0.86f, h, s.width * 0.86f));
+                AddBox(new Vector3(0f, 2.4f, s.width * 0.5f + 1.5f), new Vector3(8f, 4.8f, 5f));
+                break;
+            default:
+                AddBox(new Vector3(0f, h * 0.5f, 0f), new Vector3(s.width, h, s.depth));
+                if (s.portico) AddBox(new Vector3(0f, PoiGeometry.Y0 + 0.2f, s.depth * 0.5f + 2.4f), new Vector3(Mathf.Min(s.width * 0.45f, 20f) + 1.2f, 0.4f, 4.8f));
+                break;
+        }
+    }
+
+    void AddBox(Vector3 center, Vector3 size)
+    {
+        var c = gameObject.AddComponent<BoxCollider>();
+        c.center = center;
+        c.size = size;
+        colliders.Add(c);
+    }
+
+    // ---- visuals ----
+
+    GameObject Child(string name, Mesh mesh)
+    {
+        var go = new GameObject(name);
+        go.layer = MapLayers.Scenery;
+        go.transform.SetParent(transform, false);
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        go.AddComponent<MeshRenderer>().sharedMaterials = mats;
+        return go;
+    }
+
+    void MakeShell()
+    {
+        if (shell != null) Destroy(shell);
+        if (shellMesh != null) Destroy(shellMesh);
+        var data = PoiGeometry.Shell(Spec);
+        shellMesh = data.ToMesh("PoiShell", -1);
+        shell = Child("Shell", shellMesh);
+        shell.transform.localScale = new Vector3(1f, Stage >= 3 ? 0.55f : 1f, 1f);
+        shell.SetActive(detail == null && !Ruined);
+    }
+
+    // Builds (or frees) the full mesh. PoiSystem streams it by distance.
+    public void SetDetail(bool on)
+    {
+        if (Ruined) on = false;
+        if (on == (detail != null)) return;
+        if (on)
+        {
+            detailData = PoiGeometry.Build(Spec, seed, plinth);
+            detailMesh = detailData.ToMesh("PoiBuilding", Stage);
+            detail = Child("Detail", detailMesh);
+        }
+        else
+        {
+            Destroy(detail);
+            Destroy(detailMesh);
+            detail = null;
+            detailMesh = null;
+            detailData = null;
+        }
+        if (shell != null) shell.SetActive(detail == null && !Ruined);
+    }
+
+    // ---- damage ----
+
+    public bool Shot(float caliberMm, Vector3 point, Vector3 dir) => Hurt(MapDestructibles.PropDamage(caliberMm) * ArmorFactor(caliberMm), point, dir);
+
+    public static float ArmorFactor(float caliberMm)
+    {
+        float ratio = caliberMm / ArmorMm;
+        return ratio < 0.25f ? 0f : ratio < 1f ? ratio * ratio : 1f;
+    }
+
+    // Truck contact: a heavy fast hit hurts the building (and smashes small ones: fountain, booths, towers).
+    public bool Ram(Vector3 point, Vector3 normal, Vector3 truckVelocity, float truckMass, out float keep, out float damageScale)
+    {
+        keep = 1f; damageScale = 1f;
+        if (Ruined) return false;
+        float approach = -Vector3.Dot(truckVelocity, normal);
+        if (approach < 2f) return false;
+        float momentum = truckMass * approach;
+        bool small = Spec.width * Spec.depth < 40f || Spec.role == PoiRole.Fountain || Spec.role == PoiRole.Watchtower;
+        if (small && momentum > 60000f)
+        {
+            Hurt(Hp + 1f, point, -normal);
+            keep = 0.5f; damageScale = 0.4f;
+            return true;
+        }
+        Hurt(truckMass * approach / 400f, point, -normal);
+        return true;
+    }
+
+    // Returns true when this hit turned it into rubble.
+    public bool Hurt(float dmg, Vector3 point, Vector3 dir)
+    {
+        if (dmg <= 0f || Ruined) return false;
+        Hp = Mathf.Max(0f, Hp - dmg);
+        int s = StageOf(Hp, MaxHp);
+        if (s == Stage) return false;
+        SetStage(s, true, point, dir);
+        return s >= 4;
+    }
+
+    // Puts it at an HP (save restore / debug), without effects.
+    public void ResetTo(float hp)
+    {
+        hp = Mathf.Clamp(hp, 0f, MaxHp);
+        if (Ruined && hp > 0f)
+        {
+            if (rubble != null) { Destroy(rubble); Destroy(rubbleMesh); rubble = null; rubbleMesh = null; }
+            Stage = 0;
+            Hp = MaxHp;
+            MakeColliders();
+            MakeShell();
+        }
+        Hp = hp;
+        int s = StageOf(Hp, MaxHp);
+        if (s != Stage) SetStage(s, false, Center, Vector3.zero);
+    }
+
+    void SetStage(int stage, bool fx, Vector3 point, Vector3 dir)
+    {
+        int old = Stage;
+        Stage = stage;
+        if (stage >= 4) { Collapse(fx, point, dir); return; }
+        if (detail != null)
+        {
+            if (fx && stage > old) ThrowDropped(old, stage, point, dir);
+            detailData.SetStage(detailMesh, stage);
+        }
+        if ((old >= 3) != (stage >= 3))
+        {
+            MakeColliders();
+            if (shell != null) shell.transform.localScale = new Vector3(1f, stage >= 3 ? 0.55f : 1f, 1f);
+        }
+        if (fx && stage > old)
+        {
+            Vector3 c = Center;
+            float size = Mathf.Clamp(Mathf.Max(Spec.width, Spec.depth) * 0.25f, 2f, 9f);
+            ImpactFx.Puff(Vector3.Lerp(c, point, 0.5f), size, new Color(0.62f, 0.58f, 0.52f), 4 + stage * 2, 1.5f, 2f, 4f);
+            Sfx.Play(Sfx.Id.ExplosionSmall, point, 0.7f, 0.55f);
+        }
+    }
+
+    // Throws some of the pieces this stage drops as tumbling chunks (the rest just vanish in the dust).
+    void ThrowDropped(int from, int to, Vector3 point, Vector3 dir)
+    {
+        if (GibPool.Crowded) return;
+        var cands = new List<int>();
+        for (int i = 0; i < detailData.pieces.Count; i++)
+        {
+            var p = detailData.pieces[i];
+            if (p.drop <= from || p.drop > to || p.part == PoiPart.Glass) continue;
+            Vector3 sz = p.Size;
+            if (Mathf.Max(sz.x, Mathf.Max(sz.y, sz.z)) > 9f) continue;
+            cands.Add(i);
+        }
+        if (cands.Count == 0) return;
+        // Prefer the pieces nearest to the hit.
+        Vector3 local = transform.InverseTransformPoint(point);
+        cands.Sort((a, b) => (detailData.pieces[a].Center - local).sqrMagnitude.CompareTo((detailData.pieces[b].Center - local).sqrMagnitude));
+        int n = Mathf.Min(8, cands.Count);
+        dir.y = 0f;
+        Vector3 c0 = Center;
+        for (int k = 0; k < n; k++)
+        {
+            int i = cands[k];
+            var mesh = detailData.PieceMesh(i, out Vector3 lc);
+            Vector3 wp = transform.TransformPoint(lc);
+            Vector3 away = wp - c0; away.y = 0f;
+            Vector3 fly = (away.normalized * 0.7f + (dir.sqrMagnitude > 1e-4f ? dir.normalized : Vector3.zero) * 0.4f + Vector3.up * 0.4f).normalized;
+            var p = detailData.pieces[i];
+            Vector3 sz = p.Size;
+            float mass = Mathf.Clamp(sz.x * sz.y * sz.z * 0.6f, 0.6f, 6f);
+            GibPool.ThrowPiece(mesh, new[] { mats[p.mat] }, wp, transform.rotation, Vector3.one, fly, mass * Random.Range(2f, 5f), mass * 1.5f, mass);
+            Destroy(mesh, GibPool.Lifetime + GibPool.ShrinkTime + 2f);
+        }
+    }
+
+    void Collapse(bool fx, Vector3 point, Vector3 dir)
+    {
+        foreach (var c in colliders) if (c != null) Destroy(c);
+        colliders.Clear();
+        if (fx && detail != null) ThrowDropped(2, 4, point, dir);
+        SetDetail(false);
+        if (shell != null) shell.SetActive(false);
+        Vector3 fall = transform.InverseTransformDirection(dir);
+        if (fall.sqrMagnitude < 1e-4f) fall = new Vector3(PoiGeometry.Hash(seed, 77) - 0.5f, 0f, PoiGeometry.Hash(seed, 78) - 0.5f);
+        var data = PoiGeometry.Rubble(Spec, seed, plinth, fall);
+        rubbleMesh = data.ToMesh("PoiRubble", -1);
+        rubble = Child("Rubble", rubbleMesh);
+        if (!fx) return;
+        var s = Spec;
+        Vector3 basePos = transform.position + Vector3.up * PoiGeometry.Y0;
+        DebrisSystem.Burst(DestructKind.House, basePos, Mathf.Min(s.width * 0.5f, 12f), Mathf.Min(s.depth * 0.5f, 12f), transform.eulerAngles.y,
+            Mathf.Min(height, 14f), dir, new[] { mats[PoiMesh.MatWall], mats[PoiMesh.MatTrim] }, MapDestructibles.AnyMaterial());
+        float size = Mathf.Clamp(Mathf.Max(s.width, s.depth) * 0.35f, 3f, 14f);
+        ImpactFx.Puff(basePos + Vector3.up * height * 0.3f, size, new Color(0.6f, 0.56f, 0.5f), 10, 2f, 3f, 6f);
+        ImpactFx.Puff(basePos + Vector3.up * height * 0.5f, size * 0.7f, new Color(0.15f, 0.14f, 0.13f), 5, 3f, 4f, 7f);
+        Sfx.Play(Sfx.Id.ExplosionBig, basePos, 1f, 0.6f);
+    }
+
+    void OnDestroy()
+    {
+        if (detailMesh != null) Destroy(detailMesh);
+        if (shellMesh != null) Destroy(shellMesh);
+        if (rubbleMesh != null) Destroy(rubbleMesh);
+    }
+}
+
+// Shared materials of the POI buildings, per style and roof (world-mapped PS1 tiles, no UVs needed).
+public static class PoiMaterials
+{
+    static readonly Dictionary<int, Material[]> cache = new Dictionary<int, Material[]>();
+    static readonly Dictionary<string, Material> single = new Dictionary<string, Material>();
+
+    public static Material[] For(PoiBuildingSpec s)
+    {
+        int key = (int)s.style * 8 + (int)s.roof;
+        if (cache.TryGetValue(key, out var m) && m[0] != null) return m;
+        Color wall, trim;
+        switch (s.style)
+        {
+            case PoiStyle.Brick: wall = new Color(0.56f, 0.28f, 0.21f); trim = new Color(0.74f, 0.71f, 0.65f); break;
+            case PoiStyle.Panel: wall = new Color(0.70f, 0.70f, 0.67f); trim = new Color(0.52f, 0.53f, 0.52f); break;
+            case PoiStyle.Silicate: wall = new Color(0.86f, 0.84f, 0.78f); trim = new Color(0.58f, 0.58f, 0.56f); break;
+            case PoiStyle.Concrete: wall = new Color(0.60f, 0.60f, 0.57f); trim = new Color(0.44f, 0.44f, 0.43f); break;
+            case PoiStyle.Industrial: wall = new Color(0.52f, 0.56f, 0.58f); trim = new Color(0.46f, 0.32f, 0.26f); break;
+            default: wall = new Color(0.86f, 0.78f, 0.58f); trim = new Color(0.90f, 0.89f, 0.84f); break;   // plaster: sanatorium yellow, white trim
+        }
+        Color roof = s.roof == PoiRoof.Gable ? new Color(0.44f, 0.47f, 0.46f) : s.roof == PoiRoof.Sawtooth ? new Color(0.40f, 0.42f, 0.44f) : new Color(0.27f, 0.26f, 0.25f);
+        m = new[]
+        {
+            Get($"Mat_Poi_{s.style}_Wall", wall, 0.08f),
+            Get($"Mat_Poi_{s.style}_Trim", trim, 0.08f),
+            Get("Mat_Poi_Glass", new Color(0.20f, 0.26f, 0.30f), 0.6f),
+            Get($"Mat_Poi_{s.roof}_Roof", roof, 0.1f),
+            Get("Mat_Poi_Dark_Metal", new Color(0.20f, 0.19f, 0.18f), 0.2f),
+        };
+        cache[key] = m;
+        return m;
+    }
+
+    static Material Get(string name, Color color, float smooth)
+    {
+        if (single.TryGetValue(name, out var mat) && mat != null) return mat;
+        var sh = Shader.Find("Universal Render Pipeline/Lit");
+        mat = new Material(sh != null ? sh : Shader.Find("Standard")) { name = name };
+        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+        if (mat.HasProperty("_Color")) mat.SetColor("_Color", color);
+        if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smooth);
+        if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0f);
+        Ps1Style.Convert(mat);
+        single[name] = mat;
+        return mat;
+    }
+}
