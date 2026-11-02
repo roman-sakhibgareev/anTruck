@@ -34,17 +34,24 @@ User decisions so far: ideas 2-9 of the 2026-11-02 brainstorm accepted; **no loo
 
 ## Phase 4: survivors (idea 4)
 - Event, mostly at night: a flare/signal on a rooftop of a non-infested POI, shown on the map. Drive in, stop near the building, hold E / wait 20-30 s while ants converge (a Director-paid wave), survivors board the truck (no towing), drive them home.
-- Truck death or the event timer running out = lost. Delivered survivors give a base perk (ideas: tower crew = faster tower reload, mechanic = repair discount, quartermaster = ammo discount, scout = bigger fog reveal). One perk per rescue, stacking slowly.
+- Truck death or the event timer running out = lost. Delivered survivors give a base perk, one per rescue, stacking slowly (decided 2026-11-03):
+  - Tower crew: faster base tower reload.
+  - Mechanic: passive truck repair, 1% max HP per 10 s, anywhere (a stack adds to it).
+  - Quartermaster: cheaper ammo for base towers.
+  - Scout: bigger fog reveal.
 - Blender: survivor figure (placeholder capsule), flare FX (particles).
 
 ## Phase 5: outposts (idea 6), no fast travel
-- A Cleared POI can be fortified for bio (at the Checkpoint/Admin building): 1-2 towers (reuse `BaseTowers` guns/tiers), lamps, a slow repair zone, ammo/fuel top-up if the pump survived.
-- Ants raid outposts: the Director chooses base or outpost as raid target (outposts are softer, so they draw raids away from home). A lost outpost turns Infested again.
+- A Cleared POI can be fortified for bio (at the Checkpoint/Admin building): 1-2 towers (reuse `BaseTowers` guns/tiers), lamps.
+- Services (decided 2026-11-03): weak repair zone (heals the truck only up to 70% HP), ammo for sale, refuel (needs the POI pump alive).
+- Ants raid outposts: the Director chooses base or outpost as raid target (outposts are softer, so they draw raids away from home). A lost outpost turns Infested again; once cleared again it can be **rebuilt** (cheaper than the first build).
 - No save point, no teleport. Outposts make long trips possible, not short.
 
-## Phase 6: prototype upgrades (idea 5)
-- Each institute (and maybe one factory) holds one unique item inside a Lab/Bunker building. The building must be broken open (stage >= 2) to reach it, then E like a hidden truck.
-- Items: one-off things not in the garage shop (a prototype gun, an experimental part, a skill). **Needs the user's list.**
+## Phase 6: rocket weapon caches (idea 5, reworked)
+- User: no new items; hide the existing rocket weaponry (HEAVY_ROCKET_WEAPONS.md) in POIs instead.
+- Proposal (to confirm): the 5 advanced rocket weapons (Шершень, Гарпия, Ястреб, РК-24, Смерч) are locked in the garage until their cache is found; finding it unlocks buying (like a hidden truck unlocks its chassis). Simple pods / RPG / Буря-6 stay in the shop.
+- One cache per institute / factory, inside a Lab/Bunker/Warehouse building that must be broken open (stage >= 2), then E. Heavier weapon = farther POI.
+- Razed POI: the cache is not lost for good; it drops in the rubble (otherwise a nuke could softlock a weapon).
 - Shown as "?" on the map once the POI is revealed.
 
 ## Phase 7: missions board (idea 7)
@@ -61,18 +68,23 @@ User decisions so far: ideas 2-9 of the 2026-11-02 brainstorm accepted; **no loo
 | 3 | Fuel stops | S | 0 |
 | 4 | Survivors | M | 0, Director |
 | 5 | Outposts | L | 1, 3 |
-| 6 | Prototype upgrades | M | 0 + item list |
+| 6 | Rocket weapon caches | M | 0 |
 | 7 | Missions board | M | 1-6 |
 
-## Open questions for the user
-1. Prototype items (phase 6): which ones? Weapons, parts, skills, or a mix?
-2. Survivor perks (phase 4): are the 4 ideas above ok, or something else (e.g. survivors as tower crew you can see)?
-3. Outposts (phase 5): which services - repair, ammo, fuel? Can the player lose one for good?
-4. Retaking: may ants retake a cleared POI later (map keeps changing), or is a clear permanent?
-5. Hardcore: same rules, or harsher (shorter resettle timer, pumps refill slower)?
+## Decisions (user, 2026-11-03)
+- No loot in buildings; outposts without fast travel.
+- No new prototype items: existing rocket weapons are hidden in POIs (phase 6).
+- Survivor perks: tower reload, passive mechanic repair 1%/10 s, tower ammo discount, scout.
+- Outposts: weak repair to 70%, ammo sales, refuel; can be lost and rebuilt.
+- Ants may retake cleared POIs.
+- Hardcore: not designed for now; same rules as the other difficulties.
+
+## Open questions
+1. Phase 6: which rocket weapons get locked behind caches (proposal above), and is finding = unlock to buy (proposal) or a free copy?
 
 ## Blender needs (rows go to Docs/Blender/REQUESTS.md when each phase starts)
 Infested building dressing (mounds, tunnel mouths, resin), fuel pump + tank, survivor figure, flare, prototype crate/case, outpost barricades. All start with placeholders.
 
 ## Implementation log
 - 2026-11-03: plan written.
+- 2026-11-03: user answers recorded (rocket caches instead of new items, perks, outpost services, retake yes, Hardcore parked).
