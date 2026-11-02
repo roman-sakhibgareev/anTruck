@@ -1,6 +1,6 @@
 # Map points of interest (POI)
 
-**Status (2026-11-02):** code complete and compiles (runtime + editor, offline Roslyn check). The scene has NOT been rebuilt and nothing is play-tested yet: the Unity editor was not reachable. Next steps: `Tools/Truck Prototype/Build Scene`, then the F1 → "Объекты карты (POI)" tab.
+**Status (2026-11-02):** code complete, scene rebuilt (10 sites, 150 buildings). Smoke-checked in Play mode (buildings stand at the institute); damage, ramming and saves not play-tested yet.
 
 Ten villages become unique places:
 - НИИ «Вектор», a research institute.
@@ -64,3 +64,4 @@ Each one is a planned set of buildings: roads, squares, fences with gates, trees
   - Asphalt ribbons.
   - F1 POI tab.
   - Not play-tested (editor unavailable).
+- 2026-11-02: scene rebuilt with POIs (10 sites, 150 buildings at runtime); in-game smoke check at НИИ «Вектор» OK. Buildings also shown in the model showcase (MODEL_SHOWCASE.md).

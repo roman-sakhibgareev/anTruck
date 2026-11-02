@@ -15,7 +15,7 @@ MonoBehaviour:
   id: dozer_t1
   slot: 9
   displayName: "\u0422\u0430\u0440\u0430\u043D\u043D\u044B\u0435 \u0431\u0440\u0443\u0441\u044C\u044F"
-  price: 265
+  basePrice: 265
   isDefault: 0
   visual: 0
   weapon: {fileID: 0}

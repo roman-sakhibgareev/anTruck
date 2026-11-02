@@ -15,7 +15,7 @@ MonoBehaviour:
   id: optics_none
   slot: 8
   displayName: "\u0411\u0435\u0437 \u043E\u043F\u0442\u0438\u043A\u0438"
-  price: 0
+  basePrice: 0
   isDefault: 1
   visual: 0
   weapon: {fileID: 0}

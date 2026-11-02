@@ -31,23 +31,23 @@ MonoBehaviour:
   wallThreatDistance: 12
   abstractHitChance: 0.6
   towerTiers:
-  - price: 0
+  - basePrice: 0
     weapon: {fileID: 11400000, guid: ae59cf4d36753a0408c2e42224fcdc0f, type: 2}
     modifiers:
     - stat: 4
       kind: 2
       value: 0.5
-  - price: 1350
+  - basePrice: 1350
     weapon: {fileID: 11400000, guid: 7e2bca48ff082f34da95b40ed218e882, type: 2}
     modifiers:
     - stat: 4
       kind: 2
       value: 0.5
   wallTiers:
-  - price: 0
+  - basePrice: 0
     healthMultiplier: 1
     tint: {r: 1, g: 1, b: 1, a: 1}
-  - price: 1050
+  - basePrice: 1050
     healthMultiplier: 2
     tint: {r: 0.62, g: 0.66, b: 0.72, a: 1}
   repairCostPerHp: 0.015

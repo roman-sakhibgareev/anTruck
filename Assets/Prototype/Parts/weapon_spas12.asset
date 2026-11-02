@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_spas12
   slot: 1
   displayName: SPAS-12
-  price: 60
+  basePrice: 60
   isDefault: 0
   visual: 0
   weapon: {fileID: 11400000, guid: 1367b2ae113ef6b46990a8488b593014, type: 2}

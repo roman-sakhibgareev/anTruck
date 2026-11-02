@@ -15,7 +15,7 @@ MonoBehaviour:
   id: magnet_t2
   slot: 5
   displayName: "\u041C\u0430\u0433\u043D\u0438\u0442 \u0441\u0444\u0435\u0440 II"
-  price: 150
+  basePrice: 150
   isDefault: 0
   visual: 0
   weapon: {fileID: 0}

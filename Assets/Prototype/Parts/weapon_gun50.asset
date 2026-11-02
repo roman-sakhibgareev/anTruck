@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_gun50
   slot: 1
   displayName: "\u041F\u0443\u0448\u043A\u0430 50 \u043C\u043C"
-  price: 1650
+  basePrice: 1650
   isDefault: 0
   visual: 0
   weapon: {fileID: 11400000, guid: e4a877469cc058444b5fc7797b7d5885, type: 2}

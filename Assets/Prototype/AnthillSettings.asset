@@ -20,227 +20,372 @@ MonoBehaviour:
   ringV5Migrated: 1
   villages:
   - center: {x: -2582.8262, y: -2791.3606}
-    radius: 134
-    houses: 23
+    radius: 197.9899
+    houses: 30
+    kind: 1
   - center: {x: -2037.3021, y: -2630.3672}
     radius: 110
     houses: 15
+    kind: 0
   - center: {x: -304.39633, y: -2555.377}
     radius: 95
     houses: 10
+    kind: 0
   - center: {x: 211.96916, y: -2628.909}
     radius: 92
     houses: 9
+    kind: 0
   - center: {x: 920.6564, y: -2497.678}
-    radius: 137
-    houses: 24
+    radius: 197.9899
+    houses: 30
+    kind: 1
   - center: {x: 1477.5044, y: -2746.2876}
     radius: 116
     houses: 17
+    kind: 0
   - center: {x: 1901.6825, y: -2652.2869}
     radius: 128
     houses: 21
+    kind: 0
   - center: {x: 2820.847, y: -2482.861}
     radius: 104
     houses: 13
+    kind: 0
   - center: {x: -2645.6848, y: -2022.9376}
     radius: 110
     houses: 15
+    kind: 0
   - center: {x: -2211.3435, y: -1889.412}
     radius: 134
     houses: 23
+    kind: 0
   - center: {x: -1476.7184, y: -2138.9644}
     radius: 125
     houses: 20
+    kind: 0
   - center: {x: -1052.4242, y: -2192.4102}
     radius: 119
     houses: 18
+    kind: 0
   - center: {x: -289.16803, y: -2079.6677}
     radius: 89
     houses: 8
+    kind: 0
   - center: {x: 268.84467, y: -2215.8757}
     radius: 113
     houses: 16
+    kind: 0
   - center: {x: 912.8301, y: -1997.0087}
     radius: 125
     houses: 20
+    kind: 0
   - center: {x: 1620.6506, y: -2146.8384}
     radius: 110
     houses: 15
+    kind: 0
   - center: {x: 2155.3652, y: -2067.5825}
-    radius: 137
-    houses: 24
+    radius: 197.9899
+    houses: 30
+    kind: 1
   - center: {x: 2690.8037, y: -2120.633}
     radius: 101
     houses: 12
+    kind: 0
   - center: {x: -2150.3306, y: -1424.9775}
     radius: 107
     houses: 14
+    kind: 0
   - center: {x: -1515.4487, y: -1355.5134}
     radius: 104
     houses: 13
+    kind: 0
   - center: {x: -850.1205, y: -1503.5535}
     radius: 125
     houses: 20
+    kind: 0
   - center: {x: -324.23312, y: -1576.2906}
     radius: 125
     houses: 20
+    kind: 0
   - center: {x: 286.5494, y: -1496.7792}
     radius: 116
     houses: 17
+    kind: 0
   - center: {x: 868.91565, y: -1308.1332}
     radius: 110
     houses: 15
+    kind: 0
   - center: {x: 1601.5287, y: -1354.9918}
     radius: 95
     houses: 10
+    kind: 0
   - center: {x: 2070.2544, y: -1298.7754}
     radius: 104
     houses: 13
+    kind: 0
   - center: {x: 2495.969, y: -1466.5983}
     radius: 125
     houses: 20
+    kind: 0
   - center: {x: -2682.4358, y: -924.2815}
     radius: 104
     houses: 13
+    kind: 0
   - center: {x: -2201.3625, y: -748.23553}
     radius: 119
     houses: 18
+    kind: 0
   - center: {x: -1608.6327, y: -1038.6947}
     radius: 92
     houses: 9
+    kind: 0
   - center: {x: -745.9208, y: -937.0286}
     radius: 101
     houses: 12
+    kind: 0
   - center: {x: 1945.7405, y: -815.4021}
     radius: 107
     houses: 14
+    kind: 0
   - center: {x: 2620.3853, y: -1056.3434}
     radius: 122
     houses: 19
+    kind: 0
   - center: {x: -2711.722, y: -441.89767}
     radius: 128
     houses: 21
+    kind: 0
   - center: {x: -842.9346, y: -190.8288}
-    radius: 137
-    houses: 24
+    radius: 197.9899
+    houses: 30
+    kind: 1
   - center: {x: -225.69446, y: -318.50433}
     radius: 110
     houses: 15
+    kind: 0
   - center: {x: 145.06268, y: -382.88812}
     radius: 110
     houses: 15
+    kind: 0
   - center: {x: 899.8307, y: -392.6462}
-    radius: 122
-    houses: 19
+    radius: 166.8772
+    houses: 18
+    kind: 2
   - center: {x: 1892.6425, y: -398.50827}
     radius: 104
     houses: 13
+    kind: 0
   - center: {x: 2706.5999, y: -274.3325}
     radius: 128
     houses: 21
+    kind: 0
   - center: {x: -1909.1486, y: 287.5409}
     radius: 131
     houses: 22
+    kind: 0
   - center: {x: -1517.7238, y: 368.0798}
     radius: 110
     houses: 15
+    kind: 0
   - center: {x: -132.75487, y: 351.31906}
     radius: 101
     houses: 12
+    kind: 0
   - center: {x: 809.27594, y: 383.99887}
     radius: 92
     houses: 9
+    kind: 0
   - center: {x: 1512.423, y: 325.67944}
-    radius: 122
-    houses: 19
+    radius: 194.80502
+    houses: 20
+    kind: 3
   - center: {x: 2542.828, y: 419.4624}
     radius: 113
     houses: 16
+    kind: 0
   - center: {x: -2647.2842, y: 730.2898}
-    radius: 116
-    houses: 17
+    radius: 194.80502
+    houses: 20
+    kind: 3
   - center: {x: -2111.2964, y: 1052.8553}
     radius: 119
     houses: 18
+    kind: 0
   - center: {x: -1568.7516, y: 804.584}
-    radius: 137
-    houses: 24
+    radius: 197.9899
+    houses: 30
+    kind: 1
   - center: {x: -965.44635, y: 884.4195}
     radius: 134
     houses: 23
+    kind: 0
   - center: {x: -320.96103, y: 1018.23944}
     radius: 128
     houses: 21
+    kind: 0
   - center: {x: 360.77164, y: 717.7974}
     radius: 122
     houses: 19
+    kind: 0
   - center: {x: 722.45886, y: 750.7809}
     radius: 113
     houses: 16
+    kind: 0
   - center: {x: 2149.3267, y: 760.1118}
     radius: 128
     houses: 21
+    kind: 0
   - center: {x: 2644.4998, y: 997.06726}
-    radius: 98
-    houses: 11
+    radius: 175.36249
+    houses: 14
+    kind: 4
   - center: {x: -2703.9575, y: 1427.198}
     radius: 119
     houses: 18
+    kind: 0
   - center: {x: -2119.4868, y: 1621.1381}
     radius: 89
     houses: 8
+    kind: 0
   - center: {x: -1012.05676, y: 1514.1398}
     radius: 107
     houses: 14
+    kind: 0
   - center: {x: -250.03793, y: 1386.5715}
     radius: 92
     houses: 9
+    kind: 0
   - center: {x: 119.93801, y: 1599.7198}
     radius: 92
     houses: 9
+    kind: 0
   - center: {x: 1020.25757, y: 1567.0928}
     radius: 89
     houses: 8
+    kind: 0
   - center: {x: 1908.0507, y: 1450.4589}
     radius: 104
     houses: 13
+    kind: 0
   - center: {x: -2197.2815, y: 2044.0933}
-    radius: 89
-    houses: 8
+    radius: 166.8772
+    houses: 18
+    kind: 2
   - center: {x: -1539.5985, y: 2099.3835}
     radius: 116
     houses: 17
+    kind: 0
   - center: {x: -388.03656, y: 1953.101}
     radius: 113
     houses: 16
+    kind: 0
   - center: {x: 398.0942, y: 2157.0503}
     radius: 122
     houses: 19
+    kind: 0
   - center: {x: 1345.1211, y: 2115.4358}
     radius: 101
     houses: 12
+    kind: 0
   - center: {x: 2128.3066, y: 2133.3025}
     radius: 113
     houses: 16
+    kind: 0
   - center: {x: 2496.9512, y: 2208.8247}
     radius: 107
     houses: 14
+    kind: 0
   - center: {x: -2184.2905, y: 2532.2307}
     radius: 116
     houses: 17
+    kind: 0
   - center: {x: -1586.1887, y: 2827.8804}
     radius: 89
     houses: 8
+    kind: 0
   - center: {x: 230.2567, y: 2792.2402}
     radius: 101
     houses: 12
+    kind: 0
   - center: {x: 1023.7776, y: 2716.9658}
     radius: 101
     houses: 12
+    kind: 0
   - center: {x: 1615.3595, y: 2718.4275}
     radius: 125
     houses: 20
+    kind: 0
+  pois:
+  - kind: 1
+    center: {x: -2582.8262, y: -2791.3606}
+    dir: {x: 0.9591056, y: 0.28304836}
+    seed: 1077217804
+    skip: 0
+    name: "\u0421\u0432\u0435\u0442\u043B\u043E\u0433\u043E\u0440\u0441\u043A"
+    radius: 197.9899
+  - kind: 1
+    center: {x: 920.6564, y: -2497.678}
+    dir: {x: -0.015629753, y: 0.99987787}
+    seed: 295907654
+    skip: 0
+    name: "\u041F\u0435\u0440\u0432\u043E\u043C\u0430\u0439\u0441\u043A"
+    radius: 197.9899
+  - kind: 1
+    center: {x: 2155.3652, y: -2067.5825}
+    dir: {x: -0.989193, y: -0.14661904}
+    seed: 456060861
+    skip: 0
+    name: "\u041E\u043A\u0442\u044F\u0431\u0440\u044C\u0441\u043A"
+    radius: 197.9899
+  - kind: 1
+    center: {x: -842.9346, y: -190.8288}
+    dir: {x: 0.9792697, y: -0.202561}
+    seed: 162282456
+    skip: 0
+    name: "\u041A\u0440\u0430\u0441\u043D\u043E\u0434\u043D\u0435\u043F\u0440\u043E\u0432\u0441\u043A"
+    radius: 197.9899
+  - kind: 2
+    center: {x: 899.8307, y: -392.6462}
+    dir: {x: -0.9999165, y: 0.012927512}
+    seed: 389370326
+    skip: 0
+    name: "\u0421\u0430\u043D\u0430\u0442\u043E\u0440\u0438\u0439 \xAB\u0421\u043E\u0441\u043D\u043E\u0432\u044B\u0439 \u0431\u043E\u0440\xBB"
+    radius: 166.8772
+  - kind: 3
+    center: {x: 1512.423, y: 325.67944}
+    dir: {x: -0.9965781, y: 0.08265677}
+    seed: 63455161
+    skip: 0
+    name: "\u0417\u0430\u0432\u043E\u0434 \xAB\u0421\u0435\u0440\u043F \u0438 \u041C\u043E\u043B\u043E\u0442\xBB"
+    radius: 194.80502
+  - kind: 3
+    center: {x: -2647.2842, y: 730.2898}
+    dir: {x: 0.8568061, y: 0.5156388}
+    seed: 593256704
+    skip: 0
+    name: "\u0417\u0430\u0432\u043E\u0434 \xAB\u041A\u0440\u0430\u0441\u043D\u044B\u0439 \u041E\u043A\u0442\u044F\u0431\u0440\u044C\xBB"
+    radius: 194.80502
+  - kind: 1
+    center: {x: -1568.7516, y: 804.584}
+    dir: {x: 0.9913577, y: 0.13118657}
+    seed: 355875127
+    skip: 0
+    name: "\u0417\u0430\u0440\u0435\u0447\u0435\u043D\u0441\u043A"
+    radius: 197.9899
+  - kind: 4
+    center: {x: 2644.4998, y: 997.06726}
+    dir: {x: -0.90203947, y: -0.43165344}
+    seed: 199707049
+    skip: 0
+    name: "\u041D\u0418\u0418 \xAB\u0412\u0435\u043A\u0442\u043E\u0440\xBB"
+    radius: 175.36249
+  - kind: 2
+    center: {x: -2197.2815, y: 2044.0933}
+    dir: {x: 0.18089676, y: -0.9835021}
+    seed: 840485008
+    skip: 0
+    name: "\u0421\u0430\u043D\u0430\u0442\u043E\u0440\u0438\u0439 \xAB\u0411\u0435\u0440\u0451\u0437\u043A\u0430\xBB"
+    radius: 166.8772
   useFixedSeed: 0
   seed: 12345
   simTickInterval: 0.5
@@ -460,7 +605,7 @@ MonoBehaviour:
   queenEscapeDistance: 350
   queenEscapeMinRun: 400
   queenAllyReach: 12
-  queenAllyRange: 1200
+  queenAllyRange: 500
   queenFleeDistance: 450
   queenEscapeRetinue: 4
   queenSiteMin: 40
@@ -613,6 +758,7 @@ MonoBehaviour:
   queenSpitIntervalMax: 14
   queenSpitMin: 2
   queenSpitMax: 4
+  queenGuardRadius: 90
   burrowPopDamage: 20
   burrowPopRadius: 5
   spitterShare:
@@ -756,9 +902,9 @@ MonoBehaviour:
   wallRegen: 0.05
   flankAngle: 70
   shieldDamageTaken: 0.05
+  shieldBodyDamageTaken: 0
   shieldHitsToShatter: 300
   shieldShatterHpMult: 5
-  shieldBodyDamageTaken: 0
   wallMoveSpeed: 1.3
   shieldV2Migrated: 1
   stunTime: 2.5
