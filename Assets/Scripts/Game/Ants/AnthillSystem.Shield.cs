@@ -412,17 +412,14 @@ public partial class AnthillSystem
         else w.phase = WallPhase.Guard;
     }
 
-    // The pool is empty: the wall collapses, everybody stunned.
+    // The pool is empty: the wall collapses, everybody stunned. The discs survive (each breaks only on its own hit count).
     void BreakWall(Anthill h, ShieldWall w)
     {
         w.phase = WallPhase.Broken;
         w.stun = settings.stunTime;
         for (int i = 0; i < w.slots.Count; i++)
             if (SlotValid(h, w.slots[i]))
-            {
                 ants.ShieldBreak(w.slots[i].ant, settings.stunTime);
-                ants.SetDiscBroken(w.slots[i].ant);
-            }
         Sfx.Play(Sfx.Id.Explosion, h.position + Vector3.up * 2f, 0.5f, 0.6f);
     }
 

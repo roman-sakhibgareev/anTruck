@@ -3098,7 +3098,11 @@ public partial class AntManager : MonoBehaviour
         }
         if (a.role.type == AntRoleType.Leafcutter) amount *= settings.leafcutterArmor;
         // The disc soaks most of the hit until it shatters (hit count or one huge hit); then full damage.
-        if (a.role.type == AntRoleType.Shield && !a.discBroken && !ShieldDiscHit(a, amount)) amount *= settings.shieldDamageTaken;
+        if (a.role.type == AntRoleType.Shield && !a.discBroken && !ShieldDiscHit(a, amount))
+        {
+            amount *= settings.shieldBodyDamageTaken;
+            if (amount <= 0f) { a.lastDamaged = Time.time; HitFlash(a); return; }
+        }
         if (a.affixes != EliteAffix.None) amount = EliteDamageTaken(a, amount);
         a.lastDamaged = Time.time;
         if (amount > 0f)
