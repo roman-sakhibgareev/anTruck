@@ -51,6 +51,7 @@ public partial class AntManager : MonoBehaviour
         public float emergeTimer;      // coming out of an anthill entrance
         public float emergeFromY;
         public bool feral;              // lost its group (anthill destroyed): attacks until despawned
+        public bool queenGuard;         // laid by the queen on the field: guards her to the death (QueenGuardIntent)
         public bool alive;
         public int index;
         public AntGroup group;
@@ -941,6 +942,7 @@ public partial class AntManager : MonoBehaviour
         if (!g.aggro) g.aggroSince = -1f;
         else if (g.aggroSince < 0f) g.aggroSince = Time.time;
         if (a.Role == AntRoleType.Queen && g is Anthill hill) return QueenIntent(a, hill, dt, nearest);
+        if (a.queenGuard && QueenGuardIntent(a, g, nearest, out Intent guardQueen)) return guardQueen;
         if (a.role.type == AntRoleType.Shield && g is Anthill shieldHill && ShieldIntent(a, shieldHill, dt, nearest, out Intent shield)) return shield;
         if (g is Anthill healHill && WantsHeal(a, healHill, nearest, nearestDistSq, out Intent heal)) return heal;
         // Storming: the assault comes first. Workers keep gnawing walls / the HQ; a soldier only
@@ -1078,12 +1080,37 @@ public partial class AntManager : MonoBehaviour
             hill.counts[(int)AntRoleType.Soldier]++;
             var ant = SpawnForGroup(pos, hill, RandomOffsetAround(), AntRoleType.Soldier);
             ant.heading = back;
+            ant.queenGuard = true;
         }
         BlastFx.Spawn(rear, 2.5f, DirtColor);
         Sfx.Play(Sfx.Id.Squash, rear, 0.8f, 0.8f);
     }
 
-    Vector3 RandomOffsetAround() => new Vector3(Range(-4f, 4f), 0f, Range(-4f, 4f));
+    // A soldier the queen laid: while she is out (fleeing or fighting) it ignores the hill's leash,
+    // retreat and healing - it bites any truck near her until it dies, else runs at her side. With
+    // the queen gone (home, dead, escaped without it) it is an ordinary ant of its group again.
+    bool QueenGuardIntent(Ant a, AntGroup g, TruckEntity nearest, out Intent intent)
+    {
+        intent = default;
+        Ant queen = g.queenAnt;
+        bool queenOut = g is Anthill h ? h.queenOut && !h.queenReturning : g is Expedition;
+        if (queen == null || !queen.alive || !queenOut)
+        {
+            a.queenGuard = false;
+            return false;
+        }
+        if (nearest != null && FlatDistanceSq(queen.position, nearest.transform.position) < Sq(settings.queenGuardRadius)
+            && TryChase(a, nearest, out intent))
+            return true;
+        Vector3 to = Flat(queen.position + a.offset - a.position);
+        float dist = to.magnitude;
+        if (dist < 2f) return true;
+        float speed = Mathf.Min(a.role.RunSpeed, a.role.WalkSpeed + dist * 0.3f);
+        intent = new Intent { move = to / dist * speed };
+        return true;
+    }
+
+    Vector3 RandomOffsetAround() =>new Vector3(Range(-4f, 4f), 0f, Range(-4f, 4f));
 
     static Vector3 ColumnSlot(Ant a, Forager f)
     {
@@ -3342,6 +3369,7 @@ public partial class AntManager : MonoBehaviour
         a.emergeTimer = 0f;
         a.yOffset = 0f;
         a.feral = false;
+        a.queenGuard = false;
         a.group = null;
         a.alive = true;
         a.affixes = EliteAffix.None;

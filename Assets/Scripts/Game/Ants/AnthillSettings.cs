@@ -479,6 +479,8 @@ public class AnthillSettings : ScriptableObject
     public float queenSpitRange = 60f;
     public float queenSpitIntervalMin = 6f, queenSpitIntervalMax = 14f;
     public int queenSpitMin = 2, queenSpitMax = 4;
+    [Tooltip("Soldiers the queen laid guard her: they fight any truck within this range of her (m) to the death - no leash, retreat or healing - else they run along with her.")]
+    public float queenGuardRadius = 90f;
     [Tooltip("The heave itself: damage to a truck within this radius when it comes up.")]
     public float burrowPopDamage = 20f;
     public float burrowPopRadius = 5f;

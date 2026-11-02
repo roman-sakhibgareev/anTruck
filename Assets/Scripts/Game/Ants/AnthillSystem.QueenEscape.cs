@@ -107,11 +107,24 @@ public partial class AnthillSystem
         if (!found) return false;
 
         float health = Mathf.Min(h.queenHealth, settings.GetLevel(1).health);
-        CreateExpedition(pos, spot, h.id, 0, settings.queenEscapeRetinue, health);
+        var e = CreateExpedition(pos, spot, h.id, 0, settings.queenEscapeRetinue, health);
+        // The live queen walks on as the expedition's queen (no vanishing in front of the player),
+        // and the guards she laid that are still alive go with her as its soldiers.
         if (h.queenAnt != null)
         {
-            ants.Despawn(h.queenAnt);
+            var queen = h.queenAnt;
             h.queenAnt = null;
+            ants.AssignGroup(queen, e, Vector3.zero);
+            e.queenAnt = queen;
+            int soldier = (int)AntRoleType.Soldier;
+            for (int i = h.ants.Count - 1; i >= 0; i--)
+            {
+                var a = h.ants[i];
+                if (!a.alive || !a.queenGuard || h.counts[soldier] <= 0) continue;
+                h.counts[soldier]--;
+                e.counts[soldier]++;
+                ants.AssignGroup(a, e, a.position - pos);
+            }
         }
         h.hasQueen = false;
         h.queenHealth = 0f;
