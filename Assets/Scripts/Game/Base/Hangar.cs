@@ -317,7 +317,8 @@ public class Hangar : MonoBehaviour
     {
         float hx = outerSize.x * 0.5f, hz = outerSize.z * 0.5f, h = outerSize.y, t = wallThickness;
         var wall = wallMaterial;
-        Box(root, "Hangar_Floor", new Vector3(0f, 0.06f, 0f), new Vector3(outerSize.x, 0.04f, outerSize.z), floorMaterial);
+        // Visual only (wheels ride the terrain): top 3.5 cm, just above the 1.5 cm base pad.
+        Box(root, "Hangar_Floor", new Vector3(0f, 0.025f, 0f), new Vector3(outerSize.x, 0.02f, outerSize.z), floorMaterial);
         Box(root, "Hangar_Wall_L", new Vector3(-hx + t * 0.5f, h * 0.5f, 0f), new Vector3(t, h, outerSize.z), wall);
         Box(root, "Hangar_Wall_R", new Vector3(hx - t * 0.5f, h * 0.5f, 0f), new Vector3(t, h, outerSize.z), wall);
         float side = (outerSize.x - doorWidth) * 0.5f;
@@ -363,8 +364,8 @@ public class Hangar : MonoBehaviour
         table.name = "Hangar_Turntable";
         Destroy(table.GetComponent<Collider>());
         table.transform.SetParent(root, false);
-        table.transform.localPosition = new Vector3(spotLocal.x, 0.05f, spotLocal.z);
-        table.transform.localScale = new Vector3(turntableRadius * 2f, 0.03f, turntableRadius * 2f);
+        table.transform.localPosition = new Vector3(spotLocal.x, 0.04f, spotLocal.z);
+        table.transform.localScale = new Vector3(turntableRadius * 2f, 0.01f, turntableRadius * 2f);
         if (accentMaterial != null) table.GetComponent<Renderer>().sharedMaterial = accentMaterial;
 
         // Crane beam across the hall and a few wall-side blocks (benches, drums).

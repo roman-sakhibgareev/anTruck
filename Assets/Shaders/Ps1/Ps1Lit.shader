@@ -29,6 +29,8 @@ Shader "Ps1/Lit"
         [HideInInspector] _DstBlend("Dst", Float) = 0
         [HideInInspector] _ZWrite("ZWrite", Float) = 1
         [Enum(UnityEngine.Rendering.CullMode)] _Cull("Cull", Float) = 2
+        [HideInInspector] _OffsetFactor("Depth Offset Factor", Float) = 0
+        [HideInInspector] _OffsetUnits("Depth Offset Units", Float) = 0
     }
 
     HLSLINCLUDE
@@ -151,6 +153,7 @@ Shader "Ps1/Lit"
             Blend [_SrcBlend] [_DstBlend]
             ZWrite [_ZWrite]
             Cull [_Cull]
+            Offset [_OffsetFactor], [_OffsetUnits]
 
             HLSLPROGRAM
             #pragma target 4.5
@@ -158,6 +161,8 @@ Shader "Ps1/Lit"
             #pragma fragment Frag
             #pragma shader_feature_local _ALPHATEST_ON
             #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
             #pragma multi_compile _ DOTS_INSTANCING_ON
@@ -238,10 +243,11 @@ Shader "Ps1/Lit"
             #if defined(_ALPHATEST_ON)
                 clip(alpha - _Cutoff);
             #endif
-                Light main = GetMainLight();
+                // main light with shadow reception (cascades / screen-space, faded at the shadow distance)
+                Light main = GetMainLight(TransformWorldToShadowCoord(i.posWS), i.posWS, half4(1, 1, 1, 1));
                 half d = saturate(dot(fn, main.direction));
                 d = d * d * (3.0h - 2.0h * d);   // contrast: lit faces brighter, terminator darker
-                half3 lit = SampleSH(fn) * _Ps1_Light.y + main.color * (d * _Ps1_Light.x);
+                half3 lit = SampleSH(fn) * _Ps1_Light.y + main.color * (d * main.shadowAttenuation * _Ps1_Light.x);
             #if defined(_ADDITIONAL_LIGHTS) || defined(_ADDITIONAL_LIGHTS_VERTEX)
                 uint n = min(GetAdditionalLightsCount(), 4u);
                 for (uint k = 0u; k < n; k++)
@@ -345,6 +351,7 @@ Shader "Ps1/Lit"
             ZWrite On
             ColorMask R
             Cull [_Cull]
+            Offset [_OffsetFactor], [_OffsetUnits]
 
             HLSLPROGRAM
             #pragma target 4.5
@@ -382,6 +389,7 @@ Shader "Ps1/Lit"
             Tags { "LightMode"="DepthNormals" }
             ZWrite On
             Cull [_Cull]
+            Offset [_OffsetFactor], [_OffsetUnits]
 
             HLSLPROGRAM
             #pragma target 4.5

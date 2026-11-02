@@ -173,6 +173,11 @@ public class Ps1Style : MonoBehaviour
         if (tex == null || tex == Texture2D.whiteTexture) ApplyTile(m);
         else { m.SetFloat("_WorldMap", 0f); m.SetFloat("_Grunge", 0f); }
         SetTransparent(m, transparent);
+        // Ground overlays (asphalt ribbons, road lines, base pad) sit only ~2 cm above the terrain so wheels do not
+        // sink into them; a depth offset keeps them drawn over the terrain where its LOD rises at a distance.
+        bool overlay = m.name.Contains("Asphalt") || m.name.Contains("LineWhite") || m.name.Contains("BasePad");
+        m.SetFloat("_OffsetFactor", overlay ? -1f : 0f);
+        m.SetFloat("_OffsetUnits", overlay ? -2f : 0f);
         // keep the original queue for cutout / transparent, opaque stays at Geometry
         m.renderQueue = transparent ? Mathf.Max(queue, 3000) : (clipOn ? Mathf.Max(queue, 2450) : 2000);
         return true;

@@ -288,6 +288,15 @@ public class BaseDefense : MonoBehaviour
             var pad = baseController.transform.Find("Pad");
             if (pad != null) pad.localScale = new Vector3(128f, pad.localScale.y, 128f);
         }
+        {
+            // Scenes built with the old 6 cm pad: the wheels (on the terrain collider) sank into it. Lay it flatter.
+            var pad = baseController.transform.Find("Pad");
+            if (pad != null && pad.localScale.y > 0.02f)
+            {
+                pad.localScale = new Vector3(pad.localScale.x, 0.015f, pad.localScale.z);
+                pad.localPosition = new Vector3(pad.localPosition.x, 0.0075f, pad.localPosition.z);
+            }
+        }
         halfX = baseController.innerHalfSize.x;
         halfZ = baseController.innerHalfSize.y;
         float t = settings.wallThickness;

@@ -42,6 +42,9 @@ public class WeaponDefinition : ScriptableObject
     public float falloffEnd = 0f;
     public float falloffMinFactor = 1f;
 
+    [Tooltip("Shove speed (m/s) each projectile that hits gives a live ant along the shot; pellets add up (capped). 0 = none.")]
+    public float knockback = 0f;
+
     [Header("Map props (Docs/Design/DESTRUCTIBLE_PROPS.md)")]
     [Tooltip("Bore of one projectile in mm; decides how well it breaks scenery (damage ~ caliber squared). 0 = known per weapon id, else guessed from damage. Set it for new guns (RPG, rockets).")]
     public float caliberMm = 0f;

@@ -339,6 +339,7 @@ public class ProjectileSystem : MonoBehaviour
                     WorldActions.ApplyDamage(hitAnt.id, damage, p.ownerId);
                     DamageNumbersFx.CritContext = false;
                     Blood.Hit(impact, p.velocity, damage, !hitAnt.alive);
+                    if (hitAnt.alive && p.weapon != null && p.weapon.knockback > 0f) ants.Knock(hitAnt, p.velocity, p.weapon.knockback);
                     Sfx.Play(Sfx.Id.Hit, impact);
                     if (p.ammo == AmmoType.Poison || p.ammo == AmmoType.Fire || p.ammo == AmmoType.Frozen) ants.ApplyStatus(hitAnt, p.ammo, p.ownerId);
                     if (p.ammo == AmmoType.Electric) ants.Shock(hitAnt, damage, p.ownerId);

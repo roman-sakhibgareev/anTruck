@@ -297,10 +297,11 @@ public static partial class CountrysideBuilder
         foreach (var r in lay.roads)
         {
             if (!r.asphalt || r.track) continue;
-            km += Ribbon(r.points, r.halfWidth, 0.09f + (index++ % 4) * 0.01f, r.main, AsphaltMat, true);
+            // ~2 cm above the terrain (the wheels ride the terrain collider); the PS1 depth offset hides terrain LOD
+            km += Ribbon(r.points, r.halfWidth, 0.02f + (index++ % 4) * 0.004f, r.main, AsphaltMat, true);
         }
         foreach (var r in lay.poiRoads)
-            if (r.asphalt) km += Ribbon(r.points, r.halfWidth, 0.1f, false, AsphaltMat, false);
+            if (r.asphalt) km += Ribbon(r.points, r.halfWidth, 0.025f, false, AsphaltMat, false);
         foreach (var plan in lay.poiPlans)
             foreach (var pz in plan.plazas) PavePlaza(plan, pz.center, pz.half);
         Debug.Log($"Asphalt: {km / 1000f:0.0} km of paved road.");
@@ -371,7 +372,7 @@ public static partial class CountrysideBuilder
     // A paved square (local rectangle of the plan), a little below the streets so they draw over it.
     static void PavePlaza(PoiPlan plan, Vector2 center, Vector2 half)
     {
-        const float Cell = 4f, Lift = 0.07f;
+        const float Cell = 4f, Lift = 0.015f;
         int nx = Mathf.Max(1, Mathf.CeilToInt(half.x * 2f / Cell)), nz = Mathf.Max(1, Mathf.CeilToInt(half.y * 2f / Cell));
         Vector3 P(int ix, int iz)
         {

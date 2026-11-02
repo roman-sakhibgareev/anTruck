@@ -371,8 +371,8 @@ public static class PrototypeSceneBuilder
         public string id, name, model, spacerClass, projectile;
         public float reach, damage, rate, range, spread, turn, speed, tracer, width, flash, recoil;
         public int pellets;
-        public float falloffStart, falloffEnd, falloffMin, splash, piercing;
-        public string twinModel;        // null = no twin version exists (no model)
+        public float falloffStart, falloffEnd, falloffMin, splash, piercing, knockback;
+        public string twinModel;       // null = no twin version exists (no model)
         public string twinClass;        // spacer class of the twin when it differs from the single's
         public float minMass;           // WeaponDefinition.minChassisMassKg
         public int blockAmmo;           // WeaponDefinition.ammoBlockMask
@@ -397,8 +397,8 @@ public static class PrototypeSceneBuilder
             new WeaponSpec { id = "hmg127", mag = 100, reload = 3.0f, name = "Пулемёт 12,7 мм", projectile = "P02_Bullet_HMG", model = "W03_HMG_12_7", twinModel = "W04_HMG_12_7_Twin", spacerClass = "S", reach = 1.27f,
                 damage = 3.6f, pellets = 1, rate = 10f, range = 30f, spread = 4.5f, turn = 1.2f, speed = 120f, tracer = 1.6f, width = 0.08f, flash = 0.45f, recoil = 0.06f },
             new WeaponSpec { id = "spas12", mag = 12, reload = 2.5f, name = "SPAS-12", projectile = "P01_Pellet", model = "W01_SPAS12", twinModel = "W02_SPAS12_Twin", spacerClass = "S", reach = 0.87f,
-                damage = 2.4f, pellets = 8, rate = 2.5f, range = 40f, spread = 15f, turn = 1.5f, speed = 70f, tracer = 0.5f, width = 0.05f, flash = 0.8f, recoil = 0.15f,
-                falloffStart = 6f, falloffEnd = 35f, falloffMin = 0.3f },
+                damage = 2.4f, pellets = 8, rate = 2.5f, range = 40f, spread = 10f, turn = 1.5f, speed = 70f, tracer = 0.5f, width = 0.05f, flash = 0.8f, recoil = 0.15f,
+                falloffStart = 6f, falloffEnd = 35f, falloffMin = 0.3f, knockback = 0.7f },
             new WeaponSpec { id = "cannon20", mag = 80, reload = 3.0f, name = "Пушка 20 мм", projectile = "P04_Shell_20mm", model = "W07_Cannon_20mm", twinModel = "W08_Cannon_20mm_Twin", spacerClass = "M", reach = 1.67f,
                 damage = 6.25f, pellets = 1, rate = 10f, range = 35f, spread = 3f, turn = 1f, speed = 110f, tracer = 1.8f, width = 0.16f, flash = 0.7f, recoil = 0.18f },
             new WeaponSpec { id = "cannon30", mag = 40, reload = 3.0f, name = "Пушка 30 мм", projectile = "P05_Shell_30mm", model = "W09_Cannon_30mm", twinModel = "W10_Cannon_30mm_Twin", spacerClass = "M", reach = 2f,
@@ -519,6 +519,7 @@ public static class PrototypeSceneBuilder
                 def.falloffEnd = w.falloffEnd;
                 def.falloffMinFactor = w.falloffEnd > 0f ? w.falloffMin : 1f;
                 def.splashRadius = w.splash;
+                def.knockback = w.knockback;
                 AssetDatabase.CreateAsset(def, path);
             }
             // Model and mounting data always follow the spec.
@@ -971,7 +972,8 @@ public static class PrototypeSceneBuilder
         Material wallMat, Material gateMat, Material rubbleMat)
     {
         var root = new GameObject("Base").transform;
-        var pad = Box("Pad", root, new Vector3(0f, 0.03f, 0f), new Vector3(BaseInnerX, 0.06f, BaseInnerZ), padMat);
+        // Visual only (no collider, the wheels ride the terrain): top 1.5 cm above it, PS1 depth offset does the rest.
+        var pad = Box("Pad", root, new Vector3(0f, 0.0075f, 0f), new Vector3(BaseInnerX, 0.015f, BaseInnerZ), padMat);
         Object.DestroyImmediate(pad.GetComponent<Collider>());
 
         if (!defenseSettings.layoutV3Migrated)

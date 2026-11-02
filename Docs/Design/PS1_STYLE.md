@@ -80,7 +80,7 @@ All in `Ps1Style` (code, or a debug eval): `PixelScale` (const, the main pixel-s
 | Stage 5: damage numbers (font text) and Soviet UI left untouched | Readability first; HUD is outside the post (overlay canvas). |
 
 ## Known gaps
-- Additional lights: loop uses `_ADDITIONAL_LIGHTS(_VERTEX)` variants capped at 4; with the Deferred renderer the forward pass may receive 0 extra lights - not verified. Main light + SH ambient confirmed working. Main light has no shadow reception (PS1-style; stage 3 may add).
+- Additional lights: loop uses `_ADDITIONAL_LIGHTS(_VERTEX)` variants capped at 4; with the Deferred renderer the forward pass may receive 0 extra lights - not verified. Main light + SH ambient confirmed working. Main light receives shadows (since 2026-11-02).
 - Vertex lighting looked fairly flat/bright in the one test (daylight + ambient); stage 3 tunes light balance.
 - Ants: not GPU-instanced via DrawMeshInstanced in code (only Blood/TyreTracks use it); shader has `multi_compile_instancing` and SRP-Batcher-compatible CBUFFER, but skinned/animated ant meshes and per-instance colour (MaterialPropertyBlock) not tested. Vertex snapping runs on the skinned result, fine in theory.
 - Not tested: transparent variant visually, alpha clip, emission, build (shader variant stripping: keywords use multi_compile_local so they survive), Forward+/other platforms (`noperspective` needs D3D11/Vulkan/modern Metal).
@@ -296,3 +296,4 @@ Render scale (`PixelScale`), colour bits and ground texel size are driven by `Ga
 - 2026-10-27: tile look ported from the Godot preview (shader rewrite, Ps1Style.PickTile/Restyle, terrain g_* tiles, pixelation/post removed). Verified in menu backdrop + base screenshots only.
 - 2026-10-27: moving things (skinned / Rigidbody renderers, chitin+paint tiles) use _ObjectSpace mapping so tiles do not swim.
 - 2026-11-01: clear-day fog 8-150 m -> 60-700 m (`Ps1Atmosphere.FogStartDay/FogEndDay`); it was 3x shorter than the 450 m night after the night fog fix. Rain/cloud (110 m) and thick-fog weather (26 m) still pull it in. Not seen in play yet.
+- 2026-11-02: ForwardLit receives main-light shadows (`_MAIN_LIGHT_SHADOWS*` / `_SHADOWS_SOFT*`, `GetMainLight(shadowCoord)`); before, no Ps1/Lit surface (asphalt, base pad, buildings) showed shadows. Added `_OffsetFactor/_OffsetUnits` (Offset in ForwardLit/DepthOnly/DepthNormals), set by `Ps1Style.Convert` for ground overlays. Base pad 6 -> 1.5 cm, hangar floor top 8 -> 3.5 cm (runtime fix in BaseDefense.Build for old scenes). Not play-tested.
