@@ -132,6 +132,47 @@ public class CarController : MonoBehaviour
 
     // Factory data of the truck model currently on the chassis, with the tuning scales applied.
     public Drivetrain.Profile Profile => Drivetrain.Profile.Of(Spec, Tuning);
+
+    // Garage figures (GarageView): 0-60 km/h time and the top speed this build really reaches, from a quick
+    // off-screen run of the same drivetrain on a flat road at full throttle (air drag + road rolling resistance,
+    // payload included, trailers and wheelspin not). Cached until something that matters changes.
+    public struct Performance { public float accel60, topKmh; }
+    Performance perfCache;
+    Vector4 perfKey = new Vector4(-1f, 0f, 0f, 0f);
+    string perfSpec;
+    public Performance EstimatePerformance()
+    {
+        var t = Tuning;
+        var p = Profile;
+        float radius = rearLeft != null ? rearLeft.radius : 0.5f;
+        float power = Mathf.Min(powerMultiplier * cardTopSpeed, MaxSpeedMs / Mathf.Max(1f, p.topSpeed)) * Tire.topSpeedMul;
+        float torqueScale = cardTorque * Tire.torqueMul;
+        float mass = p.mass + PayloadMass;
+        var key = new Vector4(power, torqueScale, mass, radius + cardShift * 0.001f);
+        if (key == perfKey && perfSpec == Spec.id) return perfCache;
+        perfKey = key;
+        perfSpec = Spec.id;
+
+        var dt_ = new Drivetrain();
+        float roll = t.RollOf(Surface.Road, Tire);
+        float rise = t.throttleRise * Spec.DriveFeel.throttle;
+        const float dt = 0.02f;
+        float v = 0f, pedal = 0f, time = 0f, accel60 = -1f, vMax = 0f, still = 0f;
+        while (time < 120f)
+        {
+            pedal = Mathf.MoveTowards(pedal, 1f, rise * dt);
+            float omega = v / radius;
+            var o = dt_.Step(dt, t, p, power, radius, pedal, false, v, omega, omega, torqueScale, cardShift);
+            float force = o.wheelTorque / radius - t.airDrag * v * v - mass * 9.81f * roll * Mathf.Clamp01(v);
+            v = Mathf.Max(0f, v + force / mass * dt);
+            time += dt;
+            if (accel60 < 0f && v >= 60f / 3.6f) accel60 = time;
+            if (v > vMax + 0.01f) { vMax = v; still = 0f; }
+            else if ((still += dt) > 8f) break;   // no longer gaining: that is the top speed
+        }
+        perfCache = new Performance { accel60 = accel60, topKmh = Mathf.Min(vMax, MaxSpeedMs) * 3.6f };
+        return perfCache;
+    }
     public string ModelName => Spec.name;
 
     public string GearLabel => drivetrain.IsNeutral ? "N" : drivetrain.Gear < 0 ? "R" : drivetrain.Gear.ToString();

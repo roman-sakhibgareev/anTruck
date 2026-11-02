@@ -274,7 +274,8 @@ public class TruckStats : MonoBehaviour
     public float TopSpeedCardMult => SoftCap(1f + CardSum(UpgradeType.Speed), 1.5f, 0.5f) * Engine.speed;
     public float ShiftCardMult => 1f + CardSum(UpgradeType.Transmission);
     // Max speed as the HUD shows it: the Speed stat (chassis, parts) with the max-speed cards.
-    public float TopSpeed => Mathf.Min(Speed * TopSpeedCardMult, CarController.MaxSpeedMs);
+    // The gearing's top speed comes from the truck model's factory figure (TruckSpec.topSpeedKmh), scaled by the Speed stat.
+    public float TopSpeed => Mathf.Min((car != null ? car.Profile.topSpeed * SpeedMultiplier : Speed) * TopSpeedCardMult, CarController.MaxSpeedMs);
 
     public const float RegenBasePerSecond = 0.5f / 30f;
     public bool HasRegen => regenCount > 0;

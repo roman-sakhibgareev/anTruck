@@ -135,7 +135,9 @@ public class GarageView : MonoBehaviour
     static readonly Color Selected = Color.white;
     static readonly Color MarkerIdle = new Color(1f, 0.8f, 0.2f, 0.8f);
     static readonly Color MarkerSelected = new Color(0.3f, 1f, 0.45f, 0.95f);
-    static readonly StatType[] TruckStatList = { StatType.MaxHealth, StatType.Speed, StatType.Grip, StatType.FuelCapacity, StatType.Capacity };
+    // Speed is not listed: the real top speed and the 0-60 time come from the drivetrain (PerformanceLines).
+    static readonly StatType[] TruckStatList = { StatType.MaxHealth, StatType.Grip, StatType.FuelCapacity, StatType.Capacity };
+    CarController.Performance beforePerf;
     static readonly StatType[] WeaponStatList = { StatType.Damage, StatType.FireRate, StatType.Range, StatType.Spread, StatType.TurnSpeed };
 
     public bool IsOpen => root != null && root.activeSelf;
@@ -571,6 +573,7 @@ public class GarageView : MonoBehaviour
             return;
         }
         for (int i = 0; i < before.Length; i++) before[i] = Truck.Stats.Get((StatType)i);
+        if (Truck.Car != null) beforePerf = Truck.Car.EstimatePerformance();
         beforeWeapon = Loadout.GetWeapon(mount);
         Loadout.BeginPreview();
         if (o.chassis != null) Truck.Chassis.Select(o.chassis.id);
@@ -1165,6 +1168,7 @@ public class GarageView : MonoBehaviour
             return sb.ToString();
         }
         sb.Append(previewing != null ? "Сравнение\n" : "Грузовик\n");
+        PerformanceLines(previewing != null);
         foreach (var stat in TruckStatList)
             Line(stat, previewing != null ? before[(int)stat] : stats.Get(stat), stats.Get(stat), previewing != null);
         if (place == Place.Wheels) sb.Append('\n').Append(stats.Tire.Details());
@@ -1217,6 +1221,19 @@ public class GarageView : MonoBehaviour
                             : $"мощность +{Mathf.RoundToInt(s.torque * 100f)}%";
     }
 
+    // Top speed and 0-60 km/h of the truck as it stands (with the previewed option), from the drivetrain.
+    void PerformanceLines(bool compare)
+    {
+        if (Truck.Car == null) return;
+        var after = Truck.Car.EstimatePerformance();
+        var now = compare ? beforePerf : after;
+        string Accel(float s) => s < 0f ? "не набирает" : $"{s:0.0} с";
+        int AccelBetter(float a, float b) => Mathf.Abs(a - b) < 0.05f ? 0 : (b < 0f ? -1 : a < 0f ? 1 : b < a ? 1 : -1);
+        EngineLine("Макс. скорость", $"{now.topKmh:0} км/ч", $"{after.topKmh:0} км/ч", compare,
+            Mathf.Abs(after.topKmh - now.topKmh) < 0.5f ? 0 : after.topKmh > now.topKmh ? 1 : -1);
+        EngineLine("Разгон 0–60 км/ч", Accel(now.accel60), Accel(after.accel60), compare, AccelBetter(now.accel60, after.accel60));
+    }
+
     void EngineLine(string name, string now, string after, bool compare, int better)
     {
         sb.Append("<size=19>").Append(name).Append(": ").Append(now);
@@ -1232,7 +1249,7 @@ public class GarageView : MonoBehaviour
         var now = eng.Boost;
         bool compare = previewing != null && previewing.isEngine && !IsCommitted(previewing);
         var after = compare ? EngineAfter(previewing) : now;
-        float topNow = Truck.Stats.TopSpeed * 3.6f;
+        float topNow = Truck.Car != null ? Truck.Car.EstimatePerformance().topKmh : Truck.Stats.TopSpeed * 3.6f;
         float topAfter = topNow / Mathf.Max(0.01f, now.speed) * after.speed;
         sb.Append("<size=21><b>").Append(eng.Def.name).Append("</b></size>  <size=17>ступень ").Append(eng.Stage).Append(" из ").Append(EngineConfig.StageCount).Append("</size>\n");
         EngineLine("Мощность", $"{eng.Horsepower(now):0} л.с.", $"{eng.Horsepower(after):0} л.с.", compare, after.torque > now.torque ? 1 : after.torque < now.torque ? -1 : 0);
