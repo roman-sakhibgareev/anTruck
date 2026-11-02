@@ -49,7 +49,7 @@ User decisions so far: ideas 2-9 of the 2026-11-02 brainstorm accepted; **no loo
 
 ## Phase 6: rocket weapon caches (idea 5, reworked)
 - User: no new items; hide the existing rocket weaponry (HEAVY_ROCKET_WEAPONS.md) in POIs instead.
-- Proposal (to confirm): the 5 advanced rocket weapons (Шершень, Гарпия, Ястреб, РК-24, Смерч) are locked in the garage until their cache is found; finding it unlocks buying (like a hidden truck unlocks its chassis). Simple pods / RPG / Буря-6 stay in the shop.
+- Decided: the 5 advanced rocket weapons (Шершень, Гарпия, Ястреб, РК-24, Смерч) are locked in the garage until their cache is found; finding it unlocks buying (like a hidden truck unlocks its chassis). Simple pods / RPG / Буря-6 stay in the shop.
 - One cache per institute / factory, inside a Lab/Bunker/Warehouse building that must be broken open (stage >= 2), then E. Heavier weapon = farther POI.
 - Razed POI: the cache is not lost for good; it drops in the rubble (otherwise a nuke could softlock a weapon).
 - Shown as "?" on the map once the POI is revealed.
@@ -79,8 +79,10 @@ User decisions so far: ideas 2-9 of the 2026-11-02 brainstorm accepted; **no loo
 - Ants may retake cleared POIs.
 - Hardcore: not designed for now; same rules as the other difficulties.
 
+- Rocket caches: finding one unlocks the weapon for buying (no free copy). Locked set = the 5 advanced ones proposed in phase 6.
+
 ## Open questions
-1. Phase 6: which rocket weapons get locked behind caches (proposal above), and is finding = unlock to buy (proposal) or a free copy?
+None right now.
 
 ## Blender needs (rows go to Docs/Blender/REQUESTS.md when each phase starts)
 Infested building dressing (mounds, tunnel mouths, resin), fuel pump + tank, survivor figure, flare, prototype crate/case, outpost barricades. All start with placeholders.
