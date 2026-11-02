@@ -346,19 +346,56 @@ public static partial class CountrysideBuilder
             nrm[i] = new Vector2(tg.y, -tg.x);
         }
         Vector3 V(Vector2 p, float extra) => new Vector3(p.x, Ground(p.x, p.y) + lift + extra, p.y);
-        float paved = 0f;
-        for (int i = 0; i + 1 < s.Count; i++)
+
+        // Which segments are paved, and how far (along the road) each one is from where the paving stops, so the
+        // asphalt crumbles into the dirt road over FadeLen instead of ending in a straight cut.
+        int segs = s.Count - 1;
+        var on = new bool[segs];
+        var segLen = new float[segs];
+        for (int i = 0; i < segs; i++)
         {
             Vector2 m = (s[i] + s[i + 1]) * 0.5f;
-            if (clip && ClipAsphalt(m)) continue;
-            if (Mathf.Abs(m.x) > mapHalf - 5f || Mathf.Abs(m.y) > mapHalf - 5f) continue;
+            on[i] = !(clip && ClipAsphalt(m)) && Mathf.Abs(m.x) <= mapHalf - 5f && Mathf.Abs(m.y) <= mapHalf - 5f;
+            segLen[i] = Vector2.Distance(s[i], s[i + 1]);
+        }
+        // Distance from each segment's centre to the nearest unpaved segment (the polyline's own ends do not count:
+        // there the road runs on into a POI or another paved road). -1 = "the previous segment was unpaved".
+        var edge = new float[segs];
+        float run = float.MaxValue;
+        for (int i = 0; i < segs; i++)
+        {
+            if (!on[i]) { run = -1f; edge[i] = float.MaxValue; continue; }
+            if (run < 0f) run = segLen[i] * 0.5f;
+            else if (run < float.MaxValue) run += (segLen[i - 1] + segLen[i]) * 0.5f;
+            edge[i] = run;
+        }
+        run = float.MaxValue;
+        for (int i = segs - 1; i >= 0; i--)
+        {
+            if (!on[i]) { run = -1f; continue; }
+            if (run < 0f) run = segLen[i] * 0.5f;
+            else if (run < float.MaxValue) run += (segLen[i + 1] + segLen[i]) * 0.5f;
+            edge[i] = Mathf.Min(edge[i], run);
+        }
+
+        float paved = 0f;
+        for (int i = 0; i < segs; i++)
+        {
+            if (!on[i]) continue;
+            Vector2 m = (s[i] + s[i + 1]) * 0.5f;
             var chunk = ChunkAt(m.x, m.y);
             var buf = Mat(chunk, mat);
             Vector2 l0 = s[i] + nrm[i] * hw, r0 = s[i] - nrm[i] * hw, l1 = s[i + 1] + nrm[i + 1] * hw, r1 = s[i + 1] - nrm[i + 1] * hw;
+            if (edge[i] < FadeLen)
+            {
+                CrumbleSegment(buf, s[i], s[i + 1], nrm[i], nrm[i + 1], hw, edge[i], segLen[i], lift);
+                paved += segLen[i] * 0.5f;
+                continue;
+            }
             Vector3 c0 = V(s[i], 0f), c1 = V(s[i + 1], 0f);
             Quad(buf, V(l0, 0f), c0, c1, V(l1, 0f), Vector3.up);
             Quad(buf, c0, V(r0, 0f), V(r1, 0f), c1, Vector3.up);
-            paved += Vector2.Distance(s[i], s[i + 1]);
+            paved += segLen[i];
             if (dashed && i % 2 == 0)
             {
                 const float lw = 0.07f;
@@ -367,6 +404,31 @@ public static partial class CountrysideBuilder
             }
         }
         return paved;
+    }
+
+    // Length (m) over which the asphalt crumbles into the dirt road where the paving stops.
+    const float FadeLen = 20f;
+
+    // One ribbon segment near the end of the paving, built from ~1 m patches: the further from the paved road,
+    // the narrower the strip (the edges break off first) and the more patches are missing.
+    static void CrumbleSegment(Buf buf, Vector2 a, Vector2 b, Vector2 na, Vector2 nb, float hw, float edge, float segLen, float lift)
+    {
+        float t = Mathf.Clamp01(edge / FadeLen);
+        int nu = Mathf.Max(1, Mathf.CeilToInt(segLen)), nw = Mathf.Max(2, Mathf.CeilToInt(hw * 2f));
+        Vector2 P(float u, float w) => Vector2.Lerp(a + na * (hw * w), b + nb * (hw * w), u);
+        Vector3 V(Vector2 p) => new Vector3(p.x, Ground(p.x, p.y) + lift, p.y);
+        for (int iu = 0; iu < nu; iu++)
+        for (int iw = 0; iw < nw; iw++)
+        {
+            float u0 = iu / (float)nu, u1 = (iu + 1) / (float)nu;
+            float w0 = -1f + 2f * iw / nw, w1 = -1f + 2f * (iw + 1) / nw;
+            Vector2 c = P((u0 + u1) * 0.5f, (w0 + w1) * 0.5f);
+            float h = Mathf.Repeat(Mathf.Sin(Mathf.Round(c.x * 2f) * 12.9898f + Mathf.Round(c.y * 2f) * 78.233f) * 43758.547f, 1f);
+            float tc = Mathf.Clamp01(t + (h - 0.5f) * 0.25f);
+            if (Mathf.Abs((w0 + w1) * 0.5f) > 0.3f + 0.7f * tc) continue;   // edges go first
+            if (h > 0.08f + 0.92f * tc) continue;                        // then holes
+            Quad(buf, V(P(u0, w1)), V(P(u0, w0)), V(P(u1, w0)), V(P(u1, w1)), Vector3.up);
+        }
     }
 
     // A paved square (local rectangle of the plan), a little below the streets so they draw over it.

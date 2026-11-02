@@ -66,3 +66,4 @@ Each one is a planned set of buildings: roads, squares, fences with gates, trees
   - Not play-tested (editor unavailable).
 - 2026-11-02: scene rebuilt with POIs (10 sites, 150 buildings at runtime); in-game smoke check at НИИ «Вектор» OK. Buildings also shown in the model showcase (MODEL_SHOWCASE.md).
 - 2026-11-02: asphalt ribbons lowered from 9-12 cm to 2-3.2 cm, POI squares 7 -> 1.5 cm (wheels ride the terrain collider and sank into the ribbon); Ps1 depth offset (-1,-2) on Asphalt/LineWhite/BasePad materials hides terrain LOD instead. Needs a Build Scene re-bake; not play-tested.
+- 2026-11-02: where the paving stops (village edges, base, map edge) the asphalt crumbles into the dirt road over 20 m (`CrumbleSegment`: ~1 m patches, strip narrows, holes grow; centre line stops at the fade). Scene rebuilt; checked in the scene view.

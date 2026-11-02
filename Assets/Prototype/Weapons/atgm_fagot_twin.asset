@@ -29,6 +29,7 @@ MonoBehaviour:
   falloffStart: 0
   falloffEnd: 0
   falloffMinFactor: 1
+  knockback: 0
   caliberMm: 120
   splashRadius: 3.2
   piercingChance: 0
