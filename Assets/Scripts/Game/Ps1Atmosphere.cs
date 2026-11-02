@@ -15,7 +15,7 @@ public class Ps1Atmosphere : MonoBehaviour
     public static float FogStartDay = 60f, FogEndDay = 700f;    // clear day: only a far horizon haze (was 8-150 m horror fog, 2026-11-01)
     public static float FogEndNight = 450f;                      // night must not cut the view (was 70 m); darkness comes from light, not fog
     public static float FogEndStorm = 110f;                      // rain / cloud pulls the far end in
-    public static float FogEndThick = 26f;                      // WeatherType.Fog
+    public static float FogEndThick = 58f;                      // HeavyFog (fog 1); was 26 m, far too thick
     public static int ShadowRes = 1024;
     public static float BloomScale = 0f;
 
@@ -70,7 +70,8 @@ public class Ps1Atmosphere : MonoBehaviour
         Color nightH = new Color(0.02f, 0.03f, 0.05f);   // moonlit blue haze, not black
         Color horizon = Color.Lerp(nightH, dayH, glow);
         horizon = Color.Lerp(horizon, new Color(0.32f, 0.09f, 0.06f), dusk * 0.6f * (1f - bad * 0.5f));   // dried-blood dusk
-        horizon = Color.Lerp(horizon, Color.Lerp(new Color(0.02f, 0.025f, 0.025f), new Color(0.16f, 0.18f, 0.16f), glow), thick * 0.8f);
+        // Fog weather is a pale white murk by day and a dim blue-grey at night (it was near-black: a black screen at night).
+        horizon = Color.Lerp(horizon, Color.Lerp(new Color(0.20f, 0.22f, 0.26f), new Color(0.78f, 0.80f, 0.80f), glow), thick * 0.9f);
         Color top = Color.Lerp(new Color(0.004f, 0.006f, 0.012f), Color.Lerp(new Color(0.10f, 0.13f, 0.14f), new Color(0.20f, 0.22f, 0.23f), bad), glow);
         top = Color.Lerp(top, horizon, thick);
         HorizonColor = horizon;
