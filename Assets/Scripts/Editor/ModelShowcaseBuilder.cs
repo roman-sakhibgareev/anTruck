@@ -36,6 +36,7 @@ public static class ModelShowcaseBuilder
             foreach (var path in g.items)
                 shown.Add(new Shown { prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path), scale = 1f, label = Path.GetFileNameWithoutExtension(path) });
             if (g.name == InGameGroup) shown = InGameScaled();
+            if (g.poi != null) shown = g.poi;
             var header = Label(root, g.name.ToUpperInvariant() + "  (" + shown.Count + ")", new Vector3(0f, 0.1f, z + 4f), 6f);
             header.name = "Group_" + g.name;
             z += 12f;
@@ -43,8 +44,8 @@ public static class ModelShowcaseBuilder
             foreach (var item in shown)
             {
                 var prefab = item.prefab;
-                if (prefab == null) continue;
-                var go = (GameObject)PrefabUtility.InstantiatePrefab(prefab);
+                if (prefab == null && item.make == null) continue;
+                var go = item.make != null ? item.make() : (GameObject)PrefabUtility.InstantiatePrefab(prefab);
                 go.transform.SetParent(root, false);
                 go.transform.localScale = Vector3.one * item.scale;
                 var b = Bounds(go);
@@ -83,8 +84,64 @@ public static class ModelShowcaseBuilder
 
     static string SceneManager_ActivePath() => UnityEngine.SceneManagement.SceneManager.GetActiveScene().path;
 
-    class Group { public string name; public List<string> items = new List<string>(); }
-    class Shown { public GameObject prefab; public float scale; public string label; }
+    class Group { public string name; public List<string> items = new List<string>(); public List<Shown> poi; }
+    class Shown { public GameObject prefab; public System.Func<GameObject> make; public float scale; public string label; }
+
+    // POI buildings (Docs/Design/MAP_POI.md) have no model files: PoiGeometry builds them, PoiShowcaseModel rebuilds
+    // them in the scene. One group per site kind with each distinct building once, plus one group of damage stages.
+    static readonly PoiKind[] PoiKinds = { PoiKind.Town, PoiKind.Sanatorium, PoiKind.Factory, PoiKind.Institute };
+
+    static Shown PoiItem(PoiBuildingSpec spec, int seed, int stage, string label) => new Shown
+    {
+        scale = 1f,
+        label = label,
+        make = () =>
+        {
+            var go = new GameObject("Poi_" + spec.role + "_" + stage);
+            var m = go.AddComponent<PoiShowcaseModel>();
+            m.spec = spec;
+            m.seed = seed;
+            m.stage = stage;
+            m.Rebuild();
+            return go;
+        },
+    };
+
+    static void AddPoiGroups(SortedDictionary<string, Group> map)
+    {
+        var stages = new List<Shown>();
+        foreach (var kind in PoiKinds)
+        {
+            var site = new PoiSite { kind = kind, center = Vector2.zero, dir = Vector2.up, seed = 1234 + (int)kind, name = kind.ToString() };
+            var plan = PoiPlanner.Plan(site);
+            var items = new List<Shown>();
+            var seen = new HashSet<string>();
+            int big = -1;
+            float bigVol = 0f;
+            for (int bi = 0; bi < plan.buildings.Count; bi++)
+            {
+                var s = plan.buildings[bi];
+                s.pos = Vector2.zero;
+                s.yaw = 0f;
+                float vol = s.width * s.depth * s.Height;
+                if (s.role != PoiRole.Chimney && s.role != PoiRole.WaterTower && vol > bigVol) { bigVol = vol; big = bi; }
+                string key = s.role + "|" + s.style + "|" + s.roof + "|" + s.floors + "|" + s.portico + "|" + s.name;
+                if (!seen.Add(key)) continue;
+                items.Add(PoiItem(s, site.seed * 131 + bi * 7919, 0, s.name + " (" + s.role + ", " + s.style + ", " + s.floors + ")"));
+            }
+            // Damage stages 0-3 and rubble of the biggest building of each kind.
+            if (big >= 0)
+            {
+                var s = plan.buildings[big];
+                s.pos = Vector2.zero;
+                s.yaw = 0f;
+                for (int st = 0; st <= 4; st++)
+                    stages.Add(PoiItem(s, site.seed * 131 + big * 7919, st, kind + ": " + s.name + (st == 4 ? " - rubble" : " - stage " + st)));
+            }
+            map["POI_" + kind] = new Group { name = "POI_" + kind, poi = items };
+        }
+        map["POI_Stages"] = new Group { name = "POI_Stages", poi = stages };
+    }
 
     // Models at the size the game shows them: the hives by mega tier (AnthillSettings.Hive) and the giant ants by role scale.
     const string InGameGroup = "InGameScale";
@@ -155,6 +212,7 @@ public static class ModelShowcaseBuilder
         }
         Debug.Log("ModelShowcase: skipped " + skipped + " models not used by the game build");
         map[InGameGroup] = new Group { name = InGameGroup };
+        AddPoiGroups(map);
         var list = new List<Group>(map.Values);
         foreach (var g in list) g.items.Sort();
         return list;

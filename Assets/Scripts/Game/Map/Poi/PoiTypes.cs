@@ -31,6 +31,7 @@ public enum PoiStyle { Plaster = 0, Brick, Panel, Silicate, Concrete, Industrial
 public enum PoiRoof { Flat = 0, Gable, Sawtooth }
 
 // One building of a plan, in the site's local frame (x right, z forward). The building's own front is its local +Z.
+[System.Serializable]   // stored by PoiShowcaseModel in the showcase scene
 public struct PoiBuildingSpec
 {
     public PoiRole role;
