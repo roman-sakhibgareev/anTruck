@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_howitzer122
   slot: 1
   displayName: "\u0413\u0430\u0443\u0431\u0438\u0446\u0430 122 \u043C\u043C"
-  price: 7800
+  price: 5850
   isDefault: 0
   visual: 0
   weapon: {fileID: 11400000, guid: 84355ee3c14d53c4badcf766b8c91084, type: 2}

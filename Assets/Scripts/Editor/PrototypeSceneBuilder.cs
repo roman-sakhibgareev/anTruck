@@ -588,7 +588,7 @@ public static class PrototypeSceneBuilder
             settings.towerTiers = new[]
             {
                 new BaseDefenseSettings.TowerTier { price = 0, weapon = single, modifiers = new[] { new StatModifier(StatType.FireRate, ModifierKind.Multiply, 0.5f) } },
-                new BaseDefenseSettings.TowerTier { price = 1800, weapon = twin, modifiers = new[] { new StatModifier(StatType.FireRate, ModifierKind.Multiply, 0.5f) } },
+                new BaseDefenseSettings.TowerTier { price = 1350, weapon = twin, modifiers = new[] { new StatModifier(StatType.FireRate, ModifierKind.Multiply, 0.5f) } },
             };
         }
         else
@@ -601,7 +601,7 @@ public static class PrototypeSceneBuilder
             settings.wallTiers = new[]
             {
                 new BaseDefenseSettings.WallTier { price = 0, healthMultiplier = 1f, tint = Color.white },
-                new BaseDefenseSettings.WallTier { price = 1400, healthMultiplier = 2f, tint = new Color(0.62f, 0.66f, 0.72f, 1f) },
+                new BaseDefenseSettings.WallTier { price = 1050, healthMultiplier = 2f, tint = new Color(0.62f, 0.66f, 0.72f, 1f) },
             };
         }
         EditorUtility.SetDirty(settings);
@@ -660,13 +660,13 @@ public static class PrototypeSceneBuilder
         // table (rebalance 2026-10-31, Docs/Design/WEAPON_PLATFORMS.md).
         var ladder = new[]
         {
-            ("hmg127", 0, 200), ("spas12", 60, 200), ("cannon20", 200, 400), ("minigun", 300, 550), ("cannon30", 1000, 1900),
-            ("gun50", 2200, 1800), ("canister", 3300, 0), ("gun80", 4800, 3800), ("howitzer122", 7800, 6200), ("howitzer152", 16000, 12800),
+            ("hmg127", 0, 150), ("spas12", 60, 150), ("cannon20", 150, 300), ("minigun", 225, 415), ("cannon30", 750, 1425),
+            ("gun50", 1650, 1350), ("canister", 2475, 0), ("gun80", 3600, 2850), ("howitzer122", 5850, 4650), ("howitzer152", 12000, 9600),
             // Rockets and the rotary (HEAVY_ROCKET_WEAPONS.md): twins only for RPG-7, Fagot and Kornet.
-            ("rocket_pod_5", 1300, 0), ("rpg_single", 1800, 1400), ("rocket_pod_8", 3600, 0), ("rocket_pod_13", 4000, 0),
-            ("rocket_block_16", 5000, 0), ("atgm_topattack", 12000, 0), ("atgm_fagot", 2000, 1600), ("rail_missiles", 7000, 5600), ("rocket_pod_24", 8000, 0), ("rocket_block_12", 15600, 0),
-            ("rocket_pod_32", 450, 0), ("mlrs_bm13", 4200, 0), ("mlrs_bm21", 5200, 0), ("mlrs_tos1a", 16000, 0), ("mlrs_uragan", 18000, 0),
-            ("rotary_burya", 22000, 0),
+            ("rocket_pod_5", 975, 0), ("rpg_single", 1350, 1050), ("rocket_pod_8", 2700, 0), ("rocket_pod_13", 3000, 0),
+            ("rocket_block_16", 3750, 0), ("atgm_topattack", 9000, 0), ("atgm_fagot", 1500, 1200), ("rail_missiles", 5250, 4200), ("rocket_pod_24", 6000, 0), ("rocket_block_12", 11700, 0),
+            ("rocket_pod_32", 340, 0), ("mlrs_bm13", 3150, 0), ("mlrs_bm21", 3900, 0), ("mlrs_tos1a", 12000, 0), ("mlrs_uragan", 13500, 0),
+            ("rotary_burya", 16500, 0),
         };
         var byId = new System.Collections.Generic.Dictionary<string, WeaponDefinition>();
         foreach (var w in weapons) byId[w.id] = w;
@@ -689,14 +689,14 @@ public static class PrototypeSceneBuilder
             new TireProfile { tier = 1 });
         var wheelsReinforced = TirePart("wheels_reinforced", "Усиленные колёса", 60, false, wheelsBasic,
             new TireProfile { tier = 2, mastery = 0.25f, slowResist = 0.25f });
-        var wheelsOffroad = TirePart("wheels_offroad", "Внедорожные колёса", 200, false, wheelsReinforced,
+        var wheelsOffroad = TirePart("wheels_offroad", "Внедорожные колёса", 150, false, wheelsReinforced,
             new TireProfile { tier = 3, mastery = 0.5f, slowResist = 0.25f, easeMul = 1.5f, fuelMul = 1.04f, massAdd = 10f });
-        var wheelsMud = TirePart("wheels_mud", "Грязевые колёса", 400, false, wheelsOffroad,
+        var wheelsMud = TirePart("wheels_mud", "Грязевые колёса", 300, false, wheelsOffroad,
             new TireProfile { tier = 4, mastery = 0.75f, slowResist = 0.5f, wetKeep = 0.7f, easeMul = 1.5f, fuelMul = 1.08f, massAdd = 25f });
-        var wheelsChains = TirePart("wheels_chains", "Колёса в цепях", 950, false, wheelsMud,
+        var wheelsChains = TirePart("wheels_chains", "Колёса в цепях", 715, false, wheelsMud,
             new TireProfile { tier = 5, mastery = 1f, slowResist = 0.8f, wetKeep = 0.9f, easeMul = 2f, fuelMul = 1.12f, roadSpeedMul = 0.9f, massAdd = 45f });
         // Tier 6: tank tracks (Docs/Design/TRACKED_WHEELS.md). Most expensive tire; cap ~68% top speed, torque x1.6, steer lock x0.55 + skid-steer yaw assist.
-        var wheelsTracks = TirePart("wheels_tracks", "Гусеничный ход", 3600, false, wheelsChains,
+        var wheelsTracks = TirePart("wheels_tracks", "Гусеничный ход", 2700, false, wheelsChains,
             new TireProfile { tier = 6, mastery = 1f, slowResist = 0.9f, wetKeep = 1f, easeMul = 2.5f, fuelMul = 1.15f,
                 topSpeedMul = 0.68f, torqueMul = 1.6f, gripMul = 1.25f, rollMul = 1.15f, steerMul = 0.55f, yawRate = 70f,
                 bodyMass = 900f, markWidthMul = 1.6f, massAdd = 0f });
@@ -737,27 +737,27 @@ public static class PrototypeSceneBuilder
 
             // "Оснащение" garage page (GARAGE_EQUIPMENT.md): orb pickup radius and survive-death charges, one tier installed.
             EquipmentPart("magnet_none", PartSlot.Magnet, "Без магнита", 0, true, 0f, 0),
-            EquipmentPart("magnet_t1", PartSlot.Magnet, "Магнит сфер I", 80, false, 0.15f, 0),
-            EquipmentPart("magnet_t2", PartSlot.Magnet, "Магнит сфер II", 200, false, 0.35f, 0),
-            EquipmentPart("magnet_t3", PartSlot.Magnet, "Магнит сфер III", 450, false, 0.7f, 0),
-            EquipmentPart("magnet_t4", PartSlot.Magnet, "Магнит сфер IV", 900, false, 1.4f, 0),
+            EquipmentPart("magnet_t1", PartSlot.Magnet, "Магнит сфер I", 60, false, 0.15f, 0),
+            EquipmentPart("magnet_t2", PartSlot.Magnet, "Магнит сфер II", 150, false, 0.35f, 0),
+            EquipmentPart("magnet_t3", PartSlot.Magnet, "Магнит сфер III", 340, false, 0.7f, 0),
+            EquipmentPart("magnet_t4", PartSlot.Magnet, "Магнит сфер IV", 675, false, 1.4f, 0),
             EquipmentPart("revive_none", PartSlot.Revive, "Без запаса прочности", 0, true, 0f, 0),
-            EquipmentPart("revive_t1", PartSlot.Revive, "Второе дыхание I", 400, false, 0f, 1),
-            EquipmentPart("revive_t2", PartSlot.Revive, "Второе дыхание II", 1400, false, 0f, 2),
-            EquipmentPart("revive_t3", PartSlot.Revive, "Второе дыхание III", 3000, false, 0f, 3),
+            EquipmentPart("revive_t1", PartSlot.Revive, "Второе дыхание I", 300, false, 0f, 1),
+            EquipmentPart("revive_t2", PartSlot.Revive, "Второе дыхание II", 1050, false, 0f, 2),
+            EquipmentPart("revive_t3", PartSlot.Revive, "Второе дыхание III", 2250, false, 0f, 3),
             NvgPart("nvg_none", "Без ночного видения", 0, true, 0),
-            NvgPart("nvg_t1", "Ночное видение I", 500, false, 1),
-            NvgPart("nvg_t2", "Ночное видение II", 1500, false, 2),
+            NvgPart("nvg_t1", "Ночное видение I", 375, false, 1),
+            NvgPart("nvg_t2", "Ночное видение II", 1125, false, 2),
             // Optics: the only way to raise weapon range (cards are gone). Tiers do not stack: +5% / +10% / +15% in total.
             OpticsPart("optics_none", "Без оптики", 0, true, 0f),
-            OpticsPart("optics_t1", "Оптика I", 600, false, 0.05f),
-            OpticsPart("optics_t2", "Оптика II", 2000, false, 0.10f),
-            OpticsPart("optics_t3", "Оптика III", 5000, false, 0.15f),
+            OpticsPart("optics_t1", "Оптика I", 450, false, 0.05f),
+            OpticsPart("optics_t2", "Оптика II", 1500, false, 0.10f),
+            OpticsPart("optics_t3", "Оптика III", 3750, false, 0.15f),
             // Dozer (DOZER.md): ram bonuses per tier live in TruckDozer; the parts carry the price and the speed cost.
             DozerPart("dozer_none", "Без отвала", 0, true, 0f),
-            DozerPart("dozer_t1", "Таранные брусья", 350, false, 0f),
-            DozerPart("dozer_t2", "Бульдозерный отвал", 1100, false, -0.03f),
-            DozerPart("dozer_t3", "Танковый отвал", 2800, false, -0.06f),
+            DozerPart("dozer_t1", "Таранные брусья", 265, false, 0f),
+            DozerPart("dozer_t2", "Бульдозерный отвал", 825, false, -0.03f),
+            DozerPart("dozer_t3", "Танковый отвал", 2100, false, -0.06f),
         };
         var catalog = LoadOrCreate<PartCatalog>("PartCatalog");
         var withWeapons = new System.Collections.Generic.List<TruckPart>(parts);

@@ -45,7 +45,7 @@ public static class SkillInfo
     public const int RepairMaxLevel = 4;
     static readonly float[] RepairSeconds = { 20f, 15f, 10f, 5f };      // use time per level
     static readonly float[] RepairCooldowns = { 60f, 45f, 30f, 15f };
-    static readonly int[] RepairPrices = { 0, 600, 1500, 3500 };        // price of reaching level 1..4
+    static readonly int[] RepairPrices = { 0, 450, 1125, 2625 };        // price of reaching level 1..4
     public const float RepairMoveLimit = 0.6f;      // m/s: it only works (and keeps working) while the truck stands still
     public static float RepairUseSeconds(int level) => RepairSeconds[Mathf.Clamp(level, 1, RepairMaxLevel) - 1];
     public static float RepairCooldown(int level) => RepairCooldowns[Mathf.Clamp(level, 1, RepairMaxLevel) - 1];
@@ -107,13 +107,13 @@ public static class SkillInfo
     {
         switch (t)
         {
-            case SkillType.Caltrops: return 450;
-            case SkillType.FrostNova: return 800;
-            case SkillType.Thunder: return 1600;
+            case SkillType.Caltrops: return 340;
+            case SkillType.FrostNova: return 600;
+            case SkillType.Thunder: return 1200;
             case SkillType.Repair: return RepairPrice(2);   // price of the first upgrade; see WorldActions.TryUpgradeRepair
             case SkillType.Unstuck: return 0;
             case SkillType.FireNova: return Mathf.RoundToInt(Price(SkillType.FrostNova) * FireNovaPriceFactor);
-            default: return 350;
+            default: return 265;
         }
     }
 

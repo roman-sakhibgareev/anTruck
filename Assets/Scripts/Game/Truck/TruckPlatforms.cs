@@ -240,7 +240,7 @@ public class TruckPlatforms : MonoBehaviour
     }
 
     // Prices of the sets (WEAPON_PLATFORMS.md, same on every truck that has room for them).
-    public static readonly int[] SetPrices = { 0, 400, 1500, 4000 };
+    public static readonly int[] SetPrices = { 0, 300, 1125, 3000 };
 
     static void TailPost(Builder pieces, Points p, Vector3 at, float side, TruckSpec s)
     {

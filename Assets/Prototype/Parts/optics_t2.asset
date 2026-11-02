@@ -15,7 +15,7 @@ MonoBehaviour:
   id: optics_t2
   slot: 8
   displayName: "\u041E\u043F\u0442\u0438\u043A\u0430 II"
-  price: 2000
+  price: 1500
   isDefault: 0
   visual: 0
   weapon: {fileID: 0}

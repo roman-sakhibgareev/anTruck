@@ -36,14 +36,14 @@ public static class EngineConfig
     public static readonly EngineDef[] Engines =
     {
         new EngineDef { name = "Штатный двигатель", torque = 1f, speed = 1f, fuel = 1f, mass = 0f, swapPrice = 0 },
-        new EngineDef { name = "Дизель ТД-8 «Мамонт»", torque = 1.40f, speed = 1.08f, fuel = 1.18f, mass = 180f, swapPrice = 1400, extraCylinders = 2, turboSound = false },
+        new EngineDef { name = "Дизель ТД-8 «Мамонт»", torque = 1.40f, speed = 1.08f, fuel = 1.18f, mass = 180f, swapPrice = 1050, extraCylinders = 2, turboSound = false },
     };
 
     public static readonly StageDef[] Stages =
     {
         new StageDef { name = "Ступень 1 — доводка", what = "расточка, форсунки, фильтр", price = 50, torque = 0.10f, speed = 0f, fuel = 0.03f, mass = 0f },
-        new StageDef { name = "Ступень 2 — впуск и выхлоп", what = "свободный впуск и прямоточный выхлоп", price = 200, torque = 0.15f, speed = 0.10f, fuel = 0.05f, mass = 10f },
-        new StageDef { name = "Ступень 3 — турбонаддув", what = "турбина, интеркулер", price = 400, torque = 0.25f, speed = 0.20f, fuel = 0.08f, mass = 40f, turbo = true },
+        new StageDef { name = "Ступень 2 — впуск и выхлоп", what = "свободный впуск и прямоточный выхлоп", price = 150, torque = 0.15f, speed = 0.10f, fuel = 0.05f, mass = 10f },
+        new StageDef { name = "Ступень 3 — турбонаддув", what = "турбина, интеркулер", price = 300, torque = 0.25f, speed = 0.20f, fuel = 0.08f, mass = 40f, turbo = true },
     };
 
     public static int StageCount => Stages.Length;

@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_rocket_block_16
   slot: 1
   displayName: "9\u041C120 \xAB\u0410\u0442\u0430\u043A\u0430\xBB"
-  price: 5000
+  price: 3750
   isDefault: 0
   visual: 0
   weapon: {fileID: 11400000, guid: 4e2a1b406873e1744a254cc003fc9d9b, type: 2}

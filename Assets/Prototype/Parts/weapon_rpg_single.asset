@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_rpg_single
   slot: 1
   displayName: "\u0420\u041F\u0413-7"
-  price: 1800
+  price: 1350
   isDefault: 0
   visual: 0
   weapon: {fileID: 11400000, guid: 35bdd7099da022a428324a19273ad46d, type: 2}

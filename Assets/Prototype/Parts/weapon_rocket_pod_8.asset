@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_rocket_pod_8
   slot: 1
   displayName: "\u0411\u043B\u043E\u043A \xAB\u0421-8\xBB (20)"
-  price: 3600
+  price: 2700
   isDefault: 0
   visual: 0
   weapon: {fileID: 11400000, guid: ec183f4d5b869e7418e55c4e50e719b6, type: 2}

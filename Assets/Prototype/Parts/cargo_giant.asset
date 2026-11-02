@@ -15,7 +15,7 @@ MonoBehaviour:
   id: cargo_giant
   slot: 3
   displayName: "\u041E\u0433\u0440\u043E\u043C\u043D\u044B\u0439 \u043A\u0443\u0437\u043E\u0432"
-  price: 450
+  price: 340
   isDefault: 0
   visual: 0
   weapon: {fileID: 0}

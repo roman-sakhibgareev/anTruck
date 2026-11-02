@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_cannon20
   slot: 1
   displayName: "\u041F\u0443\u0448\u043A\u0430 20 \u043C\u043C"
-  price: 200
+  price: 150
   isDefault: 0
   visual: 0
   weapon: {fileID: 11400000, guid: be5df15fdfd020f458aabbe62d603ce0, type: 2}

@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_rail_missiles
   slot: 1
   displayName: "9\u041A135 \xAB\u041A\u043E\u0440\u043D\u0435\u0442\xBB"
-  price: 7000
+  price: 5250
   isDefault: 0
   visual: 0
   weapon: {fileID: 11400000, guid: d76f8a7acd6a0bf40a4af42d6761794b, type: 2}

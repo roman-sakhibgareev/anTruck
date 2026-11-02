@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_atgm_topattack
   slot: 1
   displayName: "9\u041A127 \xAB\u0412\u0438\u0445\u0440\u044C\xBB"
-  price: 12000
+  price: 9000
   isDefault: 0
   visual: 0
   weapon: {fileID: 11400000, guid: a95d134e3c62ce54ea2f6d10763f7b2b, type: 2}

@@ -72,7 +72,7 @@ public class BaseDefenseSettings : ScriptableObject
 
     [Header("Repair (garage, tab \"База\")")]
     [Tooltip("Biomass per point of health restored.")]
-    public float repairCostPerHp = 0.02f;
+    public float repairCostPerHp = 0.015f;
     [Tooltip("Restoring a destroyed segment / tower costs its full health × this × repairCostPerHp.")]
     public float rebuildCostFactor = 2.5f;
 

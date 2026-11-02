@@ -15,7 +15,7 @@ MonoBehaviour:
   id: armor_heavy
   slot: 2
   displayName: "\u0422\u044F\u0436\u0451\u043B\u0430\u044F \u0431\u0440\u043E\u043D\u044F"
-  price: 200
+  price: 150
   isDefault: 0
   visual: 4
   modifiers:

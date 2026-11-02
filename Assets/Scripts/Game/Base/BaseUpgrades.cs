@@ -10,11 +10,11 @@ public static class BaseUpgrades
     // ---------- Wall layers ----------
     public const int MaxLayers = 2;                     // extra rings besides the perimeter wall
     public const float LayerGap = 4f;                   // free ground between two rings
-    public static readonly int[] LayerPrice = { 600, 1100 };   // layer 1, layer 2
+    public static readonly int[] LayerPrice = { 450, 825 };   // layer 1, layer 2
 
     // ---------- Spikes / barbed wire ----------
     public const int MaxThorns = 2;                     // 1 = spikes, 2 = spikes + barbed wire
-    public static readonly int[] ThornPrice = { 500, 900 };
+    public static readonly int[] ThornPrice = { 375, 675 };
     public const float SpikeDps = 14f;                  // damage per second to every ant touching a wall
     public const float WireDps = 9f;                    // extra, from level 2
     public const float WireSlowSeconds = 0.6f;          // frozen-style slow refreshed while an ant is in the wire
@@ -32,16 +32,16 @@ public static class BaseUpgrades
     public static readonly Paint[] Paints =
     {
         new Paint { name = "Заводская", note = "Как с завода", a = Color.white, b = Color.white, c = Color.white, price = 0 },
-        new Paint { name = "Лесной камуфляж", note = "Зелёный, коричневый, чёрный", a = new Color(0.30f, 0.38f, 0.20f), b = new Color(0.40f, 0.30f, 0.17f), c = new Color(0.10f, 0.13f, 0.08f), price = 120 },
-        new Paint { name = "Пустыня", note = "Песок, охра, рыжий", a = new Color(0.72f, 0.62f, 0.42f), b = new Color(0.60f, 0.45f, 0.27f), c = new Color(0.46f, 0.34f, 0.22f), price = 120 },
-        new Paint { name = "Зима", note = "Белый, серый, сталь", a = new Color(0.86f, 0.89f, 0.91f), b = new Color(0.62f, 0.67f, 0.71f), c = new Color(0.40f, 0.45f, 0.50f), price = 120 },
-        new Paint { name = "Ночной город", note = "Графит, тёмно-синий, серый", a = new Color(0.22f, 0.24f, 0.27f), b = new Color(0.13f, 0.15f, 0.20f), c = new Color(0.36f, 0.38f, 0.40f), price = 120 },
+        new Paint { name = "Лесной камуфляж", note = "Зелёный, коричневый, чёрный", a = new Color(0.30f, 0.38f, 0.20f), b = new Color(0.40f, 0.30f, 0.17f), c = new Color(0.10f, 0.13f, 0.08f), price = 90 },
+        new Paint { name = "Пустыня", note = "Песок, охра, рыжий", a = new Color(0.72f, 0.62f, 0.42f), b = new Color(0.60f, 0.45f, 0.27f), c = new Color(0.46f, 0.34f, 0.22f), price = 90 },
+        new Paint { name = "Зима", note = "Белый, серый, сталь", a = new Color(0.86f, 0.89f, 0.91f), b = new Color(0.62f, 0.67f, 0.71f), c = new Color(0.40f, 0.45f, 0.50f), price = 90 },
+        new Paint { name = "Ночной город", note = "Графит, тёмно-синий, серый", a = new Color(0.22f, 0.24f, 0.27f), b = new Color(0.13f, 0.15f, 0.20f), c = new Color(0.36f, 0.38f, 0.40f), price = 90 },
     };
     public static int PaintCount => Paints.Length;
 
     // ---------- Lamps ----------
     public const int MaxLamps = 2;
-    public static readonly int[] LampPrice = { 450, 800 };
+    public static readonly int[] LampPrice = { 340, 600 };
     public static readonly Color LampWarm = new Color(1f, 0.74f, 0.42f);        // level 1: dim, warm
     public static readonly Color LampNeutral = new Color(1f, 0.93f, 0.78f);     // level 2: bright, soft white (pure neutral white read as grey pools)
     public static Color LampColor(int level) => level >= 2 ? LampNeutral : LampWarm;
@@ -52,8 +52,8 @@ public static class BaseUpgrades
 
     // ---------- Minefield ----------
     public const int MineCount = 96;
-    public static int MinefieldPrice = 700;             // lay the field
-    public const int MineRearmPrice = 8;                // per missing mine
+    public static int MinefieldPrice = 525;             // lay the field
+    public const int MineRearmPrice = 6;                // per missing mine
     public const float MineTrigger = 1.4f;              // an ant this close sets it off
     public const float MineRadius = 4f;
     public const float MineDamage = 240f;
@@ -62,8 +62,8 @@ public static class BaseUpgrades
     public const float MineSpacing = 6.2f;              // along the perimeter
 
     // ---------- Command center / mini-nuke (Docs/Design/COMMAND_CENTER_NUKE.md) ----------
-    public const int CommandCenterPrice = 5000;         // the building
-    public const int WarheadPrice = 1800;               // one warhead, consumed per launch
+    public const int CommandCenterPrice = 3750;         // the building
+    public const int WarheadPrice = 1350;               // one warhead, consumed per launch
     public const int MaxWarheads = 2;                   // stock the silo holds
     public const float NukeCooldown = 600f;             // seconds of game time between launches
     public const float NukeRadius = 160f;               // kill zone, metres

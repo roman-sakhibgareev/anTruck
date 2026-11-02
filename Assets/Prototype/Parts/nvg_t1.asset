@@ -15,7 +15,7 @@ MonoBehaviour:
   id: nvg_t1
   slot: 7
   displayName: "\u041D\u043E\u0447\u043D\u043E\u0435 \u0432\u0438\u0434\u0435\u043D\u0438\u0435 I"
-  price: 500
+  price: 375
   isDefault: 0
   visual: 0
   weapon: {fileID: 0}

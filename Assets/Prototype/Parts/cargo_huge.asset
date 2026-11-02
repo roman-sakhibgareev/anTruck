@@ -15,7 +15,7 @@ MonoBehaviour:
   id: cargo_huge
   slot: 3
   displayName: "\u0411\u043E\u043B\u044C\u0448\u043E\u0439 \u043A\u0443\u0437\u043E\u0432"
-  price: 200
+  price: 150
   isDefault: 0
   visual: 0
   modifiers:

@@ -15,7 +15,7 @@ MonoBehaviour:
   id: fuel_t2
   slot: 4
   displayName: "\u0414\u0432\u0430 \u0431\u043E\u043A\u043E\u0432\u044B\u0445 \u0431\u0430\u043A\u0430"
-  price: 200
+  price: 150
   isDefault: 0
   visual: 6
   weapon: {fileID: 0}

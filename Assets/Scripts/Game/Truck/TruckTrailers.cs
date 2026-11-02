@@ -22,8 +22,8 @@ public class TruckTrailers : MonoBehaviour
     public static int ClampLayout(int layout) => layout == HeavyLayout ? HeavyLayout : Mathf.Clamp(layout, 0, Max);
 
     static readonly string[] ResourcePaths = { "Trailer/TR_Gun_Trailer", "Trailer/TR_Heavy_Trailer" };
-    public static readonly int[] Prices = { 1500, 4000 };   // small trailers 1 and 2 (WEAPON_PLATFORMS.md)
-    public const int HeavyPrice = 6000;
+    public static readonly int[] Prices = { 1125, 3000 };   // small trailers 1 and 2 (WEAPON_PLATFORMS.md)
+    public const int HeavyPrice = 4500;
 
     public const float BaseMassKg = 450f;      // empty small trailer
     public const float PayloadKg = 1500f;      // small one-axle trailer: light / medium guns (+ the rotary gun, see FitProblem)
@@ -36,7 +36,7 @@ public class TruckTrailers : MonoBehaviour
     public const int MaxArmor = 3;
     static readonly float[] KindHealth = { 120f, 260f };
     public static readonly float[] ArmorDamageMult = { 1f, 0.8f, 0.65f, 0.5f };
-    static readonly int[][] ArmorPrices = { new[] { 400, 800, 1400 }, new[] { 800, 1600, 2800 } };
+    static readonly int[][] ArmorPrices = { new[] { 300, 600, 1050 }, new[] { 600, 1200, 2100 } };
     // Plate durability per tier, in hits (ARMOR_PLATES.md): the plates wear off like the truck's and are lost at 0.
     static readonly int[][] ArmorHits = { new[] { 0, 30, 60, 100 }, new[] { 0, 45, 90, 150 } };
     public static int MaxArmorHits(Kind k, int tier) => ArmorHits[(int)k][Mathf.Clamp(tier, 0, MaxArmor)];

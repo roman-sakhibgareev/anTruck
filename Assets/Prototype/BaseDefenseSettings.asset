@@ -37,7 +37,7 @@ MonoBehaviour:
     - stat: 4
       kind: 2
       value: 0.5
-  - price: 1800
+  - price: 1350
     weapon: {fileID: 11400000, guid: 7e2bca48ff082f34da95b40ed218e882, type: 2}
     modifiers:
     - stat: 4
@@ -47,9 +47,9 @@ MonoBehaviour:
   - price: 0
     healthMultiplier: 1
     tint: {r: 1, g: 1, b: 1, a: 1}
-  - price: 1400
+  - price: 1050
     healthMultiplier: 2
     tint: {r: 0.62, g: 0.66, b: 0.72, a: 1}
-  repairCostPerHp: 0.02
+  repairCostPerHp: 0.015
   rebuildCostFactor: 2.5
   breachMargin: 0.5
