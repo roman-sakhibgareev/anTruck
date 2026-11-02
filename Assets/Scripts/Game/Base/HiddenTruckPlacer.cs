@@ -22,6 +22,9 @@ public static class HiddenTruckPlacer
     const float NoseCorridor = 14f;                 // free run ahead of the nose (the tow truck drives in here)
     const int Rays = 16;
     const int StrictAttempts = 2500, RelaxedAttempts = 2500;
+    const float PoiChance = 0.5f;                   // share of trucks hidden in a POI (town / walled complex)
+    const float PoiDistanceSlack = 900f;            // a POI this far off the truck's wanted distance still counts
+    const int PoiAttempts = 1500;                   // tries inside the POI before the ordinary search
 
     static readonly Collider[] overlap = new Collider[8];
 
@@ -57,11 +60,26 @@ public static class HiddenTruckPlacer
         var taken = new List<Vector2>();
         foreach (var s in sites)
             if (!open.Contains(s)) taken.Add(new Vector2(s.transform.position.x, s.transform.position.z));
+        // POIs (towns, sanatoriums, factories, institutes) that can still take a truck: one truck per POI.
+        var freePois = new List<PoiSite>();
+        foreach (var site in PoiSystem.Sites)
+        {
+            if (site.kind == PoiKind.Village) continue;
+            bool used = false;
+            foreach (var q in taken) if ((q - site.center).magnitude < site.radius + 60f) { used = true; break; }
+            if (!used) freePois.Add(site);
+        }
         for (int i = 0; i < open.Count; i++)
         {
             var s = open[i];
             float want = Mathf.Lerp(NearestDistance, FarthestDistance, Mathf.Clamp01((SpecIndex(s) - 1) / (float)Mathf.Max(1, TruckSpecs.All.Length - 2)));
-            if (TryFind(s, terrain, game, want, taken, rng, out Vector3 pos, out float yaw, out string how))
+            PoiSite? poi = null;
+            if (rng.NextDouble() < PoiChance && PickPoi(freePois, want, out int pi))
+            {
+                poi = freePois[pi];
+                freePois.RemoveAt(pi);
+            }
+            if (TryFind(s, terrain, game, want, poi, taken, rng, out Vector3 pos, out float yaw, out string how))
             {
                 Apply(s, terrain, pos.x, pos.z, yaw);
                 taken.Add(new Vector2(pos.x, pos.z));
@@ -77,6 +95,19 @@ public static class HiddenTruckPlacer
         }
     }
 
+    // The free POI whose distance from the base is closest to the truck's wanted distance (within PoiDistanceSlack).
+    static bool PickPoi(List<PoiSite> pois, float want, out int index)
+    {
+        index = -1;
+        float best = PoiDistanceSlack;
+        for (int i = 0; i < pois.Count; i++)
+        {
+            float d = Mathf.Abs(pois[i].center.magnitude - want);
+            if (d < best) { best = d; index = i; }
+        }
+        return index >= 0;
+    }
+
     static int SpecIndex(HiddenTruckSite s)
     {
         for (int i = 0; i < TruckSpecs.All.Length; i++) if (TruckSpecs.All[i].id == s.truckId) return i;
@@ -85,7 +116,7 @@ public static class HiddenTruckPlacer
 
     // ---------- search ----------
 
-    static bool TryFind(HiddenTruckSite site, Terrain terrain, GameManager game, float wantDist, List<Vector2> taken,
+    static bool TryFind(HiddenTruckSite site, Terrain terrain, GameManager game, float wantDist, PoiSite? poi, List<Vector2> taken,
         System.Random rng, out Vector3 pos, out float yaw, out string how)
     {
         pos = default;
@@ -97,23 +128,39 @@ public static class HiddenTruckPlacer
         float half = terrain.terrainData.size.x * 0.5f - MapMargin;
 
         // Half of the trucks that do not need a village hide in the wild (tree groups, field edges, dead ends).
-        bool preferWild = !wantVillage && rng.NextDouble() < 0.5;
-        for (int attempt = 0; attempt < StrictAttempts + RelaxedAttempts; attempt++)
+        bool preferWild = poi == null && !wantVillage && rng.NextDouble() < 0.5;
+        // A POI truck first tries spots inside its POI (against a building or a fence), then the ordinary search.
+        int poiTries = poi != null ? PoiAttempts : 0;
+        for (int attempt = 0; attempt < poiTries + StrictAttempts + RelaxedAttempts; attempt++)
         {
-            bool strict = attempt < StrictAttempts;
-            float band = 120f + attempt * 0.4f;
-            float dist = wantDist + ((float)rng.NextDouble() - 0.5f) * 2f * band;
-            float ang = (float)rng.NextDouble() * Mathf.PI * 2f;
-            var p = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * dist;
-            if (dist < MinBaseDistance) continue;
+            bool inPoi = attempt < poiTries;
+            int a = attempt - poiTries;
+            bool strict = inPoi || a < StrictAttempts;
+            Vector2 p;
+            if (inPoi)
+            {
+                var ps = poi.Value;
+                float r = ps.radius * Mathf.Sqrt((float)rng.NextDouble());
+                float pa = (float)rng.NextDouble() * Mathf.PI * 2f;
+                p = ps.center + new Vector2(Mathf.Cos(pa), Mathf.Sin(pa)) * r;
+                if (p.magnitude < MinBaseDistance) continue;
+            }
+            else
+            {
+                float band = 120f + a * 0.4f;
+                float dist = wantDist + ((float)rng.NextDouble() - 0.5f) * 2f * band;
+                float ang = (float)rng.NextDouble() * Mathf.PI * 2f;
+                p = new Vector2(Mathf.Cos(ang), Mathf.Sin(ang)) * dist;
+                if (dist < MinBaseDistance) continue;
+            }
             if (Mathf.Abs(p.x) > half || Mathf.Abs(p.y) > half) continue;
             bool apart = true;
             foreach (var q in taken) if ((q - p).sqrMagnitude < MinSiteSpacing * MinSiteSpacing) { apart = false; break; }
             if (!apart) continue;
             if (!OutsideAntLand(game, settings, p)) continue;
             bool inVillage = InVillage(settings, p, 60f);
-            if (strict && wantVillage && !inVillage) continue;
-            bool wildHunt = preferWild && attempt < StrictAttempts / 2;
+            if (strict && !inPoi && wantVillage && !inVillage) continue;
+            bool wildHunt = preferWild && a < StrictAttempts / 2;
             if (wildHunt && inVillage) continue;
 
             float y = terrain.SampleHeight(new Vector3(p.x, 0f, p.y)) + terrain.transform.position.y;
@@ -141,7 +188,8 @@ public static class HiddenTruckPlacer
                 if (!ValidateSpot(terrain, game, spec, originFlat, cy, strict, wildHunt, out string why)) continue;
                 pos = new Vector3(originFlat.x, 0f, originFlat.z);
                 yaw = cy;
-                how = $"{(strict ? "strict" : "relaxed")}, {(inVillage ? "village" : "wild")}, {why}, attempt {attempt}";
+                string where = inPoi ? $"POI {poi.Value.kind} '{poi.Value.name}'" : inVillage ? "village" : "wild";
+                how = $"{(strict ? "strict" : "relaxed")}, {where}, {why}, attempt {attempt}";
                 return true;
             }
         }

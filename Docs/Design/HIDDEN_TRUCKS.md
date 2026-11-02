@@ -51,3 +51,4 @@ No scene rebuild needed. Files left out of the commit: the many unrelated modifi
 ## Implementation log
 - 2026-10-17: runtime placer, save field, F1 debug entries, this doc.
 - 2026-10-28: towed truck wheels roll by distance travelled (HiddenTruckSystem.SpinWheels). Uncompiled.
+- 2026-11-02: about half the trucks (PoiChance 0.5) hide in a POI (town/sanatorium/factory/institute, not villages): one truck per POI, the POI whose base distance is closest to the truck's wanted distance (within 900 m); 1500 tries inside the POI radius against buildings/fences, then the ordinary search. New games only (saves keep their spots). F1 placement note shows the POI. Compiles; not play-tested.
