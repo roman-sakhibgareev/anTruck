@@ -1,6 +1,6 @@
 # Towns: what POIs are for
 
-**Status:** PLAN only (2026-11-03), nothing built. Gives the map POIs (towns, sanatoriums, factories, institutes; MAP_POI.md) gameplay: ants take them over, fuel stops, survivors, outposts, prototype upgrades, missions, street fighting, scorched earth.
+**Status:** phases 0-7 BUILT and play-tested in the editor (2026-11-03), placeholder props, balance first pass. Gives the map POIs (towns, sanatoriums, factories, institutes; MAP_POI.md) gameplay: ants take them over, fuel stops, survivors, outposts, rocket caches, missions, street fighting, scorched earth.
 User decisions so far: ideas 2-9 of the 2026-11-02 brainstorm accepted; **no loot in buildings** (idea 1 dropped); **outposts without fast travel**.
 
 ## What exists already (starting point)
@@ -84,9 +84,39 @@ User decisions so far: ideas 2-9 of the 2026-11-02 brainstorm accepted; **no loo
 ## Open questions
 None right now.
 
-## Blender needs (rows go to Docs/Blender/REQUESTS.md when each phase starts)
-Infested building dressing (mounds, tunnel mouths, resin), fuel pump + tank, survivor figure, flare, prototype crate/case, outpost barricades. All start with placeholders.
+## Where the code is
+- `Game/Towns/TownTypes.cs`: `TownOwner`, `TownPerk`, `TownMissionKind` (append-only), save classes `TownSave` / `TownSiteSave` / `TownMissionSave` (`SaveData.towns`, null in old saves = fresh state).
+- `Game/Towns/TownSystem.cs` (core: sites, ownership poll, clear reward, map marks, E dispatch, debug) + partials `.Streets` (sight block, ambush), `.Pumps`, `.Caches`, `.Survivors` (signal, rescue, perks), `.Outposts` (+ `OutpostTower`), `.Missions`. `TownProps.cs` = placeholder primitives.
+- `Ants/AnthillSystem.Towns.cs`: `SpawnAmbush`, `RouseNear`, `LaunchRaidAt` (raid at a point, Director budget when Directed).
+- Hooks: `GameManager` (Create/Begin/Capture, E after garage close), `AntManager.GroupIntent` (`TownSystem.Sees`), `AnthillSystem.Colonies.IsFreeSite` (`BlocksSettle`), `Director.Pressure` (+0.1 x infested share), `GameUI.HintText`, `MinimapUI` (`GetMarks`), `ProjectileSystem` (pump hits), `PoiSystem.Blast` (pump), `GarageView`/`WorldActions` (cache lock, ammo-only shop), `BaseTowers` / `AmmoInfo.TowerPrice` / `FogOfWar.RevealRadius` (perks), `BaseWindow` tabs «Заставы» / «Задания», F1 POI group in `DebugOverlay`.
+
+## Decisions and deviations from the plan
+| Topic | Built | Why |
+|---|---|---|
+| Ownership | Polled: living hills within radius+40 m = Infested; Cleared when they are gone; Razed at 60%+ ruined buildings | Ant towns already settle in POIs; no new ant state needed |
+| Clear reward | Paid directly: bio (150+4/level) x kind, XP 12/level x kind; x0.3 when razed | No hill-kill reward existed |
+| Resettling | Cleared/razed POIs block ant settling for 1200 s (one day), outposts always | Retake allowed (user), but not instantly |
+| Ambush | Arms on entry, springs 6 s later; 3 doors 25-90 m away, 2 + kind/2 soldiers each, + nearby groups roused; 300 s cooldown | Play test: instant spawn at 10 m killed a fresh truck in 2 s |
+| Sight | Buildings block ant sight in POIs past 18 m (raycast on Scenery, cached 0.4 s) | |
+| Pumps | Town/factory, in front of a garage block; 200 L/day; shootable, explodes (14 m, 260 dmg) | |
+| Caches | Part ids `weapon_*`, cheapest weapon at the POI nearest to base; building stage 2+ opens it; never in the pump building | Twins locked through `upgradeOf` |
+| Lost outpost | Becomes Cleared (not Infested), rebuild 400 vs 800 bio | Ants on the spot then settle normally |
+| Outposts | Also on Neutral sites; tier 2 (second tower, +600 HP) bought in the base window | |
+| Outpost siege | Raids from hills within 2200 m every 360-600 s; drain 1.5 HP/s per ant within 22 m; off-screen tower kills 1 ant / 6 s / tower within 40 m; real tower 12 dmg / 0.4 s | Play test: with 70 m off-screen kills nothing reached it; with drain 3, 14 ants took it in 30 s |
+| Ammo at outposts | Garage in ammo-only mode (no hangar, no other pages, no part markers) | Reuses the belt shop |
+| Missions | Accept buttons in the base window (max 2 accepted, 3 offers), reward paid wherever the truck is | No board object needed |
+| Survivors | Signal every 1500-2400 s (first at 900 s), waits up to 300 s for night; stand 25 s within 22 m below 3 m/s; rescue rouses ants + a raid; lost on truck death | |
+
+## Known gaps
+- All props are primitives (pump, crate, flare, sandbags, tower, mounds); Blender rows 38-42.
+- Balance is a first pass; tune with the F1 POI buttons. Director pressure input not tuned in play.
+- Survivors have no figures; the flare is a light + sphere.
+- Hold missions are also offered for sites without an outpost (meaning: build one and hold it).
+
+## Blender needs
+Rows 38-42 in Docs/Blender/REQUESTS.md: infested dressing, fuel pump (+ wreck), weapon cache crate, survivor flare + figures, outpost kit (sandbags, watchtower with gun, flag, lamp). All placeholders now.
 
 ## Implementation log
 - 2026-11-03: plan written.
 - 2026-11-03: user answers recorded (rocket caches instead of new items, perks, outpost services, retake yes, Hardcore parked).
+- 2026-11-03: phases 0-7 built (Towns/*.cs, hooks listed above). Offline Roslyn compile, then play-tested in slot 3: 10 sites, pumps refuel, cache unlocks buying (ids fixed to `weapon_*`), outpost repair/refuel/ammo shop, a raid takes an outpost, survivors rescued + delivered (Mechanic heals 1%/10 s), Recover mission pays, clearing pays, base tabs render. Fixes from the test: ambush delay/distance, outpost drain/tower tuning, cache never shares the pump building, ammo-only garage hides other pages, debug clear overkills hills.

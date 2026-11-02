@@ -87,6 +87,7 @@ public class GameUI : MonoBehaviour
         bool inBaseArea = baseController.IsInside(Truck.transform.position);
         if (!string.IsNullOrEmpty(HiddenTruckSystem.Hint)) return HiddenTruckSystem.Hint;
         else if (!string.IsNullOrEmpty(SlotMachine.Hint)) return SlotMachine.Hint;
+        else if (!string.IsNullOrEmpty(TownSystem.Hint)) return TownSystem.Hint;
         else if (baseController.GatePromptFor(Truck) == BaseController.GatePrompt.CanOpen)
             return SovietUI.Rich.Hi("E") + " — открыть ворота (враги рядом)";
         else if (baseController.hangar != null && baseController.hangar.CanManualOpen(Truck))

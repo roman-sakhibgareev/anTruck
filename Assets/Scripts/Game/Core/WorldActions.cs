@@ -108,7 +108,7 @@ public static class WorldActions
         if (t.def == null || !t.def.Accepts(ammo) || t.ammo == ammo) return false;
         if (!t.Owns(ammo))
         {
-            if (!game.baseController.TrySpend(AmmoInfo.Price(ammo))) return false;
+            if (!game.baseController.TrySpend(AmmoInfo.TowerPrice(ammo))) return false;
             towers.GrantAmmo(t, ammo);
         }
         towers.SetAmmo(t, ammo);
@@ -491,6 +491,8 @@ public static class WorldActions
             loadout.EnsureStock(); // what is on the mounts now is owned, so replacing it moves it to storage
             int cost = WeaponCost(loadout, part, mountIndex, out bool fromStorage, out bool usesSingle, out string fromTruck);
             // From another truck: the garage asked first (GarageView confirm); the gun leaves that truck, no stock change.
+            // Advanced rocket weapons: a new copy only after their POI cache was found (TOWNS.md).
+            if (fromTruck == null && cost > 0 && TownSystem.LockReason(part) != null) return false;
             if (fromTruck != null) { if (!loadout.TakeWeaponFromParked(part, out _)) return false; }
             else if (!game.baseController.TrySpend(cost)) return false;
             if (!fromStorage && fromTruck == null)

@@ -35,6 +35,7 @@ public class DebugOverlay : MonoBehaviour
     int debugAffix;
     int debugDebris;
     int debugPoi;
+    int debugPerk;
     int debugWeapon;
     int debugHidden;
 
@@ -219,6 +220,18 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "→ к этому POI", () => options.TeleportToPoi(debugPoi));
         AddButton(() => "Ближайшее здание POI: -25% прочности", options.DamageNearestPoi);
         AddButton(() => "Починить все здания POI", options.RestorePois);
+        // POI gameplay (TownSystem, TOWNS.md).
+        AddButton(() => TownSystem.Instance != null ? TownSystem.Instance.DebugLabel(debugPoi) : "Города: нет", () => { });
+        AddButton(() => "Убить муравьёв и холмы этого POI", () => TownSystem.Instance?.DebugClearAnts(debugPoi));
+        AddButton(() => "Владелец: ничей", () => TownSystem.Instance?.DebugSetOwner(debugPoi, TownOwner.Neutral));
+        AddButton(() => "Построить заставу бесплатно", () => TownSystem.Instance?.DebugBuildOutpost(debugPoi));
+        AddButton(() => "Застава: рейд сейчас", () => TownSystem.Instance?.DebugRaidOutpost(debugPoi));
+        AddButton(() => "Застава: потерять", () => TownSystem.Instance?.DebugLoseOutpost(debugPoi));
+        AddButton(() => "Сигнал выживших сейчас", () => TownSystem.Instance?.DebugSignalNow());
+        AddStepper(() => $"Перк: {TownSystem.PerkName((TownPerk)debugPerk)}", () => debugPerk = (debugPerk + 3) % 4, () => debugPerk = (debugPerk + 1) % 4);
+        AddButton(() => "+1 выживший с этим перком", () => TownSystem.Instance?.DebugGrantPerk((TownPerk)debugPerk));
+        AddButton(() => "Убрать всех выживших", () => TownSystem.Instance?.DebugClearPerks());
+        AddButton(() => "Открыть все ракетные тайники", () => TownSystem.Instance?.DebugUnlockAllWeapons());
 
         Group("Муравьи");
         AddStepper(() => $"Аффикс: {Elites.Title(Elites.All[debugAffix])}", () => debugAffix = (debugAffix + Elites.All.Length - 1) % Elites.All.Length, () => debugAffix = (debugAffix + 1) % Elites.All.Length);

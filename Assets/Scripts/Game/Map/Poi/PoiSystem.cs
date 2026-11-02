@@ -59,7 +59,7 @@ public class PoiSystem : MonoBehaviour
         Sites = new PoiSite[0];
     }
 
-    static float Height(Vector2 xz)
+    public static float Height(Vector2 xz)
     {
         Vector3 w = new Vector3(xz.x, 0f, xz.y);
         foreach (var t in Terrain.activeTerrains)
@@ -99,6 +99,7 @@ public class PoiSystem : MonoBehaviour
         int broke = 0;
         float baseDamage = MapDestructibles.PropDamage(caliberMm) * power;
         float f = Mathf.Max(0.5f, PoiBuilding.ArmorFactor(caliberMm));
+        TownPump.Blast(center, radius, baseDamage);   // fuel pumps of the POIs (TOWNS.md)
         foreach (var b in Buildings)
         {
             if (b == null || b.Ruined) continue;

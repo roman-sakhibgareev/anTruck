@@ -333,7 +333,7 @@ public static class PoiMaterials
         return m;
     }
 
-    static Material Get(string name, Color color, float smooth)
+    public static Material Get(string name, Color color, float smooth)
     {
         if (single.TryGetValue(name, out var mat) && mat != null) return mat;
         var sh = Shader.Find("Universal Render Pipeline/Lit");

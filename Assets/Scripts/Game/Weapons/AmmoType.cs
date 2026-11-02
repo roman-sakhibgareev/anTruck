@@ -69,6 +69,9 @@ public static class AmmoInfo
         }
     }
 
+    // Price of loading a base tower with this kind: the belt price, cheaper with survivor quartermasters (TOWNS.md).
+    public static int TowerPrice(AmmoType t) => Mathf.RoundToInt(Price(t) * TownSystem.TowerAmmoPriceMul);
+
     // Biomass price of ONE belt slot of this kind for a weapon (the same for the 1st..4th slot; see AMMO_BELT.md).
     public static int Price(AmmoType t)
     {

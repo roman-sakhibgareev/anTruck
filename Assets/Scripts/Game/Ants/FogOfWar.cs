@@ -8,7 +8,7 @@ using UnityEngine;
 public static class FogOfWar
 {
     public const int N = 200;
-    public const float RevealRadius = 200f;
+    public static float RevealRadius => 200f * TownSystem.ScoutMul;   // survivor scouts (TOWNS.md)
 
     static readonly byte[] bits = new byte[N * N / 8];
     static Vector2 origin;

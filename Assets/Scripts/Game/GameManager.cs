@@ -90,7 +90,10 @@ public class GameManager : MonoBehaviour
         SetPause(PauseReason.Menu, true);
         // Points of interest (MAP_POI.md): built before the ants pick hill sites, so their colliders keep hills out.
         PoiSystem.Build(anthillSettings);
+        towns = TownSystem.Create(this);   // what the POIs mean for the game (TOWNS.md)
     }
+
+    public TownSystem towns { get; private set; }
 
     void OnEnable()
     {
@@ -218,6 +221,7 @@ public class GameManager : MonoBehaviour
         {
             if (hiddenTrucks != null && hiddenTrucks.HandleInteract(truck)) { }
             else if (garage.IsOpen) garage.Close();
+            else if (towns != null && towns.HandleInteract(truck)) { }   // POI pumps, caches, outposts (TOWNS.md)
             else if ((truck.InGarage || TestPolygon.Contains(truck.transform.position)) && string.IsNullOrEmpty(SlotMachine.Hint)) garage.Open();
             else if (baseController.hangar != null && baseController.hangar.TryManualOpen(truck)) { }
             else baseController.TryOpenGate(truck);
@@ -328,6 +332,7 @@ public class GameManager : MonoBehaviour
             MapDestructibles.ResetWorld(data.destroyedProps);
             TruckWreck.ResetWorld(data.wrecks, localTruck.Chassis);
             PoiSystem.ResetWorld(data.poiBuildings);
+            towns.Begin(data.towns);
         }
         else
         {
@@ -347,6 +352,7 @@ public class GameManager : MonoBehaviour
             players.Clear();
             players.Add(LocalPlayer);
             localTruck.PlayerId = LocalPlayer.id;
+            towns.Begin(null);   // before the ants pick town sites (BlocksSettle)
             anthills.Initialize(Seed);
             StartQuest.Begin(anthills);   // opening quest, new games only
             ResetTruck(localTruck);
@@ -424,6 +430,7 @@ public class GameManager : MonoBehaviour
             destroyedProps = MapDestructibles.CaptureDestroyed(),
             wrecks = TruckWreck.Capture(),
             poiBuildings = PoiSystem.Capture(),
+            towns = towns != null ? towns.Capture() : null,
             hiddenTrucks = hiddenTrucks != null ? hiddenTrucks.CaptureSpots() : null,
         };
         foreach (var p in players)

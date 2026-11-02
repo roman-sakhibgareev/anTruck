@@ -370,8 +370,10 @@ public class ProjectileSystem : MonoBehaviour
                     if (hitStructure != null && FriendlyFire) WorldActions.ApplyDamage(hitStructure.id, damage, p.ownerId);
                     Vector3 dir = p.velocity.normalized;
                     var wreck = mound == null && hitStructure == null && softChunk == null ? TruckWreck.Of(sceneryHit.collider) : null;
-                    var poi = mound == null && hitStructure == null && softChunk == null && wreck == null ? PoiBuilding.Of(sceneryHit.collider) : null;
+                    var pump = mound == null && hitStructure == null && softChunk == null && wreck == null ? TownPump.Of(sceneryHit.collider) : null;
+                    var poi = mound == null && hitStructure == null && softChunk == null && wreck == null && pump == null ? PoiBuilding.Of(sceneryHit.collider) : null;
                     if (wreck != null) wreck.Shot(p.weapon.CaliberMm, dir);
+                    else if (pump != null) pump.Shot(p.weapon.CaliberMm);
                     else if (poi != null) poi.Shot(p.weapon.CaliberMm, impact, dir);
                     else if (softChunk != null) MapDestructibles.ShotRecord(softChunk, softIndex, p.weapon.CaliberMm, dir);
                     else if (mound == null && hitStructure == null) MapDestructibles.Shot(impact, p.weapon.CaliberMm, dir);

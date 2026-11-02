@@ -1,0 +1,57 @@
+using System;
+using UnityEngine;
+
+// Gameplay state of the map's points of interest (Docs/Design/TOWNS.md). PoiSystem owns the buildings,
+// TownSystem owns what a POI means for the game: who holds it, its pump, cache, survivors and outpost.
+
+// Append-only: saved as int.
+public enum TownOwner { Neutral = 0, Infested = 1, Cleared = 2, Outpost = 3, Razed = 4 }
+
+// Survivor perks (base bonuses), append-only: index into BaseState-independent TownSave.perks.
+public enum TownPerk { TowerCrew = 0, Mechanic = 1, Quartermaster = 2, Scout = 3 }
+
+[Serializable]
+public class TownSiteSave
+{
+    public int site;                // index in PoiSystem.Sites
+    public int owner;               // TownOwner
+    public float clearedAt = -1e9f; // game time the ants were driven out (resettle block)
+    public float pumpReadyAt;       // game time the pump can be used again
+    public float pumpLitres = -1f;  // litres left today (-1 = full)
+    public bool pumpDestroyed;
+    public bool cacheTaken;
+    public bool rewarded;           // clearing reward paid for the current infestation
+    public bool outpostLost;        // an outpost stood here and was overrun (rebuild is cheaper)
+    public float outpostHp;
+    public int outpostTier;         // towers bought (1-2)
+}
+
+[Serializable]
+public class TownSave
+{
+    public TownSiteSave[] sites;
+    public int[] perks;             // TownPerk counts
+    public string[] unlockedWeapons;// rocket caches found (unlock buying)
+    public float survivorNextAt;    // game time of the next survivor signal
+    public int survivorSite = -1;   // active signal (-1 = none)
+    public float survivorEndsAt;
+    public int survivorsAboard;     // survivors in the truck (0 = none)
+    public int survivorPerk;        // perk the current group brings
+    public TownMissionSave[] missions;
+    public float missionsRefreshAt;
+}
+
+[Serializable]
+public class TownMissionSave
+{
+    public int kind;                // TownMissionKind
+    public int site;
+    public float expiresAt;
+    public int rewardBio;
+    public int rewardXp;
+    public bool accepted;
+    public bool done;
+    public int progress;            // kind-specific
+}
+
+public enum TownMissionKind { Clear = 0, Rescue = 1, Recover = 2, Hold = 3, Raze = 4 }

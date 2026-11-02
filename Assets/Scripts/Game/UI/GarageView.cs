@@ -106,6 +106,7 @@ public class GarageView : MonoBehaviour
     GameObject root;
     RectTransform hotspotLayer;
     Text header, placeTitle, details, hint;
+    GameObject baseButtonGo;   // hidden in the outpost ammo shop
     Button buyButton, cancelButton, removeButton;
     Text buyLabel;
     readonly List<Button> placeButtons = new List<Button>();
@@ -145,16 +146,23 @@ public class GarageView : MonoBehaviour
 
     // ---------- Open / close ----------
 
-    public void Open()
+    // Ammo-only mode: an outpost's shop (TOWNS.md) sells ammo belts and nothing else.
+    public bool AmmoOnly { get; private set; }
+
+    public void Open() => Open(false);
+
+    public void Open(bool ammoOnly)
     {
         if (root == null) Build();
         root.SetActive(true);
-        place = Place.Mount;
+        AmmoOnly = ammoOnly;
+        place = ammoOnly ? Place.Ammo : Place.Mount;
         mount = 0;
+        ammoMount = 0;
         if (cameraFollow != null)
         {
             var hangar = game.baseController.hangar;
-            cameraFollow.BeginGarageOrbit(hangar != null ? hangar.InteriorBounds : (Bounds?)null);
+            cameraFollow.BeginGarageOrbit(hangar != null && !ammoOnly ? hangar.InteriorBounds : (Bounds?)null);
         }
         RebuildOptions();
         Refresh();
@@ -190,6 +198,12 @@ public class GarageView : MonoBehaviour
 
     void Select(Place p, int mountIndex = 0)
     {
+        if (AmmoOnly && p != Place.Ammo)
+        {
+            // Outpost shop: a mount button picks whose belt to edit, every other place is closed.
+            if (p != Place.Mount) return;
+            p = Place.Ammo;
+        }
         CancelPreview();
         if (p != place) listScroll = 0;
         place = p;
@@ -498,6 +512,8 @@ public class GarageView : MonoBehaviour
             if (problem != null) return new Deal { label = problem, enabled = false };
             int cost = WorldActions.WeaponCost(Loadout, part, m, out bool fromStorage, out _, out string fromTruck);
             if (fromStorage) return new Deal { label = "Установить со склада — бесплатно", enabled = true, run = buy };
+            string locked = fromTruck == null ? TownSystem.LockReason(part) : null;   // rocket caches (TOWNS.md)
+            if (locked != null && cost > 0) return new Deal { label = locked, enabled = false };
             if (fromTruck != null)
                 return new Deal
                 {
@@ -517,7 +533,8 @@ public class GarageView : MonoBehaviour
 
     // A gun too heavy for this mount or for the payload left with the other guns (the list rows; the deal also checks room).
     bool WeaponUnfit(TruckPart part) =>
-        part != null && part.slot == PartSlot.Weapon && part.weapon != null && Truck.Weapons.FitProblem(mount, part.weapon, false) != null;
+        part != null && part.slot == PartSlot.Weapon && part.weapon != null
+        && (Truck.Weapons.FitProblem(mount, part.weapon, false) != null || (TownSystem.LockReason(part) != null && Loadout.WeaponOwned(part) <= 0));
 
     // Weight of the guns on the truck's own mounts now, kg.
     float PayloadUsed()
@@ -755,6 +772,7 @@ public class GarageView : MonoBehaviour
 
     void SyncHotspots()
     {
+        if (AmmoOnly) { if (hotspots.Count > 0) ClearHotspots(); return; }   // outpost ammo shop: no part markers
         var weapons = Truck.Weapons;
         string chassis = Truck.Chassis != null ? Truck.Chassis.Current : null;
         if (hotspotsForSet != weapons.ActiveSet || hotspotsForChassis != chassis || hotspotsForTrailers != Truck.Trailers.Count)
@@ -863,10 +881,13 @@ public class GarageView : MonoBehaviour
 
     void Refresh()
     {
-        header.text = $"ГАРАЖ     Склад: {Storage} био";
+        header.text = AmmoOnly ? $"ЗАСТАВА: БОЕПРИПАСЫ     Склад: {Storage} био" : $"ГАРАЖ     Склад: {Storage} био";
+        if (baseButtonGo != null) baseButtonGo.SetActive(!AmmoOnly);
+        if (hotspotLayer != null) hotspotLayer.gameObject.SetActive(!AmmoOnly);
         for (int i = 0; i < placeButtons.Count; i++)
         {
             var p = (Place)i;
+            placeButtons[i].gameObject.SetActive(!AmmoOnly || p == Place.Ammo);
             bool sel = p == place;
             placeButtons[i].GetComponent<Image>().color = sel ? Installed : Selected;
             if (p == Place.Mount) placeLabels[i].text = "Оружие";
@@ -1443,6 +1464,7 @@ public class GarageView : MonoBehaviour
         UIFactory.Place((RectTransform)exit.transform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-260f, 12f), new Vector2(-20f, -12f));
         var baseButton = SovietUI.FlatButton("Base", top.transform, () => BaseRequested?.Invoke(), out var baseLabel, 22);
         baseLabel.text = "База: ремонт, башни";
+        baseButtonGo = baseButton.gameObject;
         UIFactory.Place((RectTransform)baseButton.transform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-540f, 12f), new Vector2(-280f, -12f));
 
         hint = SovietUI.Body("Hint", rootRt, 20, TextAnchor.LowerCenter);

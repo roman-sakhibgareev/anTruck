@@ -39,7 +39,7 @@ public class BaseTowers : MonoBehaviour
         readonly WeaponDefinition def;
         public GunStats(WeaponDefinition def) => this.def = def;
         public float Damage => def.BaseStat(StatType.Damage);
-        public float FireRate => def.BaseStat(StatType.FireRate) * BaseUpgrades.TowerRateFactor;
+        public float FireRate => def.BaseStat(StatType.FireRate) * BaseUpgrades.TowerRateFactor * TownSystem.TowerRateMul;   // survivor tower crews (TOWNS.md)
         public float Range => def.BaseStat(StatType.Range);
         public float Spread => def.BaseStat(StatType.Spread);
         public float TurnSpeed => def.BaseStat(StatType.TurnSpeed);

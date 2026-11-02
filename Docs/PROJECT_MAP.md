@@ -27,6 +27,7 @@ Folders: Ants, Base, Cards, Core, Economy, Environment, Quests, Save, Skills, Tr
 - Quests (START_QUEST.md): `SaveData.quest` (`StartQuestSave`, `Quests/StartQuest.cs`); follow-up counters `defend`, `hills`, `paid` bits 0-4.
 - Truck wrecks (TRUCK_WRECKS.md): `SaveData.wrecks` (`WreckSave`: chassis id, pose, hp, look seed), `Truck/TruckWreck.cs`.
 - POIs (MAP_POI.md): `SaveData.poiBuildings` (`PoiBuildingSave`: site index, building index, hp; only damaged ones). Site/building indices come from the deterministic plan, so a scene rebuild with a new seed invalidates them.
+- POI gameplay (TOWNS.md): `SaveData.towns` (`TownSave`: per-site `TownSiteSave` owner/pump/cache/outpost, `perks[]` by `TownPerk`, `unlockedWeapons` part ids, survivor signal state, `TownMissionSave[]`), `Towns/TownTypes.cs`. Enums append only.
 - New field: add to the state class with a safe default, handle null/0 for old saves, capture + restore it. Do NOT bump `SaveSystem.Version` unless intended (marks all old saves Incompatible).
 - Options live outside the save: `GameSettings.cs` (PlayerPrefs).
 
@@ -38,7 +39,7 @@ Folders: Ants, Base, Cards, Core, Economy, Environment, Quests, Save, Skills, Tr
 
 ## UI
 - All UI is built in code (uGUI): `UIFactory` (canvases, layout), `SovietUI` (player-facing style; debug UI stays plain `UIFactory`).
-- `GameUI.Build` = HUD (also creates `CardsPanel` in `Awake`); `UI/MenuUI.cs` = menus, slots, settings, stats, Help (`BuildX` in `Awake`, `ShowX` to open); `UI/GarageUI.cs` + `GarageView.cs` = garage. Systems reach UI via `GameManager.Instance.ui/menu/garage` (e.g. `ui.ShowToast`). New screen: add `BuildX/ShowX` in `MenuUI` (no central screen registry found). Pause: `GameManager.SetPause(PauseReason, bool)`.
+- `GameUI.Build` = HUD (also creates `CardsPanel` in `Awake`); `UI/MenuUI.cs` = menus, slots, settings, stats, Help (`BuildX` in `Awake`, `ShowX` to open); `UI/GarageUI.cs` + `GarageView.cs` = garage. Systems reach UI via `GameManager.Instance.ui/menu/garage` (e.g. `ui.ShowToast`). New screen: add `BuildX/ShowX` in `MenuUI` (no central screen registry found). Pause: `GameManager.SetPause(PauseReason, bool)`. Base window tabs (`UI/BaseWindow.cs`): add to `TabNames` + the tab switch; «Заставы»/«Задания» = TownSystem. Garage ammo-only mode: `GarageUI.OpenAmmoShop` (outposts).
 
 ## Pitfalls
 - `GameManager` is the hub: scene-wired refs; `Instance` set in `Awake`, game starts in `Start` (`StartGame` -> `NewGame`/`ApplySave`). Other singletons: `AntManager.Instance`, `CardsPanel.Instance`, static `Sfx`, `Blood`.

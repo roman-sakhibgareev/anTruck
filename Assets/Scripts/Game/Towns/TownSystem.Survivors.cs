@@ -1,0 +1,228 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+// Phase 4: survivors. Now and then (mostly at night) a flare goes up over a roof in a POI the ants do not
+// hold. Drive up, stand still next to the building while they climb in (RescueTime s; the ants around come
+// for the truck), then bring them into the base: each group gives a base perk. Truck death loses them.
+public partial class TownSystem
+{
+    const float FirstSignal = 900f;
+    const float SignalLife = 600f;
+    const float RescueTime = 25f;
+    const float RescueReach = 22f;
+    const float NightWait = 300f;           // a due signal waits up to this long for the night
+    const float MechanicPeriod = 10f;
+
+    float survivorNextAt = FirstSignal;
+    int survivorSite = -1;
+    float survivorEndsAt;
+    int survivorsAboard;
+    int survivorPerk;
+    float rescueProgress;
+    bool rescueAmbushed;
+    Vector3 flarePos;
+    Light flare;
+    float mechanicTimer;
+
+    public int SurvivorsAboard => survivorsAboard;
+    public int Perk(TownPerk p) => perks[(int)p];
+
+    // ---- perk effects (read by BaseTowers, AmmoInfo, FogOfWar) ----
+    public static float TowerRateMul => Instance != null ? 1f + 0.15f * Mathf.Min(4, Instance.perks[(int)TownPerk.TowerCrew]) : 1f;
+    public static float TowerAmmoPriceMul => Instance != null ? Mathf.Max(0.55f, 1f - 0.15f * Instance.perks[(int)TownPerk.Quartermaster]) : 1f;
+    public static float ScoutMul => Instance != null ? 1f + 0.2f * Mathf.Min(4, Instance.perks[(int)TownPerk.Scout]) : 1f;
+
+    public static string PerkName(TownPerk p)
+    {
+        switch (p)
+        {
+            case TownPerk.TowerCrew: return "Расчёт башен";
+            case TownPerk.Mechanic: return "Механик";
+            case TownPerk.Quartermaster: return "Интендант";
+            default: return "Разведчик";
+        }
+    }
+
+    public static string PerkText(TownPerk p)
+    {
+        switch (p)
+        {
+            case TownPerk.TowerCrew: return "башни базы стреляют на 15% быстрее (до 4 раз)";
+            case TownPerk.Mechanic: return "грузовик сам чинится на 1% за 10 с (до 3 раз)";
+            case TownPerk.Quartermaster: return "боеприпасы для башен на 15% дешевле (до 45%)";
+            default: return "туман войны раскрывается на 20% дальше (до 4 раз)";
+        }
+    }
+
+    void BeginSurvivors(TownSave saved)
+    {
+        if (flare != null) Destroy(flare.transform.parent.parent.gameObject);
+        flare = null;
+        rescueProgress = 0f;
+        rescueAmbushed = false;
+        survivorNextAt = saved != null ? saved.survivorNextAt : FirstSignal;
+        survivorSite = saved != null ? saved.survivorSite : -1;
+        survivorEndsAt = saved != null ? saved.survivorEndsAt : 0f;
+        survivorsAboard = saved != null ? saved.survivorsAboard : 0;
+        survivorPerk = saved != null ? saved.survivorPerk : 0;
+        if (survivorSite >= sites.Count) survivorSite = -1;
+        if (survivorSite >= 0) PlaceFlare(sites[survivorSite]);
+    }
+
+    void CaptureSurvivors(TownSave save)
+    {
+        save.survivorNextAt = survivorNextAt;
+        save.survivorSite = survivorSite;
+        save.survivorEndsAt = survivorEndsAt;
+        save.survivorsAboard = survivorsAboard;
+        save.survivorPerk = survivorPerk;
+    }
+
+    void TickSurvivors(float dt)
+    {
+        var truck = Truck;
+        if (survivorsAboard > 0)
+        {
+            if (truck == null || !truck.IsAlive)
+            {
+                survivorsAboard = 0;
+                Toast("Выжившие погибли вместе с грузовиком");
+            }
+            else if (game.baseController.IsInside(truck.transform.position))
+            {
+                var perk = (TownPerk)survivorPerk;
+                perks[survivorPerk]++;
+                survivorsAboard = 0;
+                Sfx.Play2D(Sfx.Id.LevelUp, 0.8f);
+                Toast($"Выжившие на базе! {PerkName(perk)}: {PerkText(perk)}");
+                OnSurvivorsDelivered();
+                game.Save();
+            }
+            return;
+        }
+
+        if (survivorSite >= 0)
+        {
+            var st = sites[survivorSite];
+            if (Now > survivorEndsAt || st.Owner == TownOwner.Infested)
+            {
+                Toast(st.Owner == TownOwner.Infested ? $"Сигнал из {st.Name} оборвался: муравьи добрались до выживших" : $"Сигнал из {st.Name} погас");
+                EndSignal();
+                return;
+            }
+            bool there = truck != null && truck.IsAlive && Flat(truck.transform.position - flarePos) < RescueReach && truck.Speed < 3f;
+            if (there)
+            {
+                if (!rescueAmbushed)
+                {
+                    rescueAmbushed = true;
+                    if (game.anthills != null)
+                    {
+                        game.anthills.RouseNear(st.center, 450f, truck);
+                        var r = game.anthills.LaunchRaidAt(st.center, 1400f);
+                        if (r != null) { r.aggro = true; r.targetTruckId = truck.Id; }
+                    }
+                    Toast("Выжившие выбираются из здания — держитесь!");
+                }
+                rescueProgress += dt;
+                if (rescueProgress >= RescueTime)
+                {
+                    survivorsAboard = 2 + Random.Range(0, 4);
+                    survivorPerk = Random.Range(0, perks.Length);
+                    Toast($"Выжившие в кузове ({survivorsAboard} чел.)! Довезите их на базу");
+                    EndSignal();
+                }
+            }
+            else rescueProgress = Mathf.Max(0f, rescueProgress - dt * 0.5f);
+            return;
+        }
+
+        if (Now < survivorNextAt) return;
+        bool night = DayNightCycle.Instance == null || DayNightCycle.Instance.IsNight;
+        if (!night && Now < survivorNextAt + NightWait) return;
+        StartSignal();
+    }
+
+    void StartSignal()
+    {
+        survivorNextAt = Now + Random.Range(1500f, 2400f);
+        Vector3 basePos = game.anthills != null ? game.anthills.BaseCenter : Vector3.zero;
+        var pool = new List<Site>();
+        foreach (var st in sites)
+        {
+            if (st.poi.kind == PoiKind.Village || st.Owner == TownOwner.Infested || st.Razed) continue;
+            float d = Flat(st.center - basePos);
+            if (d < 400f || d > 2800f) continue;
+            pool.Add(st);
+        }
+        if (pool.Count == 0) return;
+        var pick = pool[Random.Range(0, pool.Count)];
+        survivorSite = pick.index;
+        survivorEndsAt = Now + SignalLife;
+        rescueProgress = 0f;
+        rescueAmbushed = false;
+        PlaceFlare(pick);
+        FogOfWar.RevealDisc(pick.center, 160f);
+        Toast($"Сигнальная ракета над: {pick.Name}. Выжившие ждут помощи ({SignalLife / 60f:0} мин)");
+        OnSignalStarted(pick);
+    }
+
+    void PlaceFlare(Site st)
+    {
+        PoiBuilding top = null;
+        foreach (var b in st.buildings)
+            if (b != null && !b.Ruined && b.Spec.role != PoiRole.Chimney && b.Spec.role != PoiRole.WaterTower && (top == null || b.Spec.Height > top.Spec.Height)) top = b;
+        flarePos = top != null ? top.Center + Vector3.up * (top.Spec.Height * 0.5f) : st.center + Vector3.up * 3f;
+        flare = TownProps.Flare(transform, flarePos);
+        // the truck waits at the foot of the building
+        flarePos = top != null ? top.transform.position + top.transform.forward * (top.Spec.depth * 0.5f + 5f) : st.center;
+    }
+
+    void EndSignal()
+    {
+        survivorSite = -1;
+        rescueProgress = 0f;
+        if (flare != null) Destroy(flare.transform.parent.parent.gameObject);
+        flare = null;
+    }
+
+    void LateUpdate()
+    {
+        if (flare != null) flare.intensity = 3f + 1.5f * Mathf.PerlinNoise(Time.time * 6f, 0.3f);
+    }
+
+    string SurvivorHint(Vector3 p)
+    {
+        if (survivorsAboard > 0)
+            return Flat(p - (game.anthills != null ? game.anthills.BaseCenter : Vector3.zero)) < 400f
+                ? SovietUI.Rich.Hi($"Выжившие в кузове ({survivorsAboard})") + " — въезжайте на базу"
+                : null;
+        if (survivorSite < 0 || Flat(p - flarePos) > RescueReach * 2f) return null;
+        if (Flat(p - flarePos) > RescueReach) return SovietUI.Rich.Hi("Выжившие") + " — подъедьте к зданию с ракетой";
+        if (Truck.Speed >= 3f) return SovietUI.Rich.Hi("Выжившие") + " — остановитесь, чтобы они забрались";
+        return SovietUI.Rich.Hi("Выжившие забираются") + $": {Mathf.FloorToInt(rescueProgress / RescueTime * 100f)}%";
+    }
+
+    void AddSurvivorMarks(List<Mark> list, float pulse)
+    {
+        if (survivorSite < 0) return;
+        var st = sites[survivorSite];
+        list.Add(new Mark { pos = st.center, px = 44f, color = new Color(1f, 0.3f, 0.2f, 0.4f + 0.6f * pulse), icon = MarkIcon.Ring, always = true });
+        list.Add(new Mark { pos = st.center, px = 16f, color = new Color(1f, 0.35f, 0.25f, 1f), icon = MarkIcon.Star, always = true });
+    }
+
+    void TickPerks(float dt)
+    {
+        int n = Mathf.Min(3, perks[(int)TownPerk.Mechanic]);
+        var truck = Truck;
+        if (n <= 0 || truck == null || !truck.IsAlive) return;
+        mechanicTimer += dt;
+        if (mechanicTimer < MechanicPeriod) return;
+        mechanicTimer = 0f;
+        if (truck.Health.Current < truck.Health.Max) truck.Health.Heal(truck.Health.Max * 0.01f * n);
+    }
+
+    public void DebugSignalNow() { survivorNextAt = Now; EndSignal(); StartSignal(); }
+    public void DebugGrantPerk(TownPerk p) => perks[(int)p]++;
+    public void DebugClearPerks() => perks = new int[4];
+}

@@ -934,7 +934,8 @@ public partial class AntManager : MonoBehaviour
         AntGroup g = a.group;
         float aggro = NightMods.Sight(settings, false);
         if (!g.aggro && g.tactic != AntTactic.Retreat && nearest != null && nearestDistSq < aggro * aggro
-            && g.system.InLeash(g, nearest.transform.position))
+            && g.system.InLeash(g, nearest.transform.position)
+            && TownSystem.Sees(g, a.position, nearest))   // POI buildings block sight (TOWNS.md)
         {
             g.aggro = true;
             g.targetTruckId = nearest.Id;

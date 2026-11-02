@@ -9,7 +9,7 @@ using UnityEngine.UI;
 public class BaseWindow
 {
     const float ButtonW = 380f, ButtonH = 72f;
-    static readonly string[] TabNames = { "Ремонт", "Башни", "Стены", "Свет", "Окраска", "Мины", "Штаб" };
+    static readonly string[] TabNames = { "Ремонт", "Башни", "Стены", "Свет", "Окраска", "Мины", "Штаб", "Заставы", "Задания" };
 
     readonly GameManager game;
     readonly BaseController baseController;
@@ -307,6 +307,13 @@ public class BaseWindow
             if (d.Towers != null)
                 foreach (var t in d.Towers.Towers)
                     h = h * 31 + (t.WeaponId != null ? t.WeaponId.GetHashCode() : 0) + (int)t.ammo * 7 + t.ammoOwned * 13 + (t.structure != null && t.structure.destroyed ? 1 : 0);
+            var towns = TownSystem.Instance;
+            if (towns != null && tab >= 7)
+            {
+                h = h * 31 + towns.MissionsVersion;
+                h = h * 31 + Mathf.FloorToInt(game.GameTime / 10f);
+                foreach (var st in towns.Sites) h = h * 31 + st.s.owner * 3 + st.s.outpostTier + Mathf.CeilToInt(st.s.outpostHp / 100f) * 7;
+            }
             return h;
         }
     }
@@ -336,7 +343,9 @@ public class BaseWindow
             case 3: LampsTab(d); break;
             case 4: PaintTab(d); break;
             case 5: MinesTab(d); break;
-            default: CommandTab(d); break;
+            case 6: CommandTab(d); break;
+            case 7: OutpostsTab(); break;
+            default: MissionsTab(); break;
         }
         content.anchoredPosition = new Vector2(0f, keep);
     }
@@ -435,7 +444,7 @@ public class BaseWindow
         {
             if (tw.def != null && !tw.def.Accepts(ammo)) continue;
             bool current = tw.ammo == ammo, owned = tw.Owns(ammo);
-            int price = AmmoInfo.Price(ammo);
+            int price = AmmoInfo.TowerPrice(ammo);
             var card = Card(104f);
             Info(card, AmmoInfo.Name(ammo) + "\n" + SovietUI.Rich.Small(SovietUI.Rich.Mute(AmmoInfo.Description(ammo)), 19));
             var a = ammo;
@@ -586,6 +595,62 @@ public class BaseWindow
             cc.RequestTargeting(game);
             return false;
         });
+    }
+
+    // ---------- POIs (TOWNS.md) ----------
+
+    void OutpostsTab()
+    {
+        var towns = TownSystem.Instance;
+        if (towns == null) { hint.text = "Нет объектов на карте"; return; }
+        hint.text = "Строятся на месте: E у проходной очищенного объекта. Ремонт до 70%, заправка, патроны";
+        int shown = 0;
+        foreach (var st in towns.Sites)
+        {
+            if (st.Owner != TownOwner.Outpost) continue;
+            shown++;
+            var card = Card(150f);
+            int hp = Mathf.RoundToInt(st.s.outpostHp / TownSystem.OutpostMaxHp(st) * 100f);
+            Info(card, st.Name + "\n" + SovietUI.Rich.Small($"Прочность {hp}%, башен: {st.s.outpostTier}", 21));
+            int site = st.index;
+            Buy(card, st.s.outpostTier >= 2 ? "Две башни" : $"Вторая башня\n{TownSystem.UpgradeCost} био",
+                st.s.outpostTier < 2 && Storage >= TownSystem.UpgradeCost, () => towns.TryUpgradeOutpost(site));
+        }
+        if (shown == 0)
+        {
+            var card = Card(120f);
+            Info(card, "Застав нет\n" + SovietUI.Rich.Small(SovietUI.Rich.Mute($"Постройка {TownSystem.BuildCost(false)} био, восстановление {TownSystem.BuildCost(true)} био"), 21));
+        }
+        Heading("Выжившие на базе");
+        foreach (TownPerk p in System.Enum.GetValues(typeof(TownPerk)))
+        {
+            var card = Card(96f);
+            int n = towns.Perk(p);
+            Info(card, TownSystem.PerkName(p) + (n > 0 ? $" ×{n}" : "") + "\n" + SovietUI.Rich.Small(n > 0 ? TownSystem.PerkText(p) : SovietUI.Rich.Mute(TownSystem.PerkText(p)), 19));
+        }
+    }
+
+    void MissionsTab()
+    {
+        var towns = TownSystem.Instance;
+        if (towns == null) { hint.text = "Нет заданий"; return; }
+        hint.text = $"Принято {towns.AcceptedCount} из 2. Награда приходит сразу, где бы ни был грузовик";
+        var list = towns.Missions;
+        if (list.Count == 0)
+        {
+            var empty = Card(100f);
+            Info(empty, "Заданий пока нет\n" + SovietUI.Rich.Small(SovietUI.Rich.Mute("Новые появляются со временем"), 20));
+            return;
+        }
+        for (int i = 0; i < list.Count; i++)
+        {
+            var m = list[i];
+            var card = Card(150f);
+            int mins = Mathf.Max(0, Mathf.CeilToInt(towns.MissionTimeLeft(m) / 60f));
+            Info(card, towns.MissionTitle(m) + "\n" + SovietUI.Rich.Small(towns.MissionText(m) + $"\n+{m.rewardBio} био, +{m.rewardXp} опыта · осталось {mins} мин", 20));
+            int index = i;
+            Buy(card, m.accepted ? "Принято" : "Принять", !m.accepted && towns.AcceptedCount < 2, () => towns.AcceptMission(index), 220f);
+        }
     }
 
     // ---------- Building blocks ----------

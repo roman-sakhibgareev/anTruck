@@ -26,7 +26,7 @@ public class GarageUI : MonoBehaviour
         view = gameObject.AddComponent<GarageView>();
         view.game = game;
         view.catalog = catalog;
-        view.BaseRequested = () => { view.CancelPreview(); if (baseWindow.IsOpen) baseWindow.Close(); else baseWindow.Open(); };
+        view.BaseRequested = () => { if (view.AmmoOnly) return; view.CancelPreview(); if (baseWindow.IsOpen) baseWindow.Close(); else baseWindow.Open(); };
         view.CloseRequested = Close;
         BuildBaseWindow();
         baseWindow.Close();
@@ -36,15 +36,21 @@ public class GarageUI : MonoBehaviour
     void Update()
     {
         if (!IsOpen) return;
-        if (!Truck.InGarage && !TestPolygon.Contains(Truck.transform.position)) Close();
+        bool outpostShop = view.AmmoOnly && TownSystem.AtOutpost(Truck.transform.position);
+        if (!Truck.InGarage && !TestPolygon.Contains(Truck.transform.position) && !outpostShop) Close();
         else if (BaseWindowOpen) baseWindow.Refresh();
     }
 
-    public void Open()
+    public void Open() => Open(false);
+
+    // Outpost (TOWNS.md): the garage with only the ammo belts.
+    public void OpenAmmoShop() => Open(true);
+
+    void Open(bool ammoOnly)
     {
         if (IsOpen) return;
         view.cameraFollow = Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : null;
-        view.Open();
+        view.Open(ammoOnly);
         game.SetDrivingEnabled(false);
     }
 

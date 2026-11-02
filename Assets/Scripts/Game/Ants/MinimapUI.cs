@@ -64,6 +64,7 @@ public class MinimapUI : MonoBehaviour
     int fogVersion = -1;
     bool fogDebug;
     bool alwaysShow;                   // base markers ignore the fog
+    readonly List<TownSystem.Mark> townMarks = new List<TownSystem.Mark>();
     Text zoomLabel;
     Canvas canvas;
 
@@ -301,6 +302,21 @@ public class MinimapUI : MonoBehaviour
                 if (r.Storming) Marker(r.position, px * 1.6f, new Color(1f, 0.1f, 0.1f, 0.35f * pulse), dot);
                 Marker(r.position, px, r.giants ? HiveColor : r.Storming ? SiegeColor : RaidColor, dot);
             }
+        }
+
+        // POI gameplay (TOWNS.md): site owners, pumps, caches, outposts, survivor flares, missions.
+        if (TownSystem.Instance != null)
+        {
+            float k = fullMap ? 1.3f : 1f;
+            TownSystem.Instance.GetMarks(townMarks, pulse);
+            foreach (var m in townMarks)
+            {
+                alwaysShow = m.always;
+                Sprite sp = m.icon == TownSystem.MarkIcon.Ring ? ring : m.icon == TownSystem.MarkIcon.Square ? square
+                    : m.icon == TownSystem.MarkIcon.Star ? star : m.icon == TownSystem.MarkIcon.Triangle ? triangle : dot;
+                Marker(m.pos, m.px * k, m.color, sp);
+            }
+            alwaysShow = false;
         }
 
         // Opening quest: the hill to destroy, pulsing, always visible.

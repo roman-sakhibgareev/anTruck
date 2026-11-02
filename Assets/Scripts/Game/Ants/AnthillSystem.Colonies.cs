@@ -535,6 +535,8 @@ public partial class AnthillSystem
     {
         // The whole dome on the map.
         if (pos.x - radius < mapMin.x || pos.x + radius > mapMax.x || pos.z - radius < mapMin.y || pos.z + radius > mapMax.y) return false;
+        // A freshly cleared POI or an outpost (TOWNS.md).
+        if (TownSystem.BlocksSettle(pos)) return false;
         for (int i = 0; i < anthills.Count; i++)
         {
             var h = anthills[i];
