@@ -597,6 +597,12 @@ public class BaseWindow
             cc.RequestTargeting(game);
             return false;
         });
+
+        if (cc.CooldownLeft <= 0f) return;
+        int rush = BaseUpgrades.NukeRushPrice(cc.CooldownLeft);
+        card = Card(170f);
+        Info(card, "Перезарядка шахты\n" + SovietUI.Rich.Small($"Осталось: {SovietUI.Rich.Hi(CommandCenter.FormatTime(cc.CooldownLeft))}\nСрочная подготовка ракеты за био: цена падает по мере перезарядки", 21));
+        Buy(card, $"Ускорить\n{rush} био", Storage >= rush, () => WorldActions.TryRushNukeCooldown(PlayerId));
     }
 
     // Base radar (MAP_INTEL.md): live map around the base and a sector sweep further out.

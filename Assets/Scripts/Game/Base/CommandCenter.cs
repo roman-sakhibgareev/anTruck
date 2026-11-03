@@ -41,6 +41,7 @@ public class CommandCenter : MonoBehaviour
 
     public Vector3 SiloPosition => defense.transform.TransformPoint(SiloLocal);
     public Vector3 Target => to;
+    public bool MissileDescending => Flying && clock > duration * 0.5f;
 
     public void Init(BaseDefense owner)
     {
@@ -56,6 +57,8 @@ public class CommandCenter : MonoBehaviour
         Built = on;
         if (on) BuildModel(); else DestroyModel();
     }
+
+    public void FinishCooldown() => CooldownLeft = 0f;
 
     public void AddWarhead() => Warheads = Mathf.Min(BaseUpgrades.MaxWarheads, Warheads + 1);
 
@@ -161,12 +164,13 @@ public class CommandCenter : MonoBehaviour
         if (missile == null) missile = BuildMissile();
         missile.gameObject.SetActive(false);
         NukeFx.StartSiren(SiloPosition, PreLaunch + duration);
-        Toast($"ПУСК! Тревога на базе. Удар через {Mathf.CeilToInt(duration + PreLaunch)} с");
+        Toast($"ПУСК! Тревога на базе. Удар через {Mathf.CeilToInt(duration + PreLaunch)} с. K — камера ракеты");
         return true;
     }
 
     void CancelFlight()
     {
+        NukeCam.Stop();
         Flying = false;
         hatchTarget = 0f;
         if (missile != null) missile.gameObject.SetActive(false);
@@ -210,6 +214,8 @@ public class CommandCenter : MonoBehaviour
         var kb = Keyboard.current;
         if (kb == null || !kb.kKey.wasPressedThisFrame || game.IsPaused || game.IsDefeated) return;
         if (game.garage != null && game.garage.IsOpen) return;
+        // A missile in the air (or the camera still watching the blast): K toggles the missile camera.
+        if (Flying || NukeCam.Active) { NukeCam.Toggle(); return; }
         RequestTargeting(game);
     }
 
@@ -316,6 +322,7 @@ public class CommandCenter : MonoBehaviour
         // The base is never inside the zone (targets keep NukeMinDistance), nothing to do for it.
 
         NukeFx.Detonate(point, radius);
+        NukeCam.OnDetonate();
         Toast("Ядерный удар нанесён");
     }
 

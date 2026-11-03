@@ -2,7 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 
 // Ids are append-only (stored in the chunk data assets).
-public enum DestructKind : byte { Fence = 0, Tree = 1, Barrel = 2, Crate = 3, Rock = 4, Pole = 5, Haystack = 6, House = 7, Shed = 8, Vehicle = 9, Bush = 10, Gate = 11, Junk = 12, Prop = 13 }
+public enum DestructKind : byte { Fence = 0, Tree = 1, Barrel = 2, Crate = 3, Rock = 4, Pole = 5, Haystack = 6, House = 7, Shed = 8, Vehicle = 9, Bush = 10, Gate = 11, Junk = 12, Prop = 13, ConcreteWall = 14, DirtMound = 15 }
 
 // Destroyable scenery (DESTRUCTIBLE_PROPS.md): a heavy fast truck, ammo hits (the bigger the caliber the better)
 // and explosions break trees, fences, barrels, crates, poles, haystacks, sheds, houses, cars, bushes and rocks;
@@ -52,6 +52,8 @@ public static class MapDestructibles
         /* Gate     */ K(40f,   5f,  0f,     6000f,   0.1f, 0.95f, 4,  new Vector3(0.7f, 0.1f, 0.08f),   3f, 0.6f, 0.4f, 1, 0f, false, true),
         /* Junk     */ K(80f,   7f,  1500f,  7000f,   0.2f, 0.92f, 5,  new Vector3(0.4f, 0.1f, 0.3f),    4f, 1f,   0.6f, 1, 150f, true),
         /* Prop     */ K(40f,   5f,  0f,     4000f,   0.2f, 0.93f, 4,  new Vector3(0.3f, 0.08f, 0.2f),   3f, 0.6f, 0.4f),
+        /* ConcreteWall */ K(300f, 12f, 0f,  55000f,  0.7f, 0.55f, 6,  new Vector3(0.6f, 0.4f, 0.15f),   4f, 2f,   0.9f, 2),
+        /* DirtMound    */ K(400f, 8f,  0f,  45000f,  0.5f, 0.6f,  6,  new Vector3(0.5f, 0.4f, 0.5f),    3f, 1.5f, 0.8f, 2),
     };
 
     public static KindParams Params(DestructKind k) => table[(int)k];
@@ -123,6 +125,27 @@ public static class MapDestructibles
         return true;
     }
 
+    // Far-away break (no debris pieces past DebrisRange): one dust / smoke cloud sized to the object, so a
+    // shelled or nuked village visibly falls apart from a distance. Capped per frame, nothing past FarDustRange.
+    const float FarDustRange = 1800f;
+    const int FarDustPerFrame = 12;
+    static int farDustFrame, farDustThisFrame;
+
+    internal static void FarDust(DestructKind kind, Vector3 center, float halfSize, float height)
+    {
+        var cam = Camera.main;
+        if (cam == null || (cam.transform.position - center).sqrMagnitude > FarDustRange * FarDustRange) return;
+        if (Time.frameCount != farDustFrame) { farDustFrame = Time.frameCount; farDustThisFrame = 0; }
+        if (farDustThisFrame >= FarDustPerFrame) return;
+        farDustThisFrame++;
+        bool big = kind == DestructKind.House || kind == DestructKind.Shed || kind == DestructKind.Vehicle || kind == DestructKind.ConcreteWall || kind == DestructKind.DirtMound || kind == DestructKind.Rock;
+        float size = Mathf.Clamp(Mathf.Max(halfSize, height * 0.5f) * (big ? 1.4f : 1f), 1.5f, 12f);
+        Color dust = kind == DestructKind.Tree || kind == DestructKind.Bush ? new Color(0.42f, 0.46f, 0.3f)
+            : kind == DestructKind.DirtMound ? new Color(0.45f, 0.36f, 0.26f) : new Color(0.62f, 0.58f, 0.52f);
+        ImpactFx.Puff(center, size, dust, big ? 5 : 2, 1.5f, 2.5f, big ? 6f : 4f);
+        if (Params(kind).metal || kind == DestructKind.Vehicle) ImpactFx.Puff(center + Vector3.up * height * 0.5f, size * 0.7f, new Color(0.14f, 0.13f, 0.12f), 3, 3f, 4f, 7f);
+    }
+
     class Updater : MonoBehaviour
     {
         void LateUpdate()
@@ -178,7 +201,7 @@ public static class MapDestructibles
     public static bool Shot(Vector3 point, float caliberMm, Vector3 dir)
     {
         if (!Find(point, 0.7f, out var c, out int i)) return false;
-        float f = ArmorFactor((DestructKind)c.data.kind[i], caliberMm);
+        float f = ArmorFactor(c.Kind(i), caliberMm);
         return f > 0f && c.Hurt(i, PropDamage(caliberMm) * f, dir);
     }
 
@@ -201,7 +224,7 @@ public static class MapDestructibles
                 if (gap > radius) continue;
                 Vector3 away = c.Center(i) - center;
                 float k = 1f - Mathf.Clamp01(gap / radius) * 0.5f;
-                float f = Mathf.Max(0.5f, ArmorFactor((DestructKind)c.data.kind[i], caliberMm));
+                float f = Mathf.Max(0.5f, ArmorFactor(c.Kind(i), caliberMm));
                 if (c.Hurt(i, baseDamage * k * f, away)) broke++;
             }
         }
@@ -213,7 +236,8 @@ public static class MapDestructibles
 
     static bool IsSmall(DestructibleChunk c, int i)
     {
-        if ((DestructKind)c.data.kind[i] == DestructKind.Rock) return false;
+        var kind = c.Kind(i);
+        if (kind == DestructKind.Rock || kind == DestructKind.ConcreteWall || kind == DestructKind.DirtMound) return false;
         if (c.data.halfX == null || c.data.halfX.Length == 0) return false;
         return Mathf.Max(c.data.halfX[i], c.data.halfZ[i]) * 2f <= SmallLength && c.data.height[i] <= SmallHeight;
     }
@@ -226,7 +250,7 @@ public static class MapDestructibles
         keep = 1f; damageScale = 1f;
         float approach = -Vector3.Dot(truckVelocity, normal);
         if (approach < 1.5f || !Find(contact - normal * 0.1f, 0.6f, out var c, out int i)) return false;
-        var kp = Params((DestructKind)c.data.kind[i]);
+        var kp = Params(c.Kind(i));
         float momentum = truckMass * approach;
         if (momentum >= kp.breakMomentum)
         {
@@ -267,7 +291,7 @@ public static class MapDestructibles
             foreach (int i in c.Soft)
             {
                 if (!c.IsAlive(i)) continue;
-                if (momentum < Mathf.Min(Params((DestructKind)c.data.kind[i]).breakMomentum, 8000f)) continue;
+                if (momentum < Mathf.Min(Params(c.Kind(i)).breakMomentum, 8000f)) continue;
                 if (c.GapTo(i, center, 0.5f) > reach) continue;
                 c.Break(i, velocity.normalized);
                 broke++;
@@ -305,7 +329,7 @@ public static class MapDestructibles
     // Ammo hit on a known record (an object without a collider).
     public static bool ShotRecord(DestructibleChunk c, int i, float caliberMm, Vector3 dir)
     {
-        float f = ArmorFactor((DestructKind)c.data.kind[i], caliberMm);
+        float f = ArmorFactor(c.Kind(i), caliberMm);
         return f > 0f && c.Hurt(i, PropDamage(caliberMm) * f, dir);
     }
 
@@ -373,7 +397,7 @@ public static class MapDestructibles
             if (!chunks.TryGetValue(Key(cx, cz), out var c)) continue;
             for (int i = 0; i < c.Count; i++)
             {
-                if (!c.IsAlive(i) || (kind >= 0 && c.data.kind[i] != kind)) continue;
+                if (!c.IsAlive(i) || (kind >= 0 && (int)c.Kind(i) != kind)) continue;
                 float gap = c.GapTo(i, p, 4f);
                 if (gap < best) { best = gap; bc = c; bi = i; }
             }

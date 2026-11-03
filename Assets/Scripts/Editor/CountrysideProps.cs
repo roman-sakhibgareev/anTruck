@@ -179,13 +179,21 @@ public static partial class CountrysideBuilder
     // gear and static livestock are not objects to break.
     static DestructKind? KindOf(string n)
     {
-        if (n.Contains("Infested") || n.StartsWith("Infest_")) return null;
+        // Infested props break like their clean twins (the ants' dirt goes with them); ground patches and holes are decals.
+        if (n.StartsWith("Infest_Mound")) return DestructKind.DirtMound;
+        if (n == "Infest_Twig_Pile") return DestructKind.Bush;
+        if (n.StartsWith("Infest_")) return null;
+        if (n == "BusStop_Infested") return DestructKind.Shed;
+        if (n == "Tractor_Infested") return DestructKind.Vehicle;
+        if (n == "Barn_Infested") return DestructKind.House;
+        if (n.EndsWith("_Infested")) return KindOf(n.Substring(0, n.Length - "_Infested".Length).Replace("_Ruined", "_Brick"));
+        if (n == "Mound") return DestructKind.DirtMound;
         if (n.StartsWith("Road_") || n.StartsWith("Cover_") || n.StartsWith("Tow") || n.StartsWith("W01_Mound") || n.StartsWith("P_Loot")) return null;
         switch (n)
         {
             case "Pond_Large": case "Pond_Small": case "Puddles_Set": case "Stream_Straight": case "Path_Dirt_Straight":
-            case "Stepping_Stones": case "Leaf_Litter_Patch": case "Meadow_Flowers_Patch": case "Culvert_Pipe": case "Dock_Wooden":
-            case "Footbridge_Plank": case "Wire_Span_Section": case "Mound":
+            case "Stepping_Stones": case "Leaf_Litter_Patch": case "Meadow_Flowers_Patch": case "Dock_Wooden":
+            case "Footbridge_Plank": case "Wire_Span_Section":
             case "Cow_Brown": case "Cow_Spotted": case "Crows_Flock": case "Dog_Stray": case "Geese_Group": case "Goat_Pair":
             case "Hens_Group": case "Horse_Bay": case "Sheep_Flock":
                 return null;
@@ -200,7 +208,8 @@ public static partial class CountrysideBuilder
         if (n.StartsWith("Bush_") || n == "Reeds_Clump" || n == "Corn_Patch" || n == "Flowers_Bed" || n == "Flowers_Hollyhock" || n == "Grass_Tuft" || n == "Pumpkins"
             || n == "Sunflowers" || n == "Weeds_Burdock" || n == "Wheat_Patch" || n == "Fern_Clump" || n == "Mushrooms_Cluster" || n == "Barbed_Wire_Roll") return DestructKind.Bush;
         if (n.StartsWith("Gate_")) return DestructKind.Gate;
-        if (n.StartsWith("Fence_Concrete") || n.StartsWith("Concrete_") || n.StartsWith("Monument_") || n == "Fence_Stone_Wall_Low") return DestructKind.Rock;
+        if (n.StartsWith("Fence_Concrete") || n == "Concrete_Barriers" || n == "Fence_Stone_Wall_Low" || n == "Culvert_Pipe") return DestructKind.ConcreteWall;
+        if (n.StartsWith("Concrete_") || n.StartsWith("Monument_")) return DestructKind.Rock;
         if (n.StartsWith("Fence_") || n.StartsWith("Guardrail_") || n == "Sandbag_Wall") return DestructKind.Fence;
         if (n.StartsWith("Barrels") || n == "Rain_Barrel" || n == "Jerrycans_Group" || n == "Gas_Cylinders") return DestructKind.Barrel;
         if (n == "Crates_Stack" || n == "Ammo_Crates_Stack" || n == "Pallets_Stack" || n == "Tires_Stack") return DestructKind.Crate;

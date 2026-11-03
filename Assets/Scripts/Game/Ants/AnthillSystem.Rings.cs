@@ -217,6 +217,7 @@ public partial class AnthillSystem
         switch (role)
         {
             case BandRole.Outer:
+                if (PlanCornerSpot(h, out spot)) return true;
                 return FindBandSpot(h.position, b, -1, false, out spot);
             case BandRole.Raid:
                 // Settlements near the player: anywhere between the siege distance and the band's outer edge.
@@ -292,6 +293,7 @@ public partial class AnthillSystem
             PlaceStart(0, turn + (i + (float)r.NextDouble() * 0.6f) / red * 360f, 1, r);
         for (int b = 1; b < BandCount; b++)
         {
+            if (b == BandCount - 1 && CornersOn) { GenerateCornerStart(r); continue; }   // outer band starts in the corners
             int n = settings.startBandTowns != null && b < settings.startBandTowns.Length ? settings.startBandTowns[b] : 0;
             float bandTurn = (float)r.NextDouble() * 360f;
             for (int i = 0; i < n; i++)
@@ -338,8 +340,10 @@ public partial class AnthillSystem
         if (bandSpawnTimer < settings.bandSpawnInterval) return;
         bandSpawnTimer = 0f;
         if (anthills.Count + expeditions.Count >= settings.maxAnthills) return;
+        bool cornersPending = CornerSpawnTick();   // corners first: the middle bands wait until every corner is held
         for (int b = 0; b < BandCount; b++)
         {
+            if (cornersPending && b > 0) continue;
             if (bandHills[b] + bandSites[b] >= BandTarget(b)) continue;
             // A parent hill of the band (or, for an empty band, of the next one out) to grow beside.
             Anthill parent = null;
@@ -377,7 +381,7 @@ public partial class AnthillSystem
     {
         if (!BandsOn) return "bands off (legacy ring): " + EncircleReport();
         var sb = new StringBuilder();
-        sb.Append($"anger {Anger:0.00} (time {angerTime:0.00} + kills {AngerKills:0.00}), {BandCount} bands, step {settings.bandStep:0} m");
+        sb.Append($"anger {Anger:0.00} (time {angerTime:0.00} + kills {AngerKills:0.00}), {BandCount} bands, step {settings.bandStep:0} m\n  {CornerReport()}");
         int n = BandCount;
         for (int b = 0; b < n; b++)
         {

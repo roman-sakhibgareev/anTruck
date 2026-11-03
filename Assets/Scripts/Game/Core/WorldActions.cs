@@ -207,6 +207,19 @@ public static class WorldActions
         return true;
     }
 
+    // Finishes the silo reload at once for bio (price falls with the time left).
+    public static bool TryRushNukeCooldown(int playerId)
+    {
+        var defense = DefenseFor(playerId, out var game);
+        var cc = defense != null ? defense.Command : null;
+        if (cc == null || !cc.Built || cc.CooldownLeft <= 0f) return false;
+        int price = BaseUpgrades.NukeRushPrice(cc.CooldownLeft);
+        if (!game.baseController.TrySpend(price)) return false;
+        cc.FinishCooldown();
+        game.Save();
+        return true;
+    }
+
     // Launches the missile at a map point (warhead consumed, cooldown starts). Refusals toast the reason.
     public static bool TryLaunchNuke(int playerId, Vector3 target)
     {

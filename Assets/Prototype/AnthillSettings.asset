@@ -827,6 +827,10 @@ MonoBehaviour:
   startTownHills: {x: 1, y: 2}
   bandHillsEnd: 080000001a000000280000002800000028000000i
   bandSpawnInterval: 40
+  cornersFirst: 1
+  cornerHills: 4
+  cornerInset: 450
+  cornerRadius: 800
   angerTimeFull: 2400
   angerKillsFull: 700
   bandWakeFirst: 0.3

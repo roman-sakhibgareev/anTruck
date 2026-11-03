@@ -60,7 +60,8 @@ public class NukeFx : MonoBehaviour
         fx.Spawn(pos, -dir * 10f, 7f, 2f, 0.3f, new Color(1f, 0.85f, 0.4f, 1f), new Color(1f, 0.3f, 0.05f, 0f), 2f, 0f, false);
     }
 
-    // Warning siren at 'pos' for 'seconds' (generated clip, no assets).
+    // Warning siren at 'pos' for 'seconds': a recorded civil-defence siren (Resources/Sfx/nuke_siren, public domain,
+    // see SFX_AND_LICENSES.md); falls back to a generated tone if the clip is missing. Fades out instead of a hard cut.
     public static void StartSiren(Vector3 pos, float seconds)
     {
         var fx = Get();
@@ -70,28 +71,51 @@ public class NukeFx : MonoBehaviour
             go.transform.SetParent(fx.transform, false);
             fx.siren = go.AddComponent<AudioSource>();
             fx.siren.loop = true;
-            fx.siren.spatialBlend = 0.5f;
-            fx.siren.minDistance = 40f;
-            fx.siren.maxDistance = 900f;
+            fx.siren.spatialBlend = 0.35f;
+            fx.siren.minDistance = 60f;
+            fx.siren.maxDistance = 1400f;
             fx.siren.rolloffMode = AudioRolloffMode.Linear;
-            fx.siren.volume = 0.55f;
+            fx.siren.dopplerLevel = 0f;
         }
+        if (sirenClip == null) sirenClip = Resources.Load<AudioClip>("Sfx/nuke_siren");
         if (sirenClip == null) sirenClip = MakeSirenClip();
         fx.siren.transform.position = pos;
         fx.siren.clip = sirenClip;
+        fx.sirenFade = 1f;
+        fx.sirenStopping = false;
+        fx.siren.volume = SirenVolume * Sfx.MasterVolume;
+        fx.siren.time = 0f;
         fx.siren.Play();
         fx.CancelInvoke(nameof(StopSiren));
         fx.Invoke(nameof(StopSiren), seconds);
     }
 
+    const float SirenVolume = 0.8f, SirenFadeTime = 1.6f;
+    float sirenFade;
+    bool sirenStopping;
+
+    // Stop now (detonation, cancelled flight): fades out over SirenFadeTime. ClearAll cuts it hard.
     public static void StopSirenNow()
     {
-        if (instance != null) instance.StopSiren();
+        if (instance == null || instance.siren == null) return;
+        instance.CancelInvoke(nameof(StopSiren));
+        instance.StopSiren();
     }
 
     void StopSiren()
     {
-        if (siren != null) siren.Stop();
+        if (siren != null && siren.isPlaying) sirenStopping = true;
+    }
+
+    void StepSiren(float dt)
+    {
+        if (siren == null || !siren.isPlaying) return;
+        if (sirenStopping)
+        {
+            sirenFade = Mathf.MoveTowards(sirenFade, 0f, dt / SirenFadeTime);
+            if (sirenFade <= 0f) { siren.Stop(); sirenStopping = false; }
+        }
+        siren.volume = SirenVolume * Sfx.MasterVolume * sirenFade;
     }
 
     // Detonation: flash, shock ring, mushroom, scorch. strength scale comes from the radius (160 m = 1).
@@ -130,7 +154,8 @@ public class NukeFx : MonoBehaviour
         foreach (var c in instance.craters) if (c != null) Destroy(c);
         instance.craters.Clear();
         instance.flashAlpha = 0f;
-        instance.StopSiren();
+        if (instance.siren != null) instance.siren.Stop();
+        instance.CancelInvoke(nameof(StopSiren));
     }
 
     // ---------- Frame ----------
@@ -138,6 +163,7 @@ public class NukeFx : MonoBehaviour
     void Update()
     {
         float dt = Time.deltaTime;
+        StepSiren(Time.unscaledDeltaTime);
         var cam = Camera.main;
         Quaternion face = cam != null ? cam.transform.rotation : Quaternion.identity;
 

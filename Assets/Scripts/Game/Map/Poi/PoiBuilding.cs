@@ -215,7 +215,10 @@ public class PoiBuilding : MonoBehaviour
         int old = Stage;
         Stage = stage;
         if (stage >= 4) { Collapse(fx, point, dir); return; }
-        if (detail != null)
+        // The far shell cannot show damage: a damaged building keeps its full mesh at any distance (PoiSystem
+        // frees it only beyond DamagedRange), so shelling a town from afar shows the holes.
+        if (detail == null && stage > 0) SetDetail(true);
+        else if (detail != null)
         {
             if (fx && stage > old) ThrowDropped(old, stage, point, dir);
             detailData.SetStage(detailMesh, stage);

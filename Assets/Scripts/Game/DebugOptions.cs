@@ -407,7 +407,7 @@ public class DebugOptions : MonoBehaviour
     }
 
     // Debris / ruins tests (DEBRIS_AND_RUINS.md): throws a kind's debris 14 m ahead of the truck, with a ruin for houses and sheds.
-    public static readonly string[] DebrisKinds = { "Забор", "Дерево", "Бочка", "Ящик", "Камень", "Столб", "Стог", "Дом", "Сарай", "Машина", "Куст", "Ворота", "Хлам", "Предмет" };
+    public static readonly string[] DebrisKinds = { "Забор", "Дерево", "Бочка", "Ящик", "Камень", "Столб", "Стог", "Дом", "Сарай", "Машина", "Куст", "Ворота", "Хлам", "Предмет", "Бетонный забор", "Земляной холм" };
 
     public void SpawnDebrisAhead(int kind)
     {

@@ -3,7 +3,7 @@
 Status: DONE and tested in Play Mode (2026-10-28). Every scenery prop except the skip list (see KindOf) breaks: fences, trees, barrels, crates, rocks, poles, haystacks, houses/barns, sheds, vehicles, bushes, gates, junk and street furniture. Houses and sheds leave ruins. They break by truck momentum, bullets (caliber-scaled) and blasts. Rocks, barrels, crates and vehicles can also be shoved as loose bodies. Part of truck damage phase 5 ([TRUCK_DAMAGE.md](TRUCK_DAMAGE.md)).
 
 ## Where the code is
-- `Editor/CountrysideBuilder.cs` (+ `CountrysideProps.cs`): `RecBegin/RecEnd` and `Place()` record per-object index ranges and an oriented footprint box (`halfX`, `halfZ`, `yaw`) while baking; `AttachDestructibles` writes `Scenery/Destr_cx_cz.asset` per chunk and adds `DestructibleChunk`. `KindOf(name)` maps prop names to `DestructKind` (names containing "Infested" are skipped: `AntMound` owns their health).
+- `Editor/CountrysideBuilder.cs` (+ `CountrysideProps.cs`): `RecBegin/RecEnd` and `Place()` record per-object index ranges and an oriented footprint box (`halfX`, `halfZ`, `yaw`) while baking; `AttachDestructibles` writes `Scenery/Destr_cx_cz.asset` per chunk and adds `DestructibleChunk`. `KindOf(name)` maps prop names to `DestructKind` (infested props map to the kind of their clean twin; `Infest_*` ground decals are skipped).
 - `Game/Map/ChunkDestructibleData.cs` (ScriptableObject), `Game/Map/DestructibleChunk.cs` (Hurt/Break/Detach, debris, mesh rebuild, loose-body spawn), `Game/Map/MapDestructibles.cs` (registry, `DestructKind`, tuning table, `Shot`, `Blast`, `Ram`, `SweepSoft`, loose cap), `Game/Map/LooseProp.cs` (owns the cloned mesh of a shoved object).
 - Hooks: `TruckDamage.RamScenery` + a 0.15 s `SweepSoft` pass in `FixedUpdate`; `ProjectileSystem` (scenery hit -> `Shot`, `Explode` -> `Blast`); `WeaponDefinition.CaliberMm`.
 
@@ -24,7 +24,7 @@ Status: DONE and tested in Play Mode (2026-10-28). Every scenery prop except the
 | Debris reuses `GibPool.ThrowPiece` + `ImpactFx.Hit` + Sfx; only near the camera, capped | pooled |
 | `OnCollisionStay` also ram-checks | all solids of a chunk are ONE MeshCollider, so Enter fires once per chunk |
 
-Tuning (hp / armorMm / push / break momentum): Fence 25/5/-/8000; Tree 150/20/-/40000; Barrel 35/5/3000/12000; Crate 30/5/3000/12000; Rock 1200/50/15000/160000; Pole 90/12/-/30000; Haystack 40/3/-/8000; House 1500/25/-/130000; Shed 250/10/-/35000; Vehicle 300/12/8000/90000; Bush 10/3/-/3000 (soft); Gate 40/5/-/6000 (soft).
+Tuning (hp / armorMm / push / break momentum): Fence 25/5/-/8000; Tree 150/20/-/40000; Barrel 35/5/3000/12000; Crate 30/5/3000/12000; Rock 1200/50/15000/160000; Pole 90/12/-/30000; Haystack 40/3/-/8000; House 1500/25/-/130000; Shed 250/10/-/35000; Vehicle 300/12/8000/90000; Bush 10/3/-/3000 (soft); Gate 40/5/-/6000 (soft); ConcreteWall 300/12/-/55000; DirtMound 400/8/-/45000.
 
 Hits to break (armor-scaled): 7.62 mm house 2781, shed 75, vehicle 129, rock >3000, tree 178; 12.7 mm house 361; 20 mm house 59; 30 mm house 17; 50 mm house 6; 80 mm house 3; 152 mm everything 1.
 
@@ -32,7 +32,7 @@ Counts at build: 49874 objects (fence 12782, tree 18875, barrel 125, crate 113, 
 
 ## Known gaps
 - Ruins are procedural low-poly meshes (`RuinBuilder`, no colliders), not the `House_Ruined` model; capped at 300. See [DEBRIS_AND_RUINS.md](DEBRIS_AND_RUINS.md).
-- Not destroyable on purpose: infested props, ground decals/water/roads, covers, tow gear, static livestock.
+- Not destroyable on purpose: ground decals/water/roads/asphalt, ant ground patches and holes, docks/footbridges, hidden-truck covers, tow gear, static livestock.
 - Smashed props are saved (`SaveData.destroyedProps`); shoved loose bodies are not.
 - No tree-fall animation (accepted), debris is now per-kind pooled chunks (DEBRIS_AND_RUINS.md).
 - Bushes and gates have no collider, so bullets pass through; only blasts and the truck sweep break them.
@@ -49,3 +49,4 @@ Counts at build: 49874 objects (fence 12782, tree 18875, barrel 125, crate 113, 
 - 2026-10-31: truck contact at >= 30 km/h along the normal smashes any non-rock prop with footprint <= 6 m and height <= 2.5 m (`MapDestructibles.Ram`). Builder fix: `SolidPost` colliders (lamps, signs, km posts, scarecrows, dead trees) now join the prop's destruction record; before, breaking the prop left an invisible collider. Takes effect after the next Build Scene. Untested.
 - 2026-11-01: invisible tree trunks fixed: `Tree_Maple_Autumn` (CountrysideVariety wild undergrowth) added its trunk with a raw `Prism` instead of `SolidPost`, so 64 maples left a 5 m trunk collider after breaking. Scene rebuilt; editor audit (records vs Solid mesh) now shows all 272 `Place`-made trees owning their trunk. Still ~350 orphan collider cells inside other props' footprints (fence 123, house 86, bush 47, shed 26...), not checked yet: may be neighbouring non-destructible colliders or more leaks of the same kind.
 - 2026-11-01: invisible obstacles fixed. `Tree_Walnut.fbx` (re-export 783e0c2) has root scale x100 with the mesh in cm; `CountrysideProps.Bake` used `worldToLocalMatrix`, which cancelled that scale, so every walnut baked 7 cm tall but kept its full 5 m trunk collider. Bake now drops only root position/rotation, not scale. After a scene rebuild, all 28,989 tree records have a real height.
+- 2026-11-03: correction: the old note "AntMound owns infested props' health" was wrong; infested houses/cars/barns/bus stops/tractors had no record at all and could not be broken (7456 orphan collider triangles over the map). Now `KindOf` gives `*_Infested` props the kind of their clean twin, `Infest_Mound*` and `Mound` props are DirtMound (new kind 15), `Infest_Twig_Pile` is Bush. Concrete fences/barriers/low stone walls/culvert pipes were Rock (50 mm armour, 1200 hp: practically unbreakable, e.g. the factory fence in Chunk_14_10) and are now ConcreteWall (new kind 14). Old baked Rock records with a thin long footprint are read as ConcreteWall (`DestructibleChunk.Kind`) so it works before a rebuild. After rebuild: 0 orphan collider triangles. Tested: concrete wall breaks in 129 7.62 mm hits or 19 12.7 mm hits.

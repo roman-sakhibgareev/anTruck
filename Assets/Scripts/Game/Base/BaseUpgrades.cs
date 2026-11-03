@@ -67,6 +67,10 @@ public static class BaseUpgrades
     public static int WarheadPrice => Balance.Price(1350);           // one warhead, consumed per launch
     public const int MaxWarheads = 2;                   // stock the silo holds
     public const float NukeCooldown = 600f;             // seconds of game time between launches
+    public const float NukeRushBioPerMinute = 90f;      // bio to finish the silo reload now, per minute left (900 for a full 10 min)
+    // Price to finish the reload at once (0 = nothing to rush).
+    public static int NukeRushPrice(float cooldownLeft) =>
+        cooldownLeft <= 0f ? 0 : Mathf.Max(5, Balance.Price(Mathf.CeilToInt(cooldownLeft / 60f * NukeRushBioPerMinute)));
     public const float NukeRadius = 160f;               // kill zone, metres
     public const float NukeMinDistance = 300f;          // target must be this far from the base centre and every truck
     public const float NukeMissileSpeed = 220f;         // m/s along the ground, sets the flight time

@@ -597,6 +597,13 @@ public class AnthillSettings : ScriptableObject
     public int[] bandHillsEnd = { 8, 26, 40, 40, 40 };
     [Tooltip("Seconds between the timeline's new settlements (one per band that is below its target), they appear out of the player's sight next to existing ones.")]
     public float bandSpawnInterval = 40f;
+    [Tooltip("Corners first: the ants settle the four corners of the map before the band timeline fills the middle (outer starting towns go to the corners).")]
+    public bool cornersFirst = true;
+    [Tooltip("Hills (built + queens on the way) each corner must hold before the other bands' timeline resumes; the red band never waits.")]
+    public int cornerHills = 4;
+    [Tooltip("Corner point inset from the map edges, m; a hill within cornerRadius of it counts for that corner.")]
+    public float cornerInset = 450f;
+    public float cornerRadius = 800f;
     [Tooltip("Anger at which the ants reach full strength from time alone: seconds of play.")]
     public float angerTimeFull = 2400f;
     [Tooltip("...and from the player's ant kills (Evolution.Kills); both add up (max 1).")]

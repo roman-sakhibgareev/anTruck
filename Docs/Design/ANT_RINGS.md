@@ -27,6 +27,15 @@ The first version still seeded the full old map (11 towns of 2-3 hills + 24 scat
 - **Timeline fills the map:** every `bandSpawnInterval` (40 s) each band whose hills are below `anger x bandHillsEnd[b]` ({8, 26, 40, 40, 40}) gets one new hill beside an existing hill of its own band (the next band out if it is empty): in the town if it has room, else a free sector spot. Never within `hunterMinPlayerDistance` of a truck. Queens still found hills on top of this.
 - Debug readout shows hills/target per band.
 
+## Corners first (2026-11-03)
+Ants take the four map corners before anything else: they are the solid rear base for the attacks.
+- Start: the outer band seeds its start hills at the corners (`GenerateCornerStart`).
+- Spawn: `CornerSpawnTick` fills the neediest corner (round-robin) up to `cornerHills` (4) hills within `cornerRadius` (800 m) of a point `cornerInset` (450 m) in from both edges; the corner town takes them while it has room, else a new solo colony. While any corner is short, bands 1+ do not spawn (band 0, the raid band, still does).
+- Expeditions: outer-band queens try a corner spot first (`PlanCornerSpot`, travel limit 2x `ringMaxTravel`).
+- Settings `cornersFirst`, `cornerHills`, `cornerInset`, `cornerRadius`; F1 band report shows `corners a/b/c/d`.
+- Director: corner hills are outer-band (no raids), so raid pacing is unchanged and the Director needs no tuning.
+- Code: `Ants/AnthillSystem.Corners.cs`.
+
 ## Where the code is
 - `Ants/AnthillSystem.Rings.cs` (new): bands, anger, `PlanBandExpedition` / `PlanBandSpot` / `FindBandSpot`, `HiveProtected`, `BandReport`, debug.
 - `Ants/AnthillSystem.Colonies.cs`: `GenerateColonies` (start bands), `PlanExpedition` (hands over to bands), `CanBuildHive` (`HiveProtected`).
@@ -89,3 +98,4 @@ t=0 on a fresh game: red 1 hill, orange 2-4, blue 3-6, 6 towns (was 80+ hills); 
 - 2026-10-17: designed from the sketch, built `AnthillSystem.Rings.cs`, wired into spawn / expedition / raid / save / debug, x20 test.
 
 - 2026-10-18: ant evolution (tiers green/blue/red, `Evolution.killsForTier`) made 3x slower: kills needed 120/450/1100 -> 360/1350/3300 via `Evolution.EvolutionSlowdown = 3`. Decision: "evolution" read as the kill-driven tier system; per-ant HP/damage multipliers untouched. `angerKillsFull` (ring anger from kills) and the time-based anger/ring timers were NOT changed; they are separate progression and can be slowed on request. Not play-tested; saved games keep their kill count so tiers may drop back on load.
+- 2026-11-03: corners first (see section). Tested: new game seeded 1-2 hills per corner, spawn ticks filled all four corners to 4 round-robin, then the other bands resumed.

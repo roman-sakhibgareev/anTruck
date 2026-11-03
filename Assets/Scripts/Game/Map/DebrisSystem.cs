@@ -40,6 +40,8 @@ public class DebrisSystem : MonoBehaviour
         /* Gate     */ new[] { new Part(Shape.Plank, Mat.Own, 3, 0.9f), new Part(Shape.Shard, Mat.Wood, 2, 0.25f) },
         /* Junk     */ new[] { new Part(Shape.Chunk, Mat.Metal, 3, 0.3f), new Part(Shape.Slab, Mat.Rust, 2, 0.5f), new Part(Shape.Shard, Mat.Metal, 3, 0.2f) },
         /* Prop     */ new[] { new Part(Shape.Chunk, Mat.Concrete, 3, 0.3f), new Part(Shape.Shard, Mat.Wood, 3, 0.25f) },
+        /* ConcreteWall */ new[] { new Part(Shape.Slab, Mat.Concrete, 4, 0.7f), new Part(Shape.Chunk, Mat.Concrete, 5, 0.35f), new Part(Shape.Shard, Mat.Stone, 4, 0.2f) },
+        /* DirtMound    */ new[] { new Part(Shape.Chunk, Mat.Own, 8, 0.45f), new Part(Shape.Twig, Mat.Bark, 3, 0.5f) },
     };
 
     // Dust / smoke per kind: colour, puffs, size multiplier; dark smoke for burning kinds.
@@ -60,6 +62,8 @@ public class DebrisSystem : MonoBehaviour
         /* Gate     */ new Puff { dust = new Color(0.62f, 0.55f, 0.42f), count = 2, size = 0.8f },
         /* Junk     */ new Puff { dust = new Color(0.45f, 0.42f, 0.40f), count = 3, size = 0.9f },
         /* Prop     */ new Puff { dust = new Color(0.58f, 0.56f, 0.52f), count = 3, size = 0.8f },
+        /* ConcreteWall */ new Puff { dust = new Color(0.66f, 0.65f, 0.62f), count = 6, size = 1.2f },
+        /* DirtMound    */ new Puff { dust = new Color(0.45f, 0.36f, 0.26f), count = 8, size = 1.4f },
     };
 
     // ---- public API ----
@@ -81,7 +85,7 @@ public class DebrisSystem : MonoBehaviour
         float a = yaw * Mathf.Deg2Rad, ca = Mathf.Cos(a), sa = Mathf.Sin(a);
         dir.y = 0f;
         dir = dir.sqrMagnitude < 1e-4f ? Vector3.zero : dir.normalized;
-        float speed = kind == DestructKind.House || kind == DestructKind.Rock ? 4f : kind == DestructKind.Vehicle ? 5f : 6f;
+        float speed = kind == DestructKind.House || kind == DestructKind.Rock || kind == DestructKind.ConcreteWall || kind == DestructKind.DirtMound ? 4f : kind == DestructKind.Vehicle ? 5f : 6f;
         foreach (var part in recipes[(int)kind])
         for (int k = 0; k < part.count; k++)
         {

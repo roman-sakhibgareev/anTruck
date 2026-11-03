@@ -38,3 +38,4 @@ Break = `ImpactFx.Hit` bursts + up to 14 plain cubes through `GibPool` (shared 1
 
 ## Implementation log
 - 2026-10-28: first version (see above). No editor access in this pass: the lead must compile and playtest.
+- 2026-11-03: props broken beyond the debris budget (far away, e.g. shelling from range or the nuke) now give a dust/smoke puff (`MapDestructibles.FarDust`, up to 1800 m, 12 per frame) instead of vanishing. Recipes for ConcreteWall/DirtMound.

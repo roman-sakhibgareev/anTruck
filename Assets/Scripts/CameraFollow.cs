@@ -191,9 +191,13 @@ public class CameraFollow : MonoBehaviour
                 bool aiming = TruckWeapons.ManualAim;
                 float k = degreesPerPixel * (aiming ? GameSettings.MouseSensitivityManual : GameSettings.MouseSensitivity);
                 if (Scoped && cam != null && baseFov > 0f) k *= cam.fieldOfView / baseFov;   // slower when zoomed in
-                yaw = Mathf.Repeat(yaw + delta.x * k, 360f);
                 float dir = (aiming ? GameSettings.InvertVerticalManual : GameSettings.InvertVertical) ? 1f : -1f;
-                pitch = pitch + dir * delta.y * k;
+                if (NukeCam.Active) NukeCam.Input(delta.x * k, dir * delta.y * k, 0f);   // missile camera owns the mouse
+                else
+                {
+                    yaw = Mathf.Repeat(yaw + delta.x * k, 360f);
+                    pitch = pitch + dir * delta.y * k;
+                }
                 idleTime = 0f;
             }
         }
@@ -219,7 +223,11 @@ public class CameraFollow : MonoBehaviour
         {
             float scroll = mouse.scroll.ReadValue().y;
             if (TruckWeapons.ManualAim && mouse.rightButton.wasPressedThisFrame) Scoped = !Scoped;
-            if (Mathf.Abs(scroll) > 0.01f)
+            if (NukeCam.Active)
+            {
+                if (Mathf.Abs(scroll) > 0.01f) NukeCam.Input(0f, 0f, scroll * zoomPerScroll * ZoomBoost * GameSettings.ZoomSpeed);
+            }
+            else if (Mathf.Abs(scroll) > 0.01f)
             {
                 float step = scroll * zoomPerScroll * ZoomBoost * GameSettings.ZoomSpeed;
                 if (Scoped) scopeFov = Mathf.Clamp(scopeFov - step * 4f, minScopeFov, maxScopeFov);
@@ -250,9 +258,18 @@ public class CameraFollow : MonoBehaviour
         Cursor.visible = true;
     }
 
+    bool snapNext;   // the missile camera just let go: jump back to the truck instead of sweeping across the map
+
     void LateUpdate()
     {
         if (target == null) return;
+
+        if (NukeCam.Step(transform, Time.deltaTime))
+        {
+            if (cam != null && baseFov > 0f) cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, baseFov, 1f - Mathf.Exp(-fovSmooth * Time.unscaledDeltaTime));
+            snapNext = true;
+            return;
+        }
 
         if (GarageOrbit)
         {
@@ -299,6 +316,13 @@ public class CameraFollow : MonoBehaviour
         Quaternion orbitRotation = Quaternion.Euler(pitch, yaw, 0f);
         Vector3 orbitPivot = manual ? ManualPivot() : target.position;
         Vector3 desiredPosition = orbitPivot + orbitRotation * new Vector3(0f, 0f, -(Scoped ? 0.05f : manual ? manualDistance : distance + speedPullBack * speedFeel));
+        if (snapNext)
+        {
+            snapNext = false;
+            smoothedPosition = desiredPosition;
+            velocity = Vector3.zero;
+            currentLookDir = Vector3.zero;
+        }
         smoothedPosition = Vector3.SmoothDamp(smoothedPosition, desiredPosition, ref velocity, positionSmoothTime);
         shake = Mathf.MoveTowards(shake, 0f, shakeDecay * Time.unscaledDeltaTime);
         Vector3 camPos = smoothedPosition + Random.insideUnitSphere * (shake * shake * shakeAmplitude);

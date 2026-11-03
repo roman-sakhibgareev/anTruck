@@ -10,7 +10,7 @@ public class PoiSystem : MonoBehaviour
     public static readonly List<PoiBuilding> Buildings = new List<PoiBuilding>();
     public static PoiSite[] Sites { get; private set; } = new PoiSite[0];
 
-    public static float DetailRange = 380f, FreeRange = 520f;
+    public static float DetailRange = 380f, FreeRange = 520f, DamagedRange = 1600f;
     const int ChecksPerFrame = 24;
     int cursor;
 
@@ -86,8 +86,9 @@ public class PoiSystem : MonoBehaviour
             if (b == null || b.Ruined) continue;
             Vector3 d = b.transform.position - eye; d.y = 0f;
             float dist = d.magnitude - Mathf.Max(b.Spec.width, b.Spec.depth) * 0.5f;
-            if (!b.DetailBuilt && dist < DetailRange && !built) { b.SetDetail(true); built = true; }   // one build per frame
-            else if (b.DetailBuilt && dist > FreeRange) b.SetDetail(false);
+            bool damaged = b.Stage > 0;   // the shell shows no damage: damaged buildings keep the full mesh much further out
+            if (!b.DetailBuilt && dist < (damaged ? DamagedRange : DetailRange) && !built) { b.SetDetail(true); built = true; }   // one build per frame
+            else if (b.DetailBuilt && dist > (damaged ? DamagedRange + 140f : FreeRange)) b.SetDetail(false);
         }
     }
 

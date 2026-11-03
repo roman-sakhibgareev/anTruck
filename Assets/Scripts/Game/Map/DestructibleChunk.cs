@@ -27,6 +27,16 @@ public class DestructibleChunk : MonoBehaviour
     public int Count => data != null ? data.Count : 0;
     public bool IsAlive(int i) => destroyed == null || !destroyed[i];
 
+    // Kind used for damage/debris. Chunks baked before ConcreteWall existed stored concrete fence sections as Rock
+    // (50 mm armour, unbreakable by small arms): a thin, long Rock footprint is read as a concrete wall instead.
+    public DestructKind Kind(int i)
+    {
+        var k = (DestructKind)data.kind[i];
+        if (k != DestructKind.Rock || data.halfX == null || data.halfX.Length <= i) return k;
+        float thin = Mathf.Min(data.halfX[i], data.halfZ[i]) * 2f, len = Mathf.Max(data.halfX[i], data.halfZ[i]) * 2f;
+        return thin < 1.2f && len >= 1.5f ? DestructKind.ConcreteWall : k;
+    }
+
     void OnEnable()
     {
         filter = GetComponent<MeshFilter>();
@@ -97,7 +107,7 @@ public class DestructibleChunk : MonoBehaviour
     {
         if (!IsAlive(i)) return false;
         if (hp == null) { hp = new float[data.Count]; for (int k = 0; k < hp.Length; k++) hp[k] = -1f; }
-        if (hp[i] < 0f) hp[i] = MapDestructibles.Params((DestructKind)data.kind[i]).hp;
+        if (hp[i] < 0f) hp[i] = MapDestructibles.Params(Kind(i)).hp;
         hp[i] -= damage;
         if (hp[i] > 0f) return false;
         Break(i, dir);
@@ -117,7 +127,7 @@ public class DestructibleChunk : MonoBehaviour
     // rebuilt from the saved destroyed list after a load).
     void SpawnRuin(int i)
     {
-        var kp = MapDestructibles.Params((DestructKind)data.kind[i]);
+        var kp = MapDestructibles.Params(Kind(i));
         if (kp.ruin <= 0f || !MapDestructibles.ClaimRuin(data.cx, data.cz, i)) return;
         var use = OwnMaterials(i, 3);
         if (use.Length == 0) return;
@@ -165,7 +175,7 @@ public class DestructibleChunk : MonoBehaviour
     public float LooseMass(int i)
     {
         float vol = 4f * Mathf.Max(0.1f, data.halfX[i]) * Mathf.Max(0.1f, data.halfZ[i]) * data.height[i] * 0.5f;
-        return Mathf.Clamp(vol * MapDestructibles.Params((DestructKind)data.kind[i]).density, 30f, 6000f);
+        return Mathf.Clamp(vol * MapDestructibles.Params(Kind(i)).density, 30f, 6000f);
     }
 
     // Cuts the object out of the chunk and re-creates it as a pushable physics body (built in Rebuild).
@@ -174,14 +184,14 @@ public class DestructibleChunk : MonoBehaviour
         if (!IsAlive(i)) return;
         MarkGone(i);
         pendingLoose.Add(new Pending { index = i, velocity = velocity });
-        var kp = MapDestructibles.Params((DestructKind)data.kind[i]);
+        var kp = MapDestructibles.Params(Kind(i));
         var r = data.posR[i];
         ImpactFx.Hit(new Vector3(r.x, r.y + data.height[i] * 0.3f, r.z), Vector3.up, dir, kp.metal ? ImpactFx.Surface.Metal : ImpactFx.Surface.Wall, kp.fxStrength * 0.5f);
     }
 
     void SpawnDebris(int i, Vector3 dir)
     {
-        var kind = (DestructKind)data.kind[i];
+        var kind = Kind(i);
         var kp = MapDestructibles.Params(kind);
         var r = data.posR[i];
         float h = data.height[i];
@@ -198,7 +208,11 @@ public class DestructibleChunk : MonoBehaviour
             ImpactFx.Hit(kp.bursts > 1 ? at : center, Vector3.up, dir, surface, kp.fxStrength);
         }
         Sfx.Play(Sfx.Id.Hit, center, Mathf.Clamp(0.6f + h * 0.05f, 0.6f, 1f), Mathf.Clamp(0.8f - h * 0.04f, 0.4f, 0.8f));
-        if (!MapDestructibles.DebrisBudget(center, DebrisSystem.PieceCount(kind))) return;
+        if (!MapDestructibles.DebrisBudget(center, DebrisSystem.PieceCount(kind)))
+        {
+            MapDestructibles.FarDust(kind, center, Mathf.Max(spreadX, spreadZ), h);   // far away: a dust cloud instead of pieces
+            return;
+        }
         var own = OwnMaterials(i, 3);
         var template = own.Length > 0 ? own[0] : meshRenderer.sharedMaterial;
         DebrisSystem.Burst(kind, new Vector3(r.x, r.y, r.z), spreadX, spreadZ, data.yaw != null && data.yaw.Length > 0 ? data.yaw[i] : 0f, h, dir, own, template);
