@@ -302,8 +302,28 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => perf != null && perf.Running ? "Замер идёт…" : "Замер производительности", () => { if (perf != null) perf.Begin(); });
         AddButton(() => perf != null && perf.Running ? "Замер идёт…" : "Замер пейзажа (трава)", () => { if (perf != null) perf.BeginScenery(); });
 
+        Group("Интерфейс");
+        AddButton(() => "Проверка UI через 3 с (F7)", () => StartCoroutine(AuditLater(false)));
+        AddButton(() => "Проверка UI x0.6/0.8/1.2 через 3 с", () => StartCoroutine(AuditLater(true)));
+
         BuildTabs();
         SetTab(0);
+    }
+
+    // Delay lets you close F1 and open the screen to check (menus run at timeScale 0: realtime wait).
+    System.Collections.IEnumerator AuditLater(bool allScales)
+    {
+        visible = false;
+        panel.SetActive(false);
+        Toast("Проверка UI через 3 с: откройте нужный экран");
+        yield return new WaitForSecondsRealtime(3f);
+        RunAudit(allScales);
+    }
+
+    void RunAudit(bool allScales)
+    {
+        int n = allScales ? UiAudit.RunAllScales() : UiAudit.Run();
+        Toast(n == 0 ? "Проверка UI: замечаний нет" : $"Проверка UI: {n} замечаний (консоль, ui_audit.txt)");
     }
 
     void Toast(string message)
@@ -538,6 +558,7 @@ public class DebugOverlay : MonoBehaviour
         FpsStress.Update(options, Time.deltaTime);
         stressText.text = FpsStress.Active ? FpsStress.Label(ants.AliveCount, fps) : "";
 
+        if (kb != null && DevMode.Enabled && kb.f7Key.wasPressedThisFrame) RunAudit(false);
         if (kb != null && DevMode.Enabled && kb.f5Key.wasPressedThisFrame) showCoords = !showCoords;
         var truck = showCoords ? game.LocalTruck : null;
         if (truck != null)

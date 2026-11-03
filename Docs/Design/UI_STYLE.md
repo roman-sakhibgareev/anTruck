@@ -1,6 +1,6 @@
 # UI style: Soviet 1970s-80s
 
-**Status:** Style kit built (procedural placeholder art). Applied to every player-facing screen: pause, level-up, main menu, HUD, settings, save slots, confirm, death/defeat, garage (incl. the base window), minimap and big map with legend. Player UI size is a setting (default 80%); the top-right stats panel has three modes (hidden / compact / full). Elite markers (name, riveted bar, outlined affix icons) and the queen/anthill bars use the style too. Everything player-facing is now styled; only the debug menus stay plain. Debug menus (F1/F3, `TuningPanel`) stay plain and unscaled on purpose.
+**Status:** Style kit built (procedural placeholder art). Applied to every player-facing screen: pause, level-up, main menu, HUD, settings, save slots, confirm, death/defeat, garage (incl. the base window), minimap and big map with legend. Player UI size is a setting (default 80%); the top-right stats panel has three modes (hidden / compact / full). Elite markers (name, riveted bar, outlined affix icons) and the queen/anthill bars use the style too. Everything player-facing is now styled; only the debug menus stay plain. Debug menus (F1/F3, `TuningPanel`) stay plain and unscaled on purpose. **Layout rules** (type scale, alignment, fitting) and the `UiAudit` checker: section "UI rules" below; the existing screens are not migrated to them yet (audit 2026-11-03 findings in Known gaps).
 
 ## Look
 Olive-drab scuffed metal plates, yellowed poster paper with a red header band, Impact headings, Courier New typed body text, cream-on-olive text. Ant mess: droppings and acid stains on the buttons, chewed button corners, small ants wandering over the panels that scatter from the mouse cursor.
@@ -21,6 +21,45 @@ All key bindings live on the pause menu's Помощь page (`MenuUI.BuildHelp`)
 - Impact (`head: true`) for titles/numbers, **never bold**; Courier New **Bold** for body (`SovietUI.Body` / `Label(head:false)`). No `<b>` in game strings.
 - Colours only from `SovietUI`: `Cream` (text), `Ink` (on paper/dials), `Amber` (highlight), `Danger` (bad), `Good` (pale sage, replaces neon green), `Muted`. Strings use `SovietUI.Rich.Hi/Bad/Ok/Mute/Small`. Ammo-type tints and map-legend dots keep their own colours on purpose.
 - Applied to: HUD, death/defeat panels (now Soviet label + button), menus, gauges, garage text, minimap legend, group-intent labels.
+
+## UI rules (2026-11-03) — read before adding or changing any player UI
+Checked by `UiAudit` (F7, or F1 > Интерфейс). Run it on every screen you touch, at UI size 0.6 / 0.8 / 1.2 (the second F1 button, or `UiAudit.RunAllScales()` from eval), and leave no new findings.
+
+**Building blocks**
+- Text only through `SovietUI.Label` (Impact, titles/numbers) or `SovietUI.Body` (bold Courier, everything else). Never `UIFactory.Text`, `AddComponent<Text>` or another font in player UI (debug UI is exempt).
+- Colours from the `SovietUI` palette / `Rich` helpers; behind text on metal use `SovietUI.Inset` (`InsetColor`, one alpha). Full-screen dimmer = `SovietUI.Dim`.
+- Backgrounds: screen/dialog = `LargePanel`; tall side panel = `SidePanel`; small HUD plate = `Panel`/`Slab`; heading banner = `RedPlate`; gauges = `DashPlate`; list rows/buttons = `Button` (menus) or `FlatButton` (garage, dense lists).
+
+**Sizes** — only `SovietUI.Size` steps (canvas px at 1920x1080, UI size 1.0):
+
+| Step | px | Use |
+|---|---|---|
+| Hint | 16 | key hints, footnotes, map legend |
+| Small | 18 | secondary lines, list-row details, inline `<size>` notes |
+| Body | 20 | body text, descriptions, HUD info |
+| Row | 24 | list rows, list buttons, setting names |
+| Sub | 28 | sub-headings, menu buttons, card titles |
+| Head | 34 | panel headings (red banner) |
+| Title | 40 | screen titles |
+| Big | 54 | big numbers (timer, gauges, streak letter) |
+| Hero | 72 | game title, death/defeat headline |
+
+Applies to `fontSize`, button sizes, best-fit min/max and `<size=N>` tags. Write `SovietUI.Size.Row`, not `24`. At UI size 0.6, Hint is ~10 screen px at 1080p: text that must stay readable is Body or larger.
+
+**Alignment**
+- Single-line labels in a plate: `MiddleLeft` (names), `MiddleRight` (values, prices, counts), `MiddleCenter` (buttons, titles, stamps).
+- Multi-line text: `UpperLeft`; give the box room for its longest real string (the audit measures the actual text).
+- Padding inside a plate: 12 px left/right, 6 px top/bottom (what `SovietUI.Button` uses). Don't set your own offsets per label.
+- Vertical centring is done by `TextNudge` (added by `Label`). Don't hand-nudge positions to fix "text sits low": fix the nudge factor instead.
+
+**Fitting** — every label in a fixed-size box picks one, on purpose:
+- wraps, and the box is tall enough for the longest string at every UI size, or
+- `SovietUI.Fit(text, minStep)`: shrinks down to one step (e.g. Row -> Small), never further.
+- Groups of buttons/rows (a list, a menu column) share one size: `SovietUI.EqualizeLabels(labels)` after their text is set. Buttons that each best-fit on their own end up at different sizes.
+- Rich `<size>` tags are ignored by best fit: a label with them must fit without shrinking.
+
+**What the audit reports** (`persistentDataPath/ui_audit.txt`, console, red numbered boxes for 8 s)
+`font` (not Head/Body), `size` (off the scale), `overflow` (ink outside its own rect; top/bottom 2 px, left/right 4 px slack), `outside panel` (ink outside the nearest plate/inset; scroll masks and full-screen dimmers skipped), `off-centre` (single-line middle-anchored text, threshold max(3 px, 12% of size); descenders count, so `дорога`-type words can false-alarm), `too small` (< 12 screen px), `shrunk` (best fit below 75% of its size), `uneven buttons` (sibling plate buttons rendering > 2 px apart).
 
 ## Stats panel (top right)
 `GameSettings.StatsPanel` (PlayerPrefs `ui.stats`): 0 hidden, 1 compact (default: kills, clock and weather, weapon, range / damage / rate in three lines, 350x104 px), 2 full (the old 430x290 list with clock and headlight line). Key `I` cycles the modes (a toast names the mode); Settings has a row "Статистика". The ammo strip sits under the plate and moves up when it shrinks or hides (`GameUI.ApplyStatsLayout`).
@@ -57,6 +96,7 @@ All key bindings live on the pause menu's Помощь page (`MenuUI.BuildHelp`)
 | UI-size slider writes the setting on pointer-up only (value text updates live) | `UiScale` rescales the canvas, i.e. the menu under the cursor, so live writes would make the handle jump away mid-drag. |
 
 ## Known gaps
+- First UiAudit run (2026-11-03, 2177x1225, main menu, HUD, pause, settings, graphics, help, garage weapon page, base window; all three UI sizes): ~1000 off-scale size findings (everything predates the scale), plus real layout bugs: HUD info text spills 6 px below its plate at the default 0.8; base-window card `Info` spills 4-5 px below at all sizes; Graphics hint 6 px below; start-quest reward 3-5 px below; garage hint 4 px below (and 30 px above at 1.2); settings camera-follow name 2 px below; garage left list buttons render at 17..21 px (uneven); main-menu title 84 (off-scale); at 0.6 a lot of HUD/garage text is 9.5-11.6 screen px (target-mode line, gauges units, skill names, garage option rows). Not yet fixed: that is the migration pass.
 - Typography rework (2026-10-10): compiled, **not seen in game**. Bold Courier is wider, so fixed rects (HUD info plate, garage details, slot cards) may wrap. Centring: user reported text sitting low (timer, bars). Fixed with `TextNudge` (mesh effect lifting glyphs by 0.11 x size for Impact, 0.07 x size for Courier, added in `SovietUI.Label`); verified on timer, HP/cargo bars and menu buttons by zoomed screenshots. Plain `UIFactory.Text` labels (debug panels, flat garage backgrounds) are not nudged. `Elites.cs` glyph/name and death/defeat backgrounds untouched. Garage backgrounds still plain.
 - Only viewed in editor screenshots at 1280x720 (pause menu, and level-up with fake options). Not played through at full resolution, not mouse-tested: hover/press feel, click-through of cards, 1/2/3 keys after the restyle, ants fleeing the cursor.
 - Level-up screenshot was taken with the main-menu canvas drawn over it (menu is sorted above the HUD), not in a real game session.
@@ -89,3 +129,4 @@ All key bindings live on the pause menu's Помощь page (`MenuUI.BuildHelp`)
 - 2026-10-10 (3): text was visibly low in its plates (I had wrongly called it centred from full-size screenshots). Added `TextNudge`; checked with zoomed crops.
 - 2026-10-10 (4): gear and speed numbers moved below the needle hub (-40/-36) and shrunk (52/44) so the needle no longer covers them; unit/surface/rpm lines moved down. Seen in a zoomed screenshot at idle only, not while driving.
 - 2026-10-10 (6): Help page in the pause menu, HUD tips line removed, pause plate re-spaced. Compiled/visuals not yet checked.
+- 2026-11-03: UI rules + `UiAudit` (F7 / F1 > Интерфейс; `Game/UI/UiAudit.cs`), `SovietUI.Size` scale, `Fit`, `EqualizeLabels`, `InsetColor`; `UIFactory.ApplyUiScale(float)` / `IsPlayerCanvas`. Fixed: `TextNudge` treated `fontSizeUsedForBestFit` as canvas units, but Unity reports it in screen px (measured: 20 at scale 0.907 -> 18), so best-fit labels were lifted by the wrong amount (x scale factor). The audit generates its own glyphs (the Text's cached ones are stale for a frame after a scale change; first run reported fake 86 px spills). Run on the screens listed in Known gaps; no screen migrated yet.

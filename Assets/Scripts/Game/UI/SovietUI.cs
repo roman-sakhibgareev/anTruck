@@ -18,6 +18,67 @@ public static class SovietUI
     public static readonly Color Good = new Color(0.62f, 0.82f, 0.42f);
     public static readonly Color Muted = new Color(0.66f, 0.62f, 0.50f);
 
+    // Dark translucent field behind text on metal (one alpha for every screen).
+    public static readonly Color InsetColor = new Color(0.03f, 0.04f, 0.02f, 0.62f);
+
+    // Type scale in canvas px at the 1920x1080 reference (UI size 1.0). Use only these steps for
+    // fontSize, Button/Label sizes, best-fit min/max and <size=N> tags; UiAudit (F7) flags any other.
+    // Rules: Docs/Design/UI_STYLE.md, "UI rules".
+    public static class Size
+    {
+        public const int Hint = 16;   // key hints, footnotes, legend
+        public const int Small = 18;  // secondary lines, list-row details, inline <size> notes
+        public const int Body = 20;   // body text, descriptions, HUD info lines
+        public const int Row = 24;    // list rows, buttons in lists, setting names
+        public const int Sub = 28;    // sub-headings, menu buttons, card titles
+        public const int Head = 34;   // panel headings (red banner)
+        public const int Title = 40;  // screen titles
+        public const int Big = 54;    // big numbers (timer, gauges, streak letter)
+        public const int Hero = 72;   // game title, death/defeat headline
+        public static readonly int[] Steps = { Hint, Small, Body, Row, Sub, Head, Title, Big, Hero };
+
+        public static bool IsStep(int size) => System.Array.IndexOf(Steps, size) >= 0;
+
+        public static int Nearest(int size)
+        {
+            int best = Steps[0];
+            foreach (int s in Steps) if (Mathf.Abs(s - size) < Mathf.Abs(best - size)) best = s;
+            return best;
+        }
+    }
+
+    // A label in a fixed box: keeps its size when it fits, shrinks down to `min` (a Size step) when not.
+    public static Text Fit(Text text, int min)
+    {
+        text.resizeTextForBestFit = true;
+        text.resizeTextMaxSize = text.fontSize;
+        text.resizeTextMinSize = Mathf.Min(min, text.fontSize);
+        return text;
+    }
+
+    // Buttons of one group share one label size: the smallest best-fit result among them. Call once the
+    // labels have their final text and rects (under an active canvas). It freezes the size: call it
+    // again after changing the texts.
+    public static void EqualizeLabels(System.Collections.Generic.IList<Text> labels)
+    {
+        Canvas.ForceUpdateCanvases();
+        int min = int.MaxValue;
+        foreach (var l in labels)
+        {
+            if (l == null) continue;
+            int used = l.resizeTextForBestFit && l.cachedTextGenerator.fontSizeUsedForBestFit > 0
+                ? Mathf.FloorToInt(l.cachedTextGenerator.fontSizeUsedForBestFit / Mathf.Max(1e-5f, l.pixelsPerUnit)) : l.fontSize;
+            min = Mathf.Min(min, used);
+        }
+        if (min == int.MaxValue) return;
+        foreach (var l in labels)
+        {
+            if (l == null) continue;
+            l.resizeTextForBestFit = false;
+            l.fontSize = min;
+        }
+    }
+
     public static string Hex(Color c) => ColorUtility.ToHtmlStringRGB(c);
 
     // Palette-bound rich text: use these instead of raw <color=#...> / <b> in player-facing strings.
@@ -112,7 +173,7 @@ public static class SovietUI
     // Dark translucent field inset into a plate (text on busy metal stays readable).
     public static Image Inset(string name, Transform parent)
     {
-        var image = UIFactory.Image(name, parent, new Color(0.03f, 0.04f, 0.02f, 0.62f));
+        var image = UIFactory.Image(name, parent, InsetColor);
         image.raycastTarget = false;
         return image;
     }
@@ -261,8 +322,9 @@ public class TextNudge : UnityEngine.UI.BaseMeshEffect
         if (!IsActive() || vh.currentVertCount == 0) return;
         var text = graphic as Text;
         if (text == null) return;
+        // fontSizeUsedForBestFit is in screen pixels (font size x canvas scale), the mesh is in canvas units.
         float size = text.resizeTextForBestFit && text.cachedTextGenerator.fontSizeUsedForBestFit > 0
-            ? text.cachedTextGenerator.fontSizeUsedForBestFit : text.fontSize;
+            ? text.cachedTextGenerator.fontSizeUsedForBestFit / Mathf.Max(1e-5f, text.pixelsPerUnit) : text.fontSize;
         float dy = size * lift;
         var v = new UIVertex();
         for (int i = 0; i < vh.currentVertCount; i++)

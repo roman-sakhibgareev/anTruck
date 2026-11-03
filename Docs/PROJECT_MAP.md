@@ -40,6 +40,7 @@ Folders: Ants, Base, Cards, Core, Economy, Environment, Quests, Save, Skills, Tr
 
 ## UI
 - All UI is built in code (uGUI): `UIFactory` (canvases, layout), `SovietUI` (player-facing style; debug UI stays plain `UIFactory`).
+- Before adding/changing player UI: rules in `Docs/Design/UI_STYLE.md` "UI rules" (sizes only from `SovietUI.Size`, `Fit`/`EqualizeLabels`), then check the screen with `UiAudit` (F7; `UiAudit.RunAllScales()` from eval).
 - `GameUI.Build` = HUD (also creates `CardsPanel` in `Awake`); `UI/MenuUI.cs` = menus, slots, settings, stats, Help (`BuildX` in `Awake`, `ShowX` to open); `UI/GarageUI.cs` + `GarageView.cs` = garage. Systems reach UI via `GameManager.Instance.ui/menu/garage` (e.g. `ui.ShowToast`). New screen: add `BuildX/ShowX` in `MenuUI` (no central screen registry found). Pause: `GameManager.SetPause(PauseReason, bool)`. Base window tabs (`UI/BaseWindow.cs`): add to `TabNames` + the tab switch; «Заставы»/«Задания» = TownSystem. Garage ammo-only mode: `GarageUI.OpenAmmoShop` (outposts).
 
 ## Pitfalls

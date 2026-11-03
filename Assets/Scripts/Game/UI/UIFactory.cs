@@ -45,11 +45,27 @@ public static class UIFactory
     }
 
     // Re-applies the UI scale setting to every player canvas.
-    public static void ApplyUiScale()
+    public static void ApplyUiScale() => ApplyUiScale(GameSettings.UiScale);
+
+    // Any scale, without touching the setting (UiAudit checks screens at 0.6 / 0.8 / 1.2 with it).
+    // Toggling the scaler makes it re-apply now instead of on its next Update.
+    public static void ApplyUiScale(float scale)
     {
-        var reference = new Vector2(1920f, 1080f) / GameSettings.UiScale;
+        var reference = new Vector2(1920f, 1080f) / scale;
         scalers.RemoveAll(s => s == null);
-        foreach (var s in scalers) s.referenceResolution = reference;
+        foreach (var s in scalers)
+        {
+            s.referenceResolution = reference;
+            if (s.isActiveAndEnabled) { s.enabled = false; s.enabled = true; }
+        }
+    }
+
+    // True for canvases that follow the UI scale setting (player UI); false for debug canvases.
+    public static bool IsPlayerCanvas(Canvas canvas)
+    {
+        if (canvas == null) return false;
+        var scaler = canvas.GetComponent<CanvasScaler>();
+        return scaler != null && scalers.Contains(scaler);
     }
 
     public static Image Image(string name, Transform parent, Color color)

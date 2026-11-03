@@ -26,3 +26,4 @@
 
 ## Implementation log
 - 2026-10-10: tabs + reset + 3 slots + reset on new game.
+- 2026-11-03: tab «Интерфейс» (UI audit now / at 0.6-0.8-1.2, 3 s delay to open the screen) and key F7 (audit what is on screen): `UiAudit`, rules in UI_STYLE.md.
