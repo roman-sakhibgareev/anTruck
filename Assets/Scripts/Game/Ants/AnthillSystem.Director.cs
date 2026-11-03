@@ -57,7 +57,10 @@ public partial class AnthillSystem
     float NightMul => 1f + 0.25f * dirNight * (1f - dirCamp);
     // Overall anger multiplier on the raw pressure (x1.5 since 2026-11-02).
     const float DirAnger = 1.5f;
-    public float Pressure => Mathf.Clamp01((0.15f + 0.45f * Dominance + 0.4f * dirRating + 0.3f * dirCamp + 0.15f * StyleFast + 0.1f * TownSystem.InfestedShare) * NightMul * DirAnger * Balance.Anger)
+    // POIs held by ants embolden them. Measured 2026-11-03 (untouched game): share 0 at start, 0.2 by ~20 min,
+    // plateau 0.3 for 5+ h. 0.35 -> about +0.16 pressure at the plateau, 0 when the player has cleared them all.
+    const float DirPoiWeight = 0.35f;
+    public float Pressure => Mathf.Clamp01((0.15f + 0.45f * Dominance + 0.4f * dirRating + 0.3f * dirCamp + 0.15f * StyleFast + DirPoiWeight * TownSystem.InfestedShare) * NightMul * DirAnger * Balance.Anger)
                              * (1f - Stress) * Difficulty.PressureMul;
     public float AttackBudget => dirBudget;
     public int Attackers => dirAttackers;
@@ -328,7 +331,7 @@ public partial class AnthillSystem
         !Difficulty.Directed ? "director: off (Hardcore timers)" :
         $"director: pressure {Pressure:0.00} (stress {Stress:0.00}, dominance {Dominance:0.00}, truck {dirRating:0.00}/peak {dirPeakRating:0.00}), " +
         $"attackers {dirAttackers}/{dirBudget:0}, {(dirRelaxing ? $"RELAX {Mathf.Max(0f, dirRelaxUntil - GameTime):0} s" : "active")}, " +
-        $"{(dirProvoked ? "provoked" : "not provoked")}{(EvolutionHeld ? ", evolution held" : "")}\n" +
+        $"{(dirProvoked ? "provoked" : "not provoked")}{(EvolutionHeld ? ", evolution held" : "")}, POI infested {TownSystem.InfestedShare:0.00}\n" +
         $"behaviour: camping {dirCamp:0.00}, fast {StyleFast:0.00} (speed {dirSpeedAvg:0} m/s, ram {dirRamShare * 100f:0}%), static {dirStill:0.00}, night {dirNight:0.00} (x{NightMul:0.00}), truck dps {TruckDps(GameManager.Instance != null ? GameManager.Instance.LocalTruck : null):0}\n" +
         AntAdaptation.Report();
 

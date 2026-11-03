@@ -88,7 +88,7 @@ None right now.
 - `Game/Towns/TownTypes.cs`: `TownOwner`, `TownPerk`, `TownMissionKind` (append-only), save classes `TownSave` / `TownSiteSave` / `TownMissionSave` (`SaveData.towns`, null in old saves = fresh state).
 - `Game/Towns/TownSystem.cs` (core: sites, ownership poll, clear reward, map marks, E dispatch, debug) + partials `.Streets` (sight block, ambush), `.Pumps`, `.Caches`, `.Survivors` (signal, rescue, perks), `.Outposts` (+ `OutpostTower`), `.Missions`. `TownProps.cs` = placeholder primitives.
 - `Ants/AnthillSystem.Towns.cs`: `SpawnAmbush`, `RouseNear`, `LaunchRaidAt` (raid at a point, Director budget when Directed).
-- Hooks: `GameManager` (Create/Begin/Capture, E after garage close), `AntManager.GroupIntent` (`TownSystem.Sees`), `AnthillSystem.Colonies.IsFreeSite` (`BlocksSettle`), `Director.Pressure` (+0.1 x infested share), `GameUI.HintText`, `MinimapUI` (`GetMarks`), `ProjectileSystem` (pump hits), `PoiSystem.Blast` (pump), `GarageView`/`WorldActions` (cache lock, ammo-only shop), `BaseTowers` / `AmmoInfo.TowerPrice` / `FogOfWar.RevealRadius` (perks), `BaseWindow` tabs «Заставы» / «Задания», F1 POI group in `DebugOverlay`.
+- Hooks: `GameManager` (Create/Begin/Capture, E after garage close), `AntManager.GroupIntent` (`TownSystem.Sees`), `AnthillSystem.Colonies.IsFreeSite` (`BlocksSettle`), `Director.Pressure` (+`DirPoiWeight` 0.35 x infested share), `GameUI.HintText`, `MinimapUI` (`GetMarks`), `ProjectileSystem` (pump hits), `PoiSystem.Blast` (pump), `GarageView`/`WorldActions` (cache lock, ammo-only shop), `BaseTowers` / `AmmoInfo.TowerPrice` / `FogOfWar.RevealRadius` (perks), `BaseWindow` tabs «Заставы» / «Задания», F1 POI group in `DebugOverlay`.
 
 ## Decisions and deviations from the plan
 | Topic | Built | Why |
@@ -109,9 +109,8 @@ None right now.
 
 ## Known gaps
 - All props are primitives (pump, crate, flare, sandbags, tower, mounds); Blender rows 38-42.
-- Balance is a first pass; tune with the F1 POI buttons. Director pressure input not tuned in play.
+- Balance is a first pass; tune with the F1 POI buttons.
 - Survivors have no figures; the flare is a light + sphere.
-- Hold missions are also offered for sites without an outpost (meaning: build one and hold it).
 
 ## Blender needs
 Rows 38-42 in Docs/Blender/REQUESTS.md: infested dressing, fuel pump (+ wreck), weapon cache crate, survivor flare + figures, outpost kit (sandbags, watchtower with gun, flag, lamp). All placeholders now.
@@ -120,3 +119,4 @@ Rows 38-42 in Docs/Blender/REQUESTS.md: infested dressing, fuel pump (+ wreck), 
 - 2026-11-03: plan written.
 - 2026-11-03: user answers recorded (rocket caches instead of new items, perks, outpost services, retake yes, Hardcore parked).
 - 2026-11-03: phases 0-7 built (Towns/*.cs, hooks listed above). Offline Roslyn compile, then play-tested in slot 3: 10 sites, pumps refuel, cache unlocks buying (ids fixed to `weapon_*`), outpost repair/refuel/ammo shop, a raid takes an outpost, survivors rescued + delivered (Mechanic heals 1%/10 s), Recover mission pays, clearing pays, base tabs render. Fixes from the test: ambush delay/distance, outpost drain/tower tuning, cache never shares the pump building, ammo-only garage hides other pages, debug clear overkills hills.
+- 2026-11-03: Hold missions only for a standing outpost (offer and validity). Director POI input 0.1 -> 0.35 (`DirPoiWeight`): measured share 0 at start, 0.2 at ~20 min, plateau 0.3 for 5+ h, so 0.1 added under 0.05 pressure; now ~+0.16 at the plateau. Share shown in `DirectorReport`.

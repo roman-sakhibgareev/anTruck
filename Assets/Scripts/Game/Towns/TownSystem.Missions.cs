@@ -85,7 +85,7 @@ public partial class TownSystem
             case TownMissionKind.Clear:
             case TownMissionKind.Raze: return st.Owner == TownOwner.Infested;
             case TownMissionKind.Recover: return !st.s.cacheTaken;
-            case TownMissionKind.Hold: return st.Owner == TownOwner.Outpost || CanBuildOutpost(st);
+            case TownMissionKind.Hold: return st.Owner == TownOwner.Outpost;
             case TownMissionKind.Rescue: return survivorSite == m.site;
         }
         return false;
@@ -106,7 +106,8 @@ public partial class TownSystem
                 if (st.ruinedShare < 0.3f) candidates.Add(NewMission(TownMissionKind.Raze, st, 0.8f));
             }
             if (st.cacheWeapon != null && !st.s.cacheTaken) candidates.Add(NewMission(TownMissionKind.Recover, st, 0.7f));
-            if (st.Owner == TownOwner.Outpost || CanBuildOutpost(st)) candidates.Add(NewMission(TownMissionKind.Hold, st, 0.9f));
+            // Only for a standing outpost (the player built it first).
+            if (st.Owner == TownOwner.Outpost) candidates.Add(NewMission(TownMissionKind.Hold, st, 0.9f));
         }
         while (open < MaxOffers && candidates.Count > 0)
         {
