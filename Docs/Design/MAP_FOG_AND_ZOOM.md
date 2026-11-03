@@ -1,5 +1,7 @@
 # Map fog of war and zoom
 
+> **2026-11-03:** the fog behaviour below (reveal-only, live markers on any explored cell, no fog on the minimap) is superseded by [MAP_INTEL.md](MAP_INTEL.md) (live vision + last-seen memory + radar). Zoom/pan/re-center are unchanged.
+
 **Status:** built and compiled; fog, zoom, pan, re-center and the F1 "reveal all" toggle checked once in the editor (screenshots at zoom 1 and 4). Mouse drag, wheel and buttons not exercised by real input (driven through reflection). Save round trip tested on the grid class only.
 
 ## Behaviour
@@ -51,3 +53,4 @@
 ## Implementation log
 
 - 2026-10-17: fog grid + save + debug toggle; big map zoom/pan/re-center; Help page line.
+- 2026-11-03: fog model replaced by MAP_INTEL.md (truck reveal radius 200 -> 250 m, `RevealAround` removed).

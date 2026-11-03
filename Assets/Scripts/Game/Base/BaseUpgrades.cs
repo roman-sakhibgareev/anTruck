@@ -73,6 +73,14 @@ public static class BaseUpgrades
     public const float NukeGiantDamageNear = 0.9f;      // share of max HP a giant loses at the centre ...
     public const float NukeGiantDamageFar = 0.4f;       // ... and at the edge of the radius
 
+    // ---------- Radar (Docs/Design/MAP_INTEL.md) ----------
+    public const int MaxRadar = 2;
+    public static readonly PriceList RadarPrice = new PriceList(600, 1125);   // tier 1, tier 2
+    public static float RadarLiveRadius(int tier) => tier >= 2 ? 800f : tier == 1 ? 450f : 0f;     // always live on the maps
+    public static float RadarScanRadius(int tier) => tier >= 2 ? 3600f : tier == 1 ? 1800f : 0f;   // the sector sweep reaches this far
+    public static float RadarScanInterval(int tier) => tier >= 2 ? 3f : 6f;                         // seconds per sector
+    public static string RadarName(int n) => n <= 0 ? "Нет" : n == 1 ? "Радар П-12" : "Радар П-18";
+
     public static string LayerName(int n) => n <= 0 ? "Одна стена" : n == 1 ? "Две стены" : "Три стены";
     public static string ThornName(int n) => n <= 0 ? "Нет" : n == 1 ? "Шипы" : "Шипы и колючая проволока";
     public static string LampName(int n) => n <= 0 ? "Нет" : n == 1 ? "Тёплый свет" : "Яркий белый свет";

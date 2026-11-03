@@ -146,6 +146,7 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => CommandCenter.Instance != null && CommandCenter.Instance.Built ? $"Штаб: боеголовки {CommandCenter.Instance.Warheads}, перезарядка {CommandCenter.Instance.CooldownLeft:0} с (выдать)" : "Штаб: построить и выдать", CommandCenter.DebugGrant);
         AddButton(() => "Штаб: удар на 400 м впереди (6 с)", CommandCenter.DebugStrikeAhead);
         AddButton(() => "Штаб: сбросить перезарядку", CommandCenter.DebugResetCooldown);
+        AddButton(() => BaseRadar.Instance != null ? $"Радар: ур. {BaseRadar.Instance.Tier} (след.)" : "Радар: нет базы", BaseRadar.DebugCycle);
         AddToggle(() => BiomassSystem.MergeEnabled, v => BiomassSystem.MergeEnabled = v, "Слияние сфер");
         AddButton(() => { var b = GameManager.Instance?.biomass; return b == null ? "Сфер: -" : $"Сфер: {b.ActiveCount} (слито {b.MergedCount}); +300 тест"; }, () => GameManager.Instance?.biomass?.DebugStress(GameManager.Instance.LocalTruck, 300));
         AddStepper(() => $"Громкость: {Sfx.MasterVolume * 100f:0}%", () => Sfx.MasterVolume = Mathf.Max(0f, Sfx.MasterVolume - 0.1f), () => Sfx.MasterVolume = Mathf.Min(1.5f, Sfx.MasterVolume + 0.1f));

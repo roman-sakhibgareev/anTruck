@@ -186,7 +186,7 @@ public partial class TownSystem
     {
         foreach (var m in missions)
             if (m.accepted)
-                list.Add(new Mark { pos = sites[m.site].center, px = 40f, color = new Color(1f, 0.8f, 0.2f, 0.35f + 0.5f * pulse), icon = MarkIcon.Ring, always = true });
+                list.Add(new Mark { pos = sites[m.site].center, px = 40f, color = new Color(1f, 0.8f, 0.2f, 0.35f + 0.5f * pulse), icon = MapIcon.Ring, always = true });
     }
 
     // ---- hooks from the other phases ----

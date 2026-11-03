@@ -4,11 +4,12 @@ using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 // Maps of the ant world. The corner minimap is centred on the truck; the big map (fullMap,
-// toggled with M) shows the whole terrain. Markers: the base (red and pulsing while it is
-// attacked), anthills by level (grey = ruins), young queens on expedition (purple ring and
-// dot) and their construction sites (yellow ring), raids (orange, size by numbers; storming
-// ones red and pulsing), other trucks. On the minimap an arrow on the edge points to the base
-// when it is off the map (red while the base is attacked). Markers are pooled UI images.
+// toggled with M) shows the whole terrain. Both draw what MapIntel knows (Docs/Design/MAP_INTEL.md):
+// unexplored ground is dark, explored ground out of sight is dimmed and shows the objects as they were
+// last seen (dimmed icons), ground in sight (truck, base, radar, outposts) shows live objects and single
+// ants. Names of POIs and villages are labelled. The base, the truck, missions, survivors, outposts and
+// the radar ignore the fog. On the minimap an arrow on the edge points to the base when it is off the
+// map (red while the base is attacked). Markers and labels are pooled UI objects.
 public class MinimapUI : MonoBehaviour
 {
     public GameManager game;
@@ -21,22 +22,12 @@ public class MinimapUI : MonoBehaviour
     [Tooltip("World metres shown across the minimap (the big map shows the whole terrain).")]
     public float viewSize = 700f;
 
-    static readonly Color SiteColor = new Color(1f, 0.85f, 0.2f);
-    static readonly Color ForagerColor = new Color(0.4f, 0.9f, 0.9f, 0.9f);
-    static readonly Color ForagerLoadedColor = new Color(0.5f, 1f, 0.35f, 0.95f);
-    static readonly Color QueenColor = new Color(0.85f, 0.35f, 1f);
-    static readonly Color RaidColor = new Color(1f, 0.55f, 0.1f);
-    static readonly Color SiegeColor = new Color(1f, 0.1f, 0.1f);
-    static readonly Color RuinsColor = new Color(0.45f, 0.45f, 0.45f);
     static readonly Color AntDotColor = new Color(0.95f, 0.2f, 0.15f, 0.9f);
     const int MaxRadarAnts = 200;
-    static readonly Color HiveColor =new Color(0.3f, 1f, 0.35f);
-    // Town outlines on the big map by how covered they are: 0, 1, 2+ shields.
-    static readonly Color[] TownColors = { new Color(1f, 1f, 1f, 0.25f), new Color(1f, 0.8f, 0.2f, 0.4f), new Color(1f, 0.2f, 0.15f, 0.55f) };
+    const float StaleAlpha = 0.75f;          // remembered (not live) icons
     static readonly Color BaseColor = new Color(0.85f, 0.85f, 0.85f);
     static readonly Color StarColor = new Color(0.85f, 0.12f, 0.08f);
     static readonly Color PlayerColor = new Color(0.3f, 0.9f, 1f);
-    static readonly Color OtherTruckColor = new Color(0.95f, 0.95f, 0.95f);
 
     Transform player => game.LocalTruck.transform;
 
@@ -47,7 +38,10 @@ public class MinimapUI : MonoBehaviour
     Image baseArrowImage;
     readonly List<Image> markers = new List<Image>();
     int usedMarkers;
-    Sprite dot, ring, triangle, square, star;
+    readonly List<Text> labels = new List<Text>();
+    int usedLabels;
+    RectTransform labelLayer;
+    Sprite triangle;
     bool open;
     float scale;                       // pixels per metre
 
@@ -59,12 +53,6 @@ public class MinimapUI : MonoBehaviour
     bool dragging;
     Vector3 panCenter;
     RectTransform terrainRt, fogRt;
-    Texture2D fogTexture;
-    Color32[] fogPixels;
-    int fogVersion = -1;
-    bool fogDebug;
-    bool alwaysShow;                   // base markers ignore the fog
-    readonly List<TownSystem.Mark> townMarks = new List<TownSystem.Mark>();
     Text zoomLabel;
     Canvas canvas;
 
@@ -83,11 +71,7 @@ public class MinimapUI : MonoBehaviour
             BigMapOpen = false;
             FogOfWar.Configure(terrain);
         }
-        dot = CircleSprite(false);
-        ring = CircleSprite(true);
         triangle = TriangleSprite();
-        square = SquareSprite();
-        star = StarSprite();
         Build();
     }
 
@@ -193,23 +177,6 @@ public class MinimapUI : MonoBehaviour
         nukeLaunchButton.interactable = ok;
     }
 
-    void UpdateFog()
-    {
-        if (fogTexture == null) return;
-        bool debug = DebugOptions.RevealMap;
-        if (fogVersion == FogOfWar.Version && fogDebug == debug) return;
-        fogVersion = FogOfWar.Version;
-        fogDebug = debug;
-        var hidden = new Color32(8, 10, 8, 255);
-        var clear = new Color32(0, 0, 0, 0);
-        const int n = FogOfWar.N;
-        for (int z = 0; z < n; z++)
-        for (int x = 0; x < n; x++)
-            fogPixels[z * n + x] = debug || FogOfWar.Get(x, z) ? clear : hidden;
-        fogTexture.SetPixels32(fogPixels);
-        fogTexture.Apply();
-    }
-
     void LateUpdate()
     {
         var gm = GameManager.Instance;
@@ -225,15 +192,16 @@ public class MinimapUI : MonoBehaviour
                 if (started) { open = true; targeting = true; hasTarget = false; }
             }
             if (!open) targeting = false;
-            if (started && gm != null && !gm.IsDefeated && gm.LocalTruck != null) FogOfWar.RevealAround(player.position);
             if (open && !BigMapOpen) Recenter();
             BigMapOpen = open;
         }
+        if (started) MapIntel.Tick(anthills, settings);     // once per frame (vision, memory, fog picture)
         bool inGarage = gm != null && gm.garage != null && gm.garage.IsOpen;
         bool visible = started && !inGarage && (!fullMap || open);
         if (frame.activeSelf != visible) frame.SetActive(visible);
         if (!visible) return;
         usedMarkers = 0;
+        usedLabels = 0;
         scale = size / View;
         if (fullMap)
         {
@@ -246,19 +214,20 @@ public class MinimapUI : MonoBehaviour
                 terrainRt.anchoredPosition = ToMap(tc);
                 terrainRt.sizeDelta = tsize;
             }
-            if (fogRt != null)
-            {
-                fogRt.anchoredPosition = ToMap(tc);
-                fogRt.sizeDelta = tsize;
-                UpdateFog();
-            }
-            zoomLabel.text = $"Масштаб ×{zoom:0.#}  {(follow ? "· слежение" : "· свободно")}\nИсследовано: {FogOfWar.Fraction * 100f:0.#}%";
+            var rd = BaseRadar.Instance;
+            string radarLine = rd != null && rd.Tier > 0 ? $"\nРадар: {BaseUpgrades.RadarName(rd.Tier)}, секторов {rd.ScansDone}" : "\nРадара нет (строится на базе: Штаб)";
+            zoomLabel.text = $"Масштаб ×{zoom:0.#}  {(follow ? "· слежение" : "· свободно")}\nИсследовано: {FogOfWar.Fraction * 100f:0.#}%" + radarLine;
         }
         else if (terrainRt != null)
         {
             Vector3 tc = terrain.transform.position + terrain.terrainData.size * 0.5f;
             terrainRt.anchoredPosition = ToMap(tc);
             terrainRt.sizeDelta = new Vector2(terrain.terrainData.size.x, terrain.terrainData.size.z) * scale;
+        }
+        if (fogRt != null && terrainRt != null)
+        {
+            fogRt.anchoredPosition = terrainRt.anchoredPosition;
+            fogRt.sizeDelta = terrainRt.sizeDelta;
         }
         float pulse = 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 7f);
 
@@ -267,113 +236,95 @@ public class MinimapUI : MonoBehaviour
         Vector3 basePos = defense != null ? defense.Center : settings != null ? settings.baseCenter : Vector3.zero;
         float baseSize = Mathf.Max(8f, (defense != null ? defense.OuterHalfX * 2f : 60f) * scale);
         float baseSizeLong = Mathf.Max(16f, (defense != null ? defense.OuterHalfZ * 2f : 60f) * scale);
-        alwaysShow = true;
-        Marker(basePos, baseSize, baseAttacked ? new Color(1f, 0.15f, 0.1f, pulse) : BaseColor, square, baseSizeLong);
-        Marker(basePos, fullMap ? 26f : 19f, baseAttacked ? new Color(1f, 0.2f, 0.12f, 0.6f + 0.4f * pulse) : StarColor, star);
-        alwaysShow = false;
+        float k = fullMap ? 1.3f : 1f;
+        bool debugAll = DebugOptions.RevealMap;
 
-        if (anthills != null && anthills.Active)
+        // Radar: live range ring and the sector being swept, the scan reach on the big map.
+        var radar = BaseRadar.Instance;
+        if (radar != null && radar.Tier > 0)
         {
-            float k = fullMap ? 1.3f : 1f;
-            foreach (var c in anthills.Colonies)
-                Marker(c.center, Mathf.Max(10f, settings.townRadius * 2.2f * scale), TownColors[Mathf.Min(c.shields, TownColors.Length - 1)], ring);
-            foreach (var h in anthills.Anthills)
+            Marker(radar.Position, 0f, new Color(0.45f, 1f, 0.55f, 0.3f), MapIcon.ThinRing, radar.LiveRadius * 2f * scale);
+            if (fullMap) Marker(radar.Position, 0f, new Color(0.45f, 1f, 0.55f, 0.14f), MapIcon.ThinRing, radar.ScanRadius * 2f * scale);
+            if (radar.CurrentScan(out var sc, out float ss, out float fade))
+                Marker(sc, 0f, new Color(0.45f, 1f, 0.55f, 0.3f * fade), MapIcon.Square, ss * scale * 1.5f);
+        }
+
+        // Plain villages (static): a small house once explored.
+        foreach (var pl in MapIntel.Places)
+            if (!pl.poi && FogOfWar.Revealed(pl.pos)) Marker(pl.pos, 11f * k, MapIntel.VillageColor, MapIcon.House);
+
+        // Known objects: live where we see, the last seen picture elsewhere (dimmed). Three passes for the order.
+        var known = debugAll ? MapIntel.Live : MapIntel.Memory;
+        for (int pass = 0; pass < 3; pass++)
+            foreach (var sn in known)
             {
-                if (h.abomination && !h.IsRuins)
+                if (sn.order != pass) continue;
+                bool stale = !debugAll && !FogOfWar.VisibleRaw(sn.cell);
+                Color c = sn.color;
+                if (stale)
                 {
-                    Marker(h.position, 22f * k, new Color(HiveColor.r, HiveColor.g, HiveColor.b, 0.4f * pulse), dot);
-                    Marker(h.position, 13f * k, HiveColor, dot);
-                    continue;
+                    float grey = (c.r + c.g + c.b) / 3f;     // faded towards grey: old news
+                    c = new Color(Mathf.Lerp(c.r, grey, 0.3f) * 0.85f, Mathf.Lerp(c.g, grey, 0.3f) * 0.85f, Mathf.Lerp(c.b, grey, 0.3f) * 0.85f, c.a * StaleAlpha);
                 }
-                Marker(h.position, (6f + 2.5f * h.level) * k, h.IsRuins ? RuinsColor : settings.GetLevel(h.level).color * 1.3f, dot);
+                float w = Mathf.Max(sn.px * k, sn.metres * scale);
+                float h = sn.pxY > 0f || sn.metresY > 0f ? Mathf.Max(sn.pxY * k, sn.metresY * scale) : -1f;
+                Marker(sn.pos, sn.px * k, c, sn.icon, w, h);
             }
-            foreach (var e in anthills.Expeditions)
+
+        // Single ants in sight (corner minimap always, big map when zoomed in).
+        if (!fullMap || zoom >= 2.5f)
+        {
+            int shown = 0;
+            float half = View * 0.6f;
+            Vector3 cc = Center;
+            foreach (var a in MapIntel.Ants)
             {
-                if (e.Building) Marker(e.target, 13f * k, SiteColor, ring);
-                else Marker(e.target, 7f * k, new Color(QueenColor.r, QueenColor.g, QueenColor.b, 0.5f), ring);
-                Marker(e.position, 14f * k, QueenColor, ring);
-                Marker(e.position, 6f * k, QueenColor, dot);
-            }
-            foreach (var f in anthills.Foragers)
-                Marker(f.position, 4.5f * k, f.carrying ? ForagerLoadedColor : ForagerColor, dot);
-            foreach (var r in anthills.Raids)
-            {
-                float px = (5f + Mathf.Sqrt(r.Population * (r.giants ? 10f : 1f)) * 1.2f) * k;
-                if (r.Storming) Marker(r.position, px * 1.6f, new Color(1f, 0.1f, 0.1f, 0.35f * pulse), dot);
-                Marker(r.position, px, r.giants ? HiveColor : r.Storming ? SiegeColor : RaidColor, dot);
+                if (shown >= MaxRadarAnts) break;
+                if (Mathf.Abs(a.x - cc.x) > half || Mathf.Abs(a.z - cc.z) > half) continue;
+                Marker(a, 3f * k, AntDotColor, MapIcon.Dot);
+                shown++;
             }
         }
 
-        // POI gameplay (TOWNS.md): site owners, pumps, caches, outposts, survivor flares, missions.
-        if (TownSystem.Instance != null)
-        {
-            float k = fullMap ? 1.3f : 1f;
-            TownSystem.Instance.GetMarks(townMarks, pulse);
-            foreach (var m in townMarks)
-            {
-                alwaysShow = m.always;
-                Sprite sp = m.icon == TownSystem.MarkIcon.Ring ? ring : m.icon == TownSystem.MarkIcon.Square ? square
-                    : m.icon == TownSystem.MarkIcon.Star ? star : m.icon == TownSystem.MarkIcon.Triangle ? triangle : dot;
-                Marker(m.pos, m.px * k, m.color, sp);
-            }
-            alwaysShow = false;
-        }
+        // Ours and the quests: ignore the fog.
+        foreach (var sn in MapIntel.Always) Marker(sn.pos, sn.px * k, sn.color, sn.icon);
+        Marker(basePos, baseSize, baseAttacked ? new Color(1f, 0.15f, 0.1f, pulse) : BaseColor, MapIcon.Square, baseSize, baseSizeLong);
+        Marker(basePos, fullMap ? 26f : 19f, baseAttacked ? new Color(1f, 0.2f, 0.12f, 0.6f + 0.4f * pulse) : StarColor, MapIcon.Star);
+        if (radar != null && radar.Tier > 0 && (!fullMap || zoom >= 3f)) Marker(radar.Position, 13f * k, new Color(0.55f, 1f, 0.6f), MapIcon.Radar);
 
         // Opening quest: the hill to destroy, pulsing, always visible.
         if (StartQuest.MarkerPosition(out var questPos))
         {
-            float k = fullMap ? 1.3f : 1f;
-            alwaysShow = true;
-            Marker(questPos, 46f * k, new Color(1f, 0.8f, 0.2f, 0.45f + 0.55f * pulse), ring);
-            Marker(questPos, 20f * k, new Color(1f, 0.85f, 0.25f, 1f), star);
-            alwaysShow = false;
+            Marker(questPos, 46f * k, new Color(1f, 0.8f, 0.2f, 0.45f + 0.55f * pulse), MapIcon.ThinRing);
+            Marker(questPos, 20f * k, new Color(1f, 0.85f, 0.25f, 1f), MapIcon.Star);
         }
 
         // Mini-nuke: the chosen target while targeting, and the target, danger ring and missile while one is flying.
         var nuke = CommandCenter.Instance;
         if (nuke != null)
         {
-            alwaysShow = true;
             float radiusPx = BaseUpgrades.NukeRadius * 2f * scale;
             if (fullMap && targeting && hasTarget)
             {
-                Marker(targetPoint, radiusPx, new Color(1f, 0.15f, 0.1f, 0.35f + 0.25f * pulse), ring);
-                Marker(targetPoint, 22f, new Color(1f, 0.2f, 0.1f, 1f), star);
+                Marker(targetPoint, radiusPx, new Color(1f, 0.15f, 0.1f, 0.35f + 0.25f * pulse), MapIcon.ThinRing);
+                Marker(targetPoint, 22f, new Color(1f, 0.2f, 0.1f, 1f), MapIcon.Star);
             }
             if (nuke.Flying)
             {
-                Marker(nuke.Target, radiusPx, new Color(1f, 0.1f, 0.05f, 0.3f + 0.4f * pulse), ring);
-                Marker(nuke.Target, 20f, new Color(1f, 0.25f, 0.1f, 1f), star);
-                if (nuke.MissilePosition(out var missilePos)) Marker(missilePos, 12f, new Color(1f, 0.9f, 0.3f, 1f), triangle);
+                Marker(nuke.Target, radiusPx, new Color(1f, 0.1f, 0.05f, 0.3f + 0.4f * pulse), MapIcon.ThinRing);
+                Marker(nuke.Target, 20f, new Color(1f, 0.25f, 0.1f, 1f), MapIcon.Star);
+                if (nuke.MissilePosition(out var missilePos)) Marker(missilePos, 12f, new Color(1f, 0.9f, 0.3f, 1f), MapIcon.Triangle);
             }
-            alwaysShow = false;
         }
         if (fullMap) UpdateNukePanel();
 
-        // Corner radar: ants around the truck (nearest MaxRadarAnts), so the map shows what is coming.
-        var ants = AntManager.Instance;
-        if (!fullMap && ants != null)
-        {
-            float r2 = View * 0.5f; r2 *= r2;
-            Vector3 pc = player.position;
-            int shown = 0;
-            var alive = ants.Alive;
-            for (int i = 0; i < alive.Count && shown < MaxRadarAnts; i++)
-            {
-                var a = alive[i];
-                if (a == null || !a.alive) continue;
-                Vector3 d = a.position - pc;
-                if (d.x * d.x + d.z * d.z > r2) continue;
-                Marker(a.position, 3f, AntDotColor, dot);
-                shown++;
-            }
-        }
-
-        foreach (var truck in TruckEntity.All)
-            if (truck != game.LocalTruck && truck.IsAlive) Marker(truck.transform.position, 8f, OtherTruckColor, triangle);
+        DrawNames();
 
         for (int i = usedMarkers; i < markers.Count; i++)
             if (markers[i].gameObject.activeSelf) markers[i].gameObject.SetActive(false);
+        for (int i = usedLabels; i < labels.Count; i++)
+            if (labels[i].gameObject.activeSelf) labels[i].gameObject.SetActive(false);
+        labelLayer.SetAsLastSibling();
 
         playerMarker.anchoredPosition = ToMap(player.position);
         playerMarker.localEulerAngles = new Vector3(0f, 0f, -player.eulerAngles.y);
@@ -398,10 +349,14 @@ public class MinimapUI : MonoBehaviour
         baseArrow.SetAsLastSibling();
     }
 
-    void Marker(Vector3 world, float pixels, Color color, Sprite sprite, float pixelsY = -1f)
+    // Draws one pooled icon; 'width' / 'height' override the square size (world-sized rings, the base).
+    void Marker(Vector3 world, float pixels, Color color, MapIcon icon, float width = -1f, float height = -1f)
     {
-        // Unexplored ground shows nothing on the big map (the corner minimap is a local radar).
-        if (fullMap && !alwaysShow && !FogOfWar.Revealed(world)) return;
+        float w = width > 0f ? width : pixels;
+        if (w <= 0.5f) return;
+        Vector2 at = ToMap(world);
+        float reach = Mathf.Max(w, height) * 0.5f;
+        if (at.x < -reach || at.y < -reach || at.x > size + reach || at.y > size + reach) return;   // off the view
         Image img;
         if (usedMarkers < markers.Count)
         {
@@ -415,10 +370,42 @@ public class MinimapUI : MonoBehaviour
         }
         usedMarkers++;
         if (!img.gameObject.activeSelf) img.gameObject.SetActive(true);
-        img.sprite = sprite;
+        img.sprite = icon == MapIcon.ThinRing ? MapIcons.Ring(w) : MapIcons.Get(icon);
         img.color = color;
-        img.rectTransform.sizeDelta = new Vector2(pixels, pixelsY > 0f ? pixelsY : pixels);
-        img.rectTransform.anchoredPosition = ToMap(world);
+        img.rectTransform.sizeDelta = new Vector2(w, height > 0f ? height : w);
+        img.rectTransform.anchoredPosition = at;
+    }
+
+    // POI names once explored; village names on the corner minimap and on the big map when zoomed in.
+    void DrawNames()
+    {
+        bool villages = !fullMap || zoom >= 2.4f;
+        foreach (var pl in MapIntel.Places)
+        {
+            if (!pl.poi && !villages) continue;
+            if (!FogOfWar.Revealed(pl.pos)) continue;
+            Vector2 at = ToMap(pl.pos);
+            if (at.x < -60f || at.y < -20f || at.x > size + 60f || at.y > size + 20f) continue;
+            Text t;
+            if (usedLabels < labels.Count) t = labels[usedLabels];
+            else
+            {
+                t = SovietUI.Label("Name", labelLayer, 16, TextAnchor.UpperCenter, false);
+                t.raycastTarget = false;
+                t.horizontalOverflow = HorizontalWrapMode.Overflow;
+                var rt = t.rectTransform;
+                rt.anchorMin = rt.anchorMax = Vector2.zero;
+                rt.pivot = new Vector2(0.5f, 1f);
+                rt.sizeDelta = new Vector2(220f, 24f);
+                labels.Add(t);
+            }
+            usedLabels++;
+            if (!t.gameObject.activeSelf) t.gameObject.SetActive(true);
+            if (t.text != pl.name) t.text = pl.name;
+            t.fontSize = fullMap ? (pl.poi ? 18 : 15) : (pl.poi ? 14 : 12);
+            t.color = pl.poi ? new Color(1f, 0.93f, 0.75f) : new Color(0.9f, 0.88f, 0.8f, 0.85f);
+            t.rectTransform.anchoredPosition = at - new Vector2(0f, (pl.poi ? 12f : 7f) * (fullMap ? 1.3f : 1f));
+        }
     }
 
     Vector2 ToMap(Vector3 world)
@@ -467,23 +454,24 @@ public class MinimapUI : MonoBehaviour
         if (terrain != null)
         {
             // Terrain picture (and on the big map the fog) are children that LateUpdate scales and moves with the view.
-            if (fullMap) mapImage.color = new Color(0.03f, 0.04f, 0.03f);
             var terrainSprite = TerrainSprite(terrain.terrainData);
             var terrainImage = NewImage("Terrain", map, terrainSprite != null ? new Color(0.95f, 0.88f, 0.72f) : new Color(0.35f, 0.38f, 0.25f));
             terrainImage.sprite = terrainSprite;
             terrainRt = terrainImage.rectTransform;
             terrainRt.anchorMin = terrainRt.anchorMax = Vector2.zero;
         }
-        if (fullMap && terrain != null)
+        if (terrain != null)
         {
-            fogTexture = new Texture2D(FogOfWar.N, FogOfWar.N, TextureFormat.RGBA32, false)
-                { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
-            fogPixels = new Color32[FogOfWar.N * FogOfWar.N];
+            mapImage.color = new Color(0.03f, 0.04f, 0.03f, fullMap ? 1f : 0.9f);
             var fogImage = NewImage("Fog", map, Color.white);
-            fogImage.sprite = Sprite.Create(fogTexture, new Rect(0, 0, FogOfWar.N, FogOfWar.N), new Vector2(0.5f, 0.5f));
+            fogImage.sprite = MapIntel.FogSprite;
             fogRt = fogImage.rectTransform;
             fogRt.anchorMin = fogRt.anchorMax = Vector2.zero;
         }
+        labelLayer = new GameObject("Names", typeof(RectTransform)).GetComponent<RectTransform>();
+        labelLayer.SetParent(map, false);
+        labelLayer.anchorMin = labelLayer.anchorMax = labelLayer.pivot = Vector2.zero;
+        labelLayer.sizeDelta = new Vector2(size, size);
 
         // Truck: an arrow pointing where it faces.
         var marker = NewImage("Player", map, PlayerColor);
@@ -511,7 +499,7 @@ public class MinimapUI : MonoBehaviour
     void BuildLegend(Transform frameTransform)
     {
         var plate = SovietUI.SidePanel("Legend", frameTransform);
-        UIFactory.Place(plate.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(14f, -500f), new Vector2(364f, 0f));
+        UIFactory.Place(plate.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(14f, -LegendHeight), new Vector2(364f, 0f));
         var banner = SovietUI.RedPlate("Banner", plate.transform);
         UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -50f), new Vector2(270f, 60f));
         var title = SovietUI.Label("Title", banner.transform, 32, TextAnchor.MiddleCenter);
@@ -529,15 +517,15 @@ public class MinimapUI : MonoBehaviour
         {
             var button = SovietUI.Button("Map" + b.text, frameTransform, b.action, out var bl, 28);
             bl.text = b.text;
-            UIFactory.Place((RectTransform)button.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(b.x, -590f), new Vector2(b.x + 110f, -520f));
+            UIFactory.Place((RectTransform)button.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(b.x, -LegendHeight - 68f), new Vector2(b.x + 110f, -LegendHeight - 12f));
         }
-        zoomLabel = SovietUI.Label("Zoom", frameTransform, 22, TextAnchor.UpperLeft, false);
-        UIFactory.Place(zoomLabel.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(14f, -680f), new Vector2(364f, -600f));
+        zoomLabel = SovietUI.Label("Zoom", frameTransform, 19, TextAnchor.UpperLeft, false);
+        UIFactory.Place(zoomLabel.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(14f, -LegendHeight - 156f), new Vector2(364f, -LegendHeight - 76f));
 
         // Launch panel (only while targeting): target text, ПУСК / ОТМЕНА.
         nukePanel = new GameObject("NukePanel", typeof(RectTransform));
         nukePanel.transform.SetParent(frameTransform, false);
-        UIFactory.Place((RectTransform)nukePanel.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(14f, -920f), new Vector2(364f, -700f));
+        UIFactory.Place((RectTransform)nukePanel.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(14f, -LegendHeight - 350f), new Vector2(364f, -LegendHeight - 164f));
         nukeLabel = SovietUI.Label("NukeText", nukePanel.transform, 22, TextAnchor.UpperLeft, false);
         UIFactory.Place(nukeLabel.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0f, 80f), new Vector2(0f, 0f));
         var launch = SovietUI.Button("NukeLaunch", nukePanel.transform, ConfirmLaunch, out var launchText, 28);
@@ -549,36 +537,57 @@ public class MinimapUI : MonoBehaviour
         UIFactory.Place((RectTransform)cancel.transform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(180f, 0f), new Vector2(350f, 70f));
         nukePanel.SetActive(false);
 
-        var hill = new Color(0.9f, 0.55f, 0.3f);
-        (Sprite sprite, Color color, string text)[] entries =
-        {
-            (dot, hill, "муравейник"),
-            (dot, RuinsColor, "руины"),
-            (dot, HiveColor, "улей-мерзость"),
-            (ring, QueenColor, "молодая королева"),
-            (ring, SiteColor, "стройка"),
-            (dot, ForagerColor, "сборщики"),
-            (dot, RaidColor, "рейд"),
-            (dot, SiegeColor, "штурм базы"),
-            (ring, TownColors[1] * 2f, "город (контур — щиты)"),
-            (star, StarColor, "база"),
-            (triangle, PlayerColor, "ваш грузовик"),
-            (triangle, OtherTruckColor, "другие грузовики"),
-        };
-        float y = -112f;
-        foreach (var e in entries)
+        var hill = new Color(0.95f, 0.6f, 0.32f);
+        foreach (var e in LegendEntries(hill))
         {
             var icon = NewImage("Icon", plate.transform, e.color);
             icon.sprite = e.sprite;
             icon.rectTransform.anchorMin = icon.rectTransform.anchorMax = new Vector2(0f, 1f);
-            icon.rectTransform.sizeDelta = new Vector2(24f, 24f);
-            icon.rectTransform.anchoredPosition = new Vector2(44f, y);
-            var label = SovietUI.Label("Text", plate.transform, 20, TextAnchor.MiddleLeft, false);
+            icon.rectTransform.sizeDelta = new Vector2(20f, 20f);
+            icon.rectTransform.anchoredPosition = new Vector2(40f, legendY);
+            var label = SovietUI.Label("Text", plate.transform, 17, TextAnchor.MiddleLeft, false);
             label.text = e.text;
-            UIFactory.Place(label.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(70f, y - 15f), new Vector2(-16f, y + 15f));
-            y -= 32f;
+            UIFactory.Place(label.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(62f, legendY - 11f), new Vector2(-12f, legendY + 11f));
+            legendY -= LegendStep;
         }
     }
+
+    const float LegendStep = 21f;
+    const float LegendTop = -100f;
+    float legendY = LegendTop;
+    static float LegendHeight => -LegendTop + LegendRows * LegendStep + 8f;
+    const int LegendRows = 26;
+
+    // Every symbol the maps draw, in the colours they use.
+    (Sprite sprite, Color color, string text)[] LegendEntries(Color hill) => new (Sprite, Color, string)[]
+    {
+        (MapIcons.Get(MapIcon.Mound), hill, "муравейник (цвет — уровень)"),
+        (MapIcons.Get(MapIcon.Ruins), MapIntel.RuinsColor, "мёртвый муравейник"),
+        (MapIcons.Get(MapIcon.Hive), MapIntel.HiveColor, "улей-мерзость"),
+        (MapIcons.Get(MapIcon.Queen), MapIntel.QueenColor, "молодая королева"),
+        (MapIcons.Get(MapIcon.Site), MapIntel.SiteColor, "стройка муравейника"),
+        (MapIcons.Get(MapIcon.Swarm), MapIntel.ForagerColor, "сборщики"),
+        (MapIcons.Get(MapIcon.Swarm), MapIntel.RaidColor, "рейд (размер — число)"),
+        (MapIcons.Get(MapIcon.Swarm), MapIntel.SiegeColor, "штурм базы"),
+        (MapIcons.Get(MapIcon.Dot), AntDotColor, "муравей в поле зрения"),
+        (MapIcons.Get(MapIcon.ThinRing), new Color(1f, 0.8f, 0.2f), "город муравьёв (контур)"),
+        (MapIcons.Get(MapIcon.House), MapIntel.VillageColor, "деревня"),
+        (MapIcons.Get(MapIcon.Town), TownSystem.ColNeutral, "посёлок"),
+        (MapIcons.Get(MapIcon.Factory), TownSystem.ColNeutral, "завод"),
+        (MapIcons.Get(MapIcon.Sanatorium), TownSystem.ColNeutral, "санаторий"),
+        (MapIcons.Get(MapIcon.Institute), TownSystem.ColNeutral, "НИИ"),
+        (MapIcons.Get(MapIcon.Square), TownSystem.ColInfested, "объект занят муравьями"),
+        (MapIcons.Get(MapIcon.Square), TownSystem.ColCleared, "объект очищен"),
+        (MapIcons.Get(MapIcon.Pump), new Color(0.35f, 0.7f, 1f), "колонка с топливом"),
+        (MapIcons.Get(MapIcon.Cache), new Color(1f, 0.8f, 0.2f), "тайник с оружием"),
+        (MapIcons.Get(MapIcon.Outpost), TownSystem.ColCleared, "застава"),
+        (MapIcons.Get(MapIcon.Flare), new Color(1f, 0.35f, 0.25f), "выжившие ждут"),
+        (MapIcons.Get(MapIcon.Ring), new Color(1f, 0.8f, 0.2f), "цель задания"),
+        (MapIcons.Get(MapIcon.Star), StarColor, "база"),
+        (MapIcons.Get(MapIcon.Radar), new Color(0.55f, 1f, 0.6f), "радар (кольцо — обзор)"),
+        (triangle, PlayerColor, "ваш грузовик"),
+        (MapIcons.Get(MapIcon.Square), new Color(0.3f, 0.3f, 0.3f), "тёмное — давно не видели"),
+    };
 
     // The big map's background: roads, fields and ground of the terrain layers.
     static Sprite TerrainSprite(TerrainData data)
@@ -618,23 +627,6 @@ public class MinimapUI : MonoBehaviour
         return Sprite.Create(tex, new Rect(0, 0, res, res), new Vector2(0.5f, 0.5f));
     }
 
-    // Marker sprites are white with a black outline, so Image.color tints the fill only.
-    static Sprite SquareSprite()
-    {
-        const int res = 16;
-        var tex = new Texture2D(res, res, TextureFormat.RGBA32, false);
-        var pixels = new Color[res * res];
-        for (int i = 0; i < pixels.Length; i++)
-        {
-            int x = i % res, y = i / res;
-            int d = Mathf.Min(Mathf.Min(x, y), Mathf.Min(res - 1 - x, res - 1 - y));
-            pixels[i] = d == 0 ? new Color(0f, 0f, 0f, 0.9f) : d < 3 ? new Color(1f, 1f, 1f, 1f) : new Color(1f, 1f, 1f, 0.3f);
-        }
-        tex.SetPixels(pixels);
-        tex.Apply();
-        return Sprite.Create(tex, new Rect(0, 0, res, res), new Vector2(0.5f, 0.5f));
-    }
-
     static Sprite TriangleSprite()
     {
         const int res = 64;
@@ -655,41 +647,6 @@ public class MinimapUI : MonoBehaviour
         return Sprite.Create(tex, new Rect(0, 0, res, res), new Vector2(0.5f, 0.5f));
     }
 
-    // Five-point star (the base marker).
-    static Sprite StarSprite()
-    {
-        const int res = 64;
-        var tex = new Texture2D(res, res, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
-        var pixels = new Color[res * res];
-        var pts = new Vector2[10];
-        float c = (res - 1) * 0.5f;
-        for (int i = 0; i < 10; i++)
-        {
-            float ang = Mathf.PI * 0.5f + i * Mathf.PI / 5f;
-            float r = (i % 2 == 0 ? 0.48f : 0.2f) * res;
-            pts[i] = new Vector2(c + Mathf.Cos(ang) * r, c + Mathf.Sin(ang) * r);
-        }
-        for (int y = 0; y < res; y++)
-        for (int x = 0; x < res; x++)
-        {
-            var p = new Vector2(x, y);
-            bool inside = false;
-            float edge = 99f;
-            for (int i = 0, j = 9; i < 10; j = i++)
-            {
-                if ((pts[i].y > p.y) != (pts[j].y > p.y) && p.x < (pts[j].x - pts[i].x) * (p.y - pts[i].y) / (pts[j].y - pts[i].y) + pts[i].x) inside = !inside;
-                var ab = pts[j] - pts[i];
-                float t = Mathf.Clamp01(Vector2.Dot(p - pts[i], ab) / ab.sqrMagnitude);
-                edge = Mathf.Min(edge, Vector2.Distance(p, pts[i] + ab * t));
-            }
-            float a = inside ? 1f : Mathf.Clamp01(1.5f - edge);
-            pixels[y * res + x] = a <= 0f ? new Color(0f, 0f, 0f, 0f) : (inside && edge > 4f) ? new Color(1f, 1f, 1f, 1f) : new Color(0f, 0f, 0f, a);
-        }
-        tex.SetPixels(pixels);
-        tex.Apply();
-        return Sprite.Create(tex, new Rect(0, 0, res, res), new Vector2(0.5f, 0.5f));
-    }
-
     static Image NewImage(string name, Transform parent, Color color)
     {
         var go = new GameObject(name, typeof(RectTransform), typeof(Image));
@@ -700,28 +657,4 @@ public class MinimapUI : MonoBehaviour
         return img;
     }
 
-    static Sprite CircleSprite(bool hollow)
-    {
-        const int res = 64;
-        var tex = new Texture2D(res, res, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
-        var pixels = new Color[res * res];
-        float c = (res - 1) * 0.5f;
-        for (int y = 0; y < res; y++)
-        for (int x = 0; x < res; x++)
-        {
-            float d = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c)) / c;
-            float a = Mathf.Clamp01((1f - d) * res * 0.5f);
-            float fill;
-            if (hollow)
-            {
-                a *= Mathf.Clamp01((d - 0.6f) * res * 0.5f);
-                fill = Mathf.Clamp01((0.12f - Mathf.Abs(d - 0.8f)) * res * 0.4f);
-            }
-            else fill = Mathf.Clamp01((0.78f - d) * res * 0.4f);
-            pixels[y * res + x] = new Color(fill, fill, fill, a);
-        }
-        tex.SetPixels(pixels);
-        tex.Apply();
-        return Sprite.Create(tex, new Rect(0, 0, res, res), new Vector2(0.5f, 0.5f));
-    }
 }

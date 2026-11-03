@@ -28,6 +28,7 @@ Folders: Ants, Base, Cards, Core, Economy, Environment, Quests, Save, Skills, Tr
 - Truck wrecks (TRUCK_WRECKS.md): `SaveData.wrecks` (`WreckSave`: chassis id, pose, hp, look seed), `Truck/TruckWreck.cs`.
 - POIs (MAP_POI.md): `SaveData.poiBuildings` (`PoiBuildingSave`: site index, building index, hp; only damaged ones). Site/building indices come from the deterministic plan, so a scene rebuild with a new seed invalidates them.
 - POI gameplay (TOWNS.md): `SaveData.towns` (`TownSave`: per-site `TownSiteSave` owner/pump/cache/outpost, `perks[]` by `TownPerk`, `unlockedWeapons` part ids, survivor signal state, `TownMissionSave[]`), `Towns/TownTypes.cs`. Enums append only.
+- Map intel (MAP_INTEL.md): `SaveData.fog` (explored bits), `SaveData.mapIntel` (last-seen objects, `MapIntel.Encode`; icons are the append-only `MapIcon` enum), `BaseState.radarTier`.
 - New field: add to the state class with a safe default, handle null/0 for old saves, capture + restore it. Do NOT bump `SaveSystem.Version` unless intended (marks all old saves Incompatible).
 - Options live outside the save: `GameSettings.cs` (PlayerPrefs).
 

@@ -298,6 +298,7 @@ public class BaseWindow
             h = h * 31 + d.LampTier;
             h = h * 31 + d.Paint;
             h = h * 31 + (d.Mines != null ? d.Mines.Alive * 2 + (d.Mines.Laid ? 1 : 0) : 0);
+            if (d.Radar != null) h = h * 31 + d.Radar.Tier;
             if (d.Command != null) h = h * 31 + (d.Command.Built ? 1 : 0) + d.Command.Warheads * 2 + Mathf.CeilToInt(d.Command.CooldownLeft) * 8 + (d.Command.Flying ? 4 : 0);
             foreach (StructureKind k in new[] { StructureKind.Wall, StructureKind.Gate, StructureKind.Tower, StructureKind.Garage })
             {
@@ -576,7 +577,8 @@ public class BaseWindow
     {
         var cc = d.Command;
         if (cc == null) { hint.text = "Штаб недоступен"; return; }
-        hint.text = "Мини-ядерный удар по точке карты: радиус " + BaseUpgrades.NukeRadius.ToString("0") + " м, цель не ближе " + BaseUpgrades.NukeMinDistance.ToString("0") + " м от базы и грузовика";
+        hint.text = "Радар показывает карту вокруг базы. Мини-ядерный удар: радиус " + BaseUpgrades.NukeRadius.ToString("0") + " м, цель не ближе " + BaseUpgrades.NukeMinDistance.ToString("0") + " м от базы";
+        RadarCard(d);
         var card = Card(170f);
         Info(card, "Командный центр\n" + SovietUI.Rich.Small(cc.Built ? SovietUI.Rich.Ok("построен") + "\nРадар, антенна и ракетная шахта на территории базы" : "Не построен\n" + SovietUI.Rich.Mute("Нужен для запуска ракет"), 21));
         Buy(card, cc.Built ? "Построен" : $"Построить\n{BaseUpgrades.CommandCenterPrice} био", !cc.Built && Storage >= BaseUpgrades.CommandCenterPrice, () => WorldActions.TryBuildCommandCenter(PlayerId));
@@ -595,6 +597,22 @@ public class BaseWindow
             cc.RequestTargeting(game);
             return false;
         });
+    }
+
+    // Base radar (MAP_INTEL.md): live map around the base and a sector sweep further out.
+    void RadarCard(BaseDefense d)
+    {
+        var radar = d.Radar;
+        if (radar == null) return;
+        int t = radar.Tier;
+        var card = Card(196f);
+        string now = t <= 0 ? "Не построен" : SovietUI.Rich.Ok(BaseUpgrades.RadarName(t)) +
+            $"\nВидно вживую: {BaseUpgrades.RadarLiveRadius(t):0} м, разведка до {BaseUpgrades.RadarScanRadius(t) / 1000f:0.#} км ({BaseUpgrades.RadarScanInterval(t):0} с на сектор)";
+        string next = t >= BaseUpgrades.MaxRadar ? "" : "\n" + SovietUI.Rich.Mute($"Далее: {BaseUpgrades.RadarName(t + 1)} — вживую {BaseUpgrades.RadarLiveRadius(t + 1):0} м, разведка до {BaseUpgrades.RadarScanRadius(t + 1) / 1000f:0.#} км");
+        Info(card, "Радар\n" + SovietUI.Rich.Small(now + next + "\n" + SovietUI.Rich.Mute("Вдали от радара и грузовика карта показывает то, что видели последним"), 21));
+        bool max = t >= BaseUpgrades.MaxRadar;
+        int price = max ? 0 : BaseUpgrades.RadarPrice[t];
+        Buy(card, max ? "Лучший радар" : $"{(t == 0 ? "Построить" : "Улучшить")}\n{price} био", !max && Storage >= price, () => WorldActions.TryUpgradeRadar(PlayerId));
     }
 
     // ---------- POIs (TOWNS.md) ----------

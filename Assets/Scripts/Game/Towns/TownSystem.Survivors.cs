@@ -207,8 +207,8 @@ public partial class TownSystem
     {
         if (survivorSite < 0) return;
         var st = sites[survivorSite];
-        list.Add(new Mark { pos = st.center, px = 44f, color = new Color(1f, 0.3f, 0.2f, 0.4f + 0.6f * pulse), icon = MarkIcon.Ring, always = true });
-        list.Add(new Mark { pos = st.center, px = 16f, color = new Color(1f, 0.35f, 0.25f, 1f), icon = MarkIcon.Star, always = true });
+        list.Add(new Mark { pos = st.center, px = 44f, color = new Color(1f, 0.3f, 0.2f, 0.4f + 0.6f * pulse), icon = MapIcon.Ring, always = true });
+        list.Add(new Mark { pos = st.center, px = 16f, color = new Color(1f, 0.35f, 0.25f, 1f), icon = MapIcon.Flare, always = true });
     }
 
     void TickPerks(float dt)

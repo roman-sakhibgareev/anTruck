@@ -172,6 +172,19 @@ public static class WorldActions
         return true;
     }
 
+    // ---------- Radar (MAP_INTEL.md) ----------
+
+    public static bool TryUpgradeRadar(int playerId)
+    {
+        var defense = DefenseFor(playerId, out var game);
+        var radar = defense != null ? defense.Radar : null;
+        if (radar == null || radar.Tier >= BaseUpgrades.MaxRadar) return false;
+        if (!game.baseController.TrySpend(BaseUpgrades.RadarPrice[radar.Tier])) return false;
+        radar.SetTier(radar.Tier + 1);
+        game.Save();
+        return true;
+    }
+
     // ---------- Command center / mini-nuke (COMMAND_CENTER_NUKE.md) ----------
 
     public static bool TryBuildCommandCenter(int playerId)

@@ -103,6 +103,8 @@ public class BaseState
     public bool commandCenter;
     public int nukeWarheads;
     public float nukeCooldown;
+    // MAP_INTEL.md: base radar tier (0 = not built; old saves lack it).
+    public int radarTier;
     // Truck models found on the map and towed to the base (TruckSpecs ids).
     public string[] unlockedTrucks = new string[0];
 }

@@ -25,6 +25,8 @@ public class SaveData
     public WorldStats stats = new WorldStats();
     // Map fog of war: bit-packed explored grid, base64 (FogOfWar.Encode). Missing in older files.
     public string fog;
+    // Map memory (MapIntel.Encode, MAP_INTEL.md): last-seen map objects, base64. Missing in older files.
+    public string mapIntel;
     // Where each hidden truck stands in this game (HiddenTruckPlacer). Missing in older files: re-rolled from the seed.
     public HiddenTruckSave[] hiddenTrucks;
     // Opening quest (StartQuest). null = none: old saves never get it, only a new game does.

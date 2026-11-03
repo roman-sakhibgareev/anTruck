@@ -357,21 +357,31 @@ public partial class TownSystem : MonoBehaviour
 
     // ---------- map markers (MinimapUI) ----------
 
-    public enum MarkIcon { Dot, Ring, Square, Star, Triangle }
-
     public struct Mark
     {
         public Vector3 pos;
         public float px;
         public Color color;
-        public MarkIcon icon;
+        public MapIcon icon;
         public bool always;     // ignores the fog
     }
 
-    static readonly Color ColNeutral = new Color(0.75f, 0.72f, 0.62f, 0.8f);
-    static readonly Color ColInfested = new Color(0.85f, 0.32f, 0.12f, 0.95f);
-    static readonly Color ColCleared = new Color(0.45f, 0.85f, 0.4f, 0.95f);
-    static readonly Color ColRazed = new Color(0.35f, 0.33f, 0.3f, 0.9f);
+    public static MapIcon KindIcon(PoiKind k)
+    {
+        switch (k)
+        {
+            case PoiKind.Town: return MapIcon.Town;
+            case PoiKind.Sanatorium: return MapIcon.Sanatorium;
+            case PoiKind.Factory: return MapIcon.Factory;
+            case PoiKind.Institute: return MapIcon.Institute;
+            default: return MapIcon.House;
+        }
+    }
+
+    public static readonly Color ColNeutral = new Color(0.75f, 0.72f, 0.62f, 0.8f);
+    public static readonly Color ColInfested = new Color(0.85f, 0.32f, 0.12f, 0.95f);
+    public static readonly Color ColCleared = new Color(0.45f, 0.85f, 0.4f, 0.95f);
+    public static readonly Color ColRazed = new Color(0.35f, 0.33f, 0.3f, 0.9f);
 
     public void GetMarks(List<Mark> list, float pulse)
     {
@@ -382,16 +392,17 @@ public partial class TownSystem : MonoBehaviour
             if (st.poi.kind == PoiKind.Village) continue;
             var o = st.Owner;
             Color c = o == TownOwner.Infested ? ColInfested : o == TownOwner.Razed ? ColRazed : o == TownOwner.Neutral ? ColNeutral : ColCleared;
-            list.Add(new Mark { pos = st.center, px = 15f, color = c, icon = MarkIcon.Square });
+            // Our outposts are always known: the flag replaces the building icon.
+            if (o != TownOwner.Outpost) list.Add(new Mark { pos = st.center, px = 17f, color = c, icon = KindIcon(st.poi.kind) });
             if (o == TownOwner.Outpost)
             {
                 bool hit = st.s.outpostHp < OutpostMaxHp(st) * 0.99f && Now - st.outpostHurtAt < 5f;
-                list.Add(new Mark { pos = st.center, px = 22f, color = hit ? new Color(1f, 0.2f, 0.1f, pulse) : ColCleared, icon = MarkIcon.Star, always = true });
+                list.Add(new Mark { pos = st.center, px = 19f, color = hit ? new Color(1f, 0.2f, 0.1f, pulse) : ColCleared, icon = MapIcon.Outpost, always = true });
             }
             if (st.pump != null && !st.s.pumpDestroyed)
-                list.Add(new Mark { pos = st.pump.transform.position, px = 8f, color = new Color(0.35f, 0.7f, 1f, 0.95f), icon = MarkIcon.Dot });
+                list.Add(new Mark { pos = st.pump.transform.position, px = 11f, color = new Color(0.35f, 0.7f, 1f, 0.95f), icon = MapIcon.Pump });
             if (st.cacheWeapon != null && !st.s.cacheTaken)
-                list.Add(new Mark { pos = st.center + new Vector3(0f, 0f, 14f), px = 12f, color = new Color(1f, 0.8f, 0.2f, 0.95f), icon = MarkIcon.Triangle });
+                list.Add(new Mark { pos = st.center + new Vector3(0f, 0f, 14f), px = 12f, color = new Color(1f, 0.8f, 0.2f, 0.95f), icon = MapIcon.Cache });
         }
         AddSurvivorMarks(list, pulse);
         AddMissionMarks(list, pulse);

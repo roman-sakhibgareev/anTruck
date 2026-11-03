@@ -338,6 +338,7 @@ public class GameManager : MonoBehaviour
         {
             DebugPresets.ResetToDefaults();
             FogOfWar.Reset();
+            MapIntel.Reset();
             MapDestructibles.ResetWorld(null);
             TruckWreck.ResetWorld(null, null);
             PoiSystem.ResetWorld(null);
@@ -426,6 +427,7 @@ public class GameManager : MonoBehaviour
             stats = Stats,
             world = anthills.CaptureState(),
             fog = FogOfWar.Encode(),
+            mapIntel = MapIntel.Encode(),
             quest = StartQuest.Capture(),
             destroyedProps = MapDestructibles.CaptureDestroyed(),
             wrecks = TruckWreck.Capture(),
@@ -466,6 +468,7 @@ public class GameManager : MonoBehaviour
         Stats = data.stats ?? new WorldStats();
         anthills.RestoreState(data.world, data.seed);
         FogOfWar.Restore(data.fog);
+        MapIntel.Restore(data.mapIntel);
         StartQuest.Restore(data.quest, anthills);
 
         players.Clear();
