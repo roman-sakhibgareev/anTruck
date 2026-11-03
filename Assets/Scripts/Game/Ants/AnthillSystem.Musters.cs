@@ -20,6 +20,7 @@ public class RaidMuster
     public int lastPop;
     public bool breached;              // somebody got inside the walls
     public int sectors;
+    public int radarWarned;            // BaseRadar alert sent: 1 gathering seen (tier 2), 2 on the move
     public readonly List<Raid> members = new List<Raid>();
     public readonly List<Anthill> contributors = new List<Anthill>();
 }
@@ -27,6 +28,7 @@ public class RaidMuster
 public partial class AnthillSystem
 {
     readonly List<RaidMuster> musters = new List<RaidMuster>();
+    public IReadOnlyList<RaidMuster> Musters => musters;
     public int MusterSuccesses { get; private set; }
     public int MusterFailures { get; private set; }
 
@@ -36,7 +38,7 @@ public partial class AnthillSystem
         MusterSuccesses = MusterFailures = 0;
     }
 
-    static int Committed(RaidMuster m)
+    public static int Committed(RaidMuster m)
     {
         int n = 0;
         for (int i = 0; i < m.members.Count; i++) n += m.members[i].Population;

@@ -34,6 +34,14 @@ public class BaseRadar : MonoBehaviour
     float scanShownUntil = -1f;
     public int ScansDone { get; private set; }
 
+    // Raid early warning: base raids gather at the hills (muster phase 0), then move out to stage around the base
+    // (phase 1) before storming. Tier 2 reports a gathering raid within its scan reach; tier 1 only reports it once
+    // it is on the move and inside its reach. Reported raids get a pulsing marker on the maps (MapIntel.Gather).
+    public struct Alert { public Vector3 pos; public int ants; public bool moving; }
+    public readonly System.Collections.Generic.List<Alert> Alerts = new System.Collections.Generic.List<Alert>();
+    float alertTimer;
+    public int AlertsSent { get; private set; }
+
     public void Init(BaseDefense owner)
     {
         defense = owner;
@@ -69,6 +77,56 @@ public class BaseRadar : MonoBehaviour
         scanShownUntil = -1f;
         scanTimer = 0f;
         ScansDone = 0;
+        Alerts.Clear();
+        alertTimer = 0f;
+    }
+
+    void CheckRaids()
+    {
+        Alerts.Clear();
+        var hills = AnthillSystem.Instance;
+        if (hills == null) return;
+        Vector3 c = Position;
+        float reach = ScanRadius;
+        var list = hills.Musters;
+        for (int i = 0; i < list.Count; i++)
+        {
+            var m = list[i];
+            if (m.phase >= 2) continue;
+            bool moving = m.phase == 1;
+            Vector3 p = m.anchor;
+            if (moving && m.members.Count > 0)
+            {
+                p = Vector3.zero;
+                for (int j = 0; j < m.members.Count; j++) p += m.members[j].position;
+                p /= m.members.Count;
+            }
+            float d = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(c.x, c.z));
+            if (d > reach) continue;
+            if (!moving && Tier < 2) continue;              // P-12 cannot tell a gathering from a normal hill
+            int ants = AnthillSystem.Committed(m);
+            if (!moving || ants <= 0) ants = Mathf.Max(ants, Mathf.RoundToInt(m.target));
+            Alerts.Add(new Alert { pos = p, ants = ants, moving = moving });
+            int level = moving ? 2 : 1;
+            if (m.radarWarned >= level) continue;
+            m.radarWarned = level;
+            AlertsSent++;
+            string where = $"{Direction(c, p)}, {d / 1000f:0.0} км";
+            string text = moving
+                ? $"РАДАР: налёт идёт на базу! ~{ants} {where}"
+                : $"РАДАР: собирается налёт, ~{ants} {where}";
+            GameManager.Instance?.ui?.ShowToast(text, 6f);
+        }
+    }
+
+    // "с севера" etc.: where the raid comes from, seen from the base (world +z = north, +x = east).
+    static readonly string[] Dirs = { "с севера", "с северо-востока", "с востока", "с юго-востока",
+                                      "с юга", "с юго-запада", "с запада", "с северо-запада" };
+    static string Direction(Vector3 from, Vector3 to)
+    {
+        float a = Mathf.Atan2(to.x - from.x, to.z - from.z) * Mathf.Rad2Deg;
+        int k = Mathf.RoundToInt(Mathf.Repeat(a, 360f) / 45f) % 8;
+        return Dirs[k];
     }
 
     public void Capture(BaseState state) => state.radarTier = Tier;
@@ -111,6 +169,8 @@ public class BaseRadar : MonoBehaviour
         if (Tier <= 0 || gm == null || !gm.IsStarted) return;
         if (dish != null) dish.Rotate(0f, (Tier >= 2 ? 60f : 36f) * Time.deltaTime, 0f, Space.Self);
         if (beacon != null) beacon.enabled = Mathf.Repeat(Time.time, 1.2f) < 0.6f;
+        alertTimer -= Time.deltaTime;
+        if (alertTimer <= 0f) { alertTimer = 1f; CheckRaids(); }
         scanTimer -= Time.deltaTime;
         if (scanTimer > 0f) return;
         scanTimer = ScanInterval;

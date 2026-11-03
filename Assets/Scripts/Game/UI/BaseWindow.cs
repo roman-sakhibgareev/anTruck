@@ -607,8 +607,9 @@ public class BaseWindow
         int t = radar.Tier;
         var card = Card(196f);
         string now = t <= 0 ? "Не построен" : SovietUI.Rich.Ok(BaseUpgrades.RadarName(t)) +
-            $"\nВидно вживую: {BaseUpgrades.RadarLiveRadius(t):0} м, разведка до {BaseUpgrades.RadarScanRadius(t) / 1000f:0.#} км ({BaseUpgrades.RadarScanInterval(t):0} с на сектор)";
-        string next = t >= BaseUpgrades.MaxRadar ? "" : "\n" + SovietUI.Rich.Mute($"Далее: {BaseUpgrades.RadarName(t + 1)} — вживую {BaseUpgrades.RadarLiveRadius(t + 1):0} м, разведка до {BaseUpgrades.RadarScanRadius(t + 1) / 1000f:0.#} км");
+            $"\nВидно вживую: {BaseUpgrades.RadarLiveRadius(t):0} м, разведка до {BaseUpgrades.RadarScanRadius(t) / 1000f:0.#} км ({BaseUpgrades.RadarScanInterval(t):0} с на сектор)" +
+            (t >= 2 ? "\nПредупреждает о налётах ещё на сборе" : "\nПредупреждает о налётах при выдвижении");
+        string next = t >= BaseUpgrades.MaxRadar ? "" : "\n" + SovietUI.Rich.Mute($"Далее: {BaseUpgrades.RadarName(t + 1)} — вживую {BaseUpgrades.RadarLiveRadius(t + 1):0} м, разведка до {BaseUpgrades.RadarScanRadius(t + 1) / 1000f:0.#} км{(t + 1 >= 2 ? ", налёты ещё на сборе" : ", предупреждение о налётах")}");
         Info(card, "Радар\n" + SovietUI.Rich.Small(now + next + "\n" + SovietUI.Rich.Mute("Вдали от радара и грузовика карта показывает то, что видели последним"), 21));
         bool max = t >= BaseUpgrades.MaxRadar;
         int price = max ? 0 : BaseUpgrades.RadarPrice[t];

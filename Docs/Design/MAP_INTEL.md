@@ -13,6 +13,7 @@ Supersedes the fog part of [MAP_FOG_AND_ZOOM.md](MAP_FOG_AND_ZOOM.md) (zoom/pan 
 - **Always drawn (ignore fog):** base, truck, our outposts (flag), survivors' flare, mission target rings, opening-quest marker, nuke target/missile, radar icon and rings.
 - **Hint reveals** (quest hill, mission site, survivor flare: `FogOfWar.RevealDisc`) are visible for 2 s, so the memory gets a snapshot of what is there.
 - **Radar (Factorio-like):** built in the garage "Штаб" tab (first card). Tier 1 "П-12": 600 bio, live 450 m, sweeps sectors up to 1.8 km, 6 s per sector. Tier 2 "П-18": 1125 bio, live 800 m, up to 3.6 km (whole map from the base), 3 s per sector. A sector = 8x8 cells (256 m). The sweep takes unexplored sectors nearest first, then the one scanned longest ago; the scanned sector is visible for 1.2 s (memory refresh). The big map shows the live ring, the faint reach ring, the sector being scanned and the dish icon (zoom >= 3). Prices go through `Balance.Price`.
+- **Raid warning:** base raids gather at their hills (muster phase 0), then move out to stage around the base (phase 1), then storm. Tier 2 reports a raid while it is still **gathering** (anywhere within its 3.6 km reach); tier 1 only once it is **on the move** and within 1.8 km. A 6 s toast gives the size and the bearing/distance from the base ("РАДАР: собирается налёт, ~40 с северо-востока, 1,3 км" / "РАДАР: налёт идёт на базу! ..."), once per stage per raid (`RaidMuster.radarWarned`). Reported raids get a pulsing red ring + swarm icon on both maps (Always layer) until they storm. Giant / abomination raids do not muster and are not reported.
 - **Names:** every POI (from `PoiSite.name`) is labelled once its centre is explored; plain villages get a fixed name (`MapNames`, by index in `AnthillSettings.villages`) and a small house icon; their labels show on the corner minimap and on the big map from zoom 2.4.
 - **Icons:** procedural 64 px sprites with a black outline (`MapIcons`): mound (hill, tinted by level), ruins, hive (hexagon), queen (crown), site (dashed ring), swarm (foragers / raids), house, town, factory, sanatorium, НИИ, pump (drop), cache (crate), outpost (flag), flare, radar, star, dot. POIs use their kind icon tinted by owner (neutral / infested / cleared / razed). Legend rewritten (26 rows); "другие грузовики" removed (single player).
 
@@ -22,7 +23,7 @@ Supersedes the fog part of [MAP_FOG_AND_ZOOM.md](MAP_FOG_AND_ZOOM.md) (zoom/pan 
 - `Ants/MapIcons.cs`: `MapIcon` enum (saved as a byte, **append only**) and sprite builder; `Ring(px)` picks a hairline ring for big rings.
 - `Ants/MapNames.cs`: village names.
 - `Ants/MinimapUI.cs`: draws memory / always / ants / radar / names; legend; fog image on both maps.
-- `Base/BaseRadar.cs`: tier, placeholder model (base-local (-24, 0, 46)), sweep, `StampVision`, `CurrentScan`, `DebugCycle`. `Base/BaseUpgrades.cs`: radar numbers. `Core/WorldActions.TryUpgradeRadar`. `UI/BaseWindow.RadarCard`. `Base/BaseDefense` creates/resets/saves it.
+- `Base/BaseRadar.cs`: tier, placeholder model (base-local (-24, 0, 46)), sweep, `StampVision`, `CurrentScan`, `DebugCycle`, raid alerts (`CheckRaids` every 1 s over `AnthillSystem.Musters`, `Alerts` list). `Base/BaseUpgrades.cs`: radar numbers. `Core/WorldActions.TryUpgradeRadar`. `UI/BaseWindow.RadarCard`. `Base/BaseDefense` creates/resets/saves it.
 - `Towns/TownSystem.cs`: `Mark.icon` is now `MapIcon`; `KindIcon`, owner colours public.
 - Save: `SaveData.mapIntel` (base64 binary, version byte 1, ~30 bytes per known object, capped at 6000), `BaseState.radarTier`.
 - Debug: F1 "Радар: ур. N (след.)" cycles the tier; "Открыть всю карту" draws the live state (memory untouched).
@@ -52,3 +53,4 @@ Supersedes the fog part of [MAP_FOG_AND_ZOOM.md](MAP_FOG_AND_ZOOM.md) (zoom/pan 
 
 ## Implementation log
 - 2026-11-03: live/explored/memory model, radar 2 tiers, icon set, names, legend; MAP_FOG_AND_ZOOM fog behaviour superseded.
+- 2026-11-03: radar raid early warning (tier 2 at gathering, tier 1 when moving), toasts + map marker; `GameUI.ShowToast` got an optional duration. Checked in Play Mode with an injected muster (slot 3, cleaned up); not seen with a real director-driven raid yet.

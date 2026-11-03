@@ -325,10 +325,10 @@ public class GameUI : MonoBehaviour
         targetModeText.fontSize = targetFlash > 0f && ((int)(targetFlash * 6f) & 1) == 0 ? 24 : 20;
     }
 
-    public void ShowToast(string message)
+    public void ShowToast(string message, float seconds = 3f)
     {
         toastText.text = message;
-        toastTimer = 3f;
+        toastTimer = seconds;
     }
 
     public void ShowLevelUp(IReadOnlyList<UpgradeSystem.Option> choices, Action<int> callback)

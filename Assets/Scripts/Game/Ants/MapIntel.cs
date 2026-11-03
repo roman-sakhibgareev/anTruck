@@ -201,6 +201,15 @@ public static class MapIntel
             }
         }
 
+        var radar = BaseRadar.Instance;
+        if (radar != null && radar.Tier > 0)
+            foreach (var a in radar.Alerts)
+            {
+                float px = 14f + Mathf.Sqrt(a.ants) * 1.2f;
+                Add(Always, a.pos, px * 2.2f, new Color(1f, 0.1f, 0.1f, 0.6f * pulse), MapIcon.Ring, 0);
+                Add(Always, a.pos, px, a.moving ? SiegeColor : RaidColor, MapIcon.Swarm, 2);
+            }
+
         var towns = TownSystem.Instance;
         if (towns != null)
         {
