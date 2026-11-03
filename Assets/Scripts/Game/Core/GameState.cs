@@ -102,6 +102,8 @@ public class BaseState
     // COMMAND_CENTER_NUKE.md: old saves lack these (building not built, no warheads, no cooldown).
     public bool commandCenter;
     public int nukeWarheads;
+    public int iskanderWarheads;     // WarheadKind.Iskander stock (old saves: 0)
+    public int clusterWarheads;      // WarheadKind.Cluster stock (old saves: 0)
     public float nukeCooldown;
     // MAP_INTEL.md: base radar tier (0 = not built; old saves lack it).
     public int radarTier;

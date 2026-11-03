@@ -109,7 +109,7 @@ public static class MapIcons
                     return Mathf.Repeat(a, Mathf.PI / 4f) < Mathf.PI / 6.5f;
                 });
             case MapIcon.Swarm:
-                return Make((x, y) => Len(x + 0.36f, y + 0.28f) < 0.32f || Len(x - 0.36f, y + 0.28f) < 0.32f || Len(x, y - 0.36f) < 0.32f);
+                return Make((x, y) => Len(x, y) < 0.7f);   // one dot (size = headcount); it was three dots, which read as noise
             case MapIcon.House:
                 return Make((x, y) =>
                 {

@@ -39,3 +39,16 @@ Status: implemented and play-tested 2026-11-03 (launch, siren, missile camera, b
 ## Implementation log
 - 2026-10-28: first implementation (uncompiled).
 - 2026-11-03: play-tested. Siren replaced with a recorded public-domain siren; missile camera (K in flight, NukeCam.cs); cooldown rush for bio (Штаб tab). Tested: siren plays and fades, camera follows, parks ~740 m away at ~350 m height and frames the mushroom, returns to the truck; rush at 450 s left cost 675 bio and zeroed the cooldown. UiAudit: the rush card has only the findings every BaseWindow card has (card helper sizes 26/23/<size=21>, pre-UI-rules).
+
+## Warhead kinds (2026-11-04)
+| Kind | Price | Stock | Reload | Zone | What it does |
+|---|---|---|---|---|---|
+| Мини-ядерная (Nuke) | 1350 | 2 | 10 min | 160 m | as before (siren, mushroom) + dirt ejecta, rolling cap |
+| Искандер | 600 | 3 | 4 min | 75 m | one heavy conventional blast: 8-30 s flight, dark smoke column, kills non-giants, giants -80%..-30% HP, hills hit at power 0.8 |
+| Кассетная | 850 | 3 | 6 min | 190 m scatter | carrier opens at 90% of the flight, 28 bomblets fall over the disc (1.6-3.2 s), each a 24 m blast (kills non-giants, small damage to giants/hills, own fire patch) |
+- Code: `BaseUpgrades.cs` (`WarheadKind`, `WarheadInfo`), `CommandCenter` (stock per kind, `Selected`, `Explode(spec)`, bomblets, procedural lathe missile models), `NukeFx` (styles Nuke/Heavy/Bomblet), `Штаб` tab (card per kind: buy + select), map targeting shows the selected kind and its radius. Save: `BaseState.iskanderWarheads/clusterWarheads` (old saves 0).
+- Ballistics: a cubic Bezier (leaves the silo vertically, comes down nearly vertically) flown with an accelerating time curve (`t = 2s^2 - s^3`): slow off the pad, fast in the dive. Per-kind speed and apex (Iskander flat and fast, nuke high). `MissileDescending` is now derived from the height trend.
+- Exhaust: puffs are laid along the path between frames (no gaps at 200+ m/s): hot flame, fat smoke column that lingers ~20 s, sparks; missile has a flickering flame cone and a point light.
+- Burning ground: every blast adds a fire zone (`NukeFx.AddFire`: nuke r115 150 s, Iskander r48 70 s, bomblet r14 28 s). Flames and smoke on the whole disc, every 0.5 s ants inside catch fire (`ApplyBurn`) and trucks take 0.6% max HP; weaker in the last 30%. Scorch decals stay (cap 40). Not saved.
+- Known gaps: models are procedural (Blender row 46); cluster bomblets use sphere placeholders; not play-tested (compiled offline only); fire zones and bomblets are not saved.
+- Implementation log: 2026-11-04 warhead kinds, ballistics, FX, burning ground.

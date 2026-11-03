@@ -171,7 +171,7 @@ public class MinimapUI : MonoBehaviour
         {
             ok = cc.CheckTarget(targetPoint, out string reason);
             float dist = Mathf.Sqrt((targetPoint.x - cc.transform.position.x) * (targetPoint.x - cc.transform.position.x) + (targetPoint.z - cc.transform.position.z) * (targetPoint.z - cc.transform.position.z));
-            text = $"Цель: {targetPoint.x:0}, {targetPoint.z:0}\nОт базы: {dist:0} м\n" + (ok ? "Радиус поражения показан кольцом" : reason);
+            text = $"{WarheadInfo.Name(cc.Selected)}: {targetPoint.x:0}, {targetPoint.z:0}\nОт базы: {dist:0} м\n" + (ok ? "Радиус поражения показан кольцом" : reason);
         }
         nukeLabel.text = text;
         nukeLaunchButton.interactable = ok;
@@ -303,7 +303,7 @@ public class MinimapUI : MonoBehaviour
         var nuke = CommandCenter.Instance;
         if (nuke != null)
         {
-            float radiusPx = BaseUpgrades.NukeRadius * 2f * scale;
+            float radiusPx = WarheadInfo.Radius(nuke.Flying ? nuke.FlightKind : nuke.Selected) * 2f * scale;
             if (fullMap && targeting && hasTarget)
             {
                 Marker(targetPoint, radiusPx, new Color(1f, 0.15f, 0.1f, 0.35f + 0.25f * pulse), MapIcon.ThinRing);

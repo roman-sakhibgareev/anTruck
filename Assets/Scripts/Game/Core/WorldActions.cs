@@ -197,12 +197,12 @@ public static class WorldActions
         return true;
     }
 
-    public static bool TryBuyWarhead(int playerId)
+    public static bool TryBuyWarhead(int playerId, WarheadKind kind = WarheadKind.Nuke)
     {
         var defense = DefenseFor(playerId, out var game);
         var cc = defense != null ? defense.Command : null;
-        if (cc == null || !cc.Built || cc.Warheads >= BaseUpgrades.MaxWarheads || !game.baseController.TrySpend(BaseUpgrades.WarheadPrice)) return false;
-        cc.AddWarhead();
+        if (cc == null || !cc.Built || cc.Stock(kind) >= WarheadInfo.MaxStock(kind) || !game.baseController.TrySpend(WarheadInfo.Price(kind))) return false;
+        cc.AddWarhead(kind);
         game.Save();
         return true;
     }

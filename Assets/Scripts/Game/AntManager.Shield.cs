@@ -176,10 +176,10 @@ public partial class AntManager
 
     // One hit on a shield ant's disc. True = the disc shatters now (after shieldHitsToShatter hits, or one hit of
     // shieldShatterHpMult x max health); the caller lets that hit through in full.
-    public bool ShieldDiscHit(Ant a, float rawDamage)
+    public bool ShieldDiscHit(Ant a, float rawDamage, int hits = 1)
     {
         if (a == null || !a.alive || a.role.type != AntRoleType.Shield || a.discBroken || rawDamage <= 0f) return false;
-        a.discHits++;
+        a.discHits += Mathf.Max(0, hits);
         bool shatter = a.discHits >= settings.shieldHitsToShatter || rawDamage >= a.maxHealth * settings.shieldShatterHpMult;
         if (shatter) SetDiscBroken(a);
         else if (!a.discCracked && a.discHits * 2 >= settings.shieldHitsToShatter) SetDisc(a, true);

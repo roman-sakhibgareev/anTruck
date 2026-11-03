@@ -1836,6 +1836,11 @@ public partial class AntManager : MonoBehaviour
 
     // Set by the shell burst while it damages ants (Armored takes more from explosions).
     public static bool ExplosiveDamage;
+    // Shield ant discs (SHIELD_ANT.md): an explosion counts as this many bullets on a disc (a rocket warhead 15, other blasts 5).
+    public const int RocketDiscHits = 15, BlastDiscHits = 5;
+    public static int ExplosiveDiscHits = BlastDiscHits;
+    // True while damage should go straight through a disc: damage over time (fire, poison, bleed) and piercing rounds.
+    public static bool BypassDisc;
     public int EliteCount { get; private set; }
 
     struct Split
@@ -3079,7 +3084,9 @@ public partial class AntManager : MonoBehaviour
                 {
                     a.bleedTick = AmmoInfo.DotTick;
                     DamageNumbersFx.Context = DamageNumbersFx.Kind.Fire;
+                    BypassDisc = true;
                     Damage(a, SkillInfo.BleedDps * AmmoInfo.DotTick, a.bleedSource);
+                    BypassDisc = false;
                     DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;
                     if (!a.alive) return;
                 }
@@ -3092,7 +3099,9 @@ public partial class AntManager : MonoBehaviour
         float poisonDps = a.poisonStacks * AmmoInfo.PoisonDps * a.poisonScale, fireDps = a.fireStacks * AmmoInfo.FireDps * a.fireScale;
         float dps = poisonDps + fireDps;
         DamageNumbersFx.Context = fireDps >= poisonDps ? DamageNumbersFx.Kind.Fire : DamageNumbersFx.Kind.Poison;
+        BypassDisc = true;      // fire and poison burn the body through a shield ant's disc at full strength
         Damage(a, dps * AmmoInfo.DotTick, a.dotSource);
+        BypassDisc = false;
         DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;
     }
 
@@ -3111,7 +3120,7 @@ public partial class AntManager : MonoBehaviour
         }
         if (a.role.type == AntRoleType.Leafcutter) amount *= settings.leafcutterArmor;
         // The disc soaks most of the hit until it shatters (hit count or one huge hit); then full damage.
-        if (a.role.type == AntRoleType.Shield && !a.discBroken && !ShieldDiscHit(a, amount))
+        if (a.role.type == AntRoleType.Shield && !a.discBroken && !BypassDisc && !ShieldDiscHit(a, amount, ExplosiveDamage ? ExplosiveDiscHits : 1))
         {
             amount *= settings.shieldBodyDamageTaken;
             if (amount <= 0f) { a.lastDamaged = Time.time; HitFlash(a); return; }

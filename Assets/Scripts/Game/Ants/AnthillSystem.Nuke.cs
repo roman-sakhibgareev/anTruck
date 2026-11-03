@@ -10,7 +10,8 @@ public partial class AnthillSystem
 
     readonly List<AntGroup> nukeScratch = new List<AntGroup>();
 
-    public void NukeBlast(Vector3 point, float radius, int sourceId)
+    // power 1 = the mini-nuke; smaller blasts (Iskander 0.8, cluster bomblets 0.14) scale damage and population losses.
+    public void NukeBlast(Vector3 point, float radius, int sourceId, float power = 1f)
     {
         // Hills: destroyed in the core, badly hurt (60% of max) further out; giant hives only take 70% at most.
         for (int i = anthills.Count - 1; i >= 0; i--)
@@ -20,13 +21,14 @@ public partial class AnthillSystem
             float d = FlatDistance(point, h.position);
             if (d > radius + h.radius) continue;
             bool core = d <= radius * NukeCoreShare;
-            if (h.abomination) { h.counts[0] = (int)(h.counts[0] * 0.4f); h.counts[1] = (int)(h.counts[1] * 0.4f); }
-            else if (core) { h.counts[0] = h.counts[1] = 0; h.guardSoldiers = 0; }
-            else { h.counts[0] = (int)(h.counts[0] * 0.4f); h.counts[1] = (int)(h.counts[1] * 0.4f); h.guardSoldiers = Mathf.Min(h.guardSoldiers, h.Soldiers); }
-            float share = h.abomination ? 0.7f : core ? 1.6f : 0.6f;
+            float keepOuter = 1f - 0.6f * power, keepCore = 1f - Mathf.Min(1f, power * 1.25f);
+            if (h.abomination) { h.counts[0] = (int)(h.counts[0] * keepOuter); h.counts[1] = (int)(h.counts[1] * keepOuter); }
+            else if (core) { h.counts[0] = (int)(h.counts[0] * keepCore); h.counts[1] = (int)(h.counts[1] * keepCore); if (keepCore <= 0f) h.guardSoldiers = 0; h.guardSoldiers = Mathf.Min(h.guardSoldiers, h.Soldiers); }
+            else { h.counts[0] = (int)(h.counts[0] * keepOuter); h.counts[1] = (int)(h.counts[1] * keepOuter); h.guardSoldiers = Mathf.Min(h.guardSoldiers, h.Soldiers); }
+            float share = (h.abomination ? 0.7f : core ? 1.6f : 0.6f) * power;
             DamageAnthill(h, h.maxHealth * share, sourceId);
         }
-        SplashMounds(point, radius, 1000000f);
+        SplashMounds(point, radius, 1000000f * power);
 
         // Free-roaming groups (raids, foragers, expeditions, enraged leftovers of the hills above).
         nukeScratch.Clear();
@@ -35,9 +37,9 @@ public partial class AnthillSystem
         {
             if (g == null || g.removed || g is Anthill) continue;
             if (FlatDistance(point, g.position) > radius) continue;
-            float keep = g.giants ? 0.3f : 0f;
+            float keep = g.giants ? 1f - 0.7f * power : Mathf.Max(0f, 1f - power * 1.4f);
             for (int i = 0; i < g.counts.Length; i++) g.counts[i] = (int)(g.counts[i] * keep);
-            if (!g.giants) { g.hasQueen = false; g.queenHealth = 0f; }
+            if (!g.giants && power >= 0.5f) { g.hasQueen = false; g.queenHealth = 0f; }
             if (g.Materialized == 0 && g.Population == 0 && !g.hasQueen) RemoveGroup(g);
         }
     }

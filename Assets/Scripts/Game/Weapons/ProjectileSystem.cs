@@ -318,6 +318,8 @@ public class ProjectileSystem : MonoBehaviour
 
                 if (p.splash > 0f)
                 {
+                    // A blast on a shield wall: the discs in the radius are hit by Explode (rocket = 15 bullets each), the shared pool too.
+                    if (hitWall != null) anthills.WallHit(hitWall, hitDisc, damage, p.ownerId, p.weapon.rocket ? AntManager.RocketDiscHits : AntManager.BlastDiscHits, false);
                     Explode(p, impact, damage);
                     if (hitScenery && hitStructure != null && FriendlyFire) WorldActions.ApplyDamage(hitStructure.id, damage, p.ownerId);
                     if (hitScenery)
@@ -328,15 +330,35 @@ public class ProjectileSystem : MonoBehaviour
                 }
                 else if (hitWall != null)
                 {
-                    anthills.WallHit(hitWall, hitDisc, damage, p.ownerId);
+                    bool piercing = p.pierceLeft > 0 && !expired;
+                    if (piercing)
+                    {
+                        // A piercing round goes through the disc: it hurts the ant behind it at full strength (no disc soak) and flies on.
+                        AntManager.BypassDisc = true;
+                        WorldActions.ApplyDamage(hitDisc.id, damage, p.ownerId);
+                        AntManager.BypassDisc = false;
+                    }
+                    anthills.WallHit(hitWall, hitDisc, damage, p.ownerId, 1, !piercing);
+                    // Fire and poison stick to the ant carrying the disc: full damage over time through the disc.
+                    if (hitDisc != null && hitDisc.alive && (p.ammo == AmmoType.Poison || p.ammo == AmmoType.Fire)) ants.ApplyStatus(hitDisc, p.ammo, p.ownerId);
                     Sfx.Play(Sfx.Id.Hit, impact, 0.8f, 0.55f);
                     Vector3 dir = p.velocity.normalized;
                     ImpactFx.Hit(impact, -dir, dir, ImpactFx.Surface.Hill, Mathf.Clamp01(damage / 40f));
+                    if (piercing)
+                    {
+                        p.pierceLeft--;
+                        p.position = impact + dir * 1.2f;       // behind the disc plane: the next sweep skips this disc
+                        p.traveled += Vector3.Distance(from, p.position);
+                        PlaceTracer(p);
+                        continue;
+                    }
                 }
                 else if (hitAnt != null)
                 {
                     DamageNumbersFx.CritContext = p.crit;
+                    AntManager.BypassDisc = p.ammo == AmmoType.Piercing || p.freePierce;     // piercing rounds go through a shield ant's disc
                     WorldActions.ApplyDamage(hitAnt.id, damage, p.ownerId);
+                    AntManager.BypassDisc = false;
                     DamageNumbersFx.CritContext = false;
                     Blood.Hit(impact, p.velocity, damage, !hitAnt.alive);
                     if (hitAnt.alive && p.weapon != null && p.weapon.knockback > 0f) ants.Knock(hitAnt, p.velocity, p.weapon.knockback);
@@ -539,6 +561,7 @@ public class ProjectileSystem : MonoBehaviour
         splashHits.Clear();
         ants.QueryRadius(point, radius, splashHits);
         AntManager.ExplosiveDamage = true;
+        AntManager.ExplosiveDiscHits = p.weapon.rocket ? AntManager.RocketDiscHits : AntManager.BlastDiscHits;
         AntManager.BlastOrigin = point;
         AntManager.BlastPower = AntManager.BlastPowerFromRadius(radius);
         DamageNumbersFx.Context = DamageNumbersFx.Kind.Explosion;
@@ -553,6 +576,7 @@ public class ProjectileSystem : MonoBehaviour
             else if (p.ammo == AmmoType.Electric) ants.Shock(b, damage, p.ownerId);
         }
         AntManager.ExplosiveDamage = false;
+        AntManager.ExplosiveDiscHits = AntManager.BlastDiscHits;
         DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;
         Sfx.Play(radius < 2.5f ? Sfx.Id.ExplosionSmall : radius < 6f ? Sfx.Id.Explosion : Sfx.Id.ExplosionBig, point, Mathf.Clamp(0.6f + radius * 0.08f, 0.6f, 1.2f));
         if (anthills != null) anthills.SplashHills(point, radius, damage, p.ownerId);

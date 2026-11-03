@@ -1070,9 +1070,10 @@ public static partial class CountrysideBuilder
         float r = R();
         switch (style)
         {
-            case 0: return r < 0.6f ? TreeKind.Oak : r < 0.9f ? TreeKind.Birch : TreeKind.Autumn;
-            case 1: return r < 0.85f ? TreeKind.Pine : TreeKind.Birch;
-            default: return r < 0.35f ? TreeKind.Oak : r < 0.65f ? TreeKind.Birch : r < 0.9f ? TreeKind.Pine : TreeKind.Autumn;
+            // Soviet-like mix (central Russia): birch first, pine and spruce, a little oak and maple.
+            case 0: return r < 0.2f ? TreeKind.Oak : r < 0.82f ? TreeKind.Birch : TreeKind.Autumn;
+            case 1: return r < 0.75f ? TreeKind.Pine : TreeKind.Birch;
+            default: return r < 0.12f ? TreeKind.Oak : r < 0.55f ? TreeKind.Birch : r < 0.93f ? TreeKind.Pine : TreeKind.Autumn;
         }
     }
 

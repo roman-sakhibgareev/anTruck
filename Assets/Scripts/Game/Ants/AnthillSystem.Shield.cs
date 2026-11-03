@@ -480,13 +480,14 @@ public partial class AnthillSystem
     }
 
     // A shot stopped on a disc: the pool takes it, the hill knows who shoots.
-    public void WallHit(Anthill h, AntManager.Ant disc, float damage, int sourceId)
+    // weight = how many bullets this hit counts as (a rocket 15); countDisc false when the blast already hit the disc ant itself.
+    public void WallHit(Anthill h, AntManager.Ant disc, float damage, int sourceId, int weight = 1, bool countDisc = true)
     {
         var w = h.wall;
         if (w == null) return;
         // Each disc also wears out on its own: after enough hits (or one huge one) it shatters and that slot stops covering.
-        bool shattered = ants.ShieldDiscHit(disc, damage);
-        w.pool -= shattered ? damage : damage * settings.shieldDamageTaken;
+        bool shattered = countDisc && ants.ShieldDiscHit(disc, damage, weight);
+        w.pool -= shattered ? damage : damage * settings.shieldDamageTaken * weight;
         w.lastHit = Time.time;
         var source = TruckEntity.Find(sourceId);
         if (source != null && !source.IgnoredByAnts)

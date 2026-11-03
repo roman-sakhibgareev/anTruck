@@ -131,7 +131,7 @@ public static partial class CountrysideBuilder
             else
             {
                 float s = R(0.9f, 1.3f);
-                Place("Tree_Maple_Autumn", x, z, R(0f, 360f), s, false, -0.1f);
+                Place(Pick("Tree_Birch_A", "Tree_Spruce", "Tree_Birch_Small", "Tree_Maple_Autumn"), x, z, R(0f, 360f), s, false, -0.1f);
                 // SolidPost, not a raw Prism: the trunk must join the tree's destruction record, else it stays as an invisible collider.
                 SolidPost(x, z, 0.45f * s, 5f);
             }

@@ -64,9 +64,9 @@ public static class BaseUpgrades
 
     // ---------- Command center / mini-nuke (Docs/Design/COMMAND_CENTER_NUKE.md) ----------
     public static int CommandCenterPrice => Balance.Price(3750);     // the building
-    public static int WarheadPrice => Balance.Price(1350);           // one warhead, consumed per launch
-    public const int MaxWarheads = 2;                   // stock the silo holds
-    public const float NukeCooldown = 600f;             // seconds of game time between launches
+    public static int WarheadPrice => WarheadInfo.Price(WarheadKind.Nuke);   // (kept for old callers)
+    public const int MaxWarheads = 3;                   // largest stock of one kind (see WarheadInfo.MaxStock)
+    public const float NukeCooldown = 600f;             // longest reload, seconds of game time (see WarheadInfo.Cooldown)
     public const float NukeRushBioPerMinute = 90f;      // bio to finish the silo reload now, per minute left (900 for a full 10 min)
     // Price to finish the reload at once (0 = nothing to rush).
     public static int NukeRushPrice(float cooldownLeft) =>
@@ -88,4 +88,24 @@ public static class BaseUpgrades
     public static string LayerName(int n) => n <= 0 ? "Одна стена" : n == 1 ? "Две стены" : "Три стены";
     public static string ThornName(int n) => n <= 0 ? "Нет" : n == 1 ? "Шипы" : "Шипы и колючая проволока";
     public static string LampName(int n) => n <= 0 ? "Нет" : n == 1 ? "Тёплый свет" : "Яркий белый свет";
+}
+
+
+// Missile warheads of the command center (COMMAND_CENTER_NUKE.md, "Warhead kinds").
+public enum WarheadKind { Nuke = 0, Iskander = 1, Cluster = 2 }
+
+public static class WarheadInfo
+{
+    public const int Count = 3;
+    public static string Name(WarheadKind k) => k == WarheadKind.Nuke ? "Мини-ядерная" : k == WarheadKind.Iskander ? "Искандер" : "Кассетная";
+    public static string Blurb(WarheadKind k) => k == WarheadKind.Nuke ? "огромный взрыв, гриб, выжженная земля"
+        : k == WarheadKind.Iskander ? "тяжёлый фугасный взрыв, быстрая ракета" : "раскрывается в воздухе и засыпает зону мелкими бомбами";
+    public static int Price(WarheadKind k) => Balance.Price(k == WarheadKind.Nuke ? 1350 : k == WarheadKind.Iskander ? 600 : 850);
+    public static int MaxStock(WarheadKind k) => k == WarheadKind.Nuke ? 2 : 3;
+    public static float Cooldown(WarheadKind k) => k == WarheadKind.Nuke ? 600f : k == WarheadKind.Iskander ? 240f : 360f;
+    // Danger zone shown on the map: blast radius, or the scatter radius of the bomblets.
+    public static float Radius(WarheadKind k) => k == WarheadKind.Nuke ? BaseUpgrades.NukeRadius : k == WarheadKind.Iskander ? 75f : 190f;
+    public static float Speed(WarheadKind k) => k == WarheadKind.Nuke ? BaseUpgrades.NukeMissileSpeed : k == WarheadKind.Iskander ? 380f : 300f;
+    public static float ApexShare(WarheadKind k) => k == WarheadKind.Nuke ? 0.3f : k == WarheadKind.Iskander ? 0.14f : 0.22f;
+    public static Vector2 ApexRange(WarheadKind k) => k == WarheadKind.Nuke ? new Vector2(250f, 1200f) : k == WarheadKind.Iskander ? new Vector2(140f, 600f) : new Vector2(200f, 900f);
 }

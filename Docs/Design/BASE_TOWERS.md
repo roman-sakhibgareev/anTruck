@@ -33,3 +33,4 @@ See also [BASE_WALLS.md](BASE_WALLS.md) (walls: ant standoff, hangar blocking, w
 
 ## Update 2026-10-17: new base layout
 The base is now a 64 x 128 m rectangle with two gates, the HQ building is gone and the hangar (28 x 38 m, drive-through) is the ants' objective. Towers: 6 now (4 corners + the middle of the east and west walls); "four towers" in the text above is now six. The HQ target is the garage. See [BASE_LAYOUT.md](BASE_LAYOUT.md). Older text above that says "HQ", "square" or "24x30 hangar" is superseded.
+- 2026-11-04: tower shots fly over base walls and the gate (`BaseDefense.Raycast`: a shot owned by a tower skips Wall/Gate structures). With 2-3 extra wall rings the outer rings swallowed every shot at ants chewing the outermost ring. Other structures (towers, garage) still block. Alternative (not done): raise the tower mount.

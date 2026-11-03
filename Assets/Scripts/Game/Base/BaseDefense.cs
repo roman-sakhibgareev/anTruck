@@ -228,9 +228,16 @@ public class BaseDefense : MonoBehaviour
         var ray = new Ray(from, d / len);
         float nearest = len;
         bool found = false;
+        // A tower's shot flies over the walls and the gate (extra wall rings would otherwise swallow every shot at the
+        // ants chewing the outer ring); other structures still block it. Truck and other shooters are unaffected.
+        bool fromTower = false;
+        if (ignoreId >= 0)
+            for (int i = 0; i < structures.Count; i++)
+                if (structures[i].id == ignoreId) { fromTower = structures[i].kind == StructureKind.Tower; break; }
         for (int i = 0; i < structures.Count; i++)
         {
             if (structures[i].id == ignoreId) continue;
+            if (fromTower && (structures[i].kind == StructureKind.Wall || structures[i].kind == StructureKind.Gate)) continue;
             var c = structures[i].collider;
             if (c == null || !c.enabled || !c.gameObject.activeInHierarchy) continue;
             if (c.Raycast(ray, out RaycastHit h, nearest)) { best = h; nearest = h.distance; found = true; structure = structures[i]; }

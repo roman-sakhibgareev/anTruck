@@ -144,7 +144,9 @@ public class DebugOverlay : MonoBehaviour
         AddStepper(() => $"Пятен: {Blood.DecalCount} / {Blood.MaxDecals}", () => Blood.MaxDecals = Blood.MaxDecals / 2, () => Blood.MaxDecals = Mathf.Max(1000, Blood.MaxDecals * 2));
         AddButton(() => "Смыть кровь", Blood.Clear);
         AddButton(() => CommandCenter.Instance != null && CommandCenter.Instance.Built ? $"Штаб: боеголовки {CommandCenter.Instance.Warheads}, перезарядка {CommandCenter.Instance.CooldownLeft:0} с (выдать)" : "Штаб: построить и выдать", CommandCenter.DebugGrant);
-        AddButton(() => "Штаб: удар на 400 м впереди (6 с)", CommandCenter.DebugStrikeAhead);
+        AddButton(() => "Штаб: ядерный удар на 400 м впереди (6 с)", () => CommandCenter.DebugStrikeAhead(WarheadKind.Nuke));
+        AddButton(() => "Штаб: Искандер на 400 м впереди (6 с)", () => CommandCenter.DebugStrikeAhead(WarheadKind.Iskander));
+        AddButton(() => "Штаб: кассетная на 400 м впереди (6 с)", () => CommandCenter.DebugStrikeAhead(WarheadKind.Cluster));
         AddButton(() => "Штаб: сбросить перезарядку", CommandCenter.DebugResetCooldown);
         AddButton(() => BaseRadar.Instance != null ? $"Радар: ур. {BaseRadar.Instance.Tier} (след.)" : "Радар: нет базы", BaseRadar.DebugCycle);
         AddToggle(() => BiomassSystem.MergeEnabled, v => BiomassSystem.MergeEnabled = v, "Слияние сфер");

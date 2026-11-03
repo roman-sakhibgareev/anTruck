@@ -328,8 +328,8 @@ public static partial class CountrysideBuilder
             case TreeKind.Poplar: name = "Tree_Poplar"; trunk = 0.3f; break;
             case TreeKind.Birch: name = r < 0.22f ? "Tree_Birch_A" : "Tree_Birch_Small"; trunk = 0.3f; break;
             case TreeKind.Fruit: name = r < 0.5f ? "Tree_Apple" : "Tree_Cherry"; trunk = 0.3f; break;
-            case TreeKind.Autumn: name = r < 0.12f ? "Tree_Dead" : "Tree_Walnut"; trunk = 0.45f; break;
-            default: name = r < 0.3f ? "Tree_Oak" : r < 0.75f ? "Tree_Walnut" : "Tree_Willow"; trunk = 0.5f; break;
+            case TreeKind.Autumn: name = r < 0.12f ? "Tree_Dead" : "Tree_Maple_Autumn"; trunk = 0.45f; break;   // Norway maple, not walnut: no walnuts in a Soviet landscape
+            default: name = r < 0.3f ? "Tree_Oak" : r < 0.75f ? "Tree_Birch_A" : "Tree_Willow"; trunk = 0.5f; break;   // oak, big birch, willow (walnut dropped)
         }
         // Infested village: a tree here and there.
         if (villageInfest > 0f && R() < villageInfest * 0.15f) name = r < 0.5f ? "Tree_Birch_Infested" : "Tree_Dead_Infested";

@@ -27,7 +27,12 @@ public class CommandCenter : MonoBehaviour
     Material concrete, dark, metal, redLamp;
 
     public bool Built { get; private set; }
-    public int Warheads { get; private set; }
+    // Warhead stock per kind (WarheadKind index) and the kind the next launch uses.
+    readonly int[] stock = new int[WarheadInfo.Count];
+    public WarheadKind Selected = WarheadKind.Nuke;
+    public int Warheads { get { int n = 0; for (int i = 0; i < stock.Length; i++) n += stock[i]; return n; } }
+    public int Stock(WarheadKind k) => stock[(int)k];
+    public WarheadKind FlightKind => flightKind;
     public float CooldownLeft { get; private set; }
     public bool Flying { get; private set; }
 
@@ -35,13 +40,18 @@ public class CommandCenter : MonoBehaviour
     Vector3 from, to;
     float clock, duration, trailTimer;
     int launcherId;
-    Transform missile;
+    WarheadKind flightKind;
+    Vector3 lastTrail;
+    bool hasTrail;
+    Transform missile, missileFlame;
+    Light missileLight;
+    readonly List<Bomblet> bomblets = new List<Bomblet>();
     int nextToast;
     float apex;
 
     public Vector3 SiloPosition => defense.transform.TransformPoint(SiloLocal);
     public Vector3 Target => to;
-    public bool MissileDescending => Flying && clock > duration * 0.5f;
+    public bool MissileDescending => Flying && clock > 0f && MissileAt(clock / duration + 0.01f).y < MissileAt(clock / duration).y;
 
     public void Init(BaseDefense owner)
     {
@@ -60,22 +70,25 @@ public class CommandCenter : MonoBehaviour
 
     public void FinishCooldown() => CooldownLeft = 0f;
 
-    public void AddWarhead() => Warheads = Mathf.Min(BaseUpgrades.MaxWarheads, Warheads + 1);
+    public void AddWarhead(WarheadKind k) => stock[(int)k] = Mathf.Min(WarheadInfo.MaxStock(k), stock[(int)k] + 1);
 
     public void ResetAll()
     {
         CancelFlight();
         SetBuilt(false);
-        Warheads = 0;
+        for (int i = 0; i < stock.Length; i++) stock[i] = 0;
         CooldownLeft = 0f;
         TargetingRequested = false;
+        ClearBomblets();
         NukeFx.ClearAll();
     }
 
     public void Capture(BaseState state)
     {
         state.commandCenter = Built;
-        state.nukeWarheads = Warheads;
+        state.nukeWarheads = stock[0];
+        state.iskanderWarheads = stock[1];
+        state.clusterWarheads = stock[2];
         state.nukeCooldown = CooldownLeft;
     }
 
@@ -83,7 +96,9 @@ public class CommandCenter : MonoBehaviour
     {
         CancelFlight();
         SetBuilt(state.commandCenter);
-        Warheads = Mathf.Clamp(state.nukeWarheads, 0, BaseUpgrades.MaxWarheads);
+        stock[0] = Mathf.Clamp(state.nukeWarheads, 0, WarheadInfo.MaxStock(WarheadKind.Nuke));
+        stock[1] = Mathf.Clamp(state.iskanderWarheads, 0, WarheadInfo.MaxStock(WarheadKind.Iskander));
+        stock[2] = Mathf.Clamp(state.clusterWarheads, 0, WarheadInfo.MaxStock(WarheadKind.Cluster));
         CooldownLeft = Mathf.Clamp(state.nukeCooldown, 0f, BaseUpgrades.NukeCooldown);
     }
 
@@ -117,7 +132,7 @@ public class CommandCenter : MonoBehaviour
     {
         if (!Built) return "Штаб не построен";
         if (Flying) return "Ракета уже в полёте";
-        if (Warheads <= 0) return "Нет боеголовки: купите в штабе";
+        if (Stock(Selected) <= 0) return $"Нет боеголовки «{WarheadInfo.Name(Selected)}»: купите в штабе";
         if (CooldownLeft > 0f) return $"Перезарядка шахты: {FormatTime(CooldownLeft)}";
         return null;
     }
@@ -137,7 +152,8 @@ public class CommandCenter : MonoBehaviour
     // ---------- Launch ----------
 
     // Pays nothing itself (the warhead is consumed here, the building and warheads were bought earlier). false + toast on refusal.
-    public bool TryLaunch(int launcherTruckId, Vector3 target, float flightOverride = -1f, bool free = false)
+    // 'kind' null = the selected warhead.
+    public bool TryLaunch(int launcherTruckId, Vector3 target, float flightOverride = -1f, bool free = false, WarheadKind? kind = null)
     {
         if (!free)
         {
@@ -146,25 +162,29 @@ public class CommandCenter : MonoBehaviour
             if (!CheckTarget(target, out string reason)) { Toast(reason); return false; }
         }
         else if (Flying) CancelFlight();
-        if (!free) Warheads--;
-        CooldownLeft = free ? CooldownLeft : BaseUpgrades.NukeCooldown;
+        var k = kind ?? Selected;
+        flightKind = k;
+        if (!free) stock[(int)k]--;
+        CooldownLeft = free ? CooldownLeft : WarheadInfo.Cooldown(k);
         launcherId = launcherTruckId;
         from = SiloPosition + Vector3.up * 1f;
         to = target;
         var ants = AntManager.Instance;
         if (ants != null) to.y = ants.GroundHeight(target);
         float dist = Flat(from, to);
-        duration = flightOverride > 0f ? flightOverride : Mathf.Clamp(dist / BaseUpgrades.NukeMissileSpeed, 12f, 45f);
-        apex = Mathf.Clamp(dist * 0.3f, 250f, 1200f);
+        duration = flightOverride > 0f ? flightOverride : Mathf.Clamp(dist / WarheadInfo.Speed(k), k == WarheadKind.Iskander ? 8f : 12f, 45f);
+        var range = WarheadInfo.ApexRange(k);
+        apex = Mathf.Clamp(dist * WarheadInfo.ApexShare(k), range.x, range.y);
         clock = -PreLaunch;
-        trailTimer = 0f;
+        hasTrail = false;
         nextToast = Mathf.CeilToInt(duration);
         Flying = true;
         hatchTarget = 1f;
-        if (missile == null) missile = BuildMissile();
+        if (missile != null) Destroy(missile.gameObject);
+        missile = BuildMissile(k);
         missile.gameObject.SetActive(false);
-        NukeFx.StartSiren(SiloPosition, PreLaunch + duration);
-        Toast($"ПУСК! Тревога на базе. Удар через {Mathf.CeilToInt(duration + PreLaunch)} с. K — камера ракеты");
+        if (k == WarheadKind.Nuke) NukeFx.StartSiren(SiloPosition, PreLaunch + duration);
+        Toast($"ПУСК «{WarheadInfo.Name(k)}»! Удар через {Mathf.CeilToInt(duration + PreLaunch)} с. K — камера ракеты");
         return true;
     }
 
@@ -186,14 +206,18 @@ public class CommandCenter : MonoBehaviour
         return true;
     }
 
-    // Smoothstep along the ground (slow, near-vertical start and finish), sine arc in height.
+    // Boost-ballistic arc: a cubic Bezier that leaves the silo straight up and comes down almost vertically (control
+    // points are the end points raised by the apex height), flown with an accelerating time curve (slow off the pad, fast
+    // at the bottom of the dive), so it climbs, rolls over near the apex and falls on the target.
     Vector3 MissileAt(float s)
     {
         s = Mathf.Clamp01(s);
-        float h = s * s * (3f - 2f * s);
-        Vector3 p = Vector3.Lerp(from, to, h);
-        p.y = Mathf.Lerp(from.y, to.y, h) + apex * Mathf.Pow(Mathf.Sin(Mathf.PI * s), 0.8f);
-        return p;
+        float t = 2f * s * s - s * s * s;
+        float lift = apex / 0.75f;
+        Vector3 p0 = from, p3 = to;
+        Vector3 p1 = from + Vector3.up * lift, p2 = to + Vector3.up * lift;
+        float u = 1f - t;
+        return u * u * u * p0 + 3f * u * u * t * p1 + 3f * u * t * t * p2 + t * t * t * p3;
     }
 
     // ---------- Frame ----------
@@ -206,6 +230,7 @@ public class CommandCenter : MonoBehaviour
         if (CooldownLeft > 0f) CooldownLeft = Mathf.Max(0f, CooldownLeft - dt);
         if (Built) Animate(dt);
         if (Flying) StepFlight(dt, game);
+        if (bomblets.Count > 0) UpdateBomblets(dt);
         HandleKey(game);
     }
 
@@ -235,13 +260,15 @@ public class CommandCenter : MonoBehaviour
         clock += dt;
         if (clock < 0f) return;
         float s = clock / duration;
-        if (s >= 1f)
+        bool burst = flightKind == WarheadKind.Cluster && s >= ClusterBurstAt;
+        if (s >= 1f || burst)
         {
+            Vector3 at = burst ? MissileAt(s) : to;
             Flying = false;
             hatchTarget = 0f;
             missile.gameObject.SetActive(false);
             NukeFx.StopSirenNow();
-            Detonate(to);
+            if (burst) BurstCluster(at); else Detonate(to, flightKind);
             return;
         }
         if (!missile.gameObject.activeSelf) missile.gameObject.SetActive(true);
@@ -250,12 +277,13 @@ public class CommandCenter : MonoBehaviour
         Vector3 dir = (ahead - pos);
         if (dir.sqrMagnitude < 1e-6f) dir = Vector3.down;
         missile.SetPositionAndRotation(pos, Quaternion.LookRotation(dir.normalized));
-        trailTimer -= dt;
-        if (trailTimer <= 0f)
-        {
-            trailTimer = 0.04f;
-            NukeFx.Trail(pos - dir.normalized * 4f, dir.normalized);
-        }
+        if (missileFlame != null) missileFlame.localScale = new Vector3(1f, 1f, Random.Range(0.8f, 1.25f));
+        if (missileLight != null) missileLight.intensity = Random.Range(2.5f, 4f);
+        // Exhaust: puffs along the whole path since the last frame (the missile is fast), thicker near the ground.
+        float lowAir = Mathf.Clamp01(1f - (pos.y - from.y) / 900f);
+        if (hasTrail) NukeFx.TrailSegment(lastTrail, pos - dir.normalized * 6f, flightKind, lowAir);
+        lastTrail = pos - dir.normalized * 6f;
+        hasTrail = true;
         // Countdown toasts for the last seconds.
         int left = Mathf.CeilToInt(duration - clock);
         if (left < nextToast && (left == 10 || left <= 5))
@@ -266,11 +294,98 @@ public class CommandCenter : MonoBehaviour
         else if (left < nextToast && left > 10) nextToast = left;
     }
 
+    // ---------- Cluster warhead ----------
+
+    const float ClusterBurstAt = 0.9f;      // flight share where the carrier opens
+    const int BombletCount = 28;
+
+    class Bomblet
+    {
+        public Vector3 from, to;
+        public float t, dur;
+        public Transform body;
+    }
+
+    void ClearBomblets()
+    {
+        foreach (var b in bomblets) if (b.body != null) Destroy(b.body.gameObject);
+        bomblets.Clear();
+    }
+
+    // The carrier opens above the target and scatters bomblets over a disc of the warhead radius.
+    void BurstCluster(Vector3 at)
+    {
+        float radius = WarheadInfo.Radius(WarheadKind.Cluster);
+        var mat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+        mat.SetColor("_BaseColor", new Color(0.18f, 0.2f, 0.16f));
+        for (int i = 0; i < BombletCount; i++)
+        {
+            Vector2 o = Random.insideUnitCircle;
+            Vector3 dest = to + new Vector3(o.x, 0f, o.y) * radius * Mathf.Sqrt(Random.value);
+            dest.y = GroundY(dest);
+            var body = GameObject.CreatePrimitive(PrimitiveType.Sphere).transform;
+            Destroy(body.GetComponent<Collider>());
+            body.localScale = new Vector3(0.7f, 0.7f, 1.1f);
+            body.GetComponent<Renderer>().sharedMaterial = mat;
+            body.gameObject.SetActive(false);
+            bomblets.Add(new Bomblet { from = at + Random.insideUnitSphere * 5f, to = dest, t = -Random.Range(0f, 0.6f), dur = Random.Range(1.6f, 3.2f), body = body });
+        }
+        NukeFx.Burst(at, to);
+        Sfx.Play(Sfx.Id.Explosion, at, 0.8f, 1.2f);
+        NukeCam.OnDetonate();
+        Toast("Кассетная боеголовка раскрылась");
+    }
+
+    void UpdateBomblets(float dt)
+    {
+        for (int i = bomblets.Count - 1; i >= 0; i--)
+        {
+            var b = bomblets[i];
+            b.t += dt;
+            if (b.t < 0f) continue;
+            float s = b.t / b.dur;
+            if (s >= 1f)
+            {
+                if (b.body != null) Destroy(b.body.gameObject);
+                bomblets.RemoveAt(i);
+                Explode(b.to, BombletSpec, false);
+                continue;
+            }
+            Vector3 p = Vector3.Lerp(b.from, b.to, s);
+            p.y = Mathf.Lerp(b.from.y, b.to.y, s * s);     // falls with gravity: slow at first, quick at the end
+            if (!b.body.gameObject.activeSelf) b.body.gameObject.SetActive(true);
+            Vector3 d = new Vector3(b.to.x - b.from.x, (b.to.y - b.from.y) * 2f * s, b.to.z - b.from.z);
+            b.body.SetPositionAndRotation(p, Quaternion.LookRotation(d.sqrMagnitude > 0.01f ? d : Vector3.down));
+            NukeFx.SpawnPuff(p, Vector3.zero, 1.6f, 4.5f, 1.8f, new Color(0.85f, 0.85f, 0.85f, 0.6f), new Color(0.6f, 0.6f, 0.6f, 0f), 1f, 0.2f);
+        }
+    }
+
     // ---------- Blast ----------
 
-    void Detonate(Vector3 point)
+    struct Spec
     {
-        float radius = BaseUpgrades.NukeRadius;
+        public float radius, giantNear, giantFar, hillPower, propCaliber, propPower, truckNear, truckFar, fireRadius, fireSeconds;
+        public NukeFx.Style style;
+    }
+
+    static readonly Spec NukeSpec = new Spec { radius = BaseUpgrades.NukeRadius, giantNear = BaseUpgrades.NukeGiantDamageNear, giantFar = BaseUpgrades.NukeGiantDamageFar, hillPower = 1f,
+        propCaliber = 400f, propPower = 30f, truckNear = 1.5f, truckFar = 0.6f, fireRadius = 115f, fireSeconds = 150f, style = NukeFx.Style.Nuke };
+    static readonly Spec IskanderSpec = new Spec { radius = 75f, giantNear = 0.8f, giantFar = 0.3f, hillPower = 0.8f,
+        propCaliber = 300f, propPower = 22f, truckNear = 1.2f, truckFar = 0.5f, fireRadius = 48f, fireSeconds = 70f, style = NukeFx.Style.Heavy };
+    static readonly Spec BombletSpec = new Spec { radius = 24f, giantNear = 0.3f, giantFar = 0.12f, hillPower = 0.14f,
+        propCaliber = 120f, propPower = 9f, truckNear = 0.25f, truckFar = 0.05f, fireRadius = 14f, fireSeconds = 28f, style = NukeFx.Style.Bomblet };
+
+    void Detonate(Vector3 point, WarheadKind kind)
+    {
+        Explode(point, kind == WarheadKind.Iskander ? IskanderSpec : NukeSpec, true);
+        NukeCam.OnDetonate();
+    }
+
+    // One blast: kills and damages ants, hills, props, wrecks, trucks inside the radius, shows the effects, leaves burning ground.
+    void Explode(Vector3 point, Spec spec, bool announce)
+    {
+        float radius = spec.radius;
+        bool big = spec.style != NukeFx.Style.Bomblet;
         var source = TruckEntity.Find(launcherId);
         int sourceId = source != null ? source.Id : 0;
         var ants = AntManager.Instance;
@@ -280,7 +395,7 @@ public class CommandCenter : MonoBehaviour
             ants.QueryRadius(point, radius, hits);
             AntManager.ExplosiveDamage = true;
             AntManager.BlastOrigin = point;
-            AntManager.BlastPower = 1f;
+            AntManager.BlastPower = big ? 1f : 0.4f;
             DamageNumbersFx.Context = DamageNumbersFx.Kind.Explosion;
             int blood = 0;
             foreach (var a in hits)
@@ -288,10 +403,10 @@ public class CommandCenter : MonoBehaviour
                 if (!a.alive) continue;
                 float k = Mathf.Clamp01(Flat(a.position, point) / radius);
                 float damage = a.role.IsGiant
-                    ? a.maxHealth * Mathf.Lerp(BaseUpgrades.NukeGiantDamageNear, BaseUpgrades.NukeGiantDamageFar, k)
+                    ? a.maxHealth * Mathf.Lerp(spec.giantNear, spec.giantFar, k)
                     : a.maxHealth * 20f + 1000f;
                 WorldActions.ApplyDamage(a.id, damage, sourceId);
-                if (blood < 60)
+                if (blood < (big ? 60 : 6))
                 {
                     blood++;
                     Vector3 away = a.AimPoint - point;
@@ -303,12 +418,12 @@ public class CommandCenter : MonoBehaviour
             DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;
         }
         var hills = AnthillSystem.Instance;
-        if (hills != null) hills.NukeBlast(point, radius, sourceId);
+        if (hills != null) hills.NukeBlast(point, radius, sourceId, spec.hillPower);
 
-        MapDestructibles.Blast(point, radius, 400f, 30f);
-        TruckWreck.Blast(point, radius, 400f, 30f);
-        PoiSystem.Blast(point, radius, 400f, 30f);
-        MapGrass.Clear(point, radius);
+        MapDestructibles.Blast(point, radius, spec.propCaliber, spec.propPower);
+        TruckWreck.Blast(point, radius, spec.propCaliber, spec.propPower);
+        PoiSystem.Blast(point, radius, spec.propCaliber, spec.propPower);
+        MapGrass.Clear(point, big ? radius : radius * 0.6f);
 
         // Trucks caught inside (the player can drive into the zone during the flight).
         foreach (var truck in new List<TruckEntity>(TruckEntity.All))
@@ -317,13 +432,13 @@ public class CommandCenter : MonoBehaviour
             float d = Flat(truck.transform.position, point);
             if (d > radius) continue;
             float max = truck.Health != null ? truck.Health.Max : 1000f;
-            WorldActions.ApplyDamage(truck.Id, max * Mathf.Lerp(1.5f, 0.6f, d / radius), 0);
+            WorldActions.ApplyDamage(truck.Id, max * Mathf.Lerp(spec.truckNear, spec.truckFar, d / radius), 0);
         }
         // The base is never inside the zone (targets keep NukeMinDistance), nothing to do for it.
 
-        NukeFx.Detonate(point, radius);
-        NukeCam.OnDetonate();
-        Toast("Ядерный удар нанесён");
+        NukeFx.Detonate(point, radius, spec.style);
+        NukeFx.AddFire(point, spec.fireRadius, spec.fireSeconds, sourceId);
+        if (announce) Toast(spec.style == NukeFx.Style.Nuke ? "Ядерный удар нанесён" : "Удар «Искандер» нанесён");
     }
 
     // ---------- Debug (F1 overlay) ----------
@@ -333,7 +448,7 @@ public class CommandCenter : MonoBehaviour
         var cc = Instance;
         if (cc == null) return;
         cc.SetBuilt(true);
-        cc.Warheads = BaseUpgrades.MaxWarheads;
+        for (int i = 0; i < cc.stock.Length; i++) cc.stock[i] = WarheadInfo.MaxStock((WarheadKind)i);
         cc.CooldownLeft = 0f;
         Toast("Штаб построен, боеголовки выданы");
     }
@@ -346,7 +461,7 @@ public class CommandCenter : MonoBehaviour
     }
 
     // Instant launch at a point 400 m ahead of the truck: free, ignores cooldown, 6 s flight.
-    public static void DebugStrikeAhead()
+    public static void DebugStrikeAhead(WarheadKind kind = WarheadKind.Nuke)
     {
         var cc = Instance;
         var game = GameManager.Instance;
@@ -354,7 +469,7 @@ public class CommandCenter : MonoBehaviour
         if (!cc.Built) cc.SetBuilt(true);
         var t = game.LocalTruck.transform;
         Vector3 target = t.position + Vector3.ProjectOnPlane(t.forward, Vector3.up).normalized * 400f;
-        cc.TryLaunch(game.LocalTruck.Id, target, 6f, true);
+        cc.TryLaunch(game.LocalTruck.Id, target, 6f, true, kind);
     }
 
     // ---------- Placeholder model ----------
@@ -456,20 +571,113 @@ public class CommandCenter : MonoBehaviour
         beacon = null;
     }
 
-    Transform BuildMissile()
+    // ---------- Missile models (procedural: lathe-turned body, nose, fins, exhaust flame, light) ----------
+
+    static Mesh Lathe(string name, params float[] zr)
+    {
+        const int seg = 16;
+        int rings = zr.Length / 2;
+        var verts = new Vector3[rings * (seg + 1)];
+        var tris = new List<int>();
+        for (int i = 0; i < rings; i++)
+            for (int j = 0; j <= seg; j++)
+            {
+                float a = j / (float)seg * Mathf.PI * 2f;
+                verts[i * (seg + 1) + j] = new Vector3(Mathf.Cos(a) * zr[i * 2 + 1], Mathf.Sin(a) * zr[i * 2 + 1], zr[i * 2]);
+            }
+        for (int i = 0; i < rings - 1; i++)
+            for (int j = 0; j < seg; j++)
+            {
+                int a = i * (seg + 1) + j, b = a + 1, c = a + seg + 1, d = c + 1;
+                tris.Add(a); tris.Add(c); tris.Add(b);
+                tris.Add(b); tris.Add(c); tris.Add(d);
+            }
+        var m = new Mesh { name = name };
+        m.vertices = verts;
+        m.triangles = tris.ToArray();
+        m.RecalculateNormals();
+        m.RecalculateBounds();
+        return m;
+    }
+
+    static Material MissileMat(string name, Color c, bool unlit = false)
+    {
+        var m = new Material(Shader.Find(unlit ? "Universal Render Pipeline/Unlit" : "Universal Render Pipeline/Lit")) { name = name };
+        m.SetColor("_BaseColor", c);
+        if (!unlit) m.SetFloat("_Smoothness", 0.35f);
+        return m;
+    }
+
+    GameObject Part(Transform parent, string name, Mesh mesh, Material m)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var mr = go.AddComponent<MeshRenderer>();
+        mr.sharedMaterial = m;
+        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        return go;
+    }
+
+    // +z is forward. Nuke: long grey strategic body with a red ogive. Iskander: shorter olive body, grey nose, canards.
+    // Cluster: grey body with a yellow-and-black dispenser section.
+    Transform BuildMissile(WarheadKind kind)
     {
         Mats();
-        var m = new GameObject("NukeMissile").transform;
+        var m = new GameObject("Missile_" + kind).transform;
         m.SetParent(null, false);
-        var body = Prim(PrimitiveType.Capsule, "Body", m, Vector3.zero, new Vector3(1.4f, 3.5f, 1.4f), metal, false);
-        body.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
-        Prim(PrimitiveType.Sphere, "Nose", m, new Vector3(0f, 0f, 3.6f), new Vector3(1.4f, 1.4f, 2.4f), redLamp, false);
+        Material body, nose, band = null, finMat = dark;
+        float tail, bodyEnd, noseEnd, r, finR;
+        switch (kind)
+        {
+            case WarheadKind.Iskander:
+                body = MissileMat("MslIskBody", new Color(0.3f, 0.36f, 0.25f)); nose = MissileMat("MslIskNose", new Color(0.55f, 0.57f, 0.55f));
+                tail = -4f; bodyEnd = 2.2f; noseEnd = 5.4f; r = 0.5f; finR = 0.9f; break;
+            case WarheadKind.Cluster:
+                body = MissileMat("MslCluBody", new Color(0.62f, 0.64f, 0.62f)); nose = MissileMat("MslCluNose", new Color(0.9f, 0.62f, 0.12f));
+                band = MissileMat("MslCluBand", new Color(0.08f, 0.08f, 0.08f));
+                tail = -5.5f; bodyEnd = 2.4f; noseEnd = 6.8f; r = 0.72f; finR = 1.2f; break;
+            default:
+                body = MissileMat("MslNukeBody", new Color(0.68f, 0.7f, 0.68f)); nose = MissileMat("MslNukeNose", new Color(0.72f, 0.1f, 0.08f));
+                band = MissileMat("MslNukeBand", new Color(0.95f, 0.8f, 0.1f));
+                tail = -6f; bodyEnd = 3.4f; noseEnd = 7.6f; r = 0.78f; finR = 1.4f; break;
+        }
+        Part(m, "Body", Lathe("MslBody", tail, 0f, tail, r * 0.8f, tail + 0.6f, r, bodyEnd, r, bodyEnd, 0f), body);
+        float noseLen = noseEnd - bodyEnd;
+        Part(m, "Nose", Lathe("MslNose", bodyEnd - 0.05f, r * 1.02f, bodyEnd + noseLen * 0.35f, r * 0.86f, bodyEnd + noseLen * 0.7f, r * 0.5f, noseEnd, 0f), nose);
+        if (band != null)
+            Part(m, "Band", Lathe("MslBand", bodyEnd - 0.7f, 0f, bodyEnd - 0.7f, r * 1.03f, bodyEnd - 0.2f, r * 1.03f, bodyEnd - 0.2f, 0f), band);
+        Part(m, "Nozzle", Lathe("MslNozzle", tail - 0.9f, r * 0.9f, tail + 0.1f, r * 0.55f, tail + 0.1f, 0f), dark);
         for (int i = 0; i < 4; i++)
         {
-            var fin = Prim(PrimitiveType.Cube, "Fin", m, Vector3.zero, new Vector3(0.12f, 2.2f, 1.6f), dark, false);
-            fin.transform.localRotation = Quaternion.Euler(0f, 0f, i * 90f);
-            fin.transform.localPosition = fin.transform.localRotation * new Vector3(0f, 0.9f, -2.8f);
+            var fin = Prim(PrimitiveType.Cube, "Fin", m, Vector3.zero, new Vector3(0.1f, finR, 1.8f), finMat, false);
+            fin.transform.localRotation = Quaternion.Euler(0f, 0f, i * 90f + 45f);
+            fin.transform.localPosition = fin.transform.localRotation * new Vector3(0f, r + finR * 0.4f, tail + 1.1f);
         }
+        if (kind == WarheadKind.Iskander)
+            for (int i = 0; i < 4; i++)
+            {
+                var c = Prim(PrimitiveType.Cube, "Canard", m, Vector3.zero, new Vector3(0.07f, 0.7f, 0.6f), dark, false);
+                c.transform.localRotation = Quaternion.Euler(0f, 0f, i * 90f);
+                c.transform.localPosition = c.transform.localRotation * new Vector3(0f, r + 0.25f, bodyEnd + 0.5f);
+            }
+        // Exhaust flame: outer orange cone and a hot core, flickered by StepFlight.
+        var flame = new GameObject("Flame").transform;
+        flame.SetParent(m, false);
+        flame.localPosition = new Vector3(0f, 0f, tail - 0.8f);
+        float fl = kind == WarheadKind.Iskander ? 9f : 14f;
+        Part(flame, "Outer", Lathe("MslFlame", 0f, r * 0.85f, -fl * 0.3f, r * 0.75f, -fl * 0.7f, r * 0.35f, -fl, 0f), MissileMat("MslFlame", new Color(1f, 0.5f, 0.1f), true));
+        Part(flame, "Core", Lathe("MslCore", 0f, r * 0.5f, -fl * 0.25f, r * 0.42f, -fl * 0.55f, r * 0.15f, -fl * 0.65f, 0f), MissileMat("MslCore", new Color(1f, 0.92f, 0.6f), true));
+        missileFlame = flame;
+        var lightGo = new GameObject("Glow");
+        lightGo.transform.SetParent(flame, false);
+        lightGo.transform.localPosition = new Vector3(0f, 0f, -2f);
+        missileLight = lightGo.AddComponent<Light>();
+        missileLight.type = LightType.Point;
+        missileLight.color = new Color(1f, 0.6f, 0.25f);
+        missileLight.range = 140f;
+        missileLight.intensity = 3f;
+        missileLight.shadows = LightShadows.None;
         return m;
     }
 

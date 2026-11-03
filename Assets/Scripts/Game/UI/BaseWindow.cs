@@ -299,7 +299,7 @@ public class BaseWindow
             h = h * 31 + d.Paint;
             h = h * 31 + (d.Mines != null ? d.Mines.Alive * 2 + (d.Mines.Laid ? 1 : 0) : 0);
             if (d.Radar != null) h = h * 31 + d.Radar.Tier;
-            if (d.Command != null) h = h * 31 + (d.Command.Built ? 1 : 0) + d.Command.Warheads * 2 + Mathf.CeilToInt(d.Command.CooldownLeft) * 8 + (d.Command.Flying ? 4 : 0);
+            if (d.Command != null) h = h * 31 + (d.Command.Built ? 1 : 0) + d.Command.Warheads * 2 + (int)d.Command.Selected * 97 + d.Command.Stock(WarheadKind.Iskander) * 13 + d.Command.Stock(WarheadKind.Cluster) * 29 + Mathf.CeilToInt(d.Command.CooldownLeft) * 8 + (d.Command.Flying ? 4 : 0);
             foreach (StructureKind k in new[] { StructureKind.Wall, StructureKind.Gate, StructureKind.Tower, StructureKind.Garage })
             {
                 h = h * 31 + d.TotalHealth(k, out _);
@@ -577,20 +577,26 @@ public class BaseWindow
     {
         var cc = d.Command;
         if (cc == null) { hint.text = "Штаб недоступен"; return; }
-        hint.text = "Радар показывает карту вокруг базы. Мини-ядерный удар: радиус " + BaseUpgrades.NukeRadius.ToString("0") + " м, цель не ближе " + BaseUpgrades.NukeMinDistance.ToString("0") + " м от базы";
+        hint.text = "Радар показывает карту вокруг базы. Ракетный удар: цель не ближе " + BaseUpgrades.NukeMinDistance.ToString("0") + " м от базы";
         RadarCard(d);
         var card = Card(170f);
         Info(card, "Командный центр\n" + SovietUI.Rich.Small(cc.Built ? SovietUI.Rich.Ok("построен") + "\nРадар, антенна и ракетная шахта на территории базы" : "Не построен\n" + SovietUI.Rich.Mute("Нужен для запуска ракет"), 21));
         Buy(card, cc.Built ? "Построен" : $"Построить\n{BaseUpgrades.CommandCenterPrice} био", !cc.Built && Storage >= BaseUpgrades.CommandCenterPrice, () => WorldActions.TryBuildCommandCenter(PlayerId));
         if (!cc.Built) return;
 
-        card = Card(170f);
-        Info(card, "Боеголовка\n" + SovietUI.Rich.Small($"В шахте: {SovietUI.Rich.Hi(cc.Warheads.ToString())} / {BaseUpgrades.MaxWarheads}\nРасходуется при каждом пуске", 21));
-        Buy(card, cc.Warheads >= BaseUpgrades.MaxWarheads ? "Шахта полна" : $"Купить\n{BaseUpgrades.WarheadPrice} био", cc.Warheads < BaseUpgrades.MaxWarheads && Storage >= BaseUpgrades.WarheadPrice, () => WorldActions.TryBuyWarhead(PlayerId));
+        for (int i = 0; i < WarheadInfo.Count; i++)
+        {
+            var kind = (WarheadKind)i;
+            int stock = cc.Stock(kind), max = WarheadInfo.MaxStock(kind), price = WarheadInfo.Price(kind);
+            card = Card(170f);
+            Info(card, WarheadInfo.Name(kind) + "\n" + SovietUI.Rich.Small($"В шахте: {SovietUI.Rich.Hi(stock.ToString())} / {max}\n{WarheadInfo.Blurb(kind)}\nРадиус {WarheadInfo.Radius(kind):0} м, перезарядка {WarheadInfo.Cooldown(kind) / 60f:0} мин", 21));
+            Buy(card, stock >= max ? "Шахта полна" : $"Купить\n{price} био", stock < max && Storage >= price, () => WorldActions.TryBuyWarhead(PlayerId, kind), 170f);
+            Buy(card, cc.Selected == kind ? "Выбрана" : "Выбрать", cc.Selected != kind, () => { cc.Selected = kind; return true; }, 150f);
+        }
 
         card = Card(170f);
         string blocker = cc.LaunchBlocker();
-        Info(card, "Пуск\n" + SovietUI.Rich.Small((blocker == null ? SovietUI.Rich.Ok("готов к пуску") : blocker) + $"\nПерезарядка {BaseUpgrades.NukeCooldown / 60f:0} мин. Клавиша K на базе", 21));
+        Info(card, "Пуск: " + WarheadInfo.Name(cc.Selected) + "\n" + SovietUI.Rich.Small((blocker == null ? SovietUI.Rich.Ok("готов к пуску") : blocker) + $"\nПерезарядка {WarheadInfo.Cooldown(cc.Selected) / 60f:0} мин. Клавиша K на базе", 21));
         Buy(card, "Выбрать цель\nна карте", blocker == null, () =>
         {
             game.garage.Close();
