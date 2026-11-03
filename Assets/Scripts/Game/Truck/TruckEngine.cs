@@ -23,8 +23,12 @@ public static class EngineConfig
         public int baseSwapPrice;
         public int swapPrice { get => Balance.Price(baseSwapPrice); set => baseSwapPrice = value; }
         //                  // price of switching TO this engine (0 = the stock one)
-        public int extraCylinders;                  // engine sound: cylinders added to the weight-class guess (EngineSynth)
+        public int extraCylinders;                  // > 0 = a swap engine: the sound and passport use the fields below, not the chassis'
         public bool turboSound;                     // engine sound: turbo hum even without stage 3
+        // Swap engine data (ENGINE_SPECS.md); unused for the stock engine (the chassis' TruckSpec has the real one).
+        public int cylinders;
+        public bool vee = true, diesel = true;
+        public float displacementL;
     }
 
     public class StageDef
@@ -39,7 +43,8 @@ public static class EngineConfig
     public static readonly EngineDef[] Engines =
     {
         new EngineDef { name = "Штатный двигатель", torque = 1f, speed = 1f, fuel = 1f, mass = 0f, swapPrice = 0 },
-        new EngineDef { name = "Дизель ТД-8 «Мамонт»", torque = 1.40f, speed = 1.08f, fuel = 1.18f, mass = 180f, swapPrice = 1050, extraCylinders = 2, turboSound = false },
+        new EngineDef { name = "Дизель ТД-10 «Мамонт»", torque = 1.40f, speed = 1.08f, fuel = 1.18f, mass = 180f, swapPrice = 1050, extraCylinders = 2, turboSound = false,
+            cylinders = 10, vee = true, diesel = true, displacementL = 18.5f },
     };
 
     public static readonly StageDef[] Stages =
@@ -98,6 +103,13 @@ public class TruckEngine : MonoBehaviour
     public bool HasNextEngine => EngineIndex + 1 < EngineConfig.EngineCount;
     public bool HasTurbo => Def.turboSound || Stage >= EngineConfig.StageCount;
     public int ExtraCylinders => Def.extraCylinders;
+    public bool Swapped => Def.extraCylinders > 0;
+
+    // The engine as it stands (ENGINE_SPECS.md): a swap engine's own layout, else the chassis' factory engine.
+    public int Cylinders(TruckSpec spec) => Swapped ? Def.cylinders : spec.cylinders;
+    public bool Vee(TruckSpec spec) => Swapped ? Def.vee : spec.vee;
+    public bool Diesel(TruckSpec spec) => Swapped ? Def.diesel : spec.diesel;
+    public float Displacement(TruckSpec spec) => Swapped ? Def.displacementL : spec.displacementL;
 
     // Real power of the model on this chassis with the engine, hp (display only).
     public float Horsepower(EngineBoost b)

@@ -1153,7 +1153,7 @@ public class GarageView : MonoBehaviour
         Add("скорость", s.speedBonus);
         Add("кузов", s.capacityBonus);
         Add("сцепление", s.gripBonus);
-        string mass = (s.massKg / 1000f).ToString("0.#") + " т";
+        string mass = s.Layout + " " + (s.diesel ? "диз." : "бенз.") + " " + s.powerHp.ToString("0") + " л.с., " + (s.massKg / 1000f).ToString("0.#") + " т";
         return b.Length > 0 ? mass + ", " + b : mass + ", базовые характеристики";
     }
 
@@ -1194,6 +1194,7 @@ public class GarageView : MonoBehaviour
             Line(stat, previewing != null ? before[(int)stat] : stats.Get(stat), stats.Get(stat), previewing != null);
         if (place == Place.Wheels) sb.Append('\n').Append(stats.Tire.Details());
         if (place == Place.Equipment) EquipmentDetails();
+        if (place == Place.Chassis) TruckPassport(TruckSpecs.Get(Truck.Chassis != null ? Truck.Chassis.Current : null));
         if (place == Place.Platform || place == Place.Chassis)
         {
             var spec = TruckSpecs.Get(Truck.Chassis != null ? Truck.Chassis.Current : null);
@@ -1217,6 +1218,71 @@ public class GarageView : MonoBehaviour
           + Truck.Health.reviveInvulnSeconds.ToString("0.#") + " с неуязвимости. Заряд тратится при спасении и покупается заново.</color></size>\n");
         int nvg = Loadout.CommittedNvgLevel;
         sb.Append("<size=19>Ночное видение: ").Append(nvg >= 2 ? "II (4 трубки)" : nvg == 1 ? "I (1 трубка)" : "нет").Append("</size>\n");
+    }
+
+    // ---------- Truck passport (ENGINE_SPECS.md) ----------
+
+    // Factory data of the truck on the stand (the previewed chassis while previewing) with the installed engine upgrades.
+    void TruckPassport(TruckSpec spec)
+    {
+        sb.Append("\n<size=20><b>").Append(spec.name).Append("</b></size><size=17>");
+        if (spec.year > 0) sb.Append("  выпуск с ").Append(spec.year).Append(" г.");
+        sb.Append(", ").Append(spec.DriveFormula).Append(", ").Append(spec.gears).Append(spec.gears % 10 >= 2 && spec.gears % 10 <= 4 && (spec.gears % 100 < 12 || spec.gears % 100 > 14) ? " передачи" : " передач").Append("</size>\n");
+        EngineLines(spec);
+        sb.Append("<size=18>Снаряжённая масса ").Append((spec.massKg / 1000f).ToString("0.0#")).Append(" т, груз ").Append(spec.PayloadKg.ToString("0"))
+          .Append(" кг, заводской бак ").Append(spec.fuelLiters.ToString("0")).Append(" л</size>\n");
+    }
+
+    // Engine name / layout / size, power and torque at their rpm, fuel use (full throttle and idle, real litres per hour) and
+    // how long the tank lasts at full throttle in game minutes.
+    void EngineLines(TruckSpec spec, bool withPower = true)
+    {
+        var eng = Truck.Engine;
+        var boost = eng != null ? eng.Boost : EngineBoost.None;
+        bool swapped = eng != null && eng.Swapped;
+        int cyl = eng != null ? eng.Cylinders(spec) : spec.cylinders;
+        bool vee = eng != null ? eng.Vee(spec) : spec.vee, diesel = eng != null ? eng.Diesel(spec) : spec.diesel;
+        float disp = eng != null ? eng.Displacement(spec) : spec.displacementL;
+        sb.Append("<size=18>Двигатель: ").Append(swapped ? eng.Def.name : spec.engineName).Append(", ").Append(vee ? "V" + cyl : "рядный " + cyl + "-цилиндровый")
+          .Append(", ").Append(diesel ? "дизель" : "бензин");
+        if (disp > 0f) sb.Append(", ").Append(disp.ToString("0.0#")).Append(" л");
+        sb.Append("</size>\n");
+        float hp = spec.powerHp * boost.torque;
+        sb.Append("<size=18>");
+        if (withPower)
+        {
+            sb.Append("Мощность ").Append(hp.ToString("0")).Append(" л.с.");
+            if (spec.ratedRpm > 0f && !swapped) sb.Append(" при ").Append(spec.ratedRpm.ToString("0")).Append(" об/мин");
+            if (spec.torqueNm > 0f) sb.Append(", момент ");
+        }
+        else if (spec.torqueNm > 0f) sb.Append("Крутящий момент ");
+        if (spec.torqueNm > 0f)
+        {
+            sb.Append((spec.torqueNm * boost.torque).ToString("0")).Append(" Н·м");
+            if (!swapped) sb.Append(" при ").Append(spec.torqueRpm.ToString("0")).Append(withPower ? "" : " об/мин");
+        }
+        sb.Append("</size>\n");
+        sb.Append("<size=17><color=#").Append(SovietUI.Hex(SovietUI.Muted)).Append('>').Append(EngineCharacter(spec, swapped, diesel)).Append("</color></size>\n");
+        var fuel = Truck.Fuel;
+        if (fuel != null)
+        {
+            float mult = Truck.Stats.FuelBurnMultiplier;
+            float full = fuel.FullBurnOf(spec) * mult, idle = Mathf.Min(fuel.IdleBurnOf(spec, eng), fuel.FullBurnOf(spec) * 0.5f) * mult;
+            float minutes = fuel.Capacity / Mathf.Max(0.001f, fuel.FullBurn * mult) / 60f;
+            sb.Append("<size=18>Расход: ").Append(full.ToString("0")).Append(" л/ч в полный газ, ").Append(idle.ToString("0.0")).Append(" л/ч на холостых")
+              .Append(" (бака хватит на ~").Append(minutes.ToString("0")).Append(" мин полного газа)</size>\n");
+        }
+    }
+
+    // One line of what the engine is like to drive, from where its torque sits (Drivetrain.CurveOf) and what it is.
+    static string EngineCharacter(TruckSpec spec, bool swapped, bool diesel)
+    {
+        if (swapped) return "Огромный дизель: тянет с самого низа, на холостых ест больше всех.";
+        float peak = spec.redlineRpm > 0f && spec.torqueRpm > 0f ? spec.torqueRpm / spec.redlineRpm : 0.5f;
+        if (!spec.vee && !diesel) return "Старый нижнеклапанный мотор: тянет на малых оборотах, крутить его бесполезно, расход большой.";
+        if (diesel) return spec.cylinders == 6 ? "Дизель: ровная тяга от холостых, экономичный; V6 с характерным неровным рокотом."
+                                              : "Дизель: ровная тяга от холостых, экономичный, но большой объём ест топливо и на холостых.";
+        return peak > 0.6f ? "Бензиновый V8: внизу слабоват, любит обороты, прожорлив." : "Бензиновый V8: тянет со средних оборотов, прожорлив.";
     }
 
     // ---------- Engine place ----------
@@ -1273,6 +1339,7 @@ public class GarageView : MonoBehaviour
         float topNow = Truck.Car != null ? Truck.Car.EstimatePerformance().topKmh : Truck.Stats.TopSpeed * 3.6f;
         float topAfter = topNow / Mathf.Max(0.01f, now.speed) * after.speed;
         sb.Append("<size=21><b>").Append(eng.Def.name).Append("</b></size>  <size=17>ступень ").Append(eng.Stage).Append(" из ").Append(EngineConfig.StageCount).Append("</size>\n");
+        EngineLines(TruckSpecs.Get(Truck.Chassis != null ? Truck.Chassis.Current : null), false);
         EngineLine("Мощность", $"{eng.Horsepower(now):0} л.с.", $"{eng.Horsepower(after):0} л.с.", compare, after.torque > now.torque ? 1 : after.torque < now.torque ? -1 : 0);
         EngineLine("Макс. скорость", $"{topNow:0} км/ч", $"{topAfter:0} км/ч", compare, after.speed > now.speed ? 1 : after.speed < now.speed ? -1 : 0);
         EngineLine("Расход топлива", $"{Mathf.RoundToInt(now.fuel * 100f)}%", $"{Mathf.RoundToInt(after.fuel * 100f)}%", compare, after.fuel > now.fuel ? -1 : after.fuel < now.fuel ? 1 : 0);

@@ -207,7 +207,7 @@ public class Sfx : MonoBehaviour
         // short throttle-cut dip during the shift; silent in menus, when paused or dead.
         var game = GameManager.Instance;
         float target = 0f, gain = 1f, feel = FeelIdle, load = 0f;
-        int cyl = 4; bool turbo = false, diesel = true;
+        int cyl = 4; bool turbo = false, diesel = true, vee = true; float perCyl = 1f;
         if (game != null && game.IsStarted && !game.IsPaused && game.LocalTruck != null && game.LocalTruck.IsAlive)
         {
             var car = game.LocalTruck.Car;
@@ -225,14 +225,18 @@ public class Sfx : MonoBehaviour
                 var spec = car.Spec;
                 cyl = spec.cylinders > 0 ? spec.cylinders : 6;
                 diesel = spec.diesel;
+                vee = spec.vee;
+                float disp = spec.displacementL;
                 turbo = spec.diesel && spec.powerHp >= 200f;   // KamAZ-740 / YaMZ-238 rigs: a faint turbo hum
                 var upgrade = game.LocalTruck.Engine;
                 if (upgrade != null)
                 {
-                    // ENGINE_UPGRADES.md: the Mamont swap is a diesel V8 whatever the chassis had.
-                    if (upgrade.ExtraCylinders > 0) { cyl = 8; diesel = true; }
+                    // ENGINE_UPGRADES.md: the Mamont swap is its own diesel V10 whatever the chassis had.
+                    if (upgrade.Swapped) { cyl = Mathf.Max(1, upgrade.Cylinders(spec)); diesel = upgrade.Diesel(spec); vee = upgrade.Vee(spec); disp = upgrade.Displacement(spec); }
                     turbo |= upgrade.HasTurbo;
                 }
+                // Litres per cylinder (ENGINE_SPECS.md): 0.5 L (GAZ V8) .. 1.9 L (YaMZ diesels) -> deeper, longer strokes.
+                if (disp > 0f) perCyl = disp / cyl;
                 float feelTop = Mathf.Clamp(car.RedlineRpm * 0.85f, FeelRedline, 2600f);
                 float feelIdle = diesel ? FeelIdle : 620f;
                 feel = Mathf.Lerp(feelIdle, feelTop, rpm01) * (1f - ShiftRpmDip * dip);
@@ -242,7 +246,7 @@ public class Sfx : MonoBehaviour
         float outGain = engineVolume * gain * EngineVolume;
         engine.volume = 1f;   // the volume is applied inside the synth (see EngineSynth)
         engine.mute = outGain < 0.0005f;
-        synth.Set(feel, load, cyl, turbo, outGain, diesel);
+        synth.Set(feel, load, cyl, turbo, outGain, diesel, perCyl, vee);
         if (EngineLog != null && game != null && game.LocalTruck != null && game.LocalTruck.Car != null)
         {
             var c = game.LocalTruck.Car;

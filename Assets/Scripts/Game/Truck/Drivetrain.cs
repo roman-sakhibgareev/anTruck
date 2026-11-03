@@ -48,6 +48,52 @@ public class Drivetrain
         return curveY[curveY.Length - 1];
     }
 
+    // The truck's own torque curve (ENGINE_SPECS.md), sampled at CurveSamples even steps of rpm / redline. Built from the
+    // factory data: rises to the peak at torqueRpm (a diesel almost flat, a petrol steeply), falls to peak / backup at the rated-power rpm (backup = peak torque over
+    // the torque at rated power), then falls to the governor / redline. It is then scaled so its mean over the driving range
+    // (30..100% rpm) equals the generic petrol / diesel curve: the real data moves *where* an engine pulls (the GAZ-AA and the
+    // diesels low, the GAZ V8 high), not how fast the truck is overall (that stays power-to-weight, see Profile).
+    public const int CurveSamples = 21;
+
+    public static float[] CurveOf(TruckSpec spec)
+    {
+        if (spec.torqueCurve != null) return spec.torqueCurve;
+        var y = new float[CurveSamples];
+        float redline = spec.redlineRpm > 0f ? spec.redlineRpm : ReferenceRpmFallback;
+        bool real = spec.torqueNm > 0f && spec.torqueRpm > 0f && spec.ratedRpm > 0f && spec.powerHp > 0f;
+        float xp = real ? Mathf.Clamp(spec.torqueRpm / redline, 0.25f, 0.8f) : 0.5f;
+        float xr = real ? Mathf.Clamp(spec.ratedRpm / redline, xp + 0.1f, 0.98f) : 0.9f;
+        float backup = real ? Mathf.Clamp(spec.torqueNm / (spec.powerHp * 735.5f / (spec.ratedRpm * Mathf.PI / 30f)), 1.02f, 1.6f) : 1.15f;
+        float atRated = 1f / backup;
+        float start = spec.diesel ? 0.70f : 0.40f;
+        float end = atRated * (spec.diesel ? 0.65f : 0.8f);   // a diesel's governor cuts harder than a petrol falls off
+        float sumNew = 0f, sumOld = 0f;
+        for (int i = 0; i < CurveSamples; i++)
+        {
+            float x = i / (float)(CurveSamples - 1);
+            float v;
+            if (!real) v = TorqueFraction(x, spec.diesel);
+            else if (x <= xp) { float t = 1f - x / xp; v = start + (1f - start) * (1f - (spec.diesel ? t * t * t : t * t)); }   // a diesel is flatter below the peak
+            else if (x <= xr) { float t = (x - xp) / (xr - xp); v = Mathf.Lerp(1f, atRated, t * t); }
+            else v = Mathf.Lerp(atRated, end, (x - xr) / (1f - xr));
+            y[i] = v;
+            if (x >= 0.3f) { sumNew += v; sumOld += TorqueFraction(x, spec.diesel); }
+        }
+        float k = real && sumNew > 0f ? sumOld / sumNew : 1f;
+        for (int i = 0; i < CurveSamples; i++) y[i] *= k;
+        return spec.torqueCurve = y;
+    }
+
+    const float ReferenceRpmFallback = 3800f;
+
+    public static float Sample(float[] curve, float rpmFraction)
+    {
+        if (curve == null) return 1f;
+        float f = Mathf.Clamp01(rpmFraction) * (curve.Length - 1);
+        int i = Mathf.Min((int)f, curve.Length - 2);
+        return Mathf.Lerp(curve[i], curve[i + 1], f - i);
+    }
+
     // The engine / gearbox / weight of the truck model that is driving, from its factory data.
     public struct Profile
     {
@@ -62,6 +108,7 @@ public class Drivetrain
         public float redline, idle;
         // Truck character (TruckSpec.DriveFeel): torque curve, engine inertia, shift duration.
         public bool diesel;
+        public float[] curve;    // Drivetrain.CurveOf(spec)
         public float revMul, shiftMul;
 
         // Game power is the real power times this: real trucks of the period are too sluggish to be fun.
@@ -90,6 +137,7 @@ public class Drivetrain
                 redline = redline,
                 idle = t.idleRpm * scale,
                 diesel = spec.diesel,
+                curve = CurveOf(spec),
                 revMul = feel.rev > 0f ? feel.rev : 1f,
                 shiftMul = feel.shift > 0f ? feel.shift : 1f,
             };
@@ -193,7 +241,7 @@ public class Drivetrain
         {
             // The torque comes back over a moment after a shift instead of slamming into the tyres.
             float comeback = Mathf.Clamp01((sinceShift - shiftDuration) / 0.25f);
-            float fraction = TorqueFraction(Rpm / redlineRpm, p.diesel);
+            float fraction = p.curve != null ? Sample(p.curve, Rpm / redlineRpm) : TorqueFraction(Rpm / redlineRpm, p.diesel);
             // A slipping clutch passes a bit less.
             float clutch = launching ? Mathf.Lerp(0.55f, 1f, Mathf.Clamp01(mechRpm / Mathf.Max(1f, slipRpm))) : 1f;
             torque = p.torque * power * power * torqueScale * fraction * throttle * clutch * Mathf.Lerp(0.3f, 1f, comeback);

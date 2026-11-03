@@ -2,19 +2,20 @@ using UnityEngine;
 
 // Fuel of one truck (TruckState.fuel, litres). Capacity is the FuelCapacity stat: the chassis' own
 // tank (TruckSpec.fuelLiters) times the installed tank part. The engine burns fuel from the real
-// power of the model (powerHp x 0.27 L per hp-hour, sped up by timeScale so a tank lasts minutes,
-// not hours); an empty tank cuts the throttle in CarController. Refilling goes through
+// engine of the model (ENGINE_SPECS.md): at full throttle power x its efficiency (petrol side-valve > petrol OHV > diesel,
+// spread compressed by EfficiencySpread), at idle by displacement (a 15 L diesel idles on more than a 3 L petrol); all
+// sped up by timeScale so a tank lasts minutes, not hours; an empty tank cuts the throttle in CarController. Refilling goes through
 // WorldActions.Refuel (inside the hangar, BaseController.ServiceInHangar). The fuel weighs the truck down like cargo does.
 public class TruckFuel : MonoBehaviour
 {
     [Tooltip("Game seconds of burning per real hour of the real engine. 20 = a stock tank lasts about 9-12 minutes at full throttle.")]
     public float timeScale = 20f;
-    [Tooltip("Litres per horsepower-hour at full throttle.")]
+    [Tooltip("Litres per horsepower-hour at full throttle for an engine of ReferenceSfc (0.30 L/hp-h); each engine scales it by its own real figure.")]
     public float litresPerHpHour = 0.27f;
-    [Tooltip("Fraction of the full-throttle burn at idle / with the pedal released and the truck standing.")]
-    public float idleFraction = 0.08f;
-    [Tooltip("Fraction while coasting with a closed throttle (fuel cut-off).")]
-    public float coastFraction = 0.02f;
+    [Tooltip("Idle burn, real litres per hour per litre of displacement (petrol; diesel x DieselIdle).")]
+    public float idleLitresPerLitre = 0.5f;
+    [Tooltip("Share of the idle burn while coasting with a closed throttle (fuel cut-off).")]
+    public float coastIdleShare = 0.3f;
     [Tooltip("Below this fraction of the tank the low-fuel warning shows.")]
     public float lowFraction = 0.15f;
     [Tooltip("Petrol weighs this much per litre, kg.")]
@@ -59,14 +60,30 @@ public class TruckFuel : MonoBehaviour
         return accepted;
     }
 
-    // Full-throttle burn of the model on the chassis, L/s of game time.
-    public float FullBurn
+    // The real efficiency spread (0.20..0.40 L/hp-h, x2) is compressed to about x1.5 so the diesels go further without
+    // making the starting GAZ-AA run dry twice as fast (ENGINE_SPECS.md).
+    const float ReferenceSfc = 0.30f, EfficiencySpread = 0.6f, DieselIdle = 0.7f;
+
+    TruckSpec Spec => TruckSpecs.Get(Entity.Chassis != null ? Entity.Chassis.Current : null);
+
+    // Full-throttle burn of the model on the chassis, L/s of game time (before the engine / card multipliers).
+    public float FullBurn => FullBurnOf(Spec) / 3600f * timeScale;
+    // Idle burn, L/s of game time: displacement of the engine as it stands (a swap engine has its own).
+    public float IdleBurn => IdleBurnOf(Spec, Entity.Engine) / 3600f * timeScale;
+
+    // Real-hour figures for the garage passport, litres per hour.
+    public float FullBurnOf(TruckSpec spec)
     {
-        get
-        {
-            var spec = TruckSpecs.Get(Entity.Chassis != null ? Entity.Chassis.Current : null);
-            return spec.powerHp * litresPerHpHour / 3600f * timeScale;
-        }
+        float sfc = spec.sfcLitresPerHpHour > 0f ? spec.sfcLitresPerHpHour : ReferenceSfc;
+        return spec.powerHp * litresPerHpHour * Mathf.Pow(sfc / ReferenceSfc, EfficiencySpread);
+    }
+
+    public float IdleBurnOf(TruckSpec spec, TruckEngine engine)
+    {
+        float disp = engine != null ? engine.Displacement(spec) : spec.displacementL;
+        bool diesel = engine != null ? engine.Diesel(spec) : spec.diesel;
+        if (disp <= 0f) return FullBurnOf(spec) * 0.08f;
+        return disp * idleLitresPerLitre * (diesel ? DieselIdle : 1f);
     }
 
     void Update()
@@ -82,15 +99,16 @@ public class TruckFuel : MonoBehaviour
         if (dt <= 0f || DebugOptions.InfiniteFuel) return;
 
         float throttle = e.Car.Throttle;
-        float demand;
+        float full = FullBurn, idle = Mathf.Min(IdleBurn, full * 0.5f);
+        float burn;
         if (throttle > 0.02f)
         {
             float rpm = Mathf.Clamp01(e.Car.Rpm / Mathf.Max(1f, e.Car.RedlineRpm));
-            demand = Mathf.Lerp(idleFraction, 1f, throttle) * Mathf.Lerp(0.7f, 1f, rpm);
+            burn = Mathf.Lerp(idle, full, throttle) * Mathf.Lerp(0.7f, 1f, rpm);
         }
-        else demand = e.Car.SpeedKmh > 5f ? coastFraction : idleFraction;
+        else burn = e.Car.SpeedKmh > 5f ? idle * coastIdleShare : idle;
         if (State.fuel < 0f) State.fuel = cap;
-        State.fuel = Mathf.Max(0f, State.fuel - FullBurn * demand * Stats.FuelBurnMultiplier * dt);
+        State.fuel = Mathf.Max(0f, State.fuel - burn * Stats.FuelBurnMultiplier * dt);
     }
 
     // The fuel in the tank is a payload (quantized so the suspension is not redone every frame).
