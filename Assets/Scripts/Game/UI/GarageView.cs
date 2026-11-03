@@ -277,6 +277,39 @@ public class GarageView : MonoBehaviour
         }
         UpdateScrollbar();
         LayoutRows();
+        LayoutDetails();
+    }
+
+    // The details box starts right under the last shown row (at least DetailsTop tall), so a short list leaves no empty
+    // gap and long details (truck passport) get the room.
+    RectTransform detailBox;
+    void LayoutDetails()
+    {
+        if (detailBox == null || rightRt == null || rightRt.rect.height < 200f) return;
+        float top = place == Place.Ammo ? -58f - BeltPanelHeight : -58f;
+        int shown = Mathf.Min(visibleRows, options.Count);
+        float fromBottom = rightRt.rect.height + top - shown * 62f - 6f;
+        detailBox.offsetMax = new Vector2(detailBox.offsetMax.x, Mathf.Max(DetailsTop, fromBottom));
+        lastDetails = null;
+    }
+
+    // Sets the details text; when it is taller than the box every size (base and <size=N>) shrinks in steps down to 60%.
+    string lastDetails;
+    float lastDetailsHeight;
+    static readonly System.Text.RegularExpressions.Regex SizeTag = new System.Text.RegularExpressions.Regex(@"<size=(\d+)>");
+    void SetDetails(string text)
+    {
+        float h = details.rectTransform.rect.height;
+        if (text == lastDetails && Mathf.Abs(h - lastDetailsHeight) < 0.5f) return;
+        lastDetails = text; lastDetailsHeight = h;
+        details.fontSize = 22;
+        details.text = text;
+        for (float k = 0.92f; k >= 0.6f && details.preferredHeight > h; k -= 0.08f)
+        {
+            float kk = k;
+            details.fontSize = Mathf.RoundToInt(22 * kk);
+            details.text = SizeTag.Replace(text, m => "<size=" + Mathf.Max(11, Mathf.RoundToInt(int.Parse(m.Groups[1].Value) * kk)) + ">");
+        }
     }
 
     // The list shows as many rows as fit between the title and the details box (the panel height depends on the screen).
@@ -911,7 +944,7 @@ public class GarageView : MonoBehaviour
         }
 
         if (place == Place.Ammo) RefreshBelt();
-        details.text = Details();
+        SetDetails(Details());
         if (previewing != null)
         {
             var deal = DealFor(previewing);
@@ -1140,7 +1173,7 @@ public class GarageView : MonoBehaviour
 
     static string Charges(int n) => n == 1 ? "раз" : "раза";
 
-    static string ChassisBonus(TruckSpec s)
+    static string ChassisBonuses(TruckSpec s)
     {
         var b = new StringBuilder();
         void Add(string name, float v)
@@ -1153,8 +1186,12 @@ public class GarageView : MonoBehaviour
         Add("скорость", s.speedBonus);
         Add("кузов", s.capacityBonus);
         Add("сцепление", s.gripBonus);
-        string mass = s.Layout + " " + (s.diesel ? "диз." : "бенз.") + " " + s.powerHp.ToString("0") + " л.с., " + (s.massKg / 1000f).ToString("0.#") + " т";
-        return b.Length > 0 ? mass + ", " + b : mass + ", базовые характеристики";
+        return b.ToString();
+    }
+
+    static string ChassisBonus(TruckSpec s)
+    {
+        return s.Layout + " " + (s.diesel ? "диз." : "бенз.") + " " + s.powerHp.ToString("0") + " л.с., " + (s.massKg / 1000f).ToString("0.#") + " т, " + s.DriveFormula;
     }
 
     // Stats of the truck (or of the selected mount's weapon): now → with the previewed option.
@@ -1198,9 +1235,9 @@ public class GarageView : MonoBehaviour
         if (place == Place.Platform || place == Place.Chassis)
         {
             var spec = TruckSpecs.Get(Truck.Chassis != null ? Truck.Chassis.Current : null);
-            sb.Append($"<size=18>Креплений под оружие: {Truck.Weapons.TruckMountCount} (до {spec.MaxMounts}), загрузка {PayloadUsed():0} из {spec.PayloadKg:0} кг</size>\n");
+            sb.Append($"<size=18>Креплений под оружие: {Truck.Weapons.TruckMountCount} из {spec.MaxMounts}, оружие {PayloadUsed():0}/{spec.PayloadKg:0} кг</size>\n");
         }
-        if (previewing == null) sb.Append("\n<size=17><color=#" + SovietUI.Hex(SovietUI.Muted) + ">Выбери вариант в списке — он встанет на грузовик для просмотра.</color></size>");
+        if (previewing == null && place != Place.Chassis) sb.Append("\n<size=17><color=#" + SovietUI.Hex(SovietUI.Muted) + ">Выбери вариант в списке — он встанет на грузовик для просмотра.</color></size>");
         return sb.ToString();
     }
 
@@ -1225,12 +1262,13 @@ public class GarageView : MonoBehaviour
     // Factory data of the truck on the stand (the previewed chassis while previewing) with the installed engine upgrades.
     void TruckPassport(TruckSpec spec)
     {
-        sb.Append("\n<size=20><b>").Append(spec.name).Append("</b></size><size=17>");
+        sb.Append("<size=20><b>").Append(spec.name).Append("</b></size><size=17>");
         if (spec.year > 0) sb.Append("  выпуск с ").Append(spec.year).Append(" г.");
         sb.Append(", ").Append(spec.DriveFormula).Append(", ").Append(spec.gears).Append(spec.gears % 10 >= 2 && spec.gears % 10 <= 4 && (spec.gears % 100 < 12 || spec.gears % 100 > 14) ? " передачи" : " передач").Append("</size>\n");
         EngineLines(spec);
-        sb.Append("<size=18>Снаряжённая масса ").Append((spec.massKg / 1000f).ToString("0.0#")).Append(" т, груз ").Append(spec.PayloadKg.ToString("0"))
-          .Append(" кг, заводской бак ").Append(spec.fuelLiters.ToString("0")).Append(" л</size>\n");
+        sb.Append("<size=18>Масса ").Append((spec.massKg / 1000f).ToString("0.0#")).Append(" т, груз до ").Append(spec.PayloadKg.ToString("0")).Append(" кг</size>\n");
+        string bonus = ChassisBonuses(spec);
+        if (bonus.Length > 0) sb.Append("<size=18>Шасси: ").Append(bonus).Append("</size>\n");
     }
 
     // Engine name / layout / size, power and torque at their rpm, fuel use (full throttle and idle, real litres per hour) and
@@ -1243,25 +1281,23 @@ public class GarageView : MonoBehaviour
         int cyl = eng != null ? eng.Cylinders(spec) : spec.cylinders;
         bool vee = eng != null ? eng.Vee(spec) : spec.vee, diesel = eng != null ? eng.Diesel(spec) : spec.diesel;
         float disp = eng != null ? eng.Displacement(spec) : spec.displacementL;
-        sb.Append("<size=18>Двигатель: ").Append(swapped ? eng.Def.name : spec.engineName).Append(", ").Append(vee ? "V" + cyl : "рядный " + cyl + "-цилиндровый")
+        sb.Append("<size=18>Двигатель ").Append(swapped ? eng.Def.name : spec.engineName).Append(": ").Append(vee ? "V" + cyl : cyl + " цил. в ряд")
           .Append(", ").Append(diesel ? "дизель" : "бензин");
-        if (disp > 0f) sb.Append(", ").Append(disp.ToString("0.0#")).Append(" л");
+        if (disp > 0f) sb.Append(", ").Append(disp.ToString("0.0")).Append(" л");
         sb.Append("</size>\n");
         float hp = spec.powerHp * boost.torque;
-        sb.Append("<size=18>");
         if (withPower)
         {
-            sb.Append("Мощность ").Append(hp.ToString("0")).Append(" л.с.");
+            sb.Append("<size=18>Мощность ").Append(hp.ToString("0")).Append(" л.с.");
             if (spec.ratedRpm > 0f && !swapped) sb.Append(" при ").Append(spec.ratedRpm.ToString("0")).Append(" об/мин");
-            if (spec.torqueNm > 0f) sb.Append(", момент ");
+            sb.Append("</size>\n");
         }
-        else if (spec.torqueNm > 0f) sb.Append("Крутящий момент ");
         if (spec.torqueNm > 0f)
         {
-            sb.Append((spec.torqueNm * boost.torque).ToString("0")).Append(" Н·м");
-            if (!swapped) sb.Append(" при ").Append(spec.torqueRpm.ToString("0")).Append(withPower ? "" : " об/мин");
+            sb.Append("<size=18>Крутящий момент ").Append((spec.torqueNm * boost.torque).ToString("0")).Append(" Н·м");
+            if (!swapped) sb.Append(" при ").Append(spec.torqueRpm.ToString("0")).Append(" об/мин");
+            sb.Append("</size>\n");
         }
-        sb.Append("</size>\n");
         sb.Append("<size=17><color=#").Append(SovietUI.Hex(SovietUI.Muted)).Append('>').Append(EngineCharacter(spec, swapped, diesel)).Append("</color></size>\n");
         var fuel = Truck.Fuel;
         if (fuel != null)
@@ -1269,8 +1305,8 @@ public class GarageView : MonoBehaviour
             float mult = Truck.Stats.FuelBurnMultiplier;
             float full = fuel.FullBurnOf(spec) * mult, idle = Mathf.Min(fuel.IdleBurnOf(spec, eng), fuel.FullBurnOf(spec) * 0.5f) * mult;
             float minutes = fuel.Capacity / Mathf.Max(0.001f, fuel.FullBurn * mult) / 60f;
-            sb.Append("<size=18>Расход: ").Append(full.ToString("0")).Append(" л/ч в полный газ, ").Append(idle.ToString("0.0")).Append(" л/ч на холостых")
-              .Append(" (бака хватит на ~").Append(minutes.ToString("0")).Append(" мин полного газа)</size>\n");
+            sb.Append("<size=18>Расход ").Append(full.ToString("0")).Append(" л/ч в полный газ, ").Append(idle.ToString("0.0")).Append(" л/ч на холостых</size>\n");
+            sb.Append("<size=18>Бака ").Append(fuel.Capacity.ToString("0")).Append(" л хватит на ~").Append(minutes.ToString("0")).Append(" мин полного газа</size>\n");
         }
     }
 
@@ -1606,6 +1642,7 @@ public class GarageView : MonoBehaviour
         BuildBeltPanel(right.transform);
 
         var detailBg = SovietUI.Inset("Details", right.transform);
+        detailBox = detailBg.rectTransform;
         UIFactory.Place(detailBg.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(10f, 70f), new Vector2(-10f, DetailsTop));
         details = SovietUI.Body("Text", detailBg.transform, 22, TextAnchor.UpperLeft);
         UIFactory.Place(details.rectTransform, Vector2.zero, Vector2.one, new Vector2(12f, 8f), new Vector2(-12f, -8f));

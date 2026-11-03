@@ -41,3 +41,4 @@ Every truck carries its real factory engine (`TruckSpec`: `engineName`, `year`, 
 
 ## Implementation log
 - 2026-11-03: factory engine data, per-truck torque curve, sfc + displacement fuel burn, V6/V8/size voicing, Мамонт V10, garage passport. Play Mode script checks as above; offline + editor compile clean.
+- 2026-11-03 (layout fix): the garage details box now starts under the last shown list row (`GarageView.LayoutDetails`, min `DetailsTop`), and `SetDetails` shrinks all text sizes in steps (to 60%) when it is still taller than the box. Chassis rows show only engine / weight / drive formula; the chassis bonuses moved into the passport ("Шасси: ..."); passport lines split so they do not wrap (power, torque, fuel, tank minutes, mass). Checked by screenshot (2177x1225) on ГАЗ-АА and КрАЗ-255 and the engine page.
