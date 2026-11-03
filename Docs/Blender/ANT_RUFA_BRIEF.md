@@ -66,7 +66,8 @@ LOD0 at or below the current model (worker 4900 tris); target ~2500 for the work
 3. Soldier, light soldier, queen, larva; then the mutants' colours.
 
 ## Where things are
-- Builder: `F:\projectslenderStuff\Antsufa_lib.py` (`build_worker`, `rufa_mats`); job `Ants/rufa_job.py` (run `blender -b --factory-startup --python Ants/rufa_job.py`); it does not export.
+- Builder: `F:\projectslenderStuff\Ants
+ufa_lib.py` (`build_worker`, `rufa_mats`); job `Ants/rufa_job.py` (run `blender -b --factory-startup --python Ants/rufa_job.py`); it does not export.
 - Previews: `Ants/preview/rufa_{compare,34,side,top,head,walk,game}.png`; source `Ants/Blend/A01_Worker_Rufa.blend`.
 
 ## Known gaps
@@ -76,3 +77,4 @@ LOD0 at or below the current model (worker 4900 tris); target ~2500 for the work
 
 ## Implementation log
 - 2026-11-03: brief; worker v1 (too-saturated orange, head cap too big from above, petiole scale hidden) -> v2: rust-red #A0461F, smaller head/pronotum patches, taller scale, rounder eyes.
+- 2026-11-03: dropped by the user (current ants are fine); nothing exported, nothing in Unity changed.
