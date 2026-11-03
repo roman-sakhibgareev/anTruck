@@ -294,6 +294,8 @@ public partial class TownSystem : MonoBehaviour
         }
     }
 
+    public IReadOnlyList<Site> SiteList => sites;
+
     public Site SiteNear(Vector3 pos, float margin)
     {
         Site best = null;

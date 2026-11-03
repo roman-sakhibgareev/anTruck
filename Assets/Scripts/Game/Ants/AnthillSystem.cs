@@ -1091,6 +1091,12 @@ public partial class AnthillSystem : MonoBehaviour
         anthills.Add(h);
         AddGroup(h, id);
         SetAnthillLevel(h, level);
+        // A new hill founded inside a POI building wrecks it (the hill is dug into and through it).
+        if (id == 0 && !hive)
+        {
+            var pb = PoiSystem.Nearest(pos);
+            if (pb != null && FlatDistance(pb.transform.position, pos) < 6f) pb.Hurt(pb.MaxHp * 0.6f, pb.Center, Vector3.up);
+        }
         if (queenHealth > 0f) h.queenHealth = Mathf.Min(queenHealth, h.queenMaxHealth);
         UpdateAnthillState(h);
         return h;

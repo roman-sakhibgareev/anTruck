@@ -598,6 +598,14 @@ public class AnthillSettings : ScriptableObject
     public int[] zoneHills = { 12, 18, 26 };
     [Tooltip("The next zone inwards starts once the zone outside it holds this share of its hills.")]
     [Range(0.1f, 1f)] public float zoneOpenShare = 0.7f;
+    [Tooltip("Level range of the hills the timeline founds, by band index (0 = centre, 1 = middle, 2 = edge): the old edge is full of big hills.")]
+    public Vector2Int[] zoneLevels = { new Vector2Int(1, 3), new Vector2Int(2, 4), new Vector2Int(3, 5) };
+    [Tooltip("Level range of the hills the game starts with on the map edge.")]
+    public Vector2Int startEdgeLevels = new Vector2Int(4, 5);
+    [Tooltip("Ants prefer to found hills at points of interest (inside their buildings): chance per founding, hills per POI = 1 + radius / poiHillArea, spacing between such hills.")]
+    [Range(0f, 1f)] public float poiPriority = 0.8f;
+    public float poiHillArea = 70f;
+    public float poiHillSpacing = 36f;
     [Tooltip("Minimum distance between two hills of the timeline, m.")]
     public float zoneSpacing = 650f;
     [Tooltip("START OF A GAME: hills spread along the map edge (corners and side middles), the rest of the map starts empty.")]

@@ -104,7 +104,8 @@ public class BaseState
     public int nukeWarheads;
     public int iskanderWarheads;     // WarheadKind.Iskander stock (old saves: 0)
     public int clusterWarheads;      // WarheadKind.Cluster stock (old saves: 0)
-    public float nukeCooldown;
+    public float nukeCooldown;          // nuke reload left (old saves: the only reload)
+    public float iskanderCooldown, clusterCooldown;
     // MAP_INTEL.md: base radar tier (0 = not built; old saves lack it).
     public int radarTier;
     // Truck models found on the map and towed to the base (TruckSpecs ids).

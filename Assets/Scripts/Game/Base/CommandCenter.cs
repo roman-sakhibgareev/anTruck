@@ -33,7 +33,10 @@ public class CommandCenter : MonoBehaviour
     public int Warheads { get { int n = 0; for (int i = 0; i < stock.Length; i++) n += stock[i]; return n; } }
     public int Stock(WarheadKind k) => stock[(int)k];
     public WarheadKind FlightKind => flightKind;
-    public float CooldownLeft { get; private set; }
+    // Each rocket kind has its own silo reload.
+    readonly float[] cooldown = new float[WarheadInfo.Count];
+    public float CooldownOf(WarheadKind k) => cooldown[(int)k];
+    public float CooldownLeft => cooldown[(int)Selected];     // of the selected kind
     public bool Flying { get; private set; }
 
     // Missile in flight (not saved).
@@ -68,7 +71,7 @@ public class CommandCenter : MonoBehaviour
         if (on) BuildModel(); else DestroyModel();
     }
 
-    public void FinishCooldown() => CooldownLeft = 0f;
+    public void FinishCooldown(WarheadKind k) => cooldown[(int)k] = 0f;
 
     public void AddWarhead(WarheadKind k) => stock[(int)k] = Mathf.Min(WarheadInfo.MaxStock(k), stock[(int)k] + 1);
 
@@ -77,7 +80,7 @@ public class CommandCenter : MonoBehaviour
         CancelFlight();
         SetBuilt(false);
         for (int i = 0; i < stock.Length; i++) stock[i] = 0;
-        CooldownLeft = 0f;
+        System.Array.Clear(cooldown, 0, cooldown.Length);
         TargetingRequested = false;
         ClearBomblets();
         NukeFx.ClearAll();
@@ -89,7 +92,9 @@ public class CommandCenter : MonoBehaviour
         state.nukeWarheads = stock[0];
         state.iskanderWarheads = stock[1];
         state.clusterWarheads = stock[2];
-        state.nukeCooldown = CooldownLeft;
+        state.nukeCooldown = cooldown[0];
+        state.iskanderCooldown = cooldown[1];
+        state.clusterCooldown = cooldown[2];
     }
 
     public void Restore(BaseState state)
@@ -99,7 +104,9 @@ public class CommandCenter : MonoBehaviour
         stock[0] = Mathf.Clamp(state.nukeWarheads, 0, WarheadInfo.MaxStock(WarheadKind.Nuke));
         stock[1] = Mathf.Clamp(state.iskanderWarheads, 0, WarheadInfo.MaxStock(WarheadKind.Iskander));
         stock[2] = Mathf.Clamp(state.clusterWarheads, 0, WarheadInfo.MaxStock(WarheadKind.Cluster));
-        CooldownLeft = Mathf.Clamp(state.nukeCooldown, 0f, BaseUpgrades.NukeCooldown);
+        cooldown[0] = Mathf.Clamp(state.nukeCooldown, 0f, WarheadInfo.Cooldown(WarheadKind.Nuke));
+        cooldown[1] = Mathf.Clamp(state.iskanderCooldown, 0f, WarheadInfo.Cooldown(WarheadKind.Iskander));
+        cooldown[2] = Mathf.Clamp(state.clusterCooldown, 0f, WarheadInfo.Cooldown(WarheadKind.Cluster));
     }
 
     // ---------- Checks ----------
@@ -111,19 +118,22 @@ public class CommandCenter : MonoBehaviour
     }
 
     // Is this point a legal target (on the map, far from the base and from every truck)?
-    public bool CheckTarget(Vector3 target, out string reason)
+    public bool CheckTarget(Vector3 target, out string reason) => CheckTarget(target, Selected, out reason);
+
+    public bool CheckTarget(Vector3 target, WarheadKind kind, out string reason)
     {
         reason = null;
+        float minRange = WarheadInfo.MinRange(kind);
         var terrain = Terrain.activeTerrain;
         if (terrain != null)
         {
             Vector3 o = terrain.transform.position, size = terrain.terrainData.size;
             if (target.x < o.x || target.z < o.z || target.x > o.x + size.x || target.z > o.z + size.z) { reason = "Цель за пределами карты"; return false; }
         }
-        if (Flat(target, defense.Center) < BaseUpgrades.NukeMinDistance) { reason = $"Цель слишком близко к базе (нужно от {BaseUpgrades.NukeMinDistance:0} м)"; return false; }
+        if (Flat(target, defense.Center) < minRange) { reason = $"Цель слишком близко к базе (нужно от {minRange:0} м)"; return false; }
         foreach (var truck in TruckEntity.All)
-            if (truck != null && truck.IsAlive && Flat(target, truck.transform.position) < BaseUpgrades.NukeMinDistance)
-            { reason = $"Цель слишком близко к грузовику (нужно от {BaseUpgrades.NukeMinDistance:0} м)"; return false; }
+            if (truck != null && truck.IsAlive && Flat(target, truck.transform.position) < minRange)
+            { reason = $"Цель слишком близко к грузовику (нужно от {minRange:0} м)"; return false; }
         return true;
     }
 
@@ -133,9 +143,12 @@ public class CommandCenter : MonoBehaviour
         if (!Built) return "Штаб не построен";
         if (Flying) return "Ракета уже в полёте";
         if (Stock(Selected) <= 0) return $"Нет боеголовки «{WarheadInfo.Name(Selected)}»: купите в штабе";
-        if (CooldownLeft > 0f) return $"Перезарядка шахты: {FormatTime(CooldownLeft)}";
+        if (CooldownLeft > 0f) return $"Перезарядка «{WarheadInfo.Name(Selected)}»: {FormatTime(CooldownLeft)}";
         return null;
     }
+
+    public bool Ready(WarheadKind k) => Built && !Flying && stock[(int)k] > 0 && cooldown[(int)k] <= 0f;
+    public bool AnyStock => Warheads > 0;
 
     public static string FormatTime(float seconds)
     {
@@ -159,13 +172,13 @@ public class CommandCenter : MonoBehaviour
         {
             string blocker = LaunchBlocker();
             if (blocker != null) { Toast(blocker); return false; }
-            if (!CheckTarget(target, out string reason)) { Toast(reason); return false; }
+            if (!CheckTarget(target, kind ?? Selected, out string reason)) { Toast(reason); return false; }
         }
         else if (Flying) CancelFlight();
         var k = kind ?? Selected;
         flightKind = k;
         if (!free) stock[(int)k]--;
-        CooldownLeft = free ? CooldownLeft : WarheadInfo.Cooldown(k);
+        if (!free) cooldown[(int)k] = WarheadInfo.Cooldown(k);
         launcherId = launcherTruckId;
         from = SiloPosition + Vector3.up * 1f;
         to = target;
@@ -227,7 +240,7 @@ public class CommandCenter : MonoBehaviour
         var game = GameManager.Instance;
         if (game == null || !game.IsStarted) return;
         float dt = Time.deltaTime;
-        if (CooldownLeft > 0f) CooldownLeft = Mathf.Max(0f, CooldownLeft - dt);
+        for (int i = 0; i < cooldown.Length; i++) if (cooldown[i] > 0f) cooldown[i] = Mathf.Max(0f, cooldown[i] - dt);
         if (Built) Animate(dt);
         if (Flying) StepFlight(dt, game);
         if (bomblets.Count > 0) UpdateBomblets(dt);
@@ -250,8 +263,11 @@ public class CommandCenter : MonoBehaviour
         if (!Built) { Toast("Штаб не построен (гараж → База → Штаб)"); return; }
         var truck = game.LocalTruck;
         if (truck == null || !truck.IsAlive || !defense.NearBase(truck.transform.position, 12f)) { Toast("Пуск возможен только с базы"); return; }
-        string blocker = LaunchBlocker();
-        if (blocker != null) { Toast(blocker); return; }
+        if (Flying) { Toast("Ракета уже в полёте"); return; }
+        // The map panel lets the player pick the rocket; start on a ready one if the selected one is not.
+        if (!Ready(Selected))
+            for (int i = 0; i < WarheadInfo.Count; i++) if (Ready((WarheadKind)i)) { Selected = (WarheadKind)i; break; }
+        if (!AnyStock) { Toast("Нет боеголовок: купите в штабе"); return; }
         TargetingRequested = true;
     }
 
@@ -449,14 +465,14 @@ public class CommandCenter : MonoBehaviour
         if (cc == null) return;
         cc.SetBuilt(true);
         for (int i = 0; i < cc.stock.Length; i++) cc.stock[i] = WarheadInfo.MaxStock((WarheadKind)i);
-        cc.CooldownLeft = 0f;
+        System.Array.Clear(cc.cooldown, 0, cc.cooldown.Length);
         Toast("Штаб построен, боеголовки выданы");
     }
 
     public static void DebugResetCooldown()
     {
         if (Instance == null) return;
-        Instance.CooldownLeft = 0f;
+        System.Array.Clear(Instance.cooldown, 0, Instance.cooldown.Length);
         Toast("Перезарядка шахты сброшена");
     }
 
@@ -589,8 +605,8 @@ public class CommandCenter : MonoBehaviour
             for (int j = 0; j < seg; j++)
             {
                 int a = i * (seg + 1) + j, b = a + 1, c = a + seg + 1, d = c + 1;
-                tris.Add(a); tris.Add(c); tris.Add(b);
-                tris.Add(b); tris.Add(c); tris.Add(d);
+                tris.Add(a); tris.Add(b); tris.Add(c);
+                tris.Add(b); tris.Add(d); tris.Add(c);
             }
         var m = new Mesh { name = name };
         m.vertices = verts;
@@ -605,6 +621,46 @@ public class CommandCenter : MonoBehaviour
         var m = new Material(Shader.Find(unlit ? "Universal Render Pipeline/Unlit" : "Universal Render Pipeline/Lit")) { name = name };
         m.SetColor("_BaseColor", c);
         if (!unlit) m.SetFloat("_Smoothness", 0.35f);
+        return m;
+    }
+
+    // A thin flat-shaded plate from a convex (z, y) outline, thickness along x. Used for swept fins and canards.
+    static Mesh PlateMesh(string name, float thick, params float[] zy)
+    {
+        int n = zy.Length / 2;
+        var verts = new List<Vector3>();
+        var tris = new List<int>();
+        float h = thick * 0.5f;
+        Vector3 centre = Vector3.zero;
+        for (int i = 0; i < n; i++) centre += new Vector3(0f, zy[i * 2 + 1], zy[i * 2]) / n;
+        void Face(Vector3 outward, params Vector3[] pts)
+        {
+            Vector3 nrm = Vector3.zero;
+            for (int i = 0; i < pts.Length; i++) nrm += Vector3.Cross(pts[i], pts[(i + 1) % pts.Length]);   // Newell
+            bool flip = Vector3.Dot(nrm, outward) < 0f;      // Unity shows the side the right-hand normal points to
+            int b0 = verts.Count;
+            for (int i = 0; i < pts.Length; i++) verts.Add(pts[i]);
+            for (int i = 1; i < pts.Length - 1; i++)
+            {
+                if (!flip) { tris.Add(b0); tris.Add(b0 + i); tris.Add(b0 + i + 1); }
+                else { tris.Add(b0); tris.Add(b0 + i + 1); tris.Add(b0 + i); }
+            }
+        }
+        var front = new Vector3[n]; var back = new Vector3[n];
+        for (int i = 0; i < n; i++) { front[i] = new Vector3(-h, zy[i * 2 + 1], zy[i * 2]); back[i] = new Vector3(h, zy[i * 2 + 1], zy[i * 2]); }
+        Face(Vector3.left, front);
+        Face(Vector3.right, back);
+        for (int i = 0; i < n; i++)
+        {
+            int j = (i + 1) % n;
+            Vector3 mid = new Vector3(0f, (zy[i * 2 + 1] + zy[j * 2 + 1]) * 0.5f, (zy[i * 2] + zy[j * 2]) * 0.5f);
+            Face(mid - centre, front[i], front[j], back[j], back[i]);
+        }
+        var m = new Mesh { name = name };
+        m.SetVertices(verts);
+        m.SetTriangles(tris, 0);
+        m.RecalculateNormals();
+        m.RecalculateBounds();
         return m;
     }
 
@@ -645,22 +701,80 @@ public class CommandCenter : MonoBehaviour
         Part(m, "Body", Lathe("MslBody", tail, 0f, tail, r * 0.8f, tail + 0.6f, r, bodyEnd, r, bodyEnd, 0f), body);
         float noseLen = noseEnd - bodyEnd;
         Part(m, "Nose", Lathe("MslNose", bodyEnd - 0.05f, r * 1.02f, bodyEnd + noseLen * 0.35f, r * 0.86f, bodyEnd + noseLen * 0.7f, r * 0.5f, noseEnd, 0f), nose);
-        if (band != null)
-            Part(m, "Band", Lathe("MslBand", bodyEnd - 0.7f, 0f, bodyEnd - 0.7f, r * 1.03f, bodyEnd - 0.2f, r * 1.03f, bodyEnd - 0.2f, 0f), band);
         Part(m, "Nozzle", Lathe("MslNozzle", tail - 0.9f, r * 0.9f, tail + 0.1f, r * 0.55f, tail + 0.1f, 0f), dark);
+        var steel = MissileMat("MslSteel", new Color(0.2f, 0.21f, 0.2f));
+        var white = MissileMat("MslWhite", new Color(0.85f, 0.85f, 0.8f));
+        var yellow = MissileMat("MslYellow", new Color(0.95f, 0.78f, 0.08f));
+
+        // A raised ring (z0..z1) around the body.
+        void Ring(string nm, float z0, float z1, float rad, Material mat) =>
+            Part(m, nm, Lathe("Msl" + nm, z0, 0f, z0, rad, z1, rad, z1, 0f), mat);
+        // Panel seams along the body.
+        for (float z = tail + 2.2f; z < bodyEnd - 0.5f; z += 2.4f) Ring("Seam", z, z + 0.07f, r * 1.015f, steel);
+        // Swept tail fins (root chord on the body, tip behind and out) and a small nozzle ring.
+        float chord = kind == WarheadKind.Iskander ? 2.2f : 2.8f;
+        var finMesh = PlateMesh("MslFin", 0.09f, 0f, 0f, 0f, finR, -chord * 0.35f, finR, -chord * 0.7f, 0f);
         for (int i = 0; i < 4; i++)
         {
-            var fin = Prim(PrimitiveType.Cube, "Fin", m, Vector3.zero, new Vector3(0.1f, finR, 1.8f), finMat, false);
-            fin.transform.localRotation = Quaternion.Euler(0f, 0f, i * 90f + 45f);
-            fin.transform.localPosition = fin.transform.localRotation * new Vector3(0f, r + finR * 0.4f, tail + 1.1f);
+            var fin = Part(m, "Fin", finMesh, finMat);
+            fin.transform.localRotation = Quaternion.Euler(0f, 0f, i * 90f + 45f) * Quaternion.Euler(0f, 0f, 0f);
+            fin.transform.localPosition = fin.transform.localRotation * new Vector3(0f, r * 0.95f, tail + chord + 0.1f);
         }
-        if (kind == WarheadKind.Iskander)
-            for (int i = 0; i < 4; i++)
-            {
-                var c = Prim(PrimitiveType.Cube, "Canard", m, Vector3.zero, new Vector3(0.07f, 0.7f, 0.6f), dark, false);
-                c.transform.localRotation = Quaternion.Euler(0f, 0f, i * 90f);
-                c.transform.localPosition = c.transform.localRotation * new Vector3(0f, r + 0.25f, bodyEnd + 0.5f);
-            }
+        // Forward strakes / canards (small swept plates just behind the nose).
+        float cz = bodyEnd - 0.2f, cs = kind == WarheadKind.Iskander ? 0.85f : 0.55f;
+        var canardMesh = PlateMesh("MslCanard", 0.06f, 0f, 0f, -0.9f, 0f, -0.45f, cs, 0.2f, cs * 0.75f);
+        for (int i = 0; i < 4; i++)
+        {
+            var c = Part(m, "Canard", canardMesh, finMat);
+            c.transform.localRotation = Quaternion.Euler(0f, 0f, i * 90f);
+            c.transform.localPosition = c.transform.localRotation * new Vector3(0f, r * 0.95f, cz + 0.9f);
+        }
+        // Cable raceway on top and an antenna whip.
+        Prim(PrimitiveType.Cube, "Raceway", m, new Vector3(0f, r * 1.02f, (tail + bodyEnd) * 0.5f), new Vector3(0.14f, 0.1f, bodyEnd - tail - 2.4f), steel, false);
+        Prim(PrimitiveType.Cube, "Antenna", m, new Vector3(0f, r + 0.28f, tail + 1.6f), new Vector3(0.04f, 0.5f, 0.04f), steel, false);
+
+        switch (kind)
+        {
+            case WarheadKind.Nuke:
+                // Hazard bands (yellow/black), red-white nose stripe, warhead section collar, vernier nozzles around the tail.
+                Ring("Haz1", bodyEnd - 1.8f, bodyEnd - 1.4f, r * 1.03f, yellow);
+                Ring("Haz2", bodyEnd - 1.3f, bodyEnd - 0.9f, r * 1.03f, dark);
+                Ring("Haz3", bodyEnd - 0.8f, bodyEnd - 0.4f, r * 1.03f, yellow);
+                Ring("Stage", tail + 4.6f, tail + 4.9f, r * 1.04f, white);
+                Ring("Collar", bodyEnd - 0.05f, bodyEnd + 0.18f, r * 1.05f, steel);
+                for (int i = 0; i < 4; i++)
+                {
+                    var v = Part(m, "Vernier", Lathe("MslVernier", -0.5f, 0.1f, 0.2f, 0.17f, 0.2f, 0f), dark);
+                    float an = i * Mathf.PI * 0.5f;
+                    v.transform.localPosition = new Vector3(Mathf.Cos(an) * r * 1.1f, Mathf.Sin(an) * r * 1.1f, tail + 0.5f);
+                }
+                break;
+            case WarheadKind.Iskander:
+                // Seeker window on the nose, white rings, gas vanes in the nozzle.
+                Part(m, "Seeker", Lathe("MslSeeker", noseEnd - 0.85f, 0f, noseEnd - 0.85f, r * 0.32f, noseEnd - 0.2f, r * 0.12f, noseEnd, 0f), dark);
+                Ring("White1", bodyEnd - 1.1f, bodyEnd - 0.8f, r * 1.03f, white);
+                Ring("White2", tail + 1.6f, tail + 1.9f, r * 1.03f, white);
+                for (int i = 0; i < 4; i++)
+                {
+                    var vane = Prim(PrimitiveType.Cube, "GasVane", m, Vector3.zero, new Vector3(0.05f, 0.5f, 0.7f), dark, false);
+                    vane.transform.localRotation = Quaternion.Euler(0f, 0f, i * 90f);
+                    vane.transform.localPosition = vane.transform.localRotation * new Vector3(0f, r * 0.45f, tail - 0.7f);
+                }
+                break;
+            case WarheadKind.Cluster:
+                // Dispenser section: six sub-munition tubes round the body, hazard bands and separation seams.
+                for (int i = 0; i < 6; i++)
+                {
+                    float an = i * Mathf.PI / 3f;
+                    var tube = Part(m, "Tube", Lathe("MslTube", -2.4f, 0f, -2.4f, 0.2f, -2.2f, 0.22f, 2.2f, 0.22f, 2.4f, 0.12f, 2.4f, 0f), steel);
+                    tube.transform.localPosition = new Vector3(Mathf.Cos(an) * r * 0.98f, Mathf.Sin(an) * r * 0.98f, bodyEnd - 2.7f);
+                }
+                Ring("Haz1", bodyEnd - 0.6f, bodyEnd - 0.25f, r * 1.04f, band);
+                Ring("Haz2", bodyEnd - 5.6f, bodyEnd - 5.25f, r * 1.04f, yellow);
+                Ring("Sep", bodyEnd - 0.05f, bodyEnd + 0.12f, r * 1.05f, steel);
+                Ring("Warn", bodyEnd - 5.0f, bodyEnd - 4.7f, r * 1.04f, band);
+                break;
+        }
         // Exhaust flame: outer orange cone and a hot core, flickered by StepFlight.
         var flame = new GameObject("Flame").transform;
         flame.SetParent(m, false);

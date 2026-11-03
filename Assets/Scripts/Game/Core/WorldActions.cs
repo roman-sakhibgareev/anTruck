@@ -208,14 +208,14 @@ public static class WorldActions
     }
 
     // Finishes the silo reload at once for bio (price falls with the time left).
-    public static bool TryRushNukeCooldown(int playerId)
+    public static bool TryRushCooldown(int playerId, WarheadKind kind)
     {
         var defense = DefenseFor(playerId, out var game);
         var cc = defense != null ? defense.Command : null;
-        if (cc == null || !cc.Built || cc.CooldownLeft <= 0f) return false;
-        int price = BaseUpgrades.NukeRushPrice(cc.CooldownLeft);
+        if (cc == null || !cc.Built || cc.CooldownOf(kind) <= 0f) return false;
+        int price = BaseUpgrades.RushPrice(kind, cc.CooldownOf(kind));
         if (!game.baseController.TrySpend(price)) return false;
-        cc.FinishCooldown();
+        cc.FinishCooldown(kind);
         game.Save();
         return true;
     }

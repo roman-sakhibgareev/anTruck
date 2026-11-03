@@ -299,7 +299,7 @@ public class BaseWindow
             h = h * 31 + d.Paint;
             h = h * 31 + (d.Mines != null ? d.Mines.Alive * 2 + (d.Mines.Laid ? 1 : 0) : 0);
             if (d.Radar != null) h = h * 31 + d.Radar.Tier;
-            if (d.Command != null) h = h * 31 + (d.Command.Built ? 1 : 0) + d.Command.Warheads * 2 + (int)d.Command.Selected * 97 + d.Command.Stock(WarheadKind.Iskander) * 13 + d.Command.Stock(WarheadKind.Cluster) * 29 + Mathf.CeilToInt(d.Command.CooldownLeft) * 8 + (d.Command.Flying ? 4 : 0);
+            if (d.Command != null) h = h * 31 + (d.Command.Built ? 1 : 0) + d.Command.Warheads * 2 + (int)d.Command.Selected * 97 + d.Command.Stock(WarheadKind.Iskander) * 13 + d.Command.Stock(WarheadKind.Cluster) * 29 + Mathf.CeilToInt(d.Command.CooldownOf(WarheadKind.Nuke)) * 8 + Mathf.CeilToInt(d.Command.CooldownOf(WarheadKind.Iskander)) * 3 + Mathf.CeilToInt(d.Command.CooldownOf(WarheadKind.Cluster)) * 5 + (d.Command.Flying ? 4 : 0);
             foreach (StructureKind k in new[] { StructureKind.Wall, StructureKind.Gate, StructureKind.Tower, StructureKind.Garage })
             {
                 h = h * 31 + d.TotalHealth(k, out _);
@@ -577,7 +577,7 @@ public class BaseWindow
     {
         var cc = d.Command;
         if (cc == null) { hint.text = "Штаб недоступен"; return; }
-        hint.text = "Радар показывает карту вокруг базы. Ракетный удар: цель не ближе " + BaseUpgrades.NukeMinDistance.ToString("0") + " м от базы";
+        hint.text = "Радар показывает карту вокруг базы. Ракетный удар: цель не ближе " + WarheadInfo.MinRange(WarheadKind.Iskander).ToString("0") + "-" + WarheadInfo.MinRange(WarheadKind.Nuke).ToString("0") + " м от базы и грузовика (у каждой ракеты своё)";
         RadarCard(d);
         var card = Card(170f);
         Info(card, "Командный центр\n" + SovietUI.Rich.Small(cc.Built ? SovietUI.Rich.Ok("построен") + "\nРадар, антенна и ракетная шахта на территории базы" : "Не построен\n" + SovietUI.Rich.Mute("Нужен для запуска ракет"), 21));
@@ -589,7 +589,7 @@ public class BaseWindow
             var kind = (WarheadKind)i;
             int stock = cc.Stock(kind), max = WarheadInfo.MaxStock(kind), price = WarheadInfo.Price(kind);
             card = Card(170f);
-            Info(card, WarheadInfo.Name(kind) + "\n" + SovietUI.Rich.Small($"В шахте: {SovietUI.Rich.Hi(stock.ToString())} / {max}\n{WarheadInfo.Blurb(kind)}\nРадиус {WarheadInfo.Radius(kind):0} м, перезарядка {WarheadInfo.Cooldown(kind) / 60f:0} мин", 21));
+            Info(card, WarheadInfo.Name(kind) + "\n" + SovietUI.Rich.Small($"В шахте: {SovietUI.Rich.Hi(stock.ToString())} / {max}\n{WarheadInfo.Blurb(kind)}\nРадиус {WarheadInfo.Radius(kind):0} м, перезарядка {WarheadInfo.Cooldown(kind) / 60f:0} мин, не ближе {WarheadInfo.MinRange(kind):0} м\n{(cc.CooldownOf(kind) > 0f ? "Осталось: " + CommandCenter.FormatTime(cc.CooldownOf(kind)) : "перезарядка не нужна")}", 21));
             Buy(card, stock >= max ? "Шахта полна" : $"Купить\n{price} био", stock < max && Storage >= price, () => WorldActions.TryBuyWarhead(PlayerId, kind), 170f);
             Buy(card, cc.Selected == kind ? "Выбрана" : "Выбрать", cc.Selected != kind, () => { cc.Selected = kind; return true; }, 150f);
         }
@@ -605,10 +605,11 @@ public class BaseWindow
         });
 
         if (cc.CooldownLeft <= 0f) return;
-        int rush = BaseUpgrades.NukeRushPrice(cc.CooldownLeft);
+        var rushKind = cc.Selected;
+        int rush = BaseUpgrades.RushPrice(rushKind, cc.CooldownLeft);
         card = Card(170f);
-        Info(card, "Перезарядка шахты\n" + SovietUI.Rich.Small($"Осталось: {SovietUI.Rich.Hi(CommandCenter.FormatTime(cc.CooldownLeft))}\nСрочная подготовка ракеты за био: цена падает по мере перезарядки", 21));
-        Buy(card, $"Ускорить\n{rush} био", Storage >= rush, () => WorldActions.TryRushNukeCooldown(PlayerId));
+        Info(card, "Перезарядка: " + WarheadInfo.Name(rushKind) + "\n" + SovietUI.Rich.Small($"Осталось: {SovietUI.Rich.Hi(CommandCenter.FormatTime(cc.CooldownLeft))}\nСрочная подготовка ракеты за био: цена падает по мере перезарядки", 21));
+        Buy(card, $"Ускорить\n{rush} био", Storage >= rush, () => WorldActions.TryRushCooldown(PlayerId, rushKind));
     }
 
     // Base radar (MAP_INTEL.md): live map around the base and a sector sweep further out.

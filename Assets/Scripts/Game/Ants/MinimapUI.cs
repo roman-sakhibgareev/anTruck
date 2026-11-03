@@ -46,6 +46,7 @@ public class MinimapUI : MonoBehaviour
     float scale;                       // pixels per metre
 
     // Big map only: zoom (1 = whole terrain), follow the truck or a panned centre, fog texture.
+    public static bool CloseRequested; // Esc closes the big map first (GameManager), instead of opening the pause menu
     public static bool BigMapOpen;     // the big map owns the mouse (camera does not steer)
     const float MaxZoom = 16f;
     float zoom = 1f;
@@ -62,7 +63,10 @@ public class MinimapUI : MonoBehaviour
     Vector2 pressPos;
     GameObject nukePanel;
     Text nukeLabel;
-    Button nukeLaunchButton;
+    Button nukeLaunchButton, nukeRushButton;
+    Text nukeRushLabel;
+    readonly Button[] kindButtons = new Button[WarheadInfo.Count];
+    readonly Text[] kindLabels = new Text[WarheadInfo.Count];
 
     void Awake()
     {
@@ -165,17 +169,36 @@ public class MinimapUI : MonoBehaviour
         if (nukePanel.activeSelf != show) nukePanel.SetActive(show);
         if (!show) return;
         var cc = CommandCenter.Instance;
-        string text = "ЦЕЛЬ ПУСКА\nЩёлкните по карте";
-        bool ok = false;
-        if (hasTarget && cc != null)
+        if (cc == null) return;
+        var sel = cc.Selected;
+        for (int i = 0; i < WarheadInfo.Count; i++)
         {
-            ok = cc.CheckTarget(targetPoint, out string reason);
-            float dist = Mathf.Sqrt((targetPoint.x - cc.transform.position.x) * (targetPoint.x - cc.transform.position.x) + (targetPoint.z - cc.transform.position.z) * (targetPoint.z - cc.transform.position.z));
-            text = $"{WarheadInfo.Name(cc.Selected)}: {targetPoint.x:0}, {targetPoint.z:0}\nОт базы: {dist:0} м\n" + (ok ? "Радиус поражения показан кольцом" : reason);
+            var k = (WarheadKind)i;
+            float cd = cc.CooldownOf(k);
+            kindLabels[i].text = (k == sel ? "► " : "") + ShortName(k) + "\n" + cc.Stock(k) + " шт" + (cd > 0f ? " " + CommandCenter.FormatTime(cd) : cc.Stock(k) > 0 ? " готов" : "");
+            kindButtons[i].interactable = !cc.Flying;
         }
+        float left = cc.CooldownOf(sel);
+        string text = $"{WarheadInfo.Name(sel).ToUpper()}\nВ шахте: {cc.Stock(sel)}, " + (left > 0f ? "перезарядка " + CommandCenter.FormatTime(left) : "перезарядка не нужна")
+                    + $"\nРадиус {WarheadInfo.Radius(sel):0} м, не ближе {WarheadInfo.MinRange(sel):0} м\n";
+        bool ok = false;
+        if (hasTarget)
+        {
+            ok = cc.CheckTarget(targetPoint, sel, out string reason);
+            float dist = Mathf.Sqrt((targetPoint.x - cc.transform.position.x) * (targetPoint.x - cc.transform.position.x) + (targetPoint.z - cc.transform.position.z) * (targetPoint.z - cc.transform.position.z));
+            text += $"Цель: {targetPoint.x:0}, {targetPoint.z:0} ({dist:0} м от базы)\n" + (ok ? "Радиус поражения показан кольцом" : reason);
+        }
+        else text += "Щёлкните по карте";
+        string blocker = cc.LaunchBlocker();
+        if (blocker != null) { text += "\n" + blocker; ok = false; }
         nukeLabel.text = text;
         nukeLaunchButton.interactable = ok;
+        int price = BaseUpgrades.RushPrice(sel, left);
+        nukeRushButton.gameObject.SetActive(left > 0f);
+        nukeRushLabel.text = $"УСКОРИТЬ {price} био";
     }
+
+    static string ShortName(WarheadKind k) => k == WarheadKind.Nuke ? "ЯДЕРНАЯ" : k == WarheadKind.Iskander ? "ИСКАНДЕР" : "КАССЕТНАЯ";
 
     void LateUpdate()
     {
@@ -185,6 +208,7 @@ public class MinimapUI : MonoBehaviour
         {
             var kb = Keyboard.current;
             if (kb != null && kb.mKey.wasPressedThisFrame && started) open = !open;
+            if (CloseRequested) { CloseRequested = false; open = false; }
             if (!started || (gm != null && gm.IsDefeated)) open = false;
             if (CommandCenter.TargetingRequested)
             {
@@ -304,6 +328,8 @@ public class MinimapUI : MonoBehaviour
         if (nuke != null)
         {
             float radiusPx = WarheadInfo.Radius(nuke.Flying ? nuke.FlightKind : nuke.Selected) * 2f * scale;
+            if (fullMap && targeting)
+                Marker(nuke.transform.position, WarheadInfo.MinRange(nuke.Selected) * 2f * scale, new Color(1f, 0.7f, 0.15f, 0.45f), MapIcon.ThinRing);
             if (fullMap && targeting && hasTarget)
             {
                 Marker(targetPoint, radiusPx, new Color(1f, 0.15f, 0.1f, 0.35f + 0.25f * pulse), MapIcon.ThinRing);
@@ -525,9 +551,20 @@ public class MinimapUI : MonoBehaviour
         // Launch panel (only while targeting): target text, ПУСК / ОТМЕНА.
         nukePanel = new GameObject("NukePanel", typeof(RectTransform));
         nukePanel.transform.SetParent(frameTransform, false);
-        UIFactory.Place((RectTransform)nukePanel.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(14f, -LegendHeight - 350f), new Vector2(364f, -LegendHeight - 164f));
-        nukeLabel = SovietUI.Label("NukeText", nukePanel.transform, 22, TextAnchor.UpperLeft, false);
-        UIFactory.Place(nukeLabel.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0f, 80f), new Vector2(0f, 0f));
+        UIFactory.Place((RectTransform)nukePanel.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(14f, -LegendHeight - 500f), new Vector2(364f, -LegendHeight - 164f));
+        nukeLabel = SovietUI.Label("NukeText", nukePanel.transform, 19, TextAnchor.UpperLeft, false);
+        UIFactory.Place(nukeLabel.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0f, 130f), new Vector2(0f, -70f));
+        for (int i = 0; i < WarheadInfo.Count; i++)
+        {
+            var kind = (WarheadKind)i;
+            var kb = SovietUI.Button("Kind" + i, nukePanel.transform, () => { if (CommandCenter.Instance != null) CommandCenter.Instance.Selected = kind; }, out var kl, 17);
+            UIFactory.Place((RectTransform)kb.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(i * 118f, -64f), new Vector2(i * 118f + 114f, 0f));
+            kindButtons[i] = kb;
+            kindLabels[i] = kl;
+        }
+        var rush = SovietUI.Button("NukeRush", nukePanel.transform, () => { var g = GameManager.Instance; var c = CommandCenter.Instance; if (g != null && g.LocalPlayer != null && c != null) WorldActions.TryRushCooldown(g.LocalPlayer.id, c.Selected); }, out nukeRushLabel, 22);
+        UIFactory.Place((RectTransform)rush.transform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 76f), new Vector2(350f, 124f));
+        nukeRushButton = rush;
         var launch = SovietUI.Button("NukeLaunch", nukePanel.transform, ConfirmLaunch, out var launchText, 28);
         launchText.text = "ПУСК";
         UIFactory.Place((RectTransform)launch.transform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(170f, 70f));

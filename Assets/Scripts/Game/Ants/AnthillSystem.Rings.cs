@@ -166,7 +166,7 @@ public partial class AnthillSystem
         int n = ZoneOrder(order);
         for (int i = 0; i < n; i++)
         {
-            if (!FindZoneSpot(h.position, order[i], settings.ringMaxTravel, out spot)) continue;
+            if (!FindPoiSpot(h.position, order[i], settings.ringMaxTravel, out spot) && !FindZoneSpot(h.position, order[i], settings.ringMaxTravel, out spot)) continue;
             colonyId = CreateSoloColony(spot).id;
             return true;
         }
@@ -233,7 +233,7 @@ public partial class AnthillSystem
                 // nudge inwards at random so the line is not a ruler
                 Vector3 inward = new Vector3(BaseCenter.x - pos.x, 0f, BaseCenter.z - pos.z).normalized;
                 pos += inward * ((float)r.NextDouble() * 250f);
-                if (TryStartHill(pos, r)) break;
+                if (TryStartHill(pos, r, r.Next(settings.startEdgeLevels.x, settings.startEdgeLevels.y + 1))) break;
             }
         }
     }
@@ -251,14 +251,72 @@ public partial class AnthillSystem
         return false;
     }
 
-    bool TryStartHill(Vector3 pos, System.Random r)
+    bool TryStartHill(Vector3 pos, System.Random r, int level = 1)
     {
         pos.y = 0f;
         if (!IsFreeSite(pos, settings.MaxDiameter * 0.5f, 0)) return false;
         for (int c = 0; c < colonies.Count; c++) if (FlatDistance(pos, colonies[c].center) < settings.colonySpacing) return false;
-        var h = CreateAnthill(pos, 1);
+        var h = CreateAnthill(pos, level);
         h.colonyId = CreateSoloColony(pos).id;
+        SeedMature(h, level, r);
+        return true;
+    }
+
+    // A starting / timeline hill of a given level: populated to most of that level's caps (old hills are big and full).
+    void SeedMature(Anthill h, int level, System.Random r)
+    {
         SeedStartingHill(h, r);
+        if (level <= 1) return;
+        var lv = settings.GetLevel(level);
+        h.counts[(int)AntRoleType.Worker] = Mathf.Max(h.counts[(int)AntRoleType.Worker], Mathf.RoundToInt(lv.workerCap * (0.6f + 0.3f * (float)r.NextDouble())));
+        h.counts[(int)AntRoleType.Soldier] = Mathf.Max(h.counts[(int)AntRoleType.Soldier], Mathf.RoundToInt(lv.soldierCap * (0.6f + 0.3f * (float)r.NextDouble())));
+        h.guardSoldiers = Mathf.Min(h.Soldiers, lv.guardLimit);
+    }
+
+    int ZoneLevel(int band, System.Random r)
+    {
+        var z = settings.zoneLevels != null && band < settings.zoneLevels.Length ? settings.zoneLevels[band] : new Vector2Int(1, 2);
+        return Mathf.Clamp(r.Next(z.x, z.y + 1), 1, settings.MaxLevel);
+    }
+
+    // ---------- Points of interest: ants settle inside and on top of the buildings ----------
+
+    // A building of a not yet crowded POI in band b (within maxTravel of 'from') to build a hill in. The hill goes to the
+    // building's footprint; the building is wrecked when the hill appears (CreateAnthill).
+    bool FindPoiSpot(Vector3 from, int b, float maxTravel, out Vector3 spot)
+    {
+        spot = default;
+        var ts = TownSystem.Instance;
+        if (ts == null || settings.poiPriority <= 0f || Range(0f, 1f) > settings.poiPriority) return false;
+        int seen = 0;
+        foreach (var st in ts.SiteList)
+        {
+            if (st.poi.kind == PoiKind.Village || BandOf(st.center) != b) continue;
+            if (TownSystem.BlocksSettle(st.center)) continue;
+            if (FlatDistance(st.center, BaseCenter) < settings.ringMin) continue;
+            if (maxTravel < float.MaxValue && FlatDistance(st.center, from) > maxTravel) continue;
+            int pending = 0;
+            for (int i = 0; i < expeditions.Count; i++) if (FlatDistance(expeditions[i].target, st.center) <= st.radius) pending++;
+            if (st.hills + pending >= 1 + Mathf.FloorToInt(st.radius / Mathf.Max(20f, settings.poiHillArea))) continue;
+            foreach (var pb in st.buildings)
+            {
+                if (pb == null || pb.Ruined) continue;
+                Vector3 p = pb.transform.position;
+                p.y = 0f;
+                if (!PoiSpotFree(p)) continue;
+                if (AntManager.DistanceToPlayers(p) < settings.hunterMinPlayerDistance) continue;
+                if (Range(0f, ++seen) < 1f) spot = p;     // uniform pick over every candidate building
+            }
+        }
+        return seen > 0;
+    }
+
+    // Hills keep their distance from each other, but scenery (the building itself) does not matter here.
+    bool PoiSpotFree(Vector3 p)
+    {
+        float gap = settings.poiHillSpacing;
+        for (int i = 0; i < anthills.Count; i++) if (FlatDistance(p, anthills[i].position) < gap + anthills[i].radius) return false;
+        for (int i = 0; i < expeditions.Count; i++) if (FlatDistance(p, expeditions[i].target) < gap) return false;
         return true;
     }
 
@@ -271,12 +329,14 @@ public partial class AnthillSystem
         if (anthills.Count + expeditions.Count >= settings.maxAnthills) return;
         var order = new int[BandCount];
         int n = ZoneOrder(order);
+        var rng2 = new System.Random(Random.Range(0, int.MaxValue));
         for (int i = 0; i < n; i++)
         {
-            if (!FindZoneSpot(BaseCenter, order[i], float.MaxValue, out Vector3 spot)) continue;
-            var nh = CreateAnthill(spot, 1);
+            if (!FindPoiSpot(BaseCenter, order[i], float.MaxValue, out Vector3 spot) && !FindZoneSpot(BaseCenter, order[i], float.MaxValue, out spot)) continue;
+            int level = ZoneLevel(order[i], rng2);
+            var nh = CreateAnthill(spot, level);
             nh.colonyId = CreateSoloColony(spot).id;
-            SeedStartingHill(nh, rng);
+            SeedMature(nh, level, rng2);
             return;
         }
     }

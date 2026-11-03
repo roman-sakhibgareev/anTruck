@@ -67,12 +67,12 @@ public static class BaseUpgrades
     public static int WarheadPrice => WarheadInfo.Price(WarheadKind.Nuke);   // (kept for old callers)
     public const int MaxWarheads = 3;                   // largest stock of one kind (see WarheadInfo.MaxStock)
     public const float NukeCooldown = 600f;             // longest reload, seconds of game time (see WarheadInfo.Cooldown)
-    public const float NukeRushBioPerMinute = 90f;      // bio to finish the silo reload now, per minute left (900 for a full 10 min)
-    // Price to finish the reload at once (0 = nothing to rush).
-    public static int NukeRushPrice(float cooldownLeft) =>
-        cooldownLeft <= 0f ? 0 : Mathf.Max(5, Balance.Price(Mathf.CeilToInt(cooldownLeft / 60f * NukeRushBioPerMinute)));
+    public const float NukeRushBioPerMinute = 90f;      // bio to finish the nuke reload now, per minute left (900 for a full 10 min)
+    // Price to finish a reload at once (0 = nothing to rush); cheaper rockets rush cheaper.
+    public static int RushPrice(WarheadKind k, float cooldownLeft) =>
+        cooldownLeft <= 0f ? 0 : Mathf.Max(5, Balance.Price(Mathf.CeilToInt(cooldownLeft / 60f * NukeRushBioPerMinute * WarheadInfo.RushFactor(k))));
     public const float NukeRadius = 160f;               // kill zone, metres
-    public const float NukeMinDistance = 300f;          // target must be this far from the base centre and every truck
+    public const float NukeMinDistance = 300f;          // nuke: target must be this far from the base centre and every truck (see WarheadInfo.MinRange)
     public const float NukeMissileSpeed = 220f;         // m/s along the ground, sets the flight time
     public const float NukeGiantDamageNear = 0.9f;      // share of max HP a giant loses at the centre ...
     public const float NukeGiantDamageFar = 0.4f;       // ... and at the edge of the radius
@@ -102,6 +102,9 @@ public static class WarheadInfo
         : k == WarheadKind.Iskander ? "тяжёлый фугасный взрыв, быстрая ракета" : "раскрывается в воздухе и засыпает зону мелкими бомбами";
     public static int Price(WarheadKind k) => Balance.Price(k == WarheadKind.Nuke ? 1350 : k == WarheadKind.Iskander ? 600 : 850);
     public static int MaxStock(WarheadKind k) => k == WarheadKind.Nuke ? 2 : 3;
+    // Minimum distance of a target from the base centre and from every truck (each rocket has its own).
+    public static float MinRange(WarheadKind k) => k == WarheadKind.Nuke ? BaseUpgrades.NukeMinDistance : k == WarheadKind.Iskander ? 150f : 260f;
+    public static float RushFactor(WarheadKind k) => k == WarheadKind.Nuke ? 1f : k == WarheadKind.Iskander ? 0.6f : 0.75f;
     public static float Cooldown(WarheadKind k) => k == WarheadKind.Nuke ? 600f : k == WarheadKind.Iskander ? 240f : 360f;
     // Danger zone shown on the map: blast radius, or the scatter radius of the bomblets.
     public static float Radius(WarheadKind k) => k == WarheadKind.Nuke ? BaseUpgrades.NukeRadius : k == WarheadKind.Iskander ? 75f : 190f;

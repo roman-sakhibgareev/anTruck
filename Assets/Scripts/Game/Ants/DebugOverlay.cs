@@ -143,7 +143,7 @@ public class DebugOverlay : MonoBehaviour
         AddStepper(() => $"Брызги: x{Blood.SizeScale:0.##}", () => Blood.SizeScale = Mathf.Max(0.25f, Blood.SizeScale - 0.25f), () => Blood.SizeScale = Mathf.Min(4f, Blood.SizeScale + 0.25f));
         AddStepper(() => $"Пятен: {Blood.DecalCount} / {Blood.MaxDecals}", () => Blood.MaxDecals = Blood.MaxDecals / 2, () => Blood.MaxDecals = Mathf.Max(1000, Blood.MaxDecals * 2));
         AddButton(() => "Смыть кровь", Blood.Clear);
-        AddButton(() => CommandCenter.Instance != null && CommandCenter.Instance.Built ? $"Штаб: боеголовки {CommandCenter.Instance.Warheads}, перезарядка {CommandCenter.Instance.CooldownLeft:0} с (выдать)" : "Штаб: построить и выдать", CommandCenter.DebugGrant);
+        AddButton(() => CommandCenter.Instance != null && CommandCenter.Instance.Built ? $"Штаб: боеголовки {CommandCenter.Instance.Warheads}, перезарядка {CommandCenter.Instance.CooldownOf(WarheadKind.Nuke):0}/{CommandCenter.Instance.CooldownOf(WarheadKind.Iskander):0}/{CommandCenter.Instance.CooldownOf(WarheadKind.Cluster):0} с (выдать)" : "Штаб: построить и выдать", CommandCenter.DebugGrant);
         AddButton(() => "Штаб: ядерный удар на 400 м впереди (6 с)", () => CommandCenter.DebugStrikeAhead(WarheadKind.Nuke));
         AddButton(() => "Штаб: Искандер на 400 м впереди (6 с)", () => CommandCenter.DebugStrikeAhead(WarheadKind.Iskander));
         AddButton(() => "Штаб: кассетная на 400 м впереди (6 с)", () => CommandCenter.DebugStrikeAhead(WarheadKind.Cluster));
