@@ -1,5 +1,7 @@
 # Ant rings: concentric settlement bands, anger timeline
 
+> **SUPERSEDED 2026-11-04 by "Edge first" (below) for placement.** Circular bands around the base, towns of 6 and "corners first" are gone. Anger, wake thresholds, raid ramp and the debug tools described further down still apply; band index 0 is now the map centre.
+
 **Status:** BUILT, compiles (0 errors), sparse start verified at t=0 (map capture `ANT_RINGS_start_map.png`) and a simulated 3000 s fast-forward (see "Verified"). Balance untested by a human; old-save path only checked at game time 0.
 
 Source: the user's sketch (red ring near the base, orange in the middle, blue near the map edge, stars on the rings, arrows = intent).
@@ -99,3 +101,12 @@ t=0 on a fresh game: red 1 hill, orange 2-4, blue 3-6, 6 towns (was 80+ hills); 
 
 - 2026-10-18: ant evolution (tiers green/blue/red, `Evolution.killsForTier`) made 3x slower: kills needed 120/450/1100 -> 360/1350/3300 via `Evolution.EvolutionSlowdown = 3`. Decision: "evolution" read as the kill-driven tier system; per-ant HP/damage multipliers untouched. `angerKillsFull` (ring anger from kills) and the time-based anger/ring timers were NOT changed; they are separate progression and can be slowed on request. Not play-tested; saved games keep their kill count so tiers may drop back on load.
 - 2026-11-03: corners first (see section). Tested: new game seeded 1-2 hills per corner, spawn ticks filled all four corners to 4 round-robin, then the other bands resumed.
+
+## Edge first (2026-11-04)
+User test: ants built hills as close to the base as possible and formed towns. Wanted: one hill near the base at the start, everything else starts on the map edges, then the ants fill the edge frame (red), then the middle ring (blue), then the centre (black, around the base). No ant towns.
+- Zones are **square rings by distance to the nearest map edge** (`zoneEdges` 1100 / 1900 m). Band 0 = centre (Raid role), last = edge (Outer). `BandOf` maps position to band; anger/wake/raid ramp unchanged.
+- Start: `startRedHills` (1) hill 600-1000 m from the base + `startEdgeHills` (8) hills around the edge frame (corners and side middles, jittered).
+- Timeline (`UpdateBandSpawns`, every `bandSpawnInterval` 40 s) and young queens (`PlanBandExpedition`) use `ZoneOrder`: the outermost zone below `zoneOpenShare` (70 %) of its target (`zoneHills` centre/middle/edge = 12/18/26) first, then the outermost zone below its full target. `FindZoneSpot` picks a free spot keeping `zoneSpacing` (650 m) that is nearest to an existing hill, so the front grows as a blob step by step. Queens are limited to `ringMaxTravel`.
+- Every hill is a solo colony (`CreateSoloColony`); town code (`FindTownSpot`, `TownInFront`) stays only for the legacy non-band path. `AnthillSystem.Corners.cs` and the corner/town/band-start settings were deleted.
+- Not play-tested; offline compile OK. Old saves keep their existing hills but new ones follow the edge-first order. Hive rules (`HiveProtected`) are untouched (legacy edge hives are off, mega evolution does not use bands).
+- Director: raids are still gated by the band wake thresholds, but now the centre band holds the last hills, so early raid pressure comes only from the one near-base hill; the Director budget was not retuned.

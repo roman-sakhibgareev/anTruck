@@ -3,43 +3,39 @@ using UnityEngine;
 
 public enum BandRole { Raid, Expansion, Outer }
 
-// Concentric ring bands around the base (Docs/Design/ANT_RINGS.md). One band every bandStep m from
-// bandFirst outwards: the innermost is the RAID band (raids on the base, settlements near the
-// player), the ones between are EXPANSION bands (cover the band outside them, later spread inwards)
-// and the outermost is the OUTER band (the protected horror hives). A band wakes up (raids, steps
-// inwards) when the ants' anger passes its threshold; anger grows with play time and the player's
-// kills, so the middle of the map leaves the player alone at the start. Hills sit at a random
-// radial offset from a band's centre line, never exactly on the circle.
+// Map zones (Docs/Design/ANT_RINGS.md, "Edge first"). The map is cut into square zones by the distance to the
+// nearest map edge: band 0 = centre (black, around the base), the last band = the edge frame (red). The ants fill
+// the OUTERMOST zone first, then, once it is mostly full, the next one inwards, the centre last. The player's
+// base starts with a single hill nearby; every other starting hill is on the map edge. Every hill is a single
+// standing hill (no towns). Roles: centre = Raid, middle = Expansion, edge = Outer. A band wakes (raids) when
+// the ants' anger passes its threshold; anger grows with play time and the player's kills.
 // Replaces the single tightening ring of AnthillSystem.Encircle.cs while settings.bandsEnabled.
 public partial class AnthillSystem
 {
     float angerTime;               // 0..1 from play time (saved)
     float bandSpawnTimer;
     bool angerFromOldSave;
-    int[] bandHills = new int[0], bandHives = new int[0], bandSites = new int[0], bandMaskCache = new int[0];
+    int[] bandHills = new int[0], bandHives = new int[0], bandSites = new int[0];
 
-    static readonly string[] BandColours = { "красная", "оранжевая", "зелёная", "фиолетовая", "жёлтая", "розовая" };
+    static readonly string[] ZoneNames = { "чёрная (центр)", "синяя (середина)", "красная (край)" };
 
     public bool BandsOn => settings != null && settings.bandsEnabled;
 
-    public int BandCount
-    {
-        get
-        {
-            if (settings.bandCount > 0) return settings.bandCount;
-            float half = Mathf.Min(mapMax.x - mapMin.x, mapMax.y - mapMin.y) * 0.5f;
-            return Mathf.Max(2, Mathf.FloorToInt((half - settings.bandEdgeMargin - settings.bandFirst) / Mathf.Max(100f, settings.bandStep)) + 1);
-        }
-    }
+    public int BandCount => 1 + (settings.zoneEdges != null ? settings.zoneEdges.Length : 0);
 
-    public float BandRadius(int b) => settings.bandFirst + b * settings.bandStep;
+    public float BandRadius(int b) => settings.bandFirst + b * settings.bandStep;   // cosmetic: a typical distance from the base
     public BandRole RoleOf(int b) => b <= 0 ? BandRole.Raid : b >= BandCount - 1 ? BandRole.Outer : BandRole.Expansion;
-    public string BandName(int b) => b >= BandCount - 1 && b > 0 ? "синяя" : BandColours[Mathf.Clamp(b, 0, BandColours.Length - 1)];
+    public string BandName(int b) => ZoneNames[Mathf.Clamp(b + (3 - BandCount), 0, 2)];
 
+    float EdgeDistance(Vector3 p) => Mathf.Min(Mathf.Min(p.x - mapMin.x, mapMax.x - p.x), Mathf.Min(p.z - mapMin.y, mapMax.y - p.z));
+
+    // Band of a position: the further from the map edge, the lower the band (0 = centre).
     public int BandOf(Vector3 pos)
     {
-        float d = FlatDistance(pos, BaseCenter);
-        return Mathf.Clamp(Mathf.RoundToInt((d - settings.bandFirst) / Mathf.Max(100f, settings.bandStep)), 0, BandCount - 1);
+        float e = EdgeDistance(pos);
+        int z = 0;
+        for (int i = 0; i < settings.zoneEdges.Length; i++) if (e >= settings.zoneEdges[i]) z++;
+        return BandCount - 1 - z;
     }
 
     public float AngerKills => Mathf.Clamp01(Evolution.Kills * Difficulty.AngerMul / Mathf.Max(1f, settings.angerKillsFull));
@@ -72,40 +68,19 @@ public partial class AnthillSystem
             bandHills = new int[n];
             bandHives = new int[n];
             bandSites = new int[n];
-            bandMaskCache = new int[n];
         }
-        for (int i = 0; i < n; i++) bandHills[i] = bandHives[i] = bandSites[i] = bandMaskCache[i] = 0;
+        for (int i = 0; i < n; i++) bandHills[i] = bandHives[i] = bandSites[i] = 0;
         for (int i = 0; i < anthills.Count; i++)
         {
             var h = anthills[i];
             if (h.IsRuins) continue;
             int b = BandOf(h.position);
             if (h.abomination) bandHives[b]++;
-            else
-            {
-                bandHills[b]++;
-                bandMaskCache[b] |= 1 << SectorOf(h.position);
-            }
+            else bandHills[b]++;
         }
         for (int i = 0; i < expeditions.Count; i++)
             if (!expeditions[i].abomination) bandSites[BandOf(expeditions[i].target)]++;
         UpdateBandSpawns(t);
-    }
-
-    // Sectors of band b that hold a hill (built); 'pending' adds young queens on their way.
-    int BandMask(int b, bool pending)
-    {
-        int mask = 0;
-        for (int i = 0; i < anthills.Count; i++)
-        {
-            var h = anthills[i];
-            if (h.IsRuins || h.abomination || BandOf(h.position) != b) continue;
-            mask |= 1 << SectorOf(h.position);
-        }
-        if (pending)
-            for (int i = 0; i < expeditions.Count; i++)
-                if (!expeditions[i].abomination && BandOf(expeditions[i].target) == b) mask |= 1 << SectorOf(expeditions[i].target);
-        return mask;
     }
 
     // Hills of the band next inwards that stand within hiveCoverArc of the town's bearing.
@@ -165,114 +140,64 @@ public partial class AnthillSystem
         return Mathf.Min(d, DistanceToMapEdge(dir) - 90f);
     }
 
-    // Where a young queen of 'c' (standing at h) settles next, band model: false = nowhere right now.
+    // Zones in fill order: the outermost zone below its opening share first, then the outermost one below its target.
+    int ZoneOrder(int[] order)
+    {
+        int n = 0, bands = BandCount;
+        for (int b = bands - 1; b >= 0; b--)
+            if (bandHills[b] + bandSites[b] < Mathf.CeilToInt(ZoneTarget(b) * settings.zoneOpenShare)) order[n++] = b;
+        for (int b = bands - 1; b >= 0; b--)
+        {
+            bool listed = false;
+            for (int i = 0; i < n; i++) if (order[i] == b) listed = true;
+            if (!listed && bandHills[b] + bandSites[b] < ZoneTarget(b)) order[n++] = b;
+        }
+        return n;
+    }
+
+    int ZoneTarget(int b) => settings.zoneHills != null && b < settings.zoneHills.Length ? settings.zoneHills[b] : 12;
+
+    // Where a young queen standing at h settles next: the outermost zone that still needs hills and is within reach. false = nowhere.
     bool PlanBandExpedition(Anthill h, AntColony c, bool solo, out Vector3 spot, out int colonyId)
     {
         spot = default;
         colonyId = 0;
-        if (!solo && c != null && c.hills + c.sites < settings.townMaxHills && FindTownSpot(c, out spot))
+        var order = new int[BandCount];
+        int n = ZoneOrder(order);
+        for (int i = 0; i < n; i++)
         {
-            colonyId = c.id;
-            return true;
-        }
-        int b = BandOf(c != null ? c.center : h.position);
-        var role = RoleOf(b);
-        bool awake = BandAwake(b);
-        // Full town: help the unfinished town in front (inwards) first, once its band is awake.
-        if (!solo && awake && role != BandRole.Outer)
-        {
-            var front = TownInFront(c);
-            if (front != null && FindTownSpot(front, out spot))
-            {
-                colonyId = front.id;
-                return true;
-            }
-        }
-        if (PlanBandSpot(h, b, role, awake, out spot))
-        {
+            if (!FindZoneSpot(h.position, order[i], settings.ringMaxTravel, out spot)) continue;
             colonyId = CreateSoloColony(spot).id;
             return true;
         }
-        // Old fallbacks (village / one step closer): only for awake, non-outer towns.
-        if (!solo && awake && role != BandRole.Outer)
-        {
-            Vector3 from = c != null ? c.center : h.position;
-            if (Range(0f, 1f) < settings.villageSettleChance && FindVillageFrontSpot(from, out spot, out Vector3 villageCenter))
-            {
-                colonyId = CreateColony(villageCenter).id;
-                return true;
-            }
-            if (FindFrontSpot(from, out spot))
-            {
-                colonyId = CreateColony(spot).id;
-                return true;
-            }
-        }
         return false;
     }
 
-    bool PlanBandSpot(Anthill h, int b, BandRole role, bool awake, out Vector3 spot)
+    // A free spot in zone b that grows the front: the candidate nearest to an existing hill that still keeps zoneSpacing.
+    // maxTravel limits the distance from 'from' (float.MaxValue = anywhere).
+    bool FindZoneSpot(Vector3 from, int b, float maxTravel, out Vector3 spot)
     {
         spot = default;
-        switch (role)
-        {
-            case BandRole.Outer:
-                if (PlanCornerSpot(h, out spot)) return true;
-                return FindBandSpot(h.position, b, -1, false, out spot);
-            case BandRole.Raid:
-                // Settlements near the player: anywhere between the siege distance and the band's outer edge.
-                return FindBandSpot(h.position, 0, -1, true, out spot);
-            default:
-                // 1) cover the hills of the band outside (same sectors), 2) once awake and half full, step inwards, 3) fill the own band.
-                int cover = BandMask(b + 1, false) & ~BandMask(b, true);
-                if (cover != 0 && FindBandSpot(h.position, b, cover, false, out spot)) return true;
-                if (awake && Bits(BandMask(b, false)) >= Mathf.CeilToInt(settings.ringSectors * settings.bandInwardCoverage)
-                    && FindBandSpot(h.position, b - 1, -1, b - 1 == 0, out spot)) return true;
-                return FindBandSpot(h.position, b, -1, false, out spot);
-        }
-    }
-
-    // A free spot in an empty sector of band b (allowed = bit mask of sectors, -1 = any), nearest in bearing to 'from'.
-    bool FindBandSpot(Vector3 from, int b, int allowed, bool nearBase, out Vector3 spot)
-    {
-        spot = default;
-        int n = settings.ringSectors;
-        int open = ~BandMask(b, true) & allowed;
-        if (open == 0) return false;
-        int fromSector = SectorOf(from);
         float radius = settings.MaxDiameter * 0.5f;
-        float jit = settings.bandStep * settings.bandJitter;
+        float margin = 90f + radius;
         float best = float.MaxValue;
-        for (int step = 0; step <= n / 2; step++)
+        for (int k = 0; k < 70; k++)
         {
-            for (int side = 0; side < (step == 0 || step * 2 == n ? 1 : 2); side++)
-            {
-                int sector = ((fromSector + (side == 0 ? step : -step)) % n + n) % n;
-                if ((open & (1 << sector)) == 0) continue;
-                for (int k = 0; k < 14; k++)
-                {
-                    Vector3 dir = SectorDir(sector, (float)rng.NextDouble());
-                    float r = nearBase ? Range(settings.ringMin + 60f, BandRadius(b) + jit) : BandRadius(b) + Range(-jit, jit);
-                    r = Mathf.Min(r, DistanceToMapEdge(dir) - 90f);
-                    if (r < settings.expeditionMinBaseDistance) continue;
-                    Vector3 p = BaseCenter + dir * r;
-                    p.y = 0f;
-                    if (FlatDistance(p, from) > settings.ringMaxTravel) continue;
-                    float room = float.MaxValue;
-                    for (int c = 0; c < colonies.Count; c++) room = Mathf.Min(room, FlatDistance(p, colonies[c].center));
-                    if (room < settings.colonySpacing * 0.6f) continue;
-                    if (!IsFreeSite(p, radius, 0)) continue;
-                    float cost = FlatDistance(p, from);
-                    if (cost < best)
-                    {
-                        best = cost;
-                        spot = p;
-                    }
-                }
-                if (best < float.MaxValue) return true;
-            }
+            Vector3 p = new Vector3(Range(mapMin.x + margin, mapMax.x - margin), 0f, Range(mapMin.y + margin, mapMax.y - margin));
+            if (BandOf(p) != b) continue;
+            if (FlatDistance(p, BaseCenter) < (b == 0 ? settings.ringMin : settings.expeditionMinBaseDistance)) continue;
+            if (maxTravel < float.MaxValue && FlatDistance(p, from) > maxTravel) continue;
+            float nearest = float.MaxValue;
+            for (int c = 0; c < colonies.Count; c++) nearest = Mathf.Min(nearest, FlatDistance(p, colonies[c].center));
+            if (nearest < settings.zoneSpacing) continue;
+            float score = nearest + Range(0f, 250f);
+            if (score >= best) continue;
+            if (!IsFreeSite(p, radius, 0)) continue;
+            if (AntManager.DistanceToPlayers(p) < settings.hunterMinPlayerDistance) continue;
+            best = score;
+            spot = p;
         }
-        return false;
+        return best < float.MaxValue;
     }
 
     // Band gate for raids: only an awake band's hills send them (the ramp thins them out just after waking).
@@ -282,93 +207,77 @@ public partial class AnthillSystem
 
     // ---------- Start of a game and the timeline ----------
 
-    public int BandTarget(int b) => Mathf.RoundToInt((settings.bandHillsEnd != null && b < settings.bandHillsEnd.Length ? settings.bandHillsEnd[b] : 40) * Anger);
+    public int BandTarget(int b) => ZoneTarget(b);
 
-    // A sparse start: 1..3 hills in the red ring, a few small towns in each other band. The rest of the map fills in with the anger timeline.
+    // A game starts with ONE hill near the base (to show the player how things work); every other start hill sits on the map edge.
     void GenerateBandStart(System.Random r)
     {
         float turn = (float)r.NextDouble() * 360f;
         int red = Mathf.Clamp(settings.startRedHills, 1, 3);
-        for (int i = 0; i < red; i++)
-            PlaceStart(0, turn + (i + (float)r.NextDouble() * 0.6f) / red * 360f, 1, r);
-        for (int b = 1; b < BandCount; b++)
+        for (int i = 0; i < red; i++) PlaceNearStart(turn + (i + (float)r.NextDouble() * 0.6f) / red * 360f, r);
+        // Edge hills: evenly around the frame (corners and side middles), jittered along it.
+        float lo = settings.startEdgeInset;
+        Vector3 min = new Vector3(mapMin.x + lo, 0f, mapMin.y + lo), max = new Vector3(mapMax.x - lo, 0f, mapMax.y - lo);
+        float w = max.x - min.x, hgt = max.z - min.z, perimeter = 2f * (w + hgt), step = perimeter / Mathf.Max(1, settings.startEdgeHills);
+        float offset = (float)r.NextDouble() * step;
+        for (int i = 0; i < settings.startEdgeHills; i++)
         {
-            if (b == BandCount - 1 && CornersOn) { GenerateCornerStart(r); continue; }   // outer band starts in the corners
-            int n = settings.startBandTowns != null && b < settings.startBandTowns.Length ? settings.startBandTowns[b] : 0;
-            float bandTurn = (float)r.NextDouble() * 360f;
-            for (int i = 0; i < n; i++)
-                PlaceStart(b, bandTurn + (i + (float)r.NextDouble() * 0.6f) / n * 360f, r.Next(settings.startTownHills.x, settings.startTownHills.y + 1), r);
+            for (int k = 0; k < 20; k++)
+            {
+                float t = (offset + i * step + ((float)r.NextDouble() - 0.5f) * step * 0.5f + perimeter) % perimeter;
+                Vector3 pos;
+                if (t < w) pos = new Vector3(min.x + t, 0f, min.z);
+                else if (t < w + hgt) pos = new Vector3(max.x, 0f, min.z + (t - w));
+                else if (t < 2f * w + hgt) pos = new Vector3(max.x - (t - w - hgt), 0f, max.z);
+                else pos = new Vector3(min.x, 0f, max.z - (t - 2f * w - hgt));
+                // nudge inwards at random so the line is not a ruler
+                Vector3 inward = new Vector3(BaseCenter.x - pos.x, 0f, BaseCenter.z - pos.z).normalized;
+                pos += inward * ((float)r.NextDouble() * 250f);
+                if (TryStartHill(pos, r)) break;
+            }
         }
     }
 
-    bool PlaceStart(int band, float bearing, int hills, System.Random r)
+    bool PlaceNearStart(float bearing, System.Random r)
     {
         for (int k = 0; k < 80; k++)
         {
             float bear = k < 30 ? bearing + ((float)r.NextDouble() - 0.5f) * 30f : (float)r.NextDouble() * 360f;
             Vector3 dir = Quaternion.Euler(0f, bear, 0f) * Vector3.forward;
-            float d = band == 0
-                ? Mathf.Lerp(settings.startRedDistance.x, settings.startRedDistance.y, (float)r.NextDouble())
-                : BandDistance(band, dir, r);
-            d = Mathf.Min(d, DistanceToMapEdge(dir) - 60f);
-            var pos = BaseCenter + dir * d;
-            pos.y = 0f;
-            if (!IsFreeSite(pos, settings.MaxDiameter * 0.5f, 0)) continue;
-            float room = float.MaxValue;
-            for (int c = 0; c < colonies.Count; c++) room = Mathf.Min(room, FlatDistance(pos, colonies[c].center));
-            if (room < settings.colonySpacing) continue;
-            var colony = CreateColony(pos);
-            colony.solo = hills <= 1;
-            for (int n = 0; n < hills; n++)
-            {
-                Vector3 spot = pos;
-                if (n > 0 && !FindTownSpot(colony, out spot)) break;
-                var h = CreateAnthill(spot, 1);
-                h.colonyId = colony.id;
-                SeedStartingHill(h, r);
-            }
-            return true;
+            float d = Mathf.Lerp(settings.startRedDistance.x, settings.startRedDistance.y, (float)r.NextDouble());
+            if (TryStartHill(BaseCenter + dir * Mathf.Min(d, DistanceToMapEdge(dir) - 60f), r)) return true;
         }
-        Debug.LogWarning($"Starting settlement in band {band} found no room.");
+        Debug.LogWarning("Starting hill near the base found no room.");
         return false;
     }
 
-    // Timeline: a band below its target (anger x bandHillsEnd) gets a new hill beside one of its own, out of the player's sight.
+    bool TryStartHill(Vector3 pos, System.Random r)
+    {
+        pos.y = 0f;
+        if (!IsFreeSite(pos, settings.MaxDiameter * 0.5f, 0)) return false;
+        for (int c = 0; c < colonies.Count; c++) if (FlatDistance(pos, colonies[c].center) < settings.colonySpacing) return false;
+        var h = CreateAnthill(pos, 1);
+        h.colonyId = CreateSoloColony(pos).id;
+        SeedStartingHill(h, r);
+        return true;
+    }
+
+    // Timeline: one new hill per tick in the outermost zone that still needs hills, growing from the existing front, out of the player's sight.
     void UpdateBandSpawns(float t)
     {
         bandSpawnTimer += t;
         if (bandSpawnTimer < settings.bandSpawnInterval) return;
         bandSpawnTimer = 0f;
         if (anthills.Count + expeditions.Count >= settings.maxAnthills) return;
-        bool cornersPending = CornerSpawnTick();   // corners first: the middle bands wait until every corner is held
-        for (int b = 0; b < BandCount; b++)
+        var order = new int[BandCount];
+        int n = ZoneOrder(order);
+        for (int i = 0; i < n; i++)
         {
-            if (cornersPending && b > 0) continue;
-            if (bandHills[b] + bandSites[b] >= BandTarget(b)) continue;
-            // A parent hill of the band (or, for an empty band, of the next one out) to grow beside.
-            Anthill parent = null;
-            int seen = 0;
-            for (int i = 0; i < anthills.Count; i++)
-            {
-                var h = anthills[i];
-                if (h.IsRuins || h.abomination) continue;
-                int hb = BandOf(h.position);
-                if (hb != b && !(bandHills[b] == 0 && hb == b + 1)) continue;
-                if (Range(0f, ++seen) < 1f) parent = h;
-            }
-            if (parent == null) continue;
-            var colony = FindColony(parent.colonyId);
-            Vector3 spot;
-            int colonyId;
-            if (colony != null && !colony.solo && colony.hills + colony.sites < settings.townMaxHills && FindTownSpot(colony, out spot))
-                colonyId = colony.id;
-            else if (FindBandSpot(parent.position, b, -1, b == 0, out spot))
-                colonyId = CreateSoloColony(spot).id;
-            else continue;
-            if (AntManager.DistanceToPlayers(spot) < settings.hunterMinPlayerDistance) continue;
+            if (!FindZoneSpot(BaseCenter, order[i], float.MaxValue, out Vector3 spot)) continue;
             var nh = CreateAnthill(spot, 1);
-            nh.colonyId = colonyId;
+            nh.colonyId = CreateSoloColony(spot).id;
             SeedStartingHill(nh, rng);
+            return;
         }
     }
 
@@ -381,11 +290,10 @@ public partial class AnthillSystem
     {
         if (!BandsOn) return "bands off (legacy ring): " + EncircleReport();
         var sb = new StringBuilder();
-        sb.Append($"anger {Anger:0.00} (time {angerTime:0.00} + kills {AngerKills:0.00}), {BandCount} bands, step {settings.bandStep:0} m\n  {CornerReport()}");
+        sb.Append($"anger {Anger:0.00} (time {angerTime:0.00} + kills {AngerKills:0.00}), {BandCount} zones, edge borders {string.Join("/", settings.zoneEdges)} m");
         int n = BandCount;
         for (int b = 0; b < n; b++)
         {
-            int mask = BandMask(b, false);
             int live = 0, blocked = 0;
             foreach (var h in anthills)
             {
@@ -393,7 +301,7 @@ public partial class AnthillSystem
                 live++;
                 if (!BandRaidAllowed(h)) blocked++;
             }
-            sb.Append($"\n  band {b} {BandName(b)} [{RoleOf(b)}] r={BandRadius(b):0}: hills {live}/{BandTarget(b)} (hives {(b < bandHives.Length ? bandHives[b] : 0)}), queens on the way {(b < bandSites.Length ? bandSites[b] : 0)}, sectors {Bits(mask)}/{settings.ringSectors}, " +
+            sb.Append($"\n  band {b} {BandName(b)} [{RoleOf(b)}]: hills {live}/{BandTarget(b)} (hives {(b < bandHives.Length ? bandHives[b] : 0)}), queens on the way {(b < bandSites.Length ? bandSites[b] : 0)}, " +
                       $"wake {BandWake(b):0.00} {(BandAwake(b) ? $"AWAKE ramp {BandRamp(b):0.00}" : "asleep")}, raid-blocked {blocked}");
         }
         return sb.ToString();

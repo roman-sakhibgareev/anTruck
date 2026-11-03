@@ -589,21 +589,20 @@ public class AnthillSettings : ScriptableObject
     [Tooltip("START OF A GAME (band model): anthills inside the red ring, 1..3 (1 preferred), placed startRedDistance (min, max) m from the base. Nothing else near the player.")]
     [Range(1, 3)] public int startRedHills = 1;
     public Vector2 startRedDistance = new Vector2(600f, 1000f);
-    [Tooltip("Starting ant towns per band (index 0 unused: the red ring uses startRedHills). Bands past the end start empty.")]
-    public int[] startBandTowns = { 0, 2, 3, 3, 3 };
-    [Tooltip("Hills each starting town has (min, max).")]
-    public Vector2Int startTownHills = new Vector2Int(1, 2);
-    [Tooltip("Hills each band grows to by full anger (the map fills in over time: target = this x anger). Index = band.")]
-    public int[] bandHillsEnd = { 8, 26, 40, 40, 40 };
-    [Tooltip("Seconds between the timeline's new settlements (one per band that is below its target), they appear out of the player's sight next to existing ones.")]
+    [Tooltip("Seconds between the timeline's new hills (one per tick, in the outermost zone that is not full yet), out of the player's sight.")]
     public float bandSpawnInterval = 40f;
-    [Tooltip("Corners first: the ants settle the four corners of the map before the band timeline fills the middle (outer starting towns go to the corners).")]
-    public bool cornersFirst = true;
-    [Tooltip("Hills (built + queens on the way) each corner must hold before the other bands' timeline resumes; the red band never waits.")]
-    public int cornerHills = 4;
-    [Tooltip("Corner point inset from the map edges, m; a hill within cornerRadius of it counts for that corner.")]
-    public float cornerInset = 450f;
-    public float cornerRadius = 800f;
+    [Header("Edge-first expansion (Docs/Design/ANT_RINGS.md, 'Edge first')")]
+    [Tooltip("Zone borders, m from the nearest map edge: edge frame (red) < [0] <= middle (blue) < [1] <= centre (black). Band index: 0 = centre, last = edge.")]
+    public float[] zoneEdges = { 1100f, 1900f };
+    [Tooltip("Hills each zone grows to, by band index (0 = centre/black, 1 = middle/blue, 2 = edge/red).")]
+    public int[] zoneHills = { 12, 18, 26 };
+    [Tooltip("The next zone inwards starts once the zone outside it holds this share of its hills.")]
+    [Range(0.1f, 1f)] public float zoneOpenShare = 0.7f;
+    [Tooltip("Minimum distance between two hills of the timeline, m.")]
+    public float zoneSpacing = 650f;
+    [Tooltip("START OF A GAME: hills spread along the map edge (corners and side middles), the rest of the map starts empty.")]
+    public int startEdgeHills = 8;
+    public float startEdgeInset = 550f;
     [Tooltip("Anger at which the ants reach full strength from time alone: seconds of play.")]
     public float angerTimeFull = 2400f;
     [Tooltip("...and from the player's ant kills (Evolution.Kills); both add up (max 1).")]
