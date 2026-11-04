@@ -252,26 +252,73 @@ public static class TownProps
         return root;
     }
 
-    // Outpost gun tower: a log platform with a turret (the turret transform turns).
+    // Outpost gun tower: braced log legs, a railed deck with a roof, a ladder and a turning gun mount
+    // (the returned turret transform yaws; the muzzle is its child, forward +Z).
     public static Transform Tower(Transform parent, Vector3 local, out Transform muzzle)
     {
         var root = new GameObject("OutpostTower").transform;
         root.SetParent(parent, false);
         root.localPosition = local;
         var wood = M("Mat_Town_Logs", new Color(0.36f, 0.26f, 0.17f));
+        var plank = M("Mat_Town_Planks", new Color(0.45f, 0.35f, 0.22f));
         var dark = M("Mat_Poi_Dark_Metal", new Color(0.20f, 0.19f, 0.18f), 0.2f);
         var olive = M("Mat_Town_Olive", new Color(0.30f, 0.34f, 0.20f));
+        var sand = M("Mat_Town_Sandbag", new Color(0.55f, 0.50f, 0.36f));
+        // Legs lean in towards the deck; X-braces on each face.
         for (int i = 0; i < 4; i++)
-            Prim(PrimitiveType.Cube, root, new Vector3((i & 1) == 0 ? -1.2f : 1.2f, 2f, (i & 2) == 0 ? -1.2f : 1.2f), new Vector3(0.3f, 4f, 0.3f), wood);
-        Prim(PrimitiveType.Cube, root, new Vector3(0f, 4.1f, 0f), new Vector3(3.2f, 0.25f, 3.2f), wood);
+        {
+            float sx = (i & 1) == 0 ? -1f : 1f, sz = (i & 2) == 0 ? -1f : 1f;
+            var leg = Prim(PrimitiveType.Cube, root, new Vector3(sx * 1.55f, 2.05f, sz * 1.55f), new Vector3(0.34f, 4.2f, 0.34f), wood);
+            leg.transform.localRotation = Quaternion.Euler(-sz * 3.2f, 0f, sx * 3.2f);
+        }
+        for (int lvl = 0; lvl < 2; lvl++)
+        {
+            float y = 1.2f + lvl * 1.7f;
+            Prim(PrimitiveType.Cube, root, new Vector3(0f, y, -1.5f + lvl * 0.08f), new Vector3(3.0f, 0.2f, 0.2f), wood);
+            Prim(PrimitiveType.Cube, root, new Vector3(0f, y, 1.5f - lvl * 0.08f), new Vector3(3.0f, 0.2f, 0.2f), wood);
+            Prim(PrimitiveType.Cube, root, new Vector3(-1.5f + lvl * 0.08f, y, 0f), new Vector3(0.2f, 0.2f, 3.0f), wood);
+            Prim(PrimitiveType.Cube, root, new Vector3(1.5f - lvl * 0.08f, y, 0f), new Vector3(0.2f, 0.2f, 3.0f), wood);
+        }
+        foreach (var yaw in new[] { 0f, 90f, 180f, 270f })
+        {
+            var face = new GameObject("Brace").transform;
+            face.SetParent(root, false);
+            face.localRotation = Quaternion.Euler(0f, yaw, 0f);
+            Prim(PrimitiveType.Cube, face, new Vector3(0f, 2.1f, 1.62f), new Vector3(0.14f, 4.3f, 0.14f), wood).transform.localRotation = Quaternion.Euler(0f, 0f, 36f);
+            Prim(PrimitiveType.Cube, face, new Vector3(0f, 2.1f, 1.62f), new Vector3(0.14f, 4.3f, 0.14f), wood).transform.localRotation = Quaternion.Euler(0f, 0f, -36f);
+        }
+        // Deck, plank rails with sandbag fill at the front, corner posts and a flat roof.
+        Prim(PrimitiveType.Cube, root, new Vector3(0f, 4.25f, 0f), new Vector3(3.8f, 0.25f, 3.8f), plank);
+        for (int side = 0; side < 4; side++)
+        {
+            var rail = new GameObject("Rail").transform;
+            rail.SetParent(root, false);
+            rail.localRotation = Quaternion.Euler(0f, side * 90f, 0f);
+            bool front = side == 0;
+            Prim(PrimitiveType.Cube, rail, new Vector3(0f, 4.9f, 1.82f), new Vector3(3.8f, front ? 1.0f : 0.9f, 0.14f), front ? sand : plank);
+        }
+        for (int i = 0; i < 4; i++)
+            Prim(PrimitiveType.Cube, root, new Vector3((i & 1) == 0 ? -1.85f : 1.85f, 5.6f, (i & 2) == 0 ? -1.85f : 1.85f), new Vector3(0.2f, 2.2f, 0.2f), wood);
+        Prim(PrimitiveType.Cube, root, new Vector3(0f, 6.75f, 0f), new Vector3(4.4f, 0.18f, 4.4f), olive);
+        Prim(PrimitiveType.Cube, root, new Vector3(0f, 6.9f, 0f), new Vector3(3.2f, 0.14f, 3.2f), dark);
+        // Ladder on the back.
+        Prim(PrimitiveType.Cube, root, new Vector3(-0.4f, 2.1f, -1.85f), new Vector3(0.1f, 4.3f, 0.1f), wood);
+        Prim(PrimitiveType.Cube, root, new Vector3(0.4f, 2.1f, -1.85f), new Vector3(0.1f, 4.3f, 0.1f), wood);
+        for (int i = 0; i < 8; i++)
+            Prim(PrimitiveType.Cube, root, new Vector3(0f, 0.4f + i * 0.5f, -1.85f), new Vector3(0.8f, 0.07f, 0.1f), wood);
+        // Gun mount: pedestal, shielded gun with a barrel and an ammo box.
         var turret = new GameObject("Turret").transform;
         turret.SetParent(root, false);
-        turret.localPosition = new Vector3(0f, 4.6f, 0f);
-        Prim(PrimitiveType.Cube, turret, Vector3.zero, new Vector3(1.1f, 0.7f, 1.3f), olive);
-        Prim(PrimitiveType.Cylinder, turret, new Vector3(0f, 0.1f, 1.3f), new Vector3(0.14f, 0.8f, 0.14f), dark).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        turret.localPosition = new Vector3(0f, 4.4f, 0f);
+        Prim(PrimitiveType.Cylinder, turret, new Vector3(0f, 0.35f, 0f), new Vector3(0.5f, 0.35f, 0.5f), dark);
+        Prim(PrimitiveType.Cube, turret, new Vector3(0f, 1.0f, 0.1f), new Vector3(0.7f, 0.5f, 1.1f), olive);
+        Prim(PrimitiveType.Cube, turret, new Vector3(0f, 1.1f, 0.85f), new Vector3(1.3f, 0.95f, 0.08f), olive);            // gun shield
+        Prim(PrimitiveType.Cylinder, turret, new Vector3(0f, 1.05f, 1.55f), new Vector3(0.12f, 0.9f, 0.12f), dark).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+        Prim(PrimitiveType.Cylinder, turret, new Vector3(0f, 1.05f, 2.2f), new Vector3(0.2f, 0.12f, 0.2f), dark).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);   // muzzle brake
+        Prim(PrimitiveType.Cube, turret, new Vector3(0.55f, 0.85f, 0.05f), new Vector3(0.35f, 0.35f, 0.5f), olive);         // ammo box
         muzzle = new GameObject("Muzzle").transform;
         muzzle.SetParent(turret, false);
-        muzzle.localPosition = new Vector3(0f, 0.1f, 2.2f);
+        muzzle.localPosition = new Vector3(0f, 1.05f, 2.4f);
         return turret;
     }
 }
