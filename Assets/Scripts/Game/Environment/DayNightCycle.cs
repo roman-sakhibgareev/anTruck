@@ -49,6 +49,7 @@ public class DayNightCycle : MonoBehaviour
     float origIntensity;
     Color origColor;
     LightShadows origShadows;
+    float origShadowStrength = 1f;
     AmbientMode origAmbientMode;
     Color origAmbient;
     Material origSkybox, skybox;
@@ -168,7 +169,9 @@ public class DayNightCycle : MonoBehaviour
         }
         sun.intensity += flash * 1.5f * indoor;
         // no moon shadows: a faint light through a 1024 shadow map over 150 m only gives acne and banding
+        // Inside the hangar the sun shadows fade out smoothly (strength), not in one step, and only for a camera in or at the hall.
         sun.shadows = (sun.intensity > 0.12f && sunUp && IndoorFade < 0.99f) ? origShadows : LightShadows.None;
+        sun.shadowStrength = origShadowStrength * (1f - IndoorFade);
 
         // Ambient: dim at night and under cloud, warm at the horizon, lightning punches it up.
         // Sky glow outlasts direct sun: ambient and sky follow sqrt(day), so twilight stays readable.
@@ -266,6 +269,7 @@ public class DayNightCycle : MonoBehaviour
         origIntensity = sun.intensity;
         origColor = sun.color;
         origShadows = sun.shadows;
+        origShadowStrength = sun.shadowStrength;
         origAmbientMode = RenderSettings.ambientMode;
         origAmbient = RenderSettings.ambientLight;
         origFog = RenderSettings.fog;
@@ -293,6 +297,7 @@ public class DayNightCycle : MonoBehaviour
             sun.intensity = origIntensity;
             sun.color = origColor;
             sun.shadows = origShadows;
+            sun.shadowStrength = origShadowStrength;
         }
         RenderSettings.ambientMode = origAmbientMode;
         RenderSettings.ambientLight = origAmbient;

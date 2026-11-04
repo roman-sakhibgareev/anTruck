@@ -103,6 +103,13 @@ public class Hangar : MonoBehaviour
         }
     }
 
+    // Over or beside the hall (height ignored: the top-down camera hangs high above it).
+    bool NearHall(Vector3 world)
+    {
+        var b = OuterBounds;
+        return world.x > b.min.x && world.x < b.max.x && world.z > b.min.z && world.z < b.max.z;
+    }
+
     public bool IsInside(Vector3 world)
     {
         Vector3 l = transform.InverseTransformPoint(world);
@@ -422,7 +429,9 @@ public class Hangar : MonoBehaviour
         // The garage camera often sits behind the walls, so the truck counts too.
         var game = GameManager.Instance;
         var local = game != null ? game.LocalTruck : null;
-        bool inside = IsInside(cam.transform.position) || (local != null && IsInside(local.transform.position));
+        // A camera outside and away from the hall keeps its shadows even when the truck is in the hall.
+        bool inside = IsInside(cam.transform.position)
+            || (local != null && IsInside(local.transform.position) && NearHall(cam.transform.position));
         sunFade = Mathf.MoveTowards(sunFade, inside ? 1f : 0f, dt / 0.4f);
         // With the day-night cycle running, it owns the sun's intensity and applies this fade itself.
         if (DayNightCycle.Instance != null) DayNightCycle.Instance.IndoorFade = sunFade;
