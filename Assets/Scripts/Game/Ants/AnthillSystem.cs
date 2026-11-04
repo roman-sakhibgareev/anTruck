@@ -120,19 +120,23 @@ public partial class AnthillSystem : MonoBehaviour
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
 
-        UpdateTactics(dt);
-        UpdateWalls(dt);
-        MoveGroups(dt);
+        using (MkTactics.Auto()) UpdateTactics(dt);
+        using (MkWalls.Auto()) UpdateWalls(dt);
+        using (MkMove.Auto()) MoveGroups(dt);
 
         simTimer += dt;
         while (simTimer >= settings.simTickInterval)
         {
             simTimer -= settings.simTickInterval;
-            SimTick(settings.simTickInterval);
+            using (MkSim.Auto()) SimTick(settings.simTickInterval);
         }
 
-        Materialize();
+        using (MkMaterialize.Auto()) Materialize();
     }
+
+    static readonly Unity.Profiling.ProfilerMarker MkTactics = new Unity.Profiling.ProfilerMarker("Ant.Hill.Tactics"),
+        MkWalls = new Unity.Profiling.ProfilerMarker("Ant.Hill.Walls"), MkMove = new Unity.Profiling.ProfilerMarker("Ant.Hill.MoveGroups"),
+        MkSim = new Unity.Profiling.ProfilerMarker("Ant.Hill.SimTick"), MkMaterialize = new Unity.Profiling.ProfilerMarker("Ant.Hill.Materialize");
 
     // ---------- Map start ----------
 

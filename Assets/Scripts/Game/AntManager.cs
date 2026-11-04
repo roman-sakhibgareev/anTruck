@@ -59,6 +59,7 @@ public partial class AntManager : MonoBehaviour
         public int animState = -1;
         public float corpseAge;
         public LODGroup lodGroup;
+        public float lastGait = -1f, lastMoveSpeed = -1f;   // last values pushed to the animator
         public bool animFar;            // far (LOD2 range): animator updated by hand every few frames
         public float animPending;       // time not yet fed to a far animator
         public float yOffset;           // corpse lowering / sinking
@@ -254,6 +255,9 @@ public partial class AntManager : MonoBehaviour
     [Tooltip("Ants smaller on screen than this (the LOD2 range) animate only every farAnimationInterval frames.")]
     public float farAnimationScreenHeight = 0.07f;
     public int farAnimationInterval = 3;
+    [Tooltip("Extra frames between animation steps per metre of camera distance (far ants).")]
+    public float farAnimationDistanceStep = 0.03f;
+    public int farAnimationMaxInterval = 12;
 
     [Header("Corpses")]
     [Tooltip("Seconds a corpse lies before sinking into the ground.")]
@@ -463,7 +467,7 @@ public partial class AntManager : MonoBehaviour
         RefreshViewDistance();
         viewCamera = Camera.main;
         if (viewCamera != null) screenHeightFactor = QualitySettings.lodBias / (2f * Mathf.Tan(viewCamera.fieldOfView * 0.5f * Mathf.Deg2Rad));
-        RebuildGrid();
+        using (MkGrid.Auto()) RebuildGrid();
 
         targets.Clear();
         contacts.Clear();
@@ -474,20 +478,31 @@ public partial class AntManager : MonoBehaviour
             if (!truck.IgnoredByAnts) targets.Add(truck);
         }
 
-        UpdateBlocking();
+        using (MkBlocking.Auto()) UpdateBlocking();
 
         commanders.Clear();
         for (int i = 0; i < alive.Count; i++)
             if ((alive[i].affixes & EliteAffix.Commander) != 0) commanders.Add(alive[i]);
         // Iterate backwards: an ant removed here is swap-removed with the last (already updated) one.
-        for (int i = alive.Count - 1; i >= 0; i--)
-            UpdateAnt(alive[i], dt);
-        ProcessSplits();
-        ProcessBlasts();
-        UpdateChatter();
-        UpdateCorpses(dt);
-        UpdateLootPiles();
+        using (MkAnts.Auto())
+            for (int i = alive.Count - 1; i >= 0; i--)
+                UpdateAnt(alive[i], dt);
+        using (MkRest.Auto())
+        {
+            ProcessSplits();
+            ProcessBlasts();
+            UpdateChatter();
+            UpdateCorpses(dt);
+            UpdateLootPiles();
+        }
     }
+
+    static readonly Unity.Profiling.ProfilerMarker MkIntent = new Unity.Profiling.ProfilerMarker("Ant.U.Intent"), MkNearest = new Unity.Profiling.ProfilerMarker("Ant.U.Nearest"),
+        MkCarry = new Unity.Profiling.ProfilerMarker("Ant.U.Carry"), MkSteer = new Unity.Profiling.ProfilerMarker("Ant.U.Steer"), MkSep = new Unity.Profiling.ProfilerMarker("Ant.U.Separation"),
+        MkGround = new Unity.Profiling.ProfilerMarker("Ant.U.Ground"), MkPlace = new Unity.Profiling.ProfilerMarker("Ant.U.Place"), MkAnim = new Unity.Profiling.ProfilerMarker("Ant.U.Animate");
+    static readonly Unity.Profiling.ProfilerMarker MkGrid = new Unity.Profiling.ProfilerMarker("Ant.Mgr.Grid"),
+        MkBlocking = new Unity.Profiling.ProfilerMarker("Ant.Mgr.Blocking"), MkAnts = new Unity.Profiling.ProfilerMarker("Ant.Mgr.UpdateAnts"),
+        MkRest = new Unity.Profiling.ProfilerMarker("Ant.Mgr.Rest");
 
     // Nearest truck in 'list' (flat), or null.
     static TruckEntity Nearest(List<TruckEntity> list, Vector3 from, out float distSq)
@@ -604,13 +619,15 @@ public partial class AntManager : MonoBehaviour
             return;
         }
 
-        TruckEntity target = Nearest(targets, a.position, out float targetDistSq);
+        TruckEntity target;
+        float targetDistSq;
+        using (MkNearest.Auto()) target = Nearest(targets, a.position, out targetDistSq);
         if (IsBurrower(a) && !Legless(a) && UpdateBurrow(a, target, targetDistSq, dt)) return;
 
         Intent intent;
         if (a.group != null)
         {
-            intent = GroupIntent(a, dt, target, targetDistSq);
+            using (MkIntent.Auto()) intent = GroupIntent(a, dt, target, targetDistSq);
         }
         else if (a.feral)
         {
@@ -639,7 +656,7 @@ public partial class AntManager : MonoBehaviour
             }
             intent.move = Vector3.zero;
         }
-        UpdateCarry(a, dt);
+        using (MkCarry.Auto()) UpdateCarry(a, dt);
 
         // Walk around the round obstacles instead of pushing into them (not an ant storming the
         // base or already inside it).
@@ -649,10 +666,11 @@ public partial class AntManager : MonoBehaviour
         if (a.group != null && a.group.HillRadius > 0f) AvoidCircle(a, ref intent.move, a.group.position, a.group.HillRadius + a.Radius * 0.5f);
 
         Vector3 previous = a.position;
-        Steer(a, intent, dt);
+        using (MkSteer.Auto()) Steer(a, intent, dt);
 
         Nearest(contacts, a.position, out float contactDistSq);
-        if (contactDistSq < 100f * 100f && !Legless(a)) a.position += Separation(a) * (separationStrength * dt);
+        if (contactDistSq < 100f * 100f && !Legless(a))
+            using (MkSep.Auto()) a.position += Separation(a) * (separationStrength * dt);
         if (contactDistSq < 20f * 20f)
         {
             for (int i = 0; i < contacts.Count; i++)
@@ -667,15 +685,15 @@ public partial class AntManager : MonoBehaviour
         if (a.group != null && a.group.HillRadius > 0f && a.Role != AntRoleType.Queen) KeepOutOfCircle(a, a.group.position, a.group.HillRadius + a.Radius * 0.5f);
         a.position.x = Mathf.Clamp(a.position.x, mapMin.x, mapMax.x);
         a.position.z = Mathf.Clamp(a.position.z, mapMin.y, mapMax.y);
-        a.position.y = GroundHeight(a.position);
+        using (MkGround.Auto()) a.position.y = GroundHeight(a.position);
 
         a.velocity = (a.position - previous) / dt;
         // Animation speed from the real displacement (pushes along the body count, sideways
         // don't), clamped so a hard push-out doesn't spin the legs.
         float forward = Mathf.Clamp(Vector3.Dot(Flat(a.velocity), a.heading), 0f, a.role.RunSpeed * 1.3f);
         a.speed = Mathf.Lerp(a.speed, forward, Mathf.Min(1f, 15f * dt));
-        PlaceVisual(a, dt);
-        Animate(a, dt);
+        using (MkPlace.Auto()) PlaceVisual(a, dt);
+        using (MkAnim.Auto()) Animate(a, dt);
         a.rammedTimer -= dt;
         UpdateFlash(a, dt);
     }
@@ -1661,8 +1679,9 @@ public partial class AntManager : MonoBehaviour
         else if (sprint <= run) { gait = a.condition > 0 ? 1f : 2f; mul = v / run; }
         else if (v < sprint) { gait = 2f + (v - run) / (sprint - run); mul = 1f; }
         else { gait = 3f; mul = v / sprint; }
-        a.animator.SetFloat(GaitParam, gait);
-        a.animator.SetFloat(MoveSpeedParam, mul);
+        // The animator parameters are only pushed when they really changed (each call crosses into native code).
+        if (Mathf.Abs(gait - a.lastGait) > 0.01f) { a.lastGait = gait; a.animator.SetFloat(GaitParam, gait); }
+        if (Mathf.Abs(mul - a.lastMoveSpeed) > 0.02f) { a.lastMoveSpeed = mul; a.animator.SetFloat(MoveSpeedParam, mul); }
     }
 
     // Near ants: the Animator updates itself (and skips itself off screen, CullCompletely).
@@ -1688,7 +1707,9 @@ public partial class AntManager : MonoBehaviour
         }
         if (!far) return;
         a.animPending += dt;
-        if ((frame + a.id) % farAnimationInterval != 0) return;
+        // The farther the ant, the rarer its manual animation step (a few pixels tall at 150 m+).
+        int interval = Mathf.Min(farAnimationMaxInterval, farAnimationInterval + (int)(Vector3.Distance(viewCamera.transform.position, a.position) * farAnimationDistanceStep));
+        if ((frame + a.id) % interval != 0) return;
         bool visible = false;
         for (int i = 0; i < a.renderers.Length && !visible; i++) visible = a.renderers[i].isVisible;
         if (visible) a.animator.Update(a.animPending);
@@ -1758,7 +1779,7 @@ public partial class AntManager : MonoBehaviour
         // Attack returns to Locomotion by itself: remember that (Attack_Hurt goes back to
         // Locomotion_Hurt: a cripple crossfades to its own walk afterwards).
         a.animState = a.condition == 1 && a.cripple > 0 ? -1 : StateKey(a, StateLoco);
-        if (a.animator != null) a.animator.SetFloat(GaitParam, 0f);
+        if (a.animator != null) { a.animator.SetFloat(GaitParam, 0f); a.lastGait = -1f; }
     }
 
     // A group noticed a truck (or was called in to help): the ant nearest to it and a couple of
@@ -1800,7 +1821,7 @@ public partial class AntManager : MonoBehaviour
         SetState(a, StateAlert);
         // Alert returns to Locomotion by itself: remember that.
         a.animState = StateKey(a, StateLoco);
-        a.animator.SetFloat(GaitParam, 0f);
+        a.animator.SetFloat(GaitParam, 0f); a.lastGait = -1f;
     }
 
     // Hit flash (white/red tint for 0.08 s when an ant is shot) is off: it read as blinking. The exploder's
@@ -3244,6 +3265,7 @@ public partial class AntManager : MonoBehaviour
         {
             a.animator.enabled = true;
             a.animator.Rebind();
+            a.lastGait = a.lastMoveSpeed = -1f;
             var info = oldAnimator.GetCurrentAnimatorStateInfo(0);
             a.animator.Play(info.fullPathHash, 0, info.normalizedTime);
             a.animator.SetFloat(GaitParam, oldAnimator.GetFloat(GaitParam));
@@ -3374,6 +3396,7 @@ public partial class AntManager : MonoBehaviour
         a.shieldSlot = null;
         a.shieldPhase = 0;
         AttachVisual(a);
+        a.lastGait = a.lastMoveSpeed = -1f;
         pos.y = GroundHeight(pos);
         a.id = EntityIds.Next();
         a.position = pos;
@@ -3460,6 +3483,7 @@ public partial class AntManager : MonoBehaviour
         if (a.animator != null)
         {
             a.animator.Rebind();
+            a.lastGait = a.lastMoveSpeed = -1f;
             // Desynchronize the idle / walk cycles of ants spawned together.
             a.animator.Play(LocomotionHash, 0, Range(0f, 1f));
             a.animator.SetFloat(GaitParam, 0f);
@@ -3607,6 +3631,7 @@ public partial class AntManager : MonoBehaviour
             if (a.animator != null)
             {
                 a.animator.Rebind();
+                a.lastGait = a.lastMoveSpeed = -1f;
                 a.animator.Play(LocomotionHash, 0, Range(0f, 1f));
                 a.animState = StateLoco;
             }

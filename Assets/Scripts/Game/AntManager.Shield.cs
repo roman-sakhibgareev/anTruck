@@ -68,6 +68,7 @@ public partial class AntManager
                     SetState(a, StateLoco);
                     a.animator.SetFloat(GaitParam, 1f);
                     a.animator.SetFloat(MoveSpeedParam, s.wallMoveSpeed / Mathf.Max(0.1f, a.role.NativeWalk));
+                    a.lastGait = a.lastMoveSpeed = -1f;
                 }
                 else SetState(a, slot.row == 0 ? StateHoldLow : StateHoldHigh);
                 break;
