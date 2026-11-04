@@ -15,15 +15,17 @@ public class CommandCenter : MonoBehaviour
     public static bool TargetingRequested;
 
     // Where the placeholder stands, in base-local metres (x east, z north), clear of the hangar, lamps and towers.
-    static readonly Vector3 BuildingLocal = new Vector3(40f, 0f, 34f);
-    static readonly Vector3 SiloLocal = new Vector3(-40f, 0f, 34f);
+    // The complex (48 x 32 m pad) sits in the north-west of the base, turned 180 deg: its silo is 13 m from the pad centre.
+    static readonly Vector3 ComplexLocal = new Vector3(-38f, 0f, 44f);
+    static readonly Vector3 SiloLocal = ComplexLocal + new Vector3(-13f, 0f, 0f);
     const float PreLaunch = 3f;             // siren and opening hatch before the missile moves
 
     BaseDefense defense;
     GameObject root;
     Transform dish, hatchA, hatchB;
     Renderer beacon;
-    float hatchOpen, hatchTarget;
+    float hatchOpen, hatchTarget, hatchDirA = -1f, hatchDirB = 1f;
+    Vector3 hatchBaseA, hatchBaseB;
     Material concrete, dark, metal, redLamp;
 
     public bool Built { get; private set; }
@@ -532,60 +534,63 @@ public class CommandCenter : MonoBehaviour
         return ants != null ? ants.GroundHeight(p) : p.y;
     }
 
+    // The whole site is one Blender model (Resources/Base/CC_Complex, BLENDER_REQUESTS row 31): pad, HQ bunker, silo with
+    // two hatch halves, three radar tiers, generator, depot, comms mast, two empty build plots. Only the first radar tier
+    // is switched on for now; the other pieces stay hidden until their upgrades exist (CC_Radar_T2/T3, CC_Depot, CC_SlotA/B).
+    static readonly string[] HiddenPieces = { "CC_Radar_T2", "CC_Radar_T3", "CC_Depot", "CC_SlotA", "CC_SlotB" };
+    static readonly string[] SolidPieces = { "CC_Bunker", "CC_Generator", "CC_Radar_T1", "CC_Comms" };
+
     void BuildModel()
     {
-        Mats();
         DestroyModel();
+        var prefab = Resources.Load<GameObject>("Base/CC_Complex");
+        if (prefab == null) { Debug.LogWarning("CommandCenter: Resources/Base/CC_Complex missing"); return; }
         root = new GameObject("CommandCenter");
         root.transform.SetParent(defense.transform, false);
+        root.transform.localPosition = ComplexLocal;
+        root.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);   // the bunker door faces the hangar
+        var model = Instantiate(prefab, root.transform, false);
+        model.name = "CC_Complex";
+        // Stand the site on the terrain under its centre.
+        Vector3 w = root.transform.position;
+        root.transform.position = new Vector3(w.x, GroundY(w), w.z);
 
-        // Bunker with a roof slab, windows and a door facing the hangar.
-        var bunkerPos = BuildingLocal;
-        var bunker = new GameObject("Bunker").transform;
-        bunker.SetParent(root.transform, false);
-        bunker.localPosition = bunkerPos;
-        Prim(PrimitiveType.Cube, "Walls", bunker, new Vector3(0f, 3f, 0f), new Vector3(14f, 6f, 10f), concrete, true);
-        Prim(PrimitiveType.Cube, "Roof", bunker, new Vector3(0f, 6.3f, 0f), new Vector3(14.8f, 0.6f, 10.8f), metal, false);
-        for (int i = -2; i <= 2; i++)
-            Prim(PrimitiveType.Cube, "Window", bunker, new Vector3(-7.05f, 3.8f, i * 2.2f), new Vector3(0.2f, 1.1f, 1.4f), dark, false);
-        Prim(PrimitiveType.Cube, "Door", bunker, new Vector3(-7.05f, 1.3f, -3.6f), new Vector3(0.25f, 2.6f, 1.8f), dark, false);
-
-        // Radar dish on a mast (turns slowly).
-        Prim(PrimitiveType.Cylinder, "RadarMast", bunker, new Vector3(3f, 8.2f, 2f), new Vector3(0.5f, 1.9f, 0.5f), metal, false);
-        dish = new GameObject("RadarSpin").transform;
-        dish.SetParent(bunker, false);
-        dish.localPosition = new Vector3(3f, 10.2f, 2f);
-        var bowl = Prim(PrimitiveType.Sphere, "Dish", dish, new Vector3(0f, 0.8f, 0f), new Vector3(5.5f, 0.6f, 5.5f), metal, false);
-        bowl.transform.localRotation = Quaternion.Euler(55f, 0f, 0f);
-        Prim(PrimitiveType.Cylinder, "Feed", dish, new Vector3(0f, 1.9f, 1.2f), new Vector3(0.12f, 1.0f, 0.12f), dark, false).transform.localRotation = Quaternion.Euler(35f, 0f, 0f);
-
-        // Antenna mast with a red beacon.
-        Prim(PrimitiveType.Cylinder, "Antenna", bunker, new Vector3(-4.5f, 12f, -2.5f), new Vector3(0.25f, 6f, 0.25f), metal, false);
-        beacon = Prim(PrimitiveType.Sphere, "Beacon", bunker, new Vector3(-4.5f, 18.2f, -2.5f), Vector3.one * 0.7f, redLamp, false).GetComponent<Renderer>();
-
-        // Missile silo: rim, dark shaft, two sliding hatch halves.
-        var silo = new GameObject("Silo").transform;
-        silo.SetParent(root.transform, false);
-        silo.localPosition = SiloLocal;
-        Prim(PrimitiveType.Cylinder, "Rim", silo, new Vector3(0f, 0.3f, 0f), new Vector3(13f, 0.3f, 13f), concrete, true);
-        Prim(PrimitiveType.Cylinder, "Shaft", silo, new Vector3(0f, 0.62f, 0f), new Vector3(10f, 0.02f, 10f), dark, false);
-        hatchA = Prim(PrimitiveType.Cube, "HatchA", silo, new Vector3(0f, 0.9f, -2.6f), new Vector3(9.4f, 0.5f, 5.2f), metal, false).transform;
-        hatchB = Prim(PrimitiveType.Cube, "HatchB", silo, new Vector3(0f, 0.9f, 2.6f), new Vector3(9.4f, 0.5f, 5.2f), metal, false).transform;
-        for (int i = 0; i < 8; i++)
+        foreach (var t in model.GetComponentsInChildren<Transform>(true))
         {
-            float a = i * 45f * Mathf.Deg2Rad;
-            Prim(PrimitiveType.Cube, "Stripe", silo, new Vector3(Mathf.Cos(a) * 6.8f, 0.66f, Mathf.Sin(a) * 6.8f), new Vector3(1.2f, 0.06f, 0.5f), redLamp, false).transform.localRotation = Quaternion.Euler(0f, -i * 45f, 0f);
+            switch (t.name)
+            {
+                case "CC_Dish": dish = t; break;
+                case "CC_SiloHatchL": hatchA = t; break;
+                case "CC_SiloHatchR": hatchB = t; break;
+                case "CC_Beacon": beacon = t.GetComponent<Renderer>(); break;
+            }
+            if (System.Array.IndexOf(HiddenPieces, t.name) >= 0) t.gameObject.SetActive(false);
+            if (System.Array.IndexOf(SolidPieces, t.name) >= 0)
+            {
+                var r = t.GetComponent<Renderer>();
+                var mf = t.GetComponent<MeshFilter>();
+                if (r != null && mf != null && mf.sharedMesh != null)
+                {
+                    var box = t.gameObject.AddComponent<BoxCollider>();
+                    box.center = mf.sharedMesh.bounds.center;
+                    box.size = mf.sharedMesh.bounds.size;
+                }
+            }
         }
-
-        // Ground the two parts on the terrain under the base pad.
-        foreach (var part in new[] { bunker, silo })
-        {
-            Vector3 w = part.position;
-            part.position = new Vector3(w.x, GroundY(w), w.z);
-        }
+        // Each hatch half slides away from the shaft along its own side (the mesh sits to one side of the pivot).
+        hatchDirA = HatchSide(hatchA);
+        hatchDirB = HatchSide(hatchB);
+        hatchBaseA = hatchA != null ? hatchA.localPosition : Vector3.zero;
+        hatchBaseB = hatchB != null ? hatchB.localPosition : Vector3.zero;
         hatchOpen = 0f;
         hatchTarget = 0f;
         ApplyHatch();
+    }
+
+    static float HatchSide(Transform hatch)
+    {
+        var mf = hatch != null ? hatch.GetComponent<MeshFilter>() : null;
+        return mf != null && mf.sharedMesh != null && mf.sharedMesh.bounds.center.z < 0f ? -1f : 1f;
     }
 
     void DestroyModel()
@@ -808,8 +813,8 @@ public class CommandCenter : MonoBehaviour
     {
         if (hatchA == null) return;
         float slide = hatchOpen * 5.4f;
-        var a = hatchA.localPosition; a.z = -2.6f - slide; hatchA.localPosition = a;
-        var b = hatchB.localPosition; b.z = 2.6f + slide; hatchB.localPosition = b;
+        hatchA.localPosition = hatchBaseA + Vector3.forward * (hatchDirA * slide);
+        if (hatchB != null) hatchB.localPosition = hatchBaseB + Vector3.forward * (hatchDirB * slide);
     }
 
     void Animate(float dt)
