@@ -880,6 +880,8 @@ MonoBehaviour:
   giantRaidMax: 3
   giantBaseBias: 0.85
   hiveLayMult: 14
+  giantAngerFull: 30
+  hiveLayMultAngry: 4
   abominationBuildFactor: 0.3
   abomination:
     prefab: {fileID: 1777224944662432099, guid: a8ac9a5b39ea1ec41b92e545722de067, type: 3}

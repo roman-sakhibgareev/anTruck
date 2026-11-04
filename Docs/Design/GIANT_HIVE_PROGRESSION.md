@@ -33,3 +33,4 @@ Code: `AnthillSystem.Colonies.cs` (HiveCap, HiveProgress, WantedHiveKind, CanBui
 - 2026-10-28: hive building replaced by hill mega evolution (`legacyEdgeHives` off).
 
 - 2026-11-05: fewer giants (late game flood): hiveLayMult 4 -> 14, hive soldierCap 10 -> 5, hive raidSoldiers 4 -> 1 (they leave one by one), maxGiantRaids 10 -> 6, giantRaidMax 8 -> 3. Untested balance.
+- 2026-11-05: hive laying speed follows its own anger, `GiantAnger` = giants killed (`WorldStats.giantsKilled`, saved) / `giantAngerFull` (30), not the ordinary kill anger. Lay interval = lerp(`hiveLayMult` 14, `hiveLayMultAngry` 4, GiantAnger) x an ordinary queen interval. F1 overlay shows it.

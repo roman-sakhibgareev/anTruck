@@ -39,6 +39,8 @@ public partial class AnthillSystem
     }
 
     public float AngerKills => Mathf.Clamp01(Evolution.Kills * Difficulty.AngerMul / Mathf.Max(1f, settings.angerKillsFull));
+    // Hive anger: its own scale, from the giants the player has killed (not the ordinary kill anger). Speeds up giant laying.
+    public float GiantAnger => GameManager.Instance == null ? 0f : Mathf.Clamp01(GameManager.Instance.Stats.giantsKilled * Difficulty.AngerMul / Mathf.Max(1f, settings.giantAngerFull));
     public float Anger => Mathf.Clamp01(angerTime + AngerKills);
     public float AngerTime => angerTime;
 

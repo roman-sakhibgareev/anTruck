@@ -648,7 +648,7 @@ public class DebugOverlay : MonoBehaviour
                 if (c.hills > 0) front = Mathf.Min(front, c.baseDistance);
             }
             sb.Append($"Городов: {anthills.Colonies.Count} (под {settings.abominationShields}+ щитами {covered}), линия фронта {(front < float.MaxValue ? $"{front:0} м" : "—")} от базы, мерзостей {hives} (строится {hiveSites})\n");
-            sb.Append($"Мега-холмы по тирам: I {anthills.MegaCount(1)}/{settings.MegaMax(1)}, II {anthills.MegaCount(2)}/{settings.MegaMax(2)}, III {anthills.MegaCount(3)}/{settings.MegaMax(3)}; готовы к эволюции {anthills.MegaEligibleCount()} (тишина {settings.megaQuietSeconds:0} с, стадия {Evolution.Tier}), рейдов великанов {anthills.GiantRaidCount()}\n");
+            sb.Append($"Мега-холмы по тирам: I {anthills.MegaCount(1)}/{settings.MegaMax(1)}, II {anthills.MegaCount(2)}/{settings.MegaMax(2)}, III {anthills.MegaCount(3)}/{settings.MegaMax(3)}; готовы к эволюции {anthills.MegaEligibleCount()} (тишина {settings.megaQuietSeconds:0} с, стадия {Evolution.Tier}), рейдов великанов {anthills.GiantRaidCount()}, ярость великанов {anthills.GiantAnger:0.00}\n");
             if (anthills.BandsOn)
             {
                 sb.Append($"Кольца: ярость {anthills.Anger:0.00} (время {anthills.AngerTime:0.00}, убийства {anthills.AngerKills:0.00}) |");

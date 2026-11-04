@@ -685,6 +685,9 @@ public class AnthillSettings : ScriptableObject
     [Range(0f, 1f)] public float giantBaseBias = 0.85f;
     [Tooltip("The brood mother of a hive lays a giant this many times slower than an ordinary queen lays an ant (was 8).")]
     public float hiveLayMult = 14f;
+    [Tooltip("Giants the player must kill for the hives to be fully angry (GiantAnger 1); at that point a hive lays hiveLayMultAngry times slower than an ordinary queen instead of hiveLayMult.")]
+    public float giantAngerFull = 30f;
+    public float hiveLayMultAngry = 4f;
     [Tooltip("The hive is built this many times slower than an anthill.")]
     public float abominationBuildFactor = 0.3f;
     [Tooltip("The hive's balance values (model and size come from hiveModels). Its soldiers are giants.")]

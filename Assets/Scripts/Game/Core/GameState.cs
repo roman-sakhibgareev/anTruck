@@ -120,6 +120,7 @@ public class WorldStats
     public int antsKilled;
     public int queensKilled;
     public int evolutionKills;
+    public int giantsKilled;                            // giants (hive monsters) killed: drives how fast hives lay them (GiantAnger); old saves: 0
     // Lifetime totals for the Stats screen (STATS_SCREEN.md). Old saves lack these fields: they start at zero.
     public int deaths;
     public int[] killsByRole = new int[AntRole.Count];   // index = AntRoleType
