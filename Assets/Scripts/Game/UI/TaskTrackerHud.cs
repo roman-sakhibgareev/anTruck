@@ -4,7 +4,7 @@ using UnityEngine;
 using UnityEngine.UI;
 
 // HUD tracker of the active tasks (accepted HQ missions and a live survivor signal): title, distance and
-// direction, time left. Under the ammo plate at the top right. A task is hidden from here with its button in
+// direction, time left. Left side, under the opening quest board (all quests live on the left). A task is hidden from here with its button in
 // the journal (L). Built by GameUI; text refreshed at 4 Hz.
 public class TaskTrackerHud
 {
@@ -18,8 +18,8 @@ public class TaskTrackerHud
     {
         root = new GameObject("TaskTracker", typeof(RectTransform));
         root.transform.SetParent(parent, false);
-        UIFactory.Place((RectTransform)root.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-450f, -720f), new Vector2(-20f, -500f));
-        text = SovietUI.Label("Tasks", root.transform, SovietUI.Size.Body, TextAnchor.UpperRight, false, null, true);
+        UIFactory.Place((RectTransform)root.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(38f, -800f), new Vector2(520f, -570f));
+        text = SovietUI.Label("Tasks", root.transform, SovietUI.Size.Body, TextAnchor.UpperLeft, false, null, true);
         text.supportRichText = true;
         text.raycastTarget = false;
         UIFactory.Stretch(text.rectTransform);
