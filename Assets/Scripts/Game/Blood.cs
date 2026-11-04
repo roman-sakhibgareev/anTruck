@@ -156,7 +156,8 @@ public class Blood : MonoBehaviour
     {
         var shader = Shader.Find("Universal Render Pipeline/Unlit");
         if (shader == null) shader = Shader.Find("Sprites/Default");
-        var m = new Material(shader) { enableInstancing = true, name = "BloodCloud" };
+        var template = Resources.Load<Material>("Fx/TyreTrack");   // keeps the transparent + instancing variants in a player build
+        var m = template != null && template.shader == shader ? new Material(template) { name = "BloodCloud" } : new Material(shader) { enableInstancing = true, name = "BloodCloud" };
         var tex = MakePuff();
         if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", CloudColor);
         if (m.HasProperty("_Color")) m.SetColor("_Color", CloudColor);

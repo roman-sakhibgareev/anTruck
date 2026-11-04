@@ -177,7 +177,9 @@ public class TyreTracks : MonoBehaviour
     {
         var shader = Shader.Find("Universal Render Pipeline/Unlit");
         if (shader == null) shader = Shader.Find("Sprites/Default");
-        var m = new Material(shader) { enableInstancing = true, name = "TyreTrack" };
+        // The asset keeps the transparent + instancing shader variants in a player build (Editor/FxMaterials).
+        var template = Resources.Load<Material>("Fx/TyreTrack");
+        var m = template != null && template.shader == shader ? new Material(template) { name = "TyreTrack" } : new Material(shader) { enableInstancing = true, name = "TyreTrack" };
         var color = BlendColor(tint, strength);
         // SetVector, not SetColor: SetColor converts to linear and would break the multiply maths (marks came out pitch black).
         if (m.HasProperty("_BaseColor")) m.SetVector("_BaseColor", color);

@@ -48,3 +48,4 @@ The whole map is soft ground, so every tire is an off-road tire. Instead of flat
 - 2026-10-11: ladder, profile hooks, garage card, placeholder visuals, Blender request. Stability fix in the same piece of work: see `DRIVING.md`.
 - 2026-10-28: tier 6 (tank tracks) added on top of the ladder: see `TRACKED_WHEELS.md`.
 - 2026-11-04: tracks came out pitch black: SetColor/SetColor-on-block converted the multiply factors to linear and the texture was read as sRGB. Now SetVector + linear texture. Compiled offline, not seen in the editor.
+- 2026-11-05: friend build v0.2.8 showed BLACK tracks. Probable cause (not verified in a player): the runtime-only transparent+instanced Unlit material lost its shader variants in the build (same trap as blood, see BloodMaterials). Fix: `Resources/Fx/TyreTrack.mat` (made by `Editor/FxMaterials.cs`) is the template for the track and blood-cloud materials. Needs a rebuild to confirm.
