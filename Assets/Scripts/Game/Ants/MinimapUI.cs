@@ -342,6 +342,13 @@ public class MinimapUI : MonoBehaviour
             Marker(questPos, 20f * k, new Color(1f, 0.85f, 0.25f, 1f), MapIcon.Star);
         }
 
+        // Find-the-GAZ-53 quest: where the hidden truck stands.
+        if (FindTruckQuest.MarkerPosition(out var truckPos))
+        {
+            Marker(truckPos, 36f * k, new Color(0.4f, 0.9f, 1f, 0.4f + 0.5f * pulse), MapIcon.ThinRing);
+            Marker(truckPos, 17f * k, new Color(0.5f, 0.95f, 1f, 1f), MapIcon.Star);
+        }
+
         // Mini-nuke: the chosen target while targeting, and the target, danger ring and missile while one is flying.
         var nuke = CommandCenter.Instance;
         if (nuke != null)

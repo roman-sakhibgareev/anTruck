@@ -31,6 +31,8 @@ public partial class TownSystem
     public void ActiveTasks(List<TaskLine> list, Vector3 from)
     {
         list.Clear();
+        if (FindTruckQuest.Active(out _, out _))
+            list.Add(new TaskLine { mission = FindTruckQuest.TaskId, title = "Найти ГАЗ-53", detail = FindTruckQuest.Detail(from), hidden = FindTruckQuest.HiddenOnHud, timeLeft = -1f });
         if (!begun) return;
         for (int i = 0; i < missions.Count; i++)
         {
@@ -49,6 +51,7 @@ public partial class TownSystem
 
     public void ToggleTaskHidden(int mission)
     {
+        if (mission == FindTruckQuest.TaskId) { FindTruckQuest.HiddenOnHud = !FindTruckQuest.HiddenOnHud; return; }
         if (mission < 0 || mission >= missions.Count) return;
         missions[mission].hidden = !missions[mission].hidden;
         missionsVersion++;

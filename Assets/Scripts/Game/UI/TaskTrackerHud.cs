@@ -38,9 +38,9 @@ public class TaskTrackerHud
         foreach (var t in lines)
         {
             if (t.hidden) continue;
-            int mins = Mathf.Max(0, Mathf.CeilToInt(t.timeLeft / 60f));
+            string timeTail = t.timeLeft < 0f ? "" : $" · {Mathf.Max(0, Mathf.CeilToInt(t.timeLeft / 60f))} мин";
             sb.Append(SovietUI.Rich.Hi(t.title)).Append('\n')
-              .Append(SovietUI.Rich.Mute(SovietUI.Rich.Small(t.detail + $" · {mins} мин", SovietUI.Size.Small))).Append("\n\n");
+              .Append(SovietUI.Rich.Mute(SovietUI.Rich.Small(t.detail + timeTail, SovietUI.Size.Small))).Append("\n\n");
         }
         bool any = sb.Length > 0;
         if (any) text.text = sb.ToString().TrimEnd();

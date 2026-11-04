@@ -98,7 +98,7 @@ public class JournalPanel : MonoBehaviour
     void ToggleRow(int slot)
     {
         var towns = TownSystem.Instance;
-        if (towns == null || rowMission[slot] < 0) return;
+        if (towns == null || rowMission[slot] == -1) return;
         towns.ToggleTaskHidden(rowMission[slot]);
         Refresh();
     }
@@ -150,14 +150,14 @@ public class JournalPanel : MonoBehaviour
         {
             towns.ActiveTasks(lines, pos);
             foreach (var t in lines)
-                tasks.Add((t.title, t.detail + $" · осталось {Mathf.Max(0, Mathf.CeilToInt(t.timeLeft / 60f))} мин", t.mission, t.hidden));
+                tasks.Add((t.title, t.timeLeft < 0f ? t.detail : t.detail + $" · осталось {Mathf.Max(0, Mathf.CeilToInt(t.timeLeft / 60f))} мин", t.mission, t.hidden));
         }
         activeEmpty.gameObject.SetActive(tasks.Count == 0);
         for (int i = 0; i < Rows; i++)
         {
             bool has = i < tasks.Count;
             rowText[i].gameObject.SetActive(has);
-            rowButton[i].gameObject.SetActive(has && tasks[i].mission >= 0);
+            rowButton[i].gameObject.SetActive(has && tasks[i].mission != -1);
             rowMission[i] = has ? tasks[i].mission : -1;
             if (!has) continue;
             rowText[i].text = SovietUI.Rich.Hi(tasks[i].title) + "\n" + SovietUI.Rich.Mute(SovietUI.Rich.Small(tasks[i].detail, SovietUI.Size.Small));
