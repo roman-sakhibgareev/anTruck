@@ -296,9 +296,9 @@ public class TruckStats : MonoBehaviour
     // The gearing's top speed comes from the truck model's factory figure (TruckSpec.topSpeedKmh), scaled by the Speed stat.
     public float TopSpeed => Mathf.Min((car != null ? car.Profile.topSpeed * SpeedMultiplier : Speed) * TopSpeedCardMult, CarController.MaxSpeedMs);
 
-    // Repair on the go heals a fraction of max HP: 1% per 10 s at the base rate. A card's roll counts RegenCardScale times
+    // Repair on the go heals a fraction of max HP: 1% per 20 s at the base rate. A card's roll counts RegenCardScale times
     // (a Common +1-3% roll is +5-15% of the base rate, a Legendary one +70-125%).
-    public const float RegenBasePerSecond = 0.001f;   // fraction of max HP per second
+    public const float RegenBasePerSecond = 0.0005f;   // fraction of max HP per second (1% per 20 s)
     public const float RegenCardScale = 5f;
     public bool HasRegen => regenCount > 0;
     // The first Regen card unlocks the base rate; every further one raises it by its value.
