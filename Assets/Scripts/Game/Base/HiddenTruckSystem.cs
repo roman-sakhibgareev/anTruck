@@ -206,7 +206,7 @@ public class HiddenTruckSystem : MonoBehaviour
     }
 
     // The towed truck is placed, not simulated: its wheels roll by the distance it travelled along its heading.
-    struct RollingWheel { public Transform mesh; public Quaternion rest; public float radius; }
+    struct RollingWheel { public Transform mesh; public Quaternion rest; public float radius; public Vector3 lastMark; public bool hasMark; }
     readonly System.Collections.Generic.List<RollingWheel> wheels = new System.Collections.Generic.List<RollingWheel>();
     Vector3 lastTowedPos;
     float rolled;   // metres
@@ -230,8 +230,22 @@ public class HiddenTruckSystem : MonoBehaviour
         Vector3 pos = towed.truck.position;
         rolled += Vector3.Dot(pos - lastTowedPos, towed.truck.forward);
         lastTowedPos = pos;
-        foreach (var w in wheels)
-            if (w.mesh != null) w.mesh.localRotation = w.rest * Quaternion.AngleAxis(rolled / w.radius * Mathf.Rad2Deg, Vector3.right);
+        var tracks = TyreTracks.Instance;
+        for (int i = 0; i < wheels.Count; i++)
+        {
+            var w = wheels[i];
+            if (w.mesh == null) continue;
+            w.mesh.localRotation = w.rest * Quaternion.AngleAxis(rolled / w.radius * Mathf.Rad2Deg, Vector3.right);
+            if (tracks != null)
+            {
+                // The towed truck is not simulated, so its tyres leave ruts here: a segment under each wheel as it rolls.
+                Vector3 wp = w.mesh.position;
+                Vector3 ground = new Vector3(wp.x, GroundY(wp), wp.z);
+                if (!w.hasMark) { w.lastMark = ground; w.hasMark = true; }
+                else if (tracks.AddSegment(w.lastMark, ground, towed.truck.up, Surfaces.At(ground), false)) w.lastMark = ground;
+                wheels[i] = w;
+            }
+        }
     }
 
     void PlaceTowed(TruckEntity tower, TruckSpec tspec, HiddenTruckSite site)

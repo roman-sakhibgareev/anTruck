@@ -159,7 +159,7 @@ public class TyreTracks : MonoBehaviour
         materials[6] = MakeMaterial(flat, road, 0.16f);
         materials[7] = MakeMaterial(flat, road, 0.5f);
         for (int k = 0; k < Kinds; k++)
-            colors[k] = materials[k].HasProperty("_BaseColor") ? materials[k].GetColor("_BaseColor") : materials[k].color;
+            colors[k] = materials[k].HasProperty("_BaseColor") ? (Color)materials[k].GetVector("_BaseColor") : (Color)materials[k].GetVector("_Color");
         fadeProps = new MaterialPropertyBlock();
     }
 
@@ -179,8 +179,9 @@ public class TyreTracks : MonoBehaviour
         if (shader == null) shader = Shader.Find("Sprites/Default");
         var m = new Material(shader) { enableInstancing = true, name = "TyreTrack" };
         var color = BlendColor(tint, strength);
-        if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", color);
-        if (m.HasProperty("_Color")) m.SetColor("_Color", color);
+        // SetVector, not SetColor: SetColor converts to linear and would break the multiply maths (marks came out pitch black).
+        if (m.HasProperty("_BaseColor")) m.SetVector("_BaseColor", color);
+        if (m.HasProperty("_Color")) m.SetVector("_Color", color);
         if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
         if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex);
         if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f);
@@ -236,7 +237,8 @@ public class TyreTracks : MonoBehaviour
             float c = alpha * light * 0.5f;
             pixels[y * w + x] = new Color(c, c, c, alpha);
         }
-        var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Point };
+        var tex = new Texture2D(w, h, TextureFormat.RGBA32, false, true) {   // linear: the values are blend factors, not colours
+             wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Point };
         tex.SetPixels(pixels);
         tex.Apply();
         return tex;
@@ -451,8 +453,8 @@ public class TyreTracks : MonoBehaviour
                         // The block is copied when the draw is queued, so one is reused for every slice.
                         // Multiply blend: scaling rgb and alpha together fades the mark out (no night shading needed).
                         var c = colors[k] * fade;
-                        fadeProps.SetColor(BaseColorId, c);
-                        fadeProps.SetColor(ColorId, c);
+                        fadeProps.SetVector(BaseColorId, c);
+                        fadeProps.SetVector(ColorId, c);
                         rp.matProps = fadeProps;
                     }
                     for (int start = 0; start < count; start += Batch)

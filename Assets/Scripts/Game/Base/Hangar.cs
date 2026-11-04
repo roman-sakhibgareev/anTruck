@@ -146,6 +146,10 @@ public class Hangar : MonoBehaviour
             var go = new GameObject(c.name);
             go.transform.SetParent(colliders, false);
             Vector3 lp = transform.InverseTransformPoint(c.position);
+            // Never let a model prop collider stand in a door lane (the stretch/mirror moved some into the doorway).
+            Vector3 sp = Vector3.Scale(lp, stretch);
+            float reach = Mathf.Max(c.localScale.x, c.localScale.z);
+            if (Mathf.Abs(sp.x) - reach < doorWidth * 0.5f + 0.5f && Mathf.Abs(sp.z) + reach > hz - 9f) { Destroy(go); continue; }
             go.transform.SetPositionAndRotation(transform.TransformPoint(Vector3.Scale(lp, stretch)), c.rotation);
             go.AddComponent<BoxCollider>().size = c.localScale * 2f;
         }

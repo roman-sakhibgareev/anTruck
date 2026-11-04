@@ -26,7 +26,7 @@ public class BaseTowers : MonoBehaviour
 
         public string WeaponId => part != null ? part.id : (def != null ? def.id : "");
         public string WeaponName => part != null ? part.displayName : (def != null ? def.displayName : "—");
-        public float Range => stats != null ? stats.Range : WeaponDefinition.CommonRange;
+        public float Range => stats != null ? stats.Range : Mathf.Max(MinCoverRange, WeaponDefinition.CommonRange);
         // Abstract fire power (damage per second, the "accuracy" share of shots that hit a crowd of ants).
         public float Dps => stats == null || def == null ? 0f : stats.Damage * Mathf.Max(1, def.pellets) * stats.FireRate * Settings.abstractHitChance;
         public BaseDefenseSettings Settings;
@@ -40,7 +40,7 @@ public class BaseTowers : MonoBehaviour
         public GunStats(WeaponDefinition def) => this.def = def;
         public float Damage => def.BaseStat(StatType.Damage);
         public float FireRate => def.BaseStat(StatType.FireRate) * BaseUpgrades.TowerRateFactor * TownSystem.TowerRateMul;   // survivor tower crews (TOWNS.md)
-        public float Range => def.BaseStat(StatType.Range);
+        public float Range => Mathf.Max(MinCoverRange, def.BaseStat(StatType.Range));
         public float Spread => def.BaseStat(StatType.Spread);
         public float TurnSpeed => def.BaseStat(StatType.TurnSpeed);
     }
@@ -53,7 +53,8 @@ public class BaseTowers : MonoBehaviour
 
     readonly List<Tower> towers = new List<Tower>();
     readonly Dictionary<string, WeaponDefinition> runtimeDefs = new Dictionary<string, WeaponDefinition>();
-    const float GuardGap = 7f;                       // guard tower distance from the hangar walls
+    // Wall towers must reach the whole base, the garage included (the inner guard towers were removed for this).
+    public const float MinCoverRange = 110f;
     BaseDefense defense;
     PartCatalog catalog;
     static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
@@ -110,19 +111,6 @@ public class BaseTowers : MonoBehaviour
             new Vector3(-q, 0f, cz), new Vector3(q, 0f, cz), new Vector3(q, 0f, -cz), new Vector3(-q, 0f, -cz),
         };
         for (int i = 0; i < spots.Length; i++) towers.Add(BuildTower(i, spots[i]));
-        // Guard towers at the garage corners: the wall towers are 45+ m from the hangar, out of their 40 m range,
-        // so ants biting the garage were untouchable. Appended after the wall towers (saves keep their indices).
-        var hangar = owner.baseController != null ? owner.baseController.hangar : null;
-        if (hangar != null)
-        {
-            float gx = hangar.outerSize.x * 0.5f + GuardGap, gz = hangar.outerSize.z * 0.5f + GuardGap;
-            foreach (var corner in new[] { new Vector3(-gx, 0f, gz), new Vector3(gx, 0f, gz), new Vector3(gx, 0f, -gz), new Vector3(-gx, 0f, -gz) })
-            {
-                Vector3 local = transform.InverseTransformPoint(hangar.transform.TransformPoint(corner));
-                local.y = 0f;
-                towers.Add(BuildTower(towers.Count, local));
-            }
-        }
         owner.TowerVisual = ApplyVisual;
         owner.LayoutChanged += RefreshPaint;
     }
@@ -419,7 +407,7 @@ public class BaseTowers : MonoBehaviour
     public void Restore(BaseState state)
     {
         // Saves from before the guard towers hold only the wall towers' guns: the new ones keep the default gun.
-        bool has = state.towerWeapon != null && state.towerWeapon.Length > 0 && state.towerWeapon.Length <= towers.Count;
+        bool has = state.towerWeapon != null && state.towerWeapon.Length > 0;   // older saves also list the removed guard towers: extra entries are ignored
         // A save from before the rework had one shared tier: tier 2 (the twin gun) goes onto every tower.
         WeaponDefinition legacy = !has && state.towerTier >= 2 && settings.towerTiers.Length >= 2 ? settings.towerTiers[1].weapon : null;
         for (int i = 0; i < towers.Count; i++)
