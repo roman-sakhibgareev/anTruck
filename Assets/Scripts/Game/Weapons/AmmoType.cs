@@ -30,6 +30,8 @@ public static class AmmoInfo
     public const float PoisonSeconds = 5f;
     public const float FireDps = 6f;       // per stack
     public const float FireSeconds = 3f;
+    public const float HillBurnDps = 25f;       // a burning anthill loses this much a second (ants burn 6 per stack)
+    public const float HillBurnSeconds = 8f;    // fire on a hill lasts this long after the last ignition
 
     public const float ElectricArcRadius = 5f;     // arc reach from the hit ant
     public const int ElectricArcTargets = 3;       // extra ants the arc jumps to

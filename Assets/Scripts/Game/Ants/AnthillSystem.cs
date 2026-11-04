@@ -122,6 +122,7 @@ public partial class AnthillSystem : MonoBehaviour
 
         using (MkTactics.Auto()) UpdateTactics(dt);
         using (MkWalls.Auto()) UpdateWalls(dt);
+        UpdateBurning(dt);
         using (MkMove.Auto()) MoveGroups(dt);
 
         simTimer += dt;

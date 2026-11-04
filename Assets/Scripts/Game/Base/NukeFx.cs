@@ -299,6 +299,7 @@ public class NukeFx : MonoBehaviour
                 antMgr.QueryRadius(f.center, f.radius, fireHits);
                 for (int k = 0; k < fireHits.Count; k++) if (fireHits[k].alive) antMgr.ApplyBurn(fireHits[k], 3f, 1.5f * fade + 0.3f, f.sourceId);
             }
+            if (AnthillSystem.Instance != null) AnthillSystem.Instance.IgniteHills(f.center, f.radius, 2f, f.sourceId);
             foreach (var truck in TruckEntity.All)
             {
                 if (truck == null || !truck.IsAlive || truck.Health == null) continue;

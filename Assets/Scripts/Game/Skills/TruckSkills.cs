@@ -401,6 +401,8 @@ public class TruckSkills : MonoBehaviour
             if (!a.alive || a.Hidden) continue;
             ants.ApplyBurn(a, seconds, scale, Entity.Id);
         }
+        var hills = AnthillSystem.Instance;
+        if (hills != null) hills.IgniteHills(center, radius, AmmoInfo.HillBurnSeconds, Entity.Id);
     }
 
     // ---------- Truck thunder ----------

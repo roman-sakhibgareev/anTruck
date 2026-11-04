@@ -1,0 +1,59 @@
+using UnityEngine;
+
+// Burning anthills: fire ammo, fire shells, the fire nova skill and burning ground set a hill alight. It takes
+// damage over time (AmmoInfo.HillBurnDps) and shows flames and smoke on its dome until the fire dies out.
+// Re-igniting only refreshes the time. Not saved (a reload puts the fire out).
+public partial class AnthillSystem
+{
+    float burnClock;
+
+    public void IgniteHill(Anthill h, float seconds, int sourceId)
+    {
+        if (h == null || h.IsRuins || h.removed) return;
+        bool wasOut = h.burnUntil <= Time.time;
+        h.burnUntil = Mathf.Max(h.burnUntil, Time.time + seconds);
+        h.burnSource = sourceId;
+        if (wasOut) h.burnTick = 0f;
+    }
+
+    // Every living hill whose dome the burst / ring reaches catches fire.
+    public void IgniteHills(Vector3 point, float radius, float seconds, int sourceId)
+    {
+        for (int i = anthills.Count - 1; i >= 0; i--)
+        {
+            var h = anthills[i];
+            if (h.IsRuins) continue;
+            if (FlatDistance(point, h.position) <= h.radius + radius && point.y - h.position.y <= h.view.Height + radius)
+                IgniteHill(h, seconds, sourceId);
+        }
+    }
+
+    void UpdateBurning(float dt)
+    {
+        burnClock += dt;
+        if (burnClock < 0.25f) return;
+        float step = burnClock;
+        burnClock = 0f;
+        float now = Time.time;
+        for (int i = anthills.Count - 1; i >= 0; i--)
+        {
+            var h = anthills[i];
+            if (h.burnUntil <= now) continue;
+            if (h.IsRuins || h.removed) { h.burnUntil = 0f; continue; }
+            h.burnTick -= step;
+            if (h.burnTick > 0f) continue;
+            h.burnTick = 0.5f;
+            DamageAnthill(h, AmmoInfo.HillBurnDps * 0.5f, h.burnSource);
+            if (h.IsRuins || h.removed) continue;
+            // Flames over the dome and a column of dark smoke.
+            float height = h.view != null ? h.view.Height : 3f;
+            for (int k = 0; k < 2; k++)
+            {
+                Vector2 c = Random.insideUnitCircle * h.radius * 0.6f;
+                Vector3 p = h.position + new Vector3(c.x, height * Random.Range(0.35f, 0.8f), c.y);
+                ImpactFx.Puff(p, Random.Range(0.7f, 1.4f), new Color(1f, Random.Range(0.35f, 0.6f), 0.08f, 0.85f), 2, 1.6f, 0.4f, 0.8f);
+            }
+            ImpactFx.Puff(h.position + Vector3.up * height, 1.8f, new Color(0.12f, 0.11f, 0.1f, 0.7f), 1, 2.2f, 1.5f, 3f);
+        }
+    }
+}

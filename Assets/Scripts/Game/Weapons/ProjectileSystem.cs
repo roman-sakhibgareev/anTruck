@@ -381,6 +381,7 @@ public class ProjectileSystem : MonoBehaviour
                 {
                     DamageNumbersFx.Show(hitHill.id, impact + Vector3.up * 1.5f, damage, DamageNumbersFx.Kind.Normal, p.crit);
                     WorldActions.ApplyDamage(hitHill.id, damage, p.ownerId);
+                    if (p.ammo == AmmoType.Fire) anthills.IgniteHill(hitHill, AmmoInfo.HillBurnSeconds, p.ownerId);
                     Sfx.Play(Sfx.Id.Hit, impact, 0.7f, 0.7f);
                     Vector3 dir = p.velocity.normalized;
                     ImpactFx.Hit(impact, (-dir + Vector3.up).normalized, dir, ImpactFx.Surface.Hill, Mathf.Clamp01(damage / 40f));
@@ -583,7 +584,11 @@ public class ProjectileSystem : MonoBehaviour
         AntManager.ExplosiveDiscHits = AntManager.BlastDiscHits;
         DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;
         Sfx.Play(radius < 2.5f ? Sfx.Id.ExplosionSmall : radius < 6f ? Sfx.Id.Explosion : Sfx.Id.ExplosionBig, point, Mathf.Clamp(0.6f + radius * 0.08f, 0.6f, 1.2f));
-        if (anthills != null) anthills.SplashHills(point, radius, damage, p.ownerId);
+        if (anthills != null)
+        {
+            anthills.SplashHills(point, radius, damage, p.ownerId);
+            if (p.ammo == AmmoType.Fire) anthills.IgniteHills(point, radius, AmmoInfo.HillBurnSeconds, p.ownerId);
+        }
         MapDestructibles.Blast(point, radius, p.weapon.CaliberMm, p.ammo == AmmoType.Explosive ? 4f : 1.5f);
         TruckWreck.Blast(point, radius, p.weapon.CaliberMm, p.ammo == AmmoType.Explosive ? 4f : 1.5f);
         PoiSystem.Blast(point, radius, p.weapon.CaliberMm, p.ammo == AmmoType.Explosive ? 4f : 1.5f);
