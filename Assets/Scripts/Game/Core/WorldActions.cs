@@ -197,6 +197,16 @@ public static class WorldActions
         return true;
     }
 
+    public static bool TryBuyFieldUplink(int playerId)
+    {
+        var defense = DefenseFor(playerId, out var game);
+        var cc = defense != null ? defense.Command : null;
+        if (cc == null || !cc.Built || cc.FieldUplink || !game.baseController.TrySpend(BaseUpgrades.FieldUplinkPrice)) return false;
+        cc.SetFieldUplink(true);
+        game.Save();
+        return true;
+    }
+
     public static bool TryBuyWarhead(int playerId, WarheadKind kind = WarheadKind.Nuke)
     {
         var defense = DefenseFor(playerId, out var game);

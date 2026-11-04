@@ -101,6 +101,7 @@ public class BaseState
     public bool[] mineAlive = new bool[0];
     // COMMAND_CENTER_NUKE.md: old saves lack these (building not built, no warheads, no cooldown).
     public bool commandCenter;
+    public bool fieldUplink;         // strikes can be called away from the base (old saves: false)
     public int nukeWarheads;
     public int iskanderWarheads;     // WarheadKind.Iskander stock (old saves: 0)
     public int clusterWarheads;      // WarheadKind.Cluster stock (old saves: 0)

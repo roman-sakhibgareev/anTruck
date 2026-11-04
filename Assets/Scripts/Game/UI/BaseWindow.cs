@@ -584,6 +584,10 @@ public class BaseWindow
         Buy(card, cc.Built ? "Построен" : $"Построить\n{BaseUpgrades.CommandCenterPrice} био", !cc.Built && Storage >= BaseUpgrades.CommandCenterPrice, () => WorldActions.TryBuildCommandCenter(PlayerId));
         if (!cc.Built) return;
 
+        card = Card(170f);
+        Info(card, "Узел полевой связи\n" + SovietUI.Rich.Small(cc.FieldUplink ? SovietUI.Rich.Ok("установлен") + "\nРакетные удары можно вызывать из любой точки карты (K)" : "Не установлен\n" + SovietUI.Rich.Mute("Без него пуск возможен только на базе"), 21));
+        Buy(card, cc.FieldUplink ? "Установлен" : $"Установить\n{BaseUpgrades.FieldUplinkPrice} био", !cc.FieldUplink && Storage >= BaseUpgrades.FieldUplinkPrice, () => WorldActions.TryBuyFieldUplink(PlayerId));
+
         for (int i = 0; i < WarheadInfo.Count; i++)
         {
             var kind = (WarheadKind)i;
@@ -596,7 +600,7 @@ public class BaseWindow
 
         card = Card(170f);
         string blocker = cc.LaunchBlocker();
-        Info(card, "Пуск: " + WarheadInfo.Name(cc.Selected) + "\n" + SovietUI.Rich.Small((blocker == null ? SovietUI.Rich.Ok("готов к пуску") : blocker) + $"\nПерезарядка {WarheadInfo.Cooldown(cc.Selected) / 60f:0} мин. Клавиша K на базе", 21));
+        Info(card, "Пуск: " + WarheadInfo.Name(cc.Selected) + "\n" + SovietUI.Rich.Small((blocker == null ? SovietUI.Rich.Ok("готов к пуску") : blocker) + $"\nПерезарядка {WarheadInfo.Cooldown(cc.Selected) / 60f:0} мин. Клавиша K на базе (с узлом связи — везде)", 21));
         Buy(card, "Выбрать цель\nна карте", blocker == null, () =>
         {
             game.garage.Close();

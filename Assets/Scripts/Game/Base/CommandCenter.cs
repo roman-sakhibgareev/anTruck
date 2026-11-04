@@ -27,6 +27,9 @@ public class CommandCenter : MonoBehaviour
     Material concrete, dark, metal, redLamp;
 
     public bool Built { get; private set; }
+    // Field uplink upgrade: strikes can be called from anywhere, not only at the base.
+    public bool FieldUplink { get; private set; }
+    public void SetFieldUplink(bool on) => FieldUplink = on;
     // Warhead stock per kind (WarheadKind index) and the kind the next launch uses.
     readonly int[] stock = new int[WarheadInfo.Count];
     public WarheadKind Selected = WarheadKind.Nuke;
@@ -79,6 +82,7 @@ public class CommandCenter : MonoBehaviour
     {
         CancelFlight();
         SetBuilt(false);
+        FieldUplink = false;
         for (int i = 0; i < stock.Length; i++) stock[i] = 0;
         System.Array.Clear(cooldown, 0, cooldown.Length);
         TargetingRequested = false;
@@ -89,6 +93,7 @@ public class CommandCenter : MonoBehaviour
     public void Capture(BaseState state)
     {
         state.commandCenter = Built;
+        state.fieldUplink = FieldUplink;
         state.nukeWarheads = stock[0];
         state.iskanderWarheads = stock[1];
         state.clusterWarheads = stock[2];
@@ -101,6 +106,7 @@ public class CommandCenter : MonoBehaviour
     {
         CancelFlight();
         SetBuilt(state.commandCenter);
+        FieldUplink = state.fieldUplink;
         stock[0] = Mathf.Clamp(state.nukeWarheads, 0, WarheadInfo.MaxStock(WarheadKind.Nuke));
         stock[1] = Mathf.Clamp(state.iskanderWarheads, 0, WarheadInfo.MaxStock(WarheadKind.Iskander));
         stock[2] = Mathf.Clamp(state.clusterWarheads, 0, WarheadInfo.MaxStock(WarheadKind.Cluster));
@@ -262,7 +268,7 @@ public class CommandCenter : MonoBehaviour
     {
         if (!Built) { Toast("Штаб не построен (гараж → База → Штаб)"); return; }
         var truck = game.LocalTruck;
-        if (truck == null || !truck.IsAlive || !defense.NearBase(truck.transform.position, 12f)) { Toast("Пуск возможен только с базы"); return; }
+        if (truck == null || !truck.IsAlive || (!FieldUplink && !defense.NearBase(truck.transform.position, 12f))) { Toast("Пуск возможен только с базы (нужен узел полевой связи)"); return; }
         if (Flying) { Toast("Ракета уже в полёте"); return; }
         // The map panel lets the player pick the rocket; start on a ready one if the selected one is not.
         if (!Ready(Selected))
