@@ -62,7 +62,7 @@ public class MinimapUI : MonoBehaviour
     Vector3 targetPoint;
     Vector2 pressPos;
     GameObject nukePanel;
-    Text nukeLabel;
+    GameObject legendRoot;    Text nukeLabel;
     Button nukeLaunchButton, nukeRushButton;
     Text nukeRushLabel;
     readonly Button[] kindButtons = new Button[WarheadInfo.Count];
@@ -180,7 +180,12 @@ public class MinimapUI : MonoBehaviour
     {
         bool show = fullMap && targeting;
         if (nukePanel == null) return;
-        if (nukePanel.activeSelf != show) nukePanel.SetActive(show);
+        if (nukePanel.activeSelf != show)
+        {
+            nukePanel.SetActive(show);
+            // The launch panel takes the legend's place; never draw both in the same column.
+            if (legendRoot != null) legendRoot.SetActive(!show);
+        }
         if (!show) return;
         var cc = CommandCenter.Instance;
         if (cc == null) return;
@@ -540,6 +545,7 @@ public class MinimapUI : MonoBehaviour
     {
         var plate = SovietUI.SidePanel("Legend", frameTransform);
         UIFactory.Place(plate.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(14f, -LegendHeight), new Vector2(364f, 0f));
+        legendRoot = plate.gameObject;
         var banner = SovietUI.RedPlate("Banner", plate.transform);
         UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -50f), new Vector2(270f, 60f));
         var title = SovietUI.Label("Title", banner.transform, 32, TextAnchor.MiddleCenter);
@@ -557,15 +563,13 @@ public class MinimapUI : MonoBehaviour
         {
             var button = SovietUI.Button("Map" + b.text, frameTransform, b.action, out var bl, 28);
             bl.text = b.text;
-            UIFactory.Place((RectTransform)button.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(b.x, -LegendHeight - 68f), new Vector2(b.x + 110f, -LegendHeight - 12f));
-        }
+            UIFactory.Place((RectTransform)button.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(b.x, -LegendHeight - 68f), new Vector2(b.x + 110f, -LegendHeight - 12f));        }
         zoomLabel = SovietUI.Label("Zoom", frameTransform, 19, TextAnchor.UpperLeft, false);
         UIFactory.Place(zoomLabel.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(14f, -LegendHeight - 156f), new Vector2(364f, -LegendHeight - 76f));
-
         // Launch panel (only while targeting): target text, ПУСК / ОТМЕНА.
         nukePanel = new GameObject("NukePanel", typeof(RectTransform));
         nukePanel.transform.SetParent(frameTransform, false);
-        UIFactory.Place((RectTransform)nukePanel.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(14f, -440f), new Vector2(364f, -100f));   // over the top of the legend column (below it the panel ran off screen)
+        UIFactory.Place((RectTransform)nukePanel.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(14f, -400f), new Vector2(364f, -60f));   // takes the legend's place at the top of the column (the legend is hidden while it shows)
         var nukeBg = SovietUI.SidePanel("NukeBg", nukePanel.transform);
         UIFactory.Place(nukeBg.rectTransform, Vector2.zero, Vector2.one, new Vector2(-8f, -8f), new Vector2(8f, 8f));
         nukeLabel = SovietUI.Label("NukeText", nukePanel.transform, 19, TextAnchor.UpperLeft, false);

@@ -146,6 +146,7 @@ public class GameUI : MonoBehaviour
         }
 
         ApplyStatsLayout();
+        HideRightColumnUnderMap();
         int statsMode = GameSettings.StatsPanel;
         if (statsMode != 0 && refreshText)
         {
@@ -306,6 +307,21 @@ public class GameUI : MonoBehaviour
         UIFactory.Place(targetModeText.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-450f, top - 34f), new Vector2(-20f, top));
         top -= 36f;
         UIFactory.Place(ammoRect, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-450f, top - 120f), new Vector2(-20f, top));
+    }
+
+    // The big map's side column covers the top-right HUD (stats, target mode, ammo): hide them so they don't show through.
+    bool rightColumnHidden;
+    void HideRightColumnUnderMap()
+    {
+        bool hide = MinimapUI.BigMapOpen;
+        if (hide == rightColumnHidden) return;
+        rightColumnHidden = hide;
+        foreach (var rt in new RectTransform[] { infoRect, targetModeText.rectTransform, ammoRect })
+        {
+            var group = rt.GetComponent<CanvasGroup>();
+            if (group == null) group = rt.gameObject.AddComponent<CanvasGroup>();
+            group.alpha = hide ? 0f : 1f;
+        }
     }
 
     // Small label under the stats plate: the auto-target mode and its keys; flashes on change.
