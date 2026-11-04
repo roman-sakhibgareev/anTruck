@@ -53,6 +53,7 @@ public partial class AntManager : MonoBehaviour
         public bool feral;              // lost its group (anthill destroyed): attacks until despawned
         public bool queenGuard;         // laid by the queen on the field: guards her to the death (QueenGuardIntent)
         public bool alive;
+        public bool dummy;   // test dummy: stands still, takes hits (numbers, status effects) but never loses health
         public int index;
         public AntGroup group;
         // Animation
@@ -641,7 +642,7 @@ public partial class AntManager : MonoBehaviour
         }
         else
         {
-            intent = new Intent { move = Wander(a, dt, a.position, 15f) };
+            intent = a.dummy ? default : new Intent { move = Wander(a, dt, a.position, 15f) };
         }
 
         if ((a.affixes != EliteAffix.None || a.role.type == AntRoleType.Exploder || a.role.type == AntRoleType.Spitter || a.stolen > 0) && EliteBehaviour(a, ref intent, target, targetDistSq, dt)) return;
@@ -3157,6 +3158,7 @@ public partial class AntManager : MonoBehaviour
                 return;
             }
         }
+        if (a.dummy) { if (HitFlashEnabled) HitFlash(a); return; }
         a.health -= amount;
         if (a.health <= 0f)
         {
@@ -3364,6 +3366,13 @@ public partial class AntManager : MonoBehaviour
     // being "just a number" in the anthill/squad).
     public void Despawn(Ant a) => Kill(a, false, 0);
 
+    // Removes the test dummy ants (DebugOptions.SpawnDummyAnt).
+    public void RemoveDummyAnts()
+    {
+        for (int i = alive.Count - 1; i >= 0; i--)
+            if (alive[i].dummy) Despawn(alive[i]);
+    }
+
     // The ant's group is gone (e.g. anthill destroyed): it keeps attacking on its own.
     public void MakeFeral(Ant a)
     {
@@ -3413,6 +3422,7 @@ public partial class AntManager : MonoBehaviour
         a.yOffset = 0f;
         a.feral = false;
         a.queenGuard = false;
+        a.dummy = false;
         a.group = null;
         a.alive = true;
         a.affixes = EliteAffix.None;

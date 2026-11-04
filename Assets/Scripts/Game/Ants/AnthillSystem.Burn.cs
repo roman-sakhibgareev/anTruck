@@ -1,8 +1,9 @@
 using UnityEngine;
 
 // Burning anthills: fire ammo, fire shells, the fire nova skill and burning ground set a hill alight. It takes
-// damage over time (AmmoInfo.HillBurnDps) and shows flames and smoke on its dome until the fire dies out.
-// Re-igniting only refreshes the time. Not saved (a reload puts the fire out).
+// damage over time and shows flames and smoke on its dome until the fire dies out. It burns exactly like an ant:
+// every ignition adds a stack (max AmmoInfo.MaxStacks) and restarts AmmoInfo.FireSeconds; each stack deals
+// AmmoInfo.FireDps. Not saved (a reload puts the fire out).
 public partial class AnthillSystem
 {
     float burnClock;
@@ -11,7 +12,8 @@ public partial class AnthillSystem
     {
         if (h == null || h.IsRuins || h.removed) return;
         bool wasOut = h.burnUntil <= Time.time;
-        h.burnUntil = Mathf.Max(h.burnUntil, Time.time + seconds);
+        h.burnStacks = wasOut ? 1 : Mathf.Min(AmmoInfo.MaxStacks, h.burnStacks + 1);
+        h.burnUntil = Time.time + seconds;
         h.burnSource = sourceId;
         if (wasOut) h.burnTick = 0f;
     }
@@ -43,7 +45,7 @@ public partial class AnthillSystem
             h.burnTick -= step;
             if (h.burnTick > 0f) continue;
             h.burnTick = 0.5f;
-            DamageAnthill(h, AmmoInfo.HillBurnDps * 0.5f, h.burnSource);
+            DamageAnthill(h, h.burnStacks * AmmoInfo.FireDps * AmmoInfo.DotTick, h.burnSource);
             if (h.IsRuins || h.removed) continue;
             // Flames over the dome and a column of dark smoke.
             float height = h.view != null ? h.view.Height : 3f;

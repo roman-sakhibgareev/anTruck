@@ -516,6 +516,7 @@ public class DebugOptions : MonoBehaviour
 
     public void RemoveDummyTrucks()
     {
+        if (AntManager.Instance != null) AntManager.Instance.RemoveDummyAnts();
         for (int i = TruckEntity.All.Count - 1; i >= 0; i--)
             if (TruckEntity.All[i].PlayerId == 0) Destroy(TruckEntity.All[i].gameObject);
     }
@@ -608,6 +609,17 @@ public class DebugOptions : MonoBehaviour
             float a = i * Mathf.PI * 2f / Mathf.Max(1, count);
             ants.DebugSpawn(role, truckBody.position + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * distance);
         }
+    }
+
+    // Test dummy: a soldier that stands still ahead of the truck and never dies (burn / poison / damage-number tests).
+    public AntManager.Ant SpawnDummyAnt(float distance = 15f)
+    {
+        var ants = AntManager.Instance;
+        if (ants == null || truckBody == null) return null;
+        var fwd = Vector3.ProjectOnPlane(truckBody.transform.forward, Vector3.up).normalized;
+        var ant = ants.DebugSpawn(AntRoleType.Soldier, truckBody.position + fwd * distance);
+        if (ant != null) { ant.dummy = true; ant.health = ant.maxHealth = 1e9f; }
+        return ant;
     }
 
     // Loose ants that attack trucks on sight (feral): for looking at fighting, limbs, leaps.

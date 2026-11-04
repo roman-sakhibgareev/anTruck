@@ -176,6 +176,7 @@ public class DebugOverlay : MonoBehaviour
         AddStepper(() => "Любое оружие: " + options.WeaponName(debugWeapon), () => debugWeapon = options.StepWeapon(debugWeapon, -1), () => debugWeapon = options.StepWeapon(debugWeapon, 1));
         AddButton(() => "Поставить это оружие (на крепление 0)", () => options.GiveWeaponIndex(debugWeapon));
         AddButton(() => "+ Болванка грузовика", () => options.SpawnDummyTruck());
+        AddButton(() => "+ Болванка-муравей (бессмертный)", () => options.SpawnDummyAnt());
         AddButton(() => "Убрать болванки", options.RemoveDummyTrucks);
         AddButton(() => "Склад +100 / кузов +10", () => { options.AddStorage(100); options.AddCargo(10); });
         AddButton(() => "Склад +5000", () => options.AddStorage(5000));

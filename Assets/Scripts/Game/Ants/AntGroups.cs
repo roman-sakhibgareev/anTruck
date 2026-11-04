@@ -191,7 +191,7 @@ public class Anthill : AntGroup, IDamageable
     public float raidLastTime;         // Time.time of its last raid contribution / outcome (not saved; 0 = unknown)
     public RaidMuster raidMuster;      // the muster it is currently feeding (not saved)
     public float burnUntil, burnTick; // Time.time the fire dies out (AnthillSystem.Burn; not saved)
-    public int burnSource;
+    public int burnSource, burnStacks;
     public float productionTimer;
     public float health;               // the anthill's own hit points (the queen has hers)
     public float maxHealth;

@@ -35,3 +35,5 @@ No scene rebuild needed. Blender MCP failed to connect this session.
 - 2026-10-28: E opens the garage on the test polygon (GameManager.ProcessActions, GarageUI.Update, GameUI hint use TestPolygon.Contains). Untested in Play Mode.
 - 2026-11-01: F5 toggles a truck world-coordinates readout (X/Y/Z + heading) under the speed label (`DebugOverlay.coordsText`), for reporting map bugs like invisible colliders. Listed in pause Help.
 - 2026-11-01: base and hangar area checks now have a height limit: the truck on the polygon is no longer InGarage/AtBase (guns refused ants outside the hangar footprint, cargo unloaded, free repair). See RELEASE_AUDIT.md.
+
+- 2026-11-04: F1 "+ Болванка-муравей (бессмертный)" spawns a standing soldier 15 m ahead that never loses health (`Ant.dummy`, `DebugOptions.SpawnDummyAnt`); "Убрать болванки" removes it too.
