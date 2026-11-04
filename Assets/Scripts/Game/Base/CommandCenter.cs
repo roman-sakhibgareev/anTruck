@@ -416,6 +416,7 @@ public class CommandCenter : MonoBehaviour
             var hits = new List<AntManager.Ant>();
             ants.QueryRadius(point, radius, hits);
             AntManager.ExplosiveDamage = true;
+            BiomassSystem.ManualDrops = true;
             AntManager.BlastOrigin = point;
             AntManager.BlastPower = big ? 1f : 0.4f;
             DamageNumbersFx.Context = DamageNumbersFx.Kind.Explosion;
@@ -440,7 +441,9 @@ public class CommandCenter : MonoBehaviour
             DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;
         }
         var hills = AnthillSystem.Instance;
+        BiomassSystem.ManualDrops = true;
         if (hills != null) hills.NukeBlast(point, radius, sourceId, spec.hillPower);
+        BiomassSystem.ManualDrops = false;
 
         MapDestructibles.Blast(point, radius, spec.propCaliber, spec.propPower);
         TruckWreck.Blast(point, radius, spec.propCaliber, spec.propPower);

@@ -25,6 +25,7 @@ public class BiomassSystem : MonoBehaviour
         public float phase;
         public TruckEntity collector;
         public int key;             // pool key (kind + variant)
+        public bool manual;         // dropped by a rocket blast: no magnet pull, the truck must drive over it
     }
 
     const int Variants = 3;
@@ -38,6 +39,10 @@ public class BiomassSystem : MonoBehaviour
     ParticleSystem bioBurst, xpBurst;
     Material trailMat;
     System.Random rng = new System.Random(3);
+
+    // Set while a rocket blast kills ants: those orbs lie where they fell and are only taken by touching them.
+    public static bool ManualDrops;
+    const float ManualPickupRadius = 4f;
 
     public int ActiveCount => active.Count;
     public int MergedCount { get; private set; }   // orbs absorbed into others since start (stats/debug)
@@ -79,7 +84,7 @@ public class BiomassSystem : MonoBehaviour
         t.IsAlive && (xp ? t.Experience != null && t.PlayerId != 0 : t.Cargo != null && !t.Cargo.IsFull);
 
     // Nearest truck that can take this pickup and has it inside its (card-boosted) radius.
-    TruckEntity FindCollector(Vector3 pos, bool xp)
+    TruckEntity FindCollector(Vector3 pos, bool xp, bool manual)
     {
         TruckEntity best = null;
         float bestSq = float.MaxValue;
@@ -88,7 +93,7 @@ public class BiomassSystem : MonoBehaviour
         {
             var t = all[i];
             if (!CanCollect(t, xp)) continue;
-            float radius = economy.pickupRadius * (t.Stats != null ? t.Stats.OrbPickupRadiusMultiplier : 1f);
+            float radius = manual ? ManualPickupRadius : economy.pickupRadius * (t.Stats != null ? t.Stats.OrbPickupRadiusMultiplier : 1f);
             Vector3 d = t.transform.position - pos;
             float sq = d.x * d.x + d.z * d.z;
             if (sq < radius * radius && sq < bestSq)
@@ -147,7 +152,7 @@ public class BiomassSystem : MonoBehaviour
         t.gameObject.SetActive(true);
         var trail = t.GetComponent<TrailRenderer>();
         if (trail != null) { trail.Clear(); trail.emitting = false; }
-        active.Add(new Pickup { transform = t, ground = position, amount = amount, xp = xp, key = key, phase = (float)rng.NextDouble() * 6.28f });
+        active.Add(new Pickup { transform = t, ground = position, amount = amount, xp = xp, key = key, manual = ManualDrops, phase = (float)rng.NextDouble() * 6.28f });
     }
 
     // Visual size: old formula up to 5 units (0.53-0.85 m), then grows with log2 of the amount, capped at ~1.6 m.
@@ -207,7 +212,7 @@ public class BiomassSystem : MonoBehaviour
                         int j = l[m];
                         if (j <= i) continue;
                         var b = active[j];
-                        if (b.amount <= 0 || b.xp != a.xp || total + b.amount > MergeCap) continue;
+                        if (b.amount <= 0 || b.xp != a.xp || b.manual != a.manual || total + b.amount > MergeCap) continue;
                         Vector3 d = b.ground - a.ground;
                         if (d.x * d.x + d.z * d.z > rsq) continue;
                         total += b.amount;
@@ -280,7 +285,7 @@ public class BiomassSystem : MonoBehaviour
             if (p.collector != null && !CanCollect(p.collector, p.xp)) p.collector = null;
             if (p.collector == null)
             {
-                p.collector = FindCollector(pos, p.xp);
+                p.collector = FindCollector(pos, p.xp, p.manual);
             }
             if (p.collector != null)
             {
