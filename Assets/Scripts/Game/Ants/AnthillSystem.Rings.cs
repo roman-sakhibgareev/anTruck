@@ -140,17 +140,26 @@ public partial class AnthillSystem
         return Mathf.Min(d, DistanceToMapEdge(dir) - 90f);
     }
 
-    // Zones in fill order: the outermost zone below its opening share first, then the outermost one below its target.
+    // Zones in fill order, STRICTLY outside-in: the outermost zone below its target comes first, and an inner zone is
+    // offered only when every zone outside it is full (count) or saturated (no free spot found lately, zoneFullUntil).
+    float[] zoneFullUntil = new float[0];
+
+    bool ZoneSaturated(int b) => b < zoneFullUntil.Length && zoneFullUntil[b] > GameTime;
+
+    void MarkZoneSaturated(int b)
+    {
+        if (zoneFullUntil.Length != BandCount) zoneFullUntil = new float[BandCount];
+        zoneFullUntil[b] = GameTime + 90f;
+    }
+
     int ZoneOrder(int[] order)
     {
-        int n = 0, bands = BandCount;
-        for (int b = bands - 1; b >= 0; b--)
-            if (bandHills[b] + bandSites[b] < Mathf.CeilToInt(ZoneTarget(b) * settings.zoneOpenShare)) order[n++] = b;
-        for (int b = bands - 1; b >= 0; b--)
+        int n = 0;
+        for (int b = BandCount - 1; b >= 0; b--)
         {
-            bool listed = false;
-            for (int i = 0; i < n; i++) if (order[i] == b) listed = true;
-            if (!listed && bandHills[b] + bandSites[b] < ZoneTarget(b)) order[n++] = b;
+            if (bandHills[b] + bandSites[b] >= ZoneTarget(b)) continue;
+            order[n++] = b;
+            if (!ZoneSaturated(b)) break;
         }
         return n;
     }
@@ -173,7 +182,7 @@ public partial class AnthillSystem
         return false;
     }
 
-    // A free spot in zone b that grows the front: the candidate nearest to an existing hill that still keeps zoneSpacing.
+    // A free spot in zone b that fills the biggest gap: the candidate farthest from every hill that still keeps zoneSpacing.
     // maxTravel limits the distance from 'from' (float.MaxValue = anywhere).
     bool FindZoneSpot(Vector3 from, int b, float maxTravel, out Vector3 spot)
     {
@@ -181,7 +190,7 @@ public partial class AnthillSystem
         float radius = settings.MaxDiameter * 0.5f;
         float margin = 90f + radius;
         float best = float.MaxValue;
-        for (int k = 0; k < 70; k++)
+        for (int k = 0; k < 140; k++)
         {
             Vector3 p = new Vector3(Range(mapMin.x + margin, mapMax.x - margin), 0f, Range(mapMin.y + margin, mapMax.y - margin));
             if (BandOf(p) != b) continue;
@@ -190,7 +199,7 @@ public partial class AnthillSystem
             float nearest = float.MaxValue;
             for (int c = 0; c < colonies.Count; c++) nearest = Mathf.Min(nearest, FlatDistance(p, colonies[c].center));
             if (nearest < settings.zoneSpacing) continue;
-            float score = nearest + Range(0f, 250f);
+            float score = -(nearest + Range(0f, 120f));   // the biggest gap first: holes in the zone are filled before anything else
             if (score >= best) continue;
             if (!IsFreeSite(p, radius, 0)) continue;
             if (AntManager.DistanceToPlayers(p) < settings.hunterMinPlayerDistance) continue;
@@ -332,7 +341,7 @@ public partial class AnthillSystem
         var rng2 = new System.Random(Random.Range(0, int.MaxValue));
         for (int i = 0; i < n; i++)
         {
-            if (!FindPoiSpot(BaseCenter, order[i], float.MaxValue, out Vector3 spot) && !FindZoneSpot(BaseCenter, order[i], float.MaxValue, out spot)) continue;
+            if (!FindPoiSpot(BaseCenter, order[i], float.MaxValue, out Vector3 spot) && !FindZoneSpot(BaseCenter, order[i], float.MaxValue, out spot)) { MarkZoneSaturated(order[i]); continue; }
             int level = ZoneLevel(order[i], rng2);
             var nh = CreateAnthill(spot, level);
             nh.colonyId = CreateSoloColony(spot).id;

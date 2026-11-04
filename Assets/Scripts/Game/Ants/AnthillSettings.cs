@@ -595,8 +595,8 @@ public class AnthillSettings : ScriptableObject
     [Tooltip("Zone borders, m from the nearest map edge: edge frame (red) < [0] <= middle (blue) < [1] <= centre (black). Band index: 0 = centre, last = edge.")]
     public float[] zoneEdges = { 1100f, 1900f };
     [Tooltip("Hills each zone grows to, by band index (0 = centre/black, 1 = middle/blue, 2 = edge/red).")]
-    public int[] zoneHills = { 12, 18, 26 };
-    [Tooltip("The next zone inwards starts once the zone outside it holds this share of its hills.")]
+    public int[] zoneHills = { 12, 24, 44 };
+    [Tooltip("UNUSED since the strict outside-in order: an inner zone starts only when every zone outside it is full or has no free spot.")]
     [Range(0.1f, 1f)] public float zoneOpenShare = 0.7f;
     [Tooltip("Level range of the hills the timeline founds, by band index (0 = centre, 1 = middle, 2 = edge): the old edge is full of big hills.")]
     public Vector2Int[] zoneLevels = { new Vector2Int(1, 3), new Vector2Int(2, 4), new Vector2Int(3, 5) };
@@ -641,6 +641,11 @@ public class AnthillSettings : ScriptableObject
     public bool legacyEdgeHives = false;
     [Tooltip("A hill must stay undisturbed this long (s) before it may turn into a mega hive.")]
     public float megaQuietSeconds = 240f;
+    [Tooltip("Mega hives only in the edge or middle zone (never the black centre), only with this many ordinary hills of the zone next inwards within megaCoverArc degrees (layers between hive and base).")]
+    public int megaCoverHills = 3;
+    public float megaCoverArc = 45f;
+    [Tooltip("A middle-zone mega hive needs this many mega hives already standing in the edge zone (edge first).")]
+    public int megaEdgeFirst = 3;
     [Tooltip("A player truck closer than this (m) disturbs the hill; so does damage to it, and a killed ant of its own.")]
     public float megaDisturbRadius = 300f;
     [Tooltip("Hill level needed for Tier I / II / III (a mega hive of a lower tier may chain up without it). 0 = 3 / 6 / 9.")]

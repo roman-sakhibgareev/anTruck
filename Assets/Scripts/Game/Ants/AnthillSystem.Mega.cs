@@ -74,6 +74,7 @@ public partial class AnthillSystem
     void TryMegaEvolve(Anthill h)
     {
         int current = MegaTierOf(h);
+        if (!MegaPlaceOk(h)) return;
         for (int tier = MegaTargetTier(h); tier > current; tier--)
         {
             if (MegaCount(tier) >= settings.MegaMax(tier)) continue;
@@ -82,6 +83,33 @@ public partial class AnthillSystem
             StartMorph(h, tier);
             return;
         }
+    }
+
+    // Where a mega hive may rise: never the centre (black) zone; the middle zone only after the edge holds megaEdgeFirst
+    // of them; and ordinary hills of the zone next inwards must stand between it and the base (layers of standard hills).
+    bool MegaPlaceOk(Anthill h)
+    {
+        if (!BandsOn) return true;
+        int b = BandOf(h.position);
+        if (b <= 0) return false;
+        if (b < BandCount - 1)
+        {
+            int edgeMega = 0;
+            for (int i = 0; i < anthills.Count; i++)
+                if (!anthills[i].IsRuins && anthills[i].abomination && BandOf(anthills[i].position) == BandCount - 1) edgeMega++;
+            if (edgeMega < settings.megaEdgeFirst) return false;
+        }
+        Vector3 v = h.position - BaseCenter;
+        float bearing = Mathf.Atan2(v.x, v.z) * Mathf.Rad2Deg;
+        int cover = 0;
+        for (int i = 0; i < anthills.Count; i++)
+        {
+            var o = anthills[i];
+            if (o.IsRuins || o.abomination || BandOf(o.position) != b - 1) continue;
+            Vector3 w = o.position - BaseCenter;
+            if (Mathf.Abs(Mathf.DeltaAngle(bearing, Mathf.Atan2(w.x, w.z) * Mathf.Rad2Deg)) <= settings.megaCoverArc) cover++;
+        }
+        return cover >= settings.megaCoverHills;
     }
 
     // Other MEGA hives are never eaten: no living one within the share of the hive's diameter the hill needs.
