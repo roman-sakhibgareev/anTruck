@@ -15,7 +15,7 @@ public class SecretKit : ScriptableObject
     public static readonly string[] Names =
     {
         "Tree_Spruce", "Tree_Spruce_Small", "Tree_Pine", "Tree_Dead", "Stump", "Log_Pile_Fallen",
-        "Fence_Concrete_Slab", "Fence_Wire_Mesh", "Gate_Metal_Soviet", "Barbed_Wire_Roll", "Sandbag_Nest", "Sandbag_Wall",
+        "Fence_Concrete_Slab", "Fence_Corrugated_Metal", "Fence_Wire_Mesh", "Gate_Metal_Soviet", "Barbed_Wire_Roll", "Sandbag_Nest", "Sandbag_Wall",
         "Hedgehog_Antitank", "Concrete_Barriers", "Tent_Military", "Streetlamp_Soviet", "A04_Larva",
         "Radio_Mast", "Transformer_Substation", "Fuel_Tank_Horizontal", "Pipe_Stack", "Cable_Drum", "Gas_Cylinders", "Silo_Concrete",
         "SX_Kit", "BMP2", "Killdozer", "Ammo_Crates_Stack", "Jerrycans_Group", "Campfire_Logs", "Van_UAZ452_Bukhanka", "Trailer_Tank_Rusty", "Tractor_Old",
@@ -45,6 +45,17 @@ public class SecretKit : ScriptableObject
         go.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, yaw, 0f));
         go.transform.localScale = Vector3.one * scale;
         return go;
+    }
+
+    // Size of a kit model (its renderers' bounds at identity), for fitting fences.
+    public static Vector3 Size(string name)
+    {
+        var g = Spawn(name, null, new Vector3(0f, -5000f, 0f), 0f);
+        if (g == null) return Vector3.one;
+        bool any = false; Bounds b = default;
+        foreach (var r in g.GetComponentsInChildren<Renderer>()) { if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds); }
+        Destroy(g);
+        return any ? b.size : Vector3.one;
     }
 
     // Box collider fitted to an instance (in its own space), on the Scenery layer.

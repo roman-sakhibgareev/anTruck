@@ -20,6 +20,7 @@ public class SecretSites : MonoBehaviour
         public int popped, total;
         public bool open;                   // half of the eggs popped: ants may build here
         public readonly List<(Vector2 p, float r)> reserved = new List<(Vector2, float)>();   // hero pieces: clutter keeps off
+        public readonly List<SecretWall> walls = new List<SecretWall>();
         public float claimAt = -1f;         // Time.time when the ants move in (-1 = not scheduled / done)
         public bool claimed;
         public PoiPlan plan;
@@ -240,32 +241,70 @@ public class SecretSites : MonoBehaviour
         }
     }
 
-    // A fence run a -> b (local points) from kit segments, with an optional gate gap (local distance range along the run).
-    static void FenceRun(Site site, Transform parent, string model, float segLen, Vector2 a, Vector2 b, float gapA, float gapB, bool wire)
+    // A solid, tall wall run a -> b (local points): opaque panels with a post at every joint and a dark cap, barbed wire on top;
+    // every panel is destructible.
+    static void FenceRun(Site site, Transform parent, Material wall, Material cap, float height, float hp, Vector2 a, Vector2 b)
     {
         var plan = site.plan;
         float len = Vector2.Distance(a, b);
+        if (len < 0.5f) return;
         Vector2 dir = (b - a) / len;
-        int n = Mathf.Max(1, Mathf.CeilToInt(len / segLen));
+        int n = Mathf.Max(1, Mathf.CeilToInt(len / 4f));
         float step = len / n;
         for (int i = 0; i < n; i++)
         {
-            float t0 = i * step, t1 = t0 + step;
-            if (gapB > gapA && t1 > gapA + 0.01f && t0 < gapB - 0.01f) continue;
-            Vector2 wa = plan.World(a + dir * t0), wb = plan.World(a + dir * t1);
+            Vector2 wa = plan.World(a + dir * (i * step)), wb = plan.World(a + dir * ((i + 1) * step));
             Vector2 d = wb - wa;
             float yaw = Mathf.Atan2(-d.y, d.x) * Mathf.Rad2Deg;
             Vector2 mid = (wa + wb) * 0.5f;
-            var seg = SecretKit.Spawn(model, parent, Ground(mid), yaw, 1f);
-            if (seg == null) return;
-            seg.transform.localScale = new Vector3(step / segLen, 1f, 1f);
-            SecretKit.AddBox(seg);
-            if (wire && i % 2 == 0)      // barbed-wire roll along the top of every other slab
-                SecretKit.Spawn("Barbed_Wire_Roll", parent, Ground(mid) + Vector3.up * 2.35f, yaw, 0.7f);
+            Vector3 g = Ground(mid);
+            // ground may fall away along the panel: sink the base a little
+            float lo = Mathf.Min(PoiSystem.Height(wa), PoiSystem.Height(wb), g.y);
+            float baseY = lo - 0.4f;
+            var seg = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            seg.name = "Wall";
+            seg.layer = MapLayers.Scenery;
+            seg.transform.SetParent(parent, false);
+            seg.transform.SetPositionAndRotation(new Vector3(g.x, baseY + (height + 0.4f) * 0.5f, g.z), Quaternion.Euler(0f, yaw, 0f));
+            seg.transform.localScale = new Vector3(step, height + 0.4f, 0.45f);
+            seg.GetComponent<MeshRenderer>().sharedMaterial = wall;
+            site.walls.Add(SecretWall.Add(seg, hp));
+            // post at the start of the panel + a cap strip on top
+            var post = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            post.layer = MapLayers.Scenery;
+            post.transform.SetParent(seg.transform, false);
+            post.transform.localPosition = new Vector3(-0.5f, 0.02f, 0f);
+            post.transform.localScale = new Vector3(0.7f / step, 1.02f, 1.7f);
+            post.GetComponent<MeshRenderer>().sharedMaterial = cap;
+            Object.Destroy(post.GetComponent<BoxCollider>());
+            var top = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            top.layer = MapLayers.Scenery;
+            top.transform.SetParent(seg.transform, false);
+            top.transform.localPosition = new Vector3(0f, 0.5f + 0.1f / (height + 0.4f), 0f);
+            top.transform.localScale = new Vector3(1f, 0.25f / (height + 0.4f), 1.5f);
+            top.GetComponent<MeshRenderer>().sharedMaterial = cap;
+            Object.Destroy(top.GetComponent<BoxCollider>());
+            if (i % 2 == 0)
+                SecretKit.Spawn("Barbed_Wire_Roll", parent, new Vector3(g.x, baseY + height + 0.65f, g.z), yaw, 0.7f);
         }
     }
 
-    // Fence ring, gate, checkpoint dressing, lamps and the clutter of a base.
+    // A plain concrete block (gate pillar, lintel), destructible.
+    static void Block(Site site, Transform parent, Vector2 local, float yawLocal, Vector3 size, float baseY, Material mat, float hp)
+    {
+        var plan = site.plan;
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        go.name = "Gate_Block";
+        go.layer = MapLayers.Scenery;
+        go.transform.SetParent(parent, false);
+        Vector3 g = GroundLocal(plan, local);
+        go.transform.SetPositionAndRotation(g + Vector3.up * (baseY + size.y * 0.5f), Quaternion.Euler(0f, plan.WorldYaw(yawLocal), 0f));
+        go.transform.localScale = size;
+        go.GetComponent<MeshRenderer>().sharedMaterial = mat;
+        site.walls.Add(SecretWall.Add(go, hp));
+    }
+
+    // Walls, open gate with pillars, checkpoint dressing, lamps and the clutter of a site.
     static void Perimeter(Site site, Transform parent, int seed)
     {
         var plan = site.plan;
@@ -274,20 +313,30 @@ public class SecretSites : MonoBehaviour
         root.SetParent(parent, false);
         Vector2 h = FenceHalf(site.kind);
         bool lab = site.kind == SecretKind.Lab;
-        string model = lab ? "Fence_Wire_Mesh" : "Fence_Concrete_Slab";
-        float seg = lab ? 3.1f : 3.4f;
+        var wallMat = PoiMaterials.Get(lab ? "Mat_SecretWall_Lab" : "Mat_SecretWall_Base", lab ? new Color(0.70f, 0.73f, 0.71f) : new Color(0.46f, 0.49f, 0.40f), 0.08f);
+        var capMat = PoiMaterials.Get("Mat_SecretWall_Cap", new Color(0.25f, 0.25f, 0.24f), 0.1f);
+        float height = lab ? 4.6f : 5.2f;          // a secret object: nobody sees over it
+        float hp = lab ? 350f : 600f;
         const float gateHalf = 4.2f;
+        float pil = gateHalf + 0.7f;               // pillar centre
         Vector2 c0 = new Vector2(-h.x, -h.y), c1 = new Vector2(h.x, -h.y), c2 = new Vector2(h.x, h.y), c3 = new Vector2(-h.x, h.y);
-        FenceRun(site, root, model, seg, c0, c1, 0f, 0f, !lab);
-        FenceRun(site, root, model, seg, c1, c2, 0f, 0f, !lab);
-        FenceRun(site, root, model, seg, c2, c3, h.x - gateHalf, h.x + gateHalf, !lab);     // runs +x -> -x, gap centred on x = 0
-        FenceRun(site, root, model, seg, c3, c0, 0f, 0f, !lab);
-        // double gate in the gap: two leaves
+        FenceRun(site, root, wallMat, capMat, height, hp, c0, c1);
+        FenceRun(site, root, wallMat, capMat, height, hp, c1, c2);
+        FenceRun(site, root, wallMat, capMat, height, hp, c3, c0);
+        FenceRun(site, root, wallMat, capMat, height, hp, c2, new Vector2(pil + 0.7f, h.y));        // front edge, right of the gate
+        FenceRun(site, root, wallMat, capMat, height, hp, new Vector2(-pil - 0.7f, h.y), c3);       // front edge, left of the gate
+        // the entrance stays OPEN: two heavy pillars with a lintel, the gate leaves swung back against the inside of the wall
+        var concrete = PoiMaterials.Get("Mat_Poi_Concrete_Wall", new Color(0.60f, 0.60f, 0.57f), 0.08f);
+        var dark = PoiMaterials.Get("Mat_Poi_Dark_Metal", new Color(0.20f, 0.19f, 0.18f), 0.2f);
+        for (int s = -1; s <= 1; s += 2)
+            Block(site, root, new Vector2(s * pil, h.y), 0f, new Vector3(1.4f, height + 1.2f, 1.6f), 0f, concrete, hp * 1.5f);
+        Block(site, root, new Vector2(0f, h.y), 0f, new Vector3(pil * 2f + 1.4f, 0.9f, 1.6f), height + 1.4f, dark, hp);
+        float leaf = Mathf.Min(1.9f, (height * 0.75f) / 2.39f);
         for (int s = -1; s <= 1; s += 2)
         {
-            Vector2 w = plan.World(new Vector2(s * gateHalf * 0.5f, h.y));
-            var g = SecretKit.Spawn("Gate_Metal_Soviet", root, Ground(w), plan.Yaw + (s < 0 ? 180f : 0f), gateHalf / 4.1f);
-            if (g != null) SecretKit.AddBox(g);
+            Vector2 lp = new Vector2(s * (gateHalf - 0.1f), h.y - 0.8f - 4.1f * leaf * 0.5f);
+            var g = SecretKit.Spawn("Gate_Metal_Soviet", root, GroundLocal(plan, lp), plan.WorldYaw(90f), leaf);
+            if (g != null) { SecretKit.AddBox(g); site.walls.Add(SecretWall.Add(g, 250f)); }
         }
         // checkpoint dressing: offset barriers and hedgehogs force a slalom outside the gate, sandbag nests inside
         Dress(site, root, "Hedgehog_Antitank", new Vector2(-6f, h.y + 11f), 20f, 1f, true);
@@ -296,7 +345,6 @@ public class SecretSites : MonoBehaviour
         Dress(site, root, "Concrete_Barriers", new Vector2(7f, h.y + 8f), 0f, 1f, true);
         Dress(site, root, "Sandbag_Nest", new Vector2(-9.5f, h.y - 4f), 180f, 1f, true);
         Dress(site, root, "Sandbag_Nest", new Vector2(9.5f, h.y - 4f), 180f, 1f, true);
-        // lamps along the main axis
         for (float z = h.y - 8f; z > -h.y + 10f; z -= 26f)
         {
             Dress(site, root, "Streetlamp_Soviet", new Vector2(-6f, z), 0f, 1f, false);
@@ -332,7 +380,6 @@ public class SecretSites : MonoBehaviour
             Scatter(site, root, rng, "Hedgehog_Antitank", 5, h, 1f, true);
         }
     }
-
 
     // Blender hero pieces (SX_Kit.fbx): the lab's underground-complex entrance and radar, the base's camo shelters and flag.
     static void Heroes(Site site, Transform parent)
@@ -478,6 +525,12 @@ public class SecretSites : MonoBehaviour
             float dx = center.x - s.center.x, dz = center.z - s.center.z;
             float reach = s.radius + 30f + radius;
             if (dx * dx + dz * dz > reach * reach) continue;
+            foreach (var w in s.walls)
+            {
+                if (w == null || w.Broken) continue;
+                float wd = Vector3.Distance(w.transform.position, center);
+                if (wd < radius + 3f) w.Hurt(damage * (1f - Mathf.Clamp01(wd / (radius + 3f)) * 0.5f), (w.transform.position - center).normalized);
+            }
             for (int k = s.eggs.Count - 1; k >= 0; k--)
             {
                 var e = s.eggs[k];
@@ -539,6 +592,7 @@ public class SecretSites : MonoBehaviour
         {
             var s = All[si];
             s.popped = 0; s.open = false; s.claimed = false; s.claimAt = -1f;
+            foreach (var w in s.walls) if (w != null) w.Restore();
             foreach (var e in s.eggs)
             {
                 if (e == null) continue;

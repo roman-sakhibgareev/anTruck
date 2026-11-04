@@ -390,6 +390,8 @@ public class ProjectileSystem : MonoBehaviour
                     var mound = hitStructure == null && sceneryHit.collider != null ? sceneryHit.collider.GetComponentInParent<AntMound>() : null;
                     var egg = SecretEgg.Of(sceneryHit.collider);
                     if (egg != null) egg.Hurt(damage * Difficulty.PlayerDamage(p.ownerId));
+                    var swall = SecretWall.Of(sceneryHit.collider);
+                    if (swall != null) swall.Shot(p.weapon.CaliberMm, p.velocity.normalized);
                     if (mound != null) mound.Damage(damage * Difficulty.PlayerDamage(p.ownerId));
                     if (hitStructure != null && FriendlyFire) WorldActions.ApplyDamage(hitStructure.id, damage, p.ownerId);
                     Vector3 dir = p.velocity.normalized;
@@ -400,7 +402,7 @@ public class ProjectileSystem : MonoBehaviour
                     else if (pump != null) pump.Shot(p.weapon.CaliberMm);
                     else if (poi != null) poi.Shot(p.weapon.CaliberMm, impact, dir);
                     else if (softChunk != null) MapDestructibles.ShotRecord(softChunk, softIndex, p.weapon.CaliberMm, dir);
-                    else if (mound == null && hitStructure == null) MapDestructibles.Shot(impact, p.weapon.CaliberMm, dir);
+                    else if (mound == null && hitStructure == null && swall == null) MapDestructibles.Shot(impact, p.weapon.CaliberMm, dir);
                     ImpactFx.Hit(impact, sceneryHit.normal, dir, wreck != null ? ImpactFx.Surface.Metal : ImpactFx.Surface.Hill, Mathf.Clamp01(damage / 40f));
                     Sfx.Play(Sfx.Id.Hit, impact, 0.6f, 0.9f);
                 }
