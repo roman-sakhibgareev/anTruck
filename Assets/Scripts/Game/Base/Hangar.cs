@@ -170,6 +170,22 @@ public class Hangar : MonoBehaviour
             // Lintel above the opening.
             ColliderBox(colliders, zs > 0f ? "FrontTop" : "RearTop", new Vector3(0f, (h + doorHeight) * 0.5f, zs * (hz - t * 0.5f)), new Vector3(doorWidth, Mathf.Max(0.1f, h - doorHeight), t));
         }
+        // The floor slab ends in a vertical lip at each doorway (its top is ~0.1 m above the ground): the truck snagged on it.
+        // A short wedge ramp in front of each door lets the wheels roll up.
+        const float sillTop = 0.11f, rampLen = 1.4f, rampThick = 0.1f;
+        float slope = Mathf.Atan2(sillTop, rampLen) * Mathf.Rad2Deg;
+        float slopeLen = Mathf.Sqrt(rampLen * rampLen + sillTop * sillTop);
+        foreach (float zs in new[] { 1f, -1f })
+        {
+            var ramp = new GameObject(zs > 0f ? "SillRampFront" : "SillRampRear").transform;
+            ramp.SetParent(colliders, false);
+            var rot = Quaternion.Euler(zs * slope, 0f, 0f);
+            Vector3 mid = new Vector3(0f, sillTop * 0.5f, zs * (hz + rampLen * 0.5f));
+            ramp.localRotation = rot;
+            ramp.localPosition = mid - rot * Vector3.up * (rampThick * 0.5f);
+            var box = ramp.gameObject.AddComponent<BoxCollider>();
+            box.size = new Vector3(doorWidth + 2f, rampThick, slopeLen);
+        }
         // Wheels ride on the modelled floor slab and the turntable (a ramped disc), not through them.
         foreach (var name in new[] { "Hangar_Floor", "Hangar_Turntable" })
         {
