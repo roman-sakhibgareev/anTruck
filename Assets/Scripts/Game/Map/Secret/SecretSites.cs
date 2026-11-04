@@ -19,6 +19,7 @@ public class SecretSites : MonoBehaviour
         public readonly List<SecretEgg> eggs = new List<SecretEgg>();
         public int popped, total;
         public bool open;                   // half of the eggs popped: ants may build here
+        public readonly List<(Vector2 p, float r)> reserved = new List<(Vector2, float)>();   // hero pieces: clutter keeps off
         public float claimAt = -1f;         // Time.time when the ants move in (-1 = not scheduled / done)
         public bool claimed;
         public PoiPlan plan;
@@ -76,7 +77,7 @@ public class SecretSites : MonoBehaviour
         float margin = 260f;
         Vector2 baseXZ = new Vector2(settings.baseCenter.x, settings.baseCenter.z);
         float best = float.MaxValue;
-        for (int i = 0; i < 160; i++)
+        for (int i = 0; i < 500; i++)
         {
             float x = Mathf.Lerp(o.x + margin, o.x + size.x - margin, (float)rng.NextDouble());
             float z = Mathf.Lerp(o.z + margin, o.z + size.z - margin, (float)rng.NextDouble());
@@ -97,10 +98,27 @@ public class SecretSites : MonoBehaviour
             if (score > 8f) continue;
             var v = new Vector3(x, PoiSystem.Height(p), z);
             if (!MapLayers.IsFreeGround(terrain, v, radius * 0.5f)) continue;
+            if (OnCrops(terrain, p, radius)) continue;
             if (score < best) { best = score; spot = v; }
         }
         if (best >= float.MaxValue) Debug.LogWarning($"[SecretSites] no spot found (taken {taken.Count}, base {baseXZ}, origin {o}, size {size})");
         return best < float.MaxValue;
+    }
+
+    // Wheat / sunflower fields (splat layers 3, 4) bury the eggs in tall stalks: keep the sites on meadow.
+    static bool OnCrops(Terrain terrain, Vector2 p, float radius)
+    {
+        var data = terrain.terrainData;
+        if (data.alphamapLayers <= 4) return false;
+        for (int s = 0; s < 9; s++)
+        {
+            Vector2 q = p + new Vector2(((s % 3) - 1) * radius * 0.9f, ((s / 3) - 1) * radius * 0.9f);
+            int x = Mathf.Clamp(Mathf.RoundToInt((q.x - terrain.transform.position.x) / data.size.x * (data.alphamapWidth - 1)), 0, data.alphamapWidth - 1);
+            int z = Mathf.Clamp(Mathf.RoundToInt((q.y - terrain.transform.position.z) / data.size.z * (data.alphamapHeight - 1)), 0, data.alphamapHeight - 1);
+            var a = data.GetAlphamaps(x, z, 1, 1);
+            if (a[0, 0, 3] + a[0, 0, 4] > 0.1f) return true;
+        }
+        return false;
     }
 
     // ---------- buildings, forest, eggs ----------
@@ -115,10 +133,10 @@ public class SecretSites : MonoBehaviour
         var b = plan.buildings;
         if (site.kind == SecretKind.Lab)
         {
-            b.Add(B(PoiRole.Lab, PoiStyle.Panel, 0f, 8f, 0f, 40f, 14f, 3, 3.4f, PoiRoof.Flat, "Корпус А"));
-            b.Add(B(PoiRole.Lab, PoiStyle.Concrete, -34f, -22f, 90f, 30f, 12f, 2, 3.5f, PoiRoof.Flat, "Корпус Б"));
+            b.Add(B(PoiRole.Lab, PoiStyle.Clinical, 0f, 8f, 0f, 40f, 14f, 3, 3.4f, PoiRoof.Flat, "Корпус А"));
+            b.Add(B(PoiRole.Lab, PoiStyle.Clinical, -34f, -22f, 90f, 30f, 12f, 2, 3.5f, PoiRoof.Flat, "Корпус Б"));
             b.Add(B(PoiRole.Dome, PoiStyle.Concrete, 36f, -18f, 0f, 22f, 22f, 1, 8f, PoiRoof.Flat, "Купол"));
-            b.Add(B(PoiRole.Bunker, PoiStyle.Concrete, 0f, -40f, 0f, 14f, 10f, 1, 3.2f, PoiRoof.Flat, "Вход в подземный комплекс"));
+            b.Add(B(PoiRole.Bunker, PoiStyle.Concrete, 0f, -40f, 0f, 22f, 16f, 1, 3.2f, PoiRoof.Flat, "Вход в подземный комплекс"));
             b.Add(B(PoiRole.Checkpoint, PoiStyle.Concrete, 8f, 44f, 0f, 9f, 6f, 1, 3.2f, PoiRoof.Flat, "КПП"));
             b.Add(B(PoiRole.Boiler, PoiStyle.Brick, -38f, 22f, 0f, 14f, 10f, 1, 6f, PoiRoof.Flat, "Котельная"));
             b.Add(B(PoiRole.Chimney, PoiStyle.Brick, -48f, 31f, 0f, 3.2f, 3.2f, 1, 28f, PoiRoof.Flat, "Труба"));
@@ -129,16 +147,16 @@ public class SecretSites : MonoBehaviour
         }
         else
         {
-            b.Add(B(PoiRole.Admin, PoiStyle.Brick, 0f, 10f, 0f, 36f, 12f, 2, 3.5f, PoiRoof.Flat, "Штаб", true));
-            b.Add(B(PoiRole.Dormitory, PoiStyle.Silicate, -32f, -12f, 0f, 30f, 12f, 2, 3.2f, PoiRoof.Flat, "Казарма 1"));
-            b.Add(B(PoiRole.Dormitory, PoiStyle.Silicate, 0f, -30f, 0f, 30f, 12f, 2, 3.2f, PoiRoof.Flat, "Казарма 2"));
-            b.Add(B(PoiRole.Dormitory, PoiStyle.Silicate, 32f, -12f, 0f, 30f, 12f, 2, 3.2f, PoiRoof.Flat, "Казарма 3"));
-            b.Add(B(PoiRole.Canteen, PoiStyle.Plaster, -34f, 26f, 0f, 20f, 12f, 1, 4f, PoiRoof.Gable, "Столовая"));
+            b.Add(B(PoiRole.Admin, PoiStyle.Military, 0f, 10f, 0f, 36f, 12f, 2, 3.5f, PoiRoof.Gable, "Штаб", true));
+            b.Add(B(PoiRole.Dormitory, PoiStyle.Military, -32f, -12f, 0f, 30f, 12f, 2, 3.2f, PoiRoof.Gable, "Казарма 1"));
+            b.Add(B(PoiRole.Dormitory, PoiStyle.Military, 0f, -30f, 0f, 30f, 12f, 2, 3.2f, PoiRoof.Gable, "Казарма 2"));
+            b.Add(B(PoiRole.Dormitory, PoiStyle.Military, 32f, -12f, 0f, 30f, 12f, 2, 3.2f, PoiRoof.Gable, "Казарма 3"));
+            b.Add(B(PoiRole.Canteen, PoiStyle.Military, -34f, 26f, 0f, 20f, 12f, 1, 4f, PoiRoof.Gable, "Столовая"));
             b.Add(B(PoiRole.Bunker, PoiStyle.Concrete, 36f, 26f, 0f, 16f, 10f, 1, 3.2f, PoiRoof.Flat, "Командный бункер"));
-            b.Add(B(PoiRole.Garages, PoiStyle.Brick, -40f, -50f, 0f, 40f, 9f, 1, 4f, PoiRoof.Flat, "Парк техники 1"));
-            b.Add(B(PoiRole.Garages, PoiStyle.Brick, 34f, -52f, 0f, 30f, 9f, 1, 4f, PoiRoof.Flat, "Парк техники 2"));
+            b.Add(B(PoiRole.Garages, PoiStyle.Military, -40f, -50f, 0f, 40f, 9f, 1, 4f, PoiRoof.Flat, "Парк техники 1"));
+            b.Add(B(PoiRole.Garages, PoiStyle.Military, 34f, -52f, 0f, 30f, 9f, 1, 4f, PoiRoof.Flat, "Парк техники 2"));
             b.Add(B(PoiRole.Warehouse, PoiStyle.Industrial, 60f, 4f, 90f, 26f, 14f, 1, 7f, PoiRoof.Gable, "Склад"));
-            b.Add(B(PoiRole.Checkpoint, PoiStyle.Brick, 8f, 56f, 0f, 8f, 5f, 1, 3.2f, PoiRoof.Flat, "КПП"));
+            b.Add(B(PoiRole.Checkpoint, PoiStyle.Military, 8f, 56f, 0f, 8f, 5f, 1, 3.2f, PoiRoof.Flat, "КПП"));
             b.Add(B(PoiRole.WaterTower, PoiStyle.Concrete, -58f, 6f, 0f, 9f, 9f, 1, 18f, PoiRoof.Flat, "Водонапорная башня"));
             for (int sx = -1; sx <= 1; sx += 2)
                 for (int sz = -1; sz <= 1; sz += 2)
@@ -156,6 +174,7 @@ public class SecretSites : MonoBehaviour
         for (int bi = 0; bi < plan.buildings.Count; bi++)
         {
             var spec = plan.buildings[bi];
+            if (spec.name.StartsWith("Вход")) continue;      // replaced by the Blender entrance (Heroes)
             float hi = float.MinValue, lo = float.MaxValue;
             foreach (var c in plan.Corners(spec, 0.6f))
             {
@@ -170,66 +189,218 @@ public class SecretSites : MonoBehaviour
             PoiSystem.Buildings.Add(b);
         }
         PlantForest(site, siteRoot, seed);
+        Heroes(site, siteRoot);
+        Perimeter(site, siteRoot, seed);
         PlaceEggs(site, siteRoot, seed);
     }
 
-    // A dense conifer ring around the site with one lane towards the base; trunks are solid, the crowns one merged mesh.
+    static Vector2 FenceHalf(SecretKind k) => k == SecretKind.Lab ? new Vector2(62f, 58f) : new Vector2(72f, 66f);
+
+    static Vector3 Ground(Vector2 w) => new Vector3(w.x, PoiSystem.Height(w), w.y);
+
+    // Local (site frame) point -> world, on the ground.
+    static Vector3 GroundLocal(PoiPlan plan, Vector2 local) => Ground(plan.World(local));
+
+    // A dense real-conifer forest around the fenced area with a lane out towards the base (+Z); trunks are solid.
     static void PlantForest(Site site, Transform parent, int seed)
     {
         var rng = new System.Random(seed ^ 0x51);
         var plan = site.plan;
-        float inner = site.radius + 4f, outer = site.radius + 120f;
-        var verts = new List<Vector3>(); var tris = new List<int>(); var cols = new List<Color32>();
+        Vector2 fh = FenceHalf(site.kind);
+        float reach = Mathf.Max(fh.x, fh.y) + 110f;
         var go = new GameObject("Forest") { layer = MapLayers.Scenery };
         go.transform.SetParent(parent, false);
+        string[] species = { "Tree_Spruce", "Tree_Spruce", "Tree_Pine", "Tree_Spruce_Small", "Tree_Pine", "Tree_Dead" };
         int count = 0;
-        for (int tries = 0; tries < 2600 && count < 900; tries++)
+        for (int tries = 0; tries < 3200 && count < 650; tries++)
         {
-            float a = (float)rng.NextDouble() * Mathf.PI * 2f;
-            float r = Mathf.Sqrt(Mathf.Lerp(inner * inner, outer * outer, (float)rng.NextDouble()));
-            Vector2 local = new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * r;
-            if (local.y > 0f && Mathf.Abs(local.x) < 8f) continue;                      // the lane out (towards +Z)
-            Vector2 w = plan.World(local);
-            Vector3 pos = new Vector3(w.x, PoiSystem.Height(w), w.y);
-            float scale = 0.8f + (float)rng.NextDouble() * 0.7f;
-            AddTree(verts, tris, cols, pos, scale, rng);
+            Vector2 local = new Vector2(((float)rng.NextDouble() * 2f - 1f) * reach, ((float)rng.NextDouble() * 2f - 1f) * reach);
+            if (Mathf.Abs(local.x) < fh.x + 7f && Mathf.Abs(local.y) < fh.y + 7f) continue;      // keep the fence line clear
+            if (local.y > 0f && Mathf.Abs(local.x) < 9f) continue;                              // the lane out (towards +Z)
+            float edge = Mathf.Max(Mathf.Abs(local.x) - fh.x, Mathf.Abs(local.y) - fh.y);
+            // thinner towards the outside so the wood fades into the map
+            if ((float)rng.NextDouble() > Mathf.Lerp(1f, 0.25f, Mathf.Clamp01((edge - 7f) / 100f))) continue;
+            string name = species[rng.Next(species.Length)];
+            float scale = 0.85f + (float)rng.NextDouble() * 0.75f;
+            if (name == "Tree_Dead") scale = 0.8f + (float)rng.NextDouble() * 0.4f;
+            Vector3 pos = GroundLocal(plan, local);
+            var tree = SecretKit.Spawn(name, go.transform, pos, (float)rng.NextDouble() * 360f, scale);
+            if (tree == null) continue;
             var cap = go.AddComponent<CapsuleCollider>();
-            cap.center = go.transform.InverseTransformPoint(pos + Vector3.up * 2.5f);
-            cap.radius = 0.45f * scale; cap.height = 5f;
+            cap.center = go.transform.InverseTransformPoint(pos + Vector3.up * 2f);
+            cap.radius = 0.4f * scale; cap.height = 4f;
             count++;
+            // undergrowth: a stump or a fallen log beside some trees
+            if (rng.NextDouble() < 0.07)
+            {
+                Vector3 q = pos + new Vector3((float)rng.NextDouble() * 6f - 3f, 0f, (float)rng.NextDouble() * 6f - 3f);
+                q.y = PoiSystem.Height(new Vector2(q.x, q.z));
+                SecretKit.Spawn(rng.NextDouble() < 0.5 ? "Stump" : "Log_Pile_Fallen", go.transform, q, (float)rng.NextDouble() * 360f, 1.1f);
+            }
         }
-        var mesh = new Mesh { name = "SecretForest", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
-        mesh.SetVertices(verts); mesh.SetColors(cols); mesh.SetTriangles(tris, 0);
-        mesh.RecalculateNormals(); mesh.RecalculateBounds();
-        go.AddComponent<MeshFilter>().sharedMesh = mesh;
-        var mr = go.AddComponent<MeshRenderer>();
-        var mat = PoiMaterials.Get("Mat_Secret_Forest", Color.white, 0.05f);
-        mr.sharedMaterial = mat;
     }
 
-    static void AddTree(List<Vector3> v, List<int> t, List<Color32> c, Vector3 pos, float s, System.Random rng)
+    // A fence run a -> b (local points) from kit segments, with an optional gate gap (local distance range along the run).
+    static void FenceRun(Site site, Transform parent, string model, float segLen, Vector2 a, Vector2 b, float gapA, float gapB, bool wire)
     {
-        float g = 0.75f + (float)rng.NextDouble() * 0.25f;
-        var trunk = new Color32(70, 48, 30, 255);
-        var leaf = new Color32((byte)(18 * g), (byte)(66 * g), (byte)(30 * g), 255);
-        Ring(v, t, c, pos, 0.4f * s, 0.25f * s, 0f, 3f * s, 5, trunk, false);
-        for (int k = 0; k < 3; k++)
-            Ring(v, t, c, pos, (3.4f - k * 0.9f) * s, 0f, (2.2f + k * 2.6f) * s, (5.4f + k * 2.6f) * s, 7, leaf, true);
-    }
-
-    // Faceted frustum / cone: base ring at y0, top at y1 (rt = 0 -> point).
-    static void Ring(List<Vector3> v, List<int> t, List<Color32> c, Vector3 pos, float rb, float rt, float y0, float y1, int sides, Color32 col, bool cone)
-    {
-        if (cone) { rt = 0f; }
-        for (int i = 0; i < sides; i++)
+        var plan = site.plan;
+        float len = Vector2.Distance(a, b);
+        Vector2 dir = (b - a) / len;
+        int n = Mathf.Max(1, Mathf.CeilToInt(len / segLen));
+        float step = len / n;
+        for (int i = 0; i < n; i++)
         {
-            float a0 = i * Mathf.PI * 2f / sides, a1 = (i + 1) * Mathf.PI * 2f / sides;
-            Vector3 b0 = pos + new Vector3(Mathf.Sin(a0) * rb, y0, Mathf.Cos(a0) * rb), b1 = pos + new Vector3(Mathf.Sin(a1) * rb, y0, Mathf.Cos(a1) * rb);
-            Vector3 t0 = pos + new Vector3(Mathf.Sin(a0) * rt, y1, Mathf.Cos(a0) * rt), t1 = pos + new Vector3(Mathf.Sin(a1) * rt, y1, Mathf.Cos(a1) * rt);
-            int n = v.Count;
-            v.Add(b0); v.Add(b1); v.Add(t1); v.Add(t0);
-            for (int k = 0; k < 4; k++) c.Add(col);
-            t.Add(n); t.Add(n + 3); t.Add(n + 2); t.Add(n); t.Add(n + 2); t.Add(n + 1);
+            float t0 = i * step, t1 = t0 + step;
+            if (gapB > gapA && t1 > gapA + 0.01f && t0 < gapB - 0.01f) continue;
+            Vector2 wa = plan.World(a + dir * t0), wb = plan.World(a + dir * t1);
+            Vector2 d = wb - wa;
+            float yaw = Mathf.Atan2(-d.y, d.x) * Mathf.Rad2Deg;
+            Vector2 mid = (wa + wb) * 0.5f;
+            var seg = SecretKit.Spawn(model, parent, Ground(mid), yaw, 1f);
+            if (seg == null) return;
+            seg.transform.localScale = new Vector3(step / segLen, 1f, 1f);
+            SecretKit.AddBox(seg);
+            if (wire && i % 2 == 0)      // barbed-wire roll along the top of every other slab
+                SecretKit.Spawn("Barbed_Wire_Roll", parent, Ground(mid) + Vector3.up * 2.35f, yaw, 0.7f);
+        }
+    }
+
+    // Fence ring, gate, checkpoint dressing, lamps and the clutter of a base.
+    static void Perimeter(Site site, Transform parent, int seed)
+    {
+        var plan = site.plan;
+        var rng = new System.Random(seed ^ 0x77);
+        var root = new GameObject("Perimeter").transform;
+        root.SetParent(parent, false);
+        Vector2 h = FenceHalf(site.kind);
+        bool lab = site.kind == SecretKind.Lab;
+        string model = lab ? "Fence_Wire_Mesh" : "Fence_Concrete_Slab";
+        float seg = lab ? 3.1f : 3.4f;
+        const float gateHalf = 4.2f;
+        Vector2 c0 = new Vector2(-h.x, -h.y), c1 = new Vector2(h.x, -h.y), c2 = new Vector2(h.x, h.y), c3 = new Vector2(-h.x, h.y);
+        FenceRun(site, root, model, seg, c0, c1, 0f, 0f, !lab);
+        FenceRun(site, root, model, seg, c1, c2, 0f, 0f, !lab);
+        FenceRun(site, root, model, seg, c2, c3, h.x - gateHalf, h.x + gateHalf, !lab);     // runs +x -> -x, gap centred on x = 0
+        FenceRun(site, root, model, seg, c3, c0, 0f, 0f, !lab);
+        // double gate in the gap: two leaves
+        for (int s = -1; s <= 1; s += 2)
+        {
+            Vector2 w = plan.World(new Vector2(s * gateHalf * 0.5f, h.y));
+            var g = SecretKit.Spawn("Gate_Metal_Soviet", root, Ground(w), plan.Yaw + (s < 0 ? 180f : 0f), gateHalf / 4.1f);
+            if (g != null) SecretKit.AddBox(g);
+        }
+        // checkpoint dressing: offset barriers and hedgehogs force a slalom outside the gate, sandbag nests inside
+        Dress(site, root, "Hedgehog_Antitank", new Vector2(-6f, h.y + 11f), 20f, 1f, true);
+        Dress(site, root, "Hedgehog_Antitank", new Vector2(6.5f, h.y + 13f), 70f, 1f, true);
+        Dress(site, root, "Concrete_Barriers", new Vector2(-7f, h.y + 5f), 0f, 1f, true);
+        Dress(site, root, "Concrete_Barriers", new Vector2(7f, h.y + 8f), 0f, 1f, true);
+        Dress(site, root, "Sandbag_Nest", new Vector2(-9.5f, h.y - 4f), 180f, 1f, true);
+        Dress(site, root, "Sandbag_Nest", new Vector2(9.5f, h.y - 4f), 180f, 1f, true);
+        // lamps along the main axis
+        for (float z = h.y - 8f; z > -h.y + 10f; z -= 26f)
+        {
+            Dress(site, root, "Streetlamp_Soviet", new Vector2(-6f, z), 0f, 1f, false);
+            Dress(site, root, "Streetlamp_Soviet", new Vector2(6f, z), 180f, 1f, false);
+        }
+        if (lab)
+        {
+            Scatter(site, root, rng, "Radio_Mast", 1, h, 1f, true);
+            Scatter(site, root, rng, "Transformer_Substation", 1, h, 1f, true);
+            Scatter(site, root, rng, "Fuel_Tank_Horizontal", 2, h, 1f, true);
+            Scatter(site, root, rng, "Pipe_Stack", 2, h, 1f, true);
+            Scatter(site, root, rng, "Cable_Drum", 3, h, 1f, true);
+            Scatter(site, root, rng, "Gas_Cylinders", 2, h, 1f, true);
+            Scatter(site, root, rng, "Van_UAZ452_Bukhanka", 2, h, 1f, true);
+            Scatter(site, root, rng, "Concrete_Barriers", 4, h, 1f, true);
+            Scatter(site, root, rng, "Sandbag_Nest", 2, h, 1f, true);
+            Scatter(site, root, rng, "Stump", 3, h, 1.2f, false);
+        }
+        else
+        {
+            Scatter(site, root, rng, "Radio_Mast", 1, h, 1f, true);
+            Scatter(site, root, rng, "Transformer_Substation", 1, h, 1f, true);
+            Scatter(site, root, rng, "Tent_Military", 6, h, 1f, true);
+            Scatter(site, root, rng, "Campfire_Logs", 2, h, 1f, false);
+            Scatter(site, root, rng, "Fuel_Tank_Horizontal", 2, h, 1f, true);
+            Scatter(site, root, rng, "Trailer_Tank_Rusty", 1, h, 1f, true);
+            Scatter(site, root, rng, "Van_UAZ452_Bukhanka", 3, h, 1f, true);
+            Scatter(site, root, rng, "Tractor_Old", 1, h, 1f, true);
+            Scatter(site, root, rng, "Ammo_Crates_Stack", 4, h, 1f, true);
+            Scatter(site, root, rng, "Jerrycans_Group", 3, h, 1f, true);
+            Scatter(site, root, rng, "Sandbag_Nest", 5, h, 1f, true);
+            Scatter(site, root, rng, "Concrete_Barriers", 6, h, 1f, true);
+            Scatter(site, root, rng, "Hedgehog_Antitank", 5, h, 1f, true);
+        }
+    }
+
+
+    // Blender hero pieces (SX_Kit.fbx): the lab's underground-complex entrance and radar, the base's camo shelters and flag.
+    static void Heroes(Site site, Transform parent)
+    {
+        var plan = site.plan;
+        var root = new GameObject("Heroes").transform;
+        root.SetParent(parent, false);
+        if (site.kind == SecretKind.Lab)
+        {
+            var e = HeroAt(site, root, "SX_LabEntrance", new Vector2(0f, -40f), 0f, 11f);
+            if (e != null)
+            {
+                // Blender (x, y, z) -> Unity (-x, z, -y)
+                Col(e, new Vector3(0f, 2.6f, -0.5f), new Vector3(14f, 5.2f, 4f));       // portal block
+                Col(e, new Vector3(0f, 1.5f, -5.5f), new Vector3(18f, 3f, 11f));         // earth berm
+                Col(e, new Vector3(-9f, 1.5f, 4f), new Vector3(3.2f, 2.8f, 3f));         // guard booth
+            }
+            HeroAt(site, root, "SX_DishSite", new Vector2(-46f, -46f), 20f, 7f, true);
+        }
+        else
+        {
+            HeroAt(site, root, "SX_CamoShelter", new Vector2(-41f, -33f), 0f, 8f);
+            HeroAt(site, root, "SX_CamoShelter", new Vector2(41f, -33f), 0f, 8f);
+            HeroAt(site, root, "SX_Flagpole", new Vector2(-15f, 25f), 0f, 3f, true);
+        }
+    }
+
+    static GameObject HeroAt(Site site, Transform parent, string model, Vector2 local, float localYaw, float reserve, bool box = false)
+    {
+        var plan = site.plan;
+        var go = SecretKit.Spawn(model, parent, GroundLocal(plan, local), plan.WorldYaw(localYaw));
+        if (go == null) return null;
+        site.reserved.Add((local, reserve));
+        if (box) SecretKit.AddBox(go);
+        return go;
+    }
+
+    static void Col(GameObject go, Vector3 center, Vector3 size)
+    {
+        var h = new GameObject("Col") { layer = MapLayers.Scenery };
+        h.transform.SetParent(go.transform, false);
+        var bc = h.AddComponent<BoxCollider>();
+        bc.center = center; bc.size = size;
+    }
+
+    static void Dress(Site site, Transform parent, string model, Vector2 local, float localYaw, float scale, bool solid)
+    {
+        var plan = site.plan;
+        var go = SecretKit.Spawn(model, parent, GroundLocal(plan, local), plan.WorldYaw(localYaw), scale);
+        if (go != null && solid) SecretKit.AddBox(go);
+    }
+
+    static void Scatter(Site site, Transform parent, System.Random rng, string model, int count, Vector2 h, float scale, bool solid)
+    {
+        var plan = site.plan;
+        for (int i = 0; i < count; i++)
+        {
+            for (int tries = 0; tries < 40; tries++)
+            {
+                Vector2 l = new Vector2(((float)rng.NextDouble() * 2f - 1f) * (h.x - 6f), ((float)rng.NextDouble() * 2f - 1f) * (h.y - 6f));
+                if (plan.InBuilding(l, 5f)) continue;
+                if (Mathf.Abs(l.x) < 8f) continue;                  // the main axis stays open
+                bool res = false;
+                foreach (var q in site.reserved) if (Vector2.Distance(q.p, l) < q.r) { res = true; break; }
+                if (res) continue;
+                Dress(site, parent, model, l, (float)rng.NextDouble() * 360f, scale, solid);
+                break;
+            }
         }
     }
 
@@ -248,10 +419,10 @@ public class SecretSites : MonoBehaviour
             {
                 for (int tries = 0; tries < 60; tries++)
                 {
-                    float a = (float)rng.NextDouble() * Mathf.PI * 2f;
-                    float d = Mathf.Sqrt((float)rng.NextDouble()) * (site.radius + 18f);
-                    Vector2 local = new Vector2(Mathf.Sin(a), Mathf.Cos(a)) * d;
+                    Vector2 fh = FenceHalf(site.kind);
+                    Vector2 local = new Vector2(((float)rng.NextDouble() * 2f - 1f) * (fh.x - r - 3f), ((float)rng.NextDouble() * 2f - 1f) * (fh.y - r - 3f));
                     if (plan.InBuilding(local, r + 3.5f)) continue;
+                    if (Mathf.Abs(local.x) < 7f && local.y > fh.y - 24f) continue;               // keep the gate clear
                     bool clash = false;
                     foreach (var q in placed) if (Vector2.Distance(q.p, local) < q.r + r + 2f) { clash = true; break; }
                     if (clash) continue;

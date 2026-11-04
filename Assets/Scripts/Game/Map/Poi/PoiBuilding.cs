@@ -321,6 +321,8 @@ public static class PoiMaterials
             case PoiStyle.Silicate: wall = new Color(0.86f, 0.84f, 0.78f); trim = new Color(0.58f, 0.58f, 0.56f); break;
             case PoiStyle.Concrete: wall = new Color(0.60f, 0.60f, 0.57f); trim = new Color(0.44f, 0.44f, 0.43f); break;
             case PoiStyle.Industrial: wall = new Color(0.52f, 0.56f, 0.58f); trim = new Color(0.46f, 0.32f, 0.26f); break;
+            case PoiStyle.Military: wall = new Color(0.52f, 0.57f, 0.38f); trim = new Color(0.38f, 0.42f, 0.29f); break;     // olive drab
+            case PoiStyle.Clinical: wall = new Color(0.92f, 0.95f, 0.93f); trim = new Color(0.36f, 0.58f, 0.62f); break;      // lab white and teal
             default: wall = new Color(0.86f, 0.78f, 0.58f); trim = new Color(0.90f, 0.89f, 0.84f); break;   // plaster: sanatorium yellow, white trim
         }
         Color roof = s.roof == PoiRoof.Gable ? new Color(0.44f, 0.47f, 0.46f) : s.roof == PoiRoof.Sawtooth ? new Color(0.40f, 0.42f, 0.44f) : new Color(0.27f, 0.26f, 0.25f);

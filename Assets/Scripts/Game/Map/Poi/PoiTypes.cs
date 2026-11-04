@@ -27,7 +27,7 @@ public enum PoiRole
     Admin, Workshop, Warehouse, Lab, Dome, Bunker, Watchtower, Khrushchevka, School, Shop, Council, CultureHouse, Fountain
 }
 
-public enum PoiStyle { Plaster = 0, Brick, Panel, Silicate, Concrete, Industrial }
+public enum PoiStyle { Plaster = 0, Brick, Panel, Silicate, Concrete, Industrial, Military, Clinical }
 public enum PoiRoof { Flat = 0, Gable, Sawtooth }
 
 // One building of a plan, in the site's local frame (x right, z forward). The building's own front is its local +Z.

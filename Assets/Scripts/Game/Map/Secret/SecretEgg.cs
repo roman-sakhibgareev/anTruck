@@ -12,7 +12,7 @@ public class SecretEgg : MonoBehaviour
     public SecretSites.Site Site { get; private set; }
     public bool Popped { get; private set; }
     public float Radius => RadiusOf(kind);
-    float hp, maxHp, punch, phase, baseScale;
+    float hp, maxHp, punch, phase;
     Collider body;
 
     static Mesh eggMesh;
@@ -24,6 +24,11 @@ public class SecretEgg : MonoBehaviour
 
     public static SecretEgg Of(Collider c) => c == null ? null : c.GetComponentInParent<SecretEgg>();
 
+    static float LarvaScale(Kind k) => k == Kind.Small ? 1.5f : k == Kind.Big ? 2.6f : k == Kind.Giga ? 4.6f : 8.2f;
+    static MaterialPropertyBlock tintBlock;
+    Transform larva;
+    Vector3 larvaScale;
+
     public static SecretEgg Create(Transform parent, Kind kind, Vector3 pos, int id, SecretSites.Site site, float yaw)
     {
         var go = new GameObject($"Egg_{kind}_{id}") { layer = MapLayers.Scenery };
@@ -34,39 +39,79 @@ public class SecretEgg : MonoBehaviour
         e.maxHp = e.hp = HpOf(kind);
         e.phase = id * 0.9f;
         float r = RadiusOf(kind);
-        e.baseScale = r * 2f;
-        go.transform.localScale = Vector3.one * e.baseScale;
-        go.AddComponent<MeshFilter>().sharedMesh = EggMesh();
-        var mr = go.AddComponent<MeshRenderer>();
-        mr.sharedMaterial = PoiMaterials.Get("Mat_Egg_" + kind, ColorOf(kind), 0.7f);
-        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+        // a lumpy slime pad ...
+        var pad = new GameObject("Pad") { layer = MapLayers.Scenery };
+        pad.transform.SetParent(go.transform, false);
+        float padY = Mathf.Max(0.12f, r * 0.14f);
+        pad.transform.localScale = new Vector3(r * 1.25f, padY * 2f, r * 1.25f);
+        pad.AddComponent<MeshFilter>().sharedMesh = PadMesh();
+        var pr = pad.AddComponent<MeshRenderer>();
+        Color slime = ColorOf(kind);
+        pr.sharedMaterial = PoiMaterials.Get("Mat_EggPad_" + kind, Color.Lerp(slime, new Color(0.30f, 0.26f, 0.18f), 0.5f), 0.8f);
+        pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+        // ... with a fat larva on it. The FBX skin has no bones in the prefab (it would not draw), so the bind-pose mesh is
+        // shown as a plain mesh, wriggled by scale / rotation in Update.
+        var src = SecretKit.Get("A04_Larva");
+        SkinnedMeshRenderer lod0 = null;
+        if (src != null) foreach (var sm in src.GetComponentsInChildren<SkinnedMeshRenderer>(true)) if (sm.name.EndsWith("LOD0")) lod0 = sm;
+        if (lod0 != null)
+        {
+            var holder = new GameObject("LarvaHolder");
+            holder.transform.SetParent(go.transform, false);
+            holder.transform.localPosition = new Vector3(0f, padY * 1.4f, 0f);
+            e.larva = holder.transform;
+            var lg = new GameObject("Larva") { layer = MapLayers.Scenery };
+            lg.transform.SetParent(holder.transform, false);
+            float sc0 = LarvaScale(kind);
+            var bc = lod0.sharedMesh.bounds;
+            lg.transform.localScale = Vector3.one * sc0;
+            lg.transform.localPosition = new Vector3(-bc.center.x * sc0, -bc.min.y * sc0, -bc.center.z * sc0);
+            lg.AddComponent<MeshFilter>().sharedMesh = lod0.sharedMesh;
+            var lr = lg.AddComponent<MeshRenderer>();
+            lr.sharedMaterials = lod0.sharedMaterials;
+            if (tintBlock == null) tintBlock = new MaterialPropertyBlock();
+            tintBlock.Clear();
+            tintBlock.SetColor("_BaseColor", Color.Lerp(Color.white, slime, 0.6f));
+            lr.SetPropertyBlock(tintBlock);
+            e.larvaScale = Vector3.one;
+        }
         var sc = go.AddComponent<SphereCollider>();
-        sc.center = new Vector3(0f, 0.45f, 0f);
-        sc.radius = 0.5f;
+        sc.center = new Vector3(0f, r * 0.8f, 0f);
+        sc.radius = r;
         e.body = sc;
         return e;
     }
 
-    // Unit egg (height 1.0, widest 0.8 at 40%), standing on its base.
-    static Mesh EggMesh()
+    // Unit lumpy disc (radius 1, 0.5 high at the middle, dips to the edge), 14 segments.
+    static Mesh PadMesh()
     {
         if (eggMesh != null) return eggMesh;
-        const int segs = 10;
-        float[] ys = { 0f, 0.08f, 0.22f, 0.4f, 0.58f, 0.75f, 0.9f, 1f };
-        float[] rs = { 0.05f, 0.28f, 0.42f, 0.5f, 0.46f, 0.34f, 0.17f, 0f };
+        const int segs = 14;
         var v = new System.Collections.Generic.List<Vector3>(); var t = new System.Collections.Generic.List<int>();
-        for (int i = 0; i < ys.Length - 1; i++)
+        v.Add(new Vector3(0f, 0.5f, 0f));
+        float[] ring = { 0.55f, 0.9f, 1f };
+        float[] hy = { 0.42f, 0.2f, 0f };
+        for (int k = 0; k < ring.Length; k++)
             for (int s = 0; s < segs; s++)
             {
-                float a0 = s * Mathf.PI * 2f / segs, a1 = (s + 1) * Mathf.PI * 2f / segs;
-                int n = v.Count;
-                v.Add(new Vector3(Mathf.Sin(a0) * rs[i], ys[i], Mathf.Cos(a0) * rs[i]));
-                v.Add(new Vector3(Mathf.Sin(a1) * rs[i], ys[i], Mathf.Cos(a1) * rs[i]));
-                v.Add(new Vector3(Mathf.Sin(a1) * rs[i + 1], ys[i + 1], Mathf.Cos(a1) * rs[i + 1]));
-                v.Add(new Vector3(Mathf.Sin(a0) * rs[i + 1], ys[i + 1], Mathf.Cos(a0) * rs[i + 1]));
-                t.Add(n); t.Add(n + 3); t.Add(n + 2); t.Add(n); t.Add(n + 2); t.Add(n + 1);
+                float a = s * Mathf.PI * 2f / segs;
+                float lump = 1f + 0.18f * Mathf.Sin(s * 2.3f + k) + 0.1f * Mathf.Sin(s * 5.1f);
+                float rr = ring[k] * lump;
+                v.Add(new Vector3(Mathf.Sin(a) * rr, hy[k] + 0.05f * Mathf.Sin(s * 3.7f + k * 2f), Mathf.Cos(a) * rr));
             }
-        eggMesh = new Mesh { name = "SecretEgg" };
+        for (int s = 0; s < segs; s++)
+        {
+            int n = (s + 1) % segs;
+            t.Add(0); t.Add(1 + s); t.Add(1 + n);
+            for (int k = 0; k < ring.Length - 1; k++)
+            {
+                int a0 = 1 + k * segs + s, a1 = 1 + k * segs + n, b0 = 1 + (k + 1) * segs + s, b1 = 1 + (k + 1) * segs + n;
+                t.Add(a0); t.Add(b0); t.Add(b1); t.Add(a0); t.Add(b1); t.Add(a1);
+            }
+        }
+        eggMesh = new Mesh { name = "SecretEggPad" };
         eggMesh.SetVertices(v); eggMesh.SetTriangles(t, 0);
         eggMesh.RecalculateNormals(); eggMesh.RecalculateBounds();
         return eggMesh;
@@ -74,10 +119,12 @@ public class SecretEgg : MonoBehaviour
 
     void Update()
     {
-        if (Popped) return;
+        if (Popped || larva == null) return;
         punch = Mathf.MoveTowards(punch, 0f, Time.deltaTime * 3f);
-        float pulse = 1f + 0.025f * Mathf.Sin(Time.time * 2.2f + phase) + punch * 0.12f;
-        transform.localScale = new Vector3(baseScale * pulse, baseScale * (1f + (pulse - 1f) * 0.6f), baseScale * pulse);
+        float s = Time.time * 1.7f + phase;
+        float breathe = 1f + 0.05f * Mathf.Sin(s) + punch * 0.15f;
+        larva.localScale = new Vector3(1f + (breathe - 1f) * 0.4f, breathe, 1f + 0.03f * Mathf.Sin(s * 1.3f));
+        larva.localRotation = Quaternion.Euler(Mathf.Sin(s * 0.7f) * 2f, Mathf.Sin(s * 0.45f) * 6f, Mathf.Sin(s * 0.9f + 1f) * 2.5f);
     }
 
     public void Hurt(float damage)
