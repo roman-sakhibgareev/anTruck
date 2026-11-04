@@ -200,7 +200,9 @@ public partial class AnthillSystem : MonoBehaviour
                 UpdateQueenFlight(h);   // a queen who got out of the ruins can still get away
                 SyncMounds(h);
                 h.ruinsTimer -= t;
-                if (h.ruinsTimer <= 0f)
+                // A queen still running for her life keeps the ruins registered: removing the group
+                // would despawn her in front of the player (BROOD_WAVES.md).
+                if (h.ruinsTimer <= 0f && !(h.hasQueen && h.queenFleeing))
                 {
                     // Whoever is still around keeps fighting on its own; the rest is gone.
                     for (int k = h.ants.Count - 1; k >= 0; k--) ants.MakeFeral(h.ants[k]);
