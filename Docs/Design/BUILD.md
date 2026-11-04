@@ -97,6 +97,7 @@ Known gaps: migration and menu title not run yet; Quest/other UI texts mentionin
 - Nothing pushed; no other PC tested; new features unverified in the player.
 - 2026-10-17: renamed game to anTruck (settings, menu title, build paths, save migration); not compiled or built.
 - 2026-11-01: F1 debug overlay no longer stubbed out in release builds (`DebugOverlay.cs` gate removed), so friend builds have it. Rule added to CLAUDE.md: bump `bundleVersion` before every zip.
+- 2026-11-04: v0.2.7 friend build (`Builds/anTruck_v0.2.7.zip`, 345.6 MB): Build Scene + `BuildGame` succeeded (1177 MB, 0 errors); includes outposts, crit cards, calm night music. Not smoke-tested. Built from the working tree.
 - 2026-11-02: v0.2.6 friend build (`Builds/anTruck_v0.2.6.zip`, 341.3 MB, 214 entries): v0.2.5 + ants x1.5 angrier (6ebf75f). Build Scene + `BuildGame` succeeded (0 errors). Not smoke-tested. Built from the working tree.
 - 2026-11-02: v0.2.5 friend build (`Builds/anTruck_v0.2.5.zip`, 341.3 MB, 214 entries, README_TEST.txt kept): Build Scene + `BuildGame` succeeded (1162 MB, 0 errors), includes tyre tracks/gibs/blood + quests (85f9eda), per-truck guns (2737300), legs under 10% HP + queen flight (c95baea). Not smoke-tested. Built from the working tree.
 - 2026-11-02: v0.2.4 friend build (`Builds/anTruck_v0.2.4.zip`, 341.3 MB, 214 entries, README_TEST.txt from the previous build kept): Build Scene + `BuildGame` succeeded (1162 MB, 0 errors), includes Ant Director work (860a021). Not smoke-tested. Built from the working tree.
