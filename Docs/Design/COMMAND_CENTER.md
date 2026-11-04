@@ -1,0 +1,1 @@
+- 2026-11-04: K map launch panel moved to overlay the top of the side column (it was below the 26-row legend, off screen); corner minimap hides while the big map is open.

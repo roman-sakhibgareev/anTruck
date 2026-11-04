@@ -235,7 +235,7 @@ public class MinimapUI : MonoBehaviour
         }
         if (started) MapIntel.Tick(anthills, settings);     // once per frame (vision, memory, fog picture)
         bool inGarage = gm != null && gm.garage != null && gm.garage.IsOpen;
-        bool visible = started && !inGarage && (!fullMap || open);
+        bool visible = started && !inGarage && (fullMap ? open : !BigMapOpen);   // the corner minimap hides under the big map's side column
         if (frame.activeSelf != visible) frame.SetActive(visible);
         if (!visible) return;
         usedMarkers = 0;
@@ -565,7 +565,9 @@ public class MinimapUI : MonoBehaviour
         // Launch panel (only while targeting): target text, ПУСК / ОТМЕНА.
         nukePanel = new GameObject("NukePanel", typeof(RectTransform));
         nukePanel.transform.SetParent(frameTransform, false);
-        UIFactory.Place((RectTransform)nukePanel.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(14f, -LegendHeight - 500f), new Vector2(364f, -LegendHeight - 164f));
+        UIFactory.Place((RectTransform)nukePanel.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(14f, -440f), new Vector2(364f, -100f));   // over the top of the legend column (below it the panel ran off screen)
+        var nukeBg = SovietUI.SidePanel("NukeBg", nukePanel.transform);
+        UIFactory.Place(nukeBg.rectTransform, Vector2.zero, Vector2.one, new Vector2(-8f, -8f), new Vector2(8f, 8f));
         nukeLabel = SovietUI.Label("NukeText", nukePanel.transform, 19, TextAnchor.UpperLeft, false);
         UIFactory.Place(nukeLabel.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0f, 130f), new Vector2(0f, -70f));
         for (int i = 0; i < WarheadInfo.Count; i++)
