@@ -2134,7 +2134,7 @@ public partial class AntManager : MonoBehaviour
         BlastFx.Spawn(a.position, radius, DirtColor);
     }
 
-    // Comes up: the heave hurts a truck right on the spot.
+    // Comes up: dirt and a sound reveal it (no damage - it fights with its normal bite afterwards).
     void Surface(Ant a)
     {
         a.burrow = 4;
@@ -2142,14 +2142,6 @@ public partial class AntManager : MonoBehaviour
         a.position.y = GroundHeight(a.position);
         a.yOffset = -a.role.Height * a.eliteScale * 1.15f;
         if (a.visual != null) a.visual.SetActive(true);
-        float damage = settings.burrowPopDamage * Evolution.DamageMult(a.tier);
-        foreach (var t in TruckEntity.All)
-        {
-            if (!t.IsAlive || t.IgnoredByAnts) continue;
-            if (t.Trailers != null && t.Trailers.Count > 0) t.Trailers.Blast(a.position, settings.burrowPopRadius, damage, a.id);
-            if (Flat(t.ClosestHullPoint(a.position) - a.position).magnitude > settings.burrowPopRadius) continue;
-            WorldActions.ApplyDamage(t.Id, damage, a.id);
-        }
         BlastFx.Spawn(a.position, settings.burrowPopRadius, DirtColor);
         Sfx.Play(Sfx.Id.Squash, a.position, 0.8f, 0.6f);
     }

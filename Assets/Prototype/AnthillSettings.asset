@@ -759,7 +759,6 @@ MonoBehaviour:
   queenSpitMin: 2
   queenSpitMax: 4
   queenGuardRadius: 90
-  burrowPopDamage: 12
   burrowPopRadius: 4
   spitterShare:
   - 0

@@ -485,8 +485,7 @@ public class AnthillSettings : ScriptableObject
     public int queenSpitMin = 2, queenSpitMax = 4;
     [Tooltip("Soldiers the queen laid guard her: they fight any truck within this range of her (m) to the death - no leash, retreat or healing - else they run along with her.")]
     public float queenGuardRadius = 90f;
-    [Tooltip("The heave itself: damage to a truck within this radius when it comes up.")]
-    public float burrowPopDamage = 12f;
+    [Tooltip("Size of the dirt burst when it comes up (visual only, no damage).")]
     public float burrowPopRadius = 4f;
     [Tooltip("Acid spitter: share of soldiers by evolution tier 0..3.")]
     public float[] spitterShare = { 0f, 0.03f, 0.05f, 0.07f };
