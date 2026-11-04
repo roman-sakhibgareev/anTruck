@@ -476,6 +476,44 @@ public class DebugOptions : MonoBehaviour
 
     public void RestorePois() => PoiSystem.ResetWorld(null);
 
+    // ---- secret sites (SECRET_SITES.md) ----
+
+    public string SecretLabel(int i)
+    {
+        var all = SecretSites.All;
+        if (all.Count == 0) return "Секретные объекты: нет";
+        var s = all[Mathf.Clamp(i, 0, all.Count - 1)];
+        return $"{s.name}: яйца {s.total - s.popped}/{s.total}{(s.open ? ", открыт" : "")}";
+    }
+
+    public void TeleportToSecret(int i)
+    {
+        var all = SecretSites.All;
+        if (all.Count == 0 || truckBody == null) return;
+        var s = all[Mathf.Clamp(i, 0, all.Count - 1)];
+        Vector2 d = s.dir.sqrMagnitude > 1e-4f ? s.dir.normalized : Vector2.up;
+        Vector3 p = s.center + new Vector3(d.x, 0f, d.y) * (s.radius + 60f);
+        TeleportTruck(new Vector3(p.x, 0f, p.z));
+        truckBody.transform.rotation = Quaternion.LookRotation(new Vector3(-d.x, 0f, -d.y));
+        truckBody.rotation = truckBody.transform.rotation;
+    }
+
+    // Pops the eggs one by one (all = whole site, else one) so the brood and the "half popped" rule can be tested.
+    public void PopSecretEggs(int i, bool all)
+    {
+        var list = SecretSites.All;
+        if (list.Count == 0) return;
+        var s = list[Mathf.Clamp(i, 0, list.Count - 1)];
+        foreach (var e in s.eggs.ToArray())
+        {
+            if (e == null || e.Popped) continue;
+            e.Pop();
+            if (!all) break;
+        }
+    }
+
+    public void RestoreSecretSites() => SecretSites.ResetWorld(null);
+
     public void RemoveDummyTrucks()
     {
         for (int i = TruckEntity.All.Count - 1; i >= 0; i--)

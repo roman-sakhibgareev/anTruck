@@ -1889,7 +1889,7 @@ public partial class AntManager : MonoBehaviour
             * AntAdaptation.EliteChanceMul;   // counter-mutation: adapted ants turn elite more often
         if (Range(0f, 1f) >= chance) return;
         int n = rng.Next(settings.EliteMin(tier), settings.EliteMax(tier) + 1);
-        if (g.hunter) n = Mathf.Max(n, 2);
+        if (g.hunter || g.eliteBrood) n = Mathf.Max(n, 2);
         MakeElite(a, Elites.Roll(n, rng), Elites.MakeName(rng));
     }
 

@@ -45,7 +45,8 @@ public abstract class AntGroup
     // driving away and coming back must not re-roll them (see AntManager.ApplyElite).
     public readonly List<EliteData> elites = new List<EliteData>();
     public int plainStored;
-    public bool AlwaysElite => giants || hunter;
+    public bool eliteBrood;            // hatched from a secret-site egg (SecretSites): every soldier is an elite; not saved
+    public bool AlwaysElite => giants || hunter || eliteBrood;
     public int giantKind;              // …of this kind (AntRole.GiantType: the hive's variant)
 
     // Queen

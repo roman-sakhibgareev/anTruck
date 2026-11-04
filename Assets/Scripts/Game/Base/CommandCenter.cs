@@ -450,6 +450,7 @@ public class CommandCenter : MonoBehaviour
         MapDestructibles.Blast(point, radius, spec.propCaliber, spec.propPower);
         TruckWreck.Blast(point, radius, spec.propCaliber, spec.propPower);
         PoiSystem.Blast(point, radius, spec.propCaliber, spec.propPower);
+        SecretSites.Blast(point, radius, 6000f);
         MapGrass.Clear(point, big ? radius : radius * 0.6f);
 
         // Trucks caught inside (the player can drive into the zone during the flight).

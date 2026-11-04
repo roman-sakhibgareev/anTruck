@@ -388,6 +388,8 @@ public class ProjectileSystem : MonoBehaviour
                 else if (hitScenery)
                 {
                     var mound = hitStructure == null && sceneryHit.collider != null ? sceneryHit.collider.GetComponentInParent<AntMound>() : null;
+                    var egg = SecretEgg.Of(sceneryHit.collider);
+                    if (egg != null) egg.Hurt(damage * Difficulty.PlayerDamage(p.ownerId));
                     if (mound != null) mound.Damage(damage * Difficulty.PlayerDamage(p.ownerId));
                     if (hitStructure != null && FriendlyFire) WorldActions.ApplyDamage(hitStructure.id, damage, p.ownerId);
                     Vector3 dir = p.velocity.normalized;
@@ -583,6 +585,7 @@ public class ProjectileSystem : MonoBehaviour
         MapDestructibles.Blast(point, radius, p.weapon.CaliberMm, p.ammo == AmmoType.Explosive ? 4f : 1.5f);
         TruckWreck.Blast(point, radius, p.weapon.CaliberMm, p.ammo == AmmoType.Explosive ? 4f : 1.5f);
         PoiSystem.Blast(point, radius, p.weapon.CaliberMm, p.ammo == AmmoType.Explosive ? 4f : 1.5f);
+        SecretSites.Blast(point, radius, p.weapon.CaliberMm * (p.ammo == AmmoType.Explosive ? 8f : 3f));
         MapGrass.Clear(point, radius);
 
         Transform t = explosionPool.Count > 0 ? explosionPool.Pop() : CreateSphere("Burst", explosionMaterial);

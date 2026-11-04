@@ -90,6 +90,7 @@ public class GameManager : MonoBehaviour
         SetPause(PauseReason.Menu, true);
         // Points of interest (MAP_POI.md): built before the ants pick hill sites, so their colliders keep hills out.
         PoiSystem.Build(anthillSettings);
+        SecretSites.Build(anthillSettings);   // hidden research facility and military base (SECRET_SITES.md)
         towns = TownSystem.Create(this);   // what the POIs mean for the game (TOWNS.md)
     }
 
@@ -333,6 +334,7 @@ public class GameManager : MonoBehaviour
             MapDestructibles.ResetWorld(data.destroyedProps);
             TruckWreck.ResetWorld(data.wrecks, localTruck.Chassis);
             PoiSystem.ResetWorld(data.poiBuildings);
+            SecretSites.ResetWorld(data.secretPopped ?? new int[0]);
             towns.Begin(data.towns);
         }
         else
@@ -343,6 +345,7 @@ public class GameManager : MonoBehaviour
             MapDestructibles.ResetWorld(null);
             TruckWreck.ResetWorld(null, null);
             PoiSystem.ResetWorld(null);
+            SecretSites.ResetWorld(null);
             Seed = anthillSettings.useFixedSeed ? anthillSettings.seed : new System.Random().Next(1, int.MaxValue);
             GameTime = 0f;
             baseController.SetState(new BaseState());
@@ -433,6 +436,7 @@ public class GameManager : MonoBehaviour
             destroyedProps = MapDestructibles.CaptureDestroyed(),
             wrecks = TruckWreck.Capture(),
             poiBuildings = PoiSystem.Capture(),
+            secretPopped = SecretSites.CapturePopped(),
             towns = towns != null ? towns.Capture() : null,
             hiddenTrucks = hiddenTrucks != null ? hiddenTrucks.CaptureSpots() : null,
         };

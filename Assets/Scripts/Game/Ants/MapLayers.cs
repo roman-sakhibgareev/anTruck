@@ -11,6 +11,7 @@ public static class MapLayers
     // No road under 'pos' and no building / tree within 'radius' of it (anthill spots).
     public static bool IsFreeGround(Terrain terrain, Vector3 pos, float radius)
     {
+        if (SecretSites.Blocks(pos, radius)) return false;   // ants keep off the closed secret sites
         var data = terrain.terrainData;
         if (data.alphamapLayers > RoadLayer)
         {

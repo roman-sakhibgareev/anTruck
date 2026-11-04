@@ -37,6 +37,7 @@ public class SaveData
     public WreckSave[] wrecks;
     // Damaged buildings of the points of interest (PoiSystem, MAP_POI.md). null in older saves: all intact.
     public PoiBuildingSave[] poiBuildings;
+    public int[] secretPopped;          // popped eggs of the secret sites: site * 1000 + egg id (null in old saves = none)
     // POI gameplay (TownSystem, TOWNS.md): owners, pumps, caches, outposts, survivors, perks, missions. null in older saves: fresh state.
     public TownSave towns;
 }

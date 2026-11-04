@@ -34,7 +34,7 @@ public class DebugOverlay : MonoBehaviour
     CardTier? DebugTier => debugTier < 0 ? (CardTier?)null : (CardTier)debugTier;
     int debugAffix;
     int debugDebris;
-    int debugPoi;
+    int debugPoi; int debugSecret;
     int debugPerk;
     int debugWeapon;
     int debugHidden;
@@ -223,6 +223,13 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "→ к этому POI", () => options.TeleportToPoi(debugPoi));
         AddButton(() => "Ближайшее здание POI: -25% прочности", options.DamageNearestPoi);
         AddButton(() => "Починить все здания POI", options.RestorePois);
+        Group("Секретные объекты");
+        AddStepper(() => options.SecretLabel(debugSecret),
+            () => debugSecret = Mathf.Max(0, debugSecret - 1), () => debugSecret = Mathf.Min(Mathf.Max(0, SecretSites.All.Count - 1), debugSecret + 1));
+        AddButton(() => "→ к этому объекту", () => options.TeleportToSecret(debugSecret));
+        AddButton(() => "Вскрыть одно яйцо", () => options.PopSecretEggs(debugSecret, false));
+        AddButton(() => "Вскрыть все яйца", () => options.PopSecretEggs(debugSecret, true));
+        AddButton(() => "Вернуть все яйца", options.RestoreSecretSites);
         // POI gameplay (TownSystem, TOWNS.md).
         AddButton(() => TownSystem.Instance != null ? TownSystem.Instance.DebugLabel(debugPoi) : "Города: нет", () => { });
         AddButton(() => "Убить муравьёв и холмы этого POI", () => TownSystem.Instance?.DebugClearAnts(debugPoi));
