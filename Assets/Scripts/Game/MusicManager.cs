@@ -56,8 +56,7 @@ public class MusicManager : MonoBehaviour
             if (EnemyNearby(game)) lastFightSeen = Time.unscaledTime;
         }
         if (Time.unscaledTime - lastFightSeen < FightHold) return Mood.Fight;
-        var dn = DayNightCycle.Instance;
-        return dn != null && dn.IsNight ? Mood.Night : Mood.Calm;
+        return Mood.Calm;   // the dark night track (Mood.Night) is retired: calm tracks play at night too
     }
 
     static bool EnemyNearby(GameManager game)
