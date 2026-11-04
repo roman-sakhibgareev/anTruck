@@ -238,8 +238,27 @@ public class TruckStats : MonoBehaviour
     public float OrbRadiusGarageMultiplier { get; set; } = 1f;
     public float OrbPickupRadiusMultiplier => OrbRadiusCardMultiplier * OrbRadiusGarageMultiplier;
 
-    public float CritChance => Mathf.Clamp01(CardSum(UpgradeType.CritChance));
+    // Crit chance is a total over 3 levels: 0-100% rolls x1.5, 100-200% means every hit crits x1.5 and the
+    // extra fraction rolls x2, 200-300% means every hit crits x2 and the extra rolls x2.5 (cap 300%).
+    public float CritChance => Mathf.Clamp(CardSum(UpgradeType.CritChance), 0f, 3f);
     public float CritMultiplier => 1.5f * (1f + CardSum(UpgradeType.CritDamage));
+
+    static readonly float[] CritLevelBase = { 1.5f, 2f, 2.5f };
+
+    /// <summary>Rolls one shot's crit. Returns 1 when no crit, otherwise the damage multiplier (level base x crit-damage cards).</summary>
+    public float RollCrit(System.Random rng)
+    {
+        float c = CritChance;
+        if (c <= 0f) return 1f;
+        int level = Mathf.Min((int)c, 2);
+        float frac = c - level;
+        if (frac < 1f && rng.NextDouble() >= frac)
+        {
+            if (level == 0) return 1f;
+            level--;
+        }
+        return CritLevelBase[level] * (1f + CardSum(UpgradeType.CritDamage));
+    }
     public float DamageTakenMultiplier => Mathf.Max(0.4f, cardKeep[(int)UpgradeType.Plating]);
     // Skill cooldown cards: Π(1 − value), at most 60% shorter.
     public float SkillCooldownFactor(UpgradeType card) => Mathf.Max(0.4f, cardKeep[(int)card]);

@@ -615,8 +615,9 @@ public class WeaponController : MonoBehaviour
         // Level-up cards: every projectile rolls a crit on its own.
         for (int i = 0; i < pellets; i++)
         {
-            bool crit = cards != null && cards.CritChance > 0f && rng.NextDouble() < cards.CritChance;
-            float shotDamage = crit ? damage * cards.CritMultiplier : damage;
+            float critMul = cards != null ? cards.RollCrit(rng) : 1f;
+            bool crit = critMul > 1f;
+            float shotDamage = damage * critMul;
             bool freePierce = weapon.piercingChance > 0f && rng.NextDouble() < weapon.piercingChance;
             projectiles.Fire(weapon, ownerId, muzzle.position, SpreadDirection(forward, Stats.Spread), shotDamage, range, ammo, crit, freePierce, antTarget);
         }
