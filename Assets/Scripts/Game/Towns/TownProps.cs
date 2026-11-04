@@ -106,30 +106,148 @@ public static class TownProps
         return l;
     }
 
-    // Outpost: sandbag ring, a flag pole and a lamp.
+    // ---- Outpost compound (placeholder primitives until Blender kit row 42 arrives) ----
+    // Local frame: +Z faces the POI, a 24 x 24 m yard. Truck gate (striped barrier) at the back (-Z), an open
+    // front (+Z) closed only by tank hedgehogs. Nothing here has a collider, so the truck never snags.
+
+    // Height of the ground under a local point, relative to the root (keeps walls on slopes).
+    static float Gy(Transform root, Vector3 local)
+    {
+        Vector3 w = root.TransformPoint(local);
+        return PoiSystem.Height(new Vector2(w.x, w.z)) - root.position.y;
+    }
+
+    static GameObject Piece(PrimitiveType type, Transform root, Vector3 local, Vector3 scale, Material mat)
+    {
+        local.y += Gy(root, new Vector3(local.x, 0f, local.z));
+        return Prim(type, root, local, scale, mat);
+    }
+
+    // Three courses of sandbags between a and b (local XZ), segments jittered a little.
+    static void SandWall(Transform root, Vector2 a, Vector2 b, Material sandA, Material sandB, System.Random rng)
+    {
+        Vector2 d = b - a;
+        float len = d.magnitude;
+        int n = Mathf.Max(1, Mathf.CeilToInt(len / 3f));
+        float yaw = Mathf.Atan2(d.x, d.y) * Mathf.Rad2Deg;
+        for (int k = 0; k < n; k++)
+        {
+            Vector2 c = a + d * ((k + 0.5f) / n);
+            float seg = len / n;
+            for (int row = 0; row < 3; row++)
+            {
+                var go = Piece(PrimitiveType.Cube, root, new Vector3(c.x, 0.32f + row * 0.56f, c.y),
+                    new Vector3(1.5f - row * 0.2f, 0.58f, seg * 0.97f), (row & 1) == 0 ? sandA : sandB);
+                go.transform.localRotation = Quaternion.Euler(0f, yaw + ((float)rng.NextDouble() - 0.5f) * 5f, 0f);
+            }
+        }
+    }
+
+    static void Hedgehog(Transform root, Vector3 pos, Material mat)
+    {
+        var h = new GameObject("Hedgehog").transform;
+        h.SetParent(root, false);
+        pos.y += Gy(root, pos);
+        h.localPosition = pos;
+        Prim(PrimitiveType.Cube, h, new Vector3(0f, 0.85f, 0f), new Vector3(0.18f, 2.2f, 0.18f), mat).transform.localRotation = Quaternion.Euler(40f, 0f, 0f);
+        Prim(PrimitiveType.Cube, h, new Vector3(0f, 0.85f, 0f), new Vector3(0.18f, 2.2f, 0.18f), mat).transform.localRotation = Quaternion.Euler(0f, 60f, 40f);
+        Prim(PrimitiveType.Cube, h, new Vector3(0f, 0.85f, 0f), new Vector3(0.18f, 2.2f, 0.18f), mat).transform.localRotation = Quaternion.Euler(0f, 120f, -40f);
+    }
+
+    static void LampPost(Transform root, Vector3 pos, Material wood, Material bulb)
+    {
+        Piece(PrimitiveType.Cube, root, new Vector3(pos.x, 1.9f, pos.z), new Vector3(0.3f, 3.8f, 0.3f), wood);
+        Piece(PrimitiveType.Cube, root, new Vector3(pos.x, 3.9f, pos.z), new Vector3(0.7f, 0.12f, 0.7f), wood);
+        Piece(PrimitiveType.Sphere, root, new Vector3(pos.x, 3.6f, pos.z), Vector3.one * 0.4f, bulb);
+    }
+
+    // Outpost: sandbag-walled yard with a gate and booth, command tent, camo canopy over crates and barrels,
+    // tank hedgehogs, a flag and corner lamps.
     public static GameObject Outpost(Transform parent, Vector3 world, float yaw)
     {
         var root = new GameObject("Outpost");
         root.transform.SetParent(parent, false);
         root.transform.SetPositionAndRotation(world, Quaternion.Euler(0f, yaw, 0f));
-        var sand = M("Mat_Town_Sandbag", new Color(0.55f, 0.50f, 0.36f));
+        var t = root.transform;
+        var rng = new System.Random(7);
+        var sandA = M("Mat_Town_Sandbag", new Color(0.55f, 0.50f, 0.36f));
+        var sandB = M("Mat_Town_Sandbag2", new Color(0.48f, 0.43f, 0.30f));
         var dark = M("Mat_Poi_Dark_Metal", new Color(0.20f, 0.19f, 0.18f), 0.2f);
         var red = M("Mat_Town_PumpRed", new Color(0.62f, 0.12f, 0.08f));
-        for (int i = 0; i < 10; i++)
+        var white = M("Mat_Town_PumpWhite", new Color(0.85f, 0.83f, 0.76f));
+        var wood = M("Mat_Town_Logs", new Color(0.36f, 0.26f, 0.17f));
+        var olive = M("Mat_Town_Olive", new Color(0.30f, 0.34f, 0.20f));
+        var canvas = M("Mat_Town_Canvas", new Color(0.34f, 0.38f, 0.24f));
+        var net = M("Mat_Town_CamoNet", new Color(0.22f, 0.28f, 0.16f));
+        var yellow = M("Mat_Town_Star", new Color(0.9f, 0.75f, 0.15f));
+        var bulb = M("Mat_Town_LampBulb", new Color(1f, 0.85f, 0.55f), 0.9f);
+        var blue = M("Mat_Town_BarrelBlue", new Color(0.18f, 0.28f, 0.42f));
+
+        // Perimeter: back wall with a 7 m gate, side walls, front wall with a 9 m opening.
+        const float H = 12f;
+        SandWall(t, new Vector2(-H, -H), new Vector2(-3.5f, -H), sandA, sandB, rng);
+        SandWall(t, new Vector2(3.5f, -H), new Vector2(H, -H), sandA, sandB, rng);
+        SandWall(t, new Vector2(-H, H), new Vector2(-4.5f, H), sandA, sandB, rng);
+        SandWall(t, new Vector2(4.5f, H), new Vector2(H, H), sandA, sandB, rng);
+        SandWall(t, new Vector2(-H, -H), new Vector2(-H, H), sandA, sandB, rng);
+        SandWall(t, new Vector2(H, -H), new Vector2(H, H), sandA, sandB, rng);
+
+        // Gate: two posts, a raised red/white barrier, a sign and the guard booth.
+        Piece(PrimitiveType.Cube, t, new Vector3(-3.5f, 0.9f, -H), new Vector3(0.45f, 1.8f, 0.45f), dark);
+        Piece(PrimitiveType.Cube, t, new Vector3(3.5f, 0.9f, -H), new Vector3(0.45f, 1.8f, 0.45f), dark);
+        var pivot = new GameObject("Barrier").transform;
+        pivot.SetParent(t, false);
+        pivot.localPosition = new Vector3(-3.5f, 1.4f + Gy(t, new Vector3(-3.5f, 0f, -H)), -H);
+        pivot.localRotation = Quaternion.Euler(0f, 0f, 38f);
+        for (int k = 0; k < 7; k++)
+            Prim(PrimitiveType.Cube, pivot, new Vector3(0.5f + k, 0f, 0f), new Vector3(1f, 0.2f, 0.2f), (k & 1) == 0 ? red : white);
+        Piece(PrimitiveType.Cube, t, new Vector3(5.5f, 1.2f, -H - 1.2f), new Vector3(0.18f, 2.4f, 0.18f), wood);
+        Piece(PrimitiveType.Cube, t, new Vector3(5.5f, 2.2f, -H - 1.3f), new Vector3(2.6f, 1f, 0.1f), red);
+        Piece(PrimitiveType.Cube, t, new Vector3(5.5f, 2.2f, -H - 1.37f), new Vector3(2.2f, 0.14f, 0.06f), white);
+        Piece(PrimitiveType.Cube, t, new Vector3(-6.5f, 1.3f, -H + 2f), new Vector3(2.6f, 2.6f, 2.4f), wood);
+        Piece(PrimitiveType.Cube, t, new Vector3(-6.5f, 2.75f, -H + 2f), new Vector3(3.3f, 0.22f, 3.1f), dark);
+        Piece(PrimitiveType.Cube, t, new Vector3(-5.18f, 1.7f, -H + 2f), new Vector3(0.05f, 0.8f, 1.2f), dark);
+
+        // Command tent (west side): box walls and two canvas roof panels.
+        Piece(PrimitiveType.Cube, t, new Vector3(-7.5f, 0.55f, -1.5f), new Vector3(5.2f, 1.1f, 4f), canvas);
+        Piece(PrimitiveType.Cube, t, new Vector3(-7.5f, 1.95f, -2.5f), new Vector3(5.4f, 0.1f, 2.7f), canvas).transform.localRotation = Quaternion.Euler(-38f, 0f, 0f);
+        Piece(PrimitiveType.Cube, t, new Vector3(-7.5f, 1.95f, -0.5f), new Vector3(5.4f, 0.1f, 2.7f), canvas).transform.localRotation = Quaternion.Euler(38f, 0f, 0f);
+        Piece(PrimitiveType.Cube, t, new Vector3(-7.5f, 0.35f, 0.9f), new Vector3(2.2f, 0.7f, 0.7f), wood);   // bench
+        Piece(PrimitiveType.Cube, t, new Vector3(-10.4f, 0.75f, -1.5f), new Vector3(0.6f, 1.5f, 1.2f), olive);   // radio set
+
+        // Camo canopy over ammo crates and barrels (east side).
+        foreach (var sx in new[] { -3f, 3f })
+            foreach (var sz in new[] { -2.5f, 2.5f })
+                Piece(PrimitiveType.Cube, t, new Vector3(7.5f + sx, 1.7f, -5f + sz), new Vector3(0.22f, 3.4f, 0.22f), wood);
+        Piece(PrimitiveType.Cube, t, new Vector3(7.5f, 3.45f, -5f), new Vector3(7f, 0.1f, 5.8f), net);
+        for (int i = 0; i < 6; i++)
         {
-            if (i == 0) continue;   // a gap: the way in
-            float a = i / 10f * Mathf.PI * 2f;
-            var bag = Prim(PrimitiveType.Cube, root.transform, new Vector3(Mathf.Sin(a) * 11f, 0.5f, Mathf.Cos(a) * 11f), new Vector3(6.5f, 1f, 1.2f), sand);
-            bag.transform.localRotation = Quaternion.Euler(0f, a * Mathf.Rad2Deg + 90f, 0f);
+            var c = Piece(PrimitiveType.Cube, t, new Vector3(5.5f + (i % 3) * 1.4f, 0.4f + (i / 3) * 0.8f, -6.4f), new Vector3(1.3f, 0.78f, 0.9f), olive);
+            c.transform.localRotation = Quaternion.Euler(0f, ((float)rng.NextDouble() - 0.5f) * 14f, 0f);
         }
-        Prim(PrimitiveType.Cylinder, root.transform, new Vector3(-3f, 4f, -3f), new Vector3(0.12f, 4f, 0.12f), dark);
-        Prim(PrimitiveType.Cube, root.transform, new Vector3(-2.2f, 7.3f, -3f), new Vector3(1.6f, 1f, 0.04f), red);
+        for (int i = 0; i < 5; i++)
+            Piece(PrimitiveType.Cylinder, t, new Vector3(6.2f + (i % 3) * 1.1f, 0.55f, -3.2f + (i / 3) * 1.1f), new Vector3(0.9f, 0.55f, 0.9f), i == 2 ? blue : red);
+
+        // Tank hedgehogs in the front opening, lamp posts at the corners.
+        Hedgehog(t, new Vector3(-6.5f, 0f, H + 1.5f), dark);
+        Hedgehog(t, new Vector3(6.5f, 0f, H + 1.5f), dark);
+        Hedgehog(t, new Vector3(-9f, 0f, H + 3f), dark);
+        foreach (var cx in new[] { -H, H })
+            foreach (var cz in new[] { -H, H })
+                LampPost(t, new Vector3(cx, 0f, cz), wood, bulb);
+
+        // Flag on a tall pole with a star.
+        Piece(PrimitiveType.Cylinder, t, new Vector3(0f, 4.5f, 6f), new Vector3(0.14f, 4.5f, 0.14f), dark);
+        Piece(PrimitiveType.Cube, t, new Vector3(1.2f, 8.1f, 6f), new Vector3(2.4f, 1.4f, 0.04f), red);
+        Piece(PrimitiveType.Cube, t, new Vector3(0.8f, 8.1f, 5.97f), new Vector3(0.45f, 0.45f, 0.03f), yellow).transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+        Piece(PrimitiveType.Cube, t, new Vector3(0f, 0.3f, 6f), new Vector3(1.4f, 0.6f, 1.4f), sandA);
+
         var lamp = new GameObject("Lamp").AddComponent<Light>();
-        lamp.transform.SetParent(root.transform, false);
+        lamp.transform.SetParent(t, false);
         lamp.transform.localPosition = new Vector3(0f, 6f, 0f);
         lamp.type = LightType.Point;
         lamp.color = new Color(1f, 0.85f, 0.6f);
-        lamp.range = 30f;
+        lamp.range = 32f;
         lamp.intensity = 2f;
         return root;
     }
