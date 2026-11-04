@@ -560,7 +560,7 @@ public class DebugOverlay : MonoBehaviour
         FpsStress.Update(options, Time.deltaTime);
         stressText.text = FpsStress.Active ? FpsStress.Label(ants.AliveCount, fps) : "";
 
-        if (kb != null && DevMode.Enabled && kb.f7Key.wasPressedThisFrame) RunAudit(false);
+        if (kb != null && DevMode.Enabled && !MinimapUI.BigMapOpen && kb.f7Key.wasPressedThisFrame) RunAudit(false);   // F7 on the big map = teleport (MinimapUI)
         if (kb != null && DevMode.Enabled && kb.f5Key.wasPressedThisFrame) showCoords = !showCoords;
         var truck = showCoords ? game.LocalTruck : null;
         if (truck != null)

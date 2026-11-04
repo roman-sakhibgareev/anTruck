@@ -131,12 +131,26 @@ public class MinimapUI : MonoBehaviour
         }
         if (!mouse.leftButton.isPressed) dragging = false;
         if (mouse.leftButton.wasPressedThisFrame && inside) pressPos = pos;
+        // Dev: F7 over the open big map teleports the truck to the point under the cursor.
+        if (inside && kb != null && DevMode.Enabled && kb.f7Key.wasPressedThisFrame) TeleportTo(pos);
         if (targeting && inside && mouse.leftButton.wasReleasedThisFrame && (pos - pressPos).sqrMagnitude < 64f) PickTarget(pos);
         if (dragging)
         {
             Vector2 d = mouse.delta.ReadValue() / (scale * Mathf.Max(0.01f, canvas.scaleFactor));
             panCenter -= new Vector3(d.x, 0f, d.y);
         }
+    }
+
+    void TeleportTo(Vector2 screen)
+    {
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(map, screen, null, out var local)) return;
+        Vector2 bl = local + Vector2.Scale(map.pivot, map.rect.size);
+        Vector3 c = Center;
+        var p = new Vector3(c.x + (bl.x - size * 0.5f) / scale, 0f, c.z + (bl.y - size * 0.5f) / scale);
+        p.x = Mathf.Clamp(p.x, terrain.transform.position.x + 30f, terrain.transform.position.x + terrain.terrainData.size.x - 30f);
+        p.z = Mathf.Clamp(p.z, terrain.transform.position.z + 30f, terrain.transform.position.z + terrain.terrainData.size.z - 30f);
+        var dbg = FindAnyObjectByType<DebugOptions>();
+        if (dbg != null) dbg.TeleportTruck(p);
     }
 
     // A click (not a drag) on the big map while targeting: the point under the cursor becomes the target.
