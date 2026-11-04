@@ -16,7 +16,7 @@ Status: built and play-tested 2026-11-04 (spawn, forest, eggs, brood, half-poppe
 |---|---|
 | Sites | 2: lab "Дубрава-7" (r 70), military base "Войсковая часть 4411" (r 80). Not in `PoiSystem.Sites`, so not on the map / radar. |
 | Placement | Seeded random spot: >=2000 m from base, >=200 m from POIs/villages, flat (<=8 m over footprint), free ground. Fully runtime, no map rebake. |
-| Hiding | Runtime forest of the project's own Spruce/Pine/Dead/stump/log models (<=650, thinning outwards) with a lane toward the base. Sites avoid wheat/sunflower fields (splat 3/4). |
+| Hiding | Not a ring: the site sits in a wood of the map's own species mix (lab = pine wood, base = mixed oak/birch), thinning over ~190 m in noisy copses and glades, no cleared lane (a thinner approach only). Every tree is destructible (`SecretWall`, kind Tree). Sites avoid wheat/sunflower fields. A uniform conifer ring with a lane was dropped 2026-11-04: it screamed 'secret here'. |
 | Perimeter | Solid opaque wall ring, 4.6 m (lab, pale) / 5.2 m (base, olive), posts + cap + barbed wire. The entrance is OPEN: two pillars with a lintel and the gate leaves swung back inside. Every panel, pillar and leaf is a `SecretWall` (destructible by shots, blasts and a fast truck, DebrisSystem concrete burst; not saved, restored on load). Checkpoint: hedgehog/barrier slalom, sandbags, lamps, props (vans, tanks, crates, tents, mast...). |
 | Eggs | A04_Larva mesh on a slime pad, tinted per kind. The prefab's skin has no bones (does not draw), so it is shown as a plain bind-pose mesh and wriggled by scale/rotation. Small x1.5, big x2.6, giga x4.6, mega x8.2. |
 | Paint | New `PoiStyle.Military` (olive) and `Clinical` (white/teal); barracks and HQ got gable roofs. |
@@ -34,3 +34,4 @@ Status: built and play-tested 2026-11-04 (spawn, forest, eggs, brood, half-poppe
 - 2026-11-04 polish: real forest, fence/gate/props, larva eggs, military/clinical paint, SX_Kit hero pieces.
 - 2026-11-04: Killdozer parked at the lab, BMP-2 under the base's camo net (kit entries, static box colliders).
 - 2026-11-04: walls rebuilt as tall solid destructible panels (the kit fence models were low and see-through); open gate.
+- 2026-11-04: forest redone to blend with the map (see Hiding).

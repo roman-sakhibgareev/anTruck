@@ -14,7 +14,7 @@ public class SecretKit : ScriptableObject
 
     public static readonly string[] Names =
     {
-        "Tree_Spruce", "Tree_Spruce_Small", "Tree_Pine", "Tree_Dead", "Stump", "Log_Pile_Fallen",
+        "Tree_Spruce", "Tree_Spruce_Small", "Tree_Birch_A", "Tree_Birch_Small", "Tree_Oak", "Tree_Willow", "Tree_Maple_Autumn", "Tree_Pine", "Tree_Dead", "Stump", "Log_Pile_Fallen",
         "Fence_Concrete_Slab", "Fence_Corrugated_Metal", "Fence_Wire_Mesh", "Gate_Metal_Soviet", "Barbed_Wire_Roll", "Sandbag_Nest", "Sandbag_Wall",
         "Hedgehog_Antitank", "Concrete_Barriers", "Tent_Military", "Streetlamp_Soviet", "A04_Larva",
         "Radio_Mast", "Transformer_Substation", "Fuel_Tank_Horizontal", "Pipe_Stack", "Cable_Drum", "Gas_Cylinders", "Silo_Concrete",

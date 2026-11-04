@@ -202,37 +202,49 @@ public class SecretSites : MonoBehaviour
     // Local (site frame) point -> world, on the ground.
     static Vector3 GroundLocal(PoiPlan plan, Vector2 local) => Ground(plan.World(local));
 
-    // A dense real-conifer forest around the fenced area with a lane out towards the base (+Z); trunks are solid.
+    // The wood the site hides in. It must not look like "a ring of trees around a secret": it uses the same species mix as the map's
+    // own woods (one mix per site), thins out slowly over ~190 m in noisy copses and glades, has no cleared lane (just a thinner
+    // approach), and every tree is destructible like the map's trees (a truck can plough through).
+    static readonly string[][] WoodMixes =
+    {
+        new[] { "Tree_Pine", "Tree_Spruce", "Tree_Spruce_Small", "Tree_Pine", "Tree_Birch_A", "Tree_Spruce" },                     // pine wood
+        new[] { "Tree_Oak", "Tree_Birch_A", "Tree_Willow", "Tree_Birch_Small", "Tree_Oak", "Tree_Spruce", "Tree_Maple_Autumn" },    // mixed wood
+    };
+
     static void PlantForest(Site site, Transform parent, int seed)
     {
         var rng = new System.Random(seed ^ 0x51);
         var plan = site.plan;
         Vector2 fh = FenceHalf(site.kind);
-        float reach = Mathf.Max(fh.x, fh.y) + 110f;
+        float reach = Mathf.Max(fh.x, fh.y) + 190f;
         var go = new GameObject("Forest") { layer = MapLayers.Scenery };
         go.transform.SetParent(parent, false);
-        string[] species = { "Tree_Spruce", "Tree_Spruce", "Tree_Pine", "Tree_Spruce_Small", "Tree_Pine", "Tree_Dead" };
+        var mix = WoodMixes[(int)site.kind % WoodMixes.Length];
+        float ox = (float)rng.NextDouble() * 500f, oz = (float)rng.NextDouble() * 500f;
         int count = 0;
-        for (int tries = 0; tries < 3200 && count < 650; tries++)
+        for (int tries = 0; tries < 6000 && count < 800; tries++)
         {
             Vector2 local = new Vector2(((float)rng.NextDouble() * 2f - 1f) * reach, ((float)rng.NextDouble() * 2f - 1f) * reach);
-            if (Mathf.Abs(local.x) < fh.x + 7f && Mathf.Abs(local.y) < fh.y + 7f) continue;      // keep the fence line clear
-            if (local.y > 0f && Mathf.Abs(local.x) < 9f) continue;                              // the lane out (towards +Z)
+            if (Mathf.Abs(local.x) < fh.x + 6f && Mathf.Abs(local.y) < fh.y + 6f) continue;      // keep the wall line clear
             float edge = Mathf.Max(Mathf.Abs(local.x) - fh.x, Mathf.Abs(local.y) - fh.y);
-            // thinner towards the outside so the wood fades into the map
-            if ((float)rng.NextDouble() > Mathf.Lerp(1f, 0.25f, Mathf.Clamp01((edge - 7f) / 100f))) continue;
-            string name = species[rng.Next(species.Length)];
-            float scale = 0.85f + (float)rng.NextDouble() * 0.75f;
-            if (name == "Tree_Dead") scale = 0.8f + (float)rng.NextDouble() * 0.4f;
+            float fade = Mathf.Lerp(1f, 0.04f, Mathf.Clamp01((edge - 6f) / 180f));
+            float noise = Mathf.PerlinNoise(local.x * 0.022f + ox, local.y * 0.022f + oz);       // copses and glades
+            float dens = fade * Mathf.Clamp01((noise - 0.25f) * 2.2f);
+            if (local.y > 0f && Mathf.Abs(local.x) < 16f) dens *= 0.3f;                          // a thinner approach, not an empty lane
+            if ((float)rng.NextDouble() > dens) continue;
+            string name = mix[rng.Next(mix.Length)];
+            float scale = 0.8f + (float)rng.NextDouble() * 0.8f;
             Vector3 pos = GroundLocal(plan, local);
             var tree = SecretKit.Spawn(name, go.transform, pos, (float)rng.NextDouble() * 360f, scale);
             if (tree == null) continue;
-            var cap = go.AddComponent<CapsuleCollider>();
-            cap.center = go.transform.InverseTransformPoint(pos + Vector3.up * 2f);
-            cap.radius = 0.4f * scale; cap.height = 4f;
+            var col = new GameObject("Col") { layer = MapLayers.Scenery };
+            col.transform.SetParent(tree.transform, false);
+            var cap = col.AddComponent<CapsuleCollider>();
+            cap.center = new Vector3(0f, 2f / scale, 0f);
+            cap.radius = 0.4f; cap.height = 4f / scale;
+            site.walls.Add(SecretWall.Add(tree, 90f, DestructKind.Tree, new Vector3(0.7f * scale, 5f * scale, 0.7f * scale)));
             count++;
-            // undergrowth: a stump or a fallen log beside some trees
-            if (rng.NextDouble() < 0.07)
+            if (rng.NextDouble() < 0.06)
             {
                 Vector3 q = pos + new Vector3((float)rng.NextDouble() * 6f - 3f, 0f, (float)rng.NextDouble() * 6f - 3f);
                 q.y = PoiSystem.Height(new Vector2(q.x, q.z));
