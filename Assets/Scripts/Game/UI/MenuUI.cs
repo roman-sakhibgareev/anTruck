@@ -113,6 +113,11 @@ public class MenuUI : MonoBehaviour
 
     // ---------- Confirm dialog ----------
 
+    // Death screen: start over in the current slot (its save is replaced).
+    public void ConfirmNewGame()
+        => Confirm("Начать новую игру?", "Текущая игра в этом слоте будет удалена, прогресс потерян.", "Начать заново", () => game.NewGame(SaveSystem.CurrentSlot, Difficulty.Current));
+
+
     void Confirm(string title, string detail, string yesText, Action onYes)
     {
         confirmText.text = $"{title}\n<size=26>{detail}</size>";
@@ -271,7 +276,7 @@ public class MenuUI : MonoBehaviour
 
         // Central metal plate with the buttons; the ants live on it.
         var plate = SovietUI.Panel("Plate", dim.transform);
-        UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 15f), new Vector2(610f, 820f));
+        UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 15f), new Vector2(610f, 880f));
         var banner = SovietUI.RedPlate("Banner", plate.transform);
         UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 345f), new Vector2(470f, 92f));
         var pTitle = SovietUI.Label("Title", banner.transform, 58, TextAnchor.MiddleCenter);
@@ -281,14 +286,16 @@ public class MenuUI : MonoBehaviour
         UIFactory.PlaceCentered(pauseDifficulty.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 283f), new Vector2(470f, 30f));
 
         PauseButton(plate.transform, "Продолжить (Esc)", () => game.SetPause(PauseReason.Escape, false), 230f);
-        PauseButton(plate.transform, "Сохранить игру", () => ShowSlots(SlotMode.Save), 160f);
-        PauseButton(plate.transform, "Загрузить игру", () => ShowSlots(SlotMode.Load), 90f);
-        PauseButton(plate.transform, "Карточки (C)", () => CardsPanel.Instance?.Show(game.LocalTruck.Stats.Picks, "КАРТОЧКИ ГРУЗОВИКА", false), 20f);
-        PauseButton(plate.transform, "Статистика", () => ShowStats(game.Stats, game.GameTime, $"Текущая игра · {Difficulty.Name(Difficulty.Current)}"), -50f);
-        PauseButton(plate.transform, "Настройки", () => ShowSettings(true), -120f);
-        PauseButton(plate.transform, "Помощь", () => helpMenu.SetActive(true), -190f);
-        PauseButton(plate.transform, "Выйти в меню", () => game.QuitToMenu(), -260f);
-        PauseButton(plate.transform, "Выйти из игры", () => game.QuitGame(), -330f);
+        PauseButton(plate.transform, "Сохранить игру", () => ShowSlots(SlotMode.Save), 164f);
+        PauseButton(plate.transform, "Загрузить игру", () => ShowSlots(SlotMode.Load), 98f);
+        PauseButton(plate.transform, "Карточки (C)", () => CardsPanel.Instance?.Show(game.LocalTruck.Stats.Picks, "КАРТОЧКИ ГРУЗОВИКА", false), 32f);
+        PauseButton(plate.transform, "Журнал (L)", () => JournalPanel.Instance?.Show(false), -34f);
+        PauseButton(plate.transform, "Статистика", () => ShowStats(game.Stats, game.GameTime, $"Текущая игра · {Difficulty.Name(Difficulty.Current)}"), -100f);
+        PauseButton(plate.transform, "Настройки", () => ShowSettings(true), -166f);
+        PauseButton(plate.transform, "Помощь", () => helpMenu.SetActive(true), -232f);
+        PauseButton(plate.transform, "Выйти в меню", () => game.QuitToMenu(), -298f);
+        PauseButton(plate.transform, "Выйти из игры", () => game.QuitGame(), -364f);
+        
         SovietUI.Ants(plate.transform, 7);
 
         // Small panel, top right: which mounted weapons go manual when T is pressed.

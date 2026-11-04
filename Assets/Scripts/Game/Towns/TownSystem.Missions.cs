@@ -27,6 +27,9 @@ public partial class TownSystem
         if (saved != null && saved.missions != null)
             foreach (var m in saved.missions) if (m != null && m.site >= 0 && m.site < sites.Count) missions.Add(m);
         missionsRefreshAt = saved != null ? saved.missionsRefreshAt : 0f;
+        journal.Clear();
+        if (saved != null && saved.journal != null)
+            foreach (var j in saved.journal) if (j != null) journal.Add(j);
         missionsVersion++;
     }
 
@@ -34,6 +37,7 @@ public partial class TownSystem
     {
         save.missions = missions.ToArray();
         save.missionsRefreshAt = missionsRefreshAt;
+        save.journal = journal.ToArray();
     }
 
     void TickMissions()
@@ -59,7 +63,7 @@ public partial class TownSystem
             }
             if (Now > m.expiresAt || (!m.accepted && !StillValid(m)))
             {
-                if (m.accepted) Toast($"Задание провалено: {MissionTitle(m)}");
+                if (m.accepted) { Toast($"Задание провалено: {MissionTitle(m)}"); LogJournal(m, 1); }
                 missions.RemoveAt(i);
                 changed = true;
             }
@@ -153,6 +157,7 @@ public partial class TownSystem
         if (Truck != null && Truck.Experience != null) Truck.Experience.Add(m.rewardXp);
         Sfx.Play2D(Sfx.Id.LevelUp, 0.8f);
         Toast($"Задание выполнено: {MissionTitle(m)}. +{m.rewardBio} био, +{m.rewardXp} опыта");
+        LogJournal(m, 0);
     }
 
     public string MissionTitle(TownMissionSave m)

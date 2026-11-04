@@ -1,0 +1,49 @@
+using System.Collections.Generic;
+using System.Text;
+using UnityEngine;
+using UnityEngine.UI;
+
+// HUD tracker of the active tasks (accepted HQ missions and a live survivor signal): title, distance and
+// direction, time left. Under the ammo plate at the top right. A task is hidden from here with its button in
+// the journal (L). Built by GameUI; text refreshed at 4 Hz.
+public class TaskTrackerHud
+{
+    readonly GameObject root;
+    readonly Text text;
+    readonly List<TownSystem.TaskLine> lines = new List<TownSystem.TaskLine>();
+    readonly StringBuilder sb = new StringBuilder();
+    float timer;
+
+    public TaskTrackerHud(Transform parent)
+    {
+        root = new GameObject("TaskTracker", typeof(RectTransform));
+        root.transform.SetParent(parent, false);
+        UIFactory.Place((RectTransform)root.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-450f, -720f), new Vector2(-20f, -500f));
+        text = SovietUI.Label("Tasks", root.transform, SovietUI.Size.Body, TextAnchor.UpperRight, false, null, true);
+        text.supportRichText = true;
+        text.raycastTarget = false;
+        UIFactory.Stretch(text.rectTransform);
+        root.SetActive(false);
+    }
+
+    public void Update(Vector3 truckPos)
+    {
+        timer -= Time.unscaledDeltaTime;
+        if (timer > 0f) return;
+        timer = 0.25f;
+        var towns = TownSystem.Instance;
+        if (towns == null) { root.SetActive(false); return; }
+        towns.ActiveTasks(lines, truckPos);
+        sb.Clear();
+        foreach (var t in lines)
+        {
+            if (t.hidden) continue;
+            int mins = Mathf.Max(0, Mathf.CeilToInt(t.timeLeft / 60f));
+            sb.Append(SovietUI.Rich.Hi(t.title)).Append('\n')
+              .Append(SovietUI.Rich.Mute(SovietUI.Rich.Small(t.detail + $" · {mins} мин", SovietUI.Size.Small))).Append("\n\n");
+        }
+        bool any = sb.Length > 0;
+        if (any) text.text = sb.ToString().TrimEnd();
+        if (root.activeSelf != any) root.SetActive(any);
+    }
+}

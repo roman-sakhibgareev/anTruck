@@ -39,6 +39,7 @@ public class TownSave
     public int survivorPerk;        // perk the current group brings
     public TownMissionSave[] missions;
     public float missionsRefreshAt;
+    public TownJournalSave[] journal;
 }
 
 [Serializable]
@@ -52,6 +53,18 @@ public class TownMissionSave
     public bool accepted;
     public bool done;
     public int progress;            // kind-specific
+    public bool hidden;             // not shown in the HUD tracker (journal toggle)
+}
+
+// A finished or failed accepted mission, kept for the journal.
+[Serializable]
+public class TownJournalSave
+{
+    public string title;
+    public int result;              // 0 = done, 1 = failed
+    public int rewardBio;
+    public int rewardXp;
+    public float at;                // game time
 }
 
 public enum TownMissionKind { Clear = 0, Rescue = 1, Recover = 2, Hold = 3, Raze = 4 }

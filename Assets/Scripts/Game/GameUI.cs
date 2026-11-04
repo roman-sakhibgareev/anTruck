@@ -25,6 +25,7 @@ public class GameUI : MonoBehaviour
     GameObject hud;
     KillStreakHud streakHud;
     StartQuestHud questHud;
+    TaskTrackerHud taskHud;
     DriveGauges gauges;
     RectTransform hpFill, xpFill, cargoFill;
     Image cargoFillImage;
@@ -79,6 +80,9 @@ public class GameUI : MonoBehaviour
         var cards = new GameObject("CardsPanel");
         cards.transform.SetParent(transform, false);
         cards.AddComponent<CardsPanel>();
+        var journalGo = new GameObject("JournalPanel");
+        journalGo.transform.SetParent(transform, false);
+        journalGo.AddComponent<JournalPanel>();
     }
 
     // Context hint under the HUD (first match wins).
@@ -117,6 +121,7 @@ public class GameUI : MonoBehaviour
 
         if (streakHud != null) { if (game.Streak != null) streakHud.Bind(game.Streak); streakHud.Update(); }
         if (questHud != null) questHud.Update(game.anthills, game.LocalTruck != null ? game.LocalTruck.transform.position : Vector3.zero);
+        if (taskHud != null) taskHud.Update(game.LocalTruck != null ? game.LocalTruck.transform.position : Vector3.zero);
         // Text is rebuilt at 10 Hz (bars stay per frame): formatting ~10 strings every frame was steady GC garbage.
         hudTextTimer -= Time.unscaledDeltaTime;
         bool refreshText = hudTextTimer <= 0f;
@@ -723,6 +728,7 @@ public class GameUI : MonoBehaviour
 
         streakHud = new KillStreakHud(h);
         questHud = new StartQuestHud(h);
+        taskHud = new TaskTrackerHud(h);
         gauges = new DriveGauges(h);
         BuildLevelUpPanel(h);
         BuildDeathPanel(h);
@@ -862,6 +868,9 @@ public class GameUI : MonoBehaviour
 
         var cardsButton = SovietUI.Button("DeathCards", plate.transform, () => CardsPanel.Instance?.Show(deathCards, "КАРТОЧКИ УТРАЧЕНЫ", false), out deathCardsLabel, 28);
         UIFactory.PlaceCentered((RectTransform)cardsButton.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -208f), new Vector2(420f, 60f));
+        var restart = SovietUI.Button("DeathNewGame", plate.transform, () => game.menu?.ConfirmNewGame(), out var restartLabel, 24);
+        restartLabel.text = "Новая игра…";
+        UIFactory.PlaceCentered((RectTransform)restart.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -362f), new Vector2(320f, 48f));
         SovietUI.Ants(plate.transform, 6);
         deathPanel.SetActive(false);
     }
