@@ -296,12 +296,15 @@ public class TruckStats : MonoBehaviour
     // The gearing's top speed comes from the truck model's factory figure (TruckSpec.topSpeedKmh), scaled by the Speed stat.
     public float TopSpeed => Mathf.Min((car != null ? car.Profile.topSpeed * SpeedMultiplier : Speed) * TopSpeedCardMult, CarController.MaxSpeedMs);
 
-    public const float RegenBasePerSecond = 0.5f / 30f;
+    // Repair on the go heals a fraction of max HP: 1% per 10 s at the base rate. A card's roll counts RegenCardScale times
+    // (a Common +1-3% roll is +5-15% of the base rate, a Legendary one +70-125%).
+    public const float RegenBasePerSecond = 0.001f;   // fraction of max HP per second
+    public const float RegenCardScale = 5f;
     public bool HasRegen => regenCount > 0;
     // The first Regen card unlocks the base rate; every further one raises it by its value.
-    public float RegenPerSecond => regenCount > 0 ? RegenBasePerSecond * (1f + CardSum(UpgradeType.Regen) - regenFirstValue) : 0f;
+    public float RegenPerSecond => regenCount > 0 ? RegenBasePerSecond * (1f + RegenCardScale * (CardSum(UpgradeType.Regen) - regenFirstValue)) : 0f;
     // Rate after taking one more Regen card of this value (the first one only unlocks the base rate).
-    public float RegenPerSecondWith(float value) => regenCount > 0 ? RegenPerSecond + RegenBasePerSecond * value : RegenBasePerSecond;
+    public float RegenPerSecondWith(float value) => regenCount > 0 ? RegenPerSecond + RegenBasePerSecond * RegenCardScale * value : RegenBasePerSecond;
     // Damage factor of the truck skills (caltrops, thunder, fire nova): the weapon damage card ("Калибр")
     // plus any old skill-damage picks (those cards are no longer offered).
     public float SkillDamageFactor(UpgradeType oldSkillCard) => 1f + CardSum(UpgradeType.Damage) + CardSum(oldSkillCard);

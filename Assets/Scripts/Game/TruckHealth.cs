@@ -48,7 +48,7 @@ public class TruckHealth : MonoBehaviour, IDamageable
     void Update()
     {
         if (IsDead || Time.deltaTime <= 0f || !stats.HasRegen || State.health >= Max) return;
-        Heal(stats.RegenPerSecond * Time.deltaTime);
+        Heal(stats.RegenPerSecond * Max * Time.deltaTime);   // fraction of max HP per second
     }
 
     void OnStatsChanged()

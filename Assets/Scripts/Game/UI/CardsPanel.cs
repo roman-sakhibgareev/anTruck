@@ -149,7 +149,7 @@ public class CardsPanel : MonoBehaviour
               .Append("  <size=18>").Append(dots).Append("</size>\n");
             string effect = type == UpgradeType.Regen
                 ? (n == 1 ? Cards.RegenRate(TruckStats.RegenBasePerSecond)
-                          : Cards.RegenRate(TruckStats.RegenBasePerSecond * (1f + sum - first)) + " (" + Cards.Describe(type, sum - first) + ")")
+                          : Cards.RegenRate(TruckStats.RegenBasePerSecond * (1f + TruckStats.RegenCardScale * (sum - first))) + " (" + Cards.Describe(type, sum - first) + ")")
                 : Cards.Describe(type, sum);
             sb.Append(SovietUI.Rich.Mute(SovietUI.Rich.Small(effect))).Append('\n');
         }

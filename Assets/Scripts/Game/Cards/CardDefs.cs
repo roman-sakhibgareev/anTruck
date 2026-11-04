@@ -217,7 +217,7 @@ public static class Cards
     }
 
     // Auto-repair rate as shown on cards: "0,53 HP за 30 с".
-    public static string RegenRate(float perSecond) => (perSecond * 30f).ToString("0.00").Replace('.', ',') + " HP за 30 с";
+    public static string RegenRate(float perSecond) => (perSecond * 1000f).ToString("0.0").Replace('.', ',') + "% макс. HP за 10 с";
 
     static string Pct(float v) => (v * 100f).ToString("0.#");
 
@@ -245,7 +245,7 @@ public static class Cards
             case UpgradeType.XpRadius: return $"+{p}% к радиусу подбора опыта";
             case UpgradeType.FuelEfficiency: return $"−{p}% расхода топлива";
             case UpgradeType.Health: return $"+{p}% к прочности грузовика";
-            case UpgradeType.Regen: return $"+{p}% к скорости ремонта";
+            case UpgradeType.Regen: return $"+{Pct(v * TruckStats.RegenCardScale)}% к скорости ремонта";
             case UpgradeType.Plating: return $"−{p}% получаемого урона";
             case UpgradeType.Ram: return $"+{p}% к урону тарана";
             case UpgradeType.XpGain: return $"+{p}% к получаемому опыту";
