@@ -351,12 +351,14 @@ public class SecretSites : MonoBehaviour
                 Col(e, new Vector3(-9f, 1.5f, 4f), new Vector3(3.2f, 2.8f, 3f));         // guard booth
             }
             HeroAt(site, root, "SX_DishSite", new Vector2(-46f, -46f), 20f, 7f, true);
+            HeroAt(site, root, "Killdozer", new Vector2(26f, -44f), 35f, 9f, true);          // the lab's hidden find
         }
         else
         {
             HeroAt(site, root, "SX_CamoShelter", new Vector2(-41f, -33f), 0f, 8f);
             HeroAt(site, root, "SX_CamoShelter", new Vector2(41f, -33f), 0f, 8f);
             HeroAt(site, root, "SX_Flagpole", new Vector2(-15f, 25f), 0f, 3f, true);
+            HeroAt(site, root, "BMP2", new Vector2(-41f, -33f), 0f, 8f, true);               // parked under the camo net: the base's hidden find
         }
     }
 

@@ -18,7 +18,7 @@ public class SecretKit : ScriptableObject
         "Fence_Concrete_Slab", "Fence_Wire_Mesh", "Gate_Metal_Soviet", "Barbed_Wire_Roll", "Sandbag_Nest", "Sandbag_Wall",
         "Hedgehog_Antitank", "Concrete_Barriers", "Tent_Military", "Streetlamp_Soviet", "A04_Larva",
         "Radio_Mast", "Transformer_Substation", "Fuel_Tank_Horizontal", "Pipe_Stack", "Cable_Drum", "Gas_Cylinders", "Silo_Concrete",
-        "SX_Kit", "Ammo_Crates_Stack", "Jerrycans_Group", "Campfire_Logs", "Van_UAZ452_Bukhanka", "Trailer_Tank_Rusty", "Tractor_Old",
+        "SX_Kit", "BMP2", "Killdozer", "Ammo_Crates_Stack", "Jerrycans_Group", "Campfire_Logs", "Van_UAZ452_Bukhanka", "Trailer_Tank_Rusty", "Tractor_Old",
     };
 
     public static GameObject Get(string name)

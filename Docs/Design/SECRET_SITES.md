@@ -32,3 +32,4 @@ Status: built and play-tested 2026-11-04 (spawn, forest, eggs, brood, half-poppe
 ## Implementation log
 - 2026-11-04: first version. PickSpot spacing was too strict (420 m between taken points rejected everything); now 200 m.
 - 2026-11-04 polish: real forest, fence/gate/props, larva eggs, military/clinical paint, SX_Kit hero pieces.
+- 2026-11-04: Killdozer parked at the lab, BMP-2 under the base's camo net (kit entries, static box colliders).

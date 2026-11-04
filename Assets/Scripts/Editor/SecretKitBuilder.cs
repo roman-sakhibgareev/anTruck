@@ -7,7 +7,7 @@ public static class SecretKitBuilder
     [MenuItem("Tools/Build Secret Kit")]
     public static void Build()
     {
-        string[] dirs = { "Assets/Models/Props/Trees", "Assets/Models/Props/Fences", "Assets/Models/Props/Military", "Assets/Models/Props/Road", "Assets/Models/Ants", "Assets/Models/Props/Industrial", "Assets/Models/Props/Camp", "Assets/Models/Props/Cars", "Assets/Models/Props/Vehicles", "Assets/Models/Props/Junk", "Assets/Models/Base/SecretSites" };
+        string[] dirs = { "Assets/Models/Props/Trees", "Assets/Models/Props/Fences", "Assets/Models/Props/Military", "Assets/Models/Props/Road", "Assets/Models/Ants", "Assets/Models/Props/Industrial", "Assets/Models/Props/Camp", "Assets/Models/Props/Cars", "Assets/Models/Props/Vehicles", "Assets/Models/Props/Junk", "Assets/Models/Base/SecretSites", "Assets/Models/Vehicles" };
         var list = new System.Collections.Generic.List<SecretKit.Entry>();
         foreach (var n in SecretKit.Names)
         {
