@@ -18,3 +18,4 @@ From the first minute the tracker (HUD), journal (L) and map show "Найти Г
 ## Implementation log
 - 2026-11-04: quest added.
 - 2026-11-04: the whole task tracker (HQ missions + this quest) moved from the top right to the left, under the opening quest board; all quests live on the left.
+- 2026-11-04: tracker restyled like the opening quest board (28 pt amber heading font "ЗАДАНИЕ: ...", 18 pt muted body detail, up to 4 slots); map marker is a new truck-silhouette icon (`MapIcon.Truck`) in a cyan ring.

@@ -346,7 +346,7 @@ public class MinimapUI : MonoBehaviour
         if (FindTruckQuest.MarkerPosition(out var truckPos))
         {
             Marker(truckPos, 36f * k, new Color(0.4f, 0.9f, 1f, 0.4f + 0.5f * pulse), MapIcon.ThinRing);
-            Marker(truckPos, 17f * k, new Color(0.5f, 0.95f, 1f, 1f), MapIcon.Star);
+            Marker(truckPos, 26f * k, new Color(0.5f, 0.95f, 1f, 1f), MapIcon.Truck);
         }
 
         // Mini-nuke: the chosen target while targeting, and the target, danger ring and missile while one is flying.

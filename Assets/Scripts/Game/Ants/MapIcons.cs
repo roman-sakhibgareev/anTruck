@@ -22,6 +22,7 @@ public enum MapIcon : byte
     Radar = 19,         // base radar dish
     Flare = 20,         // survivors' signal flare
     ThinRing = 21,      // big rings (ant towns, nuke radius, radar range): thin, no outline
+    Truck = 22,         // a parked truck (side view: bed, cab, wheels)
     Count
 }
 
@@ -171,6 +172,16 @@ public static class MapIcons
                     bool stand = Tri(x, y, -0.32f, -0.82f, 0.32f, -0.82f, 0f, -0.05f);
                     bool feed = Len(x - 0.34f, y + 0.02f) < 0.12f;
                     return dish || stand || feed;
+                });
+            case MapIcon.Truck:
+                return Make((x, y) =>
+                {
+                    bool bed = Box(x, y, -0.36f, 0.12f, 0.46f, 0.3f);
+                    bool cab = Box(x, y, 0.5f, 0.02f, 0.3f, 0.4f);
+                    bool frame = Box(x, y, 0f, -0.2f, 0.84f, 0.1f);
+                    bool wheels = Len(x + 0.46f, y + 0.4f) < 0.22f || Len(x - 0.5f, y + 0.4f) < 0.22f;
+                    bool window = Box(x, y, 0.58f, 0.12f, 0.14f, 0.15f);
+                    return (bed || cab || frame || wheels) && !window;
                 });
             default: return Make((x, y) => Len(x, y) < 0.64f);
         }
