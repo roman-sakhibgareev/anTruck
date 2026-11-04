@@ -1251,7 +1251,7 @@ public class GarageView : MonoBehaviour
           .Append(Truck.Stats.OrbRadiusGarageMultiplier.ToString("0.##")).Append(", карты ×").Append(Truck.Stats.OrbRadiusCardMultiplier.ToString("0.##")).Append(")</size>\n");
         int max = Loadout.CommittedReviveCharges;
         sb.Append("<size=19>Второе дыхание: ").Append(max > 0 ? $"{max} {Charges(max)} за выезд" : "нет").Append("</size>\n");
-        sb.Append("<size=17><color=#" + SovietUI.Hex(SovietUI.Muted) + ">Смертельный удар оставляет " + Mathf.RoundToInt(Truck.Health.reviveHealthShare * 100f) + "% прочности и "
+        sb.Append("<size=17><color=#" + SovietUI.Hex(SovietUI.Muted) + ">Смертельный удар оставляет " + Mathf.RoundToInt(TruckHealth.reviveHealthShare * 100f) + "% прочности и "
           + Truck.Health.reviveInvulnSeconds.ToString("0.#") + " с неуязвимости. Заряд тратится при спасении и покупается заново.</color></size>\n");
         int nvg = Loadout.CommittedNvgLevel;
         sb.Append("<size=19>Ночное видение: ").Append(nvg >= 2 ? "II (4 трубки)" : nvg == 1 ? "I (1 трубка)" : "нет").Append("</size>\n");
