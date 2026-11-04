@@ -135,9 +135,8 @@ public static class Elites
         count = Mathf.Clamp(count, 1, All.Length);
         for (int guard = 0; guard < 60 && Count(result) < count; guard++)
         {
-            // Counter-mutation (AntAdaptation): a guaranteed-chance pick of the affix that answers
-            // the player's main damage type, otherwise uniform.
-            var counter = AntAdaptation.CounterAffix(rng);
+            // An affix answering the driving style (DrivingStyle), otherwise uniform.
+            var counter = DrivingStyle.PickAffix(rng);
             var next = counter != EliteAffix.None ? counter : All[rng.Next(All.Length)];
             if ((result & next) != 0 || Conflicts(result, next)) continue;
             result |= next;

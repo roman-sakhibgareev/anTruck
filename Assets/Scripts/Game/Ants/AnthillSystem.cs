@@ -666,7 +666,7 @@ public partial class AnthillSystem : MonoBehaviour
         h.counts[(int)AntRoleType.Worker] -= level.raidWorkers;
         MoveExcess(h, r);
         // Now and then one or two of the hill's shield ants march with the raid.
-        if (ShieldQuota(h) > 0 && Range(0f, 1f) < settings.raidShieldChance + AntAdaptation.RaidShieldBonus)
+        if (ShieldQuota(h) > 0 && Range(0f, 1f) < settings.raidShieldChance)
             r.shields = Mathf.Min(raidSoldiers, rng.Next(1, Mathf.Max(1, settings.raidShieldMax) + 1));
         RaidsLaunched++;
     }

@@ -73,11 +73,8 @@ public class AntWorldSave
     public float angerTime;      // ant rings (ANT_RINGS.md); 0 in old saves
     public int bandsVersion;     // 0 = save from before the bands
     // Ant Director (ANT_DIRECTOR.md): ants provoked (base assaults allowed), best truck rating seen,
-    // counter-mutation per damage kind (AntAdaptation.DamageKind order) and the decayed damage totals.
     public bool directorProvoked;
     public float directorPeakRating;
-    public float[] adaptation;
-    public float[] adaptTotals;
     public int raidsLaunched;
     public List<AnthillSave> anthills = new List<AnthillSave>();
     public List<RaidSave> raids = new List<RaidSave>();

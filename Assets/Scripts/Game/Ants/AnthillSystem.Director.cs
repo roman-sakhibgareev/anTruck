@@ -84,7 +84,7 @@ public partial class AnthillSystem
         dirAttackers = 0; dirBudget = DirBudgetMin;
         dirCamp = dirSpeedAvg = dirRamShare = dirStill = dirNight = 0f;
         dirCampWarned = false;
-        AntAdaptation.Reset();
+        DrivingStyle.Reset();
         HookEvolution();
     }
 
@@ -164,7 +164,6 @@ public partial class AnthillSystem
         }
         dirAttackers = out_;
 
-        AntAdaptation.Tick(t, EvolutionHeld);
         Evolution.Poll();
     }
 
@@ -192,7 +191,7 @@ public partial class AnthillSystem
 
         // Style is read only out in the field.
         float k = 1f - Mathf.Exp(-t / DirStyleTau);
-        AntAdaptation.TakeRecent(out float ram, out float all);
+        DrivingStyle.TakeRecent(out float ram, out float all);
         if (truck != null && !dead && !home)
         {
             float speed = truck.Speed;
@@ -202,8 +201,8 @@ public partial class AnthillSystem
             if (fighting || speed >= 3f) dirStill += ((speed < 3f ? 1f : 0f) - dirStill) * k;
             if (all > 0f) dirRamShare += (Mathf.Clamp01(ram / all) - dirRamShare) * k;
         }
-        AntAdaptation.StyleFast = Difficulty.Directed ? StyleFast : 0f;
-        AntAdaptation.StyleStatic = Difficulty.Directed ? StyleStatic : 0f;
+        DrivingStyle.StyleFast = Difficulty.Directed ? StyleFast : 0f;
+        DrivingStyle.StyleStatic = Difficulty.Directed ? StyleStatic : 0f;
     }
 
     void EnterRelax(float peak)
@@ -332,22 +331,18 @@ public partial class AnthillSystem
         $"director: pressure {Pressure:0.00} (stress {Stress:0.00}, dominance {Dominance:0.00}, truck {dirRating:0.00}/peak {dirPeakRating:0.00}), " +
         $"attackers {dirAttackers}/{dirBudget:0}, {(dirRelaxing ? $"RELAX {Mathf.Max(0f, dirRelaxUntil - GameTime):0} s" : "active")}, " +
         $"{(dirProvoked ? "provoked" : "not provoked")}{(EvolutionHeld ? ", evolution held" : "")}, POI infested {TownSystem.InfestedShare:0.00}\n" +
-        $"behaviour: camping {dirCamp:0.00}, fast {StyleFast:0.00} (speed {dirSpeedAvg:0} m/s, ram {dirRamShare * 100f:0}%), static {dirStill:0.00}, night {dirNight:0.00} (x{NightMul:0.00}), truck dps {TruckDps(GameManager.Instance != null ? GameManager.Instance.LocalTruck : null):0}\n" +
-        AntAdaptation.Report();
+        $"behaviour: camping {dirCamp:0.00}, fast {StyleFast:0.00} (speed {dirSpeedAvg:0} m/s, ram {dirRamShare * 100f:0}%), static {dirStill:0.00}, night {dirNight:0.00} (x{NightMul:0.00}), truck dps {TruckDps(GameManager.Instance != null ? GameManager.Instance.LocalTruck : null):0}";
 
     void SaveDirector(AntWorldSave save)
     {
         save.directorProvoked = dirProvoked;
         save.directorPeakRating = dirPeakRating;
-        save.adaptation = AntAdaptation.SaveAdapt();
-        save.adaptTotals = AntAdaptation.SaveTotals();
     }
 
     void LoadDirector(AntWorldSave save)
     {
         dirProvoked = save.directorProvoked;
         dirPeakRating = Mathf.Clamp01(save.directorPeakRating);
-        AntAdaptation.Load(save.adaptation, save.adaptTotals);
     }
 
     // Debug.

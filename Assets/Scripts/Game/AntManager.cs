@@ -1885,8 +1885,7 @@ public partial class AntManager : MonoBehaviour
         }
         if (!g.AlwaysElite && EliteCount >= settings.maxElites) return;
         int tier = Mathf.Clamp(g.tier, 0, Evolution.MaxTier);
-        float chance = g.AlwaysElite ? 1f : NightMods.EliteChance(settings, settings.EliteChance(tier)) * (g is Raid ? settings.raidEliteFactor : 1f)
-            * AntAdaptation.EliteChanceMul;   // counter-mutation: adapted ants turn elite more often
+        float chance = g.AlwaysElite ? 1f : NightMods.EliteChance(settings, settings.EliteChance(tier)) * (g is Raid ? settings.raidEliteFactor : 1f);
         if (Range(0f, 1f) >= chance) return;
         int n = rng.Next(settings.EliteMin(tier), settings.EliteMax(tier) + 1);
         if (g.hunter || g.eliteBrood) n = Mathf.Max(n, 2);
@@ -3132,13 +3131,8 @@ public partial class AntManager : MonoBehaviour
         if (!a.alive) return;
         if ((a.burrow >= 1 && a.burrow <= 3) || a.inside) return;
         amount *= Difficulty.PlayerDamage(sourceId);
-        // Counter-mutation: ants grow resistant to the player's main damage type (AntAdaptation, ANT_DIRECTOR.md).
-        if (sourceId != 0 && amount > 0f && TruckEntity.Find(sourceId) != null)
-        {
-            var kind = AntAdaptation.KindOf(ExplosiveDamage, ramKill, DamageNumbersFx.Context);
-            AntAdaptation.Record(kind, amount);
-            amount *= AntAdaptation.ResistMul(kind);
-        }
+        // Driving style input for the Ant Director (DrivingStyle).
+        if (sourceId != 0 && amount > 0f && TruckEntity.Find(sourceId) != null) DrivingStyle.Record(ramKill, amount);
         if (a.role.type == AntRoleType.Leafcutter) amount *= settings.leafcutterArmor;
         // The disc soaks most of the hit until it shatters (hit count or one huge hit); then full damage.
         if (a.role.type == AntRoleType.Shield && !a.discBroken && !BypassDisc && !ShieldDiscHit(a, amount, ExplosiveDamage ? ExplosiveDiscHits : 1))

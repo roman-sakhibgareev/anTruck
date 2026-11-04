@@ -90,7 +90,7 @@ public partial class AnthillSystem
         h.counts[(int)AntRoleType.Soldier] -= soldiers;
         h.counts[(int)AntRoleType.Worker] -= workers;
         MoveExcess(h, r);
-        if (soldiers > 0 && ShieldQuota(h) > 0 && Range(0f, 1f) < settings.raidShieldChance + AntAdaptation.RaidShieldBonus)
+        if (soldiers > 0 && ShieldQuota(h) > 0 && Range(0f, 1f) < settings.raidShieldChance)
             r.shields = Mathf.Min(soldiers, rng.Next(1, Mathf.Max(1, settings.raidShieldMax) + 1));
         r.muster = m;
         m.members.Add(r);
