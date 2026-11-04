@@ -3136,7 +3136,7 @@ public partial class AntManager : MonoBehaviour
         if (sourceId != 0 && amount > 0f && TruckEntity.Find(sourceId) != null) DrivingStyle.Record(ramKill, amount);
         if (a.role.type == AntRoleType.Leafcutter) amount *= settings.leafcutterArmor;
         // The disc soaks most of the hit until it shatters (hit count or one huge hit); then full damage.
-        if (a.role.type == AntRoleType.Shield && !a.discBroken && !BypassDisc && !ShieldDiscHit(a, amount, ExplosiveDamage ? ExplosiveDiscHits : 1))
+        if (a.role.type == AntRoleType.Shield && !a.discBroken && !BypassDisc && !ShieldFlanked(a, sourceId) && !ShieldDiscHit(a, amount, ExplosiveDamage ? ExplosiveDiscHits : 1))
         {
             amount *= settings.shieldBodyDamageTaken;
             if (amount <= 0f) { a.lastDamaged = Time.time; HitFlash(a); return; }

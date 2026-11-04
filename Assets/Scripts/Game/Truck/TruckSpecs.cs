@@ -59,7 +59,7 @@ public class TruckSpec
         {
             switch (id)
             {
-                case "GAZ_AA": return 1500f;
+                case "GAZ_AA": return 2000f;   // real rating 1500; raised so the starting truck takes a 30 mm or a 50 mm gun (2026-11-05)
                 case "GAZ_53": return 2500f;
                 case "GAZ_66": return 3000f;
                 case "ZIL_130": return 4000f;

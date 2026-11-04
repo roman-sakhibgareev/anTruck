@@ -24,8 +24,7 @@ public class TruckHealth : MonoBehaviour, IDamageable
     public event Action Survived;
 
     [Header("Survive death (Revive garage slot)")]
-    [Tooltip("Share of max health the truck gets back when a charge saves it.")]
-    public float reviveHealthShare = 0.35f;
+    public const float reviveHealthShare = 1f;   // a survive-death charge restores full health
     [Tooltip("Seconds of invulnerability after a save.")]
     public float reviveInvulnSeconds = 3f;
     float invulnUntil = -1f;

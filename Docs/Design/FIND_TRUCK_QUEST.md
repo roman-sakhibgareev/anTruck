@@ -1,6 +1,6 @@
 # Find the GAZ-53 quest
 
-**Status:** built, compiles; data path checked in Play Mode (scratch slot: task line + marker position). HUD look and map marker not eyeballed.
+**Status:** REMOVED 2026-11-05 (code deleted; the hidden GAZ-53 itself stays and can still be found and towed). Kept as history.
 
 ## What it does
 From the first minute the tracker (HUD), journal (L) and map show "Найти ГАЗ-53" with distance + compass to the hidden truck and a pulsing cyan ring/star on the minimap and full map. Once the truck is found (tarp lifted) the line says to tow it to the base; the quest disappears when the truck is unlocked at the base.

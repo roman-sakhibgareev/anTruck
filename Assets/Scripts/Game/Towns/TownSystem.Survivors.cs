@@ -78,9 +78,35 @@ public partial class TownSystem
         save.survivorPerk = survivorPerk;
     }
 
+    // Rescued survivors sit on the cab roof until delivered (placeholder figures, cleaned up when none are aboard).
+    readonly List<GameObject> roofFigures = new List<GameObject>();
+    string roofChassis;
+
+    void SyncRoofFigures(TruckEntity truck)
+    {
+        int want = survivorsAboard > 0 && truck != null && truck.IsAlive ? survivorsAboard : 0;
+        string chassisId = want > 0 && truck.Chassis != null ? truck.Chassis.Current : null;
+        if (roofFigures.Count == want && (want == 0 || chassisId == roofChassis)) return;
+        foreach (var f in roofFigures) if (f != null) Destroy(f);
+        roofFigures.Clear();
+        roofChassis = chassisId;
+        if (want == 0) return;
+        var spec = TruckSpecs.Get(chassisId);
+        float roofY = spec.cabRoof + 0.05f, z = (spec.cabRear + spec.windshield) * 0.5f;
+        for (int i = 0; i < want; i++)
+        {
+            // two abreast, rows going back along the roof
+            float x = (i % 2 == 0 ? -1f : 1f) * spec.halfWidth * 0.35f;
+            if (want % 2 == 1 && i == want - 1) x = 0f;
+            float zz = z - 0.2f - (i / 2) * 0.6f;
+            roofFigures.Add(TownProps.Survivor(truck.transform, new Vector3(x, roofY, zz), Random.Range(-25f, 25f), i));
+        }
+    }
+
     void TickSurvivors(float dt)
     {
         var truck = Truck;
+        SyncRoofFigures(truck);
         if (survivorsAboard > 0)
         {
             if (truck == null || !truck.IsAlive)

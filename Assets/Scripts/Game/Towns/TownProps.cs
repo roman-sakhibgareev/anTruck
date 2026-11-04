@@ -106,6 +106,24 @@ public static class TownProps
         return l;
     }
 
+    // A seated survivor (placeholder primitives): body + head + arms, sitting on a truck roof. Local frame: feet at 0.
+    public static GameObject Survivor(Transform parent, Vector3 localPos, float yaw, int variant)
+    {
+        var root = new GameObject("Survivor");
+        root.transform.SetParent(parent, false);
+        root.transform.localPosition = localPos;
+        root.transform.localRotation = Quaternion.Euler(0f, yaw, 0f);
+        Color[] coats = { new Color(0.35f, 0.4f, 0.3f), new Color(0.5f, 0.32f, 0.2f), new Color(0.25f, 0.3f, 0.45f), new Color(0.45f, 0.45f, 0.4f) };
+        var coat = M("Mat_Survivor_Coat" + (variant & 3), coats[variant & 3], 0.1f);
+        var skin = M("Mat_Survivor_Skin", new Color(0.8f, 0.62f, 0.5f), 0.1f);
+        Prim(PrimitiveType.Cube, root.transform, new Vector3(0f, 0.15f, 0f), new Vector3(0.45f, 0.25f, 0.5f), coat);        // legs, crossed
+        Prim(PrimitiveType.Cube, root.transform, new Vector3(0f, 0.55f, -0.05f), new Vector3(0.42f, 0.5f, 0.28f), coat);    // torso
+        Prim(PrimitiveType.Sphere, root.transform, new Vector3(0f, 0.97f, -0.02f), Vector3.one * 0.26f, skin);              // head
+        Prim(PrimitiveType.Cube, root.transform, new Vector3(-0.27f, 0.5f, 0.08f), new Vector3(0.1f, 0.12f, 0.4f), coat);   // arms hold the rail
+        Prim(PrimitiveType.Cube, root.transform, new Vector3(0.27f, 0.5f, 0.08f), new Vector3(0.1f, 0.12f, 0.4f), coat);
+        return root;
+    }
+
     // ---- Outpost compound (placeholder primitives until Blender kit row 42 arrives) ----
     // Local frame: +Z faces the POI, a 24 x 24 m yard. Truck gate (striped barrier) at the back (-Z), an open
     // front (+Z) closed only by tank hedgehogs. Nothing here has a collider, so the truck never snags.

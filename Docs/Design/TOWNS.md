@@ -122,3 +122,7 @@ Rows 38-42 in Docs/Blender/REQUESTS.md: infested dressing, fuel pump (+ wreck), 
 - 2026-11-03: Hold missions only for a standing outpost (offer and validity). Director POI input 0.1 -> 0.35 (`DirPoiWeight`): measured share 0 at start, 0.2 at ~20 min, plateau 0.3 for 5+ h, so 0.1 added under 0.05 pressure; now ~+0.16 at the plateau. Share shown in `DirectorReport`.
 - 2026-11-04: outpost look reworked (placeholder primitives, `TownProps.Outpost`): 24x24 m sandbag-walled yard (3 courses, terrain-snapped), back gate with raised striped barrier, sign and guard booth, command tent, camo canopy over ammo crates and barrels, tank hedgehogs in the open front, tall flag with star, corner lamp posts. No colliders; footprint, tower slots (+-6, 5) and gameplay unchanged. Compiled offline, not seen in the editor yet. Blender kit row 42 still open.
 - 2026-11-04: outpost gun tower look reworked (`TownProps.Tower`): leaning legs with X-braces, planked deck, rails with a sandbag front, flat roof, ladder, gun on a pedestal with shield, barrel, muzzle brake and ammo box. Turret still yaws as before, muzzle is its child; tower now ~7 m tall. Compiled offline, not seen in the editor.
+
+- 2026-11-05: rescued survivors now sit on the cab roof as placeholder figures (`TownProps.Survivor`, `SyncRoofFigures`) until delivered.
+
+- 2026-11-05: journal (L) also lists offered contracts with an "Принять" button (same AcceptMission as the base window tab); 5 rows.

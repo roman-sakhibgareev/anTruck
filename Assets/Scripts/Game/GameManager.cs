@@ -293,6 +293,15 @@ public class GameManager : MonoBehaviour
         SaveSystem.CurrentSlot = slot;
         Difficulty.Current = difficulty;
         TargetModes.Current = TargetMode.Closest;
+        if (IsStarted)
+        {
+            // A running game (death screen, pause menu) is not reset in place: fresh scene, like after a defeat.
+            SaveSystem.Delete();
+            GameSession.NextStart = GameSession.StartMode.NewGame;
+            Time.timeScale = 1f;
+            SceneManager.LoadScene(SceneManager.GetActiveScene().name);
+            return;
+        }
         NewGame();
     }
 

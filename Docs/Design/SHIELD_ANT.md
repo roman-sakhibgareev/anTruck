@@ -167,3 +167,5 @@ Ants have no physics colliders, so cover is geometric in `ProjectileSystem` (and
 - 2026-11-02: user: shield ants died almost at once; asked for ~300 hits per shield or 1 hit of >= 5x the ant's HP. `shieldHitsToShatter` 12 -> 300, `shieldShatterHpMult` 2 -> 5; new `shieldBodyDamageTaken` (0): the body takes nothing while the disc is whole (it was 5%, which killed the ant long before 300 hits). Pool break now only stuns the wall; it no longer shatters every disc (overrules 2026-10-28). `shieldDamageTaken` (5%) now drains only the wall pool. Compiles, not play-tested.
 
 - 2026-11-04: rocket hits count as 15 bullets on a disc and on the wall pool (blasts 5; `AntManager.RocketDiscHits/BlastDiscHits`, set per explosion via `ExplosiveDiscHits`); piercing rounds hurt the disc ant at full strength and fly through the wall (`AntManager.BypassDisc`); fire/poison/bleed damage over time ignores the disc (full DoT), and fire/poison rounds that hit a disc apply their status to the carrier. Not play-tested against a real wall.
+
+- 2026-11-05: disc covers only the front 120 deg; hits from the sides/back (truck-sourced) bypass it at full damage (`ShieldFlanked`).

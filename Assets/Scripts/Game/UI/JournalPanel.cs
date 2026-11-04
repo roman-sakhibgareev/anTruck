@@ -11,13 +11,14 @@ public class JournalPanel : MonoBehaviour
 {
     public static JournalPanel Instance { get; private set; }
 
-    const int Rows = 4;
+    const int Rows = 5;
     GameObject root;
     Text activeEmpty, doneText;
     readonly Text[] rowText = new Text[Rows];
     readonly Button[] rowButton = new Button[Rows];
     readonly Text[] rowButtonLabel = new Text[Rows];
     readonly int[] rowMission = new int[Rows];
+    readonly bool[] rowOffer = new bool[Rows];   // an offered (not yet accepted) contract: the button accepts it
     readonly List<TownSystem.TaskLine> lines = new List<TownSystem.TaskLine>();
     bool pausedByMe;
     float refresh;
@@ -58,19 +59,19 @@ public class JournalPanel : MonoBehaviour
         UIFactory.PlaceCentered(rightBack.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(400f, -20f), new Vector2(740f, 560f));
 
         activeEmpty = SovietUI.Label("Empty", plate.transform, SovietUI.Size.Body, TextAnchor.UpperLeft, false, SovietUI.Muted, false);
-        activeEmpty.text = "Активных заданий нет. Принять задание можно в окне базы (вкладка «Задания»).";
+        activeEmpty.text = "Заданий нет. Новые контракты появляются со временем — здесь же их можно принять.";
         UIFactory.PlaceCentered(activeEmpty.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-400f, 220f), new Vector2(700f, 100f));
 
         for (int i = 0; i < Rows; i++)
         {
-            float y = 220f - i * 135f;
+            float y = 230f - i * 108f;
             rowText[i] = SovietUI.Label("Row" + i, plate.transform, SovietUI.Size.Body, TextAnchor.UpperLeft, false);
             rowText[i].supportRichText = true;
             rowText[i].horizontalOverflow = HorizontalWrapMode.Wrap;
-            UIFactory.PlaceCentered(rowText[i].rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-480f, y), new Vector2(540f, 120f));
+            UIFactory.PlaceCentered(rowText[i].rectTransform, new Vector2(0.5f, 0.5f), new Vector2(-480f, y), new Vector2(540f, 104f));
             int slot = i;
             rowButton[i] = SovietUI.Button("Hud" + i, plate.transform, () => ToggleRow(slot), out rowButtonLabel[i], SovietUI.Size.Small);
-            UIFactory.PlaceCentered((RectTransform)rowButton[i].transform, new Vector2(0.5f, 0.5f), new Vector2(-130f, y - 20f), new Vector2(180f, 54f));
+            UIFactory.PlaceCentered((RectTransform)rowButton[i].transform, new Vector2(0.5f, 0.5f), new Vector2(-130f, y - 14f), new Vector2(180f, 54f));
             rowText[i].gameObject.SetActive(false);
             rowButton[i].gameObject.SetActive(false);
         }
@@ -99,7 +100,8 @@ public class JournalPanel : MonoBehaviour
     {
         var towns = TownSystem.Instance;
         if (towns == null || rowMission[slot] == -1) return;
-        towns.ToggleTaskHidden(rowMission[slot]);
+        if (rowOffer[slot]) towns.AcceptMission(rowMission[slot]);
+        else towns.ToggleTaskHidden(rowMission[slot]);
         Refresh();
     }
 
@@ -142,26 +144,35 @@ public class JournalPanel : MonoBehaviour
         var game = GameManager.Instance;
         var towns = TownSystem.Instance;
         Vector3 pos = game != null && game.LocalTruck != null ? game.LocalTruck.transform.position : Vector3.zero;
-        var tasks = new List<(string title, string detail, int mission, bool hidden)>();
+        var tasks = new List<(string title, string detail, int mission, bool hidden, bool offer)>();
         // The opening quest has its own HUD board (J); it is listed here too.
-        if (StartQuest.Active && !StartQuest.Completed) tasks.Add(("Расчистить подступы", "разрушьте гнездо и отбейте отряды захвата и сборщиков (доска на HUD, J)", -1, false));
-        else if (StartQuest.Active && StartQuest.FollowUpsOpen) tasks.Add(("Оборона и месть", "разбивайте рейды у базы и разрушайте муравейники (доска на HUD, J)", -1, false));
+        if (StartQuest.Active && !StartQuest.Completed) tasks.Add(("Расчистить подступы", "разрушьте гнездо и отбейте отряды захвата и сборщиков (доска на HUD, J)", -1, false, false));
+        else if (StartQuest.Active && StartQuest.FollowUpsOpen) tasks.Add(("Оборона и месть", "разбивайте рейды у базы и разрушайте муравейники (доска на HUD, J)", -1, false, false));
         if (towns != null)
         {
             towns.ActiveTasks(lines, pos);
             foreach (var t in lines)
-                tasks.Add((t.title, t.timeLeft < 0f ? t.detail : t.detail + $" · осталось {Mathf.Max(0, Mathf.CeilToInt(t.timeLeft / 60f))} мин", t.mission, t.hidden));
+                tasks.Add((t.title, t.timeLeft < 0f ? t.detail : t.detail + $" · осталось {Mathf.Max(0, Mathf.CeilToInt(t.timeLeft / 60f))} мин", t.mission, t.hidden, false));
+            // Contracts on offer: accepted right here (the base window's tab does the same).
+            var offers = towns.Missions;
+            for (int i = 0; i < offers.Count; i++)
+            {
+                if (offers[i].accepted) continue;
+                int mins = Mathf.Max(0, Mathf.CeilToInt(towns.MissionTimeLeft(offers[i]) / 60f));
+                tasks.Add(("Предложено: " + towns.MissionTitle(offers[i]), towns.MissionText(offers[i]) + $" · +{offers[i].rewardBio} био, +{offers[i].rewardXp} опыта · {mins} мин", i, false, true));
+            }
         }
         activeEmpty.gameObject.SetActive(tasks.Count == 0);
         for (int i = 0; i < Rows; i++)
         {
             bool has = i < tasks.Count;
             rowText[i].gameObject.SetActive(has);
-            rowButton[i].gameObject.SetActive(has && tasks[i].mission != -1);
+            rowButton[i].gameObject.SetActive(has && tasks[i].mission != -1 && (!tasks[i].offer || towns.AcceptedCount < 2));
             rowMission[i] = has ? tasks[i].mission : -1;
+            rowOffer[i] = has && tasks[i].offer;
             if (!has) continue;
             rowText[i].text = SovietUI.Rich.Hi(tasks[i].title) + "\n" + SovietUI.Rich.Mute(SovietUI.Rich.Small(tasks[i].detail, SovietUI.Size.Small));
-            rowButtonLabel[i].text = tasks[i].hidden ? "показать на HUD" : "скрыть с HUD";
+            rowButtonLabel[i].text = tasks[i].offer ? "Принять" : tasks[i].hidden ? "показать на HUD" : "скрыть с HUD";
         }
         var sb = new StringBuilder();
         if (StartQuest.Active && StartQuest.Completed) sb.Append(SovietUI.Rich.Ok("[x] Расчистить подступы")).Append('\n');

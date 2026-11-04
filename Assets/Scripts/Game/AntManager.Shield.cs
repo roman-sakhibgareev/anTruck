@@ -187,6 +187,21 @@ public partial class AntManager
         return shatter;
     }
 
+    // The disc only covers the front: a hit from the sides or the back (source more than ShieldFrontHalfAngle
+    // off the ant's heading) goes straight into the body at full damage and does not wear the disc down.
+    const float ShieldFrontHalfAngle = 60f;
+    bool ShieldFlanked(Ant a, int sourceId)
+    {
+        var src = sourceId != 0 ? TruckEntity.Find(sourceId) : null;
+        if (src == null) return false;
+        Vector3 to = src.transform.position - a.position;
+        to.y = 0f;
+        Vector3 fwd = a.heading;
+        fwd.y = 0f;
+        if (to.sqrMagnitude < 0.01f || fwd.sqrMagnitude < 0.01f) return false;
+        return Vector3.Angle(fwd, to) > ShieldFrontHalfAngle;
+    }
+
     public static bool IsShield(Ant a) => a.alive && a.role.type == AntRoleType.Shield;
 
     // The disc: whole or cracked (the model carries both, LODGroup picks the detail).

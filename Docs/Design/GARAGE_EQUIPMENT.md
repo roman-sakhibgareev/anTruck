@@ -5,7 +5,7 @@
 ## What it does
 - **"Оснащение" garage page** (new `GarageView.Place.Equipment`, left-panel button + hotspot on the cab roof). Two new part slots, one tier installed per slot, full price per tier (like fuel tanks); buying a tier lower than the installed one is blocked ("Уже стоит уровень выше"):
   - `PartSlot.Magnet`, **orb pickup radius** (bio and XP orbs): `magnet_t1..t4` +15% / +35% / +70% / +140%, 80 / 200 / 450 / 900 bio.
-  - `PartSlot.Revive`, **"Второе дыхание" (survive death)**: `revive_t1..t3` = 1 / 2 / 3 charges, 400 / 1400 / 3000 bio. A lethal hit leaves the truck at 35% max health with 3 s invulnerability (gold nova, LevelUp sound, toast with the charges left, pulsing gold bubble around the truck).
+  - `PartSlot.Revive`, **"Второе дыхание" (survive death)**: `revive_t1..t3` = 1 / 2 / 3 charges, 400 / 1400 / 3000 bio. A lethal hit leaves the truck at 100% max health (was 35% until 2026-11-05) with 3 s invulnerability (gold nova, LevelUp sound, toast with the charges left, pulsing gold bubble around the truck).
 - (2026-11-01: armor no longer adds HP; tiers give damage reduction + plate durability that breaks off, see ARMOR_PLATES.md. The HP numbers below are history.)
 - **Armor tiers 3-4** (armor stacks, `TruckPart.Stacks`): `armor_t3` "Усиленная броня" +150% HP, -5% speed, 400 bio; `armor_t4` "Бронекорпус" +200% HP, -5% speed, 900 bio. Totals: +50% / +150% / +300% / +500% HP, speed 0 / -10% / -15% / -20%. Both use the heavy armor visual.
 - **Refuelling in the hangar**: a truck inside the hangar (`TruckEntity.InGarage`) fills up for free at the old station's rate (full tank in `BaseController.refuelSeconds` = 8 s, any tank size); the HUD's existing "Заправка…" hint shows it. The **fuel station is gone** (builder no longer creates it, `FuelStation.cs` deleted).
@@ -15,7 +15,7 @@
 - `Truck/TruckPart.cs`: `PartSlot.Magnet, Revive` (appended), fields `orbRadiusBonus`, `reviveCharges`, `SlotName`.
 - `Truck/TruckLoadout.cs`: `Install` sets `TruckStats.OrbRadiusGarageMultiplier = 1 + orbRadiusBonus`; `CommittedReviveCharges` (never a previewed part).
 - `TruckStats.cs`: `OrbPickupRadiusMultiplier = card multiplier x garage multiplier` (the card side belongs to the XP/cards rework), read by `Economy/BiomassSystem.cs`.
-- `TruckHealth.cs`: `TrySurvive` (in `TakeDamage`, not during a garage preview), `ReviveShielded`, `RefillReviveCharges`, tuning `reviveHealthShare` 0.35 / `reviveInvulnSeconds` 3. `Truck/ReviveFx.cs`: feedback.
+- `TruckHealth.cs`: `TrySurvive` (in `TakeDamage`, not during a garage preview), `ReviveShielded`, `RefillReviveCharges`, tuning `reviveHealthShare` const 1 / `reviveInvulnSeconds` 3. `Truck/ReviveFx.cs`: feedback.
 - `Base/BaseController.cs`: `ServiceInHangar` (refuel + charges refill) every frame for a truck in the hangar.
 - `Core/GameState.cs`: `TruckState.reviveCharges` (new save field, old saves 0).
 - `UI/GarageView.cs`: `Place.Equipment`, `EquipmentDetails`, `IsEquipment/TierIndex`, cargo greyed out.
