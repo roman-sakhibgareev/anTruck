@@ -749,9 +749,9 @@ MonoBehaviour:
   burrowMinRange: 20
   burrowMaxRange: 100
   burrowHurt: 0.65
-  burrowCooldown: 8
+  burrowCooldown: 20
   burrowSpeed: 40
-  burrowTelegraph: 0.5
+  burrowTelegraph: 1.5
   burrowOffset: 9
   queenSpitRange: 60
   queenSpitIntervalMin: 6
@@ -759,8 +759,8 @@ MonoBehaviour:
   queenSpitMin: 2
   queenSpitMax: 4
   queenGuardRadius: 90
-  burrowPopDamage: 20
-  burrowPopRadius: 5
+  burrowPopDamage: 12
+  burrowPopRadius: 4
   spitterShare:
   - 0
   - 0.03
@@ -823,14 +823,23 @@ MonoBehaviour:
   - 1
   startRedHills: 1
   startRedDistance: {x: 600, y: 1000}
-  startBandTowns: 0000000002000000030000000300000003000000i
-  startTownHills: {x: 1, y: 2}
-  bandHillsEnd: 080000001a000000280000002800000028000000i
   bandSpawnInterval: 40
-  cornersFirst: 1
-  cornerHills: 4
-  cornerInset: 450
-  cornerRadius: 800
+  zoneEdges:
+  - 1100
+  - 1900
+  zoneHills: 0c000000180000002c000000i
+  zoneOpenShare: 0.7
+  zoneLevels:
+  - {x: 1, y: 3}
+  - {x: 2, y: 4}
+  - {x: 3, y: 5}
+  startEdgeLevels: {x: 4, y: 5}
+  poiPriority: 0.8
+  poiHillArea: 70
+  poiHillSpacing: 36
+  zoneSpacing: 650
+  startEdgeHills: 8
+  startEdgeInset: 550
   angerTimeFull: 2400
   angerKillsFull: 700
   bandWakeFirst: 0.3
@@ -846,6 +855,9 @@ MonoBehaviour:
   megaEnabled: 1
   legacyEdgeHives: 0
   megaQuietSeconds: 240
+  megaCoverHills: 3
+  megaCoverArc: 45
+  megaEdgeFirst: 3
   megaDisturbRadius: 300
   megaMinLevels: 030000000600000009000000i
   megaTierScale:

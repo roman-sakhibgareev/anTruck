@@ -472,10 +472,10 @@ public class AnthillSettings : ScriptableObject
     public float burrowMinRange = 20f;
     public float burrowMaxRange = 100f;
     [Range(0.2f, 1f)] public float burrowHurt = 0.65f;
-    public float burrowCooldown = 8f;
+    public float burrowCooldown = 20f;
     [Tooltip("Speed underground (m/s), how long the ground heaves before it comes up, and where it comes up (m from the truck, followed while it digs).")]
     public float burrowSpeed = 40f;
-    public float burrowTelegraph = 0.5f;
+    public float burrowTelegraph = 1.5f;
     public float burrowOffset = 9f;
 
     [Header("Queen defence")]
@@ -486,8 +486,8 @@ public class AnthillSettings : ScriptableObject
     [Tooltip("Soldiers the queen laid guard her: they fight any truck within this range of her (m) to the death - no leash, retreat or healing - else they run along with her.")]
     public float queenGuardRadius = 90f;
     [Tooltip("The heave itself: damage to a truck within this radius when it comes up.")]
-    public float burrowPopDamage = 20f;
-    public float burrowPopRadius = 5f;
+    public float burrowPopDamage = 12f;
+    public float burrowPopRadius = 4f;
     [Tooltip("Acid spitter: share of soldiers by evolution tier 0..3.")]
     public float[] spitterShare = { 0f, 0.03f, 0.05f, 0.07f };
     [Tooltip("It spits at a truck up to spitRange m away, backs off when it comes within spitFlee m, and spits every spitInterval s (after a spitWindup s wind-up).")]
