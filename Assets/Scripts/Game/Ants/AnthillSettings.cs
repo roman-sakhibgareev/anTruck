@@ -679,19 +679,19 @@ public class AnthillSettings : ScriptableObject
     public float hiveTitanProgress = 0.2f;
     public float hiveHorrorProgress = 0.5f;
     [Tooltip("Giant raids on the map at once (0 = no cap) and the most giants one raid may merge into (0 = no cap).")]
-    public int maxGiantRaids = 10;
-    public int giantRaidMax = 8;
+    public int maxGiantRaids = 6;
+    public int giantRaidMax = 3;
     [Tooltip("Giants walk to the base with this base bias (raidBaseBias is the floor; 0 = same as ordinary raids).")]
     [Range(0f, 1f)] public float giantBaseBias = 0.85f;
     [Tooltip("The brood mother of a hive lays a giant this many times slower than an ordinary queen lays an ant (was 8).")]
-    public float hiveLayMult = 4f;
+    public float hiveLayMult = 14f;
     [Tooltip("The hive is built this many times slower than an anthill.")]
     public float abominationBuildFactor = 0.3f;
     [Tooltip("The hive's balance values (model and size come from hiveModels). Its soldiers are giants.")]
     public AnthillLevel abomination = new AnthillLevel
     {
         diameter = 59f, height = 21f, modelScale = 1.6f, productionInterval = 50f, guardLimit = 2, workerShare = 0.6f, queenHealth = 900f,
-        queenOnTop = true, raidSoldiers = 4, raidWorkers = 0, health = 40000f, workerCap = 14, soldierCap = 10, levelUpSupplies = 0f,
+        queenOnTop = true, raidSoldiers = 1, raidWorkers = 0, health = 40000f, workerCap = 14, soldierCap = 5, levelUpSupplies = 0f,
         queenSupplies = 0f, color = new Color(0.25f, 0.9f, 0.35f),
     };
 

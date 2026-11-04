@@ -31,3 +31,5 @@ Code: `AnthillSystem.Colonies.cs` (HiveCap, HiveProgress, WantedHiveKind, CanBui
 ## Implementation log
 - 2026-10-28: progression, kind choice, cooldown, giant raid gate/bias/caps, overlay line, asset yaml values.
 - 2026-10-28: hive building replaced by hill mega evolution (`legacyEdgeHives` off).
+
+- 2026-11-05: fewer giants (late game flood): hiveLayMult 4 -> 14, hive soldierCap 10 -> 5, hive raidSoldiers 4 -> 1 (they leave one by one), maxGiantRaids 10 -> 6, giantRaidMax 8 -> 3. Untested balance.

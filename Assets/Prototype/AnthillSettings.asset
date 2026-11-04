@@ -876,10 +876,10 @@ MonoBehaviour:
   hiveBuildInterval: 90
   hiveTitanProgress: 0.2
   hiveHorrorProgress: 0.5
-  maxGiantRaids: 10
-  giantRaidMax: 8
+  maxGiantRaids: 6
+  giantRaidMax: 3
   giantBaseBias: 0.85
-  hiveLayMult: 4
+  hiveLayMult: 14
   abominationBuildFactor: 0.3
   abomination:
     prefab: {fileID: 1777224944662432099, guid: a8ac9a5b39ea1ec41b92e545722de067, type: 3}
@@ -888,7 +888,7 @@ MonoBehaviour:
     modelScale: 1
     health: 40000
     workerCap: 14
-    soldierCap: 10
+    soldierCap: 5
     levelUpSupplies: 0
     queenSupplies: 0
     productionInterval: 50
@@ -897,7 +897,7 @@ MonoBehaviour:
     raiderCap: 0
     queenHealth: 900
     queenOnTop: 1
-    raidSoldiers: 4
+    raidSoldiers: 1
     raidWorkers: 0
     color: {r: 0.25, g: 0.9, b: 0.35, a: 1}
   shieldQuota: 00000000060000000f0000001c000000i
