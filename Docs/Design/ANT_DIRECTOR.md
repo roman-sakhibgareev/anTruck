@@ -8,7 +8,7 @@ User: "fucking timers is stupid.. enemies should react to what player does". On 
 
 ## Where the code is
 - `Assets/Scripts/Game/Ants/AnthillSystem.Director.cs`: the director (inputs, pressure, budget, relax, provocation, save, debug).
-- `Assets/Scripts/Game/Ants/AntAdaptation.cs`: counter-mutations (damage kinds, shares, resistances, counter affixes, toasts).
+- `Assets/Scripts/Game/Ants/DrivingStyle.cs`: recent damage / ram share for the style readings, `StyleFast` / `StyleStatic`, the style elite affix pick.
 - Hooks:
   - `AnthillSystem.SimTick` -> `UpdateDirector`
   - `TryLaunchRaid` -> `DirectorAllowsRaid`
@@ -22,8 +22,8 @@ User: "fucking timers is stupid.. enemies should react to what player does". On 
   - `ApplyElite`: elite chance x`EliteChanceMul`
   - `Elites.Roll`: picks the counter affix
   - raid shield chance + `RaidShieldBonus`
-- Save: `AntWorldSave.directorProvoked`, `directorPeakRating`, `adaptation[]`, `adaptTotals[]`.
-- Debug: the F1 overlay ant page shows the `director:` and `adapt:` lines. `AnthillSystem.DebugProvoke / DebugDirectorRelax / DebugDirectorStress`, `AntAdaptation.DebugSet`.
+- Save: `AntWorldSave.directorProvoked`, `directorPeakRating`.
+- Debug: the F1 overlay ant page shows the `director:` line. `AnthillSystem.DebugProvoke / DebugDirectorRelax / DebugDirectorStress`.
 
 ## How it works
 | Input | Meaning | Decay (half-life) |
@@ -42,29 +42,15 @@ User: "fucking timers is stupid.. enemies should react to what player does". On 
 - **Effective DPS** (`AnthillSystem.TruckDps`), per mount incl. trailer mounts: card damage x pellets x card rate, x(1 + 0.35·min(splash, 8)) for the gun's own splash, x(1 + piercingChance), x burst/(burst + reload) for magazine weapons (rocket pods, MLRS), x the belt's average ammo factor (explosive 1.6 / shotgun 1.21 / none on splash guns, piercing 1.5, poison/fire 1 + min(1.5, DoT per hit / hit damage), electric 1.9, frozen 1.15). Blocked ammo counts as 1.
 - `Pressure = clamp01((0.15 + 0.45*dominance + 0.4*rating + 0.3*camping + 0.15*fast) * night * 1.5) * (1 - stress)` (1.5 = `DirAnger`), then x0.7 on Very easy. `night = 1 + 0.25·night·(1 − camping)`: bolder ants while the truck is out, not when it shelters.
 - **Hiding at base:** camping also raises the anger spread back toward full speed (x lerp(0.5, 1, camping)), provokes at 1.0, and shows the toast "Муравьи осмелели: грузовик засиделся на базе" at 0.8 (once per stay).
-- **Driving style counters:** each elite affix roll first takes a style counter with chance 0.35·max(fast, static): fast → Berserker / Exploder, static → Burrower / AcidBlood (`AntAdaptation.StyleAffix`). Fast driving also adds pressure.
+- **Driving style counters:** each elite affix roll first takes a style counter with chance 0.35·max(fast, static): fast → Berserker / Exploder, static → Burrower / AcidBlood (`DrivingStyle.PickAffix`). Fast driving also adds pressure.
 - **Attack budget** = lerp(30, `RaidMax` (120 on soft), pressure). Attackers are all non-retreating raids from hills (`sourceId != 0`). A raid or muster share starts only if it fits into budget − attackers.
-- **Relax:** entered when stress ≥ 0.6, or when a muster wave that set off ends (longer after a bigger wave). It lasts lerp(60, 180 s, peak stress) and ends only once stress < 0.15. While relaxing: no new raids, no evolution tier rise, no mega hives, no adaptation rise.
+- **Relax:** entered when stress ≥ 0.6, or when a muster wave that set off ends (longer after a bigger wave). It lasts lerp(60, 180 s, peak stress) and ends only once stress < 0.15. While relaxing: no new raids, no evolution tier rise, no mega hives.
 - **Provoked** (saved) after 25 kills, any hill destroyed, or truck rating ≥ 0.35. Before that the grace is on: no base assaults, no hunters, no musters. Expeditions, foragers and bands go on as before.
 - **Anger** (band wake-up / map fill) while left alone grows at x0.5 of the old rate and x(1 − stress). Kills add anger as before.
 - **Evolution** (soft difficulties): kills count x(1 + 0.5 * peak rating). Peak rating never drops, so the tier does not fall when you swap weapons.
 
-### Counter-mutations (all difficulties)
-- Kinds:
-  - **Ram:** `ramKill`.
-  - **Explosive:** `ExplosiveDamage` or the Explosion context.
-  - **Fire / Poison / Electric:** from `DamageNumbersFx.Context`.
-  - **Kinetic:** everything else.
-- Only damage from a truck counts.
-- The share of each kind is a decayed total with a 6 min half-life. Adaptation needs 1500 decayed damage before it starts.
-- Each kind's adaptation 0..1 moves toward `(share − 0.35)/0.65`. It rises at 1/600 per second and falls at 1/900 per second.
-- **Resistance:** damage of that kind x(1 − (0.15 + 0.05·tier)·adapt), so full adaptation is −15% at tier 0 and −35% at tier 4.
-- **Elites:**
-  - Elite chance is x(1 + 0.6·max adapt).
-  - Each affix roll takes the counter affix with chance 0.6·max adapt, picked by adaptation weight.
-  - Counter affixes: kinetic → Armored, explosive → Shielded/Burrower, fire/poison → Regenerating, electric → Shielded, ram → Spiked.
-- **Ram adaptation:** raid shield-ant chance +0.5·adapt.
-- **Toasts:** "Муравьи привыкают к …" at 0.3 and 0.6, "почти невосприимчивы к …" at 0.95, "теряют стойкость к …" when it falls back to 0.
+### Counter-mutations: removed
+Per-damage-type adaptation (resistance, toasts, adaptation-weighted counter affixes, ram-adaptation shield bonus, elite chance bonus) was removed on 2026-11-04. Only the driving-style elite counters remain (`DrivingStyle.PickAffix`).
 
 ## Decisions
 | Decision | Why |
@@ -106,3 +92,4 @@ User: "fucking timers is stupid.. enemies should react to what player does". On 
 - 2026-11-02: balance review of the day's requests (no code change): gore/blood/tyre tracks are visual; opening quest x1.5 and the two follow-ups pay more bio/XP, which the rating (live DPS/HP/armour) picks up as the truck gets stronger; "Разозлить их" (3 hills) feeds `dirHillHeat` and provokes, as intended; "Учимся обороняться" needs raids at the base, which come after the opening hill provokes the director, and waiting at base fills camping (bolder raids) - fits the quest. Per-truck guns: rating follows the driven truck, peak rating keeps evolution.
 - 2026-11-02: ants x1.5 angrier: raw pressure x1.5 (`DirAnger`) inside the clamp; stress, relax, Very easy x0.7 and the 30-ant minimum budget unchanged. A fresh start now sits at 0.225 instead of 0.15; full budget is reached at raw 0.67 instead of 1. Map-spread anger not touched.
 - 2026-11-03: new input, POIs held by ants: raw + `DirPoiWeight` (0.35) x `TownSystem.InfestedShare` (TOWNS.md). Untouched game: share 0 -> 0.2 (~20 min) -> 0.3 plateau, so about +0.16 pressure later on; clearing POIs removes it. Shown in `DirectorReport`.
+- 2026-11-04: adaptation (resistance to damage types) removed completely; AntAdaptation.cs became DrivingStyle.cs (style only). Old saves ignore the dropped fields. Compiled offline, not play-tested.
