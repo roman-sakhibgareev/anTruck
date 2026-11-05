@@ -231,6 +231,8 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Вскрыть одно яйцо", () => options.PopSecretEggs(debugSecret, false));
         AddButton(() => "Вскрыть все яйца", () => options.PopSecretEggs(debugSecret, true));
         AddButton(() => "Вернуть все яйца", options.RestoreSecretSites);
+        AddButton(() => "Сесть в БМП-2 (здесь)", () => options.BoardSecret("BMP2"));
+        AddButton(() => "Сесть в Киллдозер (здесь)", () => options.BoardSecret("Killdozer"));
         // POI gameplay (TownSystem, TOWNS.md).
         AddButton(() => TownSystem.Instance != null ? TownSystem.Instance.DebugLabel(debugPoi) : "Города: нет", () => { });
         AddButton(() => "Убить муравьёв и холмы этого POI", () => TownSystem.Instance?.DebugClearAnts(debugPoi));

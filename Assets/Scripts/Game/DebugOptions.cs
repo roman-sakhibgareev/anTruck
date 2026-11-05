@@ -514,6 +514,15 @@ public class DebugOptions : MonoBehaviour
 
     public void RestoreSecretSites() => SecretSites.ResetWorld(null);
 
+    // Climbs into a secret vehicle right where the truck stands (no trip to the site): unlocks it, switches, full tank.
+    public void BoardSecret(string id)
+    {
+        if (game == null || game.LocalTruck == null || game.LocalTruck.Chassis == null) return;
+        game.baseController.UnlockTruck(id);
+        game.LocalTruck.Chassis.Select(id);
+        if (game.LocalTruck.Fuel != null) game.LocalTruck.Fuel.Fill();
+    }
+
     public void RemoveDummyTrucks()
     {
         if (AntManager.Instance != null) AntManager.Instance.RemoveDummyAnts();
