@@ -543,7 +543,9 @@ public class CarController : MonoBehaviour
                 float turnRate = Tire.yawRate * Mathf.Deg2Rad * Mathf.Lerp(1f, 0.4f, fast);
                 float wanted = horizontal * turnRate * (forwardSpeed < -1f ? -1f : 1f);
                 float yaw = Vector3.Dot(rb.angularVelocity, transform.up);
-                rb.AddTorque(transform.up * (wanted - yaw) * 10f, ForceMode.Acceleration);
+                // AddTorque is swallowed by the wheel colliders at a standstill (the hull never yaws), so the yaw rate is set directly.
+                float newYaw = Mathf.MoveTowards(yaw, wanted, 25f * dt);
+                rb.angularVelocity += transform.up * (newYaw - yaw);
             }
         }
 

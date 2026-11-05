@@ -37,3 +37,4 @@ The two finds at the secret sites (`SECRET_SITES.md`) are drivable. Walk/drive u
 - 2026-11-05: first version (specs, runtime variants, boarding, crawler tracks, garage listing).
 - 2026-11-05: Killdozer x3 health and ram from 2.5 m/s; BMP-2 built-in armament and rotating turret; the truck being left stays at its spot (E to swap back); tracks never dent (TruckDent).
 - 2026-11-05: corrected: no weapon turrets on top of the BMP-2 any more (weapon models hidden, original turret rotates); real `BMP2_PKT` mesh added to BMP2.fbx in Blender.
+- 2026-11-06: shots and flashes come from the model barrels (muzzle markers rotate with the turret); floating turret bits removed; BMP-2 end road wheels hidden (no z-fight).
