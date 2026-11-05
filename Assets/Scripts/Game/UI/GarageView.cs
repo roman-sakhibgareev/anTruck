@@ -226,7 +226,7 @@ public class GarageView : MonoBehaviour
             case Place.Mount:
                 foreach (var single in catalog.ForSlot(PartSlot.Weapon))
                 {
-                    if (single.upgradeOf != null) continue;
+                    if (single.upgradeOf != null || single.secretOnly) continue;
                     options.Add(new Option { part = single });
                     foreach (var twin in catalog.parts)
                         if (twin != null && twin.upgradeOf == single) options.Add(new Option { part = twin, indent = true });

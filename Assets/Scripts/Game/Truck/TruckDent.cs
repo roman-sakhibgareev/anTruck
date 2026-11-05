@@ -75,7 +75,13 @@ public class TruckDent : MonoBehaviour
         if (mf.sharedMesh == null || !mf.sharedMesh.isReadable) return false;
         if (mf.GetComponentInParent<UpgradePiece>() != null) return false;
         string n = mf.name.ToLowerInvariant();
-        if (n.Contains("wheel") || n.Contains("tire") || n.Contains("tyre") || n.Contains("rim")) return false;
+        if (n.Contains("wheel") || n.Contains("tire") || n.Contains("tyre") || n.Contains("rim") || n.Contains("track")) return false;
+        // Tank tracks (procedural units, tier 6 part or crawler chassis) never deform: they move and are built from many pieces.
+        for (var t = mf.transform; t != null; t = t.parent)
+        {
+            if (t.name.StartsWith("TrackUnit") || t.name.StartsWith("TirePlaceholder")) return false;
+            if (t.GetComponent<TruckEntity>() != null) break;
+        }
         var mr = mf.GetComponent<MeshRenderer>();
         if (mr == null || !mr.enabled) return false;
         Vector3 s = mr.bounds.size;

@@ -5,7 +5,7 @@ using UnityEngine;
 // Their specs are TruckSpecs.Secret. The chassis variants are built into the player's TruckChassis at runtime (the scene has
 // no variant for them): model from the SecretKit, body colliders, four wheel colliders under the tracks. The tracks themselves are
 // the procedural ones of TireVisuals (forced by TruckSpec.tracked), so the model's own flat track meshes are hidden.
-public static class SecretVehicles
+public static partial class SecretVehicles
 {
     // Adds a variant for every secret spec whose model the kit has.
     public static void AppendVariants(TruckChassis chassis)
@@ -38,6 +38,7 @@ public static class SecretVehicles
             // The procedural tracks (TireVisuals) replace the flat track meshes of the model.
             if (t.name.Contains("_Track_")) foreach (var rend in t.GetComponentsInChildren<Renderer>(true)) rend.enabled = false;
         }
+        if (spec.id == "BMP2") model.AddComponent<BmpTurret>();
         model.SetActive(false);
 
         var colliders = new GameObject("Colliders_" + spec.id).transform;
@@ -101,6 +102,7 @@ public class SecretVehicle : MonoBehaviour
 {
     public string vehicleId;
     public GameObject model;
+    public bool left;           // the truck the player climbed out of: stays where it was left, E climbs back in
     public const float BoardRange = 11f;
 
     static readonly List<SecretVehicle> all = new List<SecretVehicle>();
@@ -129,7 +131,7 @@ public class SecretVehicle : MonoBehaviour
         if (poll <= 0f)
         {
             poll = 0.5f;
-            bool show = !Unlocked();
+            bool show = left ? CurrentChassis(g) != vehicleId : !Unlocked();
             if (model != null && model.activeSelf != show) model.SetActive(show);   // a new game / loaded save brings it back or removes it
         }
         if (model == null || !model.activeSelf || g.IsPaused) return;
@@ -139,6 +141,8 @@ public class SecretVehicle : MonoBehaviour
         hintFrame = Time.frameCount;
         hint = $"<b>E</b> — сесть в {TruckSpecs.Get(vehicleId).name}";
     }
+
+    static string CurrentChassis(GameManager g) => g.LocalTruck != null && g.LocalTruck.Chassis != null ? g.LocalTruck.Chassis.Current : null;
 
     static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
 
@@ -162,10 +166,12 @@ public class SecretVehicle : MonoBehaviour
     void Board(GameManager game, TruckEntity truck)
     {
         var spec = TruckSpecs.Get(vehicleId);
-        game.baseController.UnlockTruck(vehicleId);
+        if (!left) game.baseController.UnlockTruck(vehicleId);
         Vector3 at = transform.position;
         Quaternion rot = Quaternion.Euler(0f, model.transform.eulerAngles.y, 0f);
-        model.SetActive(false);
+        LeaveBehind(truck, at);                 // the truck being left stays where it stood (before the chassis switches)
+        if (left) Destroy(gameObject);
+        else model.SetActive(false);
         truck.Chassis.Select(vehicleId);
         var body = truck.Body;
         if (body != null)
@@ -176,9 +182,160 @@ public class SecretVehicle : MonoBehaviour
             body.angularVelocity = Vector3.zero;
             truck.transform.SetPositionAndRotation(body.position, body.rotation);
         }
-        if (truck.Fuel != null) truck.Fuel.Fill();
-        game.ui.ShowToast($"{spec.name}: ты за рулём, бак полный");
+        if (!left && truck.Fuel != null) truck.Fuel.Fill();
+        game.ui.ShowToast(left ? $"{spec.name}: ты снова за рулём" : $"{spec.name}: ты за рулём, бак полный");
         Sfx.Play2D(Sfx.Id.Click);
         game.Save();
+    }
+
+    // Leaves a visual copy of the player's current chassis where it stands (solid box, E climbs back in). Not saved.
+    // `newAt` is where the boarded vehicle will appear: a truck parked too close is pushed clear of it.
+    static void LeaveBehind(TruckEntity truck, Vector3 newAt)
+    {
+        var ch = truck.Chassis;
+        if (ch == null) return;
+        TruckChassis.Variant cur = null;
+        foreach (var v in ch.variants) if (v != null && v.id == ch.Current) cur = v;
+        if (cur == null || cur.model == null) return;
+        var spec = TruckSpecs.Get(cur.id);
+        Vector3 pos = truck.transform.position;
+        Vector3 away = Flat(pos - newAt);
+        const float clear = 9f;
+        if (away.magnitude < clear)
+        {
+            if (away.sqrMagnitude < 0.01f) away = -truck.transform.forward;
+            Vector3 moved = newAt + Flat(away).normalized * clear;
+            pos.x = moved.x; pos.z = moved.z;
+        }
+        var src = cur.model.transform;
+        var holder = new GameObject("Left_" + cur.id);
+        holder.layer = MapLayers.Scenery;
+        holder.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, src.eulerAngles.y, 0f));
+        var clone = Object.Instantiate(cur.model, holder.transform, false);
+        clone.name = "Parked_" + cur.id;
+        clone.transform.localPosition = new Vector3(0f, src.position.y - truck.transform.position.y, 0f);
+        clone.transform.localRotation = Quaternion.identity;
+        clone.transform.localScale = src.localScale;
+        clone.SetActive(true);
+        foreach (var mb in clone.GetComponentsInChildren<MonoBehaviour>(true)) Object.Destroy(mb);
+        foreach (var c in clone.GetComponentsInChildren<Collider>(true)) Object.Destroy(c);
+        foreach (var rb in clone.GetComponentsInChildren<Rigidbody>(true)) Object.Destroy(rb);
+
+        Vector3 size = cur.hullSize.sqrMagnitude > 0.01f ? cur.hullSize : new Vector3(spec.halfWidth * 2f, Mathf.Max(spec.height, 2f), spec.zFront - spec.zRear);
+        Vector3 centre = cur.hullSize.sqrMagnitude > 0.01f ? cur.hullCenter : new Vector3(0f, size.y * 0.5f, (spec.zFront + spec.zRear) * 0.5f);
+        var box = holder.AddComponent<BoxCollider>();
+        box.center = centre;
+        box.size = size;
+
+        var sv = holder.AddComponent<SecretVehicle>();
+        sv.vehicleId = cur.id;
+        sv.model = clone;
+        sv.left = true;
+    }
+}
+
+// The BMP-2's built-in armament (SECRET_VEHICLES.md): 2A42 30 mm cannon (340 rounds) paired with the PKT 7.62 mm (2000 rounds) on the
+// roof of the turret, and a 9K111 Fagot launcher (4 missiles). The player gets all three on entering; no platform pieces are added.
+// The parts are runtime clones of the catalog guns (the weapon ids stay, so ammo ownership, weights and sounds follow the originals).
+public static partial class SecretVehicles
+{
+    public const string BmpCannonId = "bmp_2a42", BmpMgId = "bmp_pkt", BmpAtgmId = "bmp_fagot";
+    static readonly string[] BmpParts = { BmpCannonId, BmpMgId, BmpAtgmId };
+
+    static TruckPart FindGun(PartCatalog catalog, string weaponId)
+    {
+        foreach (var p in catalog.parts)
+            if (p != null && p.slot == PartSlot.Weapon && p.weapon != null && p.weapon.id == weaponId && p.upgradeOf == null && !p.secretOnly) return p;
+        return null;
+    }
+
+    static TruckPart Clone(PartCatalog catalog, string baseWeapon, string id, string name, System.Action<WeaponDefinition> tune)
+    {
+        var src = FindGun(catalog, baseWeapon);
+        if (src == null) return null;
+        var part = Object.Instantiate(src);
+        part.name = id;
+        part.id = id;
+        part.displayName = name;
+        part.basePrice = 0;
+        part.isDefault = false;
+        part.secretOnly = true;
+        part.weapon = Object.Instantiate(src.weapon);
+        part.weapon.name = id;
+        part.weapon.displayName = name;
+        tune(part.weapon);
+        return part;
+    }
+
+    // Adds the three guns to the catalog (once). The garage shop skips them (TruckPart.secretOnly).
+    public static void EnsureParts(PartCatalog catalog)
+    {
+        if (catalog == null || catalog.Find(BmpCannonId) != null) return;
+        var made = new List<TruckPart>();
+        var cannon = Clone(catalog, "cannon30", BmpCannonId, "2А42 30 мм", w => { w.magazine = 340; w.reloadTime = 7f; w.weightKg = 450f; w.caliberMm = 30f; });
+        var mg = Clone(catalog, "hmg127", BmpMgId, "ПКТ 7,62 мм", w =>
+        {
+            w.damage *= 0.4f; w.fireRate = 11f; w.range *= 0.9f; w.spread = 2.5f; w.magazine = 2000; w.reloadTime = 8f;
+            w.weightKg = 120f; w.caliberMm = 7.62f; w.tracerWidth *= 0.7f; w.muzzleFlashSize *= 0.6f; w.recoil *= 0.5f;
+        });
+        var atgm = Clone(catalog, "atgm_fagot", BmpAtgmId, "9К111 «Фагот»", w => { w.magazine = 4; w.reloadTime = 12f; w.weightKg = 200f; });
+        if (cannon != null) made.Add(cannon);
+        if (mg != null) made.Add(mg);
+        if (atgm != null) made.Add(atgm);
+        if (made.Count == 0) return;
+        var all = new List<TruckPart>(catalog.parts);
+        all.AddRange(made);
+        catalog.parts = all.ToArray();
+    }
+
+    // Called after every chassis refit: on the BMP-2 the three-mount set is active and the guns stand on it. A mount that already holds
+    // a gun the player chose (not empty, not the default machine gun, not a BMP gun) is left alone.
+    public static void FitArmament(TruckLoadout loadout, TruckEntity truck)
+    {
+        if (loadout == null || truck == null || truck.Chassis == null || truck.Chassis.Current != "BMP2" || loadout.catalog == null) return;
+        EnsureParts(loadout.catalog);
+        if (loadout.weapons == null || loadout.weapons.mountSets.Length < 3) return;
+        if (loadout.weapons.ActiveSet != 2) loadout.SetMountSet(2, false);
+        for (int m = 0; m < BmpParts.Length; m++)
+        {
+            var want = loadout.catalog.Find(BmpParts[m]);
+            if (want == null) continue;
+            var have = loadout.GetWeapon(m);
+            if (have == want) continue;
+            if (have == null || have.isDefault || have.secretOnly) loadout.InstallWeapon(m, want);
+        }
+    }
+}
+
+// The BMP-2 model's turret turns with the cannon (a real rotating tower); the model's own gun is hidden, the mounted weapons draw theirs.
+public class BmpTurret : MonoBehaviour
+{
+    Transform turret;
+    Vector3 restPos;
+    Quaternion restRot;
+    readonly Vector3 pivot = new Vector3(0f, 2.6f, 0.2f);     // turret centre in the model's frame (the turret collider)
+    TruckWeapons weapons;
+
+    void Awake()
+    {
+        foreach (var t in GetComponentsInChildren<Transform>(true))
+        {
+            if (t.name == "BMP2_Turret") turret = t;
+            else if (t.name == "BMP2_Gun" || t.name == "BMP2_Muzzle")
+                foreach (var r in t.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
+        }
+        if (turret != null) { restPos = turret.localPosition; restRot = turret.localRotation; }
+        weapons = GetComponentInParent<TruckWeapons>();
+    }
+
+    void LateUpdate()
+    {
+        if (turret == null || weapons == null || weapons.ActiveSet != 2) return;
+        var c = weapons.Primary;
+        if (c == null) return;
+        var rot = Quaternion.Euler(0f, c.Yaw, 0f);
+        Vector3 parentPivot = turret.parent != null ? pivot : pivot;
+        turret.localRotation = rot * restRot;
+        turret.localPosition = parentPivot + rot * (restPos - parentPivot);
     }
 }

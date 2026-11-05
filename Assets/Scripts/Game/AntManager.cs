@@ -1397,8 +1397,12 @@ public partial class AntManager : MonoBehaviour
             // Ram only by the truck's speed INTO the ant: an ant catching the rear bumper of a fleeing truck
             // (or brushed along the side) is not run over.
             float impactSpeed = Vector3.Dot(Flat(truck.Velocity), normal);
-            if (impactSpeed >= roadkillSpeed && a.Role != AntRoleType.Queen && a.rammedTimer <= 0f)
+            // A heavy chassis (Killdozer) rams from a walking pace: below roadkillSpeed it counts as roadkillSpeed * 0.6.
+            float ramMin = truck.Chassis != null ? TruckSpecs.Get(truck.Chassis.Current).ramSpeed : 0f;
+            bool lowRam = ramMin > 0f && impactSpeed < roadkillSpeed;
+            if (impactSpeed >= (ramMin > 0f ? ramMin : roadkillSpeed) && a.Role != AntRoleType.Queen && a.rammedTimer <= 0f)
             {
+                if (lowRam) impactSpeed = roadkillSpeed * 0.6f;
                 a.rammedTimer = roadkillCooldown;
                 // A fitted dozer reinforces the frame: hull rams also take the tier's share (DOZER.md).
                 float self = truck.Dozer != null ? TruckDozer.SelfMul[truck.Dozer.Tier] : 1f;

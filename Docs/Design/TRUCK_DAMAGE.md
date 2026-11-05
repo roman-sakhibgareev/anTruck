@@ -63,3 +63,4 @@ Phase 5, destroyable map objects (separate task)
 - 2026-10-28: hard hits can tear the nearest upgrade piece off the truck (TruckUpgradeVisuals.OnDamageHit/Detach; tunables shed*); the garage repair restores them (Repaired -> Refresh). Tyre tracks darken at night (unlit material). Untested in play.
 - 2026-11-01: smoke and fire come out of the engine (model marker `EngineFx`: hood top, or the grille on cab-overs) instead of the worst zone (TRUCK_UNDERSIDE.md).
 - 2026-11-01: engine/wreck fire uses the layered `FireFx` look (tongues, glow, embers, soot, flicker light), see AMMO_VFX.md.
+- 2026-11-05: TruckDent skips tank tracks (names with 'track', `TrackUnit_*`, `TirePlaceholder_*`) so tracked chassis no longer show artefacts when damaged.

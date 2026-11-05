@@ -441,6 +441,7 @@ public class TruckLoadout : MonoBehaviour
                 InstallWeapon(m, keep[m]);
         if (weaponParts.Length > 0 && weaponParts[0] == null) installed[(int)PartSlot.Weapon] = null;
         ReinstallTrailerWeapons();
+        if (Application.isPlaying && !noPark) SecretVehicles.FitArmament(this, GetComponent<TruckEntity>());   // BMP-2: its built-in guns
         SyncState();
         Changed?.Invoke();
     }
@@ -638,6 +639,7 @@ public class TruckLoadout : MonoBehaviour
             for (int i = 0; i < stockIds.Length && stockCounts != null && i < stockCounts.Length; i++)
                 if (stockIds[i] != null && stockCounts[i] > 0) stock[stockIds[i]] = stockCounts[i];
         }
+        SecretVehicles.EnsureParts(catalog);       // built-in guns of the secret vehicles resolve by id
         ResetToDefaults();
         OwnedMountSets = Mathf.Max(1, ownedSets) | (1 << mountSet);
         // A small truck has fewer sets (TruckSpec.MaxMounts): the biggest one it has.

@@ -173,11 +173,14 @@ public class TruckPlatforms : MonoBehaviour
         };
         layout.holder.SetParent(transform, false);
         int layer = variant.model != null ? variant.model.layer : gameObject.layer;
+        bool bmp = s.id == "BMP2";    // built-in armament on the model's own turret (SecretVehicles.cs): no deck pieces
         string[] names = { "Турель в кузове", "+ турель над кабиной", "+ кормовой штырь", "+ два кормовых штыря" };
         // Every set is symmetric (no one-sided weight): 3 mounts = a centre tail post, 4 = two corner posts.
         MountKind[] KindsOf(int set) => set < 2 ? new[] { MountKind.Main, MountKind.Ring }
                                                 : new[] { MountKind.Main, MountKind.Ring, MountKind.Tail, MountKind.Tail };
-        Vector3[] PointsFor(int set) => set == 2 ? new[] { p.Main, p.Ring, p.TailC } : new[] { p.Main, p.Ring, p.TailL, p.TailR };
+        // BMP-2: 2A42 cannon (right) paired with the PKT (left) on the turret roof, the Fagot launcher at the turret rear.
+        Vector3[] bmpPoints = { new Vector3(0.38f, 3.27f, 0.55f), new Vector3(-0.38f, 3.27f, 0.55f), new Vector3(0.7f, 3.27f, -0.55f), Vector3.zero };
+        Vector3[] PointsFor(int set) => bmp ? bmpPoints : set == 2 ? new[] { p.Main, p.Ring, p.TailC } : new[] { p.Main, p.Ring, p.TailL, p.TailR };
 
         for (int set = 0; set < count; set++)
         {
@@ -186,14 +189,14 @@ public class TruckPlatforms : MonoBehaviour
             var pieces = new Builder(root, layer);
 
             // Everything stands on the truck's own bed floor (kept visible): turntable, roll bar, tail posts, ammo boxes.
-            pieces.Cylinder("PL_Turntable", new Vector3(0f, p.deck + 0.23f, p.mainZ), new Vector3(1.1f, 0.14f, 1.1f));
-            pieces.Cylinder("PL_Turntable", new Vector3(0f, p.deck + 0.08f, p.mainZ), new Vector3(1.3f, 0.16f, 1.3f));   // base ring bolted to the floor
+            if (!bmp) pieces.Cylinder("PL_Turntable", new Vector3(0f, p.deck + 0.23f, p.mainZ), new Vector3(1.1f, 0.14f, 1.1f));
+            if (!bmp) pieces.Cylinder("PL_Turntable", new Vector3(0f, p.deck + 0.08f, p.mainZ), new Vector3(1.3f, 0.16f, 1.3f));   // base ring bolted to the floor
             // Ready-ammo boxes beside the main gun.
             float boxX = p.bedX - 0.30f;
-            pieces.Box("PL_AmmoBox", new Vector3(-boxX, p.deck + 0.18f, p.mainZ + 0.95f), new Vector3(0.42f, 0.36f, 0.62f));
-            pieces.Box("PL_AmmoBox", new Vector3(boxX, p.deck + 0.18f, p.mainZ + 0.95f), new Vector3(0.42f, 0.36f, 0.62f));
+            if (!bmp) pieces.Box("PL_AmmoBox", new Vector3(-boxX, p.deck + 0.18f, p.mainZ + 0.95f), new Vector3(0.42f, 0.36f, 0.62f));
+            if (!bmp) pieces.Box("PL_AmmoBox", new Vector3(boxX, p.deck + 0.18f, p.mainZ + 0.95f), new Vector3(0.42f, 0.36f, 0.62f));
 
-            if (set >= 1)
+            if (set >= 1 && !bmp)
             {
                 // Roll bar behind the cab: two posts, a box-beam crossbar, struts raked back to the bed against recoil.
                 float postX = p.bedX - 0.12f;
@@ -209,8 +212,8 @@ public class TruckPlatforms : MonoBehaviour
                 pieces.Box("PL_Cross", new Vector3(0f, p.ringTop, p.ringZ), new Vector3(2f * postX + 0.14f, 0.2f, 0.2f), obstacle: true);
                 pieces.Cylinder("PL_RingPlate", new Vector3(0f, p.ringTop + 0.13f, p.ringZ), new Vector3(0.75f, 0.06f, 0.75f));
             }
-            if (set == 2) TailPost(pieces, p, p.TailC, 0f, s);
-            if (set >= 3) { TailPost(pieces, p, p.TailL, -1f, s); TailPost(pieces, p, p.TailR, 1f, s); }
+            if (set == 2 && !bmp) TailPost(pieces, p, p.TailC, 0f, s);
+            if (set >= 3 && !bmp) { TailPost(pieces, p, p.TailL, -1f, s); TailPost(pieces, p, p.TailR, 1f, s); }
 
             // Outrigger jacks at the rear corners, stowed upright: shown with a heavy main gun. A beam under the bed floor
             // carries them out past the bed side; the pad hangs a hand above the ground (wheel bottoms are at y ~0).

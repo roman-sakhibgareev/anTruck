@@ -101,6 +101,8 @@ public class TruckPart : ScriptableObject
     // Shop price after the debug price multiplier (Balance.Price).
     public int price { get => Balance.Price(basePrice); set => basePrice = value; }
     public bool isDefault;
+    [Tooltip("Built-in armament of a secret vehicle (SecretVehicles.cs): installed by code, never offered in the garage shop.")]
+    public bool secretOnly;
     public PartVisual visual;
     [Tooltip("Weapon parts: the weapon put on the mount.")]
     public WeaponDefinition weapon;

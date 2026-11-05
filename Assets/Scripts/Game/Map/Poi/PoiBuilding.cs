@@ -233,7 +233,7 @@ public class PoiBuilding : MonoBehaviour
             Vector3 c = Center;
             float size = Mathf.Clamp(Mathf.Max(Spec.width, Spec.depth) * 0.25f, 2f, 9f);
             ImpactFx.Puff(Vector3.Lerp(c, point, 0.5f), size, new Color(0.62f, 0.58f, 0.52f), 4 + stage * 2, 1.5f, 2f, 4f);
-            Sfx.Play(Sfx.Id.ExplosionSmall, point, 0.7f, 0.55f);
+            Sfx.Play(Sfx.Id.Hit, point, 1f, 0.45f);   // masonry cracking, not an explosion (those read as exploder ants)
         }
     }
 
@@ -292,7 +292,8 @@ public class PoiBuilding : MonoBehaviour
         float size = Mathf.Clamp(Mathf.Max(s.width, s.depth) * 0.35f, 3f, 14f);
         ImpactFx.Puff(basePos + Vector3.up * height * 0.3f, size, new Color(0.6f, 0.56f, 0.5f), 10, 2f, 3f, 6f);
         ImpactFx.Puff(basePos + Vector3.up * height * 0.5f, size * 0.7f, new Color(0.15f, 0.14f, 0.13f), 5, 3f, 4f, 7f);
-        Sfx.Play(Sfx.Id.ExplosionBig, basePos, 1f, 0.6f);
+        Sfx.Play(Sfx.Id.Hit, basePos, 1f, 0.35f);
+        Sfx.Play(Sfx.Id.Hit, basePos, 1f, 0.5f);
     }
 
     void OnDestroy()

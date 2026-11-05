@@ -132,33 +132,38 @@ public class SecretSites : MonoBehaviour
         var plan = new PoiPlan { site = new PoiSite { kind = PoiKind.Institute, center = new Vector2(site.center.x, site.center.z), dir = site.dir, radius = site.radius, seed = 1 }, half = Vector2.one * site.radius };
         plan.SetFrame();
         var b = plan.buildings;
+        // Local frame: +z is the gate side, x = 0 the main road. Buildings are axis-aligned (yaw 0 / 90) in ordered rows that
+        // face the road; the middle stays open so a truck can drive from the gate to the far end.
         if (site.kind == SecretKind.Lab)
         {
-            b.Add(B(PoiRole.Lab, PoiStyle.Clinical, 0f, 8f, 0f, 40f, 14f, 3, 3.4f, PoiRoof.Flat, "Корпус А"));
-            b.Add(B(PoiRole.Lab, PoiStyle.Clinical, -34f, -22f, 90f, 30f, 12f, 2, 3.5f, PoiRoof.Flat, "Корпус Б"));
-            b.Add(B(PoiRole.Dome, PoiStyle.Concrete, 36f, -18f, 0f, 22f, 22f, 1, 8f, PoiRoof.Flat, "Купол"));
+            // west row: laboratory blocks, boiler house at the front; east: dome, garages along the road
+            b.Add(B(PoiRole.Lab, PoiStyle.Clinical, -30f, 12f, 0f, 36f, 14f, 3, 3.4f, PoiRoof.Flat, "Корпус А"));
+            b.Add(B(PoiRole.Lab, PoiStyle.Clinical, -30f, -14f, 0f, 30f, 12f, 2, 3.5f, PoiRoof.Flat, "Корпус Б"));
+            b.Add(B(PoiRole.Dome, PoiStyle.Concrete, 34f, -4f, 0f, 22f, 22f, 1, 8f, PoiRoof.Flat, "Купол"));
             b.Add(B(PoiRole.Bunker, PoiStyle.Concrete, 0f, -40f, 0f, 22f, 16f, 1, 3.2f, PoiRoof.Flat, "Вход в подземный комплекс"));
-            b.Add(B(PoiRole.Checkpoint, PoiStyle.Concrete, 8f, 44f, 0f, 9f, 6f, 1, 3.2f, PoiRoof.Flat, "КПП"));
-            b.Add(B(PoiRole.Boiler, PoiStyle.Brick, -38f, 22f, 0f, 14f, 10f, 1, 6f, PoiRoof.Flat, "Котельная"));
-            b.Add(B(PoiRole.Chimney, PoiStyle.Brick, -48f, 31f, 0f, 3.2f, 3.2f, 1, 28f, PoiRoof.Flat, "Труба"));
-            b.Add(B(PoiRole.Garages, PoiStyle.Concrete, 40f, 24f, 90f, 30f, 8f, 1, 4f, PoiRoof.Flat, "Гаражи"));
+            b.Add(B(PoiRole.Checkpoint, PoiStyle.Concrete, 10f, 46f, 0f, 9f, 6f, 1, 3.2f, PoiRoof.Flat, "КПП"));
+            b.Add(B(PoiRole.Boiler, PoiStyle.Brick, -40f, 36f, 0f, 14f, 10f, 1, 6f, PoiRoof.Flat, "Котельная"));
+            b.Add(B(PoiRole.Chimney, PoiStyle.Brick, -52f, 36f, 0f, 3.2f, 3.2f, 1, 28f, PoiRoof.Flat, "Труба"));
+            b.Add(B(PoiRole.Garages, PoiStyle.Concrete, 38f, 26f, 90f, 30f, 8f, 1, 4f, PoiRoof.Flat, "Гаражи"));
             for (int sx = -1; sx <= 1; sx += 2)
                 for (int sz = -1; sz <= 1; sz += 2)
                     b.Add(B(PoiRole.Watchtower, PoiStyle.Concrete, sx * 56f, sz * 52f, sx * sz > 0 ? 45f : -45f, 3.6f, 3.6f, 1, 7f, PoiRoof.Flat, "Вышка"));
         }
         else
         {
-            b.Add(B(PoiRole.Admin, PoiStyle.Military, 0f, 10f, 0f, 36f, 12f, 2, 3.5f, PoiRoof.Gable, "Штаб", true));
-            b.Add(B(PoiRole.Dormitory, PoiStyle.Military, -32f, -12f, 0f, 30f, 12f, 2, 3.2f, PoiRoof.Gable, "Казарма 1"));
-            b.Add(B(PoiRole.Dormitory, PoiStyle.Military, 0f, -30f, 0f, 30f, 12f, 2, 3.2f, PoiRoof.Gable, "Казарма 2"));
-            b.Add(B(PoiRole.Dormitory, PoiStyle.Military, 32f, -12f, 0f, 30f, 12f, 2, 3.2f, PoiRoof.Gable, "Казарма 3"));
-            b.Add(B(PoiRole.Canteen, PoiStyle.Military, -34f, 26f, 0f, 20f, 12f, 1, 4f, PoiRoof.Gable, "Столовая"));
-            b.Add(B(PoiRole.Bunker, PoiStyle.Concrete, 36f, 26f, 0f, 16f, 10f, 1, 3.2f, PoiRoof.Flat, "Командный бункер"));
-            b.Add(B(PoiRole.Garages, PoiStyle.Military, -40f, -50f, 0f, 40f, 9f, 1, 4f, PoiRoof.Flat, "Парк техники 1"));
-            b.Add(B(PoiRole.Garages, PoiStyle.Military, 34f, -52f, 0f, 30f, 9f, 1, 4f, PoiRoof.Flat, "Парк техники 2"));
-            b.Add(B(PoiRole.Warehouse, PoiStyle.Industrial, 60f, 4f, 90f, 26f, 14f, 1, 7f, PoiRoof.Gable, "Склад"));
-            b.Add(B(PoiRole.Checkpoint, PoiStyle.Military, 8f, 56f, 0f, 8f, 5f, 1, 3.2f, PoiRoof.Flat, "КПП"));
-            b.Add(B(PoiRole.WaterTower, PoiStyle.Concrete, -58f, 6f, 0f, 9f, 9f, 1, 18f, PoiRoof.Flat, "Водонапорная башня"));
+            // gate -> checkpoint -> parade ground; barracks in a row on the west, services on the east, HQ closing the road,
+            // vehicle parks behind it, water tower in the east corner
+            b.Add(B(PoiRole.Admin, PoiStyle.Military, 0f, -26f, 0f, 36f, 12f, 2, 3.5f, PoiRoof.Gable, "Штаб", true));
+            b.Add(B(PoiRole.Dormitory, PoiStyle.Military, -52f, 34f, 90f, 30f, 12f, 2, 3.2f, PoiRoof.Gable, "Казарма 1"));
+            b.Add(B(PoiRole.Dormitory, PoiStyle.Military, -52f, 0f, 90f, 30f, 12f, 2, 3.2f, PoiRoof.Gable, "Казарма 2"));
+            b.Add(B(PoiRole.Dormitory, PoiStyle.Military, -52f, -34f, 90f, 30f, 12f, 2, 3.2f, PoiRoof.Gable, "Казарма 3"));
+            b.Add(B(PoiRole.Canteen, PoiStyle.Military, 52f, 40f, 90f, 20f, 12f, 1, 4f, PoiRoof.Gable, "Столовая"));
+            b.Add(B(PoiRole.Bunker, PoiStyle.Concrete, 52f, 12f, 90f, 16f, 10f, 1, 3.2f, PoiRoof.Flat, "Командный бункер"));
+            b.Add(B(PoiRole.Warehouse, PoiStyle.Industrial, 54f, -22f, 90f, 26f, 14f, 1, 7f, PoiRoof.Gable, "Склад"));
+            b.Add(B(PoiRole.Garages, PoiStyle.Military, -24f, -54f, 0f, 40f, 9f, 1, 4f, PoiRoof.Flat, "Парк техники 1"));
+            b.Add(B(PoiRole.Garages, PoiStyle.Military, 24f, -54f, 0f, 30f, 9f, 1, 4f, PoiRoof.Flat, "Парк техники 2"));
+            b.Add(B(PoiRole.Checkpoint, PoiStyle.Military, 10f, 57f, 0f, 8f, 5f, 1, 3.2f, PoiRoof.Flat, "КПП"));
+            b.Add(B(PoiRole.WaterTower, PoiStyle.Concrete, 62f, 26f, 0f, 9f, 9f, 1, 18f, PoiRoof.Flat, "Водонапорная башня"));
             for (int sx = -1; sx <= 1; sx += 2)
                 for (int sz = -1; sz <= 1; sz += 2)
                     b.Add(B(PoiRole.Watchtower, PoiStyle.Concrete, sx * 66f, sz * 60f, sx * sz > 0 ? 45f : -45f, 3.6f, 3.6f, 1, 7f, PoiRoof.Flat, "Вышка"));
@@ -362,35 +367,7 @@ public class SecretSites : MonoBehaviour
             Dress(site, root, "Streetlamp_Soviet", new Vector2(-6f, z), 0f, 1f, false);
             Dress(site, root, "Streetlamp_Soviet", new Vector2(6f, z), 180f, 1f, false);
         }
-        if (lab)
-        {
-            Scatter(site, root, rng, "Radio_Mast", 1, h, 1f, true);
-            Scatter(site, root, rng, "Transformer_Substation", 1, h, 1f, true);
-            Scatter(site, root, rng, "Fuel_Tank_Horizontal", 2, h, 1f, true);
-            Scatter(site, root, rng, "Pipe_Stack", 2, h, 1f, true);
-            Scatter(site, root, rng, "Cable_Drum", 3, h, 1f, true);
-            Scatter(site, root, rng, "Gas_Cylinders", 2, h, 1f, true);
-            Scatter(site, root, rng, "Van_UAZ452_Bukhanka", 2, h, 1f, true);
-            Scatter(site, root, rng, "Concrete_Barriers", 4, h, 1f, true);
-            Scatter(site, root, rng, "Sandbag_Nest", 2, h, 1f, true);
-            Scatter(site, root, rng, "Stump", 3, h, 1.2f, false);
-        }
-        else
-        {
-            Scatter(site, root, rng, "Radio_Mast", 1, h, 1f, true);
-            Scatter(site, root, rng, "Transformer_Substation", 1, h, 1f, true);
-            Scatter(site, root, rng, "Tent_Military", 6, h, 1f, true);
-            Scatter(site, root, rng, "Campfire_Logs", 2, h, 1f, false);
-            Scatter(site, root, rng, "Fuel_Tank_Horizontal", 2, h, 1f, true);
-            Scatter(site, root, rng, "Trailer_Tank_Rusty", 1, h, 1f, true);
-            Scatter(site, root, rng, "Van_UAZ452_Bukhanka", 3, h, 1f, true);
-            Scatter(site, root, rng, "Tractor_Old", 1, h, 1f, true);
-            Scatter(site, root, rng, "Ammo_Crates_Stack", 4, h, 1f, true);
-            Scatter(site, root, rng, "Jerrycans_Group", 3, h, 1f, true);
-            Scatter(site, root, rng, "Sandbag_Nest", 5, h, 1f, true);
-            Scatter(site, root, rng, "Concrete_Barriers", 6, h, 1f, true);
-            Scatter(site, root, rng, "Hedgehog_Antitank", 5, h, 1f, true);
-        }
+        if (lab) LabYard(site, root); else BaseYard(site, root);
     }
 
     // Blender hero pieces (SX_Kit.fbx): the lab's underground-complex entrance and radar, the base's camo shelters and flag.
@@ -409,15 +386,15 @@ public class SecretSites : MonoBehaviour
                 Col(e, new Vector3(0f, 1.5f, -5.5f), new Vector3(18f, 3f, 11f));         // earth berm
                 Col(e, new Vector3(-9f, 1.5f, 4f), new Vector3(3.2f, 2.8f, 3f));         // guard booth
             }
-            HeroAt(site, root, "SX_DishSite", new Vector2(-46f, -46f), 20f, 7f, true);
-            Boardable(HeroAt(site, root, "Killdozer", new Vector2(26f, -44f), 35f, 9f, true), "Killdozer");   // the lab's hidden find: drivable
+            HeroAt(site, root, "SX_DishSite", new Vector2(-46f, -44f), 20f, 7f, true);
+            Boardable(HeroAt(site, root, "Killdozer", new Vector2(26f, -44f), 0f, 9f, true), "Killdozer");   // the lab's hidden find: drivable
         }
         else
         {
-            HeroAt(site, root, "SX_CamoShelter", new Vector2(-41f, -33f), 0f, 8f);
-            HeroAt(site, root, "SX_CamoShelter", new Vector2(41f, -33f), 0f, 8f);
-            HeroAt(site, root, "SX_Flagpole", new Vector2(-15f, 25f), 0f, 3f, true);
-            Boardable(HeroAt(site, root, "BMP2", new Vector2(-41f, -33f), 0f, 8f, true), "BMP2");   // parked under the camo net: the base's hidden find, drivable
+            HeroAt(site, root, "SX_CamoShelter", new Vector2(-36f, -38f), 0f, 8f);
+            HeroAt(site, root, "SX_CamoShelter", new Vector2(36f, -38f), 0f, 8f);
+            HeroAt(site, root, "SX_Flagpole", new Vector2(-14f, -10f), 0f, 3f, true);
+            Boardable(HeroAt(site, root, "BMP2", new Vector2(-36f, -38f), 0f, 8f, true), "BMP2");   // parked under the camo net: the base's hidden find, drivable
         }
     }
 
@@ -459,23 +436,86 @@ public class SecretSites : MonoBehaviour
         if (go != null && solid) SecretKit.AddBox(go);
     }
 
-    static void Scatter(Site site, Transform parent, System.Random rng, string model, int count, Vector2 h, float scale, bool solid)
+    static readonly Dictionary<string, float> footprint = new Dictionary<string, float>();
+
+    // Half the larger side of a kit model's footprint (m), cached.
+    static float Footprint(string model, float scale)
     {
-        var plan = site.plan;
-        for (int i = 0; i < count; i++)
+        if (!footprint.TryGetValue(model, out float r))
         {
-            for (int tries = 0; tries < 40; tries++)
-            {
-                Vector2 l = new Vector2(((float)rng.NextDouble() * 2f - 1f) * (h.x - 6f), ((float)rng.NextDouble() * 2f - 1f) * (h.y - 6f));
-                if (plan.InBuilding(l, 5f)) continue;
-                if (Mathf.Abs(l.x) < 8f) continue;                  // the main axis stays open
-                bool res = false;
-                foreach (var q in site.reserved) if (Vector2.Distance(q.p, l) < q.r) { res = true; break; }
-                if (res) continue;
-                Dress(site, parent, model, l, (float)rng.NextDouble() * 360f, scale, solid);
-                break;
-            }
+            var sz = SecretKit.Size(model);
+            r = Mathf.Max(sz.x, sz.z) * 0.5f;
+            footprint[model] = r;
         }
+        return r * scale;
+    }
+
+    // One prop at a chosen spot: skipped when it would sit in a building or on another prop; remembered so later props and eggs keep off.
+    static bool Put(Site site, Transform parent, string model, float x, float z, float yaw, bool solid, float scale = 1f)
+    {
+        var l = new Vector2(x, z);
+        if (SecretKit.Get(model) == null) return false;
+        float r = Footprint(model, scale);
+        if (site.plan.InBuilding(l, r * 0.8f + 1f)) return false;
+        foreach (var q in site.reserved) if (Vector2.Distance(q.p, l) < (q.r + r) * 0.8f) return false;
+        Dress(site, parent, model, l, yaw, scale, solid);
+        site.reserved.Add((l, r));
+        return true;
+    }
+
+    // A straight line of identical props, spaced by their size plus a gap.
+    static void Row(Site site, Transform parent, string model, float x, float z, float dx, float dz, int count, float yaw, bool solid, float gap = 2f)
+    {
+        float step = Footprint(model, 1f) * 2f + gap;
+        for (int i = 0; i < count; i++) Put(site, parent, model, x + dx * step * i, z + dz * step * i, yaw, solid);
+    }
+
+    // Lab yard: services behind the boiler house, vehicles at the garages, roadside barriers, sandbag posts at the entrance.
+    static void LabYard(Site site, Transform root)
+    {
+        Row(site, root, "Fuel_Tank_Horizontal", -22f, 40f, 0f, 1f, 2, 90f, true);
+        Row(site, root, "Pipe_Stack", -32f, 48f, 1f, 0f, 2, 0f, true);
+        Row(site, root, "Gas_Cylinders", -48f, 26f, 1f, 0f, 2, 0f, true, 1f);
+        Put(site, root, "Transformer_Substation", -54f, 0f, 90f, true);
+        Put(site, root, "Radio_Mast", -54f, -32f, 0f, true);
+        Row(site, root, "Cable_Drum", 50f, 8f, 0f, 1f, 3, 0f, true, 1f);
+        Row(site, root, "Van_UAZ452_Bukhanka", 49f, 22f, 0f, 1f, 2, 90f, true);
+        for (int i = 0; i < 2; i++)
+        {
+            Put(site, root, "Concrete_Barriers", -9f, 34f - i * 60f, 90f, true);
+            Put(site, root, "Concrete_Barriers", 9f, 34f - i * 60f, 90f, true);
+        }
+        Put(site, root, "Sandbag_Nest", -13f, -33f, 0f, true);
+        Put(site, root, "Sandbag_Nest", 13f, -33f, 0f, true);
+        Put(site, root, "Stump", -56f, 20f, 0f, false, 1.2f);
+        Put(site, root, "Stump", 55f, -30f, 0f, false, 1.2f);
+    }
+
+    // Base yard: tent camp west of the road, fuel depot and ammo store east, motor pool in front of the vehicle parks,
+    // roadside barriers and sandbag posts guarding the HQ.
+    static void BaseYard(Site site, Transform root)
+    {
+        for (int r = 0; r < 2; r++) Row(site, root, "Tent_Military", -40f, 26f + r * 14f, 1f, 0f, 3, 0f, true, 3f);
+        Put(site, root, "Campfire_Logs", -30f, 20f, 0f, false);
+        Row(site, root, "Fuel_Tank_Horizontal", 60f, -50f, 0f, 1f, 2, 90f, true);
+        Put(site, root, "Trailer_Tank_Rusty", 48f, -52f, 90f, true);
+        Row(site, root, "Jerrycans_Group", 66f, -38f, 0f, 1f, 3, 0f, true, 1f);
+        Row(site, root, "Ammo_Crates_Stack", 43f, -12f, 0f, -1f, 4, 0f, true, 1f);
+        Row(site, root, "Van_UAZ452_Bukhanka", 12f, -44f, 1f, 0f, 3, 0f, true);
+        Put(site, root, "Tractor_Old", -14f, -44f, 0f, true);
+        Put(site, root, "Radio_Mast", 28f, -22f, 0f, true);
+        Put(site, root, "Transformer_Substation", -28f, -22f, 0f, true);
+        for (int i = 0; i < 3; i++)
+        {
+            Put(site, root, "Concrete_Barriers", -10f, 40f - i * 26f, 90f, true);
+            Put(site, root, "Concrete_Barriers", 10f, 40f - i * 26f, 90f, true);
+        }
+        Put(site, root, "Sandbag_Nest", -22f, -10f, 0f, true);
+        Put(site, root, "Sandbag_Nest", 22f, -10f, 0f, true);
+        Put(site, root, "Sandbag_Nest", 36f, 20f, 270f, true);
+        Put(site, root, "Sandbag_Nest", -38f, 10f, 90f, true);
+        Row(site, root, "Hedgehog_Antitank", -28f, 56f, 1f, 0f, 2, 0f, true, 4f);
+        Row(site, root, "Hedgehog_Antitank", 22f, 56f, 1f, 0f, 3, 0f, true, 4f);
     }
 
     static void PlaceEggs(Site site, Transform parent, int seed)
@@ -496,6 +536,9 @@ public class SecretSites : MonoBehaviour
                     Vector2 fh = FenceHalf(site.kind);
                     Vector2 local = new Vector2(((float)rng.NextDouble() * 2f - 1f) * (fh.x - r - 3f), ((float)rng.NextDouble() * 2f - 1f) * (fh.y - r - 3f));
                     if (plan.InBuilding(local, r + 3.5f)) continue;
+                    bool onProp = false;
+                    foreach (var q in site.reserved) if (Vector2.Distance(q.p, local) < q.r + r + 1f) { onProp = true; break; }
+                    if (onProp) continue;
                     if (Mathf.Abs(local.x) < 7f && local.y > fh.y - 24f) continue;               // keep the gate clear
                     bool clash = false;
                     foreach (var q in placed) if (Vector2.Distance(q.p, local) < q.r + r + 2f) { clash = true; break; }

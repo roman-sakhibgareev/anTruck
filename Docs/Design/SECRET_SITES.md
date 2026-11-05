@@ -36,3 +36,4 @@ Status: built and play-tested 2026-11-04 (spawn, forest, eggs, brood, half-poppe
 - 2026-11-04: walls rebuilt as tall solid destructible panels (the kit fence models were low and see-through); open gate.
 - 2026-11-04: forest redone to blend with the map (see Hiding).
 - 2026-11-05: Killdozer and BMP-2 are drivable finds now (E to climb in), see `SECRET_VEHICLES.md`.
+- 2026-11-05: layouts rebuilt with logic (SecretSites.Layout/LabYard/BaseYard): axis-aligned rows facing a clear main road gate -> parade ground -> HQ/entrance, props placed by `Put`/`Row` with footprint checks (eggs avoid them), no random scatter. Fence/building break sounds use `Sfx.Hit`, not splash/explosion banks (they read as ants dying or exploding); PoiBuilding collapse likewise. Not play-tested: check prop clearance and that the road is drivable.

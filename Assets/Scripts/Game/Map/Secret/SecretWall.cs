@@ -52,7 +52,7 @@ public class SecretWall : MonoBehaviour
         Broken = true;
         if (template != null)
             DebrisSystem.Burst(kind, transform.position, half.x, half.z, transform.eulerAngles.y, half.y, dir, null, template);
-        Sfx.Play(Sfx.Id.SplashBig, transform.position, 0.5f, 1.4f);
+        Sfx.Play(Sfx.Id.Hit, transform.position, 0.8f, 0.7f);   // not the splash / explosion banks: they read as ants dying or blowing up
         gameObject.SetActive(false);
     }
 
