@@ -59,7 +59,7 @@ public static class SecretVehicles
                 Box(colliders, "Cab", new Vector3(0f, 3.3f, -0.2f), new Vector3(3.62f, 2.2f, 5.57f));
                 Box(colliders, "TrackL", new Vector3(-x, 0.82f, 0.03f), new Vector3(1.16f, 1.63f, 7.14f));
                 Box(colliders, "TrackR", new Vector3(x, 0.82f, 0.03f), new Vector3(1.16f, 1.63f, 7.14f));
-                Box(colliders, "Blade", new Vector3(0f, 1.37f, 4.05f), new Vector3(5.3f, 1.92f, 1.6f));
+                Box(colliders, "Blade", new Vector3(0f, 1.4f, 4.2f), new Vector3(5.7f, 1.95f, 1.9f));
                 v.hullCenter = new Vector3(0f, 2.4f, 0.4f);
                 v.hullSize = new Vector3(5.4f, 4.0f, 8.5f);
                 break;
@@ -67,8 +67,8 @@ public static class SecretVehicles
                 x = 1.28f; z = 2.5f; r = 0.5f;
                 Box(colliders, "Hull", new Vector3(0f, 1.15f, 0f), new Vector3(3.2f, 1.6f, 7.0f));
                 Box(colliders, "Turret", new Vector3(0f, 2.6f, 0.2f), new Vector3(2.3f, 1.33f, 2.3f));
-                Box(colliders, "TrackL", new Vector3(-x, 0.5f, 0f), new Vector3(0.66f, 1.0f, 6.06f));
-                Box(colliders, "TrackR", new Vector3(x, 0.5f, 0f), new Vector3(0.66f, 1.0f, 6.06f));
+                Box(colliders, "TrackL", new Vector3(-1.36f, 0.55f, 0f), new Vector3(0.9f, 1.1f, 6.3f));   // belt + side skirt
+                Box(colliders, "TrackR", new Vector3(1.36f, 0.55f, 0f), new Vector3(0.9f, 1.1f, 6.3f));
                 v.hullCenter = new Vector3(0f, 1.7f, 0f);
                 v.hullSize = new Vector3(3.2f, 3.0f, 7.0f);
                 break;

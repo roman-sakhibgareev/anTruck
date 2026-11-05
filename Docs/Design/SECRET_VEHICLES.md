@@ -24,5 +24,9 @@ The two finds at the secret sites (`SECRET_SITES.md`) are drivable. Walk/drive u
 - Blade/ripper/turret/gun of the models are static (no dozer ram bonus, BMP turret does not turn).
 - Not in hidden-truck towing (they are not towable sites); wreck/lights markers absent (code is null-safe? unverified).
 
+## Models
+- 2026-11-05 detail pass in Blender (same part names, markers, materials; the original FBX files are in git history). The pass added geometry only, so pivots and orientation are unchanged. Bounds grew: Killdozer 5.7 x 7 x 9.2 m (blade lip and wings), BMP-2 3.6 wide (side skirts). Colliders and specs were widened to match.
+- The generator script (`blenderStuff/Vehicles/scripts/special_vehicles.py`) is not in this repo, so the detail was added on top of the imported FBX; regenerating from that script would lose it.
+
 ## Implementation log
 - 2026-11-05: first version (specs, runtime variants, boarding, crawler tracks, garage listing).

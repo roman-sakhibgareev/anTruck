@@ -169,11 +169,11 @@ public static class TruckSpecs
     public static readonly TruckSpec[] Secret =
     {
         new TruckSpec { id = "Killdozer", secret = true, tracked = true, trackWidth = 1.1f, name = "Киллдозер", file = "Killdozer", engineName = "Komatsu SA6D155", year = 1974, vee = false, displacementL = 15.24f, torqueNm = 1350f, torqueRpm = 1400f, ratedRpm = 2000f, sfcLitresPerHpHour = 0.21f, fuelLiters = 600, massKg = 24000f, topSpeedKmh = 62f, powerHp = 320f, gears = 6, cylinders = 6, diesel = true, redlineRpm = 2200f, axles = 3, allWheelDrive = true, coverSize = 'L',
-            halfWidth = 2.71f, zFront = 4.85f, zRear = -3.64f, height = 4.5f, cabRoof = 4.5f, cabRear = -3.0f, windshield = 2.57f, platformHeight = 4.45f,
+            halfWidth = 2.85f, zFront = 5.15f, zRear = -4.05f, height = 4.5f, cabRoof = 4.5f, cabRear = -3.0f, windshield = 2.57f, platformHeight = 4.45f,
             eyeMid = new Vector3(0f, 0.9f, 4.9f), eyeSpan = 1.2f, pintle = new Vector3(0f, 0.9f, -3.7f), barLength = 3.0f, rearAxleZ = -2.8f,
             healthBonus = 4.0f, capacityBonus = 1.5f, gripBonus = 0.3f },
         new TruckSpec { id = "BMP2", secret = true, tracked = true, trackWidth = 0.62f, name = "БМП-2", file = "BMP2", engineName = "УТД-20", year = 1980, vee = false, displacementL = 15.8f, torqueNm = 1000f, torqueRpm = 1500f, ratedRpm = 2600f, sfcLitresPerHpHour = 0.22f, fuelLiters = 460, massKg = 14300f, topSpeedKmh = 95f, powerHp = 300f, gears = 6, cylinders = 6, diesel = true, redlineRpm = 2800f, axles = 3, allWheelDrive = true, coverSize = 'M',
-            halfWidth = 1.6f, zFront = 3.5f, zRear = -3.5f, height = 2.4f, cabRoof = 3.28f, cabRear = -1.0f, windshield = 1.4f, platformHeight = 1.95f,
+            halfWidth = 1.8f, zFront = 3.5f, zRear = -3.6f, height = 2.4f, cabRoof = 3.28f, cabRear = -1.0f, windshield = 1.4f, platformHeight = 1.95f,
             eyeMid = new Vector3(0f, 0.5f, 3.6f), eyeSpan = 0.8f, pintle = new Vector3(0f, 0.6f, -3.6f), barLength = 3.0f, rearAxleZ = -2.5f,
             healthBonus = 2.5f, capacityBonus = 0.8f, gripBonus = 0.3f },
     };
