@@ -120,7 +120,7 @@ public class TruckChassis : MonoBehaviour
         {
             var tires = GetComponent<TireVisuals>();
             if (tires == null && spec.tracked) tires = gameObject.AddComponent<TireVisuals>();
-            if (tires != null) tires.ForceTier(spec.tracked ? 6 : 0, spec.trackWidth);
+            if (tires != null) tires.ForceTier(spec.tracked ? 6 : 0, spec.trackWidth, spec.id == "BMP2");
         }
         // In play the FBX racks are replaced by the generated platforms (TruckPlatforms, WEAPON_PLATFORMS.md).
         var sets = chosen.mountSets;

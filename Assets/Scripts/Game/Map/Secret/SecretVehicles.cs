@@ -311,7 +311,8 @@ public static partial class SecretVehicles
 // fire control only: their models stay hidden, so the original BMP-2 turret is all that shows.
 public class BmpTurret : MonoBehaviour
 {
-    static readonly string[] Rotating = { "BMP2_Turret", "BMP2_Gun", "BMP2_PKT" };
+    static readonly string[] Rotating = { "BMP2_Turret", "BMP2_Gun", "BMP2_PKT", "BMP2_Muzzle", "BMP2_PKT_Muzzle", "BMP2_ATGM_Muzzle" };
+    static readonly int[] MuzzleNode = { 3, 4, 5 };      // Rotating index of the muzzle marker of mount 0, 1, 2
     Transform[] nodes;
     Vector3[] restPos;
     Quaternion[] restRot;
@@ -339,6 +340,9 @@ public class BmpTurret : MonoBehaviour
             if (root == null || root == hidden[m]) continue;
             hidden[m] = root;
             foreach (var r in root.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
+            // Shots and muzzle flashes come out of the model's own barrels, not the hidden weapon's.
+            var ctrl = weapons.GetSlot(m).controller;
+            if (ctrl != null && nodes[MuzzleNode[m]] != null) ctrl.muzzles = new[] { nodes[MuzzleNode[m]] };
         }
         var c = weapons.Primary;
         if (c == null) return;

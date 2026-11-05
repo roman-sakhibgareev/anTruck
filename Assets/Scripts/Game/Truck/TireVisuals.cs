@@ -15,6 +15,7 @@ public class TireVisuals : MonoBehaviour
 
     int requestedTier, forcedTier;
     float forcedWidth;
+    bool forcedHideEndWheels;     // the model has its own sprocket / idler (BMP-2): the procedural end wheels would z-fight with them
 
     public void SetTier(int value)
     {
@@ -24,8 +25,9 @@ public class TireVisuals : MonoBehaviour
     }
 
     // Crawler chassis: tracks whatever tire is fitted (0 = no override); width 0 = from the wheel radius.
-    public void ForceTier(int value, float trackWidth)
+    public void ForceTier(int value, float trackWidth, bool hideEndWheels = false)
     {
+        forcedHideEndWheels = hideEndWheels;
         forcedTier = value;
         forcedWidth = trackWidth;
         tier = forcedTier > 0 ? forcedTier : requestedTier;
@@ -245,7 +247,9 @@ public class TireVisuals : MonoBehaviour
             float z = Mathf.Lerp(zMin, zMax, i / (float)(roadCount - 1));
             u.roadZ[i] = z;
             float wr = (i == 0 || i == roadCount - 1) ? r * 0.88f : r * 0.78f;
-            spun.Add(Wheel(root, z, 0f, wr, width * 0.7f));
+            var road = Wheel(root, z, 0f, wr, width * 0.7f);
+            if (forcedHideEndWheels && (i == 0 || i == roadCount - 1)) road.GetComponent<MeshRenderer>().enabled = false;
+            spun.Add(road);
             spunR.Add(wr);
         }
         // Return rollers on the top run.
