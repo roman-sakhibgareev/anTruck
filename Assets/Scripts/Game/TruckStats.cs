@@ -275,10 +275,20 @@ public class TruckStats : MonoBehaviour
 
     // Installed tire (Wheels slot); drives the car's soft-ground grip and the slow resistance.
     public TireProfile Tire { get; private set; } = TireProfile.None;
+    TireProfile installedTire = TireProfile.None, chassisTire;
 
     public void SetTire(TireProfile tire)
     {
-        Tire = tire ?? TireProfile.None;
+        installedTire = tire ?? TireProfile.None;
+        Tire = chassisTire ?? installedTire;
+        Recalculate();
+    }
+
+    // A crawler chassis (secret vehicles) brings its own tracks, whatever tire is fitted; null = the fitted tire counts.
+    public void SetChassisTire(TireProfile tire)
+    {
+        chassisTire = tire;
+        Tire = chassisTire ?? installedTire;
         Recalculate();
     }
     public float XpGainMultiplier => 1f + CardSum(UpgradeType.XpGain);

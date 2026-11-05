@@ -35,3 +35,4 @@ Status: built and play-tested 2026-11-04 (spawn, forest, eggs, brood, half-poppe
 - 2026-11-04: Killdozer parked at the lab, BMP-2 under the base's camo net (kit entries, static box colliders).
 - 2026-11-04: walls rebuilt as tall solid destructible panels (the kit fence models were low and see-through); open gate.
 - 2026-11-04: forest redone to blend with the map (see Hiding).
+- 2026-11-05: Killdozer and BMP-2 are drivable finds now (E to climb in), see `SECRET_VEHICLES.md`.

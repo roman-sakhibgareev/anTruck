@@ -222,7 +222,8 @@ public class GameManager : MonoBehaviour
         if ((actions & TruckActions.Flip) != 0) FlipTruck(truck);
         if ((actions & TruckActions.Interact) != 0 && truck == localTruck)
         {
-            if (hiddenTrucks != null && hiddenTrucks.HandleInteract(truck)) { }
+            if (SecretVehicle.TryBoard(this, truck)) { }   // secret finds: climb in (SECRET_VEHICLES.md)
+            else if (hiddenTrucks != null && hiddenTrucks.HandleInteract(truck)) { }
             else if (garage.IsOpen) garage.Close();
             else if (towns != null && towns.HandleInteract(truck)) { }   // POI pumps, caches, outposts (TOWNS.md)
             else if ((truck.InGarage || TestPolygon.Contains(truck.transform.position)) && string.IsNullOrEmpty(SlotMachine.Hint)) garage.Open();

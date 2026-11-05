@@ -48,6 +48,15 @@ public class TireProfile
 
     public static readonly TireProfile None = new TireProfile();
 
+    // Fixed tracks of the crawler chassis (TruckSpec.tracked): the same numbers as the tier 6 garage part, but no extra payload
+    // (the chassis mass already is the tracked vehicle) and no top-speed cut (the spec's top speed is the tracked one).
+    public static readonly TireProfile Crawler = new TireProfile
+    {
+        tier = 6, mastery = 1f, slowResist = 0.9f, wetKeep = 1f, easeMul = 2.5f, fuelMul = 1f,
+        topSpeedMul = 0.9f, torqueMul = 1.6f, gripMul = 1.25f, rollMul = 1.15f, steerMul = 0.55f, yawRate = 70f,
+        bodyMass = 0f, markWidthMul = 1.6f, massAdd = 0f,
+    };
+
     // One short line for the garage list.
     public string Summary()
     {

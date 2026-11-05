@@ -28,6 +28,9 @@ public class TruckChassis : MonoBehaviour
 
     public string Current { get; private set; }
 
+    // Secret vehicles are built into the variant list at runtime (no scene rebuild).
+    void Awake() => SecretVehicles.AppendVariants(this);
+
     // Marker empties in the truck FBX (<Truck>_ExhaustTip, <Truck>_Gear_FrameBottom, ... see Docs/Design/TRUCK_UNDERSIDE.md),
     // looked up in the active variant's model by name suffix; null when the model has none.
     public Transform Marker(string suffix)
@@ -110,7 +113,15 @@ public class TruckChassis : MonoBehaviour
             armorRoot.localPosition = new Vector3(0f, 0f, (spec.zFront + spec.zRear) * 0.5f - (start.zFront + start.zRear) * 0.5f * scale.z);
         }
 
-        GetComponent<TruckStats>().SetModifiers(TruckSpecs.ChassisSource, spec.Modifiers());
+        var stats = GetComponent<TruckStats>();
+        stats.SetModifiers(TruckSpecs.ChassisSource, spec.Modifiers());
+        stats.SetChassisTire(spec.tracked ? TireProfile.Crawler : null);
+        if (Application.isPlaying)
+        {
+            var tires = GetComponent<TireVisuals>();
+            if (tires == null && spec.tracked) tires = gameObject.AddComponent<TireVisuals>();
+            if (tires != null) tires.ForceTier(spec.tracked ? 6 : 0, spec.trackWidth);
+        }
         // In play the FBX racks are replaced by the generated platforms (TruckPlatforms, WEAPON_PLATFORMS.md).
         var sets = chosen.mountSets;
         if (Application.isPlaying)

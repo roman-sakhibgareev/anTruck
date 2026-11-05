@@ -26,6 +26,7 @@ Folders: Ants, Base, Cards, Core, Economy, Environment, Quests, Save, Skills, Tr
 - Ant Director (ANT_DIRECTOR.md): `AntWorldSave.directorProvoked`, `directorPeakRating`, `adaptation[]` / `adaptTotals[]` (indexed by `AntAdaptation.DamageKind`, append only; null on old saves = no adaptation).
 - Quests (START_QUEST.md): `SaveData.quest` (`StartQuestSave`, `Quests/StartQuest.cs`); follow-up counters `defend`, `hills`, `paid` bits 0-4.
 - Secret sites (SECRET_SITES.md): `SaveData.secretPopped` (int[] of `siteIndex*1000+eggId`), `Map/Secret/SecretSites.cs`.
+- Secret vehicles (SECRET_VEHICLES.md): chassis ids `Killdozer`/`BMP2` in `TruckSpecs.Secret` (saved via `unlockedTrucks`), `Map/Secret/SecretVehicles.cs`.
 - Truck wrecks (TRUCK_WRECKS.md): `SaveData.wrecks` (`WreckSave`: chassis id, pose, hp, look seed), `Truck/TruckWreck.cs`.
 - POIs (MAP_POI.md): `SaveData.poiBuildings` (`PoiBuildingSave`: site index, building index, hp; only damaged ones). Site/building indices come from the deterministic plan, so a scene rebuild with a new seed invalidates them.
 - POI gameplay (TOWNS.md): `SaveData.towns` (`TownSave`: per-site `TownSiteSave` owner/pump/cache/outpost, `perks[]` by `TownPerk`, `unlockedWeapons` part ids, survivor signal state, `TownMissionSave[]`), `Towns/TownTypes.cs`. Enums append only.

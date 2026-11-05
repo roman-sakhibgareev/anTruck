@@ -13,9 +13,22 @@ public class TireVisuals : MonoBehaviour
     static Material lugMaterial, chainMaterial;
     static Mesh cube;
 
+    int requestedTier, forcedTier;
+    float forcedWidth;
+
     public void SetTier(int value)
     {
-        tier = value;
+        requestedTier = value;
+        tier = forcedTier > 0 ? forcedTier : requestedTier;
+        signature = 0;
+    }
+
+    // Crawler chassis: tracks whatever tire is fitted (0 = no override); width 0 = from the wheel radius.
+    public void ForceTier(int value, float trackWidth)
+    {
+        forcedTier = value;
+        forcedWidth = trackWidth;
+        tier = forcedTier > 0 ? forcedTier : requestedTier;
         signature = 0;
     }
 
@@ -192,7 +205,7 @@ public class TireVisuals : MonoBehaviour
 
     void BuildUnit(int side, float xOut, float zMin, float zMax, float y, float r, WheelCollider[] sideCols)
     {
-        float width = Mathf.Clamp(r * 0.85f, 0.3f, 0.65f);
+        float width = forcedWidth > 0f ? forcedWidth : Mathf.Clamp(r * 0.85f, 0.3f, 0.65f);
         float thick = Mathf.Max(0.05f, r * 0.14f);
         var u = new TrackUnit { x = side * (xOut + width * 0.15f), zMin = zMin, zMax = zMax, rc = r - thick * 0.5f, cols = sideCols, lift = thick * 0.85f + 0.06f, y = y };
         var root = new GameObject("TrackUnit_" + (side < 0 ? "L" : "R")).transform;

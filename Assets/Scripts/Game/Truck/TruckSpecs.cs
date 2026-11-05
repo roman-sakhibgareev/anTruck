@@ -32,6 +32,9 @@ public class TruckSpec
     public int cylinders;           // engine sound: firing rate
     public bool diesel;             // engine sound: diesel knock; the petrol ones are smoother
     public float redlineRpm;        // governed max rpm of the real engine (rated power rpm + a little)
+    public bool secret;             // a secret find (SecretVehicles): not in All, not a hidden-truck site, listed in the garage only once unlocked
+    public bool tracked;            // crawler: tracked physics and track visuals whatever tires are fitted
+    public float trackWidth;        // tracked: width of each belt, m
     public int axles = 2;           // 3 = a rear tandem (more rubber on the driven end)
     public bool allWheelDrive;      // the front axle is driven too (4x4 / 6x6)
     // Factory engine data (ENGINE_SPECS.md): shown in the garage passport, shapes the torque curve (Drivetrain.CurveOf),
@@ -67,6 +70,8 @@ public class TruckSpec
                 case "Ural_4320": return 6000f;
                 case "KamAZ_5320": return 7500f;
                 case "KrAZ_255": return 9000f;
+                case "Killdozer": return 8000f;
+                case "BMP2": return 4500f;
                 default: return 3000f;
             }
         }
@@ -98,7 +103,7 @@ public class TruckSpec
     }
 
     // How many weapon mounts the bed has room for (WEAPON_PLATFORMS.md layouts).
-    public int MaxMounts => id == "GAZ_AA" ? 2 : (id == "GAZ_53" || id == "GAZ_66") ? 3 : 4;
+    public int MaxMounts => secret || id == "GAZ_AA" ? 2 : (id == "GAZ_53" || id == "GAZ_66") ? 3 : 4;
 
     public Vector3 BoxCenter =>new Vector3(0f, height * 0.5f + 0.1f, (zFront + zRear) * 0.5f);
     public Vector3 BoxSize => new Vector3(halfWidth * 2f, height - 0.2f, zFront - zRear);
@@ -159,12 +164,39 @@ public static class TruckSpecs
             healthBonus = 2.2f, capacityBonus = 2.5f, gripBonus = 0.2f },
     };
 
+    // Secret finds (SecretVehicles.cs, Docs/Design/SECRET_VEHICLES.md): tracked, not hidden-truck sites. Boxes are in truck-local metres
+    // (front +Z, origin = ground centre). The weapon deck / ring numbers live in TruckPlatforms.Bed.
+    public static readonly TruckSpec[] Secret =
+    {
+        new TruckSpec { id = "Killdozer", secret = true, tracked = true, trackWidth = 1.1f, name = "Киллдозер", file = "Killdozer", engineName = "Komatsu SA6D155", year = 1974, vee = false, displacementL = 15.24f, torqueNm = 1350f, torqueRpm = 1400f, ratedRpm = 2000f, sfcLitresPerHpHour = 0.21f, fuelLiters = 600, massKg = 24000f, topSpeedKmh = 62f, powerHp = 320f, gears = 6, cylinders = 6, diesel = true, redlineRpm = 2200f, axles = 3, allWheelDrive = true, coverSize = 'L',
+            halfWidth = 2.71f, zFront = 4.85f, zRear = -3.64f, height = 4.5f, cabRoof = 4.5f, cabRear = -3.0f, windshield = 2.57f, platformHeight = 4.45f,
+            eyeMid = new Vector3(0f, 0.9f, 4.9f), eyeSpan = 1.2f, pintle = new Vector3(0f, 0.9f, -3.7f), barLength = 3.0f, rearAxleZ = -2.8f,
+            healthBonus = 4.0f, capacityBonus = 1.5f, gripBonus = 0.3f },
+        new TruckSpec { id = "BMP2", secret = true, tracked = true, trackWidth = 0.62f, name = "БМП-2", file = "BMP2", engineName = "УТД-20", year = 1980, vee = false, displacementL = 15.8f, torqueNm = 1000f, torqueRpm = 1500f, ratedRpm = 2600f, sfcLitresPerHpHour = 0.22f, fuelLiters = 460, massKg = 14300f, topSpeedKmh = 95f, powerHp = 300f, gears = 6, cylinders = 6, diesel = true, redlineRpm = 2800f, axles = 3, allWheelDrive = true, coverSize = 'M',
+            halfWidth = 1.6f, zFront = 3.5f, zRear = -3.5f, height = 2.4f, cabRoof = 3.28f, cabRear = -1.0f, windshield = 1.4f, platformHeight = 1.95f,
+            eyeMid = new Vector3(0f, 0.5f, 3.6f), eyeSpan = 0.8f, pintle = new Vector3(0f, 0.6f, -3.6f), barLength = 3.0f, rearAxleZ = -2.5f,
+            healthBonus = 2.5f, capacityBonus = 0.8f, gripBonus = 0.3f },
+    };
+
     public static TruckSpec Get(string id)
     {
         if (!string.IsNullOrEmpty(id))
+        {
             foreach (var s in All)
                 if (s.id == id) return s;
+            foreach (var s in Secret)
+                if (s.id == id) return s;
+        }
         return All[0];
+    }
+
+    // Garage list: the normal trucks, then the secret finds the player has unlocked.
+    public static System.Collections.Generic.List<TruckSpec> Listed(BaseController baseController)
+    {
+        var list = new System.Collections.Generic.List<TruckSpec>(All);
+        foreach (var s in Secret)
+            if (baseController != null && baseController.IsTruckUnlocked(s.id)) list.Add(s);
+        return list;
     }
 
     public static int IndexOf(string id)

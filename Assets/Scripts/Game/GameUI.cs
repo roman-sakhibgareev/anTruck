@@ -89,6 +89,7 @@ public class GameUI : MonoBehaviour
     string HintText()
     {
         bool inBaseArea = baseController.IsInside(Truck.transform.position);
+        if (!string.IsNullOrEmpty(SecretVehicle.Hint)) return SecretVehicle.Hint;
         if (!string.IsNullOrEmpty(HiddenTruckSystem.Hint)) return HiddenTruckSystem.Hint;
         else if (!string.IsNullOrEmpty(SlotMachine.Hint)) return SlotMachine.Hint;
         else if (!string.IsNullOrEmpty(TownSystem.Hint)) return TownSystem.Hint;

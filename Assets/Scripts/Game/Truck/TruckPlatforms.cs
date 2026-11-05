@@ -124,6 +124,9 @@ public class TruckPlatforms : MonoBehaviour
             case "Ural_4320": floor = 1.39f; front = 0.47f; rear = -3.50f; halfX = 1.20f; return true;
             case "KamAZ_5320": floor = 1.26f; front = 1.37f; rear = -3.95f; halfX = 1.22f; return true;
             case "KrAZ_255": floor = 1.52f; front = 0.10f; rear = -4.42f; halfX = 1.30f; return true;
+            // Secret crawlers (SECRET_VEHICLES.md): no cargo bed, the deck is a flat bit of roof.
+            case "Killdozer": floor = 4.45f; front = 1.4f; rear = -0.4f; halfX = 1.5f; return true;   // the cab's low central roof
+            case "BMP2": floor = 1.95f; front = 1.0f; rear = -2.3f; halfX = 1.4f; return true;        // hull roof; the ring mount sits on the turret
             default: floor = front = rear = halfX = 0f; return false;
         }
     }
@@ -142,6 +145,14 @@ public class TruckPlatforms : MonoBehaviour
         float main = Mathf.Min(s.rearAxleZ, p.ringZ - 1.2f);
         if (s.MaxMounts >= 3) main = Mathf.Max(main, p.tailZ + 1.1f);
         p.mainZ = main;
+        if (s.secret)
+        {
+            // Roof decks: the main gun sits mid-deck, the ring mount on a roll bar over the turret / cab.
+            // Killdozer: the main gun on the low central roof, the ring mount on the tall rear tower.
+            p.mainZ = s.id == "BMP2" ? -1.7f : 0.5f;
+            p.ringZ = s.id == "BMP2" ? 0.2f : -2.0f;
+            p.ringTop = s.id == "BMP2" ? 3.5f : 7.0f;
+        }
         return p;
     }
 

@@ -246,7 +246,7 @@ public class GarageView : MonoBehaviour
                 foreach (var p in catalog.ForSlot(PartSlot.Optics)) if (!p.isDefault) options.Add(new Option { part = p });
                 break;
             case Place.Chassis:
-                foreach (var spec in TruckSpecs.All) options.Add(new Option { chassis = spec });
+                foreach (var spec in TruckSpecs.Listed(game.baseController)) options.Add(new Option { chassis = spec });
                 break;
             case Place.Ammo:
                 var beltPart = Loadout.GetWeapon(ammoMount);
