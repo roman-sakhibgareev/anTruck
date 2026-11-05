@@ -307,35 +307,47 @@ public static partial class SecretVehicles
     }
 }
 
-// The BMP-2 model's turret turns with the cannon (a real rotating tower); the model's own gun is hidden, the mounted weapons draw theirs.
+// The BMP-2 model's own turret, 30 mm gun and PKT turn with the cannon's aim (a real rotating tower). The mounted weapons are the
+// fire control only: their models stay hidden, so the original BMP-2 turret is all that shows.
 public class BmpTurret : MonoBehaviour
 {
-    Transform turret;
-    Vector3 restPos;
-    Quaternion restRot;
-    readonly Vector3 pivot = new Vector3(0f, 2.6f, 0.2f);     // turret centre in the model's frame (the turret collider)
+    static readonly string[] Rotating = { "BMP2_Turret", "BMP2_Gun", "BMP2_PKT" };
+    Transform[] nodes;
+    Vector3[] restPos;
+    Quaternion[] restRot;
+    readonly Vector3 pivot = new Vector3(0f, 2.6f, 0.12f);    // turret centre in the model's frame
     TruckWeapons weapons;
+    readonly GameObject[] hidden = new GameObject[3];
 
     void Awake()
     {
+        nodes = new Transform[Rotating.Length];
+        restPos = new Vector3[nodes.Length];
+        restRot = new Quaternion[nodes.Length];
         foreach (var t in GetComponentsInChildren<Transform>(true))
-        {
-            if (t.name == "BMP2_Turret") turret = t;
-            else if (t.name == "BMP2_Gun" || t.name == "BMP2_Muzzle")
-                foreach (var r in t.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
-        }
-        if (turret != null) { restPos = turret.localPosition; restRot = turret.localRotation; }
+            for (int i = 0; i < Rotating.Length; i++)
+                if (t.name == Rotating[i]) { nodes[i] = t; restPos[i] = t.localPosition; restRot[i] = t.localRotation; }
         weapons = GetComponentInParent<TruckWeapons>();
     }
 
     void LateUpdate()
     {
-        if (turret == null || weapons == null || weapons.ActiveSet != 2) return;
+        if (weapons == null || weapons.ActiveSet != 2) return;
+        for (int m = 0; m < hidden.Length && m < weapons.TruckMountCount; m++)
+        {
+            var root = weapons.GetSlot(m).root;
+            if (root == null || root == hidden[m]) continue;
+            hidden[m] = root;
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
+        }
         var c = weapons.Primary;
         if (c == null) return;
         var rot = Quaternion.Euler(0f, c.Yaw, 0f);
-        Vector3 parentPivot = turret.parent != null ? pivot : pivot;
-        turret.localRotation = rot * restRot;
-        turret.localPosition = parentPivot + rot * (restPos - parentPivot);
+        for (int i = 0; i < nodes.Length; i++)
+        {
+            if (nodes[i] == null) continue;
+            nodes[i].localRotation = rot * restRot[i];
+            nodes[i].localPosition = pivot + rot * (restPos[i] - pivot);
+        }
     }
 }

@@ -178,8 +178,8 @@ public class TruckPlatforms : MonoBehaviour
         // Every set is symmetric (no one-sided weight): 3 mounts = a centre tail post, 4 = two corner posts.
         MountKind[] KindsOf(int set) => set < 2 ? new[] { MountKind.Main, MountKind.Ring }
                                                 : new[] { MountKind.Main, MountKind.Ring, MountKind.Tail, MountKind.Tail };
-        // BMP-2: 2A42 cannon (right) paired with the PKT (left) on the turret roof, the Fagot launcher at the turret rear.
-        Vector3[] bmpPoints = { new Vector3(0.38f, 3.27f, 0.55f), new Vector3(-0.38f, 3.27f, 0.55f), new Vector3(0.7f, 3.27f, -0.55f), Vector3.zero };
+        // BMP-2: invisible fire-control mounts inside the original turret (BmpTurret hides the weapon models): 2A42, PKT beside it, Fagot at the roof rail.
+        Vector3[] bmpPoints = { new Vector3(-0.3f, 1.9f, 1.3f), new Vector3(0.07f, 1.9f, 1.3f), new Vector3(-0.9f, 1.9f, 0f), Vector3.zero };
         Vector3[] PointsFor(int set) => bmp ? bmpPoints : set == 2 ? new[] { p.Main, p.Ring, p.TailC } : new[] { p.Main, p.Ring, p.TailL, p.TailR };
 
         for (int set = 0; set < count; set++)

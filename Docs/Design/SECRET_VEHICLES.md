@@ -22,11 +22,11 @@ The two finds at the secret sites (`SECRET_SITES.md`) are drivable. Walk/drive u
 | Killdozer ram | `TruckSpec.ramSpeed` 2.5 m/s: hull rams hit ants from walking pace (damage/stun/self-damage computed as if 0.6 x `roadkillSpeed` when slower) |
 | Truck left behind | Boarding at a site leaves a visual copy of the old chassis (solid box, no guns) where it stood, pushed 9 m clear of the new vehicle; E climbs back in (`SecretVehicle.left`, no refuel, no unlock). Not saved: gone after load. |
 | BMP-2 armament | No deck pieces. Set 2 (3 mounts, not bought) is forced on the BMP-2 by `SecretVehicles.FitArmament` (called from `TruckLoadout.RefitMounts`): 2A42 30 mm (magazine 340) + PKT 7.62 (2000) on the turret roof, 9K111 Fagot (4 missiles) at the turret rear. Parts `bmp_2a42/bmp_pkt/bmp_fagot` are runtime clones of cannon30/hmg127/atgm_fagot (`TruckPart.secretOnly`, hidden from the garage shop; weapon ids unchanged so ammo/weights/sounds follow the originals). A mount holding a player-chosen gun is not overwritten. |
-| Rotating tower | `BmpTurret` turns the model's `BMP2_Turret` with the cannon's yaw (about the turret centre), the model's own gun is hidden. |
+| Rotating tower | `BmpTurret` turns the model's own `BMP2_Turret`, `BMP2_Gun` and `BMP2_PKT` with the cannon's yaw (about the turret centre). The mounted weapon models are hidden (fire control only), so just the original turret shows. Mount points are inside the turret (`TruckPlatforms` bmpPoints); shot origin height/offset vs the model barrels is unchecked. |
 
 ## Known gaps
 - Not play-tested: check model orientation/pivot, track belt size vs the model, collider fit, weapon mount heights, camera height on the 7 m Killdozer, armor plate scaling (scaled from the GAZ-AA box).
-- Blade/ripper of the Killdozer are static (no dozer ram bonus). BmpTurret yaw sign/pivot unchecked in play; the PKT uses the 12.7 mm gun model (placeholder, see Blender REQUESTS). The garage platform page still lets the player pick set 0/1 on the BMP-2 (guns return on the next chassis change).
+- Blade/ripper of the Killdozer are static (no dozer ram bonus). BmpTurret yaw sign/pivot unchecked in play; The garage platform page still lets the player pick set 0/1 on the BMP-2 (guns return on the next chassis change).
 - Not in hidden-truck towing (they are not towable sites); wreck/lights markers absent (code is null-safe? unverified).
 
 ## Models
@@ -36,3 +36,4 @@ The two finds at the secret sites (`SECRET_SITES.md`) are drivable. Walk/drive u
 ## Implementation log
 - 2026-11-05: first version (specs, runtime variants, boarding, crawler tracks, garage listing).
 - 2026-11-05: Killdozer x3 health and ram from 2.5 m/s; BMP-2 built-in armament and rotating turret; the truck being left stays at its spot (E to swap back); tracks never dent (TruckDent).
+- 2026-11-05: corrected: no weapon turrets on top of the BMP-2 any more (weapon models hidden, original turret rotates); real `BMP2_PKT` mesh added to BMP2.fbx in Blender.
