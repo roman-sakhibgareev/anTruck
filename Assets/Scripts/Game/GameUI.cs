@@ -188,6 +188,13 @@ public class GameUI : MonoBehaviour
 
         bool manualAim = TruckWeapons.ManualAim;
         crosshair.enabled = manualAim;
+        if (manualAim)
+        {
+            float since = Time.unscaledTime - ProjectileSystem.LastAntHitTime;
+            float k = Mathf.Clamp01(1f - since / 0.18f);
+            crosshair.color = Color.Lerp(Color.white, ProjectileSystem.LastAntHitKill ? new Color(1f, 0.25f, 0.2f) : new Color(1f, 0.85f, 0.3f), k);
+            crosshair.rectTransform.localScale = Vector3.one * (1f + 0.5f * k);
+        }
         if (refreshText) aimModeText.text = manualAim ? SovietUI.Rich.Hi("РУЧНОЙ ОГОНЬ") + "  ЛКМ — стрелять,  ПКМ — прицел,  T — автоприцел" : "";
 
         gauges.Update(Truck.Car, Truck.Fuel);

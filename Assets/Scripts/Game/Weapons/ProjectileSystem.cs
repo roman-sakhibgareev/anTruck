@@ -165,6 +165,10 @@ public class ProjectileSystem : MonoBehaviour
         return p.id;
     }
 
+    // Last time a truck shot struck an ant (HUD hit marker) and whether it killed.
+    public static float LastAntHitTime = -10f;
+    public static bool LastAntHitKill;
+
     public void MuzzleFlash(Vector3 position, Vector3 forward, float size, float life = 0.06f)
     {
         Transform t = flashPool.Count > 0 ? flashPool.Pop() : CreateSphere("MuzzleFlash", flashMaterial);
@@ -362,6 +366,7 @@ public class ProjectileSystem : MonoBehaviour
                     AntManager.BypassDisc = false;
                     DamageNumbersFx.CritContext = false;
                     Blood.Hit(impact, p.velocity, damage, !hitAnt.alive);
+                    if (p.ownerId != 0) { LastAntHitTime = Time.unscaledTime; LastAntHitKill = !hitAnt.alive; }
                     if (hitAnt.alive && p.weapon != null && p.weapon.knockback > 0f) ants.Knock(hitAnt, p.velocity, p.weapon.knockback, p.weapon.pierceTargets > 0 ? p.weapon.knockback : AntManager.MaxShotKnock);
                     Sfx.Play(Sfx.Id.Hit, impact);
                     if (p.ammo == AmmoType.Poison || p.ammo == AmmoType.Fire || p.ammo == AmmoType.Frozen) ants.ApplyStatus(hitAnt, p.ammo, p.ownerId);

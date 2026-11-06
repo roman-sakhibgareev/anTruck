@@ -10,7 +10,7 @@ public class ImpactFx : MonoBehaviour
     public enum Surface { Ground, Hill, Wall, Metal }
 
     static ImpactFx instance;
-    ParticleSystem dust, chips, sparks;
+    ParticleSystem dust, chips, sparks, casings;
     // Blender debris chunks (Resources/Debris/Debris_<Kind>_A..C); null when the models are missing.
     ParticleSystem dirtMesh, stoneMesh;
 
@@ -46,6 +46,22 @@ public class ImpactFx : MonoBehaviour
         }
     }
 
+    // Spent brass flung out of a gun's ejection side: a few tiny gold flecks with gravity (pooled, 64 max, culled by distance).
+    public static void Casing(Vector3 point, Vector3 side, float caliberMm)
+    {
+        if (instance == null || !Enabled) return;
+        var cam = Camera.main;
+        if (cam != null && (cam.transform.position - point).sqrMagnitude > 90f * 90f) return;
+        var p = new ParticleSystem.EmitParams();
+        p.position = point;
+        p.velocity = side * Random.Range(2.5f, 4.5f) + Vector3.up * Random.Range(1.5f, 3f) + Random.insideUnitSphere * 0.6f;
+        p.startLifetime = Random.Range(0.45f, 0.8f);
+        p.startSize = Mathf.Clamp(caliberMm * 0.012f, 0.05f, 0.2f);
+        p.startColor = new Color(0.95f, 0.78f, 0.3f);
+        p.rotation = Random.Range(0f, 360f);
+        instance.casings.Emit(p, 1);
+    }
+
     // Small coloured bits thrown from a point (wheelspin: grass clippings, mud, gravel): flat chips with gravity.
     public static void Spray(Vector3 point, Vector3 velocity, float spread, Color color, int count, float size)
     {
@@ -70,6 +86,7 @@ public class ImpactFx : MonoBehaviour
         dust = Build("ImpactDust", shader, soft, 0f, 260);
         chips = Build("ImpactChips", shader, null, 1.8f, 160);
         sparks = Build("ImpactSparks", shader, null, 1.2f, 100);
+        casings = Build("Casings", shader, null, 2.4f, 64);
         dirtMesh = BuildMesh("Dirt", 120);
         stoneMesh = BuildMesh("Stone", 80);
     }

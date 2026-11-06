@@ -643,6 +643,7 @@ public class WeaponController : MonoBehaviour
         if (weapon.coaxCount > 0 && coaxMuzzles != null && coaxMuzzles.Length > 0) FireCoax(projectiles, forward, range, cards);
         recoil = 1f;
         ShotsFired++;
+        if (truckWeapon) GunFeel(muzzle, barrels);
         // Sound class: rockets, rotary / fast guns, then by caliber (recorded banks, see SFX_AND_LICENSES.md).
         float cal = weapon.CaliberMm;
         Sfx.Id sound;
@@ -668,6 +669,22 @@ public class WeaponController : MonoBehaviour
             }
         }
     }
+
+    // Small feel extras for the player's own guns: brass ejection and a light camera kick that grows with caliber.
+    void GunFeel(Transform muzzle, int barrels)
+    {
+        var gm = GameManager.Instance;
+        if (gm == null || gm.localTruck == null || gm.localTruck.Id != ownerId) return;
+        float cal = weapon.CaliberMm;
+        if (!weapon.rocket && cal < 76f)
+            ImpactFx.Casing(muzzle.position - pitchPivot.forward * 0.2f, pitchPivot.right, cal);
+        if (gm.cameraFollow != null && cal >= 20f && Time.time >= nextKick)
+        {
+            nextKick = Time.time + 0.08f;
+            gm.cameraFollow.Shake(Mathf.Clamp(cal * 0.0016f * (1f + 0.25f * (barrels - 1)), 0.02f, 0.14f));
+        }
+    }
+    float nextKick;
 
     // Coaxial PKTs: shots per main shot = coax rate x guns / main rate; own belt, standard rounds, no splash.
     void FireCoax(ProjectileSystem projectiles, Vector3 forward, float range, TruckStats cards)
