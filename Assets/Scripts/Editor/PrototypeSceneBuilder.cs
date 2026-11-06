@@ -536,7 +536,8 @@ public static class PrototypeSceneBuilder
             twin.name = single.name + " сдвоенный";
             twin.model = single.twinModel;
             if (single.twinClass != null) twin.spacerClass = single.twinClass;
-            twin.rate = single.rate * 2f;
+            twin.rate = single.generated ? single.rate * 2f : single.rate;   // gun twins: one extra barrel firing together (salvo), not a faster gun
+            twin.salvo = !single.generated;
             twin.mag = single.mag * 2;
             twin.spread = single.spread * 1.15f;
             twin.turn = single.turn * 0.9f;
