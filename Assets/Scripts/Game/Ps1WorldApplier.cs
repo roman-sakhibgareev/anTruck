@@ -66,6 +66,22 @@ public class Ps1WorldApplier : MonoBehaviour
         SweepTerrain();
     }
 
+    // For renderers that are pooled/reused (gibs): the sweep tracks them once and never again, so materials assigned
+    // later must be converted by the assigner. Returns PS1 copies (or the originals when already PS1).
+    public static Material[] ToPs1(Material[] mats, bool moving = true)
+    {
+        if (inst == null || mats == null || Ps1Style.Shader == null) return mats;
+        var res = new Material[mats.Length];
+        for (int i = 0; i < mats.Length; i++)
+        {
+            res[i] = mats[i];
+            if (mats[i] == null || (Ps1Style.IsPs1(mats[i]) && !Ps1Style.NeedsStyle(mats[i]))) continue;
+            var c = inst.Converted(mats[i], moving);
+            if (c != null) res[i] = c;
+        }
+        return res;
+    }
+
     // moving = skinned or physics-driven renderer: its tile is mapped in object space so it rides with the object
     Material Converted(Material src, bool moving)
     {

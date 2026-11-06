@@ -42,3 +42,4 @@ All 8 truck FBX rebuilt low-poly with `Docs/Blender/scripts/ps1_lowpoly_trucks.p
 
 ## Scope decision (2026-11-07)
 User: trucks and weapons may stay detailed. Truck, rocket pod, BMP-2, Killdozer and trailer low-poly passes were reverted to the originals. Low-poly stays for ants, hills, hangar and command center. `ps1_lowpoly_static.py` remains for future use.
+- 2026-11-07: ant limb gibs got raw FBX materials (pooled renderers are tracked by the PS1 sweep once, while empty) -> glossy 'glow' on death/damage; AntLimbRig now converts via Ps1WorldApplier.ToPs1. Unverified in Unity.
