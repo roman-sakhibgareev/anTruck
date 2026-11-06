@@ -18,9 +18,9 @@ MonoBehaviour:
   spacerClass: S
   barrelAxisHeight: 0.41999984
   barrelReach: 0.62
-  damage: 2.4
+  damage: 2
   pellets: 1
-  fireRate: 30
+  fireRate: 50
   range: 25
   spread: 6
   turnSpeedMultiplier: 0.9
@@ -38,7 +38,7 @@ MonoBehaviour:
   guidance: 0
   guideTurnRate: 90
   guideCone: 35
-  magazine: 300
+  magazine: 500
   reloadTime: 4
   spinSpeed: 0
   coaxCount: 0

@@ -60,7 +60,7 @@ public static class StatInfo
             case StatType.Speed: return $"{value * 3.6f:0} км/ч";
             case StatType.Grip: return $"x{value:0.##}";
             case StatType.Range: return $"{value:0.#} м";
-            case StatType.FireRate: return $"{value:0.#}";
+            case StatType.FireRate: return $"{value:0.#} выстр/с";
             case StatType.TurnSpeed: return $"{value:0}°/с";
             case StatType.Spread: return $"{value:0.#}°";
             case StatType.FuelCapacity: return $"{value:0} л";

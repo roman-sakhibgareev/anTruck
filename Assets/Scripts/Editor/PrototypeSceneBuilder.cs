@@ -452,8 +452,8 @@ public static class PrototypeSceneBuilder
                 falloffStart = 6f, falloffEnd = 35f, falloffMin = 0.3f, knockback = 0.7f },
             // ---- Guns from Docs/Design/NEW_GUNS.md (damage x rate = DPS: minigun 72, 50 mm 108, canister 144 at point blank, 80 mm 144, 122 mm 176, 152 mm 240;
             // the shells add a burst, heavy ones are slow to turn). Spread = hand-set base x1.5 (the non-SPAS rule).
-            new WeaponSpec { id = "minigun", mag = 300, reload = 4.0f, name = "Миниган", projectile = "P03_Bullet_Minigun", model = "W05_Minigun", twinModel = "W06_Minigun_Twin", spacerClass = "S", reach = 0.62f,
-                damage = 2.4f, pellets = 1, rate = 30f, range = 30f, spread = 6f, turn = 0.9f, speed = 130f, tracer = 1.4f, width = 0.07f, flash = 0.4f, recoil = 0.04f },
+            new WeaponSpec { id = "minigun", mag = 500, reload = 4.0f, name = "Миниган", projectile = "P03_Bullet_Minigun", model = "W05_Minigun", twinModel = "W06_Minigun_Twin", spacerClass = "S", reach = 0.62f,
+                damage = 2f, pellets = 1, rate = 50f, range = 30f, spread = 6f, turn = 0.9f, speed = 130f, tracer = 1.4f, width = 0.07f, flash = 0.4f, recoil = 0.04f },
             // Ship cannon (Docs/Design/SHIP_CANNON.md): a slow iron ball that rams through a crowd and throws it back; no splash.
             new WeaponSpec { id = "shipcannon", mag = 4, reload = 4f, name = "Корабельная пушка", projectile = "P11_Cannonball", model = "W13_Naval_Canister", spacerClass = "L", reach = 1.27f,
                 damage = 70f, pellets = 1, rate = 0.7f, range = 40f, spread = 1.5f, turn = 0.6f, speed = 55f, tracer = 0.5f, width = 0.36f, flash = 1.5f, recoil = 0.6f,
@@ -734,7 +734,7 @@ public static class PrototypeSceneBuilder
         // table (rebalance 2026-10-31, Docs/Design/WEAPON_PLATFORMS.md).
         var ladder = new[]
         {
-            ("spas12", 60, 150), ("minigun", 225, 415),
+            ("spas12", 60, 150), ("minigun", 315, 580),
             ("shipcannon", 2475, 0), ("gun80", 3600, 2850), ("howitzer122", 5850, 4650), ("howitzer152", 12000, 9600),
             // Rockets and the rotary (HEAVY_ROCKET_WEAPONS.md): twins only for RPG-7, Fagot and Kornet.
             ("rocket_pod_5", 975, 0), ("rpg_single", 1350, 1050), ("rocket_pod_8", 2700, 0), ("rocket_pod_13", 3000, 0),
