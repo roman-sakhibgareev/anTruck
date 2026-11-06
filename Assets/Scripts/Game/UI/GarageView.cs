@@ -423,9 +423,9 @@ public class GarageView : MonoBehaviour
     static int WeaponRank(WeaponDefinition w) => w.rocket ? 2 : w.id != null && w.id.StartsWith("rotary_") ? 1 : 0;
 
     // Where a size group mounts (WEAPON_SIZES.md).
-    static string SizeNote(WeaponSize s) => s == WeaponSize.Small ? "любое крепление, кольцо у кабины, хвост, прицепы"
-        : s == WeaponSize.Medium ? "основное крепление, хвост (от 6 т), прицепы"
-        : "основное крепление и тяжёлый прицеп";
+    static string SizeNote(WeaponSize s) => s == WeaponSize.Small ? "встают на любое крепление"
+        : s == WeaponSize.Medium ? "не на кольцо; на хвост от 6 т"
+        : "основное крепление, тяжёлый прицеп";
 
     string OptionName(Option o)
     {
@@ -445,11 +445,7 @@ public class GarageView : MonoBehaviour
             string awayText = away > 0 ? $", на др. грузовиках {away}" : "";
             owned = $"  <size=15>(уст. {Loadout.WeaponOwned(o.part) - spare - away}, склад {spare}{awayText})</size>";
         }
-        string badge = "";
-        if (o.indent && o.part.slot == PartSlot.Weapon)
-            badge = "↳ <color=#" + SovietUI.Hex(SovietUI.Amber) + ">" + (o.part.id.EndsWith("_quad") ? "×4" : "×2") + "</color> ";
-        else if (o.indent) badge = "↳ ";
-        return badge + o.part.displayName + owned;
+        return (o.indent ? "↳ " : "") + o.part.displayName + owned;   // the x2 / x4 is already in the name
     }
 
     // Is this option what the truck has now (outside the preview)?
@@ -1539,7 +1535,7 @@ public class GarageView : MonoBehaviour
     string GunTitleLine(WeaponDefinition w)
     {
         string s = WeaponDefinition.SizeAdjective(w.Size) + " орудие";
-        if (!w.rocket) s += $" · {w.CaliberMm:0.#} мм";
+        if (!w.rocket) s += $" · {w.CaliberMm:0.##} мм";
         int b = Barrels(w);
         if (b > 1) s += $" · стволов {b}";
         if (w.coaxCount > 0) s += $" + {w.coaxCount} ПКТ";
