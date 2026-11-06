@@ -34,3 +34,4 @@ Modelled on the M45 quad mount photo: all barrels on ONE shared cradle. x2 = two
 - 2026-11-06: first version (29 models, 10 families x 3 tiers, towers, coax, migration).
 - 2026-11-06: fix: x2/x4 fire a salvo at the single's rate instead of multiplying the rate.
 - 2026-11-06: salvo guns play one report per barrel (deeper, thicker); each barrel fires from its own muzzle.
+- 2026-11-06: fix: `MB.box` faces were wound inward (boxes vanished from some angles under back-face culling); winding reversed, all 29 FBX re-exported.

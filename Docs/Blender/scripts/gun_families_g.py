@@ -31,7 +31,7 @@ class MB:
         hx, hz, hf = sx / 2, sz / 2, sf / 2
         b = self._add([(cx + dx * hx, cz + dz * hz, cf + df * hf) for df in (-1, 1) for dz in (-1, 1) for dx in (-1, 1)])
         for q in ((0, 1, 3, 2), (4, 6, 7, 5), (0, 4, 5, 1), (2, 3, 7, 6), (0, 2, 6, 4), (1, 5, 7, 3)):
-            self.f.append(tuple(b + i for i in q)); self.m.append(mt)
+            self.f.append(tuple(b + i for i in reversed(q))); self.m.append(mt)   # outward-facing winding
     def cyl(self, cx, cz, f0, f1, r0, r1, sides=8, mt=0, cap0=True, cap1=True):
         pts = []
         for f, r in ((f0, r0), (f1, r1)):
