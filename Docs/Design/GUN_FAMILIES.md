@@ -36,3 +36,5 @@ Modelled on the M45 quad mount photo: all barrels on ONE shared cradle. x2 = two
 - 2026-11-06: salvo guns play one report per barrel (deeper, thicker); each barrel fires from its own muzzle.
 - 2026-11-06: fix: `MB.box` faces were wound inward (boxes vanished from some angles under back-face culling); winding reversed, all 29 FBX re-exported.
 - 2026-11-06: fix: removed canister is back as the ship cannon (SHIP_CANNON.md); non-rocket guns have no innate splash/pierce; garage order by caliber, Burya before rockets, RPG-7 medium.
+
+- 2026-11-06: removed cannon20 and cannon30 (+twins): builder specs/ladder, assets, prefabs, debug buttons. Old saves map to weapon_zu23 / weapon_gun2a11 (+_twin) via PartCatalog.LegacyWeapon; BMP-2 cannon now clones gun2a11. Not compiled in editor; rebuild the scene to refresh PartCatalog.asset.

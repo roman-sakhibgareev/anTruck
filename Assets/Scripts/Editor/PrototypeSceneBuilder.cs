@@ -450,11 +450,6 @@ public static class PrototypeSceneBuilder
             new WeaponSpec { id = "spas12", mag = 12, reload = 2.5f, name = "SPAS-12", projectile = "P01_Pellet", model = "W01_SPAS12", twinModel = "W02_SPAS12_Twin", spacerClass = "S", reach = 0.87f,
                 damage = 2.4f, pellets = 8, rate = 2.5f, range = 40f, spread = 10f, turn = 1.5f, speed = 70f, tracer = 0.5f, width = 0.05f, flash = 0.8f, recoil = 0.15f,
                 falloffStart = 6f, falloffEnd = 35f, falloffMin = 0.3f, knockback = 0.7f },
-            new WeaponSpec { id = "cannon20", mag = 80, reload = 3.0f, name = "Пушка 20 мм", projectile = "P04_Shell_20mm", model = "W07_Cannon_20mm", twinModel = "W08_Cannon_20mm_Twin", spacerClass = "M", reach = 1.67f,
-                damage = 6.25f, pellets = 1, rate = 10f, range = 35f, spread = 3f, turn = 1f, speed = 110f, tracer = 1.8f, width = 0.16f, flash = 0.7f, recoil = 0.18f },
-            new WeaponSpec { id = "cannon30", mag = 40, reload = 3.0f, name = "Пушка 30 мм", projectile = "P05_Shell_30mm", model = "W09_Cannon_30mm", twinModel = "W10_Cannon_30mm_Twin", spacerClass = "M", reach = 2f,
-                damage = 12f, pellets = 1, rate = 5f, range = 40f, spread = 2.25f, turn = 0.7f, speed = 90f, tracer = 2f, width = 0.22f, flash = 1.1f, recoil = 0.3f,
-                splash = 2.5f },
             // ---- Guns from Docs/Design/NEW_GUNS.md (damage x rate = DPS: minigun 72, 50 mm 108, canister 144 at point blank, 80 mm 144, 122 mm 176, 152 mm 240;
             // the shells add a burst, heavy ones are slow to turn). Spread = hand-set base x1.5 (the non-SPAS rule).
             new WeaponSpec { id = "minigun", mag = 300, reload = 4.0f, name = "Миниган", projectile = "P03_Bullet_Minigun", model = "W05_Minigun", twinModel = "W06_Minigun_Twin", spacerClass = "S", reach = 0.62f,
@@ -728,7 +723,7 @@ public static class PrototypeSceneBuilder
         AssetDatabase.DeleteAsset($"{Root}/Parts/weapon_cannon.asset");
         AssetDatabase.DeleteAsset($"{Root}/Parts/weapon_machinegun.asset");
         // Removed by the gun-family rework (GUN_FAMILIES.md): 12.7 mm MG, 50 mm gun, naval canister (+ twins).
-        foreach (var gone in new[] { "hmg127", "hmg127_twin", "gun50", "gun50_twin", "canister" })
+        foreach (var gone in new[] { "hmg127", "hmg127_twin", "gun50", "gun50_twin", "canister", "cannon20", "cannon20_twin", "cannon30", "cannon30_twin" })
         {
             AssetDatabase.DeleteAsset($"{Root}/Parts/weapon_{gone}.asset");
             AssetDatabase.DeleteAsset($"{Root}/Weapons/{gone}.asset");
@@ -739,7 +734,7 @@ public static class PrototypeSceneBuilder
         // table (rebalance 2026-10-31, Docs/Design/WEAPON_PLATFORMS.md).
         var ladder = new[]
         {
-            ("spas12", 60, 150), ("cannon20", 150, 300), ("minigun", 225, 415), ("cannon30", 750, 1425),
+            ("spas12", 60, 150), ("minigun", 225, 415),
             ("shipcannon", 2475, 0), ("gun80", 3600, 2850), ("howitzer122", 5850, 4650), ("howitzer152", 12000, 9600),
             // Rockets and the rotary (HEAVY_ROCKET_WEAPONS.md): twins only for RPG-7, Fagot and Kornet.
             ("rocket_pod_5", 975, 0), ("rpg_single", 1350, 1050), ("rocket_pod_8", 2700, 0), ("rocket_pod_13", 3000, 0),

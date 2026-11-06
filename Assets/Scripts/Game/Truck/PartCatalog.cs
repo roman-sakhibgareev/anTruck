@@ -34,6 +34,10 @@ public class PartCatalog : ScriptableObject
             case "weapon_gun50": return "weapon_gun61k";
             case "weapon_gun50_twin": return "weapon_gun61k_twin";
             case "weapon_canister": return "weapon_shipcannon";
+            case "weapon_cannon20": return "weapon_zu23";
+            case "weapon_cannon20_twin": return "weapon_zu23_twin";
+            case "weapon_cannon30": return "weapon_gun2a11";
+            case "weapon_cannon30_twin": return "weapon_gun2a11_twin";
             default: return null;
         }
     }
