@@ -32,13 +32,13 @@ MonoBehaviour:
   abstractHitChance: 0.6
   towerTiers:
   - basePrice: 0
-    weapon: {fileID: 11400000, guid: ae59cf4d36753a0408c2e42224fcdc0f, type: 2}
+    weapon: {fileID: 11400000, guid: 5b3ac9127ddbb674db32354960944fbb, type: 2}
     modifiers:
     - stat: 4
       kind: 2
       value: 0.5
   - basePrice: 1350
-    weapon: {fileID: 11400000, guid: 7e2bca48ff082f34da95b40ed218e882, type: 2}
+    weapon: {fileID: 11400000, guid: 52a516d7727881a4fa5a4dc1b3aad33f, type: 2}
     modifiers:
     - stat: 4
       kind: 2
