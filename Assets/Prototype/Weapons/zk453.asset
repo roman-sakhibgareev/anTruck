@@ -1,0 +1,64 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b27839f12ff687f468f744d2ff1a3917, type: 3}
+  m_Name: zk453
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
+  id: zk453
+  displayName: "\u041F\u0443\u0448\u043A\u0430 \u0417\u041A453 30 \u043C\u043C"
+  model: {fileID: 2777877099650524918, guid: 4aec1f88655891140aea6b68ac730ea5, type: 3}
+  spacerClass: M
+  barrelAxisHeight: 0.489
+  barrelReach: 2
+  damage: 12
+  pellets: 1
+  fireRate: 7.5
+  range: 40
+  spread: 2.4
+  turnSpeedMultiplier: 1
+  baseTurnSpeed: 28
+  pitchSpeedFactor: 0.875
+  falloffStart: 0
+  falloffEnd: 0
+  falloffMinFactor: 1
+  knockback: 0
+  caliberMm: 30
+  splashRadius: 2
+  piercingChance: 0
+  rocket: 0
+  guidance: 0
+  guideTurnRate: 90
+  guideCone: 35
+  magazine: 50
+  reloadTime: 5
+  spinSpeed: 0
+  coaxCount: 0
+  coaxDamage: 0
+  coaxRate: 0
+  coaxMagazine: 0
+  coaxReload: 0
+  minChassisMassKg: 0
+  weightKg: 0
+  ammoBlockMask: 6
+  projectileSpeed: 100
+  projectileModel: {fileID: 919132149155446097, guid: e514e138b4c7c2149b1e7dbce570df84, type: 3}
+  tracerLength: 2
+  tracerWidth: 0.2
+  muzzleFlashSize: 1
+  recoil: 0.28
+  minElevation: -25
+  maxElevation: 85
+  baseProfile:
+  - {x: -0.000000015613965, y: 0.09999999, z: 0.2687322}
+  - {x: 0.09999999, y: 0.19999999, z: 0.24818188}
+  - {x: 0.39999998, y: 0.5, z: 0.26923367}
+  - {x: 0.5, y: 0.59999996, z: 0.26923367}
+  standRadius: 0.266

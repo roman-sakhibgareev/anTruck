@@ -169,7 +169,8 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Патроны: все типы в ленты", () => options.GiveAmmoBelts());
         AddButton(() => "Колёса: гусеницы", () => options.GiveWheels("wheels_tracks"));
         AddButton(() => "Колёса: базовые", () => options.GiveWheels("wheels_basic"));
-        AddButton(() => "Оружие: пулемёт 12,7", () => options.GiveWeapon("weapon_hmg127"));
+        AddButton(() => "Оружие: Максим x2", () => options.GiveWeapon("weapon_maxim"));
+        AddButton(() => "Оружие: ДШК", () => options.GiveWeapon("weapon_dshk"));
         AddButton(() => "Оружие: SPAS-12", () => options.GiveWeapon("weapon_spas12"));
         AddButton(() => "Оружие: пушка 20 мм", () => options.GiveWeapon("weapon_cannon20"));
         AddButton(() => "Оружие: пушка 30 мм", () => options.GiveWeapon("weapon_cannon30"));

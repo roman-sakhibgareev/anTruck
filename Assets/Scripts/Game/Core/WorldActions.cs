@@ -479,7 +479,7 @@ public static class WorldActions
         if (single != null)
         {
             usesSingle = loadout.CommittedWeapon(mount) == single || loadout.WeaponSpare(single) > 0;
-            if (!usesSingle) cost += single.price;
+            if (!usesSingle) cost += single.FullPrice;
         }
         return cost;
     }

@@ -17,6 +17,7 @@ MonoBehaviour:
   displayName: "\u0411\u043B\u043E\u043A \xAB\u0421-13\xBB (5)"
   basePrice: 3000
   isDefault: 0
+  secretOnly: 0
   visual: 0
   weapon: {fileID: 11400000, guid: 4847edb5e10248347bfe6e7fe2b5fe6f, type: 2}
   upgradeOf: {fileID: 0}

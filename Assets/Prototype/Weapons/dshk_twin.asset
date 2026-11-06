@@ -1,0 +1,64 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b27839f12ff687f468f744d2ff1a3917, type: 3}
+  m_Name: dshk_twin
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
+  id: dshk_twin
+  displayName: "\u0414\u0428\u041A 12,7 \u043C\u043C \xD72"
+  model: {fileID: 2300479643495656182, guid: 3f2e23e544a192f40be54b74609d7519, type: 3}
+  spacerClass: S
+  barrelAxisHeight: 0.4615
+  barrelReach: 1.3
+  damage: 4
+  pellets: 1
+  fireRate: 20
+  range: 30
+  spread: 4.9500003
+  turnSpeedMultiplier: 1
+  baseTurnSpeed: 24.5
+  pitchSpeedFactor: 0.5714286
+  falloffStart: 0
+  falloffEnd: 0
+  falloffMinFactor: 1
+  knockback: 0
+  caliberMm: 12.7
+  splashRadius: 0
+  piercingChance: 0
+  rocket: 0
+  guidance: 0
+  guideTurnRate: 90
+  guideCone: 35
+  magazine: 100
+  reloadTime: 4.6
+  spinSpeed: 0
+  coaxCount: 0
+  coaxDamage: 0
+  coaxRate: 0
+  coaxMagazine: 0
+  coaxReload: 0
+  minChassisMassKg: 0
+  weightKg: 0
+  ammoBlockMask: 0
+  projectileSpeed: 120
+  projectileModel: {fileID: 919132149155446097, guid: 03e7455dd95e4304aa746a1384fcf9b4, type: 3}
+  tracerLength: 1.6
+  tracerWidth: 0.08
+  muzzleFlashSize: 0.45
+  recoil: 0.072000004
+  minElevation: -25
+  maxElevation: 85
+  baseProfile:
+  - {x: -0.000000023876453, y: 0.09999998, z: 0.409}
+  - {x: 0.09999998, y: 0.19999997, z: 0.38199112}
+  - {x: 0.29999998, y: 0.39999998, z: 0.4105818}
+  - {x: 0.49999997, y: 0.59999996, z: 0.4105818}
+  standRadius: 0.40675998

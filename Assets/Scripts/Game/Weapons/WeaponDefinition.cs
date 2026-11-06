@@ -75,6 +75,15 @@ public class WeaponDefinition : ScriptableObject
     [Tooltip("Barrel spin visual (<prefix>_Spin node), degrees per second while firing; 0 = none.")]
     public float spinSpeed = 0f;
 
+    [Header("Coaxial machine guns (ZU-23, GUN_FAMILIES.md)")]
+    [Tooltip("Coaxial 7.62 mm PKTs: one per barrel; muzzle nodes <prefix>_Coax_N. Own belt and rate, fire together with the main gun. 0 = none.")]
+    public int coaxCount = 0;
+    public float coaxDamage = 2.4f;
+    [Tooltip("Shots per second per coaxial gun.")]
+    public float coaxRate = 11.7f;
+    public int coaxMagazine = 250;
+    public float coaxReload = 6f;
+
     [Header("Fit and ammo rules (Docs/Design/NEW_GUNS.md)")]
     [Tooltip("Old curb-weight gate, display only now: the payload (weightKg vs TruckSpec.PayloadKg) decides the fit.")]
     public float minChassisMassKg = 0f;
@@ -133,20 +142,27 @@ public class WeaponDefinition : ScriptableObject
         {
             if (weightKg > 0f) return weightKg;
             bool twin = id != null && id.EndsWith("_twin");
-            string b = twin ? id.Substring(0, id.Length - 5) : id;
+            bool quad = id != null && id.EndsWith("_quad");
+            string b = twin ? id.Substring(0, id.Length - 5) : quad ? id.Substring(0, id.Length - 5) : id;
             float w;
             switch (b)
             {
                 case "spas12": w = 100f; break;
-                case "hmg127": case "tower_hmg127": case "rpg_single": case "atgm_fagot": w = 200f; break;
+                case "maxim": return quad ? 420f : 240f;   // the base tier is already doubled
+                case "dshk": case "tower_dshk": case "rpg_single": case "atgm_fagot": w = 200f; break;
+                case "kpvt": w = 280f; break;
+                case "gun72k": w = 450f; break;
+                case "zu23": w = 700f; break;
+                case "azp23": w = 650f; break;
+                case "zk453": w = 800f; break;
+                case "gun61k": case "gun2a11": w = 900f; break;
+                case "s68": w = 1500f; break;
                 case "minigun": case "rocket_pod_5": case "rocket_pod_32": w = 300f; break;
                 case "rocket_pod_8": w = 500f; break;
                 case "cannon20": w = 600f; break;
                 case "rocket_pod_13": w = 800f; break;
                 case "cannon30": case "rocket_block_16": w = 1000f; break;
                 case "rail_missiles": w = 1200f; break;
-                case "canister": w = 1500f; break;
-                case "gun50": w = 1800f; break;
                 case "mlrs_bm13": w = 2000f; break;
                 case "gun80": w = 2200f; break;
                 case "rotary_burya": case "rocket_pod_24": case "atgm_topattack": w = 2500f; break;
@@ -157,7 +173,7 @@ public class WeaponDefinition : ScriptableObject
                 case "rocket_block_12": w = 8500f; break;
                 default: w = Mathf.Max(100f, minChassisMassKg * 0.4f); break;
             }
-            return twin ? w * 1.6f : w;
+            return twin ? w * 1.6f : quad ? w * 2.8f : w;
         }
     }
     public static int Mask(params AmmoType[] types) { int m = 0; foreach (var t in types) m |= 1 << (int)t; return m; }
@@ -188,11 +204,8 @@ public class WeaponDefinition : ScriptableObject
             {
                 case "minigun": return 7.62f;
                 case "spas12": return 8f;
-                case "hmg127": return 12.7f;
-                case "canister": return 12f;
                 case "cannon20": return 20f;
                 case "cannon30": return 30f;
-                case "gun50": return 50f;
                 case "gun80": return 80f;
                 case "howitzer122": return 122f;
                 case "howitzer152": return 152f;

@@ -125,7 +125,7 @@ public partial class TownSystem
     {
         var t = Instance;
         if (t == null || !t.begun || part == null || part.slot != PartSlot.Weapon) return null;
-        string id = part.upgradeOf != null ? part.upgradeOf.id : part.id;
+        string id = part.Root.id;
         if (System.Array.IndexOf(LockedWeapons, id) < 0 || t.unlockedWeapons.Contains(id)) return null;
         foreach (var st in t.sites)
             if (st.cacheWeapon == id) return st.Revealed ? $"Найдите тайник: {st.Name}" : "Найдите тайник в заброшенных объектах карты";

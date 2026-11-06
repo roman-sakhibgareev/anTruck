@@ -17,7 +17,25 @@ public class PartCatalog : ScriptableObject
     {
         foreach (var p in parts)
             if (p != null && p.id == id) return p;
+        // Guns removed by the gun-family rework (GUN_FAMILIES.md): old saves get the nearest new one.
+        string legacy = LegacyWeapon(id);
+        if (legacy != null)
+            foreach (var p in parts)
+                if (p != null && p.id == legacy) return p;
         return null;
+    }
+
+    static string LegacyWeapon(string id)
+    {
+        switch (id)
+        {
+            case "weapon_hmg127": return "weapon_maxim";
+            case "weapon_hmg127_twin": return "weapon_maxim_quad";
+            case "weapon_gun50": return "weapon_gun61k";
+            case "weapon_gun50_twin": return "weapon_gun61k_twin";
+            case "weapon_canister": return "weapon_gun72k";
+            default: return null;
+        }
     }
 
     public List<TruckPart> ForSlot(PartSlot slot)

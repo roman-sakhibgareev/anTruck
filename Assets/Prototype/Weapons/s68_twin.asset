@@ -1,0 +1,64 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b27839f12ff687f468f744d2ff1a3917, type: 3}
+  m_Name: s68_twin
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
+  id: s68_twin
+  displayName: "\u041F\u0443\u0448\u043A\u0430 \u0421-68 57 \u043C\u043C \xD72"
+  model: {fileID: 2750581455219216857, guid: 2b06bbf9a55a02445b406131ea63f5ac, type: 3}
+  spacerClass: L
+  barrelAxisHeight: 0.6685
+  barrelReach: 3.4
+  damage: 50
+  pellets: 1
+  fireRate: 4
+  range: 40
+  spread: 1.98
+  turnSpeedMultiplier: 1
+  baseTurnSpeed: 25.2
+  pitchSpeedFactor: 0.5555555
+  falloffStart: 0
+  falloffEnd: 0
+  falloffMinFactor: 1
+  knockback: 0
+  caliberMm: 57
+  splashRadius: 3.5
+  piercingChance: 0
+  rocket: 0
+  guidance: 0
+  guideTurnRate: 90
+  guideCone: 35
+  magazine: 8
+  reloadTime: 5.75
+  spinSpeed: 0
+  coaxCount: 0
+  coaxDamage: 0
+  coaxRate: 0
+  coaxMagazine: 0
+  coaxReload: 0
+  minChassisMassKg: 0
+  weightKg: 0
+  ammoBlockMask: 6
+  projectileSpeed: 100
+  projectileModel: {fileID: 919132149155446097, guid: 727bb8ed1d3c8b94299ca41ce31eaafe, type: 3}
+  tracerLength: 2.4
+  tracerWidth: 0.28
+  muzzleFlashSize: 1.4
+  recoil: 0.54
+  minElevation: -25
+  maxElevation: 85
+  baseProfile:
+  - {x: -0.000000041192695, y: 0.09999996, z: 0.70176005}
+  - {x: 0.09999996, y: 0.19999996, z: 0.6524942}
+  - {x: 0.49999997, y: 0.59999996, z: 0.6993666}
+  - {x: 0.7, y: 0.79999995, z: 0.6993666}
+  standRadius: 0.70176005

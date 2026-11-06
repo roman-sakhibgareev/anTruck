@@ -1,0 +1,64 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b27839f12ff687f468f744d2ff1a3917, type: 3}
+  m_Name: kpvt
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
+  id: kpvt
+  displayName: "\u041A\u041F\u0412\u0422 14,5 \u043C\u043C"
+  model: {fileID: 4263875617212605493, guid: 25221427e089c2243a9af35fec90459d, type: 3}
+  spacerClass: M
+  barrelAxisHeight: 0.43299997
+  barrelReach: 1.5
+  damage: 5.5
+  pellets: 1
+  fireRate: 10
+  range: 32
+  spread: 4
+  turnSpeedMultiplier: 1
+  baseTurnSpeed: 32.2
+  pitchSpeedFactor: 0.8043478
+  falloffStart: 0
+  falloffEnd: 0
+  falloffMinFactor: 1
+  knockback: 0
+  caliberMm: 14.5
+  splashRadius: 0
+  piercingChance: 0
+  rocket: 0
+  guidance: 0
+  guideTurnRate: 90
+  guideCone: 35
+  magazine: 150
+  reloadTime: 5
+  spinSpeed: 0
+  coaxCount: 0
+  coaxDamage: 0
+  coaxRate: 0
+  coaxMagazine: 0
+  coaxReload: 0
+  minChassisMassKg: 0
+  weightKg: 0
+  ammoBlockMask: 0
+  projectileSpeed: 125
+  projectileModel: {fileID: 919132149155446097, guid: 03e7455dd95e4304aa746a1384fcf9b4, type: 3}
+  tracerLength: 1.8
+  tracerWidth: 0.09
+  muzzleFlashSize: 0.55
+  recoil: 0.08
+  minElevation: -25
+  maxElevation: 85
+  baseProfile:
+  - {x: -0.0000000131726265, y: 0.09999999, z: 0.22727077}
+  - {x: 0.09999999, y: 0.19999999, z: 0.2058622}
+  - {x: 0.29999998, y: 0.4, z: 0.22548118}
+  - {x: 0.4, y: 0.5, z: 0.22727077}
+  standRadius: 0.221

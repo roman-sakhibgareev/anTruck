@@ -529,10 +529,14 @@ public class TruckWeapons : MonoBehaviour
             var stub = FindDeep(model.transform, $"{prefix}_Rocket_{i}");
             if (stub != null) stubs.Add(stub);
         }
+        var coax = new List<Transform>();
+        if (slot.weapon.coaxCount > 0)
+            for (int i = 1; i <= 4; i++) { var c = FindDeep(model.transform, $"{prefix}_Coax_{i}"); if (c != null) coax.Add(c); }
         foreach (var r in model.GetComponentsInChildren<Renderer>())
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
 
         var controller = model.AddComponent<WeaponController>();
+        controller.coaxMuzzles = coax.ToArray();
         controller.truckWeapon = true;
         controller.ownerWeapons = this;
         controller.mountIndex = slot.mountIndex;

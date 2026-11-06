@@ -37,6 +37,11 @@ public class WeaponController : MonoBehaviour
     public Transform yawPivot;
     public Transform pitchPivot;
     public Transform[] muzzles;
+    // ZU-23: coaxial 7.62 PKTs (WeaponDefinition.coax*): fire in step with the main gun on their own belt.
+    public Transform[] coaxMuzzles;
+    WeaponDefinition coaxDef;
+    float coaxAcc, coaxReloadUntil;
+    int coaxLeft = -1, coaxNext;
     [Tooltip("Rocket stubs in the tubes (<prefix>_Rocket_N, same order as the muzzles): hidden when fired, shown again while reloading.")]
     public Transform[] rocketStubs;
     [Tooltip("Rotating barrel cluster (<prefix>_Spin), spun about its local Z while firing.")]
@@ -623,6 +628,7 @@ public class WeaponController : MonoBehaviour
         }
         if (truckWeapon) ProjectileSystem.NoteShot(ownerId * 32 + mountIndex,muzzle.position, forward, range);
         projectiles.MuzzleFlash(muzzle.position, forward, weapon.muzzleFlashSize * flashScale);
+        if (weapon.coaxCount > 0 && coaxMuzzles != null && coaxMuzzles.Length > 0) FireCoax(projectiles, forward, range, cards);
         recoil = 1f;
         ShotsFired++;
         // Sound class: rockets, rotary / fast guns, then by caliber (recorded banks, see SFX_AND_LICENSES.md).
@@ -636,6 +642,30 @@ public class WeaponController : MonoBehaviour
         else if (cal >= 20f || weapon.splashRadius > 0f) { sound = Sfx.Id.ShotCannon; pitch = Mathf.Clamp(1.12f - cal * 0.003f, 0.92f, 1.08f); }
         else { sound = Sfx.Id.ShotRifle; pitch = Mathf.Clamp(1.1f - weapon.damage * 0.008f, 0.92f, 1.08f); }
         Sfx.Play(sound, muzzle.position, truckWeapon ? 1f : 0.8f, pitch);
+    }
+
+    // Coaxial PKTs: shots per main shot = coax rate x guns / main rate; own belt, standard rounds, no splash.
+    void FireCoax(ProjectileSystem projectiles, Vector3 forward, float range, TruckStats cards)
+    {
+        if (coaxDef == null)
+        {
+            coaxDef = Instantiate(weapon);
+            coaxDef.damage = weapon.coaxDamage; coaxDef.pellets = 1; coaxDef.splashRadius = 0f; coaxDef.piercingChance = 0f; coaxDef.magazine = 0;
+            coaxDef.caliberMm = 7.62f; coaxDef.spread = 4f; coaxDef.tracerWidth = 0.05f; coaxDef.tracerLength = 1.1f; coaxDef.muzzleFlashSize = 0.22f; coaxDef.coaxCount = 0;
+            coaxLeft = Mathf.Max(1, weapon.coaxMagazine);
+        }
+        if (Time.time < coaxReloadUntil) return;
+        coaxAcc += weapon.coaxRate * weapon.coaxCount / Mathf.Max(0.01f, Stats.FireRate);
+        while (coaxAcc >= 1f)
+        {
+            coaxAcc -= 1f;
+            if (coaxLeft <= 0) { coaxLeft = Mathf.Max(1, weapon.coaxMagazine); coaxReloadUntil = Time.time + weapon.coaxReload; coaxAcc = 0f; return; }
+            coaxLeft--;
+            var m = coaxMuzzles[coaxNext++ % coaxMuzzles.Length];
+            float dmg = coaxDef.damage * (Stats.Damage / Mathf.Max(0.01f, weapon.damage));   // cards scale it like the main gun
+            projectiles.Fire(coaxDef, ownerId, m.position, SpreadDirection(forward, coaxDef.spread), dmg * (cards != null ? cards.RollCrit(rng) : 1f), range, AmmoType.Standard, false, false, antTarget);
+            projectiles.MuzzleFlash(m.position, forward, coaxDef.muzzleFlashSize * flashScale);
+        }
     }
 
     // Does the barrel line pass through a live, engageable ant within range right now (slew fire)?

@@ -108,6 +108,10 @@ public class TruckPart : ScriptableObject
     public WeaponDefinition weapon;
     [Tooltip("Weapon upgrades: the single version this part replaces. Only buyable while that one is installed on the mount.")]
     public TruckPart upgradeOf;
+    // Bottom of the upgrade chain (x4 -> x2 -> x1): ammo and POI unlocks belong to it.
+    public TruckPart Root { get { var p = this; for (int i = 0; i < 4 && p.upgradeOf != null; i++) p = p.upgradeOf; return p; } }
+    // Price of this part plus every tier below it (buying the top tier straight).
+    public int FullPrice { get { int sum = price; var p = upgradeOf; for (int i = 0; i < 4 && p != null; i++, p = p.upgradeOf) sum += p.price; return sum; } }
     public StatModifier[] modifiers = new StatModifier[0];
     [Tooltip("Wheels slot only: the tire's behaviour.")]
     public TireProfile tire = new TireProfile();

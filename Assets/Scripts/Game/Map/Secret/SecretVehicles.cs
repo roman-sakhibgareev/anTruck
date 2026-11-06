@@ -273,7 +273,7 @@ public static partial class SecretVehicles
         if (catalog == null || catalog.Find(BmpCannonId) != null) return;
         var made = new List<TruckPart>();
         var cannon = Clone(catalog, "cannon30", BmpCannonId, "2А42 30 мм", w => { w.magazine = 340; w.reloadTime = 7f; w.weightKg = 450f; w.caliberMm = 30f; });
-        var mg = Clone(catalog, "hmg127", BmpMgId, "ПКТ 7,62 мм", w =>
+        var mg = Clone(catalog, "dshk", BmpMgId, "ПКТ 7,62 мм", w =>
         {
             w.damage *= 0.4f; w.fireRate = 11f; w.range *= 0.9f; w.spread = 2.5f; w.magazine = 2000; w.reloadTime = 8f;
             w.weightKg = 120f; w.caliberMm = 7.62f; w.tracerWidth *= 0.7f; w.muzzleFlashSize *= 0.6f; w.recoil *= 0.5f;

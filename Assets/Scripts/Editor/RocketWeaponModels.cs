@@ -209,6 +209,24 @@ public static class RocketWeaponModels
         new Spec { name = "R11_Rotary_Burya6", kind = Kind.Rotary, r = 0.035f, len = 1.6f, baseR = 1.0f, tubes = new[] { Vector2.zero } },
     };
 
+    // Gun families: FBX Assets/Models/Weapons/G<NN>_<Name>_x<n>.fbx (Docs/Blender/scripts/gun_families_g.py).
+    static IEnumerable<Spec> GunSpecs()
+    {
+        foreach (var (prefix, counts, r, len) in new[]
+        {
+            ("G01_Maxim", new[] { 2, 4 }, 0.02f, 0.95f), ("G02_DShK", new[] { 1, 2, 4 }, 0.02f, 1.3f), ("G03_72K", new[] { 1, 2, 4 }, 0.026f, 1.8f),
+            ("G04_KPVT", new[] { 1, 2, 4 }, 0.024f, 1.5f), ("G05_61K", new[] { 1, 2, 4 }, 0.036f, 2.3f), ("G06_ZU23", new[] { 1, 2, 4 }, 0.03f, 1.7f),
+            ("G07_ZK453", new[] { 1, 2, 4 }, 0.034f, 2f), ("G08_S68", new[] { 1, 2, 4 }, 0.048f, 3.4f), ("G09_AZP23", new[] { 1, 2, 4 }, 0.03f, 1.6f),
+            ("G10_2A11", new[] { 1, 2, 4 }, 0.036f, 2.1f),
+        })
+            foreach (int n in counts)
+            {
+                var tubes = new List<Vector2>();
+                for (int i = 0; i < n; i++) tubes.Add(new Vector2((i % 2 == 0 ? -1f : 1f) * (n > 1 ? 0.12f : 0f), n == 4 ? (i < 2 ? 0.08f : -0.08f) : 0f));
+                yield return new Spec { name = $"{prefix}_x{n}", kind = Kind.Launcher, r = r, len = len, baseR = 0.5f, tubes = tubes.ToArray() };
+            }
+    }
+
     // Rocket / missile projectile models (flight along local +Y like the P01-P10 set).
     class Proj { public string name; public float len, r, fin; public Color body, nose; public int sides; }
     static readonly Proj[] Projectiles =
@@ -248,6 +266,7 @@ public static class RocketWeaponModels
         var accent = Mat("RocketAccent", new Color(0.72f, 0.7f, 0.55f));
         var materials = new[] { body, dark, accent };
         foreach (var s in Specs) BuildWeapon(s, materials);
+        foreach (var s in GunSpecs()) BuildWeapon(s, materials);   // G01-G10 gun families (GUN_FAMILIES.md): FBX from Blender, launcher placeholder without it
         foreach (var p in Projectiles) BuildProjectile(p);
         AssetDatabase.SaveAssets();
         ReimportPrefabs();

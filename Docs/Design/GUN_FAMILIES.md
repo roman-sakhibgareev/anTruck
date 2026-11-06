@@ -1,0 +1,34 @@
+# Gun families G01-G10 (non-rocket weapon rework)
+
+**Status:** built 2026-11-06; models from Blender, specs/prices first-pass, not play-tested (see Known gaps).
+
+## Where the code is
+- Models: `Docs/Blender/scripts/gun_families_g.py` -> `Assets/Models/Weapons/G<NN>_<Name>_x<1|2|4>.fbx` (29 files; Maxim has x2/x4 only). Nodes `_Yaw` stub, `_Pitch`, `_Muzzle_N`, `_Coax_N` (ZU-23 PKT). Wired by `RocketWeaponModels.GunSpecs()` (the common cradle replaces the FBX pedestal; a launcher placeholder is built if an FBX is missing).
+- Stats: `PrototypeSceneBuilder.GunFamilies()` (`Fam` table, one row per gun; tiers derived), price ladder in `BuildPartCatalog`, towers in `SetupTowers` (tower_dshk / tower_dshk_twin).
+- Chain: x1 -> `_twin` (x2) -> `_quad` (x4) via `TruckPart.upgradeOf`; `TruckPart.Root` / `FullPrice` used by ammo keys, town unlocks, `WorldActions.WeaponCost`; garage list shows twin and quad indented. Maxim: the base part `maxim` is already the x2 model (default, free), `maxim_quad` is its upgrade.
+- ZU-23 coax: `WeaponDefinition.coax*`, `WeaponController.FireCoax` (PKTs fire in step with the main gun, own 250-round belt per gun, reload 6 s).
+- Old saves: `PartCatalog.LegacyWeapon` maps hmg127 -> maxim, hmg127_twin -> maxim_quad, gun50 -> gun61k, canister -> gun72k.
+
+## Look (x2 / x4)
+Modelled on the M45 quad mount photo: all barrels on ONE shared cradle. x2 = two barrels side by side, an ammo box outside each; x4 = 2x2 block (two columns, two barrels each), shared cradle block between the columns, rear yoke, one ammo box per column. Fire alternates between muzzles (existing twin rule): rate = per-barrel rate x barrels.
+
+## Decisions and deviations
+| Choice | Why |
+|---|---|
+| Removed: hmg127, gun50, canister (+ twins, old towers). Kept: spas12, minigun, cannon20, cannon30, gun80, howitzers, rockets, Burya | User answer: keep SPAS, minigun and the cannons; towers get the new family |
+| "N shots/min" is per barrel; x2 / x4 multiply the rate and magazine | Matches the existing twin rule; Maxim 250 / 500 as specified |
+| Rotation (yaw / pitch deg/s) identical for every tier of a gun | Only "basic rotation" was given; set via `baseTurnSpeed` + `pitchSpeedFactor` |
+| Damage by caliber (Maxim 2, DShK 4, KPVT 5.5, 23-25 mm 7-8, 30 mm 12 splash 2, 37 mm 20-22 splash 2.5, 57 mm 50 splash 3.5) | First pass between the old 12.7 / 20 / 30 / 50 / 80 mm guns |
+| Reload by size: MG 4-5 s, small cannons 3-5 s, belts 6-8 s; x2 +15 %, x4 +30 % | User chose "by size" |
+| Spacer class: x4 one class up; M45-style width | Clearance system uses class radius |
+| Weights per family, x2 = 1.6x, x4 = 2.8x | `WeaponDefinition.WeightKg` |
+| Shell guns (>= 30 mm) refuse explosive / piercing packs | Same rule as the old shells |
+
+## Known gaps
+- Balance not tuned against the Director ([[balance-vs-director]]): the start gun is now two Maxims (about 40 DPS vs 36 before).
+- Models are low-poly PS1 geometry, no per-gun detail passes (no perforated DShK jacket, no real 2A11 feed).
+- Coax PKTs share the main gun's projectile model and do not show an ammo bar of their own.
+- Not play-tested: garage listing of 3 tiers, coax fire, tower swap, old-save migration.
+
+## Implementation log
+- 2026-11-06: first version (29 models, 10 families x 3 tiers, towers, coax, migration).

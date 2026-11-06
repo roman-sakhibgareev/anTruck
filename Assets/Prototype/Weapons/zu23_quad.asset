@@ -1,0 +1,64 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b27839f12ff687f468f744d2ff1a3917, type: 3}
+  m_Name: zu23_quad
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
+  id: zu23_quad
+  displayName: "\u0417\u0423-23 23 \u043C\u043C + \u041F\u041A\u0422 \xD74"
+  model: {fileID: 5524791424762007715, guid: a3573102c661d0848bdca79db7dc2675, type: 3}
+  spacerClass: L
+  barrelAxisHeight: 0.5745
+  barrelReach: 1.7
+  damage: 7
+  pellets: 1
+  fireRate: 53.333332
+  range: 35
+  spread: 3.5200002
+  turnSpeedMultiplier: 1
+  baseTurnSpeed: 42
+  pitchSpeedFactor: 0.6666667
+  falloffStart: 0
+  falloffEnd: 0
+  falloffMinFactor: 1
+  knockback: 0
+  caliberMm: 23
+  splashRadius: 0
+  piercingChance: 0.2
+  rocket: 0
+  guidance: 0
+  guideTurnRate: 90
+  guideCone: 35
+  magazine: 200
+  reloadTime: 7.7999997
+  spinSpeed: 0
+  coaxCount: 4
+  coaxDamage: 2.4
+  coaxRate: 11.666667
+  coaxMagazine: 1000
+  coaxReload: 6
+  minChassisMassKg: 0
+  weightKg: 0
+  ammoBlockMask: 0
+  projectileSpeed: 115
+  projectileModel: {fileID: 919132149155446097, guid: cf2a489415a3a0d44aedff0c4a7b769a, type: 3}
+  tracerLength: 1.8
+  tracerWidth: 0.15
+  muzzleFlashSize: 0.7
+  recoil: 0.18
+  minElevation: -25
+  maxElevation: 85
+  baseProfile:
+  - {x: -0.000000035651492, y: 0.099999964, z: 0.60735995}
+  - {x: 0.099999964, y: 0.19999997, z: 0.56657577}
+  - {x: 0.39999998, y: 0.49999997, z: 0.60663414}
+  - {x: 0.59999996, y: 0.7, z: 0.60663414}
+  standRadius: 0.60735995

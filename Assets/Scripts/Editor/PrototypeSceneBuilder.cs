@@ -381,10 +381,61 @@ public static class PrototypeSceneBuilder
         public WeaponDefinition.Guidance guidance;
         public float turnRate, cone, reload, spin, caliber;
         public int mag;
+        public float yawDeg, pitchDeg;   // turret rotation, degrees per second (0 = old turn multiplier)
+        public float coaxDamage, coaxRate; public int coaxCount, coaxMag; public float coaxReload;   // ZU-23: coaxial 7.62 PKT per barrel (GUN_FAMILIES.md)
     }
 
     // Rockets burst on impact, so explosive / piercing packs are refused (like shells).
     const int RocketBlock = (1 << (int)AmmoType.Explosive) | (1 << (int)AmmoType.Piercing);
+
+
+    struct Fam
+    {
+        public string id, name, prefix, projectile, cls;
+        public int baseBarrels;      // 2 for the Maxim (no single), else 1
+        public int mag;              // magazine of the base tier
+        public float reload, rate, damage, range, spread, speed, tracer, width, flash, recoil, reach, caliber, splash, piercing, yaw, pitch;
+        public bool coax;
+    }
+
+    static string UpClass(string c) => c == "S" ? "M" : c == "M" ? "L" : "XL";
+
+    static System.Collections.Generic.IEnumerable<WeaponSpec> GunFamilies()
+    {
+        int blk = (1 << (int)AmmoType.Explosive) | (1 << (int)AmmoType.Piercing);
+        var fams = new[]
+        {
+            new Fam { id = "maxim", name = "Пулемёт «Максим» 7,62 мм", prefix = "G01_Maxim", projectile = "P03_Bullet_Minigun", cls = "S", baseBarrels = 2, mag = 250, reload = 5f, rate = 10f, damage = 2f, range = 30f, spread = 4f, speed = 120f, tracer = 1.2f, width = 0.06f, flash = 0.35f, recoil = 0.04f, reach = 0.95f, caliber = 7.62f, yaw = 42f, pitch = 14f },
+            new Fam { id = "dshk", name = "ДШК 12,7 мм", prefix = "G02_DShK", projectile = "P02_Bullet_HMG", cls = "S", baseBarrels = 1, mag = 50, reload = 4f, rate = 10f, damage = 4f, range = 30f, spread = 4.5f, speed = 120f, tracer = 1.6f, width = 0.08f, flash = 0.45f, recoil = 0.06f, reach = 1.3f, caliber = 12.7f, yaw = 24.5f, pitch = 14f },
+            new Fam { id = "gun72k", name = "Пушка 72-К 25 мм", prefix = "G03_72K", projectile = "P04_Shell_20mm", cls = "M", baseBarrels = 1, mag = 7, reload = 4f, rate = 4f, damage = 8f, range = 35f, spread = 3f, speed = 110f, tracer = 1.8f, width = 0.16f, flash = 0.7f, recoil = 0.18f, reach = 1.8f, caliber = 25f, piercing = 0.2f, yaw = 24.5f, pitch = 14f },
+            new Fam { id = "kpvt", name = "КПВТ 14,5 мм", prefix = "G04_KPVT", projectile = "P02_Bullet_HMG", cls = "M", baseBarrels = 1, mag = 150, reload = 5f, rate = 10f, damage = 5.5f, range = 32f, spread = 4f, speed = 125f, tracer = 1.8f, width = 0.09f, flash = 0.55f, recoil = 0.08f, reach = 1.5f, caliber = 14.5f, yaw = 32.2f, pitch = 25.9f },
+            new Fam { id = "gun61k", name = "Пушка 61-К 37 мм", prefix = "G05_61K", projectile = "P05_Shell_30mm", cls = "L", baseBarrels = 1, mag = 5, reload = 3f, rate = 160f / 60f, damage = 22f, range = 40f, spread = 2.2f, speed = 95f, tracer = 2.2f, width = 0.24f, flash = 1.2f, recoil = 0.35f, reach = 2.3f, caliber = 37f, splash = 2.5f, yaw = 21f, pitch = 14f },
+            new Fam { id = "zu23", name = "ЗУ-23 23 мм + ПКТ", prefix = "G06_ZU23", projectile = "P04_Shell_20mm", cls = "M", baseBarrels = 1, mag = 50, reload = 6f, rate = 800f / 60f, damage = 7f, range = 35f, spread = 3.2f, speed = 115f, tracer = 1.8f, width = 0.15f, flash = 0.7f, recoil = 0.15f, reach = 1.7f, caliber = 23f, piercing = 0.2f, yaw = 42f, pitch = 28f, coax = true },
+            new Fam { id = "zk453", name = "Пушка ЗК453 30 мм", prefix = "G07_ZK453", projectile = "P05_Shell_30mm", cls = "M", baseBarrels = 1, mag = 50, reload = 5f, rate = 450f / 60f, damage = 12f, range = 40f, spread = 2.4f, speed = 100f, tracer = 2f, width = 0.2f, flash = 1f, recoil = 0.28f, reach = 2.0f, caliber = 30f, splash = 2f, yaw = 28f, pitch = 24.5f },
+            new Fam { id = "s68", name = "Пушка С-68 57 мм", prefix = "G08_S68", projectile = "P06_Shell_50mm", cls = "L", baseBarrels = 1, mag = 4, reload = 5f, rate = 2f, damage = 50f, range = 40f, spread = 1.8f, speed = 100f, tracer = 2.4f, width = 0.28f, flash = 1.4f, recoil = 0.45f, reach = 3.4f, caliber = 57f, splash = 3.5f, yaw = 25.2f, pitch = 14f },
+            new Fam { id = "azp23", name = "АЗП-23 23 мм", prefix = "G09_AZP23", projectile = "P04_Shell_20mm", cls = "M", baseBarrels = 1, mag = 500, reload = 8f, rate = 850f / 60f, damage = 7f, range = 35f, spread = 3.4f, speed = 115f, tracer = 1.8f, width = 0.15f, flash = 0.7f, recoil = 0.14f, reach = 1.6f, caliber = 23f, piercing = 0.2f, yaw = 49f, pitch = 42f },
+            new Fam { id = "gun2a11", name = "Пушка 2А11 37 мм", prefix = "G10_2A11", projectile = "P05_Shell_30mm", cls = "L", baseBarrels = 1, mag = 270, reload = 8f, rate = 500f / 60f, damage = 20f, range = 40f, spread = 2.6f, speed = 95f, tracer = 2.2f, width = 0.24f, flash = 1.2f, recoil = 0.3f, reach = 2.1f, caliber = 37f, splash = 2.5f, yaw = 42f, pitch = 28f },
+        };
+        foreach (var f in fams)
+        {
+            int[] counts = f.baseBarrels == 2 ? new[] { 2, 4 } : new[] { 1, 2, 4 };
+            foreach (int n in counts)
+            {
+                string suffix = n == f.baseBarrels ? "" : n == 2 ? "_twin" : "_quad";
+                float tier = f.baseBarrels == 2 ? n / 2f : n;   // magazine multiplier vs the base tier
+                var w = new WeaponSpec
+                {
+                    id = f.id + suffix, name = f.name + (n == 2 && f.baseBarrels == 1 ? " ×2" : n == 4 ? " ×4" : ""), model = $"{f.prefix}_x{n}", generated = true, projectile = f.projectile,
+                    spacerClass = n == 4 ? UpClass(f.cls) : f.cls, reach = f.reach, damage = f.damage, pellets = 1, rate = f.rate * n, range = f.range, spread = f.spread * (n == 1 ? 1f : 1.1f),
+                    turn = 1f, yawDeg = f.yaw, pitchDeg = f.pitch, speed = f.speed, tracer = f.tracer, width = f.width, flash = f.flash, recoil = f.recoil * (n == 1 ? 1f : 1.2f),
+                    splash = f.splash, piercing = f.piercing, caliber = f.caliber, mag = Mathf.RoundToInt(f.mag * tier), reload = f.reload * (n == 4 ? 1.3f : n == 2 && f.baseBarrels == 1 ? 1.15f : 1f),
+                    blockAmmo = f.splash > 0f ? blk : 0,
+                };
+                if (f.coax) { w.coaxCount = n; w.coaxDamage = 2.4f; w.coaxRate = 700f / 60f; w.coaxMag = 250 * n; w.coaxReload = 6f; }
+                yield return w;
+            }
+        }
+    }
 
     static WeaponDefinition[] BuildWeapons()
     {
@@ -394,8 +445,6 @@ public static class PrototypeSceneBuilder
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);   // prefabs saved above still point at the meshes that were just re-created
         var specs = new[]
         {
-            new WeaponSpec { id = "hmg127", mag = 100, reload = 3.0f, name = "Пулемёт 12,7 мм", projectile = "P02_Bullet_HMG", model = "W03_HMG_12_7", twinModel = "W04_HMG_12_7_Twin", spacerClass = "S", reach = 1.27f,
-                damage = 3.6f, pellets = 1, rate = 10f, range = 30f, spread = 4.5f, turn = 1.2f, speed = 120f, tracer = 1.6f, width = 0.08f, flash = 0.45f, recoil = 0.06f },
             new WeaponSpec { id = "spas12", mag = 12, reload = 2.5f, name = "SPAS-12", projectile = "P01_Pellet", model = "W01_SPAS12", twinModel = "W02_SPAS12_Twin", spacerClass = "S", reach = 0.87f,
                 damage = 2.4f, pellets = 8, rate = 2.5f, range = 40f, spread = 10f, turn = 1.5f, speed = 70f, tracer = 0.5f, width = 0.05f, flash = 0.8f, recoil = 0.15f,
                 falloffStart = 6f, falloffEnd = 35f, falloffMin = 0.3f, knockback = 0.7f },
@@ -408,12 +457,6 @@ public static class PrototypeSceneBuilder
             // the shells add a burst, heavy ones are slow to turn). Spread = hand-set base x1.5 (the non-SPAS rule).
             new WeaponSpec { id = "minigun", mag = 300, reload = 4.0f, name = "Миниган", projectile = "P03_Bullet_Minigun", model = "W05_Minigun", twinModel = "W06_Minigun_Twin", spacerClass = "S", reach = 0.62f,
                 damage = 2.4f, pellets = 1, rate = 30f, range = 30f, spread = 6f, turn = 0.9f, speed = 130f, tracer = 1.4f, width = 0.07f, flash = 0.4f, recoil = 0.04f },
-            new WeaponSpec { id = "gun50", mag = 18, reload = 3.0f, name = "Пушка 50 мм", projectile = "P06_Shell_50mm", model = "W11_Gun_50mm", twinModel = "W12_Gun_50mm_Twin", spacerClass = "L", reach = 2.89f,
-                damage = 36f, pellets = 1, rate = 3f, range = 40f, spread = 1.8f, turn = 0.55f, speed = 100f, tracer = 2.2f, width = 0.26f, flash = 1.3f, recoil = 0.4f,
-                splash = 3f, minMass = 4000f, blockAmmo = (1 << (int)AmmoType.Explosive) | (1 << (int)AmmoType.Piercing) },
-            new WeaponSpec { id = "canister", mag = 8, reload = 3.5f, name = "Морская картечница", projectile = "P07_Canister", model = "W13_Naval_Canister", spacerClass = "L", reach = 1.27f,
-                damage = 6f, pellets = 20, rate = 1.2f, range = 40f, spread = 21f, turn = 0.6f, speed = 75f, tracer = 0.6f, width = 0.07f, flash = 1.5f, recoil = 0.5f,
-                falloffStart = 6f, falloffEnd = 30f, falloffMin = 0.2f, minMass = 6000f, blockAmmo = 1 << (int)AmmoType.Explosive },
             new WeaponSpec { id = "gun80", mag = 12, reload = 3.5f, name = "Орудие 80 мм", projectile = "P08_Shell_80mm", model = "W14_Gun_80mm", twinModel = "W15_Gun_80mm_Twin", spacerClass = "L", reach = 3.3f,
                 damage = 90f, pellets = 1, rate = 1.6f, range = 40f, spread = 1.5f, turn = 0.4f, speed = 95f, tracer = 2.6f, width = 0.32f, flash = 1.6f, recoil = 0.6f,
                 splash = 4f, minMass = 6000f, blockAmmo = (1 << (int)AmmoType.Explosive) | (1 << (int)AmmoType.Piercing) },
@@ -476,6 +519,12 @@ public static class PrototypeSceneBuilder
                 damage = 9f, pellets = 1, rate = 60f, range = 40f, spread = 4f, turn = 0.6f, speed = 140f, tracer = 2f, width = 0.14f, flash = 0.9f, recoil = 0.05f,
                 minMass = 10000f, caliber = 25f, spin = 1800f },
         };
+
+        // ---- Gun families G01-G10 (Docs/Design/GUN_FAMILIES.md): x1 / x2 / x4 of one gun share a turret and ammo type.
+        // rate is per barrel (shots/s); tiers multiply rate and magazine by the barrel count. Maxim starts doubled (x2 = base).
+        var famList = new System.Collections.Generic.List<WeaponSpec>(specs);
+        famList.AddRange(GunFamilies());
+        specs = famList.ToArray();
         // Twin versions: same mount, two barrels firing alternately, so the fire rate is doubled.
         var all = new System.Collections.Generic.List<WeaponSpec>(specs);
         foreach (var single in specs)
@@ -540,6 +589,12 @@ public static class PrototypeSceneBuilder
             def.magazine = w.mag;
             def.reloadTime = w.reload > 0f ? w.reload : def.reloadTime;
             def.spinSpeed = w.spin;
+            if (w.yawDeg > 0f)   // explicit turret rotation (GUN_FAMILIES.md); follows the spec on every rebuild
+            {
+                def.baseTurnSpeed = w.yawDeg; def.turnSpeedMultiplier = 1f; def.pitchSpeedFactor = w.pitchDeg / w.yawDeg;
+                def.coaxCount = w.coaxCount; def.coaxDamage = w.coaxDamage; def.coaxRate = w.coaxRate; def.coaxMagazine = w.coaxMag; def.coaxReload = w.coaxReload;
+                def.minElevation = -25f; def.maxElevation = 85f;
+            }
             if (w.caliber > 0f && def.caliberMm <= 0f) def.caliberMm = w.caliber;
             def.spacerClass = w.spacerClass;
             def.barrelReach = w.reach;
@@ -583,8 +638,11 @@ public static class PrototypeSceneBuilder
     // Values only on creation, so tuning in the inspector survives rebuilds. Also wall tiers (BASE_UPGRADES.md).
     static void SetupTowers(BaseDefenseSettings settings)
     {
-        var single = TowerWeapon("tower_hmg127", "hmg127", "Башенный пулемёт 12,7 мм");
-        var twin = TowerWeapon("tower_hmg127_twin", "hmg127_twin", "Башенный пулемёт 12,7 мм сдвоенный");
+        // Old 12.7 mm tower assets (copies of the removed hmg127) are dropped: the towers now use the DShK family (GUN_FAMILIES.md).
+        AssetDatabase.DeleteAsset($"{Root}/Weapons/tower_hmg127.asset");
+        AssetDatabase.DeleteAsset($"{Root}/Weapons/tower_hmg127_twin.asset");
+        var single = TowerWeapon("tower_dshk", "dshk", "Башенный пулемёт ДШК 12,7 мм");
+        var twin = TowerWeapon("tower_dshk_twin", "dshk_twin", "Башенный пулемёт ДШК сдвоенный");
 
         if (settings.towerTiers == null || settings.towerTiers.Length != 2)
         {
@@ -657,14 +715,20 @@ public static class PrototypeSceneBuilder
         // The old placeholder cannon / machine gun are replaced by the blenderAgentDirectory weapons.
         AssetDatabase.DeleteAsset($"{Root}/Parts/weapon_cannon.asset");
         AssetDatabase.DeleteAsset($"{Root}/Parts/weapon_machinegun.asset");
+        // Removed by the gun-family rework (GUN_FAMILIES.md): 12.7 mm MG, 50 mm gun, naval canister (+ twins).
+        foreach (var gone in new[] { "hmg127", "hmg127_twin", "gun50", "gun50_twin", "canister" })
+        {
+            AssetDatabase.DeleteAsset($"{Root}/Parts/weapon_{gone}.asset");
+            AssetDatabase.DeleteAsset($"{Root}/Weapons/{gone}.asset");
+        }
         // Ladder, cheap to heavy: (single id, price, twin upgrade price; 0 = no twin model). A twin's price is the
         // upgrade price; buying it straight adds the single's price (WorldActions.WeaponCost). Docs/Design/NEW_GUNS.md.
         // Part() only seeds new assets: the live prices are in Assets/Prototype/Parts/weapon_*.asset, kept equal to this
         // table (rebalance 2026-10-31, Docs/Design/WEAPON_PLATFORMS.md).
         var ladder = new[]
         {
-            ("hmg127", 0, 150), ("spas12", 60, 150), ("cannon20", 150, 300), ("minigun", 225, 415), ("cannon30", 750, 1425),
-            ("gun50", 1650, 1350), ("canister", 2475, 0), ("gun80", 3600, 2850), ("howitzer122", 5850, 4650), ("howitzer152", 12000, 9600),
+            ("spas12", 60, 150), ("cannon20", 150, 300), ("minigun", 225, 415), ("cannon30", 750, 1425),
+            ("gun80", 3600, 2850), ("howitzer122", 5850, 4650), ("howitzer152", 12000, 9600),
             // Rockets and the rotary (HEAVY_ROCKET_WEAPONS.md): twins only for RPG-7, Fagot and Kornet.
             ("rocket_pod_5", 975, 0), ("rpg_single", 1350, 1050), ("rocket_pod_8", 2700, 0), ("rocket_pod_13", 3000, 0),
             ("rocket_block_16", 3750, 0), ("atgm_topattack", 9000, 0), ("atgm_fagot", 1500, 1200), ("rail_missiles", 5250, 4200), ("rocket_pod_24", 6000, 0), ("rocket_block_12", 11700, 0),
@@ -677,13 +741,32 @@ public static class PrototypeSceneBuilder
         var twinList = new System.Collections.Generic.List<TruckPart>();
         foreach (var (id, price, twinPrice) in ladder)
         {
-            var single = WeaponPart("weapon_" + id, byId[id], price, id == "hmg127");
+            var single = WeaponPart("weapon_" + id, byId[id], price, false);
             weaponList.Add(single);
             if (twinPrice <= 0) continue;
             var twin = WeaponPart("weapon_" + id + "_twin", byId[id + "_twin"], twinPrice, false);
             twin.upgradeOf = single;
             EditorUtility.SetDirty(twin);
             twinList.Add(twin);
+        }
+        // Gun families (GUN_FAMILIES.md): single -> x2 (upgradeOf single) -> x4 (upgradeOf x2). The Maxim starts as x2.
+        // (id, single price, x2 upgrade price (0 = none), x4 upgrade price)
+        foreach (var (id, price, twinPrice, quadPrice) in new[]
+        {
+            ("maxim", 0, 0, 300), ("dshk", 150, 200, 350), ("kpvt", 400, 350, 600), ("gun72k", 600, 500, 800), ("zu23", 800, 700, 1100),
+            ("zk453", 1200, 1000, 1500), ("gun61k", 1700, 1400, 2100), ("azp23", 2000, 1600, 2400), ("gun2a11", 2800, 2200, 3400), ("s68", 3600, 2800, 4300),
+        })
+        {
+            var root = WeaponPart("weapon_" + id, byId[id], price, id == "maxim");
+            weaponList.Add(root);
+            var prev = root;
+            if (twinPrice > 0)
+            {
+                var t2 = WeaponPart("weapon_" + id + "_twin", byId[id + "_twin"], twinPrice, false);
+                t2.upgradeOf = root; EditorUtility.SetDirty(t2); twinList.Add(t2); prev = t2;
+            }
+            var t4 = WeaponPart("weapon_" + id + "_quad", byId[id + "_quad"], quadPrice, false);
+            t4.upgradeOf = prev; EditorUtility.SetDirty(t4); twinList.Add(t4);
         }
         weaponList.AddRange(twinList);
         var weaponParts = weaponList.ToArray();

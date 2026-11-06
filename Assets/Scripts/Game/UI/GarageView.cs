@@ -229,7 +229,12 @@ public class GarageView : MonoBehaviour
                     if (single.upgradeOf != null || single.secretOnly) continue;
                     options.Add(new Option { part = single });
                     foreach (var twin in catalog.parts)
-                        if (twin != null && twin.upgradeOf == single) options.Add(new Option { part = twin, indent = true });
+                    {
+                        if (twin == null || twin.upgradeOf != single) continue;
+                        options.Add(new Option { part = twin, indent = true });
+                        foreach (var quad in catalog.parts)
+                            if (quad != null && quad.upgradeOf == twin) options.Add(new Option { part = quad, indent = true });
+                    }
                 }
                 break;
             case Place.Platform:

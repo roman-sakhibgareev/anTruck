@@ -40,6 +40,11 @@ MonoBehaviour:
   magazine: 12
   reloadTime: 3.5
   spinSpeed: 0
+  coaxCount: 0
+  coaxDamage: 2.4
+  coaxRate: 11.7
+  coaxMagazine: 250
+  coaxReload: 6
   minChassisMassKg: 6000
   weightKg: 0
   ammoBlockMask: 6

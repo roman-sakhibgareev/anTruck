@@ -39,7 +39,7 @@ public class TruckAmmo : MonoBehaviour
     public static string Key(TruckPart part)
     {
         if (part == null || part.slot != PartSlot.Weapon) return null;
-        return part.upgradeOf != null ? part.upgradeOf.id : part.id;
+        return part.Root.id;
     }
 
     int FindOwn(string key)
@@ -276,7 +276,7 @@ public class TruckAmmo : MonoBehaviour
                 bool kept = single != null && loadout.WeaponOwned(single) > 0;
                 if (!kept && single != null)
                     foreach (var p in loadout.catalog.parts)
-                        if (p != null && p.upgradeOf == single && loadout.WeaponOwned(p) > 0) { kept = true; break; }
+                        if (p != null && p.Root == single && p != single && loadout.WeaponOwned(p) > 0) { kept = true; break; }
                 if (!kept || i >= s.ammoOwnPacked.Length) continue;
                 keys.Add(s.ammoOwnKeys[i]);
                 packed.Add(s.ammoOwnPacked[i]);
