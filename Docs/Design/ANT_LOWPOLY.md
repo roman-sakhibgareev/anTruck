@@ -14,13 +14,15 @@
 | Main material per bone = largest face AREA (face count picked the tiny glow bumps) | Brute head came out green otherwise |
 | Limb gib pieces rebuilt from the same parts in each piece's own space (alignment checked, <0.3 m centroid shift) | Gibs match the body |
 | Shield discs: decimate to ~300 tris | Hand-modelled, kept their shape |
-| Blender prefixes takes with the armature name, so every `takeName` in the `.meta` files is now `<Armature>|<Clip>`; clip names and ids unchanged | Controllers reference clips by name/id |
+| Export uses the project settings (`ps1_lowpoly.py`: Y-up/-Z, FBX_SCALE_ALL, baked space transform; clips exported from NLA strips so take names stay plain `Idle`, `Walk`...). A first version used Blender defaults (100x scale, -90 deg on every node) and renamed takes in the `.meta` files: both fixed, metas are the originals | Header compared with the original FBX (`Lcl` rotation/scale, stack names) |
+| Limbs FBX: root empty identity, pieces without rotation (vertex data carries the orientation), pivot = old piece origin | `AntLimbRig` reads each piece's local position/rotation |
+| Shield: animated socket empties (Perch, Disc_Front, Disc_Rim_Top) attached to the bone they follow (Thorax / Disc_Bone, spread 0) and their own actions dropped | One take per clip (28), not 112; file back to 8 MB |
 
 ## Triangles (LOD0 / LOD1 / LOD2), old polygons in brackets
 Worker 640 (2852), Soldier and Light soldier 1072 (3601), Queen 784 (4632), Hopper 1072 (3651), Shield 676 + discs 300 (3068), Brute 2440 (6677), Titan 1900 (5043), Horror 2276 (6227), Larva 328 (724). LOD2 is ~180 everywhere.
 
 ## Known gaps
-- Not checked in Unity. Giants are still ~2k tris. Mandibles are plain slabs (the old teeth are gone). Shield FBX is 19 MB (baked animation of the empties; was 8 MB). Other models (trucks, props, hills >1.5 MB) not audited for triangle count.
+- Not checked in Unity. Giants are still ~2k tris. Mandibles are plain slabs (the old teeth are gone). Other models (trucks, props, hills >1.5 MB) not audited for triangle count.
 
 ## Implementation log
 - 2026-11-07: first pass for all ants.

@@ -175,17 +175,92 @@ def tris(me):
     return sum(len(p.vertices) - 2 for p in me.polygons)
 
 
+def attach_animated_empties(arm):
+    """Animated socket empties (shield Perch / Disc_*): FBX can export one take per clip only for the armature, so attach each empty
+    to the bone it follows best (smallest spread of its position in bone space over sample frames) and drop its own animation."""
+    sc = bpy.context.scene
+    empties = [o for o in bpy.data.objects if o.type == 'EMPTY' and o.animation_data and o.animation_data.action]
+    if not empties:
+        return
+    names = []
+    for act in bpy.data.actions:
+        if act.name.startswith(arm.name + "|"):
+            names.append(act.name.split('|')[-1])
+    names = names[:8]
+    samples = {e: {b.name: [] for b in arm.data.bones} for e in empties}
+    for pl in names:
+        arm.animation_data.action = bpy.data.actions.get(arm.name + "|" + pl)
+        for e in empties:
+            e.animation_data.action = bpy.data.actions.get(e.name + "|" + pl)
+        for f in (1, 6, 12, 18, 24):
+            sc.frame_set(f)
+            for e in empties:
+                for b in arm.data.bones:
+                    pb = arm.pose.bones[b.name]
+                    m = arm.matrix_world @ pb.matrix
+                    samples[e][b.name].append(m.inverted() @ e.matrix_world.translation)
+    sc.frame_set(1)
+    arm.animation_data.action = bpy.data.actions.get(arm.name + "|Idle") or arm.animation_data.action
+    for e in empties:
+        e.animation_data.action = bpy.data.actions.get(e.name + "|Idle")
+    sc.frame_set(1)
+    rest_world = {e: e.matrix_world.copy() for e in empties}
+    for e in empties:
+        best, bv = None, 1e9
+        for bn, pts in samples[e].items():
+            if len(pts) < 2:
+                continue
+            c = sum(pts, Vector()) / len(pts)
+            v = sum((p - c).length_squared for p in pts) / len(pts)
+            if v < bv:
+                best, bv = bn, v
+        print("SOCKET", e.name, "->", best, "spread", round(bv, 5))
+        for act in [a for a in bpy.data.actions if a.name.startswith(e.name + "|")]:
+            bpy.data.actions.remove(act)
+        e.animation_data_clear()
+        e.parent = arm
+        e.parent_type = 'BONE'
+        e.parent_bone = best
+        e.matrix_world = rest_world[e]
+
+
 def export(path, objs):
-    for a_ in bpy.data.actions:
-        a_.name = a_.name.split('|')[-1]
+    """Project settings (Docs/Blender/scripts/ps1_lowpoly.py export_fbx): Y-up/-Z, FBX_SCALE_ALL, baked space transform;
+    actions go out as NLA strips with plain names so the take names stay 'Idle', 'Walk'... like the original FBX."""
+    has_anim = bool(bpy.data.actions)
+    if has_anim:
+        bpy.context.scene.frame_set(1)
+        rest = {o: (o.location.copy(), o.rotation_euler.copy(), o.scale.copy()) for o in bpy.data.objects}
+        owners = {}
+        for act in bpy.data.actions:
+            owners.setdefault(act.name.split('|')[0], []).append(act)
+        for ob in bpy.data.objects:
+            acts = owners.get(ob.name)
+            if not acts:
+                continue
+            ad = ob.animation_data_create()
+            ad.action = None
+            for t in list(ad.nla_tracks):
+                ad.nla_tracks.remove(t)
+            for act in acts:
+                plain = act.name.split('|')[-1]
+                tr = ad.nla_tracks.new()
+                tr.name = plain
+                st = tr.strips.new(plain, int(act.frame_range[0]), act)
+                st.name = plain
+        for o, (l, r, sc_) in rest.items():
+            o.location, o.rotation_euler, o.scale = l, r, sc_
+    vl = bpy.context.view_layer
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs:
         o.select_set(True)
-    bpy.ops.export_scene.fbx(filepath=path, use_selection=True, add_leaf_bones=False, bake_anim=True,
-                             bake_anim_use_all_actions=True, bake_anim_use_nla_strips=False,
-                             bake_anim_force_startend_keying=True, bake_anim_simplify_factor=(1.0 if 'Shield' in path else 0.0),
-                             object_types={'ARMATURE', 'MESH', 'EMPTY'}, mesh_smooth_type='FACE',
-                             path_mode='COPY', embed_textures=False)
+    vl.objects.active = objs[0]
+    bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={'ARMATURE', 'MESH', 'EMPTY'},
+                             apply_scale_options='FBX_SCALE_ALL', axis_forward='-Z', axis_up='Y', bake_space_transform=True,
+                             mesh_smooth_type='FACE', add_leaf_bones=False, use_armature_deform_only=True,
+                             bake_anim=has_anim, bake_anim_use_all_bones=True, bake_anim_use_nla_strips=True,
+                             bake_anim_use_all_actions=False, bake_anim_force_startend_keying=True,
+                             bake_anim_step=1.0, bake_anim_simplify_factor=0.0)
 
 
 # ---------------- rig file ----------------
@@ -254,6 +329,7 @@ if PREV:
     for o in new_objs[1:]:
         o.hide_render = False
 
+attach_animated_empties(arm)
 export(OUT_RIG, list(bpy.context.scene.objects))
 print("TAKEPREFIX", arm.name)
 
@@ -264,6 +340,7 @@ if LIMBS != "-":
     added = [o for o in bpy.context.scene.objects if o not in before]
     pieces = [o for o in added if o.type == 'MESH' and "_Limb_" in o.name]
     ok = 0
+    locs = {}
     for o in pieces:
         grp = o.name.split("_Limb_")[1]
         only = {n for n in bone_names if n == grp or n.startswith(grp + "_")}
@@ -278,7 +355,8 @@ if LIMBS != "-":
         oldc = sum((o.matrix_world @ v.co for v in o.data.vertices), Vector()) / len(o.data.vertices)
         newc = sum((v.co for v in bm.verts), Vector()) / len(bm.verts)
         print("ALIGN", o.name, round((newc - oldc).length, 3), "size", round(max(o.dimensions), 2))
-        bm.transform(o.matrix_world.inverted())
+        locs[o] = o.matrix_world.translation.copy()
+        bm.transform(Matrix.Translation(-locs[o]))   # keep world orientation in the vertices; the piece itself gets no rotation
         me = bpy.data.meshes.new(o.name)
         bm.to_mesh(me)
         bm.free()
@@ -289,4 +367,20 @@ if LIMBS != "-":
         o.data = me
         ok += 1
     print("LIMBS rebuilt", ok, "of", len(pieces))
-    export(OUT_LIMBS, added)
+    # root empty with identity transform (the game reads each piece's LOCAL position under it); pieces keep their world place
+    old_root = next((o for o in added if o.type == 'EMPTY' and not o.parent), None)
+    root_name = old_root.name if old_root else "Limbs"
+    mats = {o: Matrix.Translation(locs[o]) for o in pieces if o in locs}
+    pieces = [o for o in pieces if o in locs]
+    if old_root:
+        old_root.name = root_name + "_old"
+    root = bpy.data.objects.new(root_name, None)
+    bpy.context.scene.collection.objects.link(root)
+    for o in pieces:
+        o.parent = None
+        o.matrix_world = mats[o]
+        o.parent = root
+        o.matrix_parent_inverse = root.matrix_world.inverted()
+    if old_root:
+        bpy.data.objects.remove(old_root)
+    export(OUT_LIMBS, [root] + pieces)
