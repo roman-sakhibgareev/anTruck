@@ -274,6 +274,9 @@ public class TruckWeapons : MonoBehaviour
             var tk = trailers != null && t < trailers.Count ? trailers.KindOf(t) : TruckTrailers.Kind.Small;
             return TruckTrailers.FitProblem(tk, weapon);
         }
+        var maxSize = TruckPlatforms.MountMaxSize(kind, spec);
+        if (weapon.Size > maxSize)
+            return $"Это крепление берёт орудия не крупнее: {WeaponDefinition.SizeAdjective(maxSize)} (это — {WeaponDefinition.SizeAdjective(weapon.Size)})";
         float cap = TruckPlatforms.MountLimitKg(kind, spec);
         if (kg > cap)
             return kind == TruckPlatforms.MountKind.Trailer

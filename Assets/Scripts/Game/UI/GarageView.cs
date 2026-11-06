@@ -29,6 +29,7 @@ public class GarageView : MonoBehaviour
         public int set = -1;            // platform
         public TruckSpec chassis;
         public bool indent;             // twin under its single
+        public string header;           // section heading row (weapon size group): not selectable
         public bool isAmmo;             // ammo kind to buy belt slots of, for the weapon on the selected mount (AMMO_BELT.md)
         public AmmoType ammo;
         public bool isSkill;            // truck skill (SKILLS.md)
@@ -224,16 +225,23 @@ public class GarageView : MonoBehaviour
         switch (place)
         {
             case Place.Mount:
-                foreach (var single in catalog.ForSlot(PartSlot.Weapon))
+                // Sections by size group (WEAPON_SIZES.md); catalog order inside a section.
+                for (var size = WeaponSize.Small; size <= WeaponSize.Big; size++)
                 {
-                    if (single.upgradeOf != null || single.secretOnly) continue;
-                    options.Add(new Option { part = single });
-                    foreach (var twin in catalog.parts)
+                    bool head = false;
+                    foreach (var single in catalog.ForSlot(PartSlot.Weapon))
                     {
-                        if (twin == null || twin.upgradeOf != single) continue;
-                        options.Add(new Option { part = twin, indent = true });
-                        foreach (var quad in catalog.parts)
-                            if (quad != null && quad.upgradeOf == twin) options.Add(new Option { part = quad, indent = true });
+                        if (single.upgradeOf != null || single.secretOnly) continue;
+                        if (single.weapon == null || single.weapon.Size != size) continue;
+                        if (!head) { options.Add(new Option { header = WeaponDefinition.SizeName(size) }); head = true; }
+                        options.Add(new Option { part = single });
+                        foreach (var twin in catalog.parts)
+                        {
+                            if (twin == null || twin.upgradeOf != single) continue;
+                            options.Add(new Option { part = twin, indent = true });
+                            foreach (var quad in catalog.parts)
+                                if (quad != null && quad.upgradeOf == twin) options.Add(new Option { part = quad, indent = true });
+                        }
                     }
                 }
                 break;
@@ -603,7 +611,7 @@ public class GarageView : MonoBehaviour
 
     void Preview(Option o)
     {
-        if (SameOption(o, previewing)) return;
+        if (o.header != null || SameOption(o, previewing)) return;
         CancelPreview();
         if (o.isSkill || o.isAmmo || o.isEngine || o.isTrailerArmor)
         {
@@ -937,6 +945,13 @@ public class GarageView : MonoBehaviour
         {
             var o = row.option;
             if (o == null) continue;
+            if (o.header != null)
+            {
+                row.name.text = "<color=#" + SovietUI.Hex(SovietUI.Amber) + ">— " + o.header + " —</color>";
+                row.tag.text = "";
+                row.bg.color = new Color(0.55f, 0.55f, 0.55f, 1f);
+                continue;
+            }
             bool committed = IsCommitted(o);
             bool shown = SameOption(o, previewing);
             bool ownedAmmo = o.isAmmo && Truck.Ammo.Owns(Loadout.GetWeapon(ammoMount), o.ammo);

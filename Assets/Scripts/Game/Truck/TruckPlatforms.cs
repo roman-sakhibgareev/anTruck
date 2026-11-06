@@ -53,6 +53,18 @@ public class TruckPlatforms : MonoBehaviour
         }
     }
 
+    // Biggest size group a mount takes (WEAPON_SIZES.md): the ring and the tail pintles take small guns (medium on a
+    // truck with 6 t payload tail pintles), the small trailer small + medium, everything else any.
+    public static WeaponSize MountMaxSize(MountKind kind, TruckSpec spec)
+    {
+        switch (kind)
+        {
+            case MountKind.Ring: return WeaponSize.Small;
+            case MountKind.Tail: return spec != null && spec.PayloadKg >= 6000f ? WeaponSize.Medium : WeaponSize.Small;
+            default: return WeaponSize.Big;
+        }
+    }
+
     void Awake()
     {
         weapons = GetComponent<TruckWeapons>();

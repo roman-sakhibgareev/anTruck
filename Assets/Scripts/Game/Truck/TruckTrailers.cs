@@ -53,6 +53,7 @@ public class TruckTrailers : MonoBehaviour
         if (w == null) return null;
         float kg = w.WeightKg, cap = PayloadOf(k);
         if (k == Kind.Small && IsRotary(w)) return null;
+        if (k == Kind.Small && w.Size == WeaponSize.Big) return "Крупное орудие: нужен тяжёлый прицеп";
         if (kg > cap)
             return k == Kind.Small ? $"Тяжело для прицепа: {kg:0} из {cap:0} кг (нужен тяжёлый прицеп)" : $"Тяжело для прицепа: {kg:0} из {cap:0} кг";
         return null;

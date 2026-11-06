@@ -1,5 +1,8 @@
 using UnityEngine;
 
+// Weapon size group (Docs/Design/WEAPON_SIZES.md): garage list sections and mount rules.
+public enum WeaponSize { Small, Medium, Big }
+
 // A turret weapon: model + mounting data (from blenderAgentDirectory/weapons_mounts_spec.json) +
 // base combat values. Truck stats and upgrade cards modify these per truck (TruckStats).
 [CreateAssetMenu(menuName = "Truck Prototype/Weapon", fileName = "Weapon")]
@@ -137,6 +140,20 @@ public class WeaponDefinition : ScriptableObject
 
     // Mount weight classes (WEAPON_PLATFORMS.md): cab ring and tail pintles take light guns only.
     public const float LightMountKg = 600f;
+
+    // Size group: small < 20 mm (MGs, SPAS, minigun), medium 20-37 mm, big above that plus every rocket and the rotary gun.
+    public WeaponSize Size
+    {
+        get
+        {
+            if (rocket || (id != null && id.StartsWith("rotary_"))) return WeaponSize.Big;
+            float c = CaliberMm;
+            return c < 20f ? WeaponSize.Small : c <= 37f ? WeaponSize.Medium : WeaponSize.Big;
+        }
+    }
+
+    public static string SizeName(WeaponSize s) => s == WeaponSize.Small ? "Малые орудия" : s == WeaponSize.Medium ? "Средние орудия" : "Крупные орудия";
+    public static string SizeAdjective(WeaponSize s) => s == WeaponSize.Small ? "малое" : s == WeaponSize.Medium ? "среднее" : "крупное";
 
     public float WeightKg
     {

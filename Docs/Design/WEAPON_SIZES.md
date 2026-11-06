@@ -1,0 +1,40 @@
+# Weapon size groups (small / medium / big)
+
+**Status:** built 2026-11-06; compiled, not play-tested.
+
+## Where the code is
+- `WeaponDefinition.Size` (enum `WeaponSize`), derived, nothing stored in assets. Names: `SizeName` (garage heading), `SizeAdjective` (fit message).
+- Garage: `GarageView` weapon list is split into sections, header rows (`Option.header`) are not selectable. Single -> x2 -> x4 stay together, catalog order inside a section.
+- Mount rules: `TruckPlatforms.MountMaxSize`, checked first in `TruckWeapons.FitProblem`; small trailer in `TruckTrailers.FitProblem`. The old weight limits still apply on top.
+
+## Groups
+| Group | Rule | Guns |
+|---|---|---|
+| Small | caliber < 20 mm | Maxim, DShK, KPVT, SPAS-12, minigun |
+| Medium | 20-37 mm | 72-K, ZU-23, ZK453, 61-K, AZP-23, 2A11, 20/30 mm cannons |
+| Big | > 37 mm, any rocket, rotary guns | S-68, 80 mm, howitzers, rocket pods and artillery, Burya-6 |
+
+All tiers of a gun share its group.
+
+## Mount rules
+| Mount | Takes |
+|---|---|
+| Main | any |
+| Cab ring | small |
+| Tail pintles | small (medium on trucks with 6 t payload or more, same threshold as the old weight limit) |
+| Small trailer | small + medium, plus the Burya-6 (existing exception) |
+| Heavy trailer | any (weight limit as before) |
+
+## Decisions and deviations
+| Choice | Why |
+|---|---|
+| Group derived from caliber, not stored | New guns sort themselves; boundaries live in one getter |
+| Rockets and rotary guns forced Big | Caliber alone would put the 20 mm Burya in medium |
+| Weight limits kept next to the size rule | Payload and mount weight caps are separate, unchanged mechanics |
+
+## Known gaps
+- 72-K single (450 kg) used to fit the cab ring by weight; it is medium now and no longer does.
+- Not play-tested: garage headings with scrolling, fit messages, saved loadouts that now break a mount rule (a saved gun on a mount it no longer fits is dropped by the usual fit check on load).
+
+## Implementation log
+- 2026-11-06: first version.
