@@ -147,7 +147,7 @@ public static partial class CountrysideBuilder
         {
             int u = order[s];
             int kind = sub[u] >= 5 ? 2 : 1;
-            if (sub[u] == 1 && best[u] > 480f && R() < 0.4f && !L.villages[u - 1].IsPoi) { kind = 0; remote[u] = true; }
+            // Every village gets a real road (a lone far leaf used to get only a dirt track, which read as 'no road').
             edges.Add((parent[u], u, kind));
             linked.Add(Pair(parent[u], u));
         }
@@ -211,12 +211,26 @@ public static partial class CountrysideBuilder
                 L.roads.Add(cross);
             }
         }
-        // A map road ends at a village's centre (its street runs through it) or at the POI entrance nearest to the other end.
+        // Roads join a village at the end of its street (the street is the through road, houses line it), nearest end to the other node.
+        Vector2 NearestStreetEndOf(Village vv, Vector2 other)
+        {
+            Vector2 best2 = vv.center;
+            float bd2 = float.MaxValue;
+            for (int s = -1; s <= 1; s += 2)
+            {
+                Vector2 e1 = vv.center + vv.dir * (s * vv.length * 0.5f);
+                Vector2 e2 = vv.center + vv.CrossDir * (s * vv.CrossLength * 0.5f);
+                if (Vector2.Distance(e1, other) < bd2) { bd2 = Vector2.Distance(e1, other); best2 = e1; }
+                if (vv.variant == 1 && Vector2.Distance(e2, other) < bd2) { bd2 = Vector2.Distance(e2, other); best2 = e2; }
+            }
+            return best2;
+        }
+        // A map road ends at a village's street end (its street runs through it) or at the POI entrance nearest to the other end.
         Vector2 End(int node, Vector2 other)
         {
             if (node == 0) return nodes[0];
             var vv = L.villages[node - 1];
-            return vv.IsPoi ? NearestEntrance(vv.plan, other) : nodes[node];
+            return vv.IsPoi ? NearestEntrance(vv.plan, other) : NearestStreetEndOf(vv, other);
         }
         // The south gate: a road to the nearest village in the south (none if there is no village there).
         {
