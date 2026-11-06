@@ -1,6 +1,6 @@
 # Ant low-poly rebuild
 
-**Status:** 2026-11-07. All ant FBX files (A01-A10, larva, `*_Limbs`) rebuilt as real low-poly meshes; generated and previewed in Blender, NOT yet opened in Unity (animation clips and look unchecked). Hills (H01-H10) and non-ant models not touched.
+**Status:** 2026-11-07. All ant FBX files (A01-A10, larva, `*_Limbs`) rebuilt as real low-poly meshes; generated and previewed in Blender, NOT yet opened in Unity (animation clips and look unchecked). Anthill models (H01-H10) done the same day (see Hills below). Trucks, hangar, command center and other props not touched yet.
 
 ## Where the code is
 - `Docs/Blender/scripts/ps1_lowpoly_ants.py` (headless: `blender.exe -b -P ... -- rig.fbx limbs.fbx|- out_rig.fbx out_limbs.fbx [preview.png]`). Input = the original FBX from git (`git show HEAD:<path> | git lfs smudge`; the FBX files are LFS).
@@ -26,3 +26,9 @@ Worker 640 (2852), Soldier and Light soldier 1072 (3601), Queen 784 (4632), Hopp
 
 ## Implementation log
 - 2026-11-07: first pass for all ants.
+
+## Hills (H01-H10, abominations)
+- Script: `Docs/Blender/scripts/ps1_lowpoly_hills.py` (`-- in.fbx out.fbx`). Regular hills (L1-L9): each state (Intact / Damaged / Ruins) is REBUILT as a polar height-field dome fitted to the old soil surface (ray casts), ~300-1800 tris (was 3.6k-23k); entrance holes = H_Hole patches on faces near the `Hole_N` empties, some H_SoilFresh patches, half of the old stones kept, 2% of needles/twigs. A plain decimate tore holes in the dome (soil and thatch overlap), so it is not used there.
+- Abominations (A/B/C): collapse decimation 15% (Intact 1.9-2.6k, LOD1 1.2-1.6k, LOD2 ~0.6k, Ruins 0.6-1k); looked solid in the render, not checked from every side.
+- Colliders, empties (Hole, HoleIn, Spawn, Ground, QueenSeat) untouched; export header equals the original (identity root, Y-up locals).
+- Known gaps: hole sockets can now float/sink a little against the smoother dome; the dome has no thatch bristles; not seen in Unity.
