@@ -257,6 +257,16 @@ public class TruckWeapons : MonoBehaviour
         return h;
     }
 
+    // True when the weapon's size group is bigger than this mount takes (WEAPON_SIZES.md).
+    public bool TooBigFor(int mount, WeaponDefinition weapon)
+    {
+        if (weapon == null || mount < 0 || mount >= mounts.Length) return false;
+        var kind = KindOf(mount);
+        if (kind == TruckPlatforms.MountKind.Trailer) return false;
+        var spec = TruckSpecs.Get(entity != null && entity.Chassis != null ? entity.Chassis.Current : null);
+        return weapon.Size > TruckPlatforms.MountMaxSize(kind, spec);
+    }
+
     // Why 'weapon' cannot go on 'mount' next to what is on the other mounts now, or null when it fits:
     // mount class (cab ring / tail pintle take light guns), truck / trailer payload, cradles touching a neighbour.
     // 'geometry' = false skips the cradle check (needs the pedestal height: a few clearance runs the first time).

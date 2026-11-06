@@ -38,3 +38,4 @@ All tiers of a gun share its group.
 
 ## Implementation log
 - 2026-11-06: first version.
+- 2026-11-06: garage weapon list restyled: group headings with a mount hint, amber x2/x4 tier badges, row line shows volley damage (barrels x), rate, range, magazine; details start with a size/caliber/barrels line and compare damage per volley; "не по размеру" tag for guns too big for the mount. UiAudit not run yet.

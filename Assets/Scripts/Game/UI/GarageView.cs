@@ -30,6 +30,7 @@ public class GarageView : MonoBehaviour
         public TruckSpec chassis;
         public bool indent;             // twin under its single
         public string header;           // section heading row (weapon size group): not selectable
+        public string headerNote;       // second line of the heading: where this group mounts
         public bool isAmmo;             // ammo kind to buy belt slots of, for the weapon on the selected mount (AMMO_BELT.md)
         public AmmoType ammo;
         public bool isSkill;            // truck skill (SKILLS.md)
@@ -233,7 +234,7 @@ public class GarageView : MonoBehaviour
                     {
                         if (single.upgradeOf != null || single.secretOnly) continue;
                         if (single.weapon == null || single.weapon.Size != size) continue;
-                        if (!head) { options.Add(new Option { header = WeaponDefinition.SizeName(size) }); head = true; }
+                        if (!head) { options.Add(new Option { header = WeaponDefinition.SizeName(size), headerNote = SizeNote(size) }); head = true; }
                         options.Add(new Option { part = single });
                         foreach (var twin in catalog.parts)
                         {
@@ -408,6 +409,11 @@ public class GarageView : MonoBehaviour
         foreach (var p in catalog.ForSlot(slot)) options.Add(new Option { part = p });
     }
 
+    // Where a size group mounts (WEAPON_SIZES.md).
+    static string SizeNote(WeaponSize s) => s == WeaponSize.Small ? "любое крепление, кольцо у кабины, хвост, прицепы"
+        : s == WeaponSize.Medium ? "основное крепление, хвост (от 6 т), прицепы"
+        : "основное крепление и тяжёлый прицеп";
+
     string OptionName(Option o)
     {
         if (o.chassis != null) return o.chassis.name;
@@ -426,7 +432,11 @@ public class GarageView : MonoBehaviour
             string awayText = away > 0 ? $", на др. грузовиках {away}" : "";
             owned = $"  <size=15>(уст. {Loadout.WeaponOwned(o.part) - spare - away}, склад {spare}{awayText})</size>";
         }
-        return (o.indent ? "↳ " : "") + o.part.displayName + owned;
+        string badge = "";
+        if (o.indent && o.part.slot == PartSlot.Weapon)
+            badge = "↳ <color=#" + SovietUI.Hex(SovietUI.Amber) + ">" + (o.part.id.EndsWith("_quad") ? "×4" : "×2") + "</color> ";
+        else if (o.indent) badge = "↳ ";
+        return badge + o.part.displayName + owned;
     }
 
     // Is this option what the truck has now (outside the preview)?
@@ -947,9 +957,9 @@ public class GarageView : MonoBehaviour
             if (o == null) continue;
             if (o.header != null)
             {
-                row.name.text = "<color=#" + SovietUI.Hex(SovietUI.Amber) + ">— " + o.header + " —</color>";
+                row.name.text = "<color=#" + SovietUI.Hex(SovietUI.Amber) + "><b>" + o.header + "</b></color>\n<size=16><color=#" + SovietUI.Hex(SovietUI.Muted) + ">" + o.headerNote + "</color></size>";
                 row.tag.text = "";
-                row.bg.color = new Color(0.55f, 0.55f, 0.55f, 1f);
+                row.bg.color = new Color(0.42f, 0.44f, 0.38f, 1f);
                 continue;
             }
             bool committed = IsCommitted(o);
@@ -1076,7 +1086,8 @@ public class GarageView : MonoBehaviour
             return (Storage >= cost ? "" : "<color=#" + SovietUI.Hex(SovietUI.Danger) + ">") + cost + " био/слот" + (Storage >= cost ? "" : "</color>");
         }
         if (o.set >= 0 && Loadout.OwnsMountSet(o.set)) return "куплена";
-        if (o.set < 0 && WeaponUnfit(o.part)) return SovietUI.Rich.Mute($"{o.part.weapon.WeightKg / 1000f:0.#} т");
+        if (o.set < 0 && WeaponUnfit(o.part))
+            return SovietUI.Rich.Mute(Truck.Weapons.TooBigFor(mount, o.part.weapon) ? "не по размеру" : $"{o.part.weapon.WeightKg / 1000f:0.#} т");
         if (o.part != null && IsEquipment(o.part.slot) && TierIndex(o.part) < TierIndex(Loadout.CommittedPart(o.part.slot)))
             return SovietUI.Rich.Mute("ниже");
         int price = o.set >= 0 ? Truck.Weapons.mountSets[o.set].price : WorldActions.PartCost(Loadout, o.part);
@@ -1117,9 +1128,12 @@ public class GarageView : MonoBehaviour
         {
             var w = p.weapon;
             var stats = Truck.Stats;
-            string dmg = StatInfo.Format(StatType.Damage, stats.GetWeapon(w, StatType.Damage)) + (w.pellets > 1 ? " ×" + w.pellets : "");
-            // One short line (the list row is two lines tall); magazine, reload and piercing are in the details panel.
-            string line = $"урон {dmg}, темп {StatInfo.Format(StatType.FireRate, stats.GetWeapon(w, StatType.FireRate))}, дальн. {StatInfo.Format(StatType.Range, stats.GetWeapon(w, StatType.Range))}";
+            int volley = VolleyBarrels(w);
+            string dmg = StatInfo.Format(StatType.Damage, stats.GetWeapon(w, StatType.Damage)) + (w.pellets > 1 ? " ×" + w.pellets : "") + (volley > 1 ? " ×" + volley : "");
+            // One short line (the list row is two lines tall); reload and piercing are in the details panel.
+            string dim = "<color=#" + SovietUI.Hex(SovietUI.Muted) + ">";
+            string line = $"урон {dmg}  {dim}·</color>  {StatInfo.Format(StatType.FireRate, stats.GetWeapon(w, StatType.FireRate))}  {dim}·</color>  {StatInfo.Format(StatType.Range, stats.GetWeapon(w, StatType.Range))}";
+            if (w.magazine > 0) line += $"  {dim}·</color>  обойма {w.magazine}";
             return GuidanceTag(w) + line;
         }
         if (p.slot == PartSlot.Fuel)
@@ -1236,6 +1250,7 @@ public class GarageView : MonoBehaviour
                 Line(stat, a, b, previewing != null);
             }
             var w = (after ?? now).weapon;
+            sb.Append("<size=18><color=#").Append(SovietUI.Hex(SovietUI.Amber)).Append('>').Append(GunTitleLine(w)).Append("</color></size>\n");
             if (w.rocket) sb.Append("<size=18>").Append(w.guidance == WeaponDefinition.Guidance.Homing ? "Управляемые ракеты: самонаведение на цель"
                 : w.guidance == WeaponDefinition.Guidance.TopAttack ? "Управляемые ракеты: заходят на цель сверху" : "Неуправляемые ракеты: летят по прямой").Append("</size>\n");
             if (w.magazine > 0) sb.Append($"<size=18>Обойма {Mathf.Max(w.magazine, Mathf.RoundToInt(w.magazine * Truck.Stats.MagazineFactor))}, перезарядка {w.reloadTime / Truck.Stats.ReloadSpeed:0.#} с</size>\n");
@@ -1489,7 +1504,33 @@ public class GarageView : MonoBehaviour
     float WeaponValue(WeaponDefinition w, StatType stat)
     {
         float v = Truck.Stats.GetWeapon(w, stat);
-        return stat == StatType.Damage ? v * Mathf.Max(1, w.pellets) : v;
+        return stat == StatType.Damage ? v * Mathf.Max(1, w.pellets) * VolleyBarrels(w) : v;
+    }
+
+    // Barrels of the model (muzzle nodes), cached; 1 when the model is missing.
+    readonly Dictionary<WeaponDefinition, int> barrelCache = new Dictionary<WeaponDefinition, int>();
+    int Barrels(WeaponDefinition w)
+    {
+        if (w == null || w.model == null) return 1;
+        if (barrelCache.TryGetValue(w, out int n)) return n;
+        n = 0;
+        foreach (var t in w.model.GetComponentsInChildren<Transform>(true)) if (t.name.Contains("_Muzzle_")) n++;
+        n = Mathf.Max(1, n);
+        barrelCache[w] = n;
+        return n;
+    }
+    // Projectiles per shot: all barrels of a salvo gun together, one for the rest.
+    int VolleyBarrels(WeaponDefinition w) => w != null && w.salvo ? Barrels(w) : 1;
+
+    // "23 мм · 4 ствола + 4 ПКТ" style line for the details header.
+    string GunTitleLine(WeaponDefinition w)
+    {
+        string s = WeaponDefinition.SizeAdjective(w.Size) + " орудие";
+        if (!w.rocket) s += $" · {w.CaliberMm:0.#} мм";
+        int b = Barrels(w);
+        if (b > 1) s += $" · стволов {b}";
+        if (w.coaxCount > 0) s += $" + {w.coaxCount} ПКТ";
+        return s;
     }
 
     void Line(StatType stat, float now, float after, bool compare)
