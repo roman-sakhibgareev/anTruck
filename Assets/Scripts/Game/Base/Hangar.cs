@@ -193,6 +193,12 @@ public class Hangar : MonoBehaviour
             // The base Pad (top at y = 0.06) runs under the hangar; the slab's top is at the same
             // height, so the two grey surfaces z-fought. Lift slab and turntable clear of it.
             if (part != null) part.position += Vector3.up * 0.02f;
+            // The base Pad material carries a depth offset (Ps1Style overlay rule) that pulls it in front of anything
+            // a few cm above it at a distance, so the pad bled through the slab. Give the slab a stronger offset.
+            if (part != null)
+                foreach (var r in part.GetComponentsInChildren<Renderer>())
+                    foreach (var m in r.materials)
+                        if (m != null && m.HasProperty("_OffsetFactor")) { m.SetFloat("_OffsetFactor", -3f); m.SetFloat("_OffsetUnits", -6f); }
             var mf = part != null ? part.GetComponent<MeshFilter>() : null;
             if (mf != null && mf.sharedMesh != null && part.GetComponent<Collider>() == null)
                 part.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;

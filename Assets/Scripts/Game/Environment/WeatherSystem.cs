@@ -143,28 +143,41 @@ public class WeatherSystem : MonoBehaviour
     // Rain bed: looped filtered noise, louder with the rain, muffled indoors and mute while paused.
     void BuildSound()
     {
-        int rate = 22050, n = rate * 4;
-        var data = new float[n];
+        // 16 s circular buffer: band-passed hiss + random droplet ticks + slow gusts. The filters run over two
+        // periods of the circular signal and keep the second, so the loop seam is exactly continuous (no click, no dip).
+        int rate = 22050, n = rate * 16;
         var rng = new System.Random(11);
-        float lp = 0f, lp2 = 0f;
+        var src = new float[n];
+        for (int i = 0; i < n; i++) src[i] = (float)(rng.NextDouble() * 2 - 1);
+        // Droplets: short decaying noise bursts, wrapped around the buffer end.
+        int drops = n / 70;
+        for (int d = 0; d < drops; d++)
+        {
+            int p = rng.Next(n);
+            float amp = 0.5f + (float)rng.NextDouble() * 1.8f;
+            int len = 60 + rng.Next(160);
+            for (int k = 0; k < len; k++)
+                src[(p + k) % n] += ((float)(rng.NextDouble() * 2 - 1)) * amp * Mathf.Exp(-k / (len * 0.25f));
+        }
+        var data = new float[n];
+        float lpA = 0f, lpB = 0f, lpC = 0f;
+        for (int pass = 0; pass < 2; pass++)
+            for (int i = 0; i < n; i++)
+            {
+                float w = src[i];
+                lpA += (w - lpA) * 0.45f;            // upper rolloff (~1.6 kHz at this rate, soft)
+                lpB += (w - lpB) * 0.06f;            // low band to subtract (high-pass)
+                lpC += (lpB - lpC) * 0.02f;          // faint low body
+                if (pass == 1) data[i] = (lpA - lpB) * 0.55f + lpC * 0.35f;
+            }
+        // Slow gusts: two circular sines with whole cycles over the buffer.
         for (int i = 0; i < n; i++)
         {
-            float white = (float)(rng.NextDouble() * 2 - 1);
-            lp += (white - lp) * 0.55f;      // soft hiss
-            lp2 += (white - lp2) * 0.05f;    // low patter
-            data[i] = lp * 0.35f + lp2 * 0.5f;
+            float ph = i / (float)n * Mathf.PI * 2f;
+            data[i] *= 0.8f + 0.12f * Mathf.Sin(ph * 5f) + 0.08f * Mathf.Sin(ph * 13f + 1f);
         }
-        // Cross-fade the tail into the head so the loop has no click.
-        int fade = rate / 4;
-        for (int i = 0; i < fade; i++)
-        {
-            float k = i / (float)fade;
-            data[i] = Mathf.Lerp(data[n - fade + i], data[i], k);
-        }
-        var clip = AudioClip.Create("Rain", n - fade, 1, rate, false);
-        var trimmed = new float[n - fade];
-        System.Array.Copy(data, trimmed, trimmed.Length);
-        clip.SetData(trimmed, 0);
+        var clip = AudioClip.Create("Rain", n, 1, rate, false);
+        clip.SetData(data, 0);
         rainSound = gameObject.AddComponent<AudioSource>();
         rainSound.clip = clip; rainSound.loop = true; rainSound.spatialBlend = 0f; rainSound.volume = 0f;
         rainSound.playOnAwake = false;
