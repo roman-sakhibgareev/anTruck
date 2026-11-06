@@ -9,10 +9,10 @@ User request: "improve the models of armor upgrades, think how it will look on e
 
   | Tier | Reduction (total) | Hits (total) | Speed (total) |
   |---|---|---|---|
-  | 1 Лёгкая | 15% | 40 | 0 |
-  | 2 Тяжёлая | 25% | 80 | -10% |
-  | 3 Усиленная | 35% | 140 | -15% |
-  | 4 Бронекорпус | 45% | 220 | -20% |
+  | 1 Лёгкая | 15% | 100 | 0 |
+  | 2 Тяжёлая | 25% | 200 | -10% |
+  | 3 Усиленная | 35% | 350 | -15% |
+  | 4 Бронекорпус | 45% | 550 | -20% |
 - Every hit with a source (ant bites, spit, blasts, crashes) is reduced while plates remain and wears `damage / 10` hits, min 1, max 8 (soldier bite = 1, giant = 4-8). Sourceless damage (venom ticks) passes the plates without wearing them.
 - Plates fall off in proportion to the durability left, the one nearest the last hit first (`TruckDamage.Hit` point). At 0 the last plates fall, the slot goes back to "Без брони" (toast "Броня разбита!") and the armor must be bought again (`WorldActions.PartCost` rules: lower tiers are paid again).
 - **Base repairs never mend plates** (they are separate from health). Garage: the installed armor row offers **"Заменить плиты — N био"**, N = missing share × sum of the tier prices up to the installed one. Buying any tier gives a full set of plates.
@@ -67,3 +67,4 @@ User request: "improve the models of armor upgrades, think how it will look on e
 ## Implementation log
 - 2026-11-01: tiers -> reduction + hits, procedural truck kit for all chassis, trailer kits, falling plates, break -> slot reset, refit deals, save fields. Also fixed the small trailer model: a fender plate box inside the tyre poked out of its face ("little thing at the top of the wheel"); removed in `build_trailers.py`, both trailer FBX re-exported through the Blender MCP.
 - 2026-11-01: user: front wheel skirts floated beside the wheels ("why cover the front wheels?") -> removed; rear skirts are one bed-hung piece per side with arms. Trailer skirts got hanger arms to the deck, trailer glacis struts to the deck.
+- 2026-11-06: truck plate durability x2.5: totals 40/80/140/220 -> 100/200/350/550 hits (`TruckArmor.HitsInc`). Reduction, wear per hit and trailer armor unchanged. Saves keep the absolute hits left, so a worn old set shows as a smaller share of the bigger total.

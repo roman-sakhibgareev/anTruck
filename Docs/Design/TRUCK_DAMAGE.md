@@ -64,3 +64,4 @@ Phase 5, destroyable map objects (separate task)
 - 2026-11-01: smoke and fire come out of the engine (model marker `EngineFx`: hood top, or the grille on cab-overs) instead of the worst zone (TRUCK_UNDERSIDE.md).
 - 2026-11-01: engine/wreck fire uses the layered `FireFx` look (tongues, glow, embers, soot, flicker light), see AMMO_VFX.md.
 - 2026-11-05: TruckDent skips tank tracks (names with 'track', `TrackUnit_*`, `TirePlaceholder_*`) so tracked chassis no longer show artefacts when damaged.
+- 2026-11-06: base truck HP x2 (100 -> 200, `Assets/Prototype/TruckDefinition.asset` + field default); one definition feeds every chassis, so all trucks double (chassis/part % bonuses stack on top). Damage taken, armor and ram damage unchanged, so effective toughness doubles. Not play-tested; check Director pressure if it feels too easy.

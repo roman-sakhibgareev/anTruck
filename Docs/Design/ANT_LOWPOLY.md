@@ -35,3 +35,6 @@ Worker 640 (2852), Soldier and Light soldier 1072 (3601), Queen 784 (4632), Hopp
 
 ## Trucks (2026-11-07)
 All 8 truck FBX rebuilt low-poly with `Docs/Blender/scripts/ps1_lowpoly_trucks.py` (25-49k -> 5-7k tris): bodies/racks/sponsons by planar dissolve + collapse, wheels regenerated as 14-sided tyre + rim + hub (same slots/materials). Markers/empties and identity-root FBX layout kept. Not yet verified in Unity (mount sockets, wheel alignment).
+
+## Hangar, command center, vehicles, trailers, rocket pods (2026-11-07)
+`Docs/Blender/scripts/ps1_lowpoly_static.py <in> <out> <ratio>` (planar dissolve + collapse per mesh, markers/colliders/lights keep their Lcl transforms; verified by diffing every object's Lcl values against the original). Hangar 16.4k->4.8k, CC_Complex 9.1k->2.6k, BMP2 2.7k->1.0k, Killdozer 4.0k->1.5k, trailers ~1k, pods 1.1-3.8k (many small tubes, floor 60 tris/object). Not yet seen in Unity.
