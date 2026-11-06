@@ -385,6 +385,7 @@ public class SecretSites : MonoBehaviour
                 Col(e, new Vector3(0f, 2.6f, -0.5f), new Vector3(14f, 5.2f, 4f));       // portal block
                 Col(e, new Vector3(0f, 1.5f, -5.5f), new Vector3(18f, 3f, 11f));         // earth berm
                 Col(e, new Vector3(-9f, 1.5f, 4f), new Vector3(3.2f, 2.8f, 3f));         // guard booth
+                Smashable(site, e, "SX_LabEntrance", 3f);
             }
             HeroAt(site, root, "SX_DishSite", new Vector2(-46f, -44f), 20f, 7f, true);
             Boardable(HeroAt(site, root, "Killdozer", new Vector2(26f, -44f), 0f, 9f, true), "Killdozer");   // the lab's hidden find: drivable
@@ -418,7 +419,23 @@ public class SecretSites : MonoBehaviour
         if (go == null) return null;
         site.reserved.Add((local, reserve));
         if (box) SecretKit.AddBox(go);
+        // Everything but the drivable finds (Killdozer / BMP-2) can be shot or rammed to pieces.
+        if (model != "Killdozer" && model != "BMP2") Smashable(site, go, model);
         return go;
+    }
+
+    // Makes a placed kit prop destructible (SecretWall): debris kind and toughness by what it is. Needs a collider (SecretKit.AddBox / Col).
+    static void Smashable(Site site, GameObject go, string model, float hpScale = 1f)
+    {
+        if (go == null || go.GetComponentInChildren<BoxCollider>() == null) return;
+        DestructKind kind = DestructKind.Prop;
+        if (model.StartsWith("Fuel_Tank") || model.StartsWith("Gas_Cyl") || model.StartsWith("Jerry")) kind = DestructKind.Barrel;
+        else if (model.StartsWith("Ammo_Crates") || model.StartsWith("Cable_Drum") || model.StartsWith("Pipe")) kind = DestructKind.Crate;
+        else if (model.StartsWith("Van_") || model.StartsWith("Tractor") || model.StartsWith("Trailer")) kind = DestructKind.Vehicle;
+        else if (model.StartsWith("Tent")) kind = DestructKind.Shed;
+        else if (model.Contains("Mast") || model.StartsWith("SX_Flagpole")) kind = DestructKind.Pole;
+        else if (model.StartsWith("Concrete") || model.StartsWith("Hedgehog") || model.StartsWith("Sandbag") || model.StartsWith("Transformer") || model.StartsWith("SX_")) kind = DestructKind.ConcreteWall;
+        site.walls.Add(SecretWall.Add(go, MapDestructibles.Params(kind).hp * hpScale, kind));
     }
 
     static void Col(GameObject go, Vector3 center, Vector3 size)
@@ -433,7 +450,9 @@ public class SecretSites : MonoBehaviour
     {
         var plan = site.plan;
         var go = SecretKit.Spawn(model, parent, GroundLocal(plan, local), plan.WorldYaw(localYaw), scale);
-        if (go != null && solid) SecretKit.AddBox(go);
+        if (go == null) return;
+        if (solid) SecretKit.AddBox(go);
+        Smashable(site, go, model);
     }
 
     static readonly Dictionary<string, float> footprint = new Dictionary<string, float>();
