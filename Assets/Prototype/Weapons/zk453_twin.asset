@@ -30,8 +30,9 @@ MonoBehaviour:
   falloffEnd: 0
   falloffMinFactor: 1
   knockback: 0
+  pierceTargets: 0
   caliberMm: 30
-  splashRadius: 2
+  splashRadius: 0
   piercingChance: 0
   rocket: 0
   guidance: 0
@@ -48,7 +49,7 @@ MonoBehaviour:
   coaxReload: 0
   minChassisMassKg: 0
   weightKg: 0
-  ammoBlockMask: 6
+  ammoBlockMask: 0
   projectileSpeed: 100
   projectileModel: {fileID: 919132149155446097, guid: e514e138b4c7c2149b1e7dbce570df84, type: 3}
   tracerLength: 2

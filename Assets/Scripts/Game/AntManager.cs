@@ -1481,13 +1481,13 @@ public partial class AntManager : MonoBehaviour
     // Shot knockback (shotgun pellets): adds a horizontal shove along the shot; pellets of one blast stack up to a cap.
     // Giants barely move, shield ants half, the queen not at all. Reuses the dozer's decaying shove.
     public const float MaxShotKnock = 5f;
-    public void Knock(Ant a, Vector3 shotVelocity, float speed)
+    public void Knock(Ant a, Vector3 shotVelocity, float speed, float maxSpeed = MaxShotKnock)
     {
         if (a == null || !a.alive || a.Role == AntRoleType.Queen) return;
         Vector3 dir = Flat(shotVelocity);
         if (dir.sqrMagnitude < 1e-4f) return;
         float scale = a.role.IsGiant ? 0.15f : a.role.type == AntRoleType.Shield ? 0.5f : 1f;
-        a.shove = Vector3.ClampMagnitude(a.shove + dir.normalized * (speed * scale), Mathf.Max(a.shove.magnitude, MaxShotKnock * scale));
+        a.shove = Vector3.ClampMagnitude(a.shove + dir.normalized * (speed * scale), Mathf.Max(a.shove.magnitude, maxSpeed * scale));
     }
 
     // rams harder (damage, stun, less damage to the truck, spikes ignored from tier 2) and shoves the ant aside; slower,

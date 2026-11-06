@@ -47,6 +47,8 @@ public class WeaponDefinition : ScriptableObject
 
     [Tooltip("Shove speed (m/s) each projectile that hits gives a live ant along the shot; pellets add up (capped). 0 = none.")]
     public float knockback = 0f;
+    [Tooltip("Ants a projectile of this weapon plows through at full damage before it stops (cannonballs). 0 = stops at the first hit. Knockback is then not capped at the usual shot shove.")]
+    public int pierceTargets = 0;
 
     [Header("Map props (Docs/Design/DESTRUCTIBLE_PROPS.md)")]
     [Tooltip("Bore of one projectile in mm; decides how well it breaks scenery (damage ~ caliber squared). 0 = known per weapon id, else guessed from damage. Set it for new guns (RPG, rockets).")]
@@ -146,6 +148,7 @@ public class WeaponDefinition : ScriptableObject
     {
         get
         {
+            if (rocket && id != null && id.StartsWith("rpg_single")) return WeaponSize.Medium;   // the RPG-7 is a shoulder launcher
             if (rocket || (id != null && id.StartsWith("rotary_"))) return WeaponSize.Big;
             float c = CaliberMm;
             return c < 20f ? WeaponSize.Small : c <= 37f ? WeaponSize.Medium : WeaponSize.Big;
@@ -183,6 +186,7 @@ public class WeaponDefinition : ScriptableObject
                 case "cannon30": case "rocket_block_16": w = 1000f; break;
                 case "rail_missiles": w = 1200f; break;
                 case "mlrs_bm13": w = 2000f; break;
+                case "shipcannon": w = 1800f; break;
                 case "gun80": w = 2200f; break;
                 case "rotary_burya": case "rocket_pod_24": case "atgm_topattack": w = 2500f; break;
                 case "mlrs_bm21": case "howitzer122": w = 3000f; break;

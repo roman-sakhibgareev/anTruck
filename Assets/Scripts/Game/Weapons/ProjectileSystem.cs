@@ -136,6 +136,7 @@ public class ProjectileSystem : MonoBehaviour
         // Explosive rounds burst instead of piercing, so the free pierce is wasted on them.
         p.freePierce = freePierce && ammo != AmmoType.Explosive && ammo != AmmoType.Piercing;
         p.pierceLeft = ammo == AmmoType.Piercing || p.freePierce ? AmmoInfo.PierceTargets : 0;
+        if (ammo != AmmoType.Explosive && weapon.pierceTargets > p.pierceLeft) p.pierceLeft = weapon.pierceTargets;   // a cannonball plows through a crowd
         p.hitIds.Clear();
         p.tinted = (AmmoType)(-1);   // force a recolour: the same pooled visual may be a free pierce this time and not last time
         TintProjectile(p);
@@ -361,7 +362,7 @@ public class ProjectileSystem : MonoBehaviour
                     AntManager.BypassDisc = false;
                     DamageNumbersFx.CritContext = false;
                     Blood.Hit(impact, p.velocity, damage, !hitAnt.alive);
-                    if (hitAnt.alive && p.weapon != null && p.weapon.knockback > 0f) ants.Knock(hitAnt, p.velocity, p.weapon.knockback);
+                    if (hitAnt.alive && p.weapon != null && p.weapon.knockback > 0f) ants.Knock(hitAnt, p.velocity, p.weapon.knockback, p.weapon.pierceTargets > 0 ? p.weapon.knockback : AntManager.MaxShotKnock);
                     Sfx.Play(Sfx.Id.Hit, impact);
                     if (p.ammo == AmmoType.Poison || p.ammo == AmmoType.Fire || p.ammo == AmmoType.Frozen) ants.ApplyStatus(hitAnt, p.ammo, p.ownerId);
                     if (p.ammo == AmmoType.Electric) ants.Shock(hitAnt, damage, p.ownerId);

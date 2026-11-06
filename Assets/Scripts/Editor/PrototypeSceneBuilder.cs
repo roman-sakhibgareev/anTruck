@@ -372,6 +372,7 @@ public static class PrototypeSceneBuilder
         public float reach, damage, rate, range, spread, turn, speed, tracer, width, flash, recoil;
         public int pellets;
         public float falloffStart, falloffEnd, falloffMin, splash, piercing, knockback;
+        public int pierceTargets;       // WeaponDefinition.pierceTargets (cannonballs)
         public string twinModel;       // null = no twin version exists (no model)
         public string twinClass;        // spacer class of the twin when it differs from the single's
         public float minMass;           // WeaponDefinition.minChassisMassKg
@@ -458,6 +459,10 @@ public static class PrototypeSceneBuilder
             // the shells add a burst, heavy ones are slow to turn). Spread = hand-set base x1.5 (the non-SPAS rule).
             new WeaponSpec { id = "minigun", mag = 300, reload = 4.0f, name = "Миниган", projectile = "P03_Bullet_Minigun", model = "W05_Minigun", twinModel = "W06_Minigun_Twin", spacerClass = "S", reach = 0.62f,
                 damage = 2.4f, pellets = 1, rate = 30f, range = 30f, spread = 6f, turn = 0.9f, speed = 130f, tracer = 1.4f, width = 0.07f, flash = 0.4f, recoil = 0.04f },
+            // Ship cannon (Docs/Design/SHIP_CANNON.md): a slow iron ball that rams through a crowd and throws it back; no splash.
+            new WeaponSpec { id = "shipcannon", mag = 4, reload = 4f, name = "Корабельная пушка", projectile = "P11_Cannonball", model = "W13_Naval_Canister", spacerClass = "L", reach = 1.27f,
+                damage = 70f, pellets = 1, rate = 0.7f, range = 40f, spread = 1.5f, turn = 0.6f, speed = 55f, tracer = 0.5f, width = 0.36f, flash = 1.5f, recoil = 0.6f,
+                knockback = 14f, pierceTargets = 8, caliber = 100f, minMass = 6000f },
             new WeaponSpec { id = "gun80", mag = 12, reload = 3.5f, name = "Орудие 80 мм", projectile = "P08_Shell_80mm", model = "W14_Gun_80mm", twinModel = "W15_Gun_80mm_Twin", spacerClass = "L", reach = 3.3f,
                 damage = 90f, pellets = 1, rate = 1.6f, range = 40f, spread = 1.5f, turn = 0.4f, speed = 95f, tracer = 2.6f, width = 0.32f, flash = 1.6f, recoil = 0.6f,
                 splash = 4f, minMass = 6000f, blockAmmo = (1 << (int)AmmoType.Explosive) | (1 << (int)AmmoType.Piercing) },
@@ -544,6 +549,9 @@ public static class PrototypeSceneBuilder
             all.Add(twin);
         }
         specs = all.ToArray();
+        // Only rockets carry the explosive trait; every other gun is plain (blast and piercing come from ammo packs).
+        for (int i = 0; i < specs.Length; i++)
+            if (!specs[i].rocket) { specs[i].splash = 0f; specs[i].piercing = 0f; specs[i].blockAmmo = 0; }
         var result = new WeaponDefinition[specs.Length];
         for (int i = 0; i < specs.Length; i++)
         {
@@ -576,6 +584,8 @@ public static class PrototypeSceneBuilder
             def.minChassisMassKg = w.minMass;
             def.ammoBlockMask = w.blockAmmo;
             def.piercingChance = w.piercing;   // always follows the spec (assets built before this field existed get it too)
+            def.pierceTargets = w.pierceTargets;
+            if (!w.rocket) def.splashRadius = 0f;   // no innate blast outside rockets
             def.id = w.id;
             def.displayName = w.name;
             def.model = AssetDatabase.LoadAssetAtPath<GameObject>(w.generated ? $"{RocketWeaponModels.Dir}/{w.model}.prefab" : $"Assets/Models/Weapons/{w.model}.fbx");
@@ -730,7 +740,7 @@ public static class PrototypeSceneBuilder
         var ladder = new[]
         {
             ("spas12", 60, 150), ("cannon20", 150, 300), ("minigun", 225, 415), ("cannon30", 750, 1425),
-            ("gun80", 3600, 2850), ("howitzer122", 5850, 4650), ("howitzer152", 12000, 9600),
+            ("shipcannon", 2475, 0), ("gun80", 3600, 2850), ("howitzer122", 5850, 4650), ("howitzer152", 12000, 9600),
             // Rockets and the rotary (HEAVY_ROCKET_WEAPONS.md): twins only for RPG-7, Fagot and Kornet.
             ("rocket_pod_5", 975, 0), ("rpg_single", 1350, 1050), ("rocket_pod_8", 2700, 0), ("rocket_pod_13", 3000, 0),
             ("rocket_block_16", 3750, 0), ("atgm_topattack", 9000, 0), ("atgm_fagot", 1500, 1200), ("rail_missiles", 5250, 4200), ("rocket_pod_24", 6000, 0), ("rocket_block_12", 11700, 0),

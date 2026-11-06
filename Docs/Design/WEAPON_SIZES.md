@@ -11,8 +11,8 @@
 | Group | Rule | Guns |
 |---|---|---|
 | Small | caliber < 20 mm | Maxim, DShK, KPVT, SPAS-12, minigun |
-| Medium | 20-37 mm | 72-K, ZU-23, ZK453, 61-K, AZP-23, 2A11, 20/30 mm cannons |
-| Big | > 37 mm, any rocket, rotary guns | S-68, 80 mm, howitzers, rocket pods and artillery, Burya-6 |
+| Medium | 20-37 mm, RPG-7 | RPG-7, 72-K, ZU-23, ZK453, 61-K, AZP-23, 2A11, 20/30 mm cannons |
+| Big | > 37 mm, rockets except the RPG-7, rotary guns | S-68, ship cannon, 80 mm, howitzers, rocket pods and artillery, Burya-6 |
 
 All tiers of a gun share its group.
 
@@ -39,3 +39,4 @@ All tiers of a gun share its group.
 ## Implementation log
 - 2026-11-06: first version.
 - 2026-11-06: garage weapon list restyled: group headings with a mount hint, amber x2/x4 tier badges, row line shows volley damage (barrels x), rate, range, magazine; details start with a size/caliber/barrels line and compare damage per volley; "не по размеру" tag for guns too big for the mount. UiAudit not run yet.
+- 2026-11-06: list order inside a group: guns by caliber, rotary gun, rockets; RPG-7 moved to medium.

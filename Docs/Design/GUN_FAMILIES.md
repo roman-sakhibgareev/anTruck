@@ -15,14 +15,14 @@ Modelled on the M45 quad mount photo: all barrels on ONE shared cradle. x2 = two
 ## Decisions and deviations
 | Choice | Why |
 |---|---|
-| Removed: hmg127, gun50, canister (+ twins, old towers). Kept: spas12, minigun, cannon20, cannon30, gun80, howitzers, rockets, Burya | User answer: keep SPAS, minigun and the cannons; towers get the new family |
+| Removed: hmg127, gun50 (+ twins, old towers); the naval canister was removed by mistake and is back as the ship cannon (SHIP_CANNON.md). Kept: spas12, minigun, cannon20, cannon30, gun80, howitzers, rockets, Burya | User answer: keep SPAS, minigun and the cannons; towers get the new family |
 | "N shots/min" is the rate of the whole gun; x2 / x4 fire all barrels together (`WeaponDefinition.salvo`), so rate is unchanged and a shot uses n rounds (magazine scales with n; corrected 2026-11-06, first version multiplied the rate) | Matches the existing twin rule; Maxim 250 / 500 as specified |
 | Rotation (yaw / pitch deg/s) identical for every tier of a gun | Only "basic rotation" was given; set via `baseTurnSpeed` + `pitchSpeedFactor` |
 | Damage by caliber (Maxim 2, DShK 4, KPVT 5.5, 23-25 mm 7-8, 30 mm 12 splash 2, 37 mm 20-22 splash 2.5, 57 mm 50 splash 3.5) | First pass between the old 12.7 / 20 / 30 / 50 / 80 mm guns |
 | Reload by size: MG 4-5 s, small cannons 3-5 s, belts 6-8 s; x2 +15 %, x4 +30 % | User chose "by size" |
 | Spacer class: x4 one class up; M45-style width | Clearance system uses class radius |
 | Weights per family, x2 = 1.6x, x4 = 2.8x | `WeaponDefinition.WeightKg` |
-| Shell guns (>= 30 mm) refuse explosive / piercing packs | Same rule as the old shells |
+| No innate blast or pierce on any non-rocket gun (splash 0, piercing 0); explosive / piercing packs are accepted everywhere except rockets | User, 2026-11-06: only rockets carry the explosive trait; kept guns (30 mm, 80 mm, howitzers) lose their splash too |
 
 ## Known gaps
 - Balance not tuned against the Director ([[balance-vs-director]]): the start gun is now two Maxims (about 40 DPS vs 36 before).
@@ -35,3 +35,4 @@ Modelled on the M45 quad mount photo: all barrels on ONE shared cradle. x2 = two
 - 2026-11-06: fix: x2/x4 fire a salvo at the single's rate instead of multiplying the rate.
 - 2026-11-06: salvo guns play one report per barrel (deeper, thicker); each barrel fires from its own muzzle.
 - 2026-11-06: fix: `MB.box` faces were wound inward (boxes vanished from some angles under back-face culling); winding reversed, all 29 FBX re-exported.
+- 2026-11-06: fix: removed canister is back as the ship cannon (SHIP_CANNON.md); non-rocket guns have no innate splash/pierce; garage order by caliber, Burya before rockets, RPG-7 medium.

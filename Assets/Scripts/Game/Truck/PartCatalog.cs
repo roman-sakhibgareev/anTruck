@@ -33,7 +33,7 @@ public class PartCatalog : ScriptableObject
             case "weapon_hmg127_twin": return "weapon_maxim_quad";
             case "weapon_gun50": return "weapon_gun61k";
             case "weapon_gun50_twin": return "weapon_gun61k_twin";
-            case "weapon_canister": return "weapon_gun72k";
+            case "weapon_canister": return "weapon_shipcannon";
             default: return null;
         }
     }

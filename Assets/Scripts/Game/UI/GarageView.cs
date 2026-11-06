@@ -227,13 +227,24 @@ public class GarageView : MonoBehaviour
         {
             case Place.Mount:
                 // Sections by size group (WEAPON_SIZES.md); catalog order inside a section.
+                var singles = new List<TruckPart>();
+                foreach (var single in catalog.ForSlot(PartSlot.Weapon))
+                    if (single.upgradeOf == null && !single.secretOnly && single.weapon != null) singles.Add(single);
+                // Inside a section: guns by caliber, then the rotary gun, then rockets (catalog order breaks ties).
+                var order = new Dictionary<TruckPart, int>();
+                for (int i = 0; i < singles.Count; i++) order[singles[i]] = i;
+                singles.Sort((a, b) =>
+                {
+                    int c = WeaponRank(a.weapon).CompareTo(WeaponRank(b.weapon));
+                    if (c == 0) c = a.weapon.CaliberMm.CompareTo(b.weapon.CaliberMm);
+                    return c != 0 ? c : order[a].CompareTo(order[b]);
+                });
                 for (var size = WeaponSize.Small; size <= WeaponSize.Big; size++)
                 {
                     bool head = false;
-                    foreach (var single in catalog.ForSlot(PartSlot.Weapon))
+                    foreach (var single in singles)
                     {
-                        if (single.upgradeOf != null || single.secretOnly) continue;
-                        if (single.weapon == null || single.weapon.Size != size) continue;
+                        if (single.weapon.Size != size) continue;
                         if (!head) { options.Add(new Option { header = WeaponDefinition.SizeName(size), headerNote = SizeNote(size) }); head = true; }
                         options.Add(new Option { part = single });
                         foreach (var twin in catalog.parts)
@@ -408,6 +419,8 @@ public class GarageView : MonoBehaviour
     {
         foreach (var p in catalog.ForSlot(slot)) options.Add(new Option { part = p });
     }
+
+    static int WeaponRank(WeaponDefinition w) => w.rocket ? 2 : w.id != null && w.id.StartsWith("rotary_") ? 1 : 0;
 
     // Where a size group mounts (WEAPON_SIZES.md).
     static string SizeNote(WeaponSize s) => s == WeaponSize.Small ? "любое крепление, кольцо у кабины, хвост, прицепы"
