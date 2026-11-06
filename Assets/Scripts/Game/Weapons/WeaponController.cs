@@ -653,7 +653,20 @@ public class WeaponController : MonoBehaviour
         else if (cal >= 76f) { sound = Sfx.Id.ShotBig; pitch = Mathf.Clamp(1.1f - cal * 0.0015f, 0.85f, 1.02f); }
         else if (cal >= 20f || weapon.splashRadius > 0f) { sound = Sfx.Id.ShotCannon; pitch = Mathf.Clamp(1.12f - cal * 0.003f, 0.92f, 1.08f); }
         else { sound = Sfx.Id.ShotRifle; pitch = Mathf.Clamp(1.1f - weapon.damage * 0.008f, 0.92f, 1.08f); }
-        Sfx.Play(sound, muzzle.position, truckWeapon ? 1f : 0.8f, pitch);
+        float vol = truckWeapon ? 1f : 0.8f;
+        if (barrels <= 1) Sfx.Play(sound, muzzle.position, vol, pitch);
+        else
+        {
+            // Salvo (x2 / x4): one report per barrel, each a little off in pitch and delayed by nothing, so the volley sounds
+            // thicker and louder than a single gun; the whole thing a touch deeper.
+            float deeper = barrels >= 4 ? 0.9f : 0.95f;
+            for (int k = 0; k < barrels; k++)
+            {
+                var mz = muzzles[Mathf.Min(k, muzzles.Length - 1)];
+                float jitter = 1f + ((k * 37 % 7) - 3) * 0.012f;
+                Sfx.Play(sound, mz.position, vol * (k == 0 ? 1f : 0.55f), pitch * deeper * jitter);
+            }
+        }
     }
 
     // Coaxial PKTs: shots per main shot = coax rate x guns / main rate; own belt, standard rounds, no splash.
