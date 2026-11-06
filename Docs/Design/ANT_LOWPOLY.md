@@ -32,3 +32,6 @@ Worker 640 (2852), Soldier and Light soldier 1072 (3601), Queen 784 (4632), Hopp
 - Abominations (A/B/C): collapse decimation 15% (Intact 1.9-2.6k, LOD1 1.2-1.6k, LOD2 ~0.6k, Ruins 0.6-1k); looked solid in the render, not checked from every side.
 - Colliders, empties (Hole, HoleIn, Spawn, Ground, QueenSeat) untouched; export header equals the original (identity root, Y-up locals).
 - Known gaps: hole sockets can now float/sink a little against the smoother dome; the dome has no thatch bristles; not seen in Unity.
+
+## Trucks (2026-11-07)
+All 8 truck FBX rebuilt low-poly with `Docs/Blender/scripts/ps1_lowpoly_trucks.py` (25-49k -> 5-7k tris): bodies/racks/sponsons by planar dissolve + collapse, wheels regenerated as 14-sided tyre + rim + hub (same slots/materials). Markers/empties and identity-root FBX layout kept. Not yet verified in Unity (mount sockets, wheel alignment).
