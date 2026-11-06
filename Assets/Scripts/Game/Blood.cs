@@ -62,9 +62,12 @@ public class Blood : MonoBehaviour
         public readonly List<Decal> decals = new List<Decal>();
         public Vector3 center;
         public bool capped;
+        public bool merged;     // holds one big stain (decals[0]) that later drops only grow
     }
 
     const float CellSize = 3f, MaxStain = 5f, DrawRadius = 220f;
+    const float BigSplat = 2.4f;     // a splat this wide opens its cell as a stain at once (kill puddles, loaded saves)
+    const float GrowShare = 0.6f;    // share of a drop's area added to the stain
     const int MergeAt = 8;
     readonly Dictionary<long, Cell> cells = new Dictionary<long, Cell>();
     int decalTotal;
@@ -472,15 +475,26 @@ public class Blood : MonoBehaviour
             cell = new Cell { center = d.position };
             cells[key] = cell;
         }
-        // A cell already covered by a full-size stain swallows small drops that land on it.
-        if (cell.capped && d.size < MaxStain * 0.6f)
-        {
-            var stain = cell.decals[0];
-            if ((stain.position - d.position).sqrMagnitude < stain.size * stain.size * 0.2f) return;
-        }
+        // One big stain per cell: once small drops have merged into it (or a large splat opened the cell), every
+        // further drop only makes that stain grow. Its position and rotation stay put, so nothing flickers.
+        if (cell.merged && cell.decals.Count > 0) { Grow(cell, d); return; }
         cell.decals.Add(d);
         decalTotal++;
-        if (cell.decals.Count >= MergeAt) Merge(cell);
+        if (cell.decals.Count == 1 && d.size >= BigSplat) cell.merged = true;
+        else if (cell.decals.Count >= MergeAt) Merge(cell);
+    }
+
+    // The stain of a merged cell takes in a drop: area adds up, the centre drifts a little toward the drop.
+    void Grow(Cell cell, Decal d)
+    {
+        var s = cell.decals[0];
+        if (s.size >= MaxStain - 0.01f) return;
+        float area = s.size * s.size + d.size * d.size * GrowShare;
+        float size = Mathf.Min(MaxStain, Mathf.Sqrt(area));
+        float k = Mathf.Clamp01((size * size - s.size * s.size) / (size * size)) * 0.25f;
+        Vector3 pos = s.position + Vector3.ProjectOnPlane(d.position - s.position, s.normal) * k;
+        cell.decals[0] = MakeDecal(pos, s.normal, size, s.roll);
+        cell.capped = size >= MaxStain - 0.01f;
     }
 
     // Many splats in one cell become one stain covering the same area (area-weighted centre).
@@ -502,6 +516,7 @@ public class Blood : MonoBehaviour
         decalTotal -= cell.decals.Count - 1;
         cell.decals.Clear();
         cell.decals.Add(MakeDecal(pos, normal, size, Range(0f, 360f)));
+        cell.merged = true;
         cell.capped = size >= MaxStain - 0.01f;
     }
 

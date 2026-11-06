@@ -9,7 +9,7 @@
 | Decision | Why |
 |---|---|
 | Decals no longer wrap around a ring buffer (oldest overwritten) | Splats should not disappear. |
-| 8 splats in one cell merge into one stain: area-weighted centre, size = 0.75·√(Σsize²), max 5 m | Keeps quad count proportional to the *area* stained, not the number of kills. |
+| 8 splats in one cell merge into one stain: area-weighted centre, size = 0.75·√(Σsize²), max 5 m | Keeps quad count proportional to the *area* stained, not the number of kills. After the merge the cell keeps that one stain and further drops only grow it (area adds up, rotation fixed, centre drifts slightly); a splat >= 2.4 m wide opens a cell as a stain at once. |
 | A cell holding a full 5 m stain swallows small drops landing on it | Otherwise it would keep growing quad counts under a long fight. |
 | `MaxDecals` (F1 stepper, default 12000) still caps the total; when hit, the cell farthest from the camera is dropped | Hard memory bound; the only case where old blood disappears. |
 
@@ -30,3 +30,4 @@
 - 2026-10-09: saved with each slot together with the tyre tracks (`Assets/Scripts/Game/Save/WorldMarks.cs`).
 - 2026-10-09: permanent splats with per-cell merging.
 - 2026-10-28: ant blood spray/decal recoloured olive (crushed-bug look).
+- 2026-11-06: a merged cell keeps one stain that only grows (no new small splats beside it, no re-rolled rotation); before, every merge re-rolled the stain and small splats kept reappearing. Checked: 120 hits on one spot gave 1 -> 3 -> 5 splats, then 1 stain.
