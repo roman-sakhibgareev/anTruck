@@ -43,3 +43,9 @@ All 8 truck FBX rebuilt low-poly with `Docs/Blender/scripts/ps1_lowpoly_trucks.p
 ## Scope decision (2026-11-07)
 User: trucks and weapons may stay detailed. Truck, rocket pod, BMP-2, Killdozer and trailer low-poly passes were reverted to the originals. Low-poly stays for ants, hills, hangar and command center. `ps1_lowpoly_static.py` remains for future use.
 - 2026-11-07: ant limb gibs got raw FBX materials (pooled renderers are tracked by the PS1 sweep once, while empty) -> glossy 'glow' on death/damage; AntLimbRig now converts via Ps1WorldApplier.ToPs1. Unverified in Unity.
+
+## Correction (2026-11-07): rebuild approach dropped
+The first ant/hill pass rebuilt bodies from primitives (ellipsoids per bone) and hills as height domes. In-game/Blender checks showed it was wrong: heads collapsed, eyes/mandibles/antennae lost, hills lost their dirt material and debris. Replaced by decimating the ORIGINAL meshes with skin weights kept:
+- Ants: `Docs/Blender/scripts/ps1_lowpoly_ants.py` (LOD0 x0.30 min 700, LOD1 x0.5, LOD2 as is, limbs x0.4, shield discs x0.5). Worker 4.9k -> 1.5k tris. Shield limbs include the 4 `Disc_Shard_*` pieces (the first pass dropped them). Every limb/marker Lcl value diffed against the original FBX.
+- Hills/abominations: `ps1_lowpoly_static.py <in> <out> 0.1` (67k -> 6k for L9). Originals come from git (`24e631b^`).
+Note: the originals were only ~5-10k tris; the visible "high-poly look" came mostly from smooth shading + raw materials (see gib fix).
