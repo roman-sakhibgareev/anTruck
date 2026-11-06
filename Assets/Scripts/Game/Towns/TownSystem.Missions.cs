@@ -115,7 +115,18 @@ public partial class TownSystem
         }
         while (open < MaxOffers && candidates.Count > 0)
         {
-            int i = Random.Range(0, candidates.Count);
+            // Prefer sites near the base: weight 1 / (1 + d/400)^3, so a 700 m site is ~30x likelier than a 3000 m one (far ones still come up now and then).
+            float total = 0f;
+            var w = new float[candidates.Count];
+            for (int k = 0; k < w.Length; k++)
+            {
+                float d = new Vector2(sites[candidates[k].site].center.x, sites[candidates[k].site].center.z).magnitude;
+                float f = 1f + d / 400f;
+                total += w[k] = 1f / (f * f * f);
+            }
+            float roll = Random.value * total;
+            int i = 0;
+            while (i < w.Length - 1 && (roll -= w[i]) > 0f) i++;
             var c = candidates[i];
             candidates.RemoveAt(i);
             if (missions.Exists(m => m.site == c.site && (m.kind == c.kind || m.kind == (int)TownMissionKind.Clear && c.kind == (int)TownMissionKind.Raze || m.kind == (int)TownMissionKind.Raze && c.kind == (int)TownMissionKind.Clear))) continue;

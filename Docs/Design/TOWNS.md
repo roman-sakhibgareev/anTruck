@@ -126,3 +126,4 @@ Rows 38-42 in Docs/Blender/REQUESTS.md: infested dressing, fuel pump (+ wreck), 
 - 2026-11-05: rescued survivors now sit on the cab roof as placeholder figures (`TownProps.Survivor`, `SyncRoofFigures`) until delivered.
 
 - 2026-11-05: journal (L) also lists offered contracts with an "Принять" button (same AcceptMission as the base window tab); 5 rows.
+- 2026-11-06: mission offers are picked weighted by distance from the base (1/(1+d/400)^3) instead of uniformly, so the opening offers are the nearest POIs, not the farthest.
