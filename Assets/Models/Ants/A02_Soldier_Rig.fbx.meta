@@ -33,7 +33,7 @@ ModelImporter:
     clipAnimations:
     - serializedVersion: 16
       name: Idle
-      takeName: Idle
+      takeName: A02_Soldier|Idle
       internalID: -3100369314251171874
       firstFrame: 0
       lastFrame: 60
@@ -62,7 +62,7 @@ ModelImporter:
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
       name: Walk
-      takeName: Walk
+      takeName: A02_Soldier|Walk
       internalID: 2667949614841947897
       firstFrame: 0
       lastFrame: 30
@@ -91,7 +91,7 @@ ModelImporter:
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
       name: Run
-      takeName: Run
+      takeName: A02_Soldier|Run
       internalID: 5522812681064789136
       firstFrame: 0
       lastFrame: 18
@@ -120,7 +120,7 @@ ModelImporter:
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
       name: Turn_L
-      takeName: Turn_L
+      takeName: A02_Soldier|Turn_L
       internalID: -5069567925139958177
       firstFrame: 0
       lastFrame: 30
@@ -149,7 +149,7 @@ ModelImporter:
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
       name: Turn_R
-      takeName: Turn_R
+      takeName: A02_Soldier|Turn_R
       internalID: -317490499389676881
       firstFrame: 0
       lastFrame: 30
@@ -178,7 +178,7 @@ ModelImporter:
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
       name: Attack
-      takeName: Attack
+      takeName: A02_Soldier|Attack
       internalID: 6720303635017113406
       firstFrame: 0
       lastFrame: 30
@@ -207,7 +207,7 @@ ModelImporter:
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
       name: Death
-      takeName: Death
+      takeName: A02_Soldier|Death
       internalID: 4348485665485846014
       firstFrame: 0
       lastFrame: 45
@@ -236,7 +236,7 @@ ModelImporter:
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
       name: Idle_Hurt
-      takeName: Idle_Hurt
+      takeName: A02_Soldier|Idle_Hurt
       internalID: 7521169893160385714
       firstFrame: 0
       lastFrame: 60
@@ -265,7 +265,7 @@ ModelImporter:
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
       name: Crawl_Hurt
-      takeName: Crawl_Hurt
+      takeName: A02_Soldier|Crawl_Hurt
       internalID: 1977751833598415626
       firstFrame: 0
       lastFrame: 42
@@ -294,7 +294,7 @@ ModelImporter:
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
       name: Attack_Hurt
-      takeName: Attack_Hurt
+      takeName: A02_Soldier|Attack_Hurt
       internalID: 9211964312867210588
       firstFrame: 0
       lastFrame: 50
@@ -323,7 +323,7 @@ ModelImporter:
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
       name: Idle_Dying
-      takeName: Idle_Dying
+      takeName: A02_Soldier|Idle_Dying
       internalID: 5935143195439548275
       firstFrame: 0
       lastFrame: 60
@@ -352,7 +352,7 @@ ModelImporter:
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
       name: Crawl_Dying
-      takeName: Crawl_Dying
+      takeName: A02_Soldier|Crawl_Dying
       internalID: 2568385633828622507
       firstFrame: 0
       lastFrame: 60
@@ -381,7 +381,7 @@ ModelImporter:
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
       name: Attack_Dying
-      takeName: Attack_Dying
+      takeName: A02_Soldier|Attack_Dying
       internalID: 7099130953442017105
       firstFrame: 0
       lastFrame: 50
@@ -410,7 +410,7 @@ ModelImporter:
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
       name: Sprint
-      takeName: Sprint
+      takeName: A02_Soldier|Sprint
       internalID: -8086047558812005389
       firstFrame: 0
       lastFrame: 13
@@ -439,7 +439,7 @@ ModelImporter:
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
       name: Alert
-      takeName: Alert
+      takeName: A02_Soldier|Alert
       internalID: -3745917278484660868
       firstFrame: 0
       lastFrame: 30
@@ -468,7 +468,7 @@ ModelImporter:
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
       name: Crawl_NoLeg_L
-      takeName: Crawl_NoLeg_L
+      takeName: A02_Soldier|Crawl_NoLeg_L
       internalID: -8302279801354501002
       firstFrame: 0
       lastFrame: 40
@@ -497,7 +497,7 @@ ModelImporter:
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
       name: Crawl_NoLeg_R
-      takeName: Crawl_NoLeg_R
+      takeName: A02_Soldier|Crawl_NoLeg_R
       internalID: 988621297938654749
       firstFrame: 0
       lastFrame: 40
@@ -526,7 +526,7 @@ ModelImporter:
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
       name: Crawl_NoFront
-      takeName: Crawl_NoFront
+      takeName: A02_Soldier|Crawl_NoFront
       internalID: -7131421433386345301
       firstFrame: 0
       lastFrame: 40
@@ -555,7 +555,7 @@ ModelImporter:
       additiveReferencePoseFrame: 0
     - serializedVersion: 16
       name: Crawl_NoHind
-      takeName: Crawl_NoHind
+      takeName: A02_Soldier|Crawl_NoHind
       internalID: -6018717376445596262
       firstFrame: 0
       lastFrame: 40
