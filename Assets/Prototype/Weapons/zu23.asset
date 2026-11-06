@@ -41,6 +41,7 @@ MonoBehaviour:
   reloadTime: 6
   spinSpeed: 0
   coaxCount: 1
+  salvo: 0
   coaxDamage: 2.4
   coaxRate: 11.666667
   coaxMagazine: 250

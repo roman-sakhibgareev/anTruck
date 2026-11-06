@@ -78,6 +78,8 @@ public class WeaponDefinition : ScriptableObject
     [Header("Coaxial machine guns (ZU-23, GUN_FAMILIES.md)")]
     [Tooltip("Coaxial 7.62 mm PKTs: one per barrel; muzzle nodes <prefix>_Coax_N. Own belt and rate, fire together with the main gun. 0 = none.")]
     public int coaxCount = 0;
+    [Tooltip("Multi-barrel gun fires every barrel together per shot (rate = rate of one barrel, rounds used = barrel count). False = barrels alternate (old twins).")]
+    public bool salvo = false;
     public float coaxDamage = 2.4f;
     [Tooltip("Shots per second per coaxial gun.")]
     public float coaxRate = 11.7f;

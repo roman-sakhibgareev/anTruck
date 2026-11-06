@@ -20,7 +20,7 @@ MonoBehaviour:
   barrelReach: 1.7
   damage: 7
   pellets: 1
-  fireRate: 26.666666
+  fireRate: 13.333333
   range: 35
   spread: 3.5200002
   turnSpeedMultiplier: 1
@@ -41,6 +41,7 @@ MonoBehaviour:
   reloadTime: 6.8999996
   spinSpeed: 0
   coaxCount: 2
+  salvo: 1
   coaxDamage: 2.4
   coaxRate: 11.666667
   coaxMagazine: 500

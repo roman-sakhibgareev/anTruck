@@ -41,6 +41,7 @@ public class WeaponController : MonoBehaviour
     public Transform[] coaxMuzzles;
     WeaponDefinition coaxDef;
     float coaxAcc, coaxReloadUntil;
+    int lastSalvo = 1;
     int coaxLeft = -1, coaxNext;
     [Tooltip("Rocket stubs in the tubes (<prefix>_Rocket_N, same order as the muzzles): hidden when fired, shown again while reloading.")]
     public Transform[] rocketStubs;
@@ -327,7 +328,8 @@ public class WeaponController : MonoBehaviour
         cooldown += 1f / Mathf.Max(0.01f, Stats.FireRate);
         lastShotTime = Time.time;
         if (weapon.magazine <= 0) return;
-        magLeft--;
+        magLeft = Mathf.Max(0, magLeft - lastSalvo);
+        lastSalvo = 1;
         if (magLeft > 0) return;
         magLeft = MagazineSize;
         float reload = weapon.reloadTime / Mathf.Max(0.1f, Stats.ReloadSpeed);
@@ -596,13 +598,11 @@ public class WeaponController : MonoBehaviour
         pitchPivot.localRotation = Quaternion.Euler(-Elevation, 0f, 0f);
     }
 
+    // Rounds one trigger pull uses: every barrel of a salvo gun, else one.
+    int SalvoSize => weapon.salvo && muzzles.Length > 1 ? (weapon.magazine > 0 ? Mathf.Clamp(magLeft, 1, muzzles.Length) : muzzles.Length) : 1;
+
     void Fire(float range)
     {
-        int muzzleIndex = muzzles.Length > 0 ? nextMuzzle++ % muzzles.Length : -1;
-        Transform muzzle = muzzleIndex >= 0 ? muzzles[muzzleIndex] : pitchPivot;
-        if (rocketStubs != null && muzzleIndex >= 0 && muzzleIndex < rocketStubs.Length && rocketStubs[muzzleIndex] != null)
-            rocketStubs[muzzleIndex].gameObject.SetActive(false);
-        Vector3 forward = pitchPivot.forward;
         var projectiles = ProjectileSystem.Instance;
         if (projectiles == null) return;
         int pellets = Mathf.Max(1, weapon.pellets);
@@ -617,14 +617,26 @@ public class WeaponController : MonoBehaviour
         }
         float damage = Stats.Damage;
         if (ammo == AmmoType.Explosive && pellets > 1) damage *= AmmoInfo.ExplosivePelletFactor;
-        // Level-up cards: every projectile rolls a crit on its own.
-        for (int i = 0; i < pellets; i++)
+        Vector3 forward = pitchPivot.forward;
+        int barrels = SalvoSize;
+        lastSalvo = barrels;
+        Transform muzzle = pitchPivot;
+        for (int k = 0; k < barrels; k++)
         {
-            float critMul = cards != null ? cards.RollCrit(rng) : 1f;
-            bool crit = critMul > 1f;
-            float shotDamage = damage * critMul;
-            bool freePierce = weapon.piercingChance > 0f && rng.NextDouble() < weapon.piercingChance;
-            projectiles.Fire(weapon, ownerId, muzzle.position, SpreadDirection(forward, Stats.Spread), shotDamage, range, ammo, crit, freePierce, antTarget);
+            int muzzleIndex = muzzles.Length > 0 ? (barrels > 1 ? k : nextMuzzle++ % muzzles.Length) : -1;
+            muzzle = muzzleIndex >= 0 ? muzzles[muzzleIndex] : pitchPivot;
+            if (rocketStubs != null && muzzleIndex >= 0 && muzzleIndex < rocketStubs.Length && rocketStubs[muzzleIndex] != null)
+                rocketStubs[muzzleIndex].gameObject.SetActive(false);
+            // Level-up cards: every projectile rolls a crit on its own.
+            for (int i = 0; i < pellets; i++)
+            {
+                float critMul = cards != null ? cards.RollCrit(rng) : 1f;
+                bool crit = critMul > 1f;
+                float shotDamage = damage * critMul;
+                bool freePierce = weapon.piercingChance > 0f && rng.NextDouble() < weapon.piercingChance;
+                projectiles.Fire(weapon, ownerId, muzzle.position, SpreadDirection(forward, Stats.Spread), shotDamage, range, ammo, crit, freePierce, antTarget);
+            }
+            if (k < barrels - 1) projectiles.MuzzleFlash(muzzle.position, forward, weapon.muzzleFlashSize * flashScale);
         }
         if (truckWeapon) ProjectileSystem.NoteShot(ownerId * 32 + mountIndex,muzzle.position, forward, range);
         projectiles.MuzzleFlash(muzzle.position, forward, weapon.muzzleFlashSize * flashScale);

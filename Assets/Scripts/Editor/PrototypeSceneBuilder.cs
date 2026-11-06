@@ -381,6 +381,7 @@ public static class PrototypeSceneBuilder
         public WeaponDefinition.Guidance guidance;
         public float turnRate, cone, reload, spin, caliber;
         public int mag;
+        public bool salvo;
         public float yawDeg, pitchDeg;   // turret rotation, degrees per second (0 = old turn multiplier)
         public float coaxDamage, coaxRate; public int coaxCount, coaxMag; public float coaxReload;   // ZU-23: coaxial 7.62 PKT per barrel (GUN_FAMILIES.md)
     }
@@ -426,7 +427,7 @@ public static class PrototypeSceneBuilder
                 var w = new WeaponSpec
                 {
                     id = f.id + suffix, name = f.name + (n == 2 && f.baseBarrels == 1 ? " ×2" : n == 4 ? " ×4" : ""), model = $"{f.prefix}_x{n}", generated = true, projectile = f.projectile,
-                    spacerClass = n == 4 ? UpClass(f.cls) : f.cls, reach = f.reach, damage = f.damage, pellets = 1, rate = f.rate * n, range = f.range, spread = f.spread * (n == 1 ? 1f : 1.1f),
+                    spacerClass = n == 4 ? UpClass(f.cls) : f.cls, reach = f.reach, damage = f.damage, pellets = 1, rate = f.rate, salvo = n > 1, range = f.range, spread = f.spread * (n == 1 ? 1f : 1.1f),
                     turn = 1f, yawDeg = f.yaw, pitchDeg = f.pitch, speed = f.speed, tracer = f.tracer, width = f.width, flash = f.flash, recoil = f.recoil * (n == 1 ? 1f : 1.2f),
                     splash = f.splash, piercing = f.piercing, caliber = f.caliber, mag = Mathf.RoundToInt(f.mag * tier), reload = f.reload * (n == 4 ? 1.3f : n == 2 && f.baseBarrels == 1 ? 1.15f : 1f),
                     blockAmmo = f.splash > 0f ? blk : 0,
@@ -521,7 +522,7 @@ public static class PrototypeSceneBuilder
         };
 
         // ---- Gun families G01-G10 (Docs/Design/GUN_FAMILIES.md): x1 / x2 / x4 of one gun share a turret and ammo type.
-        // rate is per barrel (shots/s); tiers multiply rate and magazine by the barrel count. Maxim starts doubled (x2 = base).
+        // rate is the shots/s of the whole gun; x2/x4 fire every barrel together (WeaponDefinition.salvo), so they use n rounds per shot and the magazine scales with n. Maxim starts doubled (x2 = base).
         var famList = new System.Collections.Generic.List<WeaponSpec>(specs);
         famList.AddRange(GunFamilies());
         specs = famList.ToArray();
@@ -589,9 +590,10 @@ public static class PrototypeSceneBuilder
             def.magazine = w.mag;
             def.reloadTime = w.reload > 0f ? w.reload : def.reloadTime;
             def.spinSpeed = w.spin;
+            def.salvo = w.salvo;
             if (w.yawDeg > 0f)   // explicit turret rotation (GUN_FAMILIES.md); follows the spec on every rebuild
             {
-                def.baseTurnSpeed = w.yawDeg; def.turnSpeedMultiplier = 1f; def.pitchSpeedFactor = w.pitchDeg / w.yawDeg;
+                def.fireRate = w.rate; def.baseTurnSpeed = w.yawDeg; def.turnSpeedMultiplier = 1f; def.pitchSpeedFactor = w.pitchDeg / w.yawDeg;
                 def.coaxCount = w.coaxCount; def.coaxDamage = w.coaxDamage; def.coaxRate = w.coaxRate; def.coaxMagazine = w.coaxMag; def.coaxReload = w.coaxReload;
                 def.minElevation = -25f; def.maxElevation = 85f;
             }

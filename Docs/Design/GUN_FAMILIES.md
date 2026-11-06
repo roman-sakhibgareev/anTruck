@@ -10,13 +10,13 @@
 - Old saves: `PartCatalog.LegacyWeapon` maps hmg127 -> maxim, hmg127_twin -> maxim_quad, gun50 -> gun61k, canister -> gun72k.
 
 ## Look (x2 / x4)
-Modelled on the M45 quad mount photo: all barrels on ONE shared cradle. x2 = two barrels side by side, an ammo box outside each; x4 = 2x2 block (two columns, two barrels each), shared cradle block between the columns, rear yoke, one ammo box per column. Fire alternates between muzzles (existing twin rule): rate = per-barrel rate x barrels.
+Modelled on the M45 quad mount photo: all barrels on ONE shared cradle. x2 = two barrels side by side, an ammo box outside each; x4 = 2x2 block (two columns, two barrels each), shared cradle block between the columns, rear yoke, one ammo box per column. All barrels fire together each shot (salvo): same rate as the single, n projectiles per shot.
 
 ## Decisions and deviations
 | Choice | Why |
 |---|---|
 | Removed: hmg127, gun50, canister (+ twins, old towers). Kept: spas12, minigun, cannon20, cannon30, gun80, howitzers, rockets, Burya | User answer: keep SPAS, minigun and the cannons; towers get the new family |
-| "N shots/min" is per barrel; x2 / x4 multiply the rate and magazine | Matches the existing twin rule; Maxim 250 / 500 as specified |
+| "N shots/min" is the rate of the whole gun; x2 / x4 fire all barrels together (`WeaponDefinition.salvo`), so rate is unchanged and a shot uses n rounds (magazine scales with n; corrected 2026-11-06, first version multiplied the rate) | Matches the existing twin rule; Maxim 250 / 500 as specified |
 | Rotation (yaw / pitch deg/s) identical for every tier of a gun | Only "basic rotation" was given; set via `baseTurnSpeed` + `pitchSpeedFactor` |
 | Damage by caliber (Maxim 2, DShK 4, KPVT 5.5, 23-25 mm 7-8, 30 mm 12 splash 2, 37 mm 20-22 splash 2.5, 57 mm 50 splash 3.5) | First pass between the old 12.7 / 20 / 30 / 50 / 80 mm guns |
 | Reload by size: MG 4-5 s, small cannons 3-5 s, belts 6-8 s; x2 +15 %, x4 +30 % | User chose "by size" |
@@ -32,3 +32,4 @@ Modelled on the M45 quad mount photo: all barrels on ONE shared cradle. x2 = two
 
 ## Implementation log
 - 2026-11-06: first version (29 models, 10 families x 3 tiers, towers, coax, migration).
+- 2026-11-06: fix: x2/x4 fire a salvo at the single's rate instead of multiplying the rate.
