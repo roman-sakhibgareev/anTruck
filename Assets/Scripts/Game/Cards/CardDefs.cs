@@ -43,7 +43,8 @@ public static class Cards
     // slot machine). XpRadius is gone for good: it was merged into BioRadius (orb pickup radius), old picks
     // are converted in TruckStats.MigrateCards. BioCapacity is back on: capacity = bio carried before overload slows the truck.
     // Ram: replaced by the garage dozer (DOZER.md); old picks still count in TruckStats.RamMultiplier.
-    public static readonly UpgradeType[] Disabled = { UpgradeType.Range, UpgradeType.Ram, UpgradeType.Transmission };
+    // Speed (max speed card): removed 2026-11-07, engine upgrades carry the top speed now; owned picks still count.
+    public static readonly UpgradeType[] Disabled = { UpgradeType.Range, UpgradeType.Ram, UpgradeType.Transmission, UpgradeType.Speed };
     public static bool IsDisabled(UpgradeType t) => Array.IndexOf(Disabled, t) >= 0;
     public static readonly UpgradeType[] Defence =
     {

@@ -117,3 +117,4 @@ Tiers (since 2026-10-28; value range, real drop chance, odds). The bonus is unif
 - 2026-11-04: 3 crit levels. Crit chance Σ is capped at 300 %: 0-100 % rolls x1.5; above 100 % every hit crits x1.5 and the extra fraction rolls x2; above 200 % every hit crits x2 and the extra rolls x2.5. "Crit damage" cards still multiply the level base. `TruckStats.RollCrit`, used by `WeaponController`. Compiled offline only, not play-tested.
 - 2026-11-04: "Трансмиссия" (shift speed) card no longer offered (`Cards.Disabled`); old picks still count.
 - 2026-11-04: Regen (repair on the go) rebalanced: base 1% max HP per 20 s (was 0.5 HP per 30 s flat), card rolls count x5 (Common +5-15% of base, Legendary +70-125%). Compiled offline, not play-tested; director not retuned.
+- 2026-11-07: the max-speed card (`UpgradeType.Speed`) is no longer offered (added to `Cards.Disabled`: not in level-up offers or the slot machine); cards already owned still count.
