@@ -289,6 +289,10 @@ public partial class AnthillSystem
             float gun = dmg * pellets * barrels * rate;
             if (def.splashRadius > 0f) gun *= 1f + 0.35f * Mathf.Min(def.splashRadius, 8f);   // ants caught per burst
             gun *= 1f + def.piercingChance;
+            // Ship cannon: the ball plows through up to pierceTargets ants (same weight as the piercing pack).
+            if (def.pierceTargets > 1) gun *= 1f + 0.5f * def.pierceTargets;
+            // Falloff (shotgun): about half-way between full damage and the far-range minimum is what a typical fight sees.
+            if (def.falloffEnd > 0f) gun *= 0.5f * (1f + def.falloffMinFactor);
             if (def.magazine > 0 && rate > 0f)
             {
                 float burst = def.magazine / (barrels * rate);
