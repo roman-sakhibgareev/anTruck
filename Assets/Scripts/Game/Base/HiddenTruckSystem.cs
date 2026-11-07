@@ -55,6 +55,32 @@ public class HiddenTruckSystem : MonoBehaviour
             }
         }
         sites = all.ToArray();
+        live = sites;
+    }
+
+    // Trucks the player climbed out of (SecretVehicle.LeaveBehind): parked copies that can be towed like a found truck.
+    // Not saved; gone on new game / load. `live` = map sites + these, what the tow code looks at.
+    readonly System.Collections.Generic.List<HiddenTruckSite> parked = new System.Collections.Generic.List<HiddenTruckSite>();
+    HiddenTruckSite[] live = new HiddenTruckSite[0];
+
+    public void AddParked(GameObject holder, string truckId, BoxCollider box, SecretVehicle vehicle)
+    {
+        var site = holder.AddComponent<HiddenTruckSite>();
+        site.truckId = truckId;
+        site.truck = holder.transform;
+        site.truckBox = box;
+        site.parkedVehicle = vehicle;
+        site.Reveal();
+        parked.Add(site);
+        RebuildLive();
+    }
+
+    void RebuildLive()
+    {
+        parked.RemoveAll(p => p == null);
+        var l = new System.Collections.Generic.List<HiddenTruckSite>(sites);
+        l.AddRange(parked);
+        live = l.ToArray();
     }
 
     public const int ExtraCopies = 2;       // x3 spots per truck type
@@ -78,6 +104,9 @@ public class HiddenTruckSystem : MonoBehaviour
     public void Refresh()
     {
         Drop(false);
+        foreach (var p in parked) if (p != null) Destroy(p.gameObject);
+        parked.Clear();
+        RebuildLive();
         foreach (var s in sites)
         {
             if (s.Unplaced) { s.SetDelivered(); continue; }
@@ -98,8 +127,9 @@ public class HiddenTruckSystem : MonoBehaviour
             return;
         }
 
+        if (parked.Count > 0 && parked.Exists(p => p == null)) RebuildLive();
         Vector3 tp = tower.transform.position;
-        foreach (var s in sites)
+        foreach (var s in live)
         {
             if (s.PhaseNow != HiddenTruckSite.Phase.Hidden) continue;
             if (Flat(s.transform.position - tp).magnitude > revealRadius) continue;
@@ -120,7 +150,7 @@ public class HiddenTruckSystem : MonoBehaviour
         Vector3 pintle = HitchOf(tower, out _);
         HiddenTruckSite near = null;
         float best = hintRange;
-        foreach (var s in sites)
+        foreach (var s in live)
         {
             if (s.PhaseNow != HiddenTruckSite.Phase.Revealed) continue;
             float d = Flat(EyeWorld(s) - pintle).magnitude;
@@ -137,9 +167,9 @@ public class HiddenTruckSystem : MonoBehaviour
     {
         HiddenTruckSite best = null;
         float bestD = boardRange;
-        foreach (var s in sites)
+        foreach (var s in live)
         {
-            if (s.PhaseNow != HiddenTruckSite.Phase.Revealed || s.truck == null) continue;
+            if (s.PhaseNow != HiddenTruckSite.Phase.Revealed || s.truck == null || s.parkedVehicle != null) continue;
             float d = Flat(s.truck.position - tower.transform.position).magnitude;
             if (d < bestD) { bestD = d; best = s; }
         }
@@ -161,6 +191,7 @@ public class HiddenTruckSystem : MonoBehaviour
         if (!baseController.UnlockTruck(site.truckId)) game.biomass.Drop(at + Vector3.up * 1f, SpareBio);
         SecretVehicle.LeaveBehind(truck, at);
         site.SetDelivered();
+        SecretVehicle.CurrentOrigin = site;
         truck.Chassis.Select(site.truckId);
         var body = truck.Body;
         if (body != null)
@@ -207,7 +238,7 @@ public class HiddenTruckSystem : MonoBehaviour
         Vector3 pintle = HitchOf(truck, out _);
         HiddenTruckSite best = null;
         float bestD = hookRange;
-        foreach (var s in sites)
+        foreach (var s in live)
         {
             if (s.PhaseNow != HiddenTruckSite.Phase.Revealed) continue;
             float d = Flat(EyeWorld(s) - pintle).magnitude;
@@ -224,6 +255,7 @@ public class HiddenTruckSystem : MonoBehaviour
         var spec = site.Spec;
         towed = site;
         site.SetTowed(true);
+        if (site.parkedVehicle != null) site.parkedVehicle.enabled = false;   // no boarding while hooked
         Vector3 pintle = HitchOf(tower, out heading);
         armLength = tspec.barLength + spec.eyeMid.z - spec.rearAxleZ;
         axle = pintle - heading * armLength;
@@ -244,6 +276,7 @@ public class HiddenTruckSystem : MonoBehaviour
     {
         if (towed == null) return;
         towed.SetTowed(false);
+        if (towed.parkedVehicle != null) towed.parkedVehicle.enabled = true;
         towed = null;
         if (bar != null) Destroy(bar);
         bar = null;
@@ -284,7 +317,7 @@ public class HiddenTruckSystem : MonoBehaviour
         wheels.Clear();
         rolled = 0f;
         lastTowedPos = site.truck.position;
-        foreach (Transform t in site.truck)
+        foreach (var t in site.truck.GetComponentsInChildren<Transform>())
         {
             if (!t.name.Contains("_Wheel_")) continue;
             var mf = t.GetComponent<MeshFilter>();
@@ -347,6 +380,15 @@ public class HiddenTruckSystem : MonoBehaviour
     {
         var site = towed;
         Drop(false);
+        if (site.parkedVehicle != null)
+        {
+            // Your own old truck: nothing new to unlock, it just stays at the base's edge as scenery.
+            site.SetDelivered();
+            game.ui.ShowToast($"{site.Spec.name} оставлен на базе");
+            Sfx.Play2D(Sfx.Id.Unload);
+            Destroy(site.gameObject);
+            return;
+        }
         site.SetDelivered();
         bool isNew = baseController.UnlockTruck(site.truckId);
         game.ui.ShowToast(isNew

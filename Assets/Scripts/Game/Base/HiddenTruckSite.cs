@@ -21,6 +21,8 @@ public class HiddenTruckSite : MonoBehaviour
     public float Yaw { get; set; }
     public string PlacementNote { get; set; }
 
+    public SecretVehicle parkedVehicle;   // set for a parked copy of the player's old truck (towable, not a map site)
+
     public Phase PhaseNow { get; private set; }
     public TruckSpec Spec => TruckSpecs.Get(truckId);
 
@@ -75,6 +77,22 @@ public class HiddenTruckSite : MonoBehaviour
         if (PhaseNow != Phase.Revealed && PhaseNow != Phase.Towed) return;
         PhaseNow = towed ? Phase.Towed : Phase.Revealed;
         if (truckBox != null) truckBox.enabled = !towed;
+    }
+
+    // The player climbed out of this truck again: it stands uncovered where they left it, towable once more.
+    public void RestoreRevealed(Vector3 pos, float yaw)
+    {
+        sink = -1f;
+        PhaseNow = Phase.Revealed;
+        if (cover != null) cover.gameObject.SetActive(false);
+        if (coverBox != null) coverBox.enabled = false;
+        if (truck != null)
+        {
+            truck.gameObject.SetActive(true);
+            truck.position = pos;
+            truck.rotation = Quaternion.Euler(0f, yaw, 0f);
+        }
+        if (truckBox != null) truckBox.enabled = true;
     }
 
     public void SetDelivered()

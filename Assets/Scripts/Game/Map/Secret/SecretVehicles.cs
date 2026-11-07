@@ -102,6 +102,8 @@ public class SecretVehicle : MonoBehaviour
 {
     public string vehicleId;
     public GameObject model;
+    public HiddenTruckSite origin;   // left trucks: the wild-truck site this chassis was boarded from (null = player's own / secret)
+    public static HiddenTruckSite CurrentOrigin;   // origin site of the chassis the player drives now
     public bool left;           // the truck the player climbed out of: stays where it was left, E climbs back in
     public const float BoardRange = 11f;
 
@@ -169,14 +171,21 @@ public class SecretVehicle : MonoBehaviour
         if (!left) game.baseController.UnlockTruck(vehicleId);
         Vector3 at = transform.position;
         Quaternion rot = Quaternion.Euler(0f, model.transform.eulerAngles.y, 0f);
-        LeaveBehind(truck, at);                 // the truck being left stays where it stood (before the chassis switches)
+        var leaving = CurrentOrigin;
+        if (leaving != null)
+        {
+            // The truck being left was a found one: it goes back to its site as a towable wild truck.
+            leaving.RestoreRevealed(truck.transform.position, truck.transform.eulerAngles.y);
+        }
+        else LeaveBehind(truck, at);            // the truck being left stays where it stood (before the chassis switches)
+        CurrentOrigin = left ? origin : null;
         if (left) Destroy(gameObject);
         else model.SetActive(false);
         truck.Chassis.Select(vehicleId);
         var body = truck.Body;
         if (body != null)
         {
-            body.position = at + Vector3.up * 1.0f;
+            body.position = at + Vector3.up * (left ? 0.15f : 1.0f);   // a left truck stands at ride height already: +1 m per swap climbed into the sky
             body.rotation = rot;
             body.linearVelocity = Vector3.zero;
             body.angularVelocity = Vector3.zero;
@@ -190,7 +199,7 @@ public class SecretVehicle : MonoBehaviour
 
     // Leaves a visual copy of the player's current chassis where it stands (solid box, E climbs back in). Not saved.
     // `newAt` is where the boarded vehicle will appear: a truck parked too close is pushed clear of it.
-    static void LeaveBehind(TruckEntity truck, Vector3 newAt)
+    public static void LeaveBehind(TruckEntity truck, Vector3 newAt)
     {
         var ch = truck.Chassis;
         if (ch == null) return;
@@ -231,6 +240,9 @@ public class SecretVehicle : MonoBehaviour
         sv.vehicleId = cur.id;
         sv.model = clone;
         sv.left = true;
+        sv.origin = CurrentOrigin;
+        var gm = GameManager.Instance;
+        if (gm != null && gm.hiddenTrucks != null) gm.hiddenTrucks.AddParked(holder, cur.id, box, sv);
     }
 }
 
