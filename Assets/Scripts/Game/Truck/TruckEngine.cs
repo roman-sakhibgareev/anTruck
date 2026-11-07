@@ -13,7 +13,7 @@ public struct EngineBoost
 
 // ALL numbers of the Engine garage category live here (ENGINE_UPGRADES.md). Change prices / bonuses in this class only.
 // A stage bonus is additive on top of the engine's base, and stages add up: after stage 3 the stock engine is
-// torque x(1 + 0.10 + 0.15 + 0.25) = x1.5, top speed x(1 + 0 + 0.10 + 0.20) = x1.3.
+// torque x(1 + 0.20 + 0.30 + 0.50) = x2.0, top speed x(1 + 0 + 0.05 + 0.10) = x1.15 (2026-11-07: torque doubled, speed halved).
 public static class EngineConfig
 {
     public class EngineDef
@@ -43,15 +43,15 @@ public static class EngineConfig
     public static readonly EngineDef[] Engines =
     {
         new EngineDef { name = "Штатный двигатель", torque = 1f, speed = 1f, fuel = 1f, mass = 0f, swapPrice = 0 },
-        new EngineDef { name = "Дизель ТД-10 «Мамонт»", torque = 1.40f, speed = 1.08f, fuel = 1.18f, mass = 180f, swapPrice = 1050, extraCylinders = 2, turboSound = false,
+        new EngineDef { name = "Дизель ТД-10 «Мамонт»", torque = 1.80f, speed = 1.04f, fuel = 1.18f, mass = 180f, swapPrice = 1050, extraCylinders = 2, turboSound = false,
             cylinders = 10, vee = true, diesel = true, displacementL = 18.5f },
     };
 
     public static readonly StageDef[] Stages =
     {
-        new StageDef { name = "Ступень 1 — доводка", what = "расточка, форсунки, фильтр", price = 50, torque = 0.10f, speed = 0f, fuel = 0.03f, mass = 0f },
-        new StageDef { name = "Ступень 2 — впуск и выхлоп", what = "свободный впуск и прямоточный выхлоп", price = 150, torque = 0.15f, speed = 0.10f, fuel = 0.05f, mass = 10f },
-        new StageDef { name = "Ступень 3 — турбонаддув", what = "турбина, интеркулер", price = 300, torque = 0.25f, speed = 0.20f, fuel = 0.08f, mass = 40f, turbo = true },
+        new StageDef { name = "Ступень 1 — доводка", what = "расточка, форсунки, фильтр", price = 50, torque = 0.20f, speed = 0f, fuel = 0.03f, mass = 0f },
+        new StageDef { name = "Ступень 2 — впуск и выхлоп", what = "свободный впуск и прямоточный выхлоп", price = 150, torque = 0.30f, speed = 0.05f, fuel = 0.05f, mass = 10f },
+        new StageDef { name = "Ступень 3 — турбонаддув", what = "турбина, интеркулер", price = 300, torque = 0.50f, speed = 0.10f, fuel = 0.08f, mass = 40f, turbo = true },
     };
 
     public static int StageCount => Stages.Length;
