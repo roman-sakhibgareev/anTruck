@@ -107,9 +107,8 @@ public static class Evolution
         }
     }
     // Share of the body covered by stripes: grows with the tier.
-    // Stripes are off: the saturated bands covered the ant texture and read as a glow. Restore the old value to bring them back:
-    // tier <= 0 ? 0f : Mathf.Min(0.3f + 0.08f * tier, 0.62f).
-    public static float StripeCoverage(int tier) => 0f;
+    // Stripes are back (2026-11-07) with texture-preserving paint in Ps1Lit, so they no longer read as a glow.
+    public static float StripeCoverage(int tier) => tier <= 0 ? 0f : Mathf.Min(0.3f + 0.08f * tier, 0.55f);
     public static string Name(int tier) => names[Mathf.Clamp(tier, 0, MaxTier)];
 
     // Call when the hill-kill count changes (an anthill was destroyed).

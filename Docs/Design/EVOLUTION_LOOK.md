@@ -9,3 +9,4 @@ Known gaps: anthill dome still uses the old full tint (`AnthillView`); exploder/
 ## Implementation log
 - Stripes replace the full evolution tint on ants (shader + blocks).
 - 2026-10-28: stripes switched off (`StripeCoverage` returns 0) after a report that evolved ants "glow and lose the pixel texture"; old formula kept in a comment. Not play-tested.
+- 2026-11-07: stripes back on (user: evolved ants should be green / blue / red / black, they looked plain white-ish): coverage 0.38 / 0.46 / 0.55 / 0.55 for tiers 1-4, and the shader paint now keeps the texture luminance (`stripe colour * (0.3 + luma * 1.2)`, 85% blend) instead of a flat 90% colour, which is what read as a glow. Not play-tested; tune `StripeCoverage` / the paint line in `Ps1Lit.shader` if too strong.

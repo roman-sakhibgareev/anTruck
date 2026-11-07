@@ -237,7 +237,9 @@ Shader "Ps1/Lit"
                 {
                     float sv = i.posOS.z * _StripeParam.x + sin(i.posOS.x * 1.3 + i.posOS.y) * 0.3 + _StripeParam.y;
                     half sm = step(frac(sv), _StripeColor.a);
-                    tex.rgb = lerp(tex.rgb, (half3)_StripeColor.rgb, sm * 0.9h);
+                    // paint keeps the texture's light/dark detail (a flat colour read as a glow)
+                    half sl = dot(tex.rgb, half3(0.299h, 0.587h, 0.114h));
+                    tex.rgb = lerp(tex.rgb, (half3)_StripeColor.rgb * (0.3h + sl * 1.2h), sm * 0.85h);
                 }
                 half alpha = tex.a * i.alpha;
             #if defined(_ALPHATEST_ON)
