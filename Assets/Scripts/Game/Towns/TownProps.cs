@@ -89,21 +89,20 @@ public static class TownProps
         return root;
     }
 
-    // Survivors' flare on a roof: a red light and a stick (the light flickers in TownSystem).
-    public static Light Flare(Transform parent, Vector3 world)
+    // Survivors on a roof: a launcher tube, a few seated survivors, and a signal rocket that is fired every
+    // ~22 s, hangs red in the sky and slowly sinks (SignalFlareFx). Returns the root (destroy it to end the signal).
+    public static GameObject Flare(Transform parent, Vector3 roof, float halfW, float halfD)
     {
         var root = new GameObject("SurvivorFlare");
         root.transform.SetParent(parent, false);
-        root.transform.position = world;
-        Prim(PrimitiveType.Cylinder, root.transform, new Vector3(0f, 0.5f, 0f), new Vector3(0.08f, 0.5f, 0.08f), M("Mat_Poi_Dark_Metal", new Color(0.2f, 0.19f, 0.18f), 0.2f));
-        var head = Prim(PrimitiveType.Sphere, root.transform, new Vector3(0f, 1.1f, 0f), Vector3.one * 0.35f, M("Mat_Town_Flare", new Color(1f, 0.25f, 0.15f), 0.9f));
-        var l = new GameObject("Light").AddComponent<Light>();
-        l.transform.SetParent(head.transform, false);
-        l.type = LightType.Point;
-        l.color = new Color(1f, 0.3f, 0.2f);
-        l.range = 40f;
-        l.intensity = 4f;
-        return l;
+        root.transform.position = roof;
+        Prim(PrimitiveType.Cylinder, root.transform, new Vector3(0.9f, 0.4f, 0.9f), new Vector3(0.12f, 0.4f, 0.12f), M("Mat_Poi_Dark_Metal", new Color(0.2f, 0.19f, 0.18f), 0.2f), false, "Launcher");
+        float rx = Mathf.Clamp(halfW * 0.5f, 0.8f, 3f), rz = Mathf.Clamp(halfD * 0.5f, 0.8f, 3f);
+        Vector3[] spots = { new Vector3(-rx, 0f, -rz * 0.3f), new Vector3(rx * 0.1f, 0f, rz), new Vector3(-rx * 0.2f, 0f, -rz), new Vector3(rx * 0.7f, 0f, -rz * 0.5f) };
+        for (int i = 0; i < spots.Length; i++)
+            Survivor(root.transform, spots[i], 40f * i + 15f, i);
+        root.AddComponent<SignalFlareFx>().Init(M("Mat_Town_Flare", new Color(1f, 0.25f, 0.15f), 0.9f));
+        return root;
     }
 
     // A seated survivor (placeholder primitives): body + head + arms, sitting on a truck roof. Local frame: feet at 0.
@@ -338,5 +337,70 @@ public static class TownProps
         muzzle.SetParent(turret, false);
         muzzle.localPosition = new Vector3(0f, 1.05f, 2.4f);
         return turret;
+    }
+}
+
+
+// Fires a red signal rocket from the roof, lets it hang and sink slowly while it burns, fades, repeats.
+public class SignalFlareFx : MonoBehaviour
+{
+    const float Period = 24f, RiseT = 2.5f, BurnT = 19f, FadeT = 2.5f;
+    const float Apex = 95f, SinkSpeed = 2.8f;
+    Transform head;
+    Light light;
+    float t;
+
+    public void Init(Material mat)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        Object.Destroy(go.GetComponent<Collider>());
+        go.name = "SignalRocket";
+        go.transform.SetParent(transform, false);
+        // Flat, fog-free glow: the lit PS1 material went black at night and sank into the fog far away.
+        var glow = new Material(Shader.Find("Sprites/Default")) { name = "Mat_Town_FlareGlow", color = new Color(1f, 0.35f, 0.2f, 1f) };
+        go.GetComponent<Renderer>().sharedMaterial = glow;
+        go.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        head = go.transform;
+        light = new GameObject("Light").AddComponent<Light>();
+        light.transform.SetParent(head, false);
+        light.type = LightType.Point;
+        light.color = new Color(1f, 0.25f, 0.15f);
+        light.shadows = LightShadows.None;
+        t = Period - 1f;   // first rocket goes up almost at once
+    }
+
+    void Update()
+    {
+        t += Time.deltaTime;
+        if (t >= Period) t -= Period;
+        if (t < RiseT)
+        {
+            float k = t / RiseT;
+            Place(Apex * (1f - (1f - k) * (1f - k)), 0.7f, 2.5f, 90f);
+        }
+        else if (t < RiseT + BurnT)
+        {
+            float b = t - RiseT;
+            float flick = 0.85f + 0.3f * Mathf.PerlinNoise(Time.time * 7f, 0.3f);
+            Place(Apex - SinkSpeed * b, 2.2f, 6f * flick, 150f);
+        }
+        else if (t < RiseT + BurnT + FadeT)
+        {
+            float f = 1f - (t - RiseT - BurnT) / FadeT;
+            Place(Apex - SinkSpeed * BurnT, 2.2f * f + 0.2f, 6f * f, 150f);
+        }
+        else head.gameObject.SetActive(false);
+    }
+
+    void Place(float y, float size, float intensity, float range)
+    {
+        if (!head.gameObject.activeSelf) head.gameObject.SetActive(true);
+        head.position = transform.position + Vector3.up * y;
+        // grows with the camera distance so the flare stays a readable dot from across the map
+        var cam = Camera.main;
+        float far = cam != null ? Vector3.Distance(cam.transform.position, head.position) * 0.012f : 0f;
+        head.localScale = Vector3.one * Mathf.Max(size, far);
+        light.intensity = intensity;
+        light.range = range;
     }
 }

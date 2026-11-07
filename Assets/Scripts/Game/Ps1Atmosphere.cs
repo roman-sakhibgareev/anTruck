@@ -67,7 +67,7 @@ public class Ps1Atmosphere : MonoBehaviour
         // Horror fog: dark, sickly grey-green murk instead of a pale haze. Distant things sink into gloom, not white.
         float bad = Mathf.Max(cloud, rain);
         Color dayH = Color.Lerp(new Color(0.20f, 0.24f, 0.21f), new Color(0.26f, 0.29f, 0.28f), bad);
-        Color nightH = new Color(0.02f, 0.03f, 0.05f);   // moonlit blue haze, not black
+        Color nightH = new Color(0.07f, 0.09f, 0.14f);   // moonlit blue haze, not black (far objects fade into it; 0.02 read as pitch black)
         Color horizon = Color.Lerp(nightH, dayH, glow);
         horizon = Color.Lerp(horizon, new Color(0.32f, 0.09f, 0.06f), dusk * 0.6f * (1f - bad * 0.5f));   // dried-blood dusk
         // Fog weather is a pale white murk by day and a dim blue-grey at night (it was near-black: a black screen at night).
