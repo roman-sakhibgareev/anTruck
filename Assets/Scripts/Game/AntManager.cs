@@ -1855,7 +1855,7 @@ public partial class AntManager : MonoBehaviour
             else a.renderers[0].SetPropertyBlock(null);
             return;
         }
-        var block = flash ? flashBlock : a.eliteBlock != null ? a.eliteBlock : a.tier > 0 ? TierBlock(a) : null;
+        var block = flash ? flashBlock : a.eliteBlock != null ? RoleStripeBlock(a) : a.tier > 0 ? TierBlock(a) : null;
         foreach (var r in a.renderers) r.SetPropertyBlock(block);
     }
 
@@ -1886,6 +1886,32 @@ public partial class AntManager : MonoBehaviour
         if (kind == 2) return;
         if (kind == 1)
         {
+    // Exploder / leafcutter / burrower / spitter paint the whole model with a role colour (shared block); an evolved one
+    // needs its tier stripes on top of that, so a (role block, tier, variant) copy is cached.
+    readonly Dictionary<long, MaterialPropertyBlock> roleStripeBlocks = new Dictionary<long, MaterialPropertyBlock>();
+
+    MaterialPropertyBlock RoleStripeBlock(Ant a)
+    {
+        var src = a.eliteBlock;
+        if (a.tier <= 0 || a.cube) return src;
+        Color baseCol;
+        if (src == exploderBlock) baseCol = new Color(1f, 0.6f, 0.2f);
+        else if (src == leafBlock) baseCol = new Color(0.6f, 0.95f, 0.45f);
+        else if (src == burrowerBlock) baseCol = new Color(0.8f, 0.6f, 0.4f);
+        else if (src == spitterBlock) baseCol = new Color(0.75f, 1f, 0.3f);
+        else return src;   // elite blocks already carry their stripes
+        int variant = (a.GetHashCode() & 0x7fffffff) % StripeVariants;
+        long key = ((long)(int)a.Role * 16 + a.tier) * 16 + variant;
+        if (!roleStripeBlocks.TryGetValue(key, out var b))
+        {
+            b = new MaterialPropertyBlock();
+            b.SetColor(BaseColorId, baseCol);
+            SetStripes(b, a.tier, variant);
+            roleStripeBlocks[key] = b;
+        }
+        return b;
+    }
+
             MakeElite(a, data.affixes, data.name);
             return;
         }
