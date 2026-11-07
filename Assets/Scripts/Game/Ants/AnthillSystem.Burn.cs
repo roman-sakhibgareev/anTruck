@@ -45,10 +45,13 @@ public partial class AnthillSystem
             h.burnTick -= step;
             if (h.burnTick > 0f) continue;
             h.burnTick = 0.5f;
-            DamageAnthill(h, h.burnStacks * AmmoInfo.FireDps * AmmoInfo.DotTick, h.burnSource);
+            float height = h.view != null ? h.view.Height : 3f;
+            float dot = h.burnStacks * AmmoInfo.FireDps * AmmoInfo.DotTick;
+            // Orange number like on burning ants (merged per hill by DamageNumbersFx).
+            DamageNumbersFx.Show(h.id, h.position + Vector3.up * (height + 1.5f), dot * Difficulty.PlayerDamage(h.burnSource), DamageNumbersFx.Kind.Fire, false);
+            DamageAnthill(h, dot, h.burnSource);
             if (h.IsRuins || h.removed) continue;
             // Flames over the dome and a column of dark smoke.
-            float height = h.view != null ? h.view.Height : 3f;
             for (int k = 0; k < 2; k++)
             {
                 Vector2 c = Random.insideUnitCircle * h.radius * 0.6f;
