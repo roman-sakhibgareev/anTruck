@@ -49,3 +49,4 @@ The first ant/hill pass rebuilt bodies from primitives (ellipsoids per bone) and
 - Ants: `Docs/Blender/scripts/ps1_lowpoly_ants.py` (LOD0 x0.30 min 700, LOD1 x0.5, LOD2 as is, limbs x0.4, shield discs x0.5). Worker 4.9k -> 1.5k tris. Shield limbs include the 4 `Disc_Shard_*` pieces (the first pass dropped them). Every limb/marker Lcl value diffed against the original FBX.
 - Hills/abominations: `ps1_lowpoly_static.py <in> <out> 0.1` (67k -> 6k for L9). Originals come from git (`24e631b^`).
 Note: the originals were only ~5-10k tris; the visible "high-poly look" came mostly from smooth shading + raw materials (see gib fix).
+- 2026-11-07: ants "glowing from time to time": a freshly created model showed raw glossy FBX materials until the once-a-second PS1 sweep reached it; `AntManager.CreateModel` now converts renderer materials at creation (`Ps1WorldApplier.ToPs1`). Not play-tested.

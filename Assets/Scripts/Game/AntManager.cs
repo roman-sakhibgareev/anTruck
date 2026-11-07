@@ -3683,6 +3683,9 @@ public partial class AntManager : MonoBehaviour
         float s = GameSettings.AntViewScale;
         if (Mathf.Approximately(s, lodViewScale)) return;
         lodViewScale = s;
+        // The PS1 sweep runs once a second: a fresh model would show its raw glossy FBX materials ("glowing ant") until then.
+        foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+            if (r is SkinnedMeshRenderer || r is MeshRenderer) r.sharedMaterials = Ps1WorldApplier.ToPs1(r.sharedMaterials);
         if (antRoot == null) return;
         foreach (var g in antRoot.GetComponentsInChildren<LODGroup>(true)) ApplyLodTransitions(g);
     }
