@@ -506,7 +506,10 @@ public class CarController : MonoBehaviour
         // Traction control: the more the driven wheels spin past the grip, the more the engine is cut.
         float spin = Mathf.Max(Mathf.Abs(slipForward[2]), Mathf.Abs(slipForward[3]));
         if (frontDriveShare > 0f) spin = Mathf.Max(spin, Mathf.Abs(slipForward[0]), Mathf.Abs(slipForward[1]));
-        motor *= Mathf.Lerp(1f, Mathf.Clamp01(1f - (spin - 0.45f) * 2.5f) * 0.65f + 0.35f * Mathf.Clamp01(1f - (spin - 0.45f)), t.tractionControl);
+        // Loose ground (dirt, grass, field) or heavy rain: a weaker cut, so the drive wheels can keep spinning while rolling.
+        float rain = WeatherSystem.Instance != null ? WeatherSystem.Instance.Rain : 0f;
+        float tc = t.tractionControl * (surfaces[2] != Surface.Road || rain > 0.5f ? looseTractionControl : 1f);
+        motor *= Mathf.Lerp(1f, Mathf.Clamp01(1f - (spin - 0.45f) * 2.5f) * 0.65f + 0.35f * Mathf.Clamp01(1f - (spin - 0.45f)), tc);
         if (throttle <= 0.01f) motor = 0f;   // a released pedal never drives
         float cap = profile.topSpeed * power * 1.03f;
         if (!nitro && nitroBlend <= 0f && Mathf.Abs(forwardSpeed) > cap && Mathf.Sign(forwardSpeed) == Mathf.Sign(motor)) motor = 0f;
@@ -697,13 +700,17 @@ public class CarController : MonoBehaviour
     [Header("Wheel spin effect")]
     [Tooltip("Longitudinal slip above which a driven wheel counts as spinning.")]
     public float wheelSpinSlip = 0.55f;
+    [Tooltip("Share of the traction control left on loose ground / in heavy rain (1 = same as road).")]
+    [Range(0f, 1f)] public float looseTractionControl = 0.4f;
+    [Tooltip("Ground speed (m/s) above which the wheelspin effect stops.")]
+    public float wheelSpinMaxSpeed = 18f;
     readonly float[] nextSpinFx = new float[4];
 
     void EmitWheelSpin(int i)
     {
         if (Time.time < nextSpinFx[i] || !grounded[i] || throttleNow < 0.4f) return;
         float slip = Mathf.Abs(slipForward[i]);
-        if (slip < wheelSpinSlip || Mathf.Abs(ForwardSpeed) > 14f) return;
+        if (slip < wheelSpinSlip || Mathf.Abs(ForwardSpeed) > wheelSpinMaxSpeed) return;
         if (!Wheels[i].GetGroundHit(out WheelHit hit)) return;
         float k = Mathf.Clamp01((slip - wheelSpinSlip) / 0.8f);
         nextSpinFx[i] = Time.time + Mathf.Lerp(0.14f, 0.05f, k);
