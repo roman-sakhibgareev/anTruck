@@ -103,7 +103,7 @@ public class MenuUI : MonoBehaviour
     }
 
     // Build/version stamp in the bottom-right corner (see BuildInfo).
-    static void VersionLabel(Transform parent)
+    public static void VersionLabel(Transform parent)
     {
         var v = SovietUI.Label("Version", parent, 20, TextAnchor.LowerRight, false);
         v.text = BuildInfo.Label;

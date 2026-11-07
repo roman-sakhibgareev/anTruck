@@ -704,6 +704,7 @@ public class GameUI : MonoBehaviour
     void Build()
     {
         var root = UIFactory.Canvas("HUD", transform, 0);
+        MenuUI.VersionLabel(root);   // always visible (not only in the menus), so screenshots / reports name the build
         hud = new GameObject("Hud", typeof(RectTransform));
         hud.transform.SetParent(root, false);
         UIFactory.Stretch((RectTransform)hud.transform);
