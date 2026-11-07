@@ -21,7 +21,11 @@ public partial class AnthillSystem
     const float DirRelaxMin = 60f, DirRelaxMax = 180f;
     const float DirBudgetMin = 30f;            // one L1 raid (28 soldiers) always fits
     const int DirProvokeKills = 25;
-    const float DirProvokeRating = 0.35f;
+    const float DirProvokeRating = 2f;           // truck strength no longer provokes (2 = never; it is 0..1)
+    // How much the truck's own strength raises the pressure (was 0.4: buying guns turned the game into tower defence).
+    const float DirRatingWeight = 0.1f;
+    // Hills farther than this from the base never send raids on Standard / Very easy: they spend their ants spreading.
+    const float DirRaidRange = 1200f;
     const float DirDpsLow = 30f, DirDpsHigh = 2500f;   // effective DPS (splash, ammo, reloads counted)
 
     float dirTruckHurt, dirBaseHurt, dirDeaths, dirKillHeat, dirHillHeat;
@@ -60,7 +64,7 @@ public partial class AnthillSystem
     // POIs held by ants embolden them. Measured 2026-11-03 (untouched game): share 0 at start, 0.2 by ~20 min,
     // plateau 0.3 for 5+ h. 0.35 -> about +0.16 pressure at the plateau, 0 when the player has cleared them all.
     const float DirPoiWeight = 0.35f;
-    public float Pressure => Mathf.Clamp01((0.15f + 0.45f * Dominance + 0.4f * dirRating + 0.3f * dirCamp + 0.15f * StyleFast + DirPoiWeight * TownSystem.InfestedShare) * NightMul * DirAnger * Balance.Anger)
+    public float Pressure => Mathf.Clamp01((0.15f + 0.45f * Dominance + DirRatingWeight * dirRating + 0.3f * dirCamp + 0.15f * StyleFast + DirPoiWeight * TownSystem.InfestedShare) * NightMul * DirAnger * Balance.Anger)
                              * (1f - Stress) * Difficulty.PressureMul;
     public float AttackBudget => dirBudget;
     public int Attackers => dirAttackers;
@@ -78,7 +82,7 @@ public partial class AnthillSystem
     {
         dirTruckHurt = dirBaseHurt = dirDeaths = dirKillHeat = dirHillHeat = 0f;
         dirLastKills = dirLastHills = -1;
-        dirWasDead = dirRelaxing = dirProvoked = false;
+        dirWasDead = dirRelaxing = dirProvoked = false; dirWaveSize = 0f; dirWaveGapUntil = -1f;
         dirRelaxUntil = -1f; dirRelaxPeak = 0f;
         dirPeakRating = dirRating = 0f; dirRatingTimer = 0f;
         dirAttackers = 0; dirBudget = DirBudgetMin;
@@ -215,16 +219,30 @@ public partial class AnthillSystem
     }
 
     // A muster wave that set off is over: a breather, longer after a big wave.
-    void DirectorWaveEnded(int launched)
+    // Waves, not a stream: a failed wave of N ants is followed (after a long pause) by one of N + 20%; a won wave
+    // lets the size fall back a little. Not saved (a loaded game starts again from the base size).
+    float dirWaveSize, dirWaveGapUntil = -1f;
+    const float DirWaveGrowth = 1.2f, DirWaveGapMin = 300f, DirWaveGapMax = 600f;
+
+    void DirectorWaveEnded(int launched, int outcome)
     {
         if (!Difficulty.Directed) return;
         EnterRelax(Mathf.Clamp01(launched / Mathf.Max(1f, (float)settings.RaidMax)));
+        float cap = Mathf.Max(settings.RaidBase, settings.RaidMax);
+        if (outcome < 0) dirWaveSize = Mathf.Min(cap, Mathf.Max(launched, dirWaveSize) * DirWaveGrowth);
+        else if (outcome > 0) dirWaveSize = Mathf.Max(settings.RaidBase, launched * settings.RaidDecay);
+        dirWaveGapUntil = GameTime + Mathf.Lerp(DirWaveGapMin, DirWaveGapMax, Mathf.Clamp01(launched / Mathf.Max(1f, (float)settings.RaidMax)));
     }
+
+    // Size of the next wave: the grown size after failures, never below what the hill itself would send.
+    float DirectorWaveTarget(float hillTarget) => Mathf.Max(hillTarget, dirWaveSize);
 
     // Standard / Very easy: may a raid of this many ants set off now?
     bool DirectorAllowsRaid(int size)
     {
         if (dirRelaxing) return false;
+        // The pause between waves; ants of a wave that is still gathering may keep joining it.
+        if (GameTime < dirWaveGapUntil && musters.Count == 0) return false;
         return dirAttackers + size <= dirBudget;
     }
 

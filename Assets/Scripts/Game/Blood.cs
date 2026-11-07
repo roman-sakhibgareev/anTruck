@@ -47,7 +47,10 @@ public class Blood : MonoBehaviour
     const int BatchSize = 1000;
 
     Mesh quad;
-    Material material, decalMaterial;
+    Material material, decalMaterial, queenMaterial;
+    // Dark-blue drops left behind a queen on the move: a ring buffer (the oldest drop is overwritten), not saved.
+    readonly Matrix4x4[] queenDrops = new Matrix4x4[256];
+    int queenHead, queenCount;
     Particle[] particles = new Particle[MaxParticles];
     int particleCount;
     struct Decal
@@ -110,6 +113,22 @@ public class Blood : MonoBehaviour
         if (instance != null && Enabled) instance.SpawnCloud(point, scale, power);
     }
 
+    // One dark-blue drop on the ground behind a queen (her blood is not the green of the workers').
+    public static void QueenDrop(Vector3 ground, Vector3 normal, float size)
+    {
+        if (instance != null && Enabled && instance.queenMaterial != null) instance.AddQueenDrop(ground, normal, size);
+    }
+
+    void AddQueenDrop(Vector3 ground, Vector3 normal, float size)
+    {
+        decalLift = decalLift > 0.045f ? 0.012f : decalLift + 0.0025f;
+        Vector3 pos = ground + normal * (0.035f + decalLift);
+        var rot = Quaternion.LookRotation(-normal, Quaternion.AngleAxis(Range(0f, 360f), normal) * Vector3.forward);
+        queenDrops[queenHead] = Matrix4x4.TRS(pos, rot, new Vector3(size, size, 1f));
+        queenHead = (queenHead + 1) % queenDrops.Length;
+        if (queenCount < queenDrops.Length) queenCount++;
+    }
+
     // Puddle where something died.
     public static void Pool(Vector3 position, float size)
     {
@@ -138,6 +157,7 @@ public class Blood : MonoBehaviour
         if (shader == null) shader = Shader.Find("Unlit/Transparent Cutout");
         material = MakeMaterial(Resources.Load<Material>("Blood/BloodSpray"), shader, new Color(0.38f, 0.42f, 0.14f), MakeSplat(1));
         decalMaterial = MakeMaterial(Resources.Load<Material>("Blood/BloodDecal"), shader, new Color(0.22f, 0.26f, 0.08f), MakeSplat(2));
+        queenMaterial = MakeMaterial(Resources.Load<Material>("Blood/BloodDecal"), shader, new Color(0.03f, 0.07f, 0.34f), MakeSplat(3));
         cloudMaterial = MakeCloudMaterial();
         puffProps = new MaterialPropertyBlock();
     }
@@ -622,5 +642,8 @@ public class Blood : MonoBehaviour
             }
         }
         if (n > 0) Graphics.DrawMeshInstanced(quad, 0, decalMaterial, batch, n, null, UnityEngine.Rendering.ShadowCastingMode.Off, false);
+
+        if (queenCount > 0 && queenMaterial != null)
+            Graphics.DrawMeshInstanced(quad, 0, queenMaterial, queenDrops, queenCount, null, UnityEngine.Rendering.ShadowCastingMode.Off, false);
     }
 }

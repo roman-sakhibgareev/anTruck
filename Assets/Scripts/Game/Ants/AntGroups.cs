@@ -54,6 +54,7 @@ public abstract class AntGroup
     public float queenHealth;
     public float queenMaxHealth;
     public AntManager.Ant queenAnt;    // materialized queen, or null
+    public Vector3 queenTrailPos;      // where the queen last dropped blood on her trail
 
     // Fight bookkeeping of the materialized ants (Time.time): when the group's attack began and
     // when a soldier (or the queen) last reached the truck. Workers wait for the soldiers.

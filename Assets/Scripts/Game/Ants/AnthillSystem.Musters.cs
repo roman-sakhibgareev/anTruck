@@ -72,7 +72,7 @@ public partial class AnthillSystem
                 if (!Provoked) return true;               // nobody picked a fight yet: no waves gather
                 float room = BudgetRoom;
                 if (room < baseSize) return true;
-                target = Mathf.Min(target, room);
+                target = Mathf.Min(DirectorWaveTarget(target), room);
             }
             m = new RaidMuster { anchor = h.position, target = target, created = now };
         }
@@ -182,7 +182,7 @@ public partial class AnthillSystem
         }
         if (m.phase > 0)
         {
-            DirectorWaveEnded(m.launched);   // a wave that set off ends: the ants relax (Standard / Very easy)
+            DirectorWaveEnded(m.launched, outcome);   // a wave that set off ends: the ants relax (Standard / Very easy)
             if (outcome > 0) MusterSuccesses++;
             else if (outcome < 0) MusterFailures++;
         }

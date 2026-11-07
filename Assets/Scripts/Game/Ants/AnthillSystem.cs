@@ -123,6 +123,7 @@ public partial class AnthillSystem : MonoBehaviour
         using (MkTactics.Auto()) UpdateTactics(dt);
         using (MkWalls.Auto()) UpdateWalls(dt);
         UpdateBurning(dt);
+        UpdateQueenTrails();
         using (MkMove.Auto()) MoveGroups(dt);
 
         simTimer += dt;
@@ -656,6 +657,7 @@ public partial class AnthillSystem : MonoBehaviour
     {
         if (!MayRaid(h)) return;
         if (BandsOn && !BandRaidRoll(h)) return;
+        if (Difficulty.Directed && !h.abomination && !h.giants && FlatDistance(h.position, BaseCenter) > DirRaidRange) return;
         var level = LevelOf(h);
         int raidSoldiers = NightMods.RaidSoldiers(settings, level.raidSoldiers);   // night: smaller raids, sooner
         if (SpareSoldiers(h) < raidSoldiers || h.Workers < level.raidWorkers) return;
