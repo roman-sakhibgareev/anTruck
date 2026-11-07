@@ -9,6 +9,8 @@ public class HiddenTruckSite : MonoBehaviour
     public enum Phase { Hidden, Revealed, Towed, Delivered }
 
     public string truckId;
+    public int copy;                 // 0 = the scene's site, 1.. = extra POI sites cloned at runtime (HiddenTruckSystem)
+    public bool Unplaced { get; set; } // an extra copy that found no POI spot: stays off
     public string coverName;
     public Transform truck;
     public Transform cover;

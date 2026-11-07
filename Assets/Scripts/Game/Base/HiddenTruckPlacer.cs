@@ -24,7 +24,9 @@ public static class HiddenTruckPlacer
     const int StrictAttempts = 2500, RelaxedAttempts = 2500;
     const float PoiChance = 0.5f;                   // share of trucks hidden in a POI (town / walled complex)
     const float PoiDistanceSlack = 900f;            // a POI this far off the truck's wanted distance still counts
-    const int PoiAttempts = 1500;                   // tries inside the POI before the ordinary search
+    const int PoiAttempts = 1500;
+    const int ExtraPoiTries = 14;                   // extra copies: POIs tried per truck
+    const float ExtraSpacing = 70f;                 // extra copies may share a POI (the 300 m spacing is for the open map)                   // tries inside the POI before the ordinary search
 
     static readonly Collider[] overlap = new Collider[8];
 
@@ -34,7 +36,8 @@ public static class HiddenTruckPlacer
         foreach (var s in sites)
         {
             var p = s.transform.position;
-            list.Add(new HiddenTruckSave { id = s.truckId, x = p.x, z = p.z, yaw = s.Yaw });
+            if (s.Unplaced) continue;
+            list.Add(new HiddenTruckSave { id = s.truckId, copy = s.copy, x = p.x, z = p.z, yaw = s.Yaw });
         }
         return list.ToArray();
     }
@@ -49,13 +52,13 @@ public static class HiddenTruckPlacer
         foreach (var s in sites)
         {
             HiddenTruckSave hit = null;
-            if (saved != null) foreach (var r in saved) if (r.id == s.truckId) hit = r;
+            if (saved != null) foreach (var r in saved) if (r.id == s.truckId && r.copy == s.copy) hit = r;
             if (hit != null) Apply(s, terrain, hit.x, hit.z, hit.yaw);
             else open.Add(s);
         }
         if (open.Count == 0) return;
 
-        open.Sort((a, b) => SpecIndex(a).CompareTo(SpecIndex(b)));
+        open.Sort((a, b) => a.copy != b.copy ? a.copy.CompareTo(b.copy) : SpecIndex(a).CompareTo(SpecIndex(b)));
         var rng = new System.Random(game.Seed ^ 0x517A3D);
         var taken = new List<Vector2>();
         foreach (var s in sites)
@@ -74,16 +77,39 @@ public static class HiddenTruckPlacer
             var s = open[i];
             float want = Mathf.Lerp(NearestDistance, FarthestDistance, Mathf.Clamp01((SpecIndex(s) - 1) / (float)Mathf.Max(1, TruckSpecs.All.Length - 2)));
             PoiSite? poi = null;
-            if (rng.NextDouble() < PoiChance && PickPoi(freePois, want, out int pi))
+            // Extra copies always stand in a POI (nearest free one, any distance); the scene's own site rolls PoiChance.
+            bool extra = s.copy > 0;
+            if (!extra && rng.NextDouble() < PoiChance && PickPoi(freePois, want, PoiDistanceSlack, out int pi))
             {
                 poi = freePois[pi];
                 freePois.RemoveAt(pi);
             }
-            if (TryFind(s, terrain, game, want, poi, taken, rng, out Vector3 pos, out float yaw, out string how))
+            Vector3 pos = default; float yaw = 0f; string how = "";
+            bool found;
+            if (extra)
+            {
+                // Try POIs nearest-first (free ones, then any non-village POI again): up to ExtraPoiTries POIs, trucks may share a big POI.
+                found = false;
+                var cand = new List<PoiSite>(freePois);
+                foreach (var site in PoiSystem.Sites) if (site.kind != PoiKind.Village && !cand.Contains(site)) cand.Add(site);
+                cand.Sort((a, b) => Mathf.Abs(a.center.magnitude - want).CompareTo(Mathf.Abs(b.center.magnitude - want)));
+                for (int c = 0; c < cand.Count && c < ExtraPoiTries && !found; c++)
+                {
+                    found = TryFind(s, terrain, game, want, cand[c], taken, rng, ExtraSpacing, out pos, out yaw, out how);
+                    if (found) freePois.Remove(cand[c]);
+                }
+            }
+            else found = TryFind(s, terrain, game, want, poi, taken, rng, MinSiteSpacing, out pos, out yaw, out how);
+            if (found)
             {
                 Apply(s, terrain, pos.x, pos.z, yaw);
                 taken.Add(new Vector2(pos.x, pos.z));
                 s.PlacementNote = how;
+            }
+            else if (extra)
+            {
+                s.Unplaced = true;
+                s.PlacementNote = "extra copy: no POI spot";
             }
             else
             {
@@ -96,10 +122,10 @@ public static class HiddenTruckPlacer
     }
 
     // The free POI whose distance from the base is closest to the truck's wanted distance (within PoiDistanceSlack).
-    static bool PickPoi(List<PoiSite> pois, float want, out int index)
+    static bool PickPoi(List<PoiSite> pois, float want, float slack, out int index)
     {
         index = -1;
-        float best = PoiDistanceSlack;
+        float best = slack;
         for (int i = 0; i < pois.Count; i++)
         {
             float d = Mathf.Abs(pois[i].center.magnitude - want);
@@ -117,7 +143,7 @@ public static class HiddenTruckPlacer
     // ---------- search ----------
 
     static bool TryFind(HiddenTruckSite site, Terrain terrain, GameManager game, float wantDist, PoiSite? poi, List<Vector2> taken,
-        System.Random rng, out Vector3 pos, out float yaw, out string how)
+        System.Random rng, float spacing, out Vector3 pos, out float yaw, out string how)
     {
         pos = default;
         yaw = 0f;
@@ -131,9 +157,11 @@ public static class HiddenTruckPlacer
         bool preferWild = poi == null && !wantVillage && rng.NextDouble() < 0.5;
         // A POI truck first tries spots inside its POI (against a building or a fence), then the ordinary search.
         int poiTries = poi != null ? PoiAttempts : 0;
+        bool poiOnly = site.copy > 0;   // extra copies never fall back to the open map
         for (int attempt = 0; attempt < poiTries + StrictAttempts + RelaxedAttempts; attempt++)
         {
             bool inPoi = attempt < poiTries;
+            if (poiOnly && attempt >= poiTries) break;
             int a = attempt - poiTries;
             bool strict = inPoi || a < StrictAttempts;
             Vector2 p;
@@ -155,7 +183,7 @@ public static class HiddenTruckPlacer
             }
             if (Mathf.Abs(p.x) > half || Mathf.Abs(p.y) > half) continue;
             bool apart = true;
-            foreach (var q in taken) if ((q - p).sqrMagnitude < MinSiteSpacing * MinSiteSpacing) { apart = false; break; }
+            foreach (var q in taken) if ((q - p).sqrMagnitude < spacing * spacing) { apart = false; break; }
             if (!apart) continue;
             if (!OutsideAntLand(game, settings, p)) continue;
             bool inVillage = InVillage(settings, p, 60f);
@@ -338,5 +366,6 @@ public static class HiddenTruckPlacer
 public class HiddenTruckSave
 {
     public string id;
+    public int copy;   // 0 = the truck's own site, 1.. = extra POI copies (old saves have none)
     public float x, z, yaw;
 }

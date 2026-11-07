@@ -20,6 +20,8 @@ public class HiddenTruckSystem : MonoBehaviour
     [Tooltip("Hitch to the towed truck's front eyes, m.")]
     public float hookRange = 8f;
     public float hintRange = 30f;
+    [Tooltip("The player's truck this close (m) to the wild truck can climb into it (Q).")]
+    public float boardRange = 11f;
     [Tooltip("Extra drag on the towing truck.")]
     public float towDamping = 0.2f;
     public float maxTrailerAngle = 75f;
@@ -38,8 +40,25 @@ public class HiddenTruckSystem : MonoBehaviour
 
     void Awake()
     {
-        sites = FindObjectsByType<HiddenTruckSite>(FindObjectsInactive.Include);
+        var originals = FindObjectsByType<HiddenTruckSite>(FindObjectsInactive.Include);
+        var all = new System.Collections.Generic.List<HiddenTruckSite>(originals);
+        // Extra spots in POIs: every truck type also stands in ExtraCopies more places (clones of its site, placed by HiddenTruckPlacer).
+        foreach (var o in originals)
+        {
+            for (int c = 1; c <= ExtraCopies; c++)
+            {
+                var go = Instantiate(o.gameObject, o.transform.position, o.transform.rotation, o.transform.parent);
+                go.name = o.name + "_x" + c;
+                var site = go.GetComponent<HiddenTruckSite>();
+                site.copy = c;
+                all.Add(site);
+            }
+        }
+        sites = all.ToArray();
     }
+
+    public const int ExtraCopies = 2;       // x3 spots per truck type
+    const int SpareBio = 400;               // reward for towing / boarding a truck type you already own
 
     // New game / loaded save: put every truck on its spot (saved ones where they were, the rest
     // rolled from the game's seed), then reset the phases like Refresh.
@@ -61,7 +80,9 @@ public class HiddenTruckSystem : MonoBehaviour
         Drop(false);
         foreach (var s in sites)
         {
-            if (baseController.IsTruckUnlocked(s.truckId)) s.SetDelivered();
+            if (s.Unplaced) { s.SetDelivered(); continue; }
+            // Extra copies are always back under cover on load (they "respawn"); only the scene's own site is gone once owned.
+            if (s.copy == 0 && baseController.IsTruckUnlocked(s.truckId)) s.SetDelivered();
             else s.ResetToHidden();
         }
     }
@@ -106,8 +127,55 @@ public class HiddenTruckSystem : MonoBehaviour
             if (d < best) { best = d; near = s; }
         }
         if (near == null) return null;
-        if (best <= hookRange) return $"<b>E</b> — взять {near.Spec.name} на буксир";
-        return $"{near.Spec.name}: подъедь кормой к передку грузовика";
+        string board = BoardableNear(tower) != null ? "    |    <b>Q</b> — сесть за руль" : "";
+        if (best <= hookRange) return $"<b>E</b> — взять {near.Spec.name} на буксир" + board;
+        return $"{near.Spec.name}: подъедь кормой к передку грузовика" + board;
+    }
+
+    // A revealed wild truck within boarding reach of the player's truck (null = none).
+    HiddenTruckSite BoardableNear(TruckEntity tower)
+    {
+        HiddenTruckSite best = null;
+        float bestD = boardRange;
+        foreach (var s in sites)
+        {
+            if (s.PhaseNow != HiddenTruckSite.Phase.Revealed || s.truck == null) continue;
+            float d = Flat(s.truck.position - tower.transform.position).magnitude;
+            if (d < bestD) { bestD = d; best = s; }
+        }
+        return best;
+    }
+
+    // Q: climb into the wild truck next to the player's truck. Like the secret vehicles: the chassis is unlocked for good,
+    // the truck switches to it with a full tank, the old one stays parked where it was (E climbs back in). Towing is the
+    // other way to get a truck (E). True = used.
+    public bool HandleBoard(TruckEntity truck)
+    {
+        if (game == null || truck != game.LocalTruck || !truck.IsAlive || truck.Chassis == null || truck.Loadout.Previewing) return false;
+        if (towed != null) { game.ui.ShowToast("Сначала отцепи буксируемый грузовик"); return true; }
+        var site = BoardableNear(truck);
+        if (site == null) return false;
+        var spec = site.Spec;
+        Vector3 at = site.truck.position;
+        Quaternion rot = Quaternion.Euler(0f, site.truck.eulerAngles.y, 0f);
+        if (!baseController.UnlockTruck(site.truckId)) game.biomass.Drop(at + Vector3.up * 1f, SpareBio);
+        SecretVehicle.LeaveBehind(truck, at);
+        site.SetDelivered();
+        truck.Chassis.Select(site.truckId);
+        var body = truck.Body;
+        if (body != null)
+        {
+            body.position = at + Vector3.up * 1.0f;
+            body.rotation = rot;
+            body.linearVelocity = Vector3.zero;
+            body.angularVelocity = Vector3.zero;
+            truck.transform.SetPositionAndRotation(body.position, body.rotation);
+        }
+        if (truck.Fuel != null) truck.Fuel.Fill();
+        game.ui.ShowToast($"{spec.name}: ты за рулём, бак полный");
+        Sfx.Play2D(Sfx.Id.Click);
+        game.Save();
+        return true;
     }
 
     // Where a towed truck hooks on: the last gun trailer's rear coupling when there is one, else the truck's own hitch.
@@ -283,7 +351,8 @@ public class HiddenTruckSystem : MonoBehaviour
         bool isNew = baseController.UnlockTruck(site.truckId);
         game.ui.ShowToast(isNew
             ? $"{site.Spec.name} доставлен на базу — теперь доступен в гараже!"
-            : $"{site.Spec.name} доставлен на базу");
+            : $"{site.Spec.name} доставлен на базу — запчасти: +{SpareBio} био");
+        if (!isNew) game.biomass.Drop(site.truck.position + Vector3.up * 1f, SpareBio);
         Sfx.Play2D(Sfx.Id.Unload);
         game.Save();
     }
