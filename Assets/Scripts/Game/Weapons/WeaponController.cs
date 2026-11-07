@@ -22,7 +22,7 @@ public class BaseWeaponStats : IWeaponStats
     public float Damage => weapon.damage;
     public float FireRate => weapon.fireRate;
     public float Range => weapon.range;
-    public float Spread => weapon.spread;
+    public float Spread => weapon.EffectiveSpread;
     public float TurnSpeed => weapon.TurnSpeed;
 }
 
@@ -37,12 +37,18 @@ public class WeaponController : MonoBehaviour
     public Transform yawPivot;
     public Transform pitchPivot;
     public Transform[] muzzles;
-    // ZU-23: coaxial 7.62 PKTs (WeaponDefinition.coax*): fire in step with the main gun on their own belt.
+    // ZU-23: coaxial 7.62 PKTs (WeaponDefinition.coax*): own belt, own rate and own reload; they shoot whenever the barrel
+    // is on a target (or the trigger is held), also while the main gun reloads.
     public Transform[] coaxMuzzles;
     WeaponDefinition coaxDef;
-    float coaxAcc, coaxReloadUntil;
+    float coaxAcc, coaxReloadUntil, coaxReloadStart, coaxRange;
+    bool coaxWants;
     int lastSalvo = 1;
     int coaxLeft = -1, coaxNext;
+    public bool HasCoax => weapon != null && weapon.coaxCount > 0 && coaxMuzzles != null && coaxMuzzles.Length > 0;
+    public int CoaxLeft => coaxLeft < 0 ? (weapon != null ? weapon.coaxMagazine : 0) : coaxLeft;
+    public int CoaxSize => weapon != null ? Mathf.Max(1, weapon.coaxMagazine) : 1;
+    public float CoaxReloadProgress => coaxReloadUntil > 0f && Time.time < coaxReloadUntil ? (Time.time - coaxReloadStart) / Mathf.Max(0.01f, coaxReloadUntil - coaxReloadStart) : -1f;
     [Tooltip("Rocket stubs in the tubes (<prefix>_Rocket_N, same order as the muzzles): hidden when fired, shown again while reloading.")]
     public Transform[] rocketStubs;
     [Tooltip("Rotating barrel cluster (<prefix>_Spin), spun about its local Z while firing.")]
@@ -234,6 +240,8 @@ public class WeaponController : MonoBehaviour
             TurnTowards(wantYaw, wantElevation, turn, dt);
 
             // The trigger always fires, even while the barrel is still slewing: shots leave along the barrel's current direction.
+            coaxWants = TriggerHeld;
+            coaxRange = reach;
             if (cooldown <= 0f && TriggerHeld)
             {
                 Fire(reach);
@@ -252,7 +260,9 @@ public class WeaponController : MonoBehaviour
             float error = Vector3.Angle(pitchPivot.forward, toAim);
             bool canFire = error <= (antTarget != null ? EarlyFireTolerance(point) : FireTolerance);
             // Turning (any angle): keep shooting while the barrel sweeps across other ants on the way.
-            if (!canFire && cooldown <= 0f && truckWeapon && slewFireAtAnyAnt) canFire = BarrelOnAnyAnt(range);
+            if (!canFire && (cooldown <= 0f || HasCoax) && truckWeapon && slewFireAtAnyAnt) canFire = BarrelOnAnyAnt(range);
+            coaxWants = canFire;
+            coaxRange = range;
             if (cooldown <= 0f && canFire)
             {
                 Fire(range);
@@ -276,6 +286,8 @@ public class WeaponController : MonoBehaviour
             }
         }
 
+        if (HasCoax) TickCoax(dt);
+        coaxWants = false;
         UpdateRocketVisuals(dt);
         recoil = Mathf.MoveTowards(recoil, 0f, dt * 8f);
         pitchPivot.localPosition = pitchRest - pitchPivot.localRotation * Vector3.forward * (recoil * weapon.recoil);
@@ -526,9 +538,28 @@ public class WeaponController : MonoBehaviour
     }
 
     // Truck weapons inside the hangar cannot target anything outside its walls (they would shoot through them).
+    static readonly RaycastHit[] hangarRays = new RaycastHit[16];
+
     bool BlockedByHangar(Vector3 point)
     {
-        if (!truckWeapon) return false;
+        if (!truckWeapon)
+        {
+            // Base turrets: no target whose line is cut by the hangar (the rounds would hit its roof and walls).
+            var all = Hangar.All;
+            Vector3 from = PivotPosition, seg = point - from;
+            float len = seg.magnitude;
+            if (len < 0.1f) return false;
+            Vector3 dir = seg / len;
+            for (int h = 0; h < all.Count; h++)
+            {
+                var b = all[h].OuterBounds;
+                if (!b.IntersectRay(new Ray(from, dir), out float enter) || enter > len) continue;
+                int n = Physics.RaycastNonAlloc(from, dir, hangarRays, len, ~0, QueryTriggerInteraction.Ignore);
+                for (int k = 0; k < n; k++)
+                    if (hangarRays[k].collider.GetComponentInParent<Hangar>() != null) return true;
+            }
+            return false;
+        }
         var gm = GameManager.Instance;
         var hangar = gm != null && gm.baseController != null ? gm.baseController.hangar : null;
         return hangar != null && hangar.IsInside(PivotPosition) && !hangar.IsInside(point);
@@ -570,8 +601,15 @@ public class WeaponController : MonoBehaviour
             flight = Vector3.Distance(origin, p) / speed;
             p = antTarget.AimPoint + v * flight;
         }
-        // Unguided rockets sink while coasting: aim a little high.
-        if (weapon.rocket && weapon.guidance == WeaponDefinition.Guidance.None) p.y += weapon.RocketDrop(flight);
+        if (weapon.rocket && weapon.guidance == WeaponDefinition.Guidance.None)
+        {
+            // Unguided rockets aim at the ground right under the ant (the blast gets it, a miss does not fly over), not at its body
+            // (anthills are aimed by HillPoint and are not affected). Then they sink while coasting: aim a little high.
+            var antMgr = AntManager.Instance;
+            float ground = (antMgr != null ? antMgr.GroundHeight(p) : antTarget.position.y) + 0.1f;
+            if (p.y > ground) p.y = ground;
+            p.y += weapon.RocketDrop(flight);
+        }
         return p;
     }
 
@@ -640,7 +678,6 @@ public class WeaponController : MonoBehaviour
         }
         if (truckWeapon) ProjectileSystem.NoteShot(ownerId * 32 + mountIndex,muzzle.position, forward, range);
         projectiles.MuzzleFlash(muzzle.position, forward, weapon.muzzleFlashSize * flashScale);
-        if (weapon.coaxCount > 0 && coaxMuzzles != null && coaxMuzzles.Length > 0) FireCoax(projectiles, forward, range, cards);
         recoil = 1f;
         ShotsFired++;
         if (truckWeapon) GunFeel(muzzle, barrels);
@@ -686,28 +723,41 @@ public class WeaponController : MonoBehaviour
     }
     float nextKick;
 
-    // Coaxial PKTs: shots per main shot = coax rate x guns / main rate; own belt, standard rounds, no splash.
-    void FireCoax(ProjectileSystem projectiles, Vector3 forward, float range, TruckStats cards)
+    // Coaxial PKTs: own timer (coax rate x guns), own belt and reload, standard rounds, no splash.
+    void TickCoax(float dt)
     {
+        var projectiles = ProjectileSystem.Instance;
+        if (projectiles == null) return;
         if (coaxDef == null)
         {
             coaxDef = Instantiate(weapon);
             coaxDef.damage = weapon.coaxDamage; coaxDef.pellets = 1; coaxDef.splashRadius = 0f; coaxDef.piercingChance = 0f; coaxDef.magazine = 0;
-            coaxDef.caliberMm = 7.62f; coaxDef.spread = 4f; coaxDef.tracerWidth = 0.05f; coaxDef.tracerLength = 1.1f; coaxDef.muzzleFlashSize = 0.22f; coaxDef.coaxCount = 0;
+            coaxDef.caliberMm = 7.62f; coaxDef.spread = 4f * WeaponDefinition.SpreadScale; coaxDef.tracerWidth = 0.05f; coaxDef.tracerLength = 1.1f; coaxDef.muzzleFlashSize = 0.22f; coaxDef.coaxCount = 0;
             coaxLeft = Mathf.Max(1, weapon.coaxMagazine);
         }
-        if (Time.time < coaxReloadUntil) return;
-        coaxAcc += weapon.coaxRate * weapon.coaxCount / Mathf.Max(0.01f, Stats.FireRate);
-        while (coaxAcc >= 1f)
+        // Empty belt: reload (runs whether or not it is shooting), then a full belt again.
+        if (coaxLeft <= 0)
+        {
+            if (coaxReloadUntil <= 0f) { coaxReloadStart = Time.time; coaxReloadUntil = Time.time + weapon.coaxReload; }
+            if (Time.time < coaxReloadUntil) return;
+            coaxLeft = Mathf.Max(1, weapon.coaxMagazine);
+            coaxReloadUntil = 0f;
+        }
+        if (!coaxWants) { coaxAcc = Mathf.Min(coaxAcc, 1f); return; }
+        TruckStats cards = null;
+        if (truckWeapon) { var truck = TruckEntity.Find(ownerId); if (truck != null) cards = truck.Stats; }
+        Vector3 forward = pitchPivot.forward;
+        coaxAcc += weapon.coaxRate * weapon.coaxCount * dt;
+        while (coaxAcc >= 1f && coaxLeft > 0)
         {
             coaxAcc -= 1f;
-            if (coaxLeft <= 0) { coaxLeft = Mathf.Max(1, weapon.coaxMagazine); coaxReloadUntil = Time.time + weapon.coaxReload; coaxAcc = 0f; return; }
             coaxLeft--;
             var m = coaxMuzzles[coaxNext++ % coaxMuzzles.Length];
             float dmg = coaxDef.damage * (Stats.Damage / Mathf.Max(0.01f, weapon.damage));   // cards scale it like the main gun
-            projectiles.Fire(coaxDef, ownerId, m.position, SpreadDirection(forward, coaxDef.spread), dmg * (cards != null ? cards.RollCrit(rng) : 1f), range, AmmoType.Standard, false, false, antTarget);
+            projectiles.Fire(coaxDef, ownerId, m.position, SpreadDirection(forward, coaxDef.spread), dmg * (cards != null ? cards.RollCrit(rng) : 1f), coaxRange, AmmoType.Standard, false, false, antTarget);
             projectiles.MuzzleFlash(m.position, forward, coaxDef.muzzleFlashSize * flashScale);
         }
+        if (coaxLeft <= 0) coaxAcc = 0f;
     }
 
     // Does the barrel line pass through a live, engageable ant within range right now (slew fire)?

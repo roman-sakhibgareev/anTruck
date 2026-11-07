@@ -73,6 +73,7 @@ public class GameUI : MonoBehaviour
     float lastHealth;
     float flashAlpha;
     float toastTimer;
+    bool toastFlash;
 
     void Awake()
     {
@@ -197,7 +198,7 @@ public class GameUI : MonoBehaviour
         }
         if (refreshText) aimModeText.text = manualAim ? SovietUI.Rich.Hi("РУЧНОЙ ОГОНЬ") + "  ЛКМ — стрелять,  ПКМ — прицел,  T — автоприцел" : "";
 
-        gauges.Update(Truck.Car, Truck.Fuel);
+        gauges.Update(Truck.Car, Truck.Fuel, Truck.Armor);
         WatchFuel();
         UpdateTargetMode();
         UpdateAmmo();
@@ -205,9 +206,14 @@ public class GameUI : MonoBehaviour
         UpdateQueenBars();
         UpdateHillBars();
         UpdateEliteMarkers();
+        // Bars and elite names are created lazily and land above the level-up cards: keep the cards on top.
+        if (levelUpPanel != null && levelUpPanel.activeSelf) levelUpPanel.transform.SetAsLastSibling();
 
         toastTimer -= Time.unscaledDeltaTime;
-        toastText.color = new Color(SovietUI.Cream.r, SovietUI.Cream.g, SovietUI.Cream.b, Mathf.Clamp01(toastTimer));
+        var toastCol = toastFlash ? SovietUI.Danger : SovietUI.Cream;
+        float toastA = Mathf.Clamp01(toastTimer);
+        if (toastFlash) toastA *= Mathf.Repeat(Time.unscaledTime, 0.7f) < 0.4f ? 1f : 0.15f;
+        toastText.color = new Color(toastCol.r, toastCol.g, toastCol.b, toastA);
 
         if (health.Current < lastHealth) flashAlpha = 0.35f;
         lastHealth = health.Current;
@@ -228,15 +234,24 @@ public class GameUI : MonoBehaviour
         }
     }
 
-    // Toasts when the tank drops into the reserve and when it runs dry (once per fill-up).
+    // One toast per threshold and fill-up: 50% (plain), 25% and 10% (flashing red), empty (flashing red). Refuelling re-arms them.
     int fuelWarning;
     void WatchFuel()
     {
         var fuel = Truck.Fuel;
         if (fuel == null || !Truck.IsAlive) return;
-        int level = fuel.IsEmpty ? 2 : fuel.IsLow ? 1 : 0;
+        float f = fuel.Fraction;
+        int level = fuel.IsEmpty ? 4 : f <= 0.10f ? 3 : f <= 0.25f ? 2 : f <= 0.50f ? 1 : 0;
         if (level > fuelWarning)
-            ShowToast(level == 2 ? SovietUI.Rich.Bad("Бак пуст!") + " Двигатель встал, едем на морковке" : SovietUI.Rich.Hi("Мало топлива") + " — пора на заправку");
+        {
+            switch (level)
+            {
+                case 1: ShowToast("Топливо: половина бака"); break;
+                case 2: ShowAlert("Топливо: 25% — пора на заправку", 5f); break;
+                case 3: ShowAlert("Топливо: 10%! Почти пусто", 5f); break;
+                default: ShowAlert("Бак пуст! Двигатель встал, едем на морковке", 5f); break;
+            }
+        }
         fuelWarning = level;
     }
 
@@ -279,6 +294,14 @@ public class GameUI : MonoBehaviour
                 sb.Append(num);
                 AppendMagazine(sb, ctrl);
             }
+            // Coaxial PKTs (ZU-23): their own belt and reload.
+            if (ctrl != null && ctrl.HasCoax)
+            {
+                beltLines++;
+                if (sb.Length > 0) sb.Append("\n");
+                sb.Append(num).Append("<size=20>ПКТ</size>  ");
+                AppendBar(sb, ctrl.CoaxReloadProgress, ctrl.CoaxLeft, ctrl.CoaxSize);
+            }
         }
         ammoText.text = sb.ToString();
         ammoText.transform.parent.gameObject.SetActive(sb.Length > 0);
@@ -287,12 +310,13 @@ public class GameUI : MonoBehaviour
     }
 
     // Magazine readout: a ten-cell bar and "left / size"; while reloading the bar fills amber with the percentage.
-    static void AppendMagazine(System.Text.StringBuilder sb, WeaponController ctrl)
+    static void AppendMagazine(System.Text.StringBuilder sb, WeaponController ctrl) => AppendBar(sb, ctrl.ReloadProgress, ctrl.MagazineLeft, ctrl.MagazineSize);
+
+    static void AppendBar(System.Text.StringBuilder sb, float reload, int left, int size)
     {
         const int cells = 10;
-        float reload = ctrl.ReloadProgress;
         bool reloading = reload >= 0f;
-        float fill = reloading ? reload : ctrl.MagazineSize > 0 ? (float)ctrl.MagazineLeft / ctrl.MagazineSize : 0f;
+        float fill = reloading ? reload : size > 0 ? (float)left / size : 0f;
         int lit = Mathf.Clamp(Mathf.CeilToInt(fill * cells - 0.001f), 0, cells);
         string on = reloading ? "E8B040" : fill <= 0.2f ? "E0553A" : "D8D4C0";
         sb.Append("<color=#").Append(on).Append("><size=24>");
@@ -301,7 +325,7 @@ public class GameUI : MonoBehaviour
         for (int i = lit; i < cells; i++) sb.Append('▪');
         sb.Append("</size></color>  ");
         if (reloading) sb.Append("<size=20><color=#E8B040>перезарядка</color></size>");
-        else sb.Append("<size=22>").Append(ctrl.MagazineLeft).Append("<size=17> / ").Append(ctrl.MagazineSize).Append("</size></size>");
+        else sb.Append("<size=22>").Append(left).Append("<size=17> / ").Append(size).Append("</size></size>");
     }
 
     public static string StatsModeName(int mode) => mode == 0 ? "скрыта" : mode == 1 ? "кратко" : "полная";
@@ -358,6 +382,14 @@ public class GameUI : MonoBehaviour
     {
         toastText.text = message;
         toastTimer = seconds;
+        toastFlash = false;
+    }
+
+    // Same toast line, flashing red.
+    public void ShowAlert(string message, float seconds = 5f)
+    {
+        ShowToast(message, seconds);
+        toastFlash = true;
     }
 
     public void ShowLevelUp(IReadOnlyList<UpgradeSystem.Option> choices, Action<int> callback)
