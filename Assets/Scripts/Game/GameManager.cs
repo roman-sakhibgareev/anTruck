@@ -75,7 +75,9 @@ public class GameManager : MonoBehaviour
     // F4 cycles slow motion (x1, x2, x5, x10 slower); it multiplies the F2 speed.
     static readonly float[] slowFactors = { 1f, 0.5f, 0.2f, 0.1f };
     int slowIndex;
-    public float TimeSpeed => timeSpeeds[speedIndex] * slowFactors[slowIndex];
+    // Key 0 (every build): game speed x2 on / off. Multiplies the debug speeds too.
+    public bool FastForward { get; private set; }
+    public float TimeSpeed => timeSpeeds[speedIndex] * slowFactors[slowIndex] * (FastForward ? 2f : 1f);
     // World time, persisted in saves.
     public float GameTime { get; private set; }
     public int Seed { get; private set; }
@@ -202,6 +204,12 @@ public class GameManager : MonoBehaviour
         {
             var truck = TruckEntity.All[i];
             ProcessActions(truck, truck.ConsumeActions());
+        }
+        if (kb != null && !IsPaused && (kb.digit0Key.wasPressedThisFrame || kb.numpad0Key.wasPressedThisFrame))
+        {
+            FastForward = !FastForward;
+            ApplyTimeScale();
+            ui.ShowToast(FastForward ? "Скорость игры x2" : "Скорость игры x1");
         }
         if (kb != null && DevMode.Enabled && kb.f2Key.wasPressedThisFrame)
         {
