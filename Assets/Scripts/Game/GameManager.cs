@@ -182,6 +182,7 @@ public class GameManager : MonoBehaviour
             if (truck.PlayerId != 0 && truck.IsAlive) truck.State.lifetime += dt;
         TrackDistance();
         TickAutosave();
+        TickUnloadSave();
 
         // Menu keys are the local client's UI, not truck input.
         var kb = Keyboard.current;
@@ -802,7 +803,19 @@ public class GameManager : MonoBehaviour
             ui.ShowToast($"+{amount} биомассы на склад");
             Sfx.Play2D(Sfx.Id.Unload);
         }
-        // Orbs picked up inside the base arrive one by one: do not write the save more than once a second.
-        if (Time.unscaledTime - lastUnloadSave >= 1f) { lastUnloadSave = Time.unscaledTime; Save(); }
+        // The save (fog, map intel, world, JSON) is a visible hitch: do not write it on the arrival frame, and only once
+        // per burst of unloads (orbs picked up inside the base arrive one by one).
+        if (unloadSaveAt < 0f) unloadSaveAt = Time.unscaledTime + UnloadSaveDelay;
+    }
+
+    const float UnloadSaveDelay = 6f;
+    float unloadSaveAt = -1f;
+
+    void TickUnloadSave()
+    {
+        if (unloadSaveAt < 0f || Time.unscaledTime < unloadSaveAt) return;
+        unloadSaveAt = -1f;
+        lastUnloadSave = Time.unscaledTime;
+        Save();
     }
 }
