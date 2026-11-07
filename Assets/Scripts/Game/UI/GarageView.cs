@@ -230,13 +230,13 @@ public class GarageView : MonoBehaviour
                 var singles = new List<TruckPart>();
                 foreach (var single in catalog.ForSlot(PartSlot.Weapon))
                     if (single.upgradeOf == null && !single.secretOnly && single.weapon != null) singles.Add(single);
-                // Inside a section: guns by caliber, then the rotary gun, then rockets (catalog order breaks ties).
+                // Inside a section: by sustained damage per second, weakest first (catalog order breaks ties).
                 var order = new Dictionary<TruckPart, int>();
-                for (int i = 0; i < singles.Count; i++) order[singles[i]] = i;
+                var dps = new Dictionary<TruckPart, float>();
+                for (int i = 0; i < singles.Count; i++) { order[singles[i]] = i; dps[singles[i]] = SustainedDps(singles[i].weapon); }
                 singles.Sort((a, b) =>
                 {
-                    int c = WeaponRank(a.weapon).CompareTo(WeaponRank(b.weapon));
-                    if (c == 0) c = a.weapon.CaliberMm.CompareTo(b.weapon.CaliberMm);
+                    int c = dps[a].CompareTo(dps[b]);
                     return c != 0 ? c : order[a].CompareTo(order[b]);
                 });
                 for (var size = WeaponSize.Small; size <= WeaponSize.Big; size++)
@@ -1143,6 +1143,7 @@ public class GarageView : MonoBehaviour
             string dim = "<color=#" + SovietUI.Hex(SovietUI.Muted) + ">";
             string line = $"урон {dmg}  {dim}·</color>  {StatInfo.Format(StatType.FireRate, stats.GetWeapon(w, StatType.FireRate))}  {dim}·</color>  {StatInfo.Format(StatType.Range, stats.GetWeapon(w, StatType.Range))}";
             if (w.magazine > 0) line += $"  {dim}·</color>  обойма {w.magazine}";
+            line += $"  {dim}·</color>  ≈{SustainedDps(w):0} ур/с";
             return GuidanceTag(w) + line;
         }
         if (p.slot == PartSlot.Fuel)
@@ -1518,6 +1519,31 @@ public class GarageView : MonoBehaviour
 
     // Barrels of the model (muzzle nodes), cached; 1 when the model is missing.
     readonly Dictionary<WeaponDefinition, int> barrelCache = new Dictionary<WeaponDefinition, int>();
+    // Damage per second of one mounted gun with no cards: all barrels, splash / pierce / falloff weights, magazine duty
+    // and the coaxial PKTs (same weights as AnthillSystem.TruckDps, minus the owner's stats and ammo belt).
+    float SustainedDps(WeaponDefinition w)
+    {
+        if (w == null) return 0f;
+        int barrels = w.salvo ? Barrels(w) : 1;
+        float rate = w.fireRate;
+        float gun = w.damage * Mathf.Max(1, w.pellets) * barrels * rate;
+        if (w.splashRadius > 0f) gun *= 1f + 0.35f * Mathf.Min(w.splashRadius, 8f);
+        gun *= 1f + w.piercingChance;
+        if (w.pierceTargets > 1) gun *= 1f + 0.5f * w.pierceTargets;
+        if (w.falloffEnd > 0f) gun *= 0.5f * (1f + w.falloffMinFactor);
+        if (w.magazine > 0 && rate > 0f)
+        {
+            float burst = w.magazine / (barrels * rate);
+            gun *= burst / (burst + Mathf.Max(0f, w.reloadTime));
+        }
+        if (w.coaxCount > 0 && w.coaxRate > 0f)
+        {
+            float burst = w.coaxMagazine / (w.coaxRate * w.coaxCount);
+            gun += w.coaxDamage * w.coaxRate * w.coaxCount * burst / (burst + Mathf.Max(0f, w.coaxReload));
+        }
+        return gun;
+    }
+
     int Barrels(WeaponDefinition w)
     {
         if (w == null || w.model == null) return 1;

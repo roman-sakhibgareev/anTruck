@@ -46,6 +46,13 @@ public class WeaponController : MonoBehaviour
     int lastSalvo = 1;
     int coaxLeft = -1, coaxNext;
     public bool HasCoax => weapon != null && weapon.coaxCount > 0 && coaxMuzzles != null && coaxMuzzles.Length > 0;
+    // Per-barrel ammo for the HUD: x2 / x4 guns draw one shared magazine round-robin, so every barrel owns an equal share.
+    public int BarrelCount => weapon != null && weapon.salvo && muzzles != null && muzzles.Length > 1 ? muzzles.Length : 1;
+    public int BarrelLeft(int k) { int n = BarrelCount; return magLeft / n + (k < magLeft % n ? 1 : 0); }
+    public int BarrelSize => Mathf.CeilToInt(MagazineSize / (float)BarrelCount);
+    public int CoaxGuns => weapon != null ? Mathf.Max(1, Mathf.Min(weapon.coaxCount, coaxMuzzles != null ? coaxMuzzles.Length : 1)) : 1;
+    public int CoaxLeftOf(int k) { int n = CoaxGuns, left = CoaxLeft; return left / n + (k < left % n ? 1 : 0); }
+    public int CoaxSizeOf => Mathf.CeilToInt(CoaxSize / (float)CoaxGuns);
     public int CoaxLeft => coaxLeft < 0 ? (weapon != null ? weapon.coaxMagazine : 0) : coaxLeft;
     public int CoaxSize => weapon != null ? Mathf.Max(1, weapon.coaxMagazine) : 1;
     public float CoaxReloadProgress => coaxReloadUntil > 0f && Time.time < coaxReloadUntil ? (Time.time - coaxReloadStart) / Mathf.Max(0.01f, coaxReloadUntil - coaxReloadStart) : -1f;
@@ -227,7 +234,9 @@ public class WeaponController : MonoBehaviour
         }
 
         float turn = Stats.TurnSpeed;
-        cooldown = Mathf.Max(0f, cooldown - dt);
+        // Sequential barrels shoot faster than the frame rate can carry (x2 / x4 of a fast gun): keep a short debt and
+        // fire the missed shots in the same frame.
+        cooldown = Mathf.Max(Sequential ? -0.05f : 0f, cooldown - dt);
 
         if (manual)
         {
@@ -246,6 +255,7 @@ public class WeaponController : MonoBehaviour
             {
                 Fire(reach);
                 AfterShot();
+                for (int extra = 0; Sequential && extra < 3 && cooldown <= 0f; extra++) { Fire(reach); AfterShot(); }
             }
         }
         else if (HasTarget)
@@ -267,6 +277,7 @@ public class WeaponController : MonoBehaviour
             {
                 Fire(range);
                 AfterShot();
+                for (int extra = 0; Sequential && extra < 3 && cooldown <= 0f; extra++) { Fire(range); AfterShot(); }
             }
         }
         else
@@ -337,7 +348,10 @@ public class WeaponController : MonoBehaviour
     // Next shot delay; an empty magazine (tubes) adds the reload pause.
     void AfterShot()
     {
-        cooldown += 1f / Mathf.Max(0.01f, Stats.FireRate);
+        float gap = 1f / Mathf.Max(0.01f, Stats.FireRate);
+        // Sequential barrels: each shot waits 1/n of the volley gap, jittered +-30% (the average stays the same).
+        if (Sequential) gap = gap / muzzles.Length * (0.7f + 0.6f * (float)rng.NextDouble());
+        cooldown += gap;
         lastShotTime = Time.time;
         if (weapon.magazine <= 0) return;
         magLeft = Mathf.Max(0, magLeft - lastSalvo);
@@ -637,7 +651,12 @@ public class WeaponController : MonoBehaviour
     }
 
     // Rounds one trigger pull uses: every barrel of a salvo gun, else one.
-    int SalvoSize => weapon.salvo && muzzles.Length > 1 ? (weapon.magazine > 0 ? Mathf.Clamp(magLeft, 1, muzzles.Length) : muzzles.Length) : 1;
+    // x2 / x4 guns (not rocket volleys) fire one barrel at a time, in turn with a little randomness: the same damage per
+    // second as the old all-barrels-at-once volley, but a rattle instead of a shotgun blast.
+    bool Sequential => weapon.salvo && !weapon.rocket && muzzles != null && muzzles.Length > 1;
+    int lastMuzzle = -1;
+
+    int SalvoSize => Sequential ? 1 : weapon.salvo && muzzles.Length > 1 ? (weapon.magazine > 0 ? Mathf.Clamp(magLeft, 1, muzzles.Length) : muzzles.Length) : 1;
 
     void Fire(float range)
     {
@@ -662,6 +681,13 @@ public class WeaponController : MonoBehaviour
         for (int k = 0; k < barrels; k++)
         {
             int muzzleIndex = muzzles.Length > 0 ? (barrels > 1 ? k : nextMuzzle++ % muzzles.Length) : -1;
+            if (Sequential && muzzleIndex >= 0 && rng.NextDouble() < 0.3)
+            {
+                // Now and then a barrel jumps the queue (never the one that just fired).
+                int pick = rng.Next(muzzles.Length);
+                if (pick != lastMuzzle) muzzleIndex = pick;
+            }
+            lastMuzzle = muzzleIndex;
             muzzle = muzzleIndex >= 0 ? muzzles[muzzleIndex] : pitchPivot;
             if (rocketStubs != null && muzzleIndex >= 0 && muzzleIndex < rocketStubs.Length && rocketStubs[muzzleIndex] != null)
                 rocketStubs[muzzleIndex].gameObject.SetActive(false);

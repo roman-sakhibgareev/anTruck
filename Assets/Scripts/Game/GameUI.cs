@@ -289,18 +289,34 @@ public class GameUI : MonoBehaviour
             }
             if (mag)
             {
-                beltLines++;
-                if (sb.Length > 0) sb.Append("\n");
-                sb.Append(num);
-                AppendMagazine(sb, ctrl);
+                int barrels = ctrl.BarrelCount;
+                if (barrels <= 1)
+                {
+                    beltLines++;
+                    if (sb.Length > 0) sb.Append("\n");
+                    sb.Append(num);
+                    AppendMagazine(sb, ctrl);
+                }
+                else
+                    for (int k = 0; k < barrels; k++)   // x2 / x4: every barrel shows its own share of the magazine
+                    {
+                        beltLines++;
+                        if (sb.Length > 0) sb.Append("\n");
+                        sb.Append(num).Append("<size=18>").Append(k + 1).Append("</size> ");
+                        AppendBar(sb, ctrl.ReloadProgress, ctrl.BarrelLeft(k), ctrl.BarrelSize, true);
+                    }
             }
             // Coaxial PKTs (ZU-23): their own belt and reload.
             if (ctrl != null && ctrl.HasCoax)
             {
-                beltLines++;
-                if (sb.Length > 0) sb.Append("\n");
-                sb.Append(num).Append("<size=20>ПКТ</size>  ");
-                AppendBar(sb, ctrl.CoaxReloadProgress, ctrl.CoaxLeft, ctrl.CoaxSize);
+                int guns = ctrl.CoaxGuns;
+                for (int k = 0; k < guns; k++)
+                {
+                    beltLines++;
+                    if (sb.Length > 0) sb.Append("\n");
+                    sb.Append(num).Append("<size=18>ПКТ").Append(guns > 1 ? " " + (k + 1) : "").Append("</size> ");
+                    AppendBar(sb, ctrl.CoaxReloadProgress, ctrl.CoaxLeftOf(k), ctrl.CoaxSizeOf, guns > 1);
+                }
             }
         }
         ammoText.text = sb.ToString();
@@ -312,9 +328,9 @@ public class GameUI : MonoBehaviour
     // Magazine readout: a ten-cell bar and "left / size"; while reloading the bar fills amber with the percentage.
     static void AppendMagazine(System.Text.StringBuilder sb, WeaponController ctrl) => AppendBar(sb, ctrl.ReloadProgress, ctrl.MagazineLeft, ctrl.MagazineSize);
 
-    static void AppendBar(System.Text.StringBuilder sb, float reload, int left, int size)
+    static void AppendBar(System.Text.StringBuilder sb, float reload, int left, int size, bool compact = false)
     {
-        const int cells = 10;
+        int cells = compact ? 6 : 10;
         bool reloading = reload >= 0f;
         float fill = reloading ? reload : size > 0 ? (float)left / size : 0f;
         int lit = Mathf.Clamp(Mathf.CeilToInt(fill * cells - 0.001f), 0, cells);
