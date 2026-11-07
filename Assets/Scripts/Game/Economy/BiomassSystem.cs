@@ -26,6 +26,7 @@ public class BiomassSystem : MonoBehaviour
         public TruckEntity collector;
         public int key;             // pool key (kind + variant)
         public bool manual;         // dropped by a rocket blast: no magnet pull, the truck must drive over it
+        public string src;          // SessionLog: where the loot came from
     }
 
     const int Variants = 3;
@@ -113,6 +114,12 @@ public class BiomassSystem : MonoBehaviour
         if (xp) game.Stats.xpCollected += amount; else game.Stats.bioCollected += amount;
     }
 
+    static void LogPickup(Pickup p, bool xp, int amount)
+    {
+        if (p.collector == null || GameManager.Instance == null || p.collector != GameManager.Instance.LocalTruck || amount <= 0) return;
+        SessionLog.Event("pickup", SessionLog.At(p.ground, "kind", xp ? "xp" : "bio", "amount", amount, "src", p.src ?? "other"));
+    }
+
     public void DropXp(Vector3 position, int amount) => Drop(position, amount, true);
 
     public void Drop(Vector3 position, int amount, bool xp = false)
@@ -152,7 +159,7 @@ public class BiomassSystem : MonoBehaviour
         t.gameObject.SetActive(true);
         var trail = t.GetComponent<TrailRenderer>();
         if (trail != null) { trail.Clear(); trail.emitting = false; }
-        active.Add(new Pickup { transform = t, ground = position, amount = amount, xp = xp, key = key, manual = ManualDrops, phase = (float)rng.NextDouble() * 6.28f });
+        active.Add(new Pickup { transform = t, ground = position, amount = amount, xp = xp, key = key, manual = ManualDrops, src = SessionLog.TakeSource(), phase = (float)rng.NextDouble() * 6.28f });
     }
 
     // Visual size: old formula up to 5 units (0.53-0.85 m), then grows with log2 of the amount, capped at ~1.6 m.
@@ -305,12 +312,14 @@ public class BiomassSystem : MonoBehaviour
                     {
                         p.collector.Experience.Add(p.amount);
                         Track(p.collector, true, p.amount);
+                        LogPickup(p, true, p.amount);
                         p.amount = 0;
                     }
                     else
                     {
                         int taken = p.collector.Cargo.Add(p.amount);
                         Track(p.collector, false, taken);
+                        LogPickup(p, false, taken);
                         p.amount -= taken;
                     }
                     if (p.amount <= 0)

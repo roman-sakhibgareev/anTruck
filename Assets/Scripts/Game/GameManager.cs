@@ -185,6 +185,7 @@ public class GameManager : MonoBehaviour
         TrackDistance();
         TickAutosave();
         TickUnloadSave();
+        TickSessionSnap();
 
         // Menu keys are the local client's UI, not truck input.
         var kb = Keyboard.current;
@@ -256,8 +257,36 @@ public class GameManager : MonoBehaviour
         Save();
     }
 
+    // Distance from the base centre, flat (SessionLog).
+    public float DistToBase(Vector3 p)
+    {
+        if (anthills == null) return 0f;
+        Vector3 d = p - anthills.BaseCenter;
+        d.y = 0f;
+        return d.magnitude;
+    }
+
+    float nextSnap;
+
+    // Every SessionLog.SnapInterval s of game time: where the truck is and how the director sees the game.
+    void TickSessionSnap()
+    {
+        if (GameTime < nextSnap) return;
+        nextSnap = GameTime + SessionLog.SnapInterval;
+        var tr = localTruck;
+        if (tr == null || !tr.IsAlive || anthills == null) return;
+        SessionLog.Event("snap", SessionLog.At(tr.transform.position,
+            "spd", tr.Speed, "hp", tr.Health.Current, "level", tr.Experience != null ? tr.Experience.Level : 0,
+            "cargo", tr.Cargo != null ? tr.Cargo.Amount : 0, "fuel", tr.Fuel != null ? tr.Fuel.Amount : 0f,
+            "dps", AnthillSystem.TruckDps(tr), "press", anthills.Pressure, "stress", anthills.Stress, "dom", anthills.Dominance,
+            "rating", anthills.TruckRating, "att", anthills.Attackers, "budget", anthills.AttackBudget, "relax", anthills.Relaxing,
+            "hills", anthills.Anthills.Count, "ants", ants != null ? ants.AliveCount : 0, "camp", anthills.Camping,
+            "kills", Stats.antsKilled, "bioTot", Stats.bioCollected, "xpTot", Stats.xpCollected));
+    }
+
     void OnApplicationQuit()
     {
+        SessionLog.Close();
         Save();
     }
 
@@ -340,6 +369,7 @@ public class GameManager : MonoBehaviour
 
     void StartGame(bool load)
     {
+        SessionLog.Close();   // a new run (or a load) gets its own file
         IsStarted = true;
         Streak.Reset();
         menu.HideMainMenu();
@@ -569,6 +599,7 @@ public class GameManager : MonoBehaviour
 
     void OnTruckDied(TruckEntity truck)
     {
+        if (truck == localTruck) SessionLog.Event("death", SessionLog.At(truck.transform.position));
         Sfx.Play(Sfx.Id.TruckDeath, truck.transform.position);
         StructureViews.Burst(truck.transform.position + Vector3.up, 2.5f, FirstMaterial(truck), 25);
         // A burnt copy stays where it died (TRUCK_WRECKS.md); built before the truck's renderers are hidden.
@@ -729,8 +760,14 @@ public class GameManager : MonoBehaviour
         if (ant.affixes != EliteAffix.None)
             reward += (anthills != null ? anthills.settings.eliteRewardPerAffix : 0.75f) * Elites.Count(ant.affixes);
         // One bio orb (kill reward + any loot the thief carried) and one XP orb per ant.
-        biomass.Drop(ant.position, Mathf.RoundToInt(ant.role.biomass * reward * biomass.economy.biomassDropMultiplier) + Mathf.Max(0, ant.stolen));
-        biomass.DropXp(ant.position, Mathf.RoundToInt(ant.role.xp * reward * xpBonus * biomass.economy.xpDropMultiplier));
+        int bioDrop = Mathf.RoundToInt(ant.role.biomass * reward * biomass.economy.biomassDropMultiplier) + Mathf.Max(0, ant.stolen);
+        int xpDrop = Mathf.RoundToInt(ant.role.xp * reward * xpBonus * biomass.economy.xpDropMultiplier);
+        SessionLog.DropSource = "kill";
+        biomass.Drop(ant.position, bioDrop);
+        SessionLog.DropSource = "kill";
+        biomass.DropXp(ant.position, xpDrop);
+        SessionLog.Event("kill", SessionLog.At(ant.position, "role", ant.Role.ToString(), "tier", ant.tier, "elite", ant.affixes != EliteAffix.None,
+            "killer", killerId, "mine", killer != null && killer == localTruck, "bio", bioDrop, "xp", xpDrop));
     }
 
     // XP and biomass for the queen come with her death (AntKilled); here only the message.
@@ -786,12 +823,15 @@ public class GameManager : MonoBehaviour
         Sfx.Play(Sfx.Id.AnthillDestroyed, hill.position);
         // Loot: bio + XP scaled by the hill level (the queen inside dies without her own drop), thrown around the ruins.
         float mul = (hill.abomination ? 3f : 1f) * Mathf.Max(1, hill.level);
+        SessionLog.Event("hill", SessionLog.At(hill.position, "level", hill.level, "abomination", hill.abomination, "killer", killerId));
         int orbs = 4;
         for (int i = 0; i < orbs; i++)
         {
             float ang = (i + UnityEngine.Random.value * 0.6f) / orbs * Mathf.PI * 2f;
             Vector3 at = hill.position + new Vector3(Mathf.Cos(ang), 0.5f, Mathf.Sin(ang)) * (hill.radius * UnityEngine.Random.Range(0.35f, 0.7f));
+            SessionLog.DropSource = "hill";
             biomass.Drop(at, Mathf.RoundToInt(3f * mul * biomass.economy.biomassDropMultiplier));
+            SessionLog.DropSource = "hill";
             biomass.DropXp(at, Mathf.RoundToInt(2f * mul * biomass.economy.xpDropMultiplier));
         }
     }
@@ -808,6 +848,7 @@ public class GameManager : MonoBehaviour
     {
         if (truck == localTruck && amount > 0)
         {
+            SessionLog.Event("unload", "amount", amount);
             ui.ShowToast($"+{amount} биомассы на склад");
             Sfx.Play2D(Sfx.Id.Unload);
         }

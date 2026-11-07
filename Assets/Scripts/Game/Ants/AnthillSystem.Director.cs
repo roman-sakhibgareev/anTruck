@@ -226,6 +226,7 @@ public partial class AnthillSystem
 
     void DirectorWaveEnded(int launched, int outcome)
     {
+        SessionLog.Event("wave", "size", launched, "outcome", outcome < 0 ? "failed" : outcome > 0 ? "won" : "other");
         if (!Difficulty.Directed) return;
         EnterRelax(Mathf.Clamp01(launched / Mathf.Max(1f, (float)settings.RaidMax)));
         float cap = Mathf.Max(settings.RaidBase, settings.RaidMax);

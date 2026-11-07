@@ -1,0 +1,22 @@
+# Session log (balance telemetry)
+
+**Status:** built 2026-11-07, compiles, writes in the editor (snapshots checked); kill / pickup / wave events not yet seen in a real session.
+
+## Where it is
+- `Assets/Scripts/Game/SessionLog.cs` writes `session_<date>_<time>.jsonl` to `<persistentDataPath>/sessions/` (Windows: `%USERPROFILE%\AppData\LocalLow\DefaultCompany\anTruck\sessions\`), in every build. A new file per run / load (`GameManager.StartGame` closes the log).
+- Hooks: `GameManager.OnAntKilled` (kill: role, tier, elite, killer id, `mine`, position, distance to base `d`, bio / xp dropped), `GameManager.OnAnthillDestroyed` (hill), `BiomassSystem.LogPickup` (pickup: kind, amount, `src` = kill / hill / other, position), `OnUnloaded` (unload), `OnTruckDied` (death), `AnthillSystem.DirectorWaveEnded` (wave: size, outcome), `GameManager.TickSessionSnap` (snap every 10 s: position, speed, hp, level, cargo, fuel, truck dps, director pressure / stress / dominance / rating, attackers, budget, hills, ants, totals).
+- `Tools/analyze_session.py <file> [--base-zone 80] [--near-zone 400]`: income by source and zone, kills by zone / killer / role, loot per kill, time per zone, progress per 10 min, waves, deaths.
+
+## Decisions
+| Decision | Why |
+|---|---|
+| Kill of a non-truck source (`mine` false) inside the base zone = tower kill | ants carry no weapon id; towers / skills / fire all report killer 0. Good enough to see "towers feed the economy" |
+| Orb source tag via `SessionLog.DropSource` read once by `BiomassSystem.Drop` | orbs lose their origin otherwise; town / mission loot shows as `other` |
+| Always on, tiny text file | a friend can mail the file; no UI |
+
+## Known gaps
+- No per-weapon damage / kill attribution, no spending log (garage purchases), no town / mission reward tags (all `other`).
+- Zones are distance bands from the base centre (base < 80 m, near < 400 m); change them with the script flags.
+
+## Implementation log
+- 2026-11-07: built; snapshot lines verified in a short editor run.
