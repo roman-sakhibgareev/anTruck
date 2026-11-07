@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Summarise an anTruck session log (SessionLog.cs, *.jsonl).
 
-Usage: python Tools/analyze_session.py <file.jsonl> [--base-zone 80] [--near-zone 400]
+Usage: python Tools/analyze_session.py <file.jsonl> [--base-zone 80] [--near-zone 400] [--svg map.svg]
 The files live in SessionLogs/ next to the .exe.
 """
 import json
@@ -109,6 +109,68 @@ def main():
             print(f"  t={d['t'] / 60:6.1f} min  at distance {d['d']:.0f} m from the base")
     if unloads:
         print(f"\nUNLOADS  {len(unloads)} visits, {sum(u['amount'] for u in unloads)} bio brought to the base")
+    # trips: a trip starts when the truck leaves the base zone and ends when it is back
+    trips, cur = [], None
+    for sn in snaps:
+        out = sn["d"] >= base_zone
+        if out and cur is None:
+            cur = {"t0": sn["t"], "far": 0.0, "bio0": sn["bioTot"], "k0": sn["kills"], "xp0": sn["xpTot"]}
+        if cur is not None:
+            cur["far"] = max(cur["far"], sn["d"])
+            if not out:
+                cur.update(t1=sn["t"], bio=sn["bioTot"] - cur["bio0"], xp=sn["xpTot"] - cur["xp0"], k=sn["kills"] - cur["k0"])
+                trips.append(cur)
+                cur = None
+    if trips:
+        print("\nTRIPS (left the base zone and came back)")
+        for tr in trips:
+            print(f"  {tr['t0'] / 60:6.1f}-{tr['t1'] / 60:6.1f} min  {tr['t1'] - tr['t0']:5.0f} s  max {tr['far']:5.0f} m  kills {tr['k']:4}  bio {tr['bio']:5}  xp {tr['xp']:5}")
+    if "--svg" in sys.argv:
+        write_svg(opts.get("--svg", "session_map.svg"), ev, base_zone)
+
+
+def write_svg(path, ev, base_zone):
+    """Top-down map: truck path (blue -> red over time), kills (dots), hills (squares), deaths (X), base circle."""
+    pts = [(e["x"], e["z"], e["t"]) for e in ev if e["e"] == "snap"]
+    if not pts:
+        return
+    allp = [(x, z) for x, z, _ in pts] + [(e["x"], e["z"]) for e in ev if e["e"] in ("kill", "hill", "pickup", "death")]
+    minx, maxx = min(p[0] for p in allp) - 60, max(p[0] for p in allp) + 60
+    minz, maxz = min(p[1] for p in allp) - 60, max(p[1] for p in allp) + 60
+    w, h = 1000.0, 1000.0 * (maxz - minz) / max(1.0, maxx - minx)
+    h = max(200.0, min(h, 1600.0))
+    sx, sz = w / (maxx - minx), h / (maxz - minz)
+    sc = min(sx, sz)
+    X = lambda x: (x - minx) * sc
+    Y = lambda z: h - (z - minz) * sc
+    tmax = max(t for _, _, t in pts) or 1.0
+    o = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{w:.0f}" height="{h:.0f}" style="background:#16181a">']
+    o.append(f'<circle cx="{X(0):.1f}" cy="{Y(0):.1f}" r="{base_zone * sc:.1f}" fill="none" stroke="#6a8" stroke-dasharray="4 4"/>')
+    for e in ev:
+        if e["e"] == "kill":
+            col = "#ffd24a" if e.get("mine") else "#ff5a5a"   # yellow = player's truck, red = towers / skills
+            o.append(f'<circle cx="{X(e["x"]):.1f}" cy="{Y(e["z"]):.1f}" r="1.6" fill="{col}" opacity="0.6"/>')
+        elif e["e"] == "pickup" and e["kind"] == "bio":
+            o.append(f'<circle cx="{X(e["x"]):.1f}" cy="{Y(e["z"]):.1f}" r="1.2" fill="#6f6" opacity="0.5"/>')
+    for i in range(1, len(pts)):
+        x0, z0, t0 = pts[i - 1]
+        x1, z1, t1 = pts[i]
+        if (x1 - x0) ** 2 + (z1 - z0) ** 2 > 400 ** 2:   # teleport / respawn: do not draw a line
+            continue
+        k = t1 / tmax
+        col = f"rgb({int(60 + 195 * k)},{int(140 - 80 * k)},{int(255 - 200 * k)})"
+        o.append(f'<line x1="{X(x0):.1f}" y1="{Y(z0):.1f}" x2="{X(x1):.1f}" y2="{Y(z1):.1f}" stroke="{col}" stroke-width="2"/>')
+    for e in ev:
+        if e["e"] == "hill":
+            o.append(f'<rect x="{X(e["x"]) - 5:.1f}" y="{Y(e["z"]) - 5:.1f}" width="10" height="10" fill="#c8f" stroke="#fff"/>')
+        elif e["e"] == "death":
+            cx, cy = X(e["x"]), Y(e["z"])
+            o.append(f'<path d="M{cx - 6:.1f} {cy - 6:.1f}L{cx + 6:.1f} {cy + 6:.1f}M{cx + 6:.1f} {cy - 6:.1f}L{cx - 6:.1f} {cy + 6:.1f}" stroke="#fff" stroke-width="3"/>')
+    o.append('<text x="8" y="16" fill="#ccc" font-size="12" font-family="monospace">path blue->red = time; yellow = kills by the truck; red = kills by towers etc.; green = bio pickups; purple = hills destroyed; X = death; dashed = base zone</text>')
+    o.append('</svg>')
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(chr(10).join(o))
+    print(f"map written to {path}")
 
 
 if __name__ == "__main__":

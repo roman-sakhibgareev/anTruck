@@ -6,12 +6,12 @@ using UnityEngine;
 
 // Play-session telemetry for balance work (Docs/Design/SESSION_LOG.md). Writes one JSON object per line to
 // <folder of the .exe>/SessionLogs/session_<date>_<time>.jsonl in every build (a friend can send the file), analysed by
-// Tools/analyze_session.py. Events: kill, pickup, hill, unload, death, wave, snap (every SnapInterval s).
+// Tools/analyze_session.py. Events: kill, pickup, hill, unload, death, wave, snap (every SnapInterval s (5)).
 // Everything is cheap string appends; the file is flushed every few seconds and on quit.
 public static class SessionLog
 {
     public static bool Enabled = true;
-    public const float SnapInterval = 10f;
+    public const float SnapInterval = 5f;
 
     static StreamWriter writer;
     static float lastFlush;
