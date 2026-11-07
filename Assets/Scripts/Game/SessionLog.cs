@@ -5,7 +5,7 @@ using System.Text;
 using UnityEngine;
 
 // Play-session telemetry for balance work (Docs/Design/SESSION_LOG.md). Writes one JSON object per line to
-// <persistentDataPath>/sessions/session_<date>_<time>.jsonl in every build (a friend can send the file), analysed by
+// <folder of the .exe>/SessionLogs/session_<date>_<time>.jsonl in every build (a friend can send the file), analysed by
 // Tools/analyze_session.py. Events: kill, pickup, hill, unload, death, wave, snap (every SnapInterval s).
 // Everything is cheap string appends; the file is flushed every few seconds and on quit.
 public static class SessionLog
@@ -29,8 +29,14 @@ public static class SessionLog
         if (!Enabled) return false;
         try
         {
-            string dir = System.IO.Path.Combine(Application.persistentDataPath, "sessions");
-            Directory.CreateDirectory(dir);
+            // Next to the .exe (in the editor: next to the Assets folder); if that folder is not writable, the user data folder.
+            string dir = System.IO.Path.Combine(Directory.GetParent(Application.dataPath).FullName, "SessionLogs");
+            try { Directory.CreateDirectory(dir); File.WriteAllText(System.IO.Path.Combine(dir, ".w"), ""); }
+            catch (Exception)
+            {
+                dir = System.IO.Path.Combine(Application.persistentDataPath, "sessions");
+                Directory.CreateDirectory(dir);
+            }
             Path = System.IO.Path.Combine(dir, "session_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".jsonl");
             writer = new StreamWriter(Path, false, new UTF8Encoding(false));
             lastFlush = Time.realtimeSinceStartup;

@@ -2,7 +2,7 @@
 """Summarise an anTruck session log (SessionLog.cs, *.jsonl).
 
 Usage: python Tools/analyze_session.py <file.jsonl> [--base-zone 80] [--near-zone 400]
-The files live in %USERPROFILE%/AppData/LocalLow/<company>/anTruck/sessions/.
+The files live in SessionLogs/ next to the .exe.
 """
 import json
 import sys

@@ -20,3 +20,4 @@
 
 ## Implementation log
 - 2026-11-07: built; snapshot lines verified in a short editor run.
+- 2026-11-07: logs moved next to the .exe (`SessionLogs/`), user request.
