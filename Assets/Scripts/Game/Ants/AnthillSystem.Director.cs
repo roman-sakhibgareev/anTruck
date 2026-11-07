@@ -299,6 +299,7 @@ public partial class AnthillSystem
                 gun *= burst / (burst + Mathf.Max(0f, def.reloadTime));
             }
             gun *= BeltFactor(truck.Ammo, i, def, dmg, pellets);
+            gun *= HandlingFactor(truck, def);
             dps += gun;
             // ZU-23 coaxial PKTs: their own belt and reload, plain damage.
             if (def.coaxCount > 0 && def.coaxRate > 0f)
@@ -308,7 +309,57 @@ public partial class AnthillSystem
                 dps += coax * coaxBurst / (coaxBurst + Mathf.Max(0f, def.coaxReload));
             }
         }
+        return dps + SkillDps(truck) + DozerDps(truck);
+    }
+
+    // Hit rate / crowd control of a gun: spread (up to -18%), slow turret (-10%..+10%), knockback (+15%),
+    // guided rockets land far more of their damage (homing +20%, top-attack +30%).
+    static float HandlingFactor(TruckEntity truck, WeaponDefinition def)
+    {
+        float spread = truck.Stats != null ? truck.Stats.GetWeapon(def, StatType.Spread) : def.EffectiveSpread;
+        float turn = truck.Stats != null ? truck.Stats.GetWeapon(def, StatType.TurnSpeed) : def.TurnSpeed;
+        float f = 1f - 0.015f * Mathf.Clamp(spread, 0f, 12f);
+        f *= 0.9f + 0.2f * Mathf.Clamp01(turn / 90f);
+        if (def.knockback > 0f) f *= 1f + 0.15f * Mathf.Clamp01(def.knockback / 10f);
+        if (def.guidance == WeaponDefinition.Guidance.Homing) f *= 1.2f;
+        else if (def.guidance == WeaponDefinition.Guidance.TopAttack) f *= 1.3f;
+        return f;
+    }
+
+    // Owned damage skills as DPS averaged over their cooldown, with the area they hit (~4 ants in a nova, ~8 in the thunder).
+    static float SkillDps(TruckEntity truck)
+    {
+        var sk = truck.Skills;
+        if (sk == null) return 0f;
+        float dps = 0f;
+        if (sk.Owns(SkillType.Thunder))
+        {
+            float cd = sk.CooldownTotal(SkillType.Thunder);
+            if (cd > 0f) dps += sk.ThunderDamage * 8f / cd;
+        }
+        if (sk.Owns(SkillType.Caltrops))
+        {
+            float cd = sk.CooldownTotal(SkillType.Caltrops);
+            if (cd > 0f) dps += SkillInfo.CaltropsDps * sk.CaltropsDamageFactor * sk.CaltropsSeconds * 3f * (SkillInfo.CaltropsPatchLife / SkillInfo.CaltropsSpacing) / cd * 0.25f;
+        }
+        if (sk.Owns(SkillType.FireNova))
+        {
+            float cd = sk.CooldownTotal(SkillType.FireNova);
+            if (cd > 0f) dps += AmmoInfo.FireDps * sk.FireNovaDamageFactor * sk.FireNovaSeconds * 4f / cd;
+        }
+        if (sk.Owns(SkillType.FrostNova))
+        {
+            float cd = sk.CooldownTotal(SkillType.FrostNova);   // stun + slow is worth about 40 DPS of control while it lasts
+            if (cd > 0f) dps += 40f * (SkillInfo.FrostStun + SkillInfo.FrostSlow) * sk.FrostFactor / cd;
+        }
         return dps;
+    }
+
+    // Ram bars / blades: a sustained ram is worth a few hundred DPS-equivalents at tier 3 (damage x1.6..4 over the plain hull ram).
+    static float DozerDps(TruckEntity truck)
+    {
+        int tier = truck.Dozer != null ? truck.Dozer.Tier : 0;
+        return tier <= 0 ? 0f : 12f * TruckDozer.DamageMul[Mathf.Clamp(tier, 0, 3)];
     }
 
     // Barrels of a weapon model (its _Muzzle_ nodes), cached; 1 when the model is missing.
