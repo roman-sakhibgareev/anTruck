@@ -127,3 +127,4 @@ Rows 38-42 in Docs/Blender/REQUESTS.md: infested dressing, fuel pump (+ wreck), 
 
 - 2026-11-05: journal (L) also lists offered contracts with an "Принять" button (same AcceptMission as the base window tab); 5 rows.
 - 2026-11-06: mission offers are picked weighted by distance from the base (1/(1+d/400)^3) instead of uniformly, so the opening offers are the nearest POIs, not the farthest.
+- 2026-11-07: rescue task no longer vanishes when the survivors are picked up: the unaccepted Rescue offer failed `StillValid` once the signal ended (`survivorSite` cleared); it now stays while `survivorsAboard > 0`, so the tracker shows "довезите выживших на базу". Not play-tested.

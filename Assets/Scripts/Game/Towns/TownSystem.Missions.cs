@@ -90,7 +90,7 @@ public partial class TownSystem
             case TownMissionKind.Raze: return st.Owner == TownOwner.Infested;
             case TownMissionKind.Recover: return !st.s.cacheTaken;
             case TownMissionKind.Hold: return st.Owner == TownOwner.Outpost;
-            case TownMissionKind.Rescue: return survivorSite == m.site;
+            case TownMissionKind.Rescue: return survivorSite == m.site || survivorsAboard > 0;   // stays (not accepted too) while the survivors ride to the base
         }
         return false;
     }
