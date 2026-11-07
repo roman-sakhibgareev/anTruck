@@ -22,6 +22,7 @@ public class TruckDent : MonoBehaviour
         public Mesh copy;
         public Vector3[] rest;
         public Vector3[] now;
+        public bool[] hidden;   // vertices of torn-off parts (TruckParts): collapsed, never dented or mended
     }
 
     readonly List<Body> bodies = new List<Body>();
@@ -46,7 +47,10 @@ public class TruckDent : MonoBehaviour
     {
         foreach (var b in bodies)
             for (int i = 0; i < b.now.Length; i++)
+            {
+                if (b.hidden != null && b.hidden[i]) continue;
                 b.now[i] = b.rest[i] + (b.now[i] - b.rest[i]) * keep;
+            }
         mendDirty = bodies.Count > 0;
     }
 
@@ -89,7 +93,7 @@ public class TruckDent : MonoBehaviour
     }
 
     // Finds the body meshes of the active chassis model (variants are switched, so look each time).
-    void Collect()
+    public void Collect()
     {
         foreach (var mf in GetComponentsInChildren<MeshFilter>())
         {
@@ -102,6 +106,31 @@ public class TruckDent : MonoBehaviour
             b.now = (Vector3[])b.rest.Clone();
             bodies.Add(b);
         }
+    }
+
+    // Undented vertex positions of a body mesh (mesh space), or null if the filter is not a dent body.
+    public Vector3[] RestVertices(MeshFilter mf)
+    {
+        var b = Find(mf);
+        return b != null ? b.rest : null;
+    }
+
+    public IEnumerable<MeshFilter> BodyFilters()
+    {
+        foreach (var b in bodies) if (b.filter != null) yield return b.filter;
+    }
+
+    // A torn-off part (TruckParts): its vertices collapse to 'centre' (mesh space) so the triangles vanish and stay gone.
+    public void Hide(MeshFilter mf, IList<int> verts, Vector3 centre)
+    {
+        var b = Find(mf);
+        if (b == null) return;
+        if (b.hidden == null) b.hidden = new bool[b.now.Length];
+        foreach (int i in verts) { b.hidden[i] = true; b.now[i] = centre; b.rest[i] = centre; }
+        b.copy.vertices = b.now;
+        b.copy.RecalculateNormals();
+        b.copy.RecalculateBounds();
+        mf.sharedMesh = b.copy;
     }
 
     Body Find(MeshFilter mf)
@@ -129,6 +158,7 @@ public class TruckDent : MonoBehaviour
             bool changed = false;
             for (int i = 0; i < b.now.Length; i++)
             {
+                if (b.hidden != null && b.hidden[i]) continue;
                 float d2 = (b.now[i] - localPoint).sqrMagnitude;
                 if (d2 > r2) continue;
                 float falloff = 1f - Mathf.Sqrt(d2) / r;

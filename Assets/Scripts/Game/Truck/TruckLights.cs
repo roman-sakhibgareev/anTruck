@@ -67,6 +67,35 @@ public class TruckLights : MonoBehaviour
     readonly List<(Renderer, int)> trailerAmber = new List<(Renderer, int)>();
     readonly List<Renderer> trailerReverses = new List<Renderer>();
 
+    // Torn-off lamps (TruckParts): tail glow boxes near the point go dark, a lost headlight kills its beam.
+    readonly bool[] headLost = new bool[2];
+    readonly List<Renderer> tailsLost = new List<Renderer>();
+    public bool HeadLost(int side) => headLost[Mathf.Clamp(side, 0, 1)];
+
+    public void LampLost(Vector3 truckLocal, bool headlight)
+    {
+        if (rig == null) return;
+        if (headlight)
+        {
+            if (rig.hasHead) headLost[truckLocal.x < (rig.head[0].x + rig.head[1].x) * 0.5f ? 0 : 1] = true;
+            return;
+        }
+        foreach (var r in rig.tails)
+        {
+            if (r == null || !r.enabled) continue;
+            if ((transform.InverseTransformPoint(r.bounds.center) - truckLocal).sqrMagnitude > 0.5f * 0.5f) continue;
+            r.enabled = false;
+            tailsLost.Add(r);
+        }
+    }
+
+    public void ResetLost()
+    {
+        headLost[0] = headLost[1] = false;
+        foreach (var r in tailsLost) if (r != null) r.enabled = true;
+        tailsLost.Clear();
+    }
+
     public bool HasHeadlights => rig != null && rig.hasHead;
     public Vector3 HeadlightPos(int side) => rig.head[Mathf.Clamp(side, 0, 1)];
 

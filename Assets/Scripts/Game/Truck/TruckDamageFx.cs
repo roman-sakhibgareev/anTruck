@@ -13,6 +13,7 @@ public class TruckDamageFx : MonoBehaviour
     TruckEntity truck;
     TruckDamage damage;
     TruckChassis chassis;
+    TruckParts parts;
     Transform root;
     ParticleSystem smoke, fire;
     // [zone, 0] shed at half damage, [zone, 1] at full damage.
@@ -280,6 +281,9 @@ public class TruckDamageFx : MonoBehaviour
 
     void Shed(TruckDamage.Zone z, int stage, Vector3 hitPoint)
     {
+        // Real body parts (TruckParts) fall off instead of the placeholder boxes.
+        if (parts == null) parts = GetComponent<TruckParts>();
+        if (parts != null && parts.HasParts) return;
         Vector3 size;
         if (stage == 1) size = new Vector3(0.5f, 0.4f, 0.5f);
         else if (z == TruckDamage.Zone.Front || z == TruckDamage.Zone.Rear) size = new Vector3(1.8f, 0.2f, 0.35f);

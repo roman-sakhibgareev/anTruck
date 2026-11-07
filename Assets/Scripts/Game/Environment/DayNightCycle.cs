@@ -248,6 +248,8 @@ public class DayNightCycle : MonoBehaviour
             l.intensity = Mathf.MoveTowards(l.intensity, want * HeadlightIntensity, Time.deltaTime * HeadlightIntensity * 2f);
             l.enabled = l.intensity > 0.02f;
         }
+        if (lamps != null)
+            for (int i = 0; i < 2; i++) if (lamps.HeadLost(i)) headlights[i].enabled = false;
     }
 
     bool FindSun()
