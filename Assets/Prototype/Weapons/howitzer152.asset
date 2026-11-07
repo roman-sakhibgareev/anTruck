@@ -23,7 +23,7 @@ MonoBehaviour:
   fireRate: 0.5
   range: 63
   spread: 1.2
-  turnSpeedMultiplier: 0.2
+  turnSpeedMultiplier: 0.21
   baseTurnSpeed: 120
   pitchSpeedFactor: 0.75
   falloffStart: 0

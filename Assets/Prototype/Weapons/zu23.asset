@@ -24,8 +24,8 @@ MonoBehaviour:
   range: 35
   spread: 3.2
   turnSpeedMultiplier: 1
-  baseTurnSpeed: 42
-  pitchSpeedFactor: 0.6666667
+  baseTurnSpeed: 45
+  pitchSpeedFactor: 0.75555557
   falloffStart: 0
   falloffEnd: 0
   falloffMinFactor: 1

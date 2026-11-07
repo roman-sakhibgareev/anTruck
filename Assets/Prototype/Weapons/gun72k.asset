@@ -18,14 +18,14 @@ MonoBehaviour:
   spacerClass: M
   barrelAxisHeight: 0.468
   barrelReach: 1.8
-  damage: 8
+  damage: 18
   pellets: 1
   fireRate: 4
   range: 35
   spread: 3
   turnSpeedMultiplier: 1
-  baseTurnSpeed: 24.5
-  pitchSpeedFactor: 0.5714286
+  baseTurnSpeed: 45
+  pitchSpeedFactor: 0.75555557
   falloffStart: 0
   falloffEnd: 0
   falloffMinFactor: 1
@@ -38,8 +38,8 @@ MonoBehaviour:
   guidance: 0
   guideTurnRate: 90
   guideCone: 35
-  magazine: 7
-  reloadTime: 4
+  magazine: 15
+  reloadTime: 3
   spinSpeed: 0
   coaxCount: 0
   salvo: 0

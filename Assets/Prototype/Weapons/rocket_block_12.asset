@@ -23,7 +23,7 @@ MonoBehaviour:
   fireRate: 1.5
   range: 60
   spread: 5
-  turnSpeedMultiplier: 0.2
+  turnSpeedMultiplier: 0.21
   baseTurnSpeed: 120
   pitchSpeedFactor: 0.75
   falloffStart: 0
@@ -39,7 +39,7 @@ MonoBehaviour:
   guideTurnRate: 45
   guideCone: 35
   magazine: 12
-  reloadTime: 20
+  reloadTime: 14
   spinSpeed: 0
   coaxCount: 0
   salvo: 0
