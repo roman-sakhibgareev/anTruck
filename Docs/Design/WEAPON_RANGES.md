@@ -44,3 +44,4 @@ Code: `WeaponDefinition.BaseStat(Range)` (now reads each weapon's own `range`), 
 - Range card removed, per-weapon ranges (previous table x0.7), Optics slot with three tiers added.
 - 2026-10-29: all rocket weapons x1.5 range (see HEAVY_ROCKET_WEAPONS.md).
 - 2026-11-02: spas12 (+twin) range x2, 14 -> 28 m, capped at the 12.7 mm HMG's 28 m (user: never more than the 12.7). Falloff 6..35 m already covers it.
+- 2026-11-07: range ladder by caliber/role (user: friend saw weapons with the same damage): maxim 28, kpvt 34, zu23 33, azp23 38, 72-K 36, ZK-453 38, 61-K 44, S-68 48, ship cannon 52, 80 mm gun 50 (twin/quad follow); twin rail missiles 60 -> 115.5 and twin RPG 60 -> 63 (match the single launchers). The base table above is stale for rockets (see HEAVY_ROCKET_WEAPONS.md) and for these guns; the asset values rule. Director does not read range. Not play-tested.

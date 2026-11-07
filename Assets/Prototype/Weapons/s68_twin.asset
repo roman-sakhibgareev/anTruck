@@ -21,7 +21,7 @@ MonoBehaviour:
   damage: 80
   pellets: 1
   fireRate: 2
-  range: 40
+  range: 48
   spread: 1.98
   turnSpeedMultiplier: 1
   baseTurnSpeed: 35
