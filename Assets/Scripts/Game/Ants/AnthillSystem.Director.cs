@@ -284,18 +284,40 @@ public partial class AnthillSystem
                 rate = truck.Stats.GetWeapon(def, StatType.FireRate);
             }
             int pellets = Mathf.Max(1, def.pellets);
-            float gun = dmg * pellets * rate;
+            // x2 / x4 guns fire every barrel together: n projectiles (and n rounds of the magazine) per shot (GUN_FAMILIES.md).
+            int barrels = def.salvo ? BarrelsOf(def) : 1;
+            float gun = dmg * pellets * barrels * rate;
             if (def.splashRadius > 0f) gun *= 1f + 0.35f * Mathf.Min(def.splashRadius, 8f);   // ants caught per burst
             gun *= 1f + def.piercingChance;
             if (def.magazine > 0 && rate > 0f)
             {
-                float burst = def.magazine / rate;
+                float burst = def.magazine / (barrels * rate);
                 gun *= burst / (burst + Mathf.Max(0f, def.reloadTime));
             }
             gun *= BeltFactor(truck.Ammo, i, def, dmg, pellets);
             dps += gun;
+            // ZU-23 coaxial PKTs: their own belt and reload, plain damage.
+            if (def.coaxCount > 0 && def.coaxRate > 0f)
+            {
+                float coax = def.coaxDamage * def.coaxRate * def.coaxCount;
+                float coaxBurst = def.coaxMagazine / (def.coaxRate * def.coaxCount);
+                dps += coax * coaxBurst / (coaxBurst + Mathf.Max(0f, def.coaxReload));
+            }
         }
         return dps;
+    }
+
+    // Barrels of a weapon model (its _Muzzle_ nodes), cached; 1 when the model is missing.
+    static readonly System.Collections.Generic.Dictionary<WeaponDefinition, int> barrelCache = new System.Collections.Generic.Dictionary<WeaponDefinition, int>();
+    static int BarrelsOf(WeaponDefinition def)
+    {
+        if (def == null || def.model == null) return 1;
+        if (barrelCache.TryGetValue(def, out int n)) return n;
+        n = 0;
+        foreach (var t in def.model.GetComponentsInChildren<Transform>(true)) if (t.name.Contains("_Muzzle_")) n++;
+        n = Mathf.Max(1, n);
+        barrelCache[def] = n;
+        return n;
     }
 
     // Average damage factor of the 4 belt slots of a mount.
