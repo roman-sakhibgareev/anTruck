@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_gun2a11_twin
   slot: 1
   displayName: "\u041F\u0443\u0448\u043A\u0430 2\u041011 37 \u043C\u043C \xD72"
-  basePrice: 2200
+  basePrice: 1800
   isDefault: 0
   secretOnly: 0
   visual: 0

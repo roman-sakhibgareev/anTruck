@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_zk453
   slot: 1
   displayName: "\u041F\u0443\u0448\u043A\u0430 \u0417\u041A453 30 \u043C\u043C"
-  basePrice: 1200
+  basePrice: 725
   isDefault: 0
   secretOnly: 0
   visual: 0

@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_shipcannon
   slot: 1
   displayName: "\u041A\u043E\u0440\u0430\u0431\u0435\u043B\u044C\u043D\u0430\u044F \u043F\u0443\u0448\u043A\u0430"
-  basePrice: 2475
+  basePrice: 2300
   isDefault: 0
   secretOnly: 0
   visual: 0

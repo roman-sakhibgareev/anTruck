@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_azp23_twin
   slot: 1
   displayName: "\u0410\u0417\u041F-23 23 \u043C\u043C \xD72"
-  basePrice: 1600
+  basePrice: 1000
   isDefault: 0
   secretOnly: 0
   visual: 0

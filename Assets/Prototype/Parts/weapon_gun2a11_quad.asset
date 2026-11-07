@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_gun2a11_quad
   slot: 1
   displayName: "\u041F\u0443\u0448\u043A\u0430 2\u041011 37 \u043C\u043C \xD74"
-  basePrice: 3400
+  basePrice: 3300
   isDefault: 0
   secretOnly: 0
   visual: 0

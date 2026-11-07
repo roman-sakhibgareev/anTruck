@@ -735,13 +735,13 @@ public static class PrototypeSceneBuilder
         // table (rebalance 2026-10-31, Docs/Design/WEAPON_PLATFORMS.md).
         var ladder = new[]
         {
-            ("spas12", 60, 150), ("minigun", 315, 580),
-            ("shipcannon", 2475, 0), ("gun80", 3600, 2850), ("howitzer122", 5850, 4650), ("howitzer152", 12000, 9600),
+            ("spas12", 115, 105), ("minigun", 415, 375),
+            ("shipcannon", 2300, 0), ("gun80", 2325, 2100), ("howitzer122", 3700, 3350), ("howitzer152", 6650, 6000),
             // Rockets and the rotary (HEAVY_ROCKET_WEAPONS.md): twins only for RPG-7, Fagot and Kornet.
-            ("rocket_pod_5", 975, 0), ("rpg_single", 1350, 1050), ("rocket_pod_8", 2700, 0), ("rocket_pod_13", 3000, 0),
-            ("rocket_block_16", 3750, 0), ("atgm_topattack", 9000, 0), ("atgm_fagot", 1500, 1200), ("rail_missiles", 5250, 4200), ("rocket_pod_24", 6000, 0), ("rocket_block_12", 11700, 0),
-            ("rocket_pod_32", 340, 0), ("mlrs_bm13", 3150, 0), ("mlrs_bm21", 3900, 0), ("mlrs_tos1a", 12000, 0), ("mlrs_uragan", 13500, 0),
-            ("rotary_burya", 16500, 0),
+            ("rocket_pod_5", 625, 0), ("rpg_single", 1325, 1200), ("rocket_pod_8", 2100, 0), ("rocket_pod_13", 2525, 0),
+            ("rocket_block_16", 3350, 0), ("atgm_topattack", 10700, 0), ("atgm_fagot", 2000, 1800), ("rail_missiles", 6050, 5450), ("rocket_pod_24", 6300, 0), ("rocket_block_12", 13600, 0),
+            ("rocket_pod_32", 305, 0), ("mlrs_bm13", 3250, 0), ("mlrs_bm21", 3400, 0), ("mlrs_tos1a", 15200, 0), ("mlrs_uragan", 13900, 0),
+            ("rotary_burya", 7600, 0),
         };
         var byId = new System.Collections.Generic.Dictionary<string, WeaponDefinition>();
         foreach (var w in weapons) byId[w.id] = w;
@@ -761,8 +761,8 @@ public static class PrototypeSceneBuilder
         // (id, single price, x2 upgrade price (0 = none), x4 upgrade price)
         foreach (var (id, price, twinPrice, quadPrice) in new[]
         {
-            ("maxim", 0, 0, 300), ("dshk", 150, 200, 350), ("kpvt", 400, 350, 600), ("gun72k", 600, 500, 800), ("zu23", 800, 700, 1100),
-            ("zk453", 1200, 1000, 1500), ("gun61k", 1700, 1400, 2100), ("azp23", 2000, 1600, 2400), ("gun2a11", 2800, 2200, 3400), ("s68", 3600, 2800, 4300),
+            ("maxim", 0, 0, 240), ("dshk", 190, 170, 325), ("kpvt", 345, 310, 600), ("gun72k", 470, 425, 775), ("zu23", 455, 410, 725),
+            ("zk453", 725, 650, 1150), ("gun61k", 1000, 900, 1625), ("azp23", 1125, 1000, 1850), ("gun2a11", 2000, 1800, 3300), ("s68", 2250, 2000, 3550),
         })
         {
             var root = WeaponPart("weapon_" + id, byId[id], price, id == "maxim");

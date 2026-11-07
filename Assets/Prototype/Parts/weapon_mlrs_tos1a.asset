@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_mlrs_tos1a
   slot: 1
   displayName: "\u0422\u041E\u0421-1\u0410 \xAB\u0411\u0443\u0440\u0430\u0442\u0438\u043D\u043E\xBB"
-  basePrice: 12000
+  basePrice: 15200
   isDefault: 0
   secretOnly: 0
   visual: 0

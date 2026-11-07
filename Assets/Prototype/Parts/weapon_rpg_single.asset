@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_rpg_single
   slot: 1
   displayName: "\u0420\u041F\u0413-7"
-  basePrice: 1350
+  basePrice: 1325
   isDefault: 0
   secretOnly: 0
   visual: 0

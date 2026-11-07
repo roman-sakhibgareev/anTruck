@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_spas12
   slot: 1
   displayName: SPAS-12
-  basePrice: 60
+  basePrice: 115
   isDefault: 0
   secretOnly: 0
   visual: 0
