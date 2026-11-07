@@ -276,26 +276,27 @@ public class MenuUI : MonoBehaviour
 
         // Central metal plate with the buttons; the ants live on it.
         var plate = SovietUI.Panel("Plate", dim.transform);
-        UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 15f), new Vector2(610f, 880f));
+        UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 15f), new Vector2(610f, 946f));
         var banner = SovietUI.RedPlate("Banner", plate.transform);
-        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 345f), new Vector2(470f, 92f));
+        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 378f), new Vector2(470f, 92f));
         var pTitle = SovietUI.Label("Title", banner.transform, 58, TextAnchor.MiddleCenter);
         pTitle.text = "ПАУЗА";
         UIFactory.Stretch(pTitle.rectTransform);
         pauseDifficulty = SovietUI.Label("Difficulty", plate.transform, 24, TextAnchor.MiddleCenter, false);
-        UIFactory.PlaceCentered(pauseDifficulty.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 283f), new Vector2(470f, 30f));
+        UIFactory.PlaceCentered(pauseDifficulty.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 316f), new Vector2(470f, 30f));
 
-        PauseButton(plate.transform, "Продолжить (Esc)", () => game.SetPause(PauseReason.Escape, false), 230f);
-        PauseButton(plate.transform, "Сохранить игру", () => ShowSlots(SlotMode.Save), 164f);
-        PauseButton(plate.transform, "Загрузить игру", () => ShowSlots(SlotMode.Load), 98f);
-        PauseButton(plate.transform, "Карточки (C)", () => CardsPanel.Instance?.Show(game.LocalTruck.Stats.Picks, "КАРТОЧКИ ГРУЗОВИКА", false), 32f);
-        PauseButton(plate.transform, "Журнал (L)", () => JournalPanel.Instance?.Show(false), -34f);
-        PauseButton(plate.transform, "Статистика", () => ShowStats(game.Stats, game.GameTime, $"Текущая игра · {Difficulty.Name(Difficulty.Current)}"), -100f);
-        PauseButton(plate.transform, "Настройки", () => ShowSettings(true), -166f);
-        PauseButton(plate.transform, "Помощь", () => helpMenu.SetActive(true), -232f);
-        PauseButton(plate.transform, "Выйти в меню", () => game.QuitToMenu(), -298f);
-        PauseButton(plate.transform, "Выйти из игры", () => game.QuitGame(), -364f);
-        
+        PauseButton(plate.transform, "Продолжить (Esc)", () => game.SetPause(PauseReason.Escape, false), 263f);
+        PauseButton(plate.transform, "Сохранить игру", () => ShowSlots(SlotMode.Save), 197f);
+        PauseButton(plate.transform, "Загрузить игру", () => ShowSlots(SlotMode.Load), 131f);
+        PauseButton(plate.transform, "Новая игра", () => ShowSlots(SlotMode.New), 65f);
+        PauseButton(plate.transform, "Карточки (C)", () => CardsPanel.Instance?.Show(game.LocalTruck.Stats.Picks, "КАРТОЧКИ ГРУЗОВИКА", false), -1f);
+        PauseButton(plate.transform, "Журнал (L)", () => JournalPanel.Instance?.Show(false), -67f);
+        PauseButton(plate.transform, "Статистика", () => ShowStats(game.Stats, game.GameTime, $"Текущая игра · {Difficulty.Name(Difficulty.Current)}"), -133f);
+        PauseButton(plate.transform, "Настройки", () => ShowSettings(true), -199f);
+        PauseButton(plate.transform, "Помощь", () => helpMenu.SetActive(true), -265f);
+        PauseButton(plate.transform, "Выйти в меню", () => game.QuitToMenu(), -331f);
+        PauseButton(plate.transform, "Выйти из игры", () => game.QuitGame(), -397f);
+
         SovietUI.Ants(plate.transform, 7);
 
         // Small panel, top right: which mounted weapons go manual when T is pressed.
@@ -421,7 +422,7 @@ public class MenuUI : MonoBehaviour
     static readonly string HelpDriving =
         SovietUI.Rich.Hi("Езда") + "\n" +
         "WASD / стрелки — езда\nSpace — ручник\nF — поставить на колёса\nR / Enter — возрождение\n" +
-        "H — фары\nX — ночное видение (куплено в гараже)\nE — действие (гараж, отцепить)\nВорота базы и ангара открываются сами издалека, если рядом нет врагов\nМышь — камера (Alt — курсор)\nКолесо — зум\nИгровой автомат на базе: подъехать, E — открыть, Enter — крутить (50 био)\n";
+        "H — фары\nX — ночное видение (куплено в гараже)\nE — действие (гараж, буксир, отцепить)\nQ — сесть за руль найденного грузовика (подъехать вплотную)\nВорота базы и ангара открываются сами издалека, если рядом нет врагов\nМышь — камера (Alt — курсор)\nКолесо — зум\nИгровой автомат на базе: подъехать, E — открыть, Enter — крутить (50 био)\n";
     static readonly string HelpCombat =
         SovietUI.Rich.Hi("Бой") + "\n" +
         "R — досрочная перезарядка магазинов (ракетные установки)\nT — ручной огонь (ЛКМ — выстрел)\nЛента патронов (4 слота на орудие) настраивается в гараже\nTab — сменить цель (ближайшая → следующая)\nCtrl+1 / Ctrl+2 / Ctrl+3 — режим автоприцела: ближайший / самый жирный / слабый\n1 / 2 / 3 — выбор карты на экранах улучшений\n(красная — огонь, зелёная — мобильность, синяя — защита)\nУмения (покупка в гараже): Z — шипы, V — ледяная волна, G — гром, B — нитро, N — огненная волна\nВсегда доступны: Y — ремонт дефектов кузова (только стоя; улучшается в гараже), U — вытащить застрявший грузовик (5 с)";

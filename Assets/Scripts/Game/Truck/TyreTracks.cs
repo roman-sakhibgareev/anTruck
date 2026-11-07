@@ -175,10 +175,12 @@ public class TyreTracks : MonoBehaviour
 
     static Material MakeMaterial(Texture2D tex, Color tint, float strength)
     {
-        var shader = Shader.Find("Universal Render Pipeline/Unlit");
+        // Own multiply shader: URP Unlit fog lightens the ground to white in a multiply blend (heavy fog bug).
+        // The asset keeps the shader and its instancing variants in a player build (Resources/Fx/TyreTrackMul.mat).
+        var template = Resources.Load<Material>("Fx/TyreTrackMul");
+        var shader = template != null ? template.shader : Shader.Find("Truck/TyreTrackMul");
+        if (shader == null) shader = Shader.Find("Universal Render Pipeline/Unlit");
         if (shader == null) shader = Shader.Find("Sprites/Default");
-        // The asset keeps the transparent + instancing shader variants in a player build (Editor/FxMaterials).
-        var template = Resources.Load<Material>("Fx/TyreTrack");
         var m = template != null && template.shader == shader ? new Material(template) { name = "TyreTrack" } : new Material(shader) { enableInstancing = true, name = "TyreTrack" };
         var color = BlendColor(tint, strength);
         // SetVector, not SetColor: SetColor converts to linear and would break the multiply maths (marks came out pitch black).

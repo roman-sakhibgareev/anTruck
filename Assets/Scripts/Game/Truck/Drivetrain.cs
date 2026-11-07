@@ -200,7 +200,11 @@ public class Drivetrain
         shiftTimer = Mathf.Max(0f, shiftTimer - dt);
 
         // Direction: only switch while (almost) standing still.
-        float standing = 0.8f;
+        // The window must reach past CarController's pedal rule (a pedal against the travel direction only drives below
+        // 1 m/s the other way): with 0.8 here, the 0.8..1 m/s band applied throttle in the old gear, so a truck that had
+        // been reversing was pushed backwards by the forward pedal and stayed at reverse speed. Rolling back faster than
+        // the window (a slope) is braked by the service brake until it slows into it.
+        const float standing = 1.3f;
         if (reverse && Gear > 0 && speedAlong < standing) Gear = -1;
         else if (!reverse && Gear < 0 && speedAlong > -standing) Gear = 1;
 

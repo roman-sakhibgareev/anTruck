@@ -220,6 +220,7 @@ public class GameManager : MonoBehaviour
         if ((actions & TruckActions.Respawn) != 0 && truck.Health.IsDead) RespawnTruck(truck);
         if (!truck.IsAlive) return;
         if ((actions & TruckActions.Flip) != 0) FlipTruck(truck);
+        if ((actions & TruckActions.Board) != 0 && truck == localTruck && hiddenTrucks != null) hiddenTrucks.HandleBoard(truck);   // wild trucks: Q climbs in (HIDDEN_TRUCKS.md)
         if ((actions & TruckActions.Interact) != 0 && truck == localTruck)
         {
             if (SecretVehicle.TryBoard(this, truck)) { }   // secret finds: climb in (SECRET_VEHICLES.md)
@@ -774,6 +775,16 @@ public class GameManager : MonoBehaviour
         StartQuest.OnHillDestroyed(hill);
         ui.ShowToast(hill.abomination ? "Мерзость уничтожена!" : "Муравейник разрушен!");
         Sfx.Play(Sfx.Id.AnthillDestroyed, hill.position);
+        // Loot: bio + XP scaled by the hill level (the queen inside dies without her own drop), thrown around the ruins.
+        float mul = (hill.abomination ? 3f : 1f) * Mathf.Max(1, hill.level);
+        int orbs = 4;
+        for (int i = 0; i < orbs; i++)
+        {
+            float ang = (i + UnityEngine.Random.value * 0.6f) / orbs * Mathf.PI * 2f;
+            Vector3 at = hill.position + new Vector3(Mathf.Cos(ang), 0.5f, Mathf.Sin(ang)) * (hill.radius * UnityEngine.Random.Range(0.35f, 0.7f));
+            biomass.Drop(at, Mathf.RoundToInt(3f * mul * biomass.economy.biomassDropMultiplier));
+            biomass.DropXp(at, Mathf.RoundToInt(2f * mul * biomass.economy.xpDropMultiplier));
+        }
     }
 
     void OnTruckDamaged(TruckEntity truck, float amount)

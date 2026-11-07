@@ -403,8 +403,18 @@ public partial class AnthillSystem
         }
     }
 
+    // One-word ant mood for the F6 readout, from the director's pressure (and the relax phase).
+    public string DirectorMood()
+    {
+        if (!Difficulty.Directed) return "HARDCORE TIMERS";
+        if (dirRelaxing) return "RELAXED";
+        float p = Pressure;
+        return p < 0.20f ? "CALM" : p < 0.40f ? "NORMAL" : p < 0.60f ? "ALERT" : p < 0.80f ? "ANGRY" : p < 0.95f ? "VERY ANGRY" : "FURIOUS";
+    }
+
     public string DirectorReport() =>
         !Difficulty.Directed ? "director: off (Hardcore timers)" :
+        $"ants: {DirectorMood()}\n" +
         $"director: pressure {Pressure:0.00} (stress {Stress:0.00}, dominance {Dominance:0.00}, truck {dirRating:0.00}/peak {dirPeakRating:0.00}), " +
         $"attackers {dirAttackers}/{dirBudget:0}, {(dirRelaxing ? $"RELAX {Mathf.Max(0f, dirRelaxUntil - GameTime):0} s" : "active")}, " +
         $"{(dirProvoked ? "provoked" : "not provoked")}{(EvolutionHeld ? ", evolution held" : "")}, POI infested {TownSystem.InfestedShare:0.00}\n" +

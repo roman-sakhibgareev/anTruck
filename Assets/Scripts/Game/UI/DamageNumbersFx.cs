@@ -58,7 +58,7 @@ public class DamageNumbersFx : MonoBehaviour
         if (crit) return new Color(1f, 0.12f, 0.08f);
         switch (kind)
         {
-            case Kind.Poison: return new Color(0.4f, 1f, 0.3f);
+            case Kind.Poison: return new Color(0.55f, 1f, 0.2f);
             case Kind.Fire: return new Color(1f, 0.55f, 0.1f);
             case Kind.Electric: return new Color(0.45f, 0.8f, 1f);
             case Kind.Explosion: return new Color(1f, 0.9f, 0.2f);
@@ -82,13 +82,23 @@ public class DamageNumbersFx : MonoBehaviour
         }
         if (live.Count >= MaxLive) Remove(0);
         if (canvas == null) BuildCanvas();
-        var text = pool.Count > 0 ? pool.Pop() : SovietUI.Label("N", canvas, 30, TextAnchor.MiddleCenter);
+        var text = pool.Count > 0 ? pool.Pop() : NewLabel();
         text.gameObject.SetActive(true);
         text.fontSize = crit ? 52 : 30;
         text.color = ColorOf(kind, crit);
         text.text = Format(amount);
         text.rectTransform.sizeDelta = new Vector2(240f, 80f);
         live.Add(new Entry { text = text, key = key, world = world + Random.insideUnitSphere * 0.25f, amount = amount, kind = kind, crit = crit });
+    }
+
+    // Dark outline: green poison numbers vanished against the grass without it.
+    Text NewLabel()
+    {
+        var t = SovietUI.Label("N", canvas, 30, TextAnchor.MiddleCenter);
+        var o = t.gameObject.AddComponent<Outline>();
+        o.effectColor = new Color(0f, 0f, 0f, 0.95f);
+        o.effectDistance = new Vector2(2f, -2f);
+        return t;
     }
 
     static string Format(float v) => Mathf.Max(1, Mathf.RoundToInt(v)).ToString();

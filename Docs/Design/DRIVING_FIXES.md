@@ -28,3 +28,4 @@ Code: `Assets/Scripts/CarController.cs` (FixedUpdate: power cap, pedal release, 
 
 ## Implementation log
 - 2026-10-28: all of the above, code reading only.
+- 2026-11-07: reverse -> forward stuck fix: `Drivetrain.Step` direction-switch window 0.8 -> 1.3 m/s (the 0.8..1 band applied forward-pedal torque in reverse gear, so the truck kept rolling backwards). Not play-tested with real input.
