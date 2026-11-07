@@ -40,6 +40,8 @@ public class CarController : MonoBehaviour
     [HideInInspector] public float powerMultiplier = 1f;
     // Level-up cards: engine torque (horsepower), top speed, gearbox shift speed. 1 = no cards.
     [HideInInspector] public float cardTorque = 1f, cardTopSpeed = 1f, cardShift = 1f;
+    // Flat engine torque factor while the bed is over capacity (TruckCargo): a fixed penalty, not extra mass.
+    [HideInInspector] public float overloadTorque = 1f;
     // Nitro skill (TruckSkills): +30% torque, no rev limiter and no speed cap while true.
     [HideInInspector] public bool nitro;
     float nitroBlend;   // 0..1, eases the +30% in and out so the gearing does not jump
@@ -146,7 +148,7 @@ public class CarController : MonoBehaviour
         var p = Profile;
         float radius = rearLeft != null ? rearLeft.radius : 0.5f;
         float power = Mathf.Min(powerMultiplier * cardTopSpeed, MaxSpeedMs / Mathf.Max(1f, p.topSpeed)) * Tire.topSpeedMul;
-        float torqueScale = cardTorque * Tire.torqueMul;
+        float torqueScale = cardTorque * Tire.torqueMul * overloadTorque;
         float mass = p.mass + PayloadMass;
         var key = new Vector4(power, torqueScale, mass, radius + cardShift * 0.001f);
         if (key == perfKey && perfSpec == Spec.id) return perfCache;
@@ -498,7 +500,7 @@ public class CarController : MonoBehaviour
         float groundOmega = Mathf.Abs(forwardSpeed) / radius;
         float drivenOmega = Mathf.Max(groundOmega, wheelOmega);
         drivetrain.NoLimiter = nitro || nitroBlend > 0f;
-        var drive = drivetrain.Step(dt, t, profile, power, radius, throttle, reverse, forwardSpeed, drivenOmega, groundOmega, cardTorque * Tire.torqueMul, cardShift);
+        var drive = drivetrain.Step(dt, t, profile, power, radius, throttle, reverse, forwardSpeed, drivenOmega, groundOmega, cardTorque * Tire.torqueMul * overloadTorque, cardShift);
 
         float motor = drive.wheelTorque * 0.5f;
         // Traction control: the more the driven wheels spin past the grip, the more the engine is cut.

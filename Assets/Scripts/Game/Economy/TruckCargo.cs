@@ -22,13 +22,16 @@ public class TruckCargo : MonoBehaviour
     // (capped), so bed upgrades mean "carry more before the truck slows down". No carry limit.
     int WeighedAmount => Mathf.Clamp(Amount - Capacity, 0, maxOverloadUnits);
     public bool Overloaded => Amount > Capacity;
-    public float Mass => WeighedAmount * kgPerUnit;
+    [Tooltip("Engine torque factor while over capacity: a fixed penalty (the overload no longer adds mass).")]
+    public float overloadTorque = 0.85f;
+    public float Mass => 0f;
 
     // Polled: the amount also changes when a save is loaded or the state is replaced.
     void LateUpdate()
     {
         var e = entity != null ? entity : entity = GetComponent<TruckEntity>();
         if (e == null || e.Car == null) return;
+        e.Car.overloadTorque = Overloaded ? overloadTorque : 1f;
         string chassis = e.Chassis != null ? e.Chassis.Current : null;
         if (WeighedAmount == appliedAmount && chassis == appliedChassis) return;
         appliedAmount = WeighedAmount;
