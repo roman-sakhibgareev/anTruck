@@ -684,6 +684,7 @@ public partial class AntManager : MonoBehaviour
         if (defense != null) BlockAgainstBase(a, previous);
         if (intent.structure != null) BiteStructure(a, intent.structure, dt);
         if (a.group != null && a.group.HillRadius > 0f && a.Role != AntRoleType.Queen) KeepOutOfCircle(a, a.group.position, a.group.HillRadius + a.Radius * 0.5f);
+        if (!a.inside) PoiBuilding.PushOut(ref a.position, a.Radius);   // POI buildings are solid for ants
         a.position.x = Mathf.Clamp(a.position.x, mapMin.x, mapMax.x);
         a.position.z = Mathf.Clamp(a.position.z, mapMin.y, mapMax.y);
         using (MkGround.Auto()) a.position.y = GroundHeight(a.position);

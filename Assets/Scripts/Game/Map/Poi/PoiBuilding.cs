@@ -29,6 +29,53 @@ public class PoiBuilding : MonoBehaviour
 
     public static PoiBuilding Of(Collider c) => c == null ? null : c.GetComponentInParent<PoiBuilding>();
 
+    // ---- ants walk around buildings (they have no physics): footprints are pushed out of in AntManager ----
+    static readonly List<PoiBuilding> all = new List<PoiBuilding>();
+    float reach;   // horizontal radius around the transform that covers every tall box, plus a margin for ant radii
+    void OnEnable() { if (!all.Contains(this)) all.Add(this); }
+    void OnDisable() => all.Remove(this);
+
+    // Moves a ground point (an ant of the given radius) out of every standing building's tall boxes, sliding along the wall.
+    public static bool PushOut(ref Vector3 pos, float radius)
+    {
+        bool moved = false;
+        for (int i = 0; i < all.Count; i++)
+        {
+            var b = all[i];
+            if (b.Ruined) continue;
+            Vector3 bp = b.transform.position;
+            float dx = pos.x - bp.x, dz = pos.z - bp.z;
+            float rr = b.reach + radius;
+            if (dx * dx + dz * dz > rr * rr) continue;
+            var t = b.transform;
+            for (int k = 0; k < b.colliders.Count; k++)
+            {
+                var c = b.colliders[k];
+                if (c == null || c.size.y < 1.5f) continue;
+                Vector3 local = t.InverseTransformPoint(pos) - c.center;
+                float ox = c.size.x * 0.5f + radius - Mathf.Abs(local.x);
+                float oz = c.size.z * 0.5f + radius - Mathf.Abs(local.z);
+                if (ox <= 0f || oz <= 0f) continue;
+                if (ox < oz) local.x += local.x >= 0f ? ox : -ox; else local.z += local.z >= 0f ? oz : -oz;
+                Vector3 world = t.TransformPoint(local + c.center);
+                pos.x = world.x; pos.z = world.z;
+                moved = true;
+            }
+        }
+        return moved;
+    }
+
+    void UpdateReach()
+    {
+        reach = 0f;
+        foreach (var c in colliders)
+        {
+            if (c == null || c.size.y < 1.5f) continue;
+            float d = new Vector2(c.center.x, c.center.z).magnitude + new Vector2(c.size.x, c.size.z).magnitude * 0.5f;
+            reach = Mathf.Max(reach, d);
+        }
+    }
+
     public static PoiBuilding Create(Transform parent, int siteIndex, int index, PoiBuildingSpec spec, int seed, Vector3 pos, float yaw, float plinthDepth)
     {
         var go = new GameObject($"{spec.name} #{index}");
@@ -98,6 +145,7 @@ public class PoiBuilding : MonoBehaviour
                 if (s.portico) AddBox(new Vector3(0f, PoiGeometry.Y0 + 0.2f, s.depth * 0.5f + 2.4f), new Vector3(Mathf.Min(s.width * 0.45f, 20f) + 1.2f, 0.4f, 4.8f));
                 break;
         }
+        UpdateReach();
     }
 
     void AddBox(Vector3 center, Vector3 size)
