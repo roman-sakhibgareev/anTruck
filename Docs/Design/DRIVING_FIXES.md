@@ -30,3 +30,4 @@ Code: `Assets/Scripts/CarController.cs` (FixedUpdate: power cap, pedal release, 
 - 2026-10-28: all of the above, code reading only.
 - 2026-11-07: reverse -> forward stuck fix: `Drivetrain.Step` direction-switch window 0.8 -> 1.3 m/s (the 0.8..1 band applied forward-pedal torque in reverse gear, so the truck kept rolling backwards). Not play-tested with real input.
 - 2026-11-07: F toggles cruise (full throttle forward, `LocalTruckInput.cruise`; S / Space / death / pause cancel it). F still flips the truck back onto its wheels when it is tipped over more than ~60 degrees. Help page updated. Not play-tested.
+- 2026-11-07: F is cruise only; the F flip key is gone (U / Unstuck already rights the truck, upright at rest).

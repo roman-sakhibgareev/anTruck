@@ -27,13 +27,8 @@ public class LocalTruckInput : MonoBehaviour
             if (kb.aKey.isPressed || kb.leftArrowKey.isPressed) commands.steer -= 1f;
             commands.brake = kb.spaceKey.isPressed;
 
-            // F: put the truck back on its wheels when it is tipped over, otherwise toggle cruise (full throttle forward;
-            // S / Space / the arrow-down key cancel it).
-            if (kb.fKey.wasPressedThisFrame)
-            {
-                if (Vector3.Dot(truck.transform.up, Vector3.up) < 0.5f) { cruise = false; truck.QueueAction(TruckActions.Flip); }
-                else cruise = !cruise;
-            }
+            // F: cruise (full throttle forward; S / Space cancel it). A tipped-over truck is righted by U (Unstuck skill).
+            if (kb.fKey.wasPressedThisFrame) cruise = !cruise;
             if (cruise && (commands.throttle < 0f || kb.spaceKey.isPressed || !truck.IsAlive)) cruise = false;
             if (cruise && commands.throttle < 1f) commands.throttle = 1f;
             if (kb.enterKey.wasPressedThisFrame || kb.rKey.wasPressedThisFrame) truck.QueueAction(TruckActions.Respawn);
