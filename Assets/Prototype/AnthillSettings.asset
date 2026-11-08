@@ -56,9 +56,9 @@ MonoBehaviour:
     houses: 15
     kind: 0
   - center: {x: -2211.3435, y: -1889.412}
-    radius: 134
-    houses: 23
-    kind: 0
+    radius: 197.9899
+    houses: 30
+    kind: 1
   - center: {x: -1476.7184, y: -2138.9644}
     radius: 125
     houses: 20
@@ -144,9 +144,9 @@ MonoBehaviour:
     houses: 12
     kind: 0
   - center: {x: 1945.7405, y: -815.4021}
-    radius: 107
-    houses: 14
-    kind: 0
+    radius: 194.80502
+    houses: 20
+    kind: 3
   - center: {x: 2620.3853, y: -1056.3434}
     radius: 122
     houses: 19
@@ -156,9 +156,9 @@ MonoBehaviour:
     houses: 21
     kind: 0
   - center: {x: -842.9346, y: -190.8288}
-    radius: 197.9899
-    houses: 30
-    kind: 1
+    radius: 137
+    houses: 24
+    kind: 0
   - center: {x: -225.69446, y: -318.50433}
     radius: 110
     houses: 15
@@ -168,25 +168,25 @@ MonoBehaviour:
     houses: 15
     kind: 0
   - center: {x: 899.8307, y: -392.6462}
-    radius: 166.8772
-    houses: 18
-    kind: 2
+    radius: 122
+    houses: 19
+    kind: 0
   - center: {x: 1892.6425, y: -398.50827}
     radius: 104
     houses: 13
     kind: 0
   - center: {x: 2706.5999, y: -274.3325}
-    radius: 128
-    houses: 21
-    kind: 0
+    radius: 296.98486
+    houses: 30
+    kind: 1
   - center: {x: -1909.1486, y: 287.5409}
     radius: 131
     houses: 22
     kind: 0
   - center: {x: -1517.7238, y: 368.0798}
-    radius: 110
-    houses: 15
-    kind: 0
+    radius: 166.8772
+    houses: 18
+    kind: 2
   - center: {x: -132.75487, y: 351.31906}
     radius: 101
     houses: 12
@@ -196,25 +196,25 @@ MonoBehaviour:
     houses: 9
     kind: 0
   - center: {x: 1512.423, y: 325.67944}
-    radius: 194.80502
-    houses: 20
-    kind: 3
+    radius: 166.8772
+    houses: 18
+    kind: 2
   - center: {x: 2542.828, y: 419.4624}
     radius: 113
     houses: 16
     kind: 0
   - center: {x: -2647.2842, y: 730.2898}
-    radius: 194.80502
-    houses: 20
-    kind: 3
+    radius: 116
+    houses: 17
+    kind: 0
   - center: {x: -2111.2964, y: 1052.8553}
     radius: 119
     houses: 18
     kind: 0
   - center: {x: -1568.7516, y: 804.584}
-    radius: 197.9899
-    houses: 30
-    kind: 1
+    radius: 137
+    houses: 24
+    kind: 0
   - center: {x: -965.44635, y: 884.4195}
     radius: 134
     houses: 23
@@ -227,18 +227,18 @@ MonoBehaviour:
     radius: 122
     houses: 19
     kind: 0
-  - center: {x: 722.45886, y: 750.7809}
-    radius: 113
-    houses: 16
-    kind: 0
+  - center: {x: 871, y: 1159}
+    radius: 328.09753
+    houses: 60
+    kind: 5
   - center: {x: 2149.3267, y: 760.1118}
     radius: 128
     houses: 21
     kind: 0
   - center: {x: 2644.4998, y: 997.06726}
-    radius: 175.36249
-    houses: 14
-    kind: 4
+    radius: 98
+    houses: 11
+    kind: 0
   - center: {x: -2703.9575, y: 1427.198}
     radius: 119
     houses: 18
@@ -259,18 +259,14 @@ MonoBehaviour:
     radius: 92
     houses: 9
     kind: 0
-  - center: {x: 1020.25757, y: 1567.0928}
-    radius: 89
-    houses: 8
-    kind: 0
   - center: {x: 1908.0507, y: 1450.4589}
-    radius: 104
-    houses: 13
-    kind: 0
+    radius: 175.36249
+    houses: 14
+    kind: 4
   - center: {x: -2197.2815, y: 2044.0933}
-    radius: 166.8772
-    houses: 18
-    kind: 2
+    radius: 194.80502
+    houses: 20
+    kind: 3
   - center: {x: -1539.5985, y: 2099.3835}
     radius: 116
     houses: 17
@@ -278,10 +274,6 @@ MonoBehaviour:
   - center: {x: -388.03656, y: 1953.101}
     radius: 113
     houses: 16
-    kind: 0
-  - center: {x: 398.0942, y: 2157.0503}
-    radius: 122
-    houses: 19
     kind: 0
   - center: {x: 1345.1211, y: 2115.4358}
     radius: 101
@@ -303,10 +295,10 @@ MonoBehaviour:
     radius: 89
     houses: 8
     kind: 0
-  - center: {x: 230.2567, y: 2792.2402}
-    radius: 101
-    houses: 12
-    kind: 0
+  - center: {x: 314, y: 2475}
+    radius: 328.09753
+    houses: 60
+    kind: 5
   - center: {x: 1023.7776, y: 2716.9658}
     radius: 101
     houses: 12
@@ -319,73 +311,99 @@ MonoBehaviour:
   - kind: 1
     center: {x: -2582.8262, y: -2791.3606}
     dir: {x: 0.9591056, y: 0.28304836}
-    seed: 1077217804
+    seed: 191372383
     skip: 0
-    name: "\u0421\u0432\u0435\u0442\u043B\u043E\u0433\u043E\u0440\u0441\u043A"
+    name: "\u041E\u043A\u0442\u044F\u0431\u0440\u044C\u0441\u043A"
     radius: 197.9899
+    tier: 0
   - kind: 1
     center: {x: 920.6564, y: -2497.678}
     dir: {x: -0.015629753, y: 0.99987787}
-    seed: 295907654
+    seed: 512118966
+    skip: 0
+    name: "\u041A\u0440\u0430\u0441\u043D\u043E\u0434\u043D\u0435\u043F\u0440\u043E\u0432\u0441\u043A"
+    radius: 197.9899
+    tier: 0
+  - kind: 1
+    center: {x: -2211.3435, y: -1889.412}
+    dir: {x: 0.13025126, y: 0.991481}
+    seed: 445983883
     skip: 0
     name: "\u041F\u0435\u0440\u0432\u043E\u043C\u0430\u0439\u0441\u043A"
     radius: 197.9899
+    tier: 0
   - kind: 1
     center: {x: 2155.3652, y: -2067.5825}
     dir: {x: -0.989193, y: -0.14661904}
     seed: 456060861
     skip: 0
-    name: "\u041E\u043A\u0442\u044F\u0431\u0440\u044C\u0441\u043A"
+    name: "\u0417\u0430\u0440\u0435\u0447\u0435\u043D\u0441\u043A"
     radius: 197.9899
-  - kind: 1
-    center: {x: -842.9346, y: -190.8288}
-    dir: {x: 0.9792697, y: -0.202561}
-    seed: 162282456
-    skip: 0
-    name: "\u041A\u0440\u0430\u0441\u043D\u043E\u0434\u043D\u0435\u043F\u0440\u043E\u0432\u0441\u043A"
-    radius: 197.9899
-  - kind: 2
-    center: {x: 899.8307, y: -392.6462}
-    dir: {x: -0.9999165, y: 0.012927512}
+    tier: 0
+  - kind: 3
+    center: {x: 1945.7405, y: -815.4021}
+    dir: {x: 0.24945053, y: -0.96838754}
     seed: 389370326
-    skip: 0
-    name: "\u0421\u0430\u043D\u0430\u0442\u043E\u0440\u0438\u0439 \xAB\u0421\u043E\u0441\u043D\u043E\u0432\u044B\u0439 \u0431\u043E\u0440\xBB"
-    radius: 166.8772
-  - kind: 3
-    center: {x: 1512.423, y: 325.67944}
-    dir: {x: -0.9965781, y: 0.08265677}
-    seed: 63455161
-    skip: 0
-    name: "\u0417\u0430\u0432\u043E\u0434 \xAB\u0421\u0435\u0440\u043F \u0438 \u041C\u043E\u043B\u043E\u0442\xBB"
-    radius: 194.80502
-  - kind: 3
-    center: {x: -2647.2842, y: 730.2898}
-    dir: {x: 0.8568061, y: 0.5156388}
-    seed: 593256704
     skip: 0
     name: "\u0417\u0430\u0432\u043E\u0434 \xAB\u041A\u0440\u0430\u0441\u043D\u044B\u0439 \u041E\u043A\u0442\u044F\u0431\u0440\u044C\xBB"
     radius: 194.80502
+    tier: 0
   - kind: 1
-    center: {x: -1568.7516, y: 804.584}
-    dir: {x: 0.9913577, y: 0.13118657}
-    seed: 355875127
+    center: {x: 2706.5999, y: -274.3325}
+    dir: {x: -0.22973858, y: 0.97325236}
+    seed: 659045888
     skip: 0
-    name: "\u0417\u0430\u0440\u0435\u0447\u0435\u043D\u0441\u043A"
-    radius: 197.9899
-  - kind: 4
-    center: {x: 2644.4998, y: 997.06726}
-    dir: {x: -0.90203947, y: -0.43165344}
-    seed: 199707049
-    skip: 0
-    name: "\u041D\u0418\u0418 \xAB\u0412\u0435\u043A\u0442\u043E\u0440\xBB"
-    radius: 175.36249
+    name: "\u0421\u0432\u0435\u0442\u043B\u043E\u0433\u043E\u0440\u0441\u043A"
+    radius: 296.98486
+    tier: 2
   - kind: 2
-    center: {x: -2197.2815, y: 2044.0933}
-    dir: {x: 0.18089676, y: -0.9835021}
-    seed: 840485008
+    center: {x: -1517.7238, y: 368.0798}
+    dir: {x: -0.11611045, y: 0.99323636}
+    seed: 593256704
     skip: 0
     name: "\u0421\u0430\u043D\u0430\u0442\u043E\u0440\u0438\u0439 \xAB\u0411\u0435\u0440\u0451\u0437\u043A\u0430\xBB"
     radius: 166.8772
+    tier: 0
+  - kind: 2
+    center: {x: 1512.423, y: 325.67944}
+    dir: {x: -0.9965781, y: 0.08265677}
+    seed: 63455161
+    skip: 384
+    name: "\u0421\u0430\u043D\u0430\u0442\u043E\u0440\u0438\u0439 \xAB\u0421\u043E\u0441\u043D\u043E\u0432\u044B\u0439 \u0431\u043E\u0440\xBB"
+    radius: 166.8772
+    tier: 0
+  - kind: 5
+    center: {x: 871, y: 1159}
+    dir: {x: -0.75641894, y: -0.6540875}
+    seed: 1481730183
+    skip: 0
+    name: "\u041D\u043E\u0432\u043E\u0433\u043E\u0440\u0441\u043A"
+    radius: 328.09753
+    tier: 0
+  - kind: 4
+    center: {x: 1908.0507, y: 1450.4589}
+    dir: {x: 0.32992953, y: -0.94400555}
+    seed: 840485008
+    skip: 20
+    name: "\u041D\u0418\u0418 \xAB\u0412\u0435\u043A\u0442\u043E\u0440\xBB"
+    radius: 175.36249
+    tier: 0
+  - kind: 3
+    center: {x: -2197.2815, y: 2044.0933}
+    dir: {x: 0.18089676, y: -0.9835021}
+    seed: 162282456
+    skip: 0
+    name: "\u0417\u0430\u0432\u043E\u0434 \xAB\u0421\u0435\u0440\u043F \u0438 \u041C\u043E\u043B\u043E\u0442\xBB"
+    radius: 194.80502
+    tier: 0
+  - kind: 5
+    center: {x: 314, y: 2475}
+    dir: {x: 0.94651175, y: 0.3226694}
+    seed: 199707049
+    skip: 0
+    name: "\u041A\u0440\u0430\u0441\u043D\u043E\u0433\u043E\u0440\u0441\u043A"
+    radius: 328.09753
+    tier: 0
   useFixedSeed: 0
   seed: 12345
   simTickInterval: 0.5
@@ -396,6 +414,7 @@ MonoBehaviour:
   maxSpawnsPerFrame: 20
   maxDespawnsPerFrame: 40
   entranceSpawnInterval: 0.35
+  giantEntranceInterval: 4
   guardRadius: 18
   aggroRadius: 70
   leashRadius: 130
@@ -611,7 +630,6 @@ MonoBehaviour:
   queenSiteMin: 40
   queenSiteMax: 220
   queenBroodBase: 6
-  queenBroodPerLevel: 4
   queenBroodRegen: 0.1
   queenSizePerLevel: 0.1
   ruinsLifetime: 90
@@ -728,6 +746,15 @@ MonoBehaviour:
   - 0.1
   - 0.15
   shellShare: 0.5
+  bulkHealth: 1.5
+  bulkSize: 1.5
+  flashHealth: 0.5
+  flashSpeed: 1.5
+  neoBlinks: 3
+  neoBlinkCooldown: 0.5
+  neoRecharge: 30
+  neoDistance: 4
+  neoTriggerRadius: 1.6
   venomDps: 4
   venomSeconds: 8
   thiefShare: 0.4
@@ -752,6 +779,7 @@ MonoBehaviour:
   burrowCooldown: 20
   burrowSpeed: 40
   burrowTelegraph: 1.5
+  burrowRate: 1.4
   burrowOffset: 9
   queenSpitRange: 60
   queenSpitIntervalMin: 6
@@ -878,7 +906,15 @@ MonoBehaviour:
   hiveHorrorProgress: 0.5
   maxGiantRaids: 6
   giantRaidMax: 3
+  giantWaveBase: 1
+  giantWaveMax: 6
+  giantLeadEvery: 20
+  giantJoinRadius: 1200
+  giantStepFailsMin: 2
+  giantStepFailsMax: 4
   giantBaseBias: 0.85
+  giantHealthMult: 0.2
+  hiveGiantShare: 0.1
   hiveLayMult: 14
   giantAngerFull: 30
   hiveLayMultAngry: 4

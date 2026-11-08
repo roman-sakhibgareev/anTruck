@@ -32,7 +32,7 @@ MonoBehaviour:
   knockback: 0
   pierceTargets: 0
   caliberMm: 127
-  splashRadius: 4.1
+  splashRadius: 4.2
   piercingChance: 0
   rocket: 1
   guidance: 2

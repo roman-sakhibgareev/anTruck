@@ -515,7 +515,7 @@ public static class PoiPlanner
         string[] people = { "Жилой дом №", "Дом №" };
         void Flats(float x, float z, float yaw, float len)
         {
-            if (count >= 56) return;
+            if (count >= 50) return;
             bool tower = c.R() < 0.18f;
             int floors = tower ? 9 : (c.R() < 0.6f ? 5 : 4);
             var style = c.Pick(PoiStyle.Panel, PoiStyle.Silicate, PoiStyle.Brick);
@@ -546,7 +546,7 @@ public static class PoiPlanner
                 Side(cx, cz, r + 1);
                 if (c.R() < 0.25f) Side(cx, cz, r + 2);                  // a U: only one way in
                 // a lone kiosk/garage row in the courtyard, sometimes
-                if (c.R() < 0.3f && count < 58)
+                if (c.R() < 0.3f && count < 52)
                 {
                     c.B(PoiRole.Garages, PoiStyle.Brick, cx + c.R(-8f, 8f), cz + c.R(-8f, 8f), c.Pick(0f, 90f), 20f, 7f, 1, 3f, PoiRoof.Flat, "Гаражи");
                     count++;

@@ -43,6 +43,7 @@ public static partial class CountrysideBuilder
             }
             if (near == null) { near = new Village { center = CityTargets[ci], houses = 30, length = 200f }; L.villages.Add(near); }
             float cityReach = PoiPlanner.HalfExtents(PoiKind.City).magnitude;
+            near.center = CityTargets[ci];   // roads are routed after this, so the city can stand exactly on its target
             near.kind = PoiKind.City;
             near.seed = rng.Next(1, int.MaxValue);
             near.name = CityNames[ci % CityNames.Length];
