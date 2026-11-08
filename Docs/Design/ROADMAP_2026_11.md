@@ -72,6 +72,8 @@ Decisions for H: (28) each tier has its own timer, and the fade speeds up with e
 | # | Item | Notes | Status |
 |---|------|-------|--------|
 | 31 | Verify no ant type walks through buildings (villages, cities, all POI building kinds, all 5 demolition stages) | Plan: test polygon / POI test with each ant type (worker, soldier, light soldier, shield, giants/abominations, elites, flying if any) sent through each building prefab. Check colliders exist on every building kind and stage (ruins stage included), that ants steer/path around them (not just physics), and that destroyed stages remove or shrink colliders correctly. Fix: add missing colliders / obstacle avoidance. Do this after batch C (new buildings and crates add colliders). Record a table of building kind x ant type results. | todo |
+| 32 | Queen sometimes walks through buildings/trees | Reported: seems to start after a change of direction. Repro with a queen near obstacles (test polygon), log position vs collider overlap. Suspects: queen flee/found state switching movement mode (steering or CharacterController/rigidbody toggled off), a teleport-style move, or large body radius vs obstacle avoidance. Fix together with item 31. | todo |
+| 33 | Queen blood spill x2 less frequent | Find the queen blood decal/FX spawn interval and double it. | todo |
 
 ## Suggested order
 A -> B(8, 13, 10) -> C -> D -> E -> F(7, then 11) -> G (G may run in parallel with anything as a timelapse test, as it needs only play-mode time).
@@ -84,4 +86,4 @@ Blender briefs to write early (long lead): buildings (1), crates (25), survivors
 - 11: Giga = 1.2x the previous top draw distance; SuperShmupa = 1.2x Giga (assumed, adjust after a perf test).
 
 ## Implementation log
-- 2026-11-08: plan written; decisions for 23/3/7/11 recorded; batch H (27-30) added and decided; batch I (31) added.
+- 2026-11-08: plan written; decisions for 23/3/7/11 recorded; batch H (27-30) added and decided; batch I (31) added; 32-33 added to batch I.
