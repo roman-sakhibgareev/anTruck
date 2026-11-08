@@ -8,7 +8,8 @@ using UnityEngine;
 // raid until raidMaxSize), several hills pool into it. When it is full (or after the gather time)
 // the pooled raid is split into 2-4 sub-raids that walk to staging points spread around the base
 // (siegeRadius + margin out), wait for each other, then storm together (state Siege from every side).
-// Giants / abomination hives keep the old direct raids (giants don't run, they have their own rules).
+// Giant / abomination hives muster too, in their own giant-only waves counted in giants (giantWaveBase..Max, +1 per
+// failure): one big group from one side, or 2-4 groups from all sides (chosen per wave).
 
 public class RaidMuster
 {
@@ -20,7 +21,9 @@ public class RaidMuster
     public int lastPop;
     public bool breached;              // somebody got inside the walls
     public int sectors;
-    public int radarWarned;            // BaseRadar alert sent: 1 gathering seen (tier 2), 2 on the move
+    public bool giants;                // a wave of giants (counted in giants, pools only with other giant hills)
+    public bool concentrated;          // giants: one big group at one side instead of 2-4 sectors
+    public int radarWarned;           // BaseRadar alert sent: 1 gathering seen (tier 2), 2 on the move
     public readonly List<Raid> members = new List<Raid>();
     public readonly List<Anthill> contributors = new List<Anthill>();
 }
@@ -35,7 +38,18 @@ public partial class AnthillSystem
     void ResetMusters()
     {
         musters.Clear();
+        giantGapUntil = -1f;
         MusterSuccesses = MusterFailures = 0;
+    }
+
+    float giantGapUntil = -1f;                            // no new giant wave before this (Time.time); not saved
+    static bool IsGiantHill(Anthill h) => h.giants || h.abomination;
+
+    int GiantMusterCount()
+    {
+        int n = 0;
+        for (int i = 0; i < musters.Count; i++) if (musters[i].giants) n++;
+        return n;
     }
 
     public static int Committed(RaidMuster m)
@@ -50,8 +64,9 @@ public partial class AnthillSystem
     {
         if (h.raidMuster != null) return true;            // already contributed to a muster that is still gathering
         float now = Time.time;
-        float baseSize = Mathf.Max(settings.RaidBase, unitS + unitW);
-        float cap = Mathf.Max(baseSize, settings.RaidMax);
+        bool gi = IsGiantHill(h);
+        float baseSize = Mathf.Max(gi ? settings.GiantWaveBase : settings.RaidBase, unitS + unitW);
+        float cap = Mathf.Max(baseSize, gi ? settings.GiantWaveMax : settings.RaidMax);
         if (h.raidTarget <= 0f || (h.raidLastTime > 0f && now - h.raidLastTime > settings.RaidCalm)) h.raidTarget = baseSize;
         h.raidTarget = Mathf.Clamp(h.raidTarget, baseSize, cap);
 
@@ -59,22 +74,28 @@ public partial class AnthillSystem
         for (int i = 0; i < musters.Count; i++)
         {
             var c = musters[i];
-            if (c.phase != 0 || FlatDistance(c.anchor, h.position) > settings.MusterRadius || Committed(c) >= c.target) continue;
+            if (c.phase != 0 || c.giants != gi || FlatDistance(c.anchor, h.position) > settings.MusterRadius || Committed(c) >= c.target) continue;
             m = c;
             break;
         }
         if (m == null)
         {
             float target = h.raidTarget;
+            if (gi)
+            {
+                // Giant waves: few at once, and a pause after each (giantWaveGap, Directed also obeys relax / budget).
+                if (GiantMusterCount() >= (settings.maxGiantMusters > 0 ? settings.maxGiantMusters : int.MaxValue)) return true;
+                if (now < giantGapUntil) return true;
+            }
             // Standard / Very easy: a new wave only fits into what is left of the director's attack budget.
-            if (Difficulty.Directed)
+            else if (Difficulty.Directed)
             {
                 if (!Provoked) return true;               // nobody picked a fight yet: no waves gather
                 float room = BudgetRoom;
                 if (room < baseSize) return true;
                 target = Mathf.Min(DirectorWaveTarget(target), room);
             }
-            m = new RaidMuster { anchor = h.position, target = target, created = now };
+            m = new RaidMuster { anchor = h.position, target = target, created = now, giants = gi };
         }
 
         int need = Mathf.CeilToInt(m.target) - Committed(m);
@@ -172,17 +193,25 @@ public partial class AnthillSystem
             if (h == null || h.removed) continue;
             if (h.raidMuster == m) h.raidMuster = null;
             if (outcome == 0 && m.phase == 0) continue;   // never left: nothing to learn
-            float baseSize = settings.RaidBase;
-            float cap = Mathf.Max(baseSize, settings.RaidMax);
+            float baseSize = m.giants ? settings.GiantWaveBase : settings.RaidBase;
+            float cap = Mathf.Max(baseSize, m.giants ? settings.GiantWaveMax : settings.RaidMax);
             float cur = Mathf.Max(h.raidTarget, m.target);
-            if (outcome < 0) cur = Mathf.Min(cap, cur * settings.RaidGrowth);
+            // Giants come in single digits: x1.2 would round to nothing, so a failed wave grows by at least one.
+            if (outcome < 0) cur = Mathf.Min(cap, m.giants ? Mathf.Max(cur * settings.RaidGrowth, cur + 1f) : cur * settings.RaidGrowth);
             else if (outcome > 0) cur = Mathf.Max(baseSize, cur * settings.RaidDecay);
             h.raidTarget = cur;
             h.raidLastTime = now;
         }
         if (m.phase > 0)
         {
-            DirectorWaveEnded(m.launched, outcome);   // a wave that set off ends: the ants relax (Standard / Very easy)
+            // A wave that set off ends: the ants relax (Standard / Very easy). Giant waves keep their own pause and
+            // must not feed the ordinary wave size (counted in giants, not ants).
+            if (m.giants)
+            {
+                giantGapUntil = now + settings.giantWaveGap;
+                SessionLog.Event("wave", "size", m.launched, "giants", 1, "outcome", outcome < 0 ? "failed" : outcome > 0 ? "won" : "other");
+            }
+            else DirectorWaveEnded(m.launched, outcome);
             if (outcome > 0) MusterSuccesses++;
             else if (outcome < 0) MusterFailures++;
         }
@@ -210,6 +239,12 @@ public partial class AnthillSystem
             if (m.contributors[k] != null && m.contributors[k].raidMuster == m) m.contributors[k].raidMuster = null;
         RaidsLaunched += m.members.Count;
         int K = Mathf.Clamp(total / settings.MusterPerGroup, 2, 4);
+        if (m.giants)
+        {
+            // Either one big group that storms from one side, or (from 4 giants up) 2-4 smaller groups from all sides.
+            m.concentrated = total < 4 || Range(0f, 1f) < 0.5f;
+            K = m.concentrated ? 1 : Mathf.Clamp(total / 2, 2, 4);
+        }
         m.sectors = K;
         Vector3 bc = BaseCenter;
         m.members.Sort((a, b) => b.Population.CompareTo(a.Population));
@@ -286,7 +321,7 @@ public partial class AnthillSystem
         m.outStart = now;
         m.launched = Committed(m);
         m.lastPop = m.launched;
-        if (WeakForBase(m) && m.target < settings.RaidMax - 0.5f)
+        if (WeakForBase(m) && m.target < (m.giants ? settings.GiantWaveMax : settings.RaidMax) - 0.5f)
         {
             // Base judgment (ANT_BASE_JUDGMENT.md): the whole raid is too weak for the guns, it goes home.
             // Counts as a failure, so the next one is bigger. At the size cap it storms anyway.

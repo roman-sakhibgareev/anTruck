@@ -292,6 +292,7 @@ public partial class AnthillSystem : MonoBehaviour
         e.view.SetLevel(e.abomination ? settings.Hive(settings.HiveVariantAt(e.target)) : settings.GetLevel(1));
         if (e.abomination) e.view.SetAbomination(true);
         e.view.SetRise(0f);
+        e.view.ShowSite(e.target);
         // The escort now guards the site instead of walking in formation.
         for (int i = 0; i < e.ants.Count; i++) e.ants[i].offset = SpawnOffset(e);
     }
@@ -656,16 +657,17 @@ public partial class AnthillSystem : MonoBehaviour
     void TryLaunchRaid(Anthill h)
     {
         if (!MayRaid(h)) return;
-        if (BandsOn && !BandRaidRoll(h)) return;
         if (Difficulty.Directed && !h.abomination && !h.giants && FlatDistance(h.position, BaseCenter) > DirRaidRange) return;
+        if (BandsOn && !BandRaidRoll(h)) return;
         var level = LevelOf(h);
         int raidSoldiers = NightMods.RaidSoldiers(settings, level.raidSoldiers);   // night: smaller raids, sooner
         if (SpareSoldiers(h) < raidSoldiers || h.Workers < level.raidWorkers) return;
         // Performance: only so many giant raids walk the map at once.
-        if (h.abomination && settings.maxGiantRaids > 0 && GiantRaidCount() >= settings.maxGiantRaids) return;
+        // (Musters have their own cap, maxGiantMusters; this one is for the old direct raids.)
+        if (h.abomination && settings.legacyRaids && settings.maxGiantRaids > 0 && GiantRaidCount() >= settings.maxGiantRaids) return;
         // Standard / Very easy: the director decides (relax phase, attack budget; ANT_DIRECTOR.md).
-        if (Difficulty.Directed && !DirectorAllowsRaid(raidSoldiers + level.raidWorkers)) return;
-        if (!settings.legacyRaids && !h.giants && !h.abomination && TryMusterRaid(h, raidSoldiers, level.raidWorkers)) return;
+        if (Difficulty.Directed && !DirectorAllowsRaid(raidSoldiers + level.raidWorkers, IsGiantHill(h))) return;
+        if (!settings.legacyRaids && TryMusterRaid(h, raidSoldiers, level.raidWorkers)) return;
         var r = CreateRaid(h.position + RandomOffset(h.radius + 10f), raidSoldiers, level.raidWorkers, h.id);
         h.counts[(int)AntRoleType.Soldier] -= raidSoldiers;
         h.counts[(int)AntRoleType.Worker] -= level.raidWorkers;
@@ -933,7 +935,7 @@ public partial class AnthillSystem : MonoBehaviour
                 continue;
             }
             // Storm the base: near enough, big enough, grace period over.
-            if (r.destination == null && r.state != RaidState.Siege && !GraceActive && (r.muster == null || r.muster.phase >= 2) && (r.Population >= settings.siegeMinSize || r.giants)
+            if (r.destination == null && r.state != RaidState.Siege && !GraceActive && (r.muster == null || r.muster.phase >= 2) && (r.Population >= settings.siegeMinSize || (r.giants && (r.Population >= 2 || settings.legacyRaids)))
                 && FlatDistance(r.position, BaseCenter) < settings.siegeRadius)
                 r.state = RaidState.Siege;
         }
@@ -943,13 +945,18 @@ public partial class AnthillSystem : MonoBehaviour
         {
             if (i >= raids.Count) continue;
             Raid a = raids[i];
-            if (a.state == RaidState.Chase || a.destination != null || a.hunter || a.muster != null) continue;
+            if (a.destination != null || a.hunter || a.muster != null) continue;
             for (int j = i - 1; j >= 0; j--)
             {
                 Raid b = raids[j];
-                if (b.state != a.state || b.destination != null || b.hunter || b.muster != null || b.giants != a.giants || FlatDistance(a.position, b.position) > settings.raidMergeRadius) continue;
+                // Roaming and chasing raids join up (a roaming raid next to an attack joins it); storming only with storming.
+                bool stateOk = b.state == a.state || (a.state != RaidState.Siege && b.state != RaidState.Siege);
+                if (!stateOk || b.destination != null || b.hunter || b.muster != null || b.giants != a.giants
+                    || (a.tactic == AntTactic.Retreat) != (b.tactic == AntTactic.Retreat)
+                    || FlatDistance(a.position, b.position) > settings.raidMergeRadius) continue;
                 if (a.giants && settings.giantRaidMax > 0 && a.Population + b.Population > settings.giantRaidMax) continue;
                 Raid big = a.Population >= b.Population ? a : b, small = big == a ? b : a;
+                if (small.state == RaidState.Chase) big.state = RaidState.Chase;
                 MergeRaid(small, big);
                 break;
             }

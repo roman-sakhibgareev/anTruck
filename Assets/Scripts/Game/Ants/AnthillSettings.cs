@@ -286,6 +286,8 @@ public class AnthillSettings : ScriptableObject
     // Difficulty-scaled (Standard / Very easy are softer, Hardcore = as set here; DIFFICULTY.md).
     public float RaidGrowth => Difficulty.RaidGrowth(raidGrowth > 1f ? raidGrowth : 1.2f);
     public int RaidMax => Difficulty.RaidMax(raidMaxSize > 0 ? raidMaxSize : 200);
+    public int GiantWaveBase => giantWaveBase > 0 ? giantWaveBase : 2;
+    public int GiantWaveMax => Mathf.Max(GiantWaveBase, giantWaveMax > 0 ? giantWaveMax : 12);
     public float RaidDecay => raidSuccessDecay > 0f ? raidSuccessDecay : 0.9f;
     public float RaidCalm => raidCalmReset > 0f ? raidCalmReset : 1500f;
     public float MusterRadius => musterRadius > 0f ? musterRadius : 450f;
@@ -410,7 +412,7 @@ public class AnthillSettings : ScriptableObject
     public int[] eliteMaxAffixes = { 1, 2, 3, 4 };
     [Tooltip("Raids roll elites this many times more often than the hills.")]
     public float raidEliteFactor = 2f;
-    [Tooltip("No new random elites while this many are on the map (hunters and giants ignore it).")]
+    [Tooltip("No new random elites while this many are on the map (hunters and elite broods ignore it).")]
     public int maxElites = 14;
     public float eliteHealthMult = 1.5f;
     public float eliteSizeMult = 1.2f;
@@ -431,7 +433,7 @@ public class AnthillSettings : ScriptableObject
     [Tooltip("Acid blood: pool radius, lifetime, damage per second to a truck inside and its speed factor.")]
     public float acidRadius = 7f;
     public float acidSeconds = 8f;
-    public float acidDps = 8f;
+    public float acidDps = 12f;
     [Range(0.2f, 1f)] public float acidSlow = 0.5f;
     [Tooltip("Spiked: damage to a truck that rams it.")]
     public float spikeDamage = 25f;
@@ -454,6 +456,17 @@ public class AnthillSettings : ScriptableObject
     public float[] exploderShare = { 0f, 0.06f, 0.1f, 0.15f };
     [Tooltip("Shielded: the shell is this share of max health (broken before the body takes damage).")]
     public float shellShare = 0.5f;
+    [Tooltip("Bulk: health and size factors. Flash: health and speed factors.")]
+    public float bulkHealth = 1.5f;
+    public float bulkSize = 1.5f;
+    public float flashHealth = 0.5f;
+    public float flashSpeed = 1.5f;
+    [Tooltip("Neo: blinks per charge set, delay between blinks (s), recharge after the last blink (s), blink distance (m), and how close a line of fire must pass (m).")]
+    public int neoBlinks = 3;
+    public float neoBlinkCooldown = 0.5f;
+    public float neoRecharge = 30f;
+    public float neoDistance = 4f;
+    public float neoTriggerRadius = 1.6f;
     [Tooltip("Venom: damage per second to the truck, and how long it lasts after a bite.")]
     public float venomDps = 4f;
     public float venomSeconds = 8f;
@@ -476,6 +489,8 @@ public class AnthillSettings : ScriptableObject
     [Tooltip("Speed underground (m/s), how long the ground heaves before it comes up, and where it comes up (m from the truck, followed while it digs).")]
     public float burrowSpeed = 40f;
     public float burrowTelegraph = 1.5f;
+    [Tooltip("Time scale of every underground phase (dive, tunnel, heave, rise): 1.4 = it shows up 1.4x faster.")]
+    public float burrowRate = 1.4f;
     public float burrowOffset = 9f;
 
     [Header("Queen defence")]
@@ -681,8 +696,15 @@ public class AnthillSettings : ScriptableObject
     [Tooltip("Giant raids on the map at once (0 = no cap) and the most giants one raid may merge into (0 = no cap).")]
     public int maxGiantRaids = 6;
     public int giantRaidMax = 3;
+    [Tooltip("Giant waves (pooled like ordinary musters, counted in giants): first wave size, size cap, giant waves gathering/out at once (0 = no cap), and the wait (s) before the next giant wave after one ends.")]
+    public int giantWaveBase = 2;
+    public int giantWaveMax = 12;
+    public int maxGiantMusters = 2;
+    public float giantWaveGap = 420f;
     [Tooltip("Giants walk to the base with this base bias (raidBaseBias is the floor; 0 = same as ordinary raids).")]
     [Range(0f, 1f)] public float giantBaseBias = 0.85f;
+    [Tooltip("Multiplier of the HP of all giants (Brute / Titan / Horror). 0.2 = five times less.")]
+    public float giantHealthMult = 0.2f;
     [Tooltip("The brood mother of a hive lays a giant this many times slower than an ordinary queen lays an ant (was 8).")]
     public float hiveLayMult = 14f;
     [Tooltip("Giants the player must kill for the hives to be fully angry (GiantAnger 1); at that point a hive lays hiveLayMultAngry times slower than an ordinary queen instead of hiveLayMult.")]

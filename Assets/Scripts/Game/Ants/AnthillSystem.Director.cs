@@ -239,11 +239,12 @@ public partial class AnthillSystem
     float DirectorWaveTarget(float hillTarget) => Mathf.Max(hillTarget, dirWaveSize);
 
     // Standard / Very easy: may a raid of this many ants set off now?
-    bool DirectorAllowsRaid(int size)
+    bool DirectorAllowsRaid(int size, bool giants = false)
     {
         if (dirRelaxing) return false;
         // The pause between waves; ants of a wave that is still gathering may keep joining it.
-        if (GameTime < dirWaveGapUntil && musters.Count == 0) return false;
+        // Giants have their own pause (giantWaveGap), checked in TryMusterRaid.
+        if (!giants && GameTime < dirWaveGapUntil && musters.Count == 0) return false;
         return dirAttackers + size <= dirBudget;
     }
 
@@ -411,12 +412,12 @@ public partial class AnthillSystem
         switch (t)
         {
             case AmmoType.Explosive:
-                return def.splashRadius > 0f ? 1f : pellets > 1 ? 1f + 0.6f * AmmoInfo.ExplosivePelletFactor : 1.6f;
+                return def.splashRadius > 0f ? 1f : 1f + 0.6f * AmmoInfo.ExplosiveBlastFactor * (pellets > 1 ? AmmoInfo.ExplosivePelletFactor : 1f);
             case AmmoType.Piercing: return 1f + 0.5f * AmmoInfo.PierceTargets;
-            // Damage over time: a flat amount per hit, worth a lot on light guns and little on cannons.
-            case AmmoType.Poison: return 1f + Mathf.Min(1.5f, AmmoInfo.PoisonDps * AmmoInfo.PoisonSeconds / (hit * pellets));
-            case AmmoType.Fire: return 1f + Mathf.Min(1.5f, AmmoInfo.FireDps * AmmoInfo.FireSeconds / (hit * pellets));
-            case AmmoType.Electric: return 1f + 0.6f * AmmoInfo.ElectricArcTargets * AmmoInfo.ElectricArcFactor;
+            // Damage over time: one stack's worth per hit (flat base + a share of the hit), so it is worth a lot on light guns and little on cannons.
+            case AmmoType.Poison: return 1f + Mathf.Min(1.5f, (AmmoInfo.PoisonDps + AmmoInfo.PoisonWeaponShare * hit) * AmmoInfo.PoisonSeconds / (hit * pellets));
+            case AmmoType.Fire: return 1f + Mathf.Min(1.5f, (AmmoInfo.FireDps + AmmoInfo.FireWeaponShare * hit) * AmmoInfo.FireSeconds / (hit * pellets));
+            case AmmoType.Electric: return 1f + 0.6f * AmmoInfo.ElectricChainTotal();
             case AmmoType.Frozen: return 1.15f;
             default: return 1f;
         }
