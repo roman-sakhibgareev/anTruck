@@ -111,3 +111,4 @@ Payload system: yes. Mount caps 2 / 3 / 4: yes. Price table: applied.
 
 - 2026-11-05: GAZ-AA payload 1500 -> 2000 kg so the starting truck takes a 30 mm (1000 kg) or 50 mm (1800 kg) gun (not both at once).
 - 2026-11-08: ring mount moved onto the cab roof (TruckPlatforms.PointsOf/Build); compiles, not play-tested on all trucks.
+- 2026-11-09: removed the unused bed turntable rings and the basic-ammo boxes on tail posts; the cab-roof mount is now a different stand per truck (`TruckPlatforms.CabMount`: tripod, column, rail frame, arch, Y-fork, tower, drum, A-frames); mudflaps are placed from the real rear wheel colliders (behind the rearmost tyre, hung from the fender line). Compiles offline; not seen in Play Mode.

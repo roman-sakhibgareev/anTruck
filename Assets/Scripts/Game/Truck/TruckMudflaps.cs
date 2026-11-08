@@ -64,15 +64,29 @@ public class TruckMudflaps : MonoBehaviour
             rubber = new Material(Shader.Find("Universal Render Pipeline/Lit")) { color = new Color(0.07f, 0.07f, 0.07f) };
             rubber.SetFloat("_Smoothness", 0.1f);
         }
-        float w = Mathf.Clamp(spec.halfWidth * 0.4f, 0.35f, 0.6f), h = 0.5f;
-        float z = spec.rearAxleZ - 0.85f;                 // just behind the rear tyres
-        float top = Mathf.Max(0.55f, spec.platformHeight - 0.45f);
+        // Placed from the real rear wheels (rest pose of the colliders plus extra-wheel offsets): behind the rearmost tyre,
+        // centred on it, hanging from just below the fender line. Falls back to the spec box if the car has no colliders.
+        var car = GetComponent<CarController>();
+        float wheelX = spec.halfWidth - 0.25f, wheelY = 0.5f, wheelR = 0.5f, rearmost = spec.rearAxleZ;
+        if (car != null && car.rearLeft != null)
+        {
+            var wc = car.rearLeft;
+            Vector3 rest = transform.InverseTransformPoint(wc.transform.TransformPoint(wc.center + Vector3.down * (wc.suspensionDistance * wc.suspensionSpring.targetPosition)));
+            wheelX = Mathf.Abs(rest.x); wheelY = rest.y; rearmost = rest.z;
+            wheelR = wc.radius * wc.transform.lossyScale.y / Mathf.Max(0.001f, transform.lossyScale.y);
+            if (car.extraWheels != null)
+                foreach (var extra in car.extraWheels)
+                    if (extra != null && (extra.source == 2 || extra.source == 3)) rearmost = Mathf.Min(rearmost, rest.z + extra.offset.z);
+        }
+        float w = Mathf.Clamp(wheelR * 0.9f, 0.3f, 0.55f), h = Mathf.Clamp(wheelR * 1.0f, 0.35f, 0.7f);
+        float z = rearmost - wheelR - 0.06f;
+        float top = wheelY + wheelR * 0.6f;
         int seed = 0;
         foreach (float side in new[] { -1f, 1f })
         {
             var hinge = new GameObject("MudflapHinge").transform;
             hinge.SetParent(transform, false);
-            hinge.localPosition = new Vector3(side * (spec.halfWidth - 0.1f), top, z);
+            hinge.localPosition = new Vector3(side * wheelX, top, z);
             var flap = GameObject.CreatePrimitive(PrimitiveType.Cube);
             flap.name = "Mudflap";
             Destroy(flap.GetComponent<Collider>());

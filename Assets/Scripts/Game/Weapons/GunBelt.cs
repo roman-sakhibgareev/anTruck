@@ -21,8 +21,13 @@ public static class GunBelt
         {
             case "G01_Maxim": f = new Fam { rw = 0.13f, rh = 0.15f, rl = 0.30f, bw = 0.14f, bh = 0.20f, bl = 0.26f, jr = 0.042f, r = 0.016f }; return true;
             case "G02_DShK":  f = new Fam { rw = 0.14f, rh = 0.17f, rl = 0.36f, bw = 0.15f, bh = 0.22f, bl = 0.28f, jr = 0.034f, r = 0.020f }; return true;
+            case "G03_72K":   f = new Fam { rw = 0.18f, rh = 0.20f, rl = 0.50f, bw = 0.18f, bh = 0.24f, bl = 0.30f, jr = 0f, r = 0.026f }; return true;
             case "G04_KPVT":  f = new Fam { rw = 0.15f, rh = 0.18f, rl = 0.40f, bw = 0.16f, bh = 0.24f, bl = 0.30f, jr = 0.036f, r = 0.024f }; return true;
+            case "G05_61K":   f = new Fam { rw = 0.22f, rh = 0.24f, rl = 0.60f, bw = 0.20f, bh = 0.10f, bl = 0.40f, jr = 0f, r = 0.036f }; return true;
             case "G06_ZU23":  f = new Fam { rw = 0.18f, rh = 0.20f, rl = 0.50f, bw = 0.20f, bh = 0.26f, bl = 0.32f, jr = 0.040f, r = 0.030f, coax = true }; return true;
+            case "G07_ZK453": f = new Fam { rw = 0.20f, rh = 0.22f, rl = 0.56f, bw = 0.20f, bh = 0.24f, bl = 0.34f, jr = 0f, r = 0.034f }; return true;
+            case "G09_AZP23": f = new Fam { rw = 0.18f, rh = 0.20f, rl = 0.50f, bw = 0.22f, bh = 0.28f, bl = 0.34f, jr = 0.040f, r = 0.030f }; return true;
+            case "G10_2A11":  f = new Fam { rw = 0.20f, rh = 0.22f, rl = 0.56f, bw = 0.22f, bh = 0.28f, bl = 0.36f, jr = 0f, r = 0.036f }; return true;
         }
         return false;
     }
@@ -71,7 +76,7 @@ public static class GunBelt
         pivot.localPosition = localAnchor;
         var sway = pivot.gameObject.AddComponent<AmmoBeltSway>();
         sway.yawOnly = true;
-        const int rounds = 7;
+        const int rounds = 16;   // 2x+ longer than the first version (7)
         for (int i = 0; i < rounds; i++)
         {
             float y = -size * 1.4f * (i + 0.5f);

@@ -203,23 +203,12 @@ public class TruckPlatforms : MonoBehaviour
             var pieces = new Builder(root, layer);
 
             // Everything stands on the truck's own bed floor (kept visible): turntable, roll bar, tail posts, ammo boxes.
-            if (!bmp) pieces.Cylinder("PL_Turntable", new Vector3(0f, p.deck + 0.23f, p.mainZ), new Vector3(1.1f, 0.14f, 1.1f));
-            if (!bmp) pieces.Cylinder("PL_Turntable", new Vector3(0f, p.deck + 0.08f, p.mainZ), new Vector3(1.3f, 0.16f, 1.3f));   // base ring bolted to the floor
+            // (no bed turntable rings: the gun brings its own cradle and pedestal, the old rings stood unused beside it)
             // (the two ready-ammo boxes beside the main gun are gone: no standard ammo supply for now, ROADMAP_2026_11 item 9)
 
             if (set >= 1 && !bmp && !s.secret)
             {
-                // Pedestal on the cab roof: base plate, column, raked braces to the plate corners, crossbar and ring plate.
-                float roofY = s.cabRoof;
-                float colH = p.ringTop - roofY - 0.04f;
-                pieces.Box("PL_TailBase", new Vector3(0f, roofY + 0.04f, p.ringZ), new Vector3(1.1f, 0.08f, 1.1f));
-                pieces.Box("PL_Post", new Vector3(0f, roofY + 0.04f + colH * 0.5f, p.ringZ), new Vector3(0.22f, colH, 0.22f), obstacle: true);
-                foreach (float bx in new[] { -1f, 1f })
-                    foreach (float bz in new[] { -1f, 1f })
-                        pieces.Strut("PL_Post", new Vector3(0f, p.ringTop - 0.08f, p.ringZ),
-                                     new Vector3(bx * 0.48f, roofY + 0.08f, p.ringZ + bz * 0.48f), 0.08f);
-                pieces.Box("PL_Cross", new Vector3(0f, p.ringTop, p.ringZ), new Vector3(0.9f, 0.12f, 0.12f), obstacle: true);
-                pieces.Cylinder("PL_RingPlate", new Vector3(0f, p.ringTop + 0.13f, p.ringZ), new Vector3(0.75f, 0.06f, 0.75f));
+                CabMount(pieces, p, s);   // a different stand per truck
             }
             else if (set >= 1 && !bmp)
             {
@@ -291,11 +280,97 @@ public class TruckPlatforms : MonoBehaviour
         else
             pieces.Box("PL_Gusset", new Vector3(at.x - side * 0.22f, p.deck + 0.2f, at.z), new Vector3(0.04f, 0.3f, 0.4f));
         pieces.Box("PL_Gusset", new Vector3(at.x, p.deck + 0.2f, at.z - 0.22f), new Vector3(0.4f, 0.3f, 0.04f));
-        if (side == 0f)
-            foreach (float g in new[] { -1f, 1f })
-                pieces.Box("PL_AmmoBox", new Vector3(g * 0.6f, p.deck + 0.15f, at.z + 0.1f), new Vector3(0.36f, 0.3f, 0.5f));
-        else
-            pieces.Box("PL_AmmoBox", new Vector3(at.x - side * 0.55f, p.deck + 0.15f, at.z + 0.1f), new Vector3(0.36f, 0.3f, 0.5f));
+        // (no basic-ammo boxes on the tail posts: ammo is not a loose supply, ROADMAP_2026_11 item 9)
+    }
+
+    // The "over the cab" mount: a different steel stand per truck, all ending in a ring plate at p.ringTop + 0.13 and
+    // reaching down into the roof (legs end a hand below the roof line so nothing floats over a sloped roof).
+    static void CabMount(Builder pieces, Points p, TruckSpec s)
+    {
+        float roofY = s.cabRoof, plateY = p.ringTop + 0.13f, z0 = p.ringZ, top = p.ringTop;
+        float roofL = Mathf.Max(0.6f, s.windshield - s.cabRear);
+        float dx = Mathf.Min(0.55f, s.halfWidth - 0.4f), dz = Mathf.Min(0.45f, roofL * 0.4f);
+        float foot = roofY - 0.06f;
+        void Plate(float w) => pieces.Cylinder("PL_RingPlate", new Vector3(0f, plateY, z0), new Vector3(w, 0.06f, w));
+        void Base(float w, float d) => pieces.Box("PL_TailBase", new Vector3(0f, roofY + 0.03f, z0), new Vector3(w, 0.06f, d));
+        void Leg(float x, float z, float topX, float topZ, float th) =>
+            pieces.Strut("PL_Post", new Vector3(x, foot, z0 + z), new Vector3(topX, top, z0 + topZ), th);
+        void Upright(float x, float z, float th) =>
+            pieces.Box("PL_Post", new Vector3(x, (foot + top) * 0.5f, z0 + z), new Vector3(th, top - foot, th), obstacle: true);
+        switch (s.id)
+        {
+            case "GAZ_AA":      // light tripod: three raked legs to the plate
+                Leg(-dx, -dz * 0.7f, 0f, -0.1f, 0.08f); Leg(dx, -dz * 0.7f, 0f, -0.1f, 0.08f); Leg(0f, dz, 0f, 0.1f, 0.08f);
+                pieces.Box("PL_Cross", new Vector3(0f, top, z0), new Vector3(0.4f, 0.1f, 0.4f), obstacle: true);
+                Plate(0.65f);
+                break;
+            case "GAZ_53":      // short fat column on a plate with four small gussets
+                Base(0.9f, 0.9f);
+                pieces.Box("PL_Post", new Vector3(0f, (roofY + top) * 0.5f, z0), new Vector3(0.26f, top - roofY, 0.26f), obstacle: true);
+                foreach (float g in new[] { -1f, 1f })
+                {
+                    pieces.Box("PL_Gusset", new Vector3(g * 0.2f, roofY + 0.2f, z0), new Vector3(0.05f, 0.4f, 0.4f));
+                    pieces.Box("PL_Gusset", new Vector3(0f, roofY + 0.2f, z0 + g * 0.2f), new Vector3(0.4f, 0.4f, 0.05f));
+                }
+                Plate(0.75f);
+                break;
+            case "GAZ_66":      // low roof-rail frame: two fore-aft rails, four uprights, a cross beam under the plate
+                foreach (float sx in new[] { -1f, 1f })
+                {
+                    pieces.Box("PL_Cross", new Vector3(sx * dx, roofY + 0.05f, z0), new Vector3(0.1f, 0.1f, dz * 2f + 0.2f));
+                    Upright(sx * dx, -dz, 0.08f); Upright(sx * dx, dz, 0.08f);
+                }
+                pieces.Box("PL_Cross", new Vector3(0f, top, z0), new Vector3(2f * dx + 0.1f, 0.1f, 0.14f), obstacle: true);
+                Plate(0.7f);
+                break;
+            case "ZIL_130":     // arch: two side posts and an overhead beam carrying the plate
+                foreach (float sx in new[] { -1f, 1f })
+                {
+                    pieces.Box("PL_TailBase", new Vector3(sx * dx, roofY + 0.03f, z0), new Vector3(0.22f, 0.06f, 0.5f));
+                    Upright(sx * dx, 0f, 0.1f);
+                    pieces.Strut("PL_Post", new Vector3(sx * dx, top - 0.05f, z0), new Vector3(sx * dx * 0.3f, top + 0.08f, z0), 0.07f);
+                }
+                pieces.Box("PL_Cross", new Vector3(0f, top + 0.08f, z0), new Vector3(0.7f, 0.1f, 0.14f), obstacle: true);
+                Plate(0.7f);
+                break;
+            case "ZIL_131":     // Y-fork: a short column splitting into forward and rearward arms
+                Base(0.8f, 1.0f);
+                pieces.Box("PL_Post", new Vector3(0f, roofY + 0.2f, z0), new Vector3(0.2f, 0.34f, 0.2f), obstacle: true);
+                Leg(0f, 0f, 0f, -0.3f, 0.1f); Leg(0f, 0f, 0f, 0.3f, 0.1f);
+                pieces.Box("PL_Cross", new Vector3(0f, top, z0), new Vector3(0.3f, 0.1f, 0.7f), obstacle: true);
+                Plate(0.75f);
+                break;
+            case "Ural_4320":   // four-legged square tower with X braces front and back
+                foreach (float sx in new[] { -1f, 1f })
+                    foreach (float sz in new[] { -1f, 1f })
+                        Upright(sx * 0.36f, sz * 0.36f, 0.09f);
+                foreach (float sz in new[] { -1f, 1f })
+                {
+                    pieces.Strut("PL_Post", new Vector3(-0.36f, foot, z0 + sz * 0.36f), new Vector3(0.36f, top, z0 + sz * 0.36f), 0.05f);
+                    pieces.Strut("PL_Post", new Vector3(0.36f, foot, z0 + sz * 0.36f), new Vector3(-0.36f, top, z0 + sz * 0.36f), 0.05f);
+                }
+                pieces.Box("PL_Cross", new Vector3(0f, top, z0), new Vector3(0.85f, 0.08f, 0.85f));
+                Plate(0.8f);
+                break;
+            case "KamAZ_5320":  // heavy drum: wide base ring, thick column, rear buttresses
+                pieces.Cylinder("PL_TailBase", new Vector3(0f, roofY + 0.04f, z0), new Vector3(1.3f, 0.08f, 1.3f));
+                pieces.Cylinder("PL_Post", new Vector3(0f, (roofY + top) * 0.5f, z0), new Vector3(0.5f, top - roofY, 0.5f));
+                pieces.Box("PL_Post", new Vector3(0f, roofY + 0.1f, z0), new Vector3(0.7f, 0.1f, 0.7f), obstacle: true);
+                foreach (float sx in new[] { -1f, 1f })
+                    pieces.Strut("PL_Post", new Vector3(sx * 0.5f, roofY + 0.05f, z0 - 0.1f), new Vector3(sx * 0.2f, top - 0.1f, z0 - 0.1f), 0.1f);
+                Plate(0.85f);
+                break;
+            default:            // KrAZ: two A-frames (front and rear) tied by cross bars
+                foreach (float sz in new[] { -1f, 1f })
+                {
+                    Leg(-dx, sz * dz, 0f, sz * 0.18f, 0.1f);
+                    Leg(dx, sz * dz, 0f, sz * 0.18f, 0.1f);
+                    pieces.Box("PL_Cross", new Vector3(0f, roofY + 0.25f, z0 + sz * dz * 0.75f), new Vector3(dx * 1.2f, 0.07f, 0.07f));
+                }
+                pieces.Box("PL_Cross", new Vector3(0f, top, z0), new Vector3(0.3f, 0.12f, 0.5f), obstacle: true);
+                Plate(0.8f);
+                break;
+        }
     }
 
     // ---------- Payload and outriggers ----------
