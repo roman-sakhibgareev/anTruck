@@ -66,7 +66,12 @@ Notes: check how the quest chain stores progress in saves (old saves mid-quest-2
 | 29 | Level-up cards: "НА ГРУЗОВИКЕ:" lists exact numbers | Show the total value gained per card type (same data as the "C" stats screen), not only the pick count. Reuse the stat computation from the C screen. UiAudit afterwards. | todo |
 | 30 | Level 25 SUPER CARD choice (pick 1 of 3) | (a) +1 second breath = one death avoidance; (b) +1 card choice at every level-up until end of game; (c) ALL bullets (not rockets) pierce 1 extra target: fire/poison/electric/freeze procs on both 1st and 2nd target, EXPLOSIVE ammo explodes only on the last target; stacks with PIERCING ammo (adds +1 to its count). Needs a super-card slot in the save, a level-25 trigger, and an entry in special-cards.md (the planned pierce card overlaps with (c)). | todo |
 
-Decisions for H: (28) each tier has its own timer, and the fade speeds up with each consecutive downgrade (S->A faster than S sustain, A->B faster still; resets when kills continue; exact curve tuned in test). (30a) death avoidance is once per run and kept when the truck is changed. (30c) extra pierce applies to physical bullets; instant-hit (raycast) weapons, if any exist, get it too as long as damage is per-target; to be verified in code when implementing.
+Decisions for H: (28) each tier has its own timer, and the fade speeds up with each consecutive downgrade (S->A faster than S sustain, A->B faster still; resets when kills continue; exact curve tuned in test). (30a) death avoidance is once per run, kept when the truck is changed, and stacks with the buyable SECONDS BREATH perk (separate extra charge). (30c) extra pierce applies to physical bullets; game has only bullets and rockets (no raycast weapons), so bullets only.
+
+## Batch I: ant vs building collision audit (added 2026-11-08)
+| # | Item | Notes | Status |
+|---|------|-------|--------|
+| 31 | Verify no ant type walks through buildings (villages, cities, all POI building kinds, all 5 demolition stages) | Plan: test polygon / POI test with each ant type (worker, soldier, light soldier, shield, giants/abominations, elites, flying if any) sent through each building prefab. Check colliders exist on every building kind and stage (ruins stage included), that ants steer/path around them (not just physics), and that destroyed stages remove or shrink colliders correctly. Fix: add missing colliders / obstacle avoidance. Do this after batch C (new buildings and crates add colliders). Record a table of building kind x ant type results. | todo |
 
 ## Suggested order
 A -> B(8, 13, 10) -> C -> D -> E -> F(7, then 11) -> G (G may run in parallel with anything as a timelapse test, as it needs only play-mode time).
@@ -79,4 +84,4 @@ Blender briefs to write early (long lead): buildings (1), crates (25), survivors
 - 11: Giga = 1.2x the previous top draw distance; SuperShmupa = 1.2x Giga (assumed, adjust after a perf test).
 
 ## Implementation log
-- 2026-11-08: plan written; decisions for 23/3/7/11 recorded; batch H (27-30) added and decided.
+- 2026-11-08: plan written; decisions for 23/3/7/11 recorded; batch H (27-30) added and decided; batch I (31) added.
