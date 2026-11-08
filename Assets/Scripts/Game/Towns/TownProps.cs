@@ -467,3 +467,74 @@ public class SignalFlareFx : MonoBehaviour
         light.range = range;
     }
 }
+
+// The rescued survivors leave the roof: each lowers itself down a rope at walking pace (one after another), then runs to the
+// truck and is gone. Takes the figures over from the flare root (which the caller destroys right after). ROADMAP_2026_11 item 22.
+public class SurvivorRopeDrop : MonoBehaviour
+{
+    const float LowerSpeed = 0.9f, RunSpeed = 3.2f, Gap = 1.4f, MaxLife = 60f;
+
+    class Figure { public Transform t; public Transform rope; public float startAt, groundY, topY; public Vector3 anchor; public bool landed; public float phase; }
+    readonly System.Collections.Generic.List<Figure> figures = new System.Collections.Generic.List<Figure>();
+    Transform truck;
+    float age;
+
+    public static void Start(GameObject flareRoot, Transform truck)
+    {
+        var host = new GameObject("SurvivorRopeDrop");
+        var fx = host.AddComponent<SurvivorRopeDrop>();
+        fx.truck = truck;
+        var rope = PoiMaterials.Get("Mat_Survivor_Rope", new Color(0.55f, 0.45f, 0.3f), 0.1f);
+        var kids = new System.Collections.Generic.List<Transform>();
+        foreach (Transform c in flareRoot.transform) if (c.name == "Survivor") kids.Add(c);
+        for (int i = 0; i < kids.Count; i++)
+        {
+            var k = kids[i];
+            k.SetParent(host.transform, true);
+            var f = new Figure { t = k, startAt = 1f + i * Gap, topY = k.position.y, anchor = k.position, phase = i * 1.7f };
+            f.groundY = PoiSystem.Height(new Vector2(k.position.x, k.position.z));
+            var r = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(r.GetComponent<Collider>());
+            r.transform.SetParent(host.transform, true);
+            r.GetComponent<Renderer>().sharedMaterial = rope;
+            r.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            f.rope = r.transform;
+            float h = Mathf.Max(0.5f, f.topY - f.groundY);
+            r.transform.position = new Vector3(f.anchor.x, f.groundY + h * 0.5f, f.anchor.z);
+            r.transform.localScale = new Vector3(0.04f, h, 0.04f);
+            fx.figures.Add(f);
+        }
+    }
+
+    void Update()
+    {
+        age += Time.deltaTime;
+        bool any = false;
+        foreach (var f in figures)
+        {
+            if (f.t == null) continue;
+            if (age < f.startAt) { any = true; continue; }
+            Vector3 p = f.t.position;
+            if (!f.landed)
+            {
+                p.y = Mathf.MoveTowards(p.y, f.groundY, LowerSpeed * Time.deltaTime);
+                p.x = f.anchor.x + Mathf.Sin(age * 1.3f + f.phase) * 0.12f;   // gentle sway on the rope
+                f.t.position = p;
+                if (p.y <= f.groundY + 0.01f) { f.landed = true; if (f.rope != null) Destroy(f.rope.gameObject); }
+                any = true;
+            }
+            else if (truck != null)
+            {
+                Vector3 to = truck.position - p; to.y = 0f;
+                if (to.magnitude < 3f) { Destroy(f.t.gameObject); f.t = null; continue; }
+                p += to.normalized * RunSpeed * Time.deltaTime;
+                p.y = PoiSystem.Height(new Vector2(p.x, p.z));
+                f.t.position = p;
+                f.t.rotation = Quaternion.LookRotation(to.normalized, Vector3.up);
+                any = true;
+            }
+            else { Destroy(f.t.gameObject); f.t = null; }
+        }
+        if (!any || age > MaxLife) Destroy(gameObject);
+    }
+}

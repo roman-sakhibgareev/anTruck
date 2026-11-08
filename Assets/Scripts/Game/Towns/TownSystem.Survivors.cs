@@ -157,6 +157,7 @@ public partial class TownSystem
                     survivorsAboard = 2 + Random.Range(0, 4);
                     survivorPerk = Random.Range(0, perks.Length);
                     Toast($"Выжившие в кузове ({survivorsAboard} чел.)! Довезите их на базу");
+                    if (flare != null) SurvivorRopeDrop.Start(flare, truck.transform);   // they climb down a rope, then run to the truck
                     EndSignal();
                 }
             }

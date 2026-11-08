@@ -33,8 +33,8 @@ Status: plan only, nothing implemented. Order = suggested execution order. Updat
 ## Batch D: survivors
 | # | Item | Notes | Status |
 |---|------|-------|--------|
-| 19 | Better survivor models | Blender request; placeholder = current. | todo |
-| 22 | Rope descent animation after truck stops | Rope drop + slow descent anim; depends on 19 (rig) and 21 (roof anchor). | todo |
+| 19 | Better survivor models | Blender request; placeholder = current. | placeholder + Blender row 55 |
+| 22 | Rope descent animation after truck stops | Rope drop + slow descent anim; depends on 19 (rig) and 21 (roof anchor). | coded, compiles, not play-tested |
 
 ## Batch E: quest chain (one pass, one doc update)
 Existing #2 is the first "make them angry" (2 raids, 2 scavenger groups, anthill). New chain:
@@ -94,3 +94,4 @@ Blender briefs to write early (long lead): buildings (1), crates (25), survivors
 - 2026-11-08: 33 coded (queen hit-spill interval 0.25->0.5 s, trail gaps x2). 32/31: ants are blocked only by PoiBuilding boxes (PushOut), not trees/village props; fast steps could tunnel through a wall (shallowest-axis push) -> AntManager.PushOutOfBuildings sub-steps. Trees: ants have no tree collision at all (open question). Not play-tested.
 - 2026-11-08: quest chain 14-18 coded in StartQuest (defend 6 -> angry 3 hills + 3 queens -> prepared radar mk1 + wall layer -> Штаб -> warhead have + launch; sequential, polled by StartQuest.Tick 1 Hz, HUD board shows the current one). Old saves: defend goal 10->6, queens start at 0. Rewards = share of the opening quest full reward (StartQuest.RewardShare).
 - 2026-11-08: 7 coded (GIGA_MAGNET.md). 11 coded as two extra steps of the day view-distance slider (halves 7, 8 = x3.6, x4.32; camera far clip follows fog end); far-ant LOD change NOT done (ant view slider already goes to x10).
+- 2026-11-08: 9 done (removed PL_AmmoBox pair in TruckPlatforms standard kit). 22 coded: SurvivorRopeDrop (TownProps.cs) lowers the roof survivors on ropes at 0.9 m/s, then they run to the truck. 19: only the Blender request (row 55); placeholder unchanged.
