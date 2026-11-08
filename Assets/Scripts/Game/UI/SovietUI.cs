@@ -258,18 +258,17 @@ public static class SovietUI
         title.resizeTextMaxSize = 34;
         UIFactory.Place(title.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(14f, -58f), new Vector2(-14f, -4f));
 
-        body = Label("Body", image.transform, 28, TextAnchor.MiddleCenter, false, Ink, false);
-        body.fontStyle = FontStyle.Bold;
+        body = Label("Body", image.transform, Size.Row, TextAnchor.MiddleCenter, false, Ink, false);
         UIFactory.Place(body.rectTransform, Vector2.zero, Vector2.one, new Vector2(22f, 70f), new Vector2(-22f, -80f));
 
-        stamp = Label("Stamp", image.transform, 30, TextAnchor.MiddleCenter, true, StampRed, false);
+        // Plain dark text, straight: what the truck has now.
+        stamp = Label("Stamp", image.transform, 24, TextAnchor.MiddleCenter, false, Ink, false);
         UIFactory.PlaceCentered(stamp.rectTransform, new Vector2(0.5f, 0f), new Vector2(20f, 40f), new Vector2(300f, 44f));
         stamp.resizeTextForBestFit = true;
-        stamp.resizeTextMinSize = 18;
-        stamp.resizeTextMaxSize = 30;
-        stamp.rectTransform.localEulerAngles = new Vector3(0f, 0f, 5f);
+        stamp.resizeTextMinSize = 16;
+        stamp.resizeTextMaxSize = 24;
 
-        key = Label("Key", image.transform, 22, TextAnchor.MiddleLeft, false, Ink, false);
+        key = Label("Key", image.transform, Size.Body, TextAnchor.MiddleLeft, false, Ink, false);
         UIFactory.PlaceCentered(key.rectTransform, new Vector2(0f, 0f), new Vector2(46f, 36f), new Vector2(70f, 30f));
 
         var feel = image.gameObject.AddComponent<SovietButton>();

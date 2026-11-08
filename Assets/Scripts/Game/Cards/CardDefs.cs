@@ -235,7 +235,7 @@ public static class Cards
             case UpgradeType.TurnSpeed: return $"+{p}% к скорости поворота пушки";
             case UpgradeType.Accuracy: return $"−{p}% разброса";
             case UpgradeType.DoubleShot: return $"+{p}% шанс двойного выстрела";
-            case UpgradeType.CritChance: return $"+{p}% шанс крита (×1,5 урона; свыше 100% — ×2, свыше 200% — ×2,5)";
+            case UpgradeType.CritChance: return $"+{p}% к шансу крита";
             case UpgradeType.CritDamage: return $"+{p}% к урону крита";
             case UpgradeType.Grip: return $"+{p}% к сцеплению колёс";
             case UpgradeType.Horsepower: return $"+{p}% к мощности двигателя";

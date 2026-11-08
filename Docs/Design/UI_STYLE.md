@@ -131,3 +131,5 @@ Applies to `fontSize`, button sizes, best-fit min/max and `<size=N>` tags. Write
 - 2026-10-10 (6): Help page in the pause menu, HUD tips line removed, pause plate re-spaced. Compiled/visuals not yet checked.
 - 2026-11-03: UI rules + `UiAudit` (F7 / F1 > Интерфейс; `Game/UI/UiAudit.cs`), `SovietUI.Size` scale, `Fit`, `EqualizeLabels`, `InsetColor`; `UIFactory.ApplyUiScale(float)` / `IsPlayerCanvas`. Fixed: `TextNudge` treated `fontSizeUsedForBestFit` as canvas units, but Unity reports it in screen px (measured: 20 at scale 0.907 -> 18), so best-fit labels were lifted by the wrong amount (x scale factor). The audit generates its own glyphs (the Text's cached ones are stale for a frame after a scale change; first run reported fake 86 px spills). Run on the screens listed in Known gaps; no screen migrated yet.
 - 2026-11-04: dev teleport: F7 over the open big map moves the truck to the cursor point (`MinimapUI.TeleportTo`, DevMode only; UiAudit skips F7 while the big map is open).
+
+- 2026-11-08: tried Segoe UI, user preferred Impact/Courier: reverted. Fonts stay as above.

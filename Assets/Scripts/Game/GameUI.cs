@@ -443,7 +443,7 @@ public class GameUI : MonoBehaviour
             choiceTiers[i].text = $"{(o.night ? "НОЧНАЯ · " : "")}{Cards.CategoryName(o.category)} · {Cards.TierName(o.tier).ToUpperInvariant()}";
             choiceTiers[i].color = tierColor;
             choiceTitles[i].text = o.title.ToUpperInvariant();
-            choiceTexts[i].text = o.description;
+            choiceTexts[i].text = CardBody(o.description);
             choiceStamps[i].text = OnTruckStamp(o);
         }
         // The level itself gives a free bonus (LEVEL_BONUS.md): say how much.
@@ -458,18 +458,22 @@ public class GameUI : MonoBehaviour
 
     public void HideLevelUp() => levelUpPanel.SetActive(false);
 
-    // The stamp is small: the number part only (no bracketed explanation), at most ~30 characters.
-    static string ShortStamp(string s)
+    // Card body: the headline number big ("+7,4%"), the rest of the first line as its caption, extra lines small.
+    static string CardBody(string s)
     {
-        int p = s.IndexOf(" (");
-        if (p > 0) s = s.Substring(0, p);
-        return s.Length > 30 ? s.Substring(0, 29) + "…" : s;
+        if (string.IsNullOrEmpty(s) || (s[0] != '+' && s[0] != '−' && s[0] != '-')) return s;
+        int nl = s.IndexOf('\n');
+        string first = nl >= 0 ? s.Substring(0, nl) : s;
+        string rest = nl >= 0 ? "\n" + SovietUI.Rich.Small(s.Substring(nl + 1), 20) : "";
+        int sp = first.IndexOf(' ');
+        if (sp < 0) return "<size=40>" + first + "</size>" + rest;
+        return "<size=40>" + first.Substring(0, sp) + "</size>\n" + first.Substring(sp + 1) + rest;
     }
 
-    // "On the truck" line of a level-up card: how many of this card are taken and what they give in numbers now and after this pick.
+    // Bottom line of a level-up card: what this card type gives the truck right now (not after this pick).
     string OnTruckStamp(UpgradeSystem.Option o)
     {
-        if (o.super > 0) return "СУПЕР-КАРТА (уровень 25)\nодин раз за игру";
+        if (o.super > 0) return "Супер-карта (уровень 25)\nодин раз за игру";
         int n = 0;
         float sum = 0f;
         foreach (var p in stats.Picks)
@@ -478,9 +482,11 @@ public class GameUI : MonoBehaviour
             n++;
             sum += p.value;
         }
-        string after = ShortStamp(Cards.Describe(o.type, sum + o.value));
-        if (n == 0) return "НА ГРУЗОВИКЕ: 0\nстанет: " + after;
-        return "НА ГРУЗОВИКЕ: " + n + "\n" + ShortStamp(Cards.Describe(o.type, sum)) + " → " + after;
+        if (n == 0) return "Сейчас: нет\nВзято: 0";
+        string now = Cards.Describe(o.type, sum);
+        int sp = now.IndexOf(' ');
+        if (sp > 0) now = now.Substring(0, sp);
+        return "Сейчас: " + now + "\nВзято: " + n;
     }
 
     public void ShowDeath(GameManager.DeathReport r)
@@ -856,10 +862,10 @@ public class GameUI : MonoBehaviour
         UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 275f), new Vector2(880f, 150f));
         // Two separate labels (one multi-line label with a <size> tag sat off-centre): heading in the
         // upper part, hint in the lower part, both middle-centred so padding is equal at any UI scale.
-        var title = SovietUI.Label("Title", banner.transform, 64, TextAnchor.MiddleCenter);
+        var title = SovietUI.Label("Title", banner.transform, SovietUI.Size.Big, TextAnchor.MiddleCenter);
         title.text = "НОВЫЙ УРОВЕНЬ!";
         UIFactory.Place(title.rectTransform, new Vector2(0f, 0.42f), Vector2.one, new Vector2(16f, 0f), new Vector2(-16f, -12f));
-        var hint = SovietUI.Label("Hint", banner.transform, 26, TextAnchor.MiddleCenter);
+        var hint = SovietUI.Label("Hint", banner.transform, SovietUI.Size.Row, TextAnchor.MiddleCenter);
         hint.text = "Выберите улучшение (мышь или 1 / 2 / 3)";
         levelUpHint = hint;
         UIFactory.Place(hint.rectTransform, Vector2.zero, new Vector2(1f, 0.42f), new Vector2(16f, 12f), new Vector2(-16f, 0f));
@@ -895,7 +901,7 @@ public class GameUI : MonoBehaviour
             choiceTexts.Add(cBody);
             choiceStamps.Add(cStamp);
             UIFactory.PlaceCentered(cStamp.rectTransform, new Vector2(0.5f, 0f), new Vector2(20f, 52f), new Vector2(330f, 96f));   // two lines: count, then the numbers
-            cStamp.resizeTextMinSize = 14;
+            cStamp.resizeTextMinSize = SovietUI.Size.Hint;
             cKey.text = $"[{i + 1}]";
         }
         // Auto-pick switches, one per category: a ticked category is taken on the spot from later offers (and from this one).
@@ -903,7 +909,8 @@ public class GameUI : MonoBehaviour
         {
             var category = (CardCategory)c;
             int bit = 1 << c;
-            var b = SovietUI.Button("AutoPick" + c, dim.transform, () => { }, out var label, 22);
+            var b = SovietUI.Button("AutoPick" + c, dim.transform, () => { }, out var label, SovietUI.Size.Body);
+            label.resizeTextMinSize = SovietUI.Size.Hint;
             void Set()
             {
                 bool on = (GameSettings.CardAutoPickMask & bit) != 0;
