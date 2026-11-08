@@ -83,6 +83,7 @@ public partial class AnthillSystem
             float target = h.raidTarget;
             if (gi)
             {
+                target = Mathf.Floor(target + 0.001f);
                 // Giant waves: few at once, and a pause after each (giantWaveGap, Directed also obeys relax / budget).
                 if (GiantMusterCount() >= (settings.maxGiantMusters > 0 ? settings.maxGiantMusters : int.MaxValue)) return true;
                 if (now < giantGapUntil) return true;
@@ -196,8 +197,13 @@ public partial class AnthillSystem
             float baseSize = m.giants ? settings.GiantWaveBase : settings.RaidBase;
             float cap = Mathf.Max(baseSize, m.giants ? settings.GiantWaveMax : settings.RaidMax);
             float cur = Mathf.Max(h.raidTarget, m.target);
-            // Giants come in single digits: x1.2 would round to nothing, so a failed wave grows by at least one.
-            if (outcome < 0) cur = Mathf.Min(cap, m.giants ? Mathf.Max(cur * settings.RaidGrowth, cur + 1f) : cur * settings.RaidGrowth);
+            // Giants come in single digits: raidTarget is fractional for them (+1/n per failure, n = 2-4, so one more
+            // giant every 2-4 failed waves); the wave size is its floor.
+            if (outcome < 0)
+            {
+                int lo = Mathf.Max(1, settings.giantStepFailsMin), hi = Mathf.Max(lo, settings.giantStepFailsMax);
+                cur = Mathf.Min(cap, m.giants ? cur + 1f / rng.Next(lo, hi + 1) : cur * settings.RaidGrowth);
+            }
             else if (outcome > 0) cur = Mathf.Max(baseSize, cur * settings.RaidDecay);
             h.raidTarget = cur;
             h.raidLastTime = now;

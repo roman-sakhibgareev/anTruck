@@ -286,7 +286,7 @@ public class AnthillSettings : ScriptableObject
     // Difficulty-scaled (Standard / Very easy are softer, Hardcore = as set here; DIFFICULTY.md).
     public float RaidGrowth => Difficulty.RaidGrowth(raidGrowth > 1f ? raidGrowth : 1.2f);
     public int RaidMax => Difficulty.RaidMax(raidMaxSize > 0 ? raidMaxSize : 200);
-    public int GiantWaveBase => giantWaveBase > 0 ? giantWaveBase : 2;
+    public int GiantWaveBase => giantWaveBase > 0 ? giantWaveBase : 1;
     public int GiantWaveMax => Mathf.Max(GiantWaveBase, giantWaveMax > 0 ? giantWaveMax : 12);
     public float RaidDecay => raidSuccessDecay > 0f ? raidSuccessDecay : 0.9f;
     public float RaidCalm => raidCalmReset > 0f ? raidCalmReset : 1500f;
@@ -697,8 +697,11 @@ public class AnthillSettings : ScriptableObject
     public int maxGiantRaids = 6;
     public int giantRaidMax = 3;
     [Tooltip("Giant waves (pooled like ordinary musters, counted in giants): first wave size, size cap, giant waves gathering/out at once (0 = no cap), and the wait (s) before the next giant wave after one ends.")]
-    public int giantWaveBase = 2;
+    public int giantWaveBase = 1;
     public int giantWaveMax = 12;
+    [Tooltip("A giant wave grows by 1 giant after this many failed waves of the hill (random between the two).")]
+    public int giantStepFailsMin = 2;
+    public int giantStepFailsMax = 4;
     public int maxGiantMusters = 2;
     public float giantWaveGap = 420f;
     [Tooltip("Giants walk to the base with this base bias (raidBaseBias is the floor; 0 = same as ordinary raids).")]
