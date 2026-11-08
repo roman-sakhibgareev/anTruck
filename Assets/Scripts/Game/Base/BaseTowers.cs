@@ -28,7 +28,7 @@ public class BaseTowers : MonoBehaviour
         public string WeaponName => part != null ? part.displayName : (def != null ? def.displayName : "—");
         public float Range => stats != null ? stats.Range : Mathf.Max(MinCoverRange, WeaponDefinition.CommonRange);
         // Abstract fire power (damage per second, the "accuracy" share of shots that hit a crowd of ants).
-        public float Dps => stats == null || def == null ? 0f : stats.Damage * Mathf.Max(1, def.pellets) * stats.FireRate * Settings.abstractHitChance;
+        public float Dps => stats == null || def == null ? 0f : stats.Damage * Mathf.Max(1, def.pellets) * (weapon != null ? weapon.BarrelCount : 1) * stats.FireRate * Settings.abstractHitChance;
         public BaseDefenseSettings Settings;
         public bool Owns(AmmoType a) => (ammoOwned & (1 << (int)a)) != 0;
     }
@@ -71,7 +71,7 @@ public class BaseTowers : MonoBehaviour
         if (cat != null)
             foreach (var p in cat.parts)
                 if (p != null && p.slot == PartSlot.Weapon && p.weapon != null && p.weapon.model != null) list.Add(p);
-        list.Sort((a, b) => a.price.CompareTo(b.price));
+        list.Sort((a, b) => a.FullPrice.CompareTo(b.FullPrice));
         return list;
     }
 
@@ -333,6 +333,17 @@ public class BaseTowers : MonoBehaviour
         if (part == null || part.weapon == null || t.part == part) return;
         t.part = part;
         BuildGun(t, part.weapon);
+        GunsChanged?.Invoke();
+    }
+
+    // Puts a tower back on the gun it had before a base preview. A tower on the default gun has no catalog part
+    // (part == null): it goes back to the default weapon instead of keeping the previewed one.
+    public void RestoreGun(Tower t, TruckPart part)
+    {
+        if (part != null) { SetGun(t, part); return; }
+        if (t.part == null) return;
+        t.part = null;
+        BuildGun(t, DefaultDef);
         GunsChanged?.Invoke();
     }
 

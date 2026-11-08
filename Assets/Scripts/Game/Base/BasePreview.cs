@@ -74,7 +74,7 @@ public class BasePreview
         for (int i = 0; i < towerParts.Length && i < towers.Towers.Count; i++)
         {
             var t = towers.Towers[i];
-            if (t.part != towerParts[i] && towerParts[i] != null) towers.SetGun(t, towerParts[i]);
+            if (t.part != towerParts[i]) towers.RestoreGun(t, towerParts[i]);
             if (t.ammo != towerAmmo[i]) towers.SetAmmo(t, towerAmmo[i]);
         }
     }
