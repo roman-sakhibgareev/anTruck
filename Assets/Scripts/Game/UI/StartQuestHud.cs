@@ -91,14 +91,47 @@ public class StartQuestHud
         textTimer = 0.25f;
         if (followUps)
         {
-            bool allDone = !StartQuest.FollowUpsOpen;
-            title.text = allDone ? "ЗАДАНИЯ ВЫПОЛНЕНЫ" : "НОВЫЕ ЗАДАНИЯ";
+            bool allDone = StartQuest.AllDone;
             title.color = allDone ? SovietUI.Good : SovietUI.Amber;
-            where.text = $"Разбивайте рейды на подходе к базе (до {Mathf.RoundToInt(StartQuest.DefendRadius)} м) и разрушайте муравейники.";
-            lines.text =
-                FollowLine(StartQuest.DefendDone, $"Учимся обороняться: отряды у базы {StartQuest.DefendCount}/{StartQuest.DefendGoal}", StartQuest.DefendXp, StartQuest.DefendBio) + "\n" +
-                FollowLine(StartQuest.AngryDone, $"Разозлить их: муравейники {StartQuest.HillsCount}/{StartQuest.HillsGoal}", StartQuest.AngryXp, StartQuest.AngryBio);
-            reward.text = allDone ? "Все награды получены" : "Награда за каждое задание отдельно";
+            reward.text = allDone ? "Все награды получены" : "Награда за каждую цель и за задание";
+            if (allDone) { title.text = "ЗАДАНИЯ ВЫПОЛНЕНЫ"; where.text = ""; lines.text = ""; return; }
+            if (!StartQuest.DefendDone)
+            {
+                title.text = "ЗАДАНИЕ: УЧИМСЯ ОБОРОНЯТЬСЯ";
+                where.text = $"Разбивайте рейды на подходе к базе (до {Mathf.RoundToInt(StartQuest.DefendRadius)} м). Муравейники трогать не нужно.";
+                lines.text = FollowLine(false, $"Отряды рейдеров у базы {StartQuest.DefendCount}/{StartQuest.DefendGoal}", StartQuest.DefendXp, StartQuest.DefendBio);
+            }
+            else if (!StartQuest.AngryDone)
+            {
+                title.text = "ЗАДАНИЕ: РАЗОЗЛИТЬ ИХ";
+                where.text = "Пора ответить: разрушайте муравейники и убивайте королев.";
+                lines.text =
+                    FollowLine(StartQuest.HillsDone, $"Муравейники {StartQuest.HillsCount}/{StartQuest.HillsGoal}", StartQuest.AngryXp, StartQuest.AngryBio) + "\n" +
+                    FollowLine(StartQuest.QueensDone, $"Королевы {StartQuest.QueensCount}/{StartQuest.QueensGoal}", 0, 0).Replace(" +0 оп +0 био", "");
+            }
+            else if (!StartQuest.PreparedDone)
+            {
+                title.text = "ЗАДАНИЕ: БУДЬТЕ ГОТОВЫ";
+                where.text = "Они придут снова. Усильте базу.";
+                lines.text =
+                    FollowLine(StartQuest.RadarDone, "Купить радар mk1", StartQuest.XpOf(StartQuest.StageRadar), StartQuest.BioOf(StartQuest.StageRadar)) + "\n" +
+                    FollowLine(StartQuest.WallsDone, "Купить слой стен", StartQuest.XpOf(StartQuest.StageWalls), StartQuest.BioOf(StartQuest.StageWalls)) + "\n" +
+                    SovietUI.Rich.Mute(SovietUI.Rich.Small($"За задание целиком: +{StartQuest.XpOf(StartQuest.StagePrepared)} оп +{StartQuest.BioOf(StartQuest.StagePrepared)} био", 15));
+            }
+            else if (!StartQuest.HqDone)
+            {
+                title.text = "ЗАДАНИЕ: СДЕЛАЕМ БАЗУ СНОВА ВЕЛИКОЙ";
+                where.text = "Нужен командный центр.";
+                lines.text = FollowLine(false, "Построить Штаб", StartQuest.XpOf(StartQuest.StageHq), StartQuest.BioOf(StartQuest.StageHq));
+            }
+            else
+            {
+                title.text = "ЗАДАНИЕ: РАКЕТНЫЙ УДАР";
+                where.text = "Штаб готов — осталось найти боеголовку и запустить её (K).";
+                lines.text =
+                    FollowLine(StartQuest.HaveDone, "Найти или купить боеголовку", StartQuest.XpOf(StartQuest.StageHave), StartQuest.BioOf(StartQuest.StageHave)) + "\n" +
+                    FollowLine(StartQuest.FiredDone, "Запустить любую боеголовку", StartQuest.XpOf(StartQuest.StageFired), StartQuest.BioOf(StartQuest.StageFired));
+            }
             return;
         }
         bool done = StartQuest.Completed;

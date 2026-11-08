@@ -200,6 +200,7 @@ public class CommandCenter : MonoBehaviour
         hasTrail = false;
         nextToast = Mathf.CeilToInt(duration);
         Flying = true;
+        StartQuest.OnWarheadLaunched();
         hatchTarget = 1f;
         if (missile != null) Destroy(missile.gameObject);
         missile = BuildMissile(k);
@@ -252,6 +253,9 @@ public class CommandCenter : MonoBehaviour
         if (Built) Animate(dt);
         if (Flying) StepFlight(dt, game);
         if (bomblets.Count > 0) UpdateBomblets(dt);
+        // The target area is loaded while a missile is on its way and for a few seconds after the blast (ants visible to the missile camera).
+        AntManager.RevealActive = Flying || bomblets.Count > 0 || Time.time < revealUntil;
+        AntManager.RevealPoint = to;
         HandleKey(game);
     }
 
@@ -389,15 +393,17 @@ public class CommandCenter : MonoBehaviour
     struct Spec
     {
         public float radius, giantNear, giantFar, hillPower, propCaliber, propPower, truckNear, truckFar, fireRadius, fireSeconds;
+        public float firePct;       // burning ground: share of max HP per second (ants and hills)
+        public bool scaled;         // damage follows the launching truck's damage modifier (Iskander, cluster)
         public NukeFx.Style style;
     }
 
     static readonly Spec NukeSpec = new Spec { radius = BaseUpgrades.NukeRadius, giantNear = BaseUpgrades.NukeGiantDamageNear, giantFar = BaseUpgrades.NukeGiantDamageFar, hillPower = 1f,
-        propCaliber = 400f, propPower = 30f, truckNear = 1.5f, truckFar = 0.6f, fireRadius = 115f, fireSeconds = 150f, style = NukeFx.Style.Nuke };
+        propCaliber = 400f, propPower = 30f, truckNear = 1.5f, truckFar = 0.6f, fireRadius = 115f, fireSeconds = 150f, firePct = 0.03f, style = NukeFx.Style.Nuke };
     static readonly Spec IskanderSpec = new Spec { radius = 75f, giantNear = 0.8f, giantFar = 0.3f, hillPower = 0.8f,
-        propCaliber = 300f, propPower = 22f, truckNear = 1.2f, truckFar = 0.5f, fireRadius = 48f, fireSeconds = 70f, style = NukeFx.Style.Heavy };
+        propCaliber = 300f, propPower = 22f, truckNear = 1.2f, truckFar = 0.5f, fireRadius = 48f, fireSeconds = 70f, firePct = 0.02f, scaled = true, style = NukeFx.Style.Heavy };
     static readonly Spec BombletSpec = new Spec { radius = 24f, giantNear = 0.3f, giantFar = 0.12f, hillPower = 0.14f,
-        propCaliber = 120f, propPower = 9f, truckNear = 0.25f, truckFar = 0.05f, fireRadius = 14f, fireSeconds = 28f, style = NukeFx.Style.Bomblet };
+        propCaliber = 120f, propPower = 9f, truckNear = 0.25f, truckFar = 0.05f, fireRadius = 14f, fireSeconds = 28f, firePct = 0.01f, scaled = true, style = NukeFx.Style.Bomblet };
 
     void Detonate(Vector3 point, WarheadKind kind)
     {
@@ -405,13 +411,27 @@ public class CommandCenter : MonoBehaviour
         NukeCam.OnDetonate();
     }
 
+    float revealUntil;
+    const float RevealAfterBlast = 10f;
+
+    void OnDisable() { AntManager.RevealActive = false; }
+
     // One blast: kills and damages ants, hills, props, wrecks, trucks inside the radius, shows the effects, leaves burning ground.
     void Explode(Vector3 point, Spec spec, bool announce)
     {
+        revealUntil = Time.time + RevealAfterBlast;
         float radius = spec.radius;
         bool big = spec.style != NukeFx.Style.Bomblet;
         var source = TruckEntity.Find(launcherId);
         int sourceId = source != null ? source.Id : 0;
+        // Iskander / cluster: the player's damage modifier (cards, level, very-easy bonus) scales giant damage, hill damage and burning.
+        // 'statMod' = cards/level/parts; 'mod' adds the very-easy bonus (DamageAnthill applies that one itself, so hills use statMod).
+        float statMod = 1f, mod = 1f;
+        if (spec.scaled)
+        {
+            if (source != null && source.Stats != null) statMod = source.Stats.DamageMultiplier;
+            mod = statMod * Difficulty.PlayerDamage(sourceId);
+        }
         var ants = AntManager.Instance;
         if (ants != null)
         {
@@ -428,7 +448,7 @@ public class CommandCenter : MonoBehaviour
                 if (!a.alive) continue;
                 float k = Mathf.Clamp01(Flat(a.position, point) / radius);
                 float damage = a.role.IsGiant
-                    ? a.maxHealth * Mathf.Lerp(spec.giantNear, spec.giantFar, k)
+                    ? a.maxHealth * Mathf.Lerp(spec.giantNear, spec.giantFar, k) * mod
                     : a.maxHealth * 20f + 1000f;
                 WorldActions.ApplyDamage(a.id, damage, sourceId);
                 if (blood < (big ? 60 : 6))
@@ -444,7 +464,7 @@ public class CommandCenter : MonoBehaviour
         }
         var hills = AnthillSystem.Instance;
         BiomassSystem.ManualDrops = true;
-        if (hills != null) hills.NukeBlast(point, radius, sourceId, spec.hillPower);
+        if (hills != null) hills.NukeBlast(point, radius, sourceId, spec.hillPower * statMod);
         BiomassSystem.ManualDrops = false;
 
         MapDestructibles.Blast(point, radius, spec.propCaliber, spec.propPower);
@@ -465,7 +485,7 @@ public class CommandCenter : MonoBehaviour
         // The base is never inside the zone (targets keep NukeMinDistance), nothing to do for it.
 
         NukeFx.Detonate(point, radius, spec.style);
-        NukeFx.AddFire(point, spec.fireRadius, spec.fireSeconds, sourceId);
+        NukeFx.AddFire(point, spec.fireRadius, spec.fireSeconds, sourceId, spec.firePct * statMod);
         if (announce) Toast(spec.style == NukeFx.Style.Nuke ? "Ядерный удар нанесён" : "Удар «Искандер» нанесён");
     }
 

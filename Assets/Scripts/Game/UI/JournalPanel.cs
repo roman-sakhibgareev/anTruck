@@ -147,7 +147,7 @@ public class JournalPanel : MonoBehaviour
         var tasks = new List<(string title, string detail, int mission, bool hidden, bool offer)>();
         // The opening quest has its own HUD board (J); it is listed here too.
         if (StartQuest.Active && !StartQuest.Completed) tasks.Add(("Расчистить подступы", "разрушьте гнездо и отбейте отряды захвата и сборщиков (доска на HUD, J)", -1, false, false));
-        else if (StartQuest.Active && StartQuest.FollowUpsOpen) tasks.Add(("Оборона и месть", "разбивайте рейды у базы и разрушайте муравейники (доска на HUD, J)", -1, false, false));
+        else if (StartQuest.Active && StartQuest.FollowUpsOpen) tasks.Add(("Цепочка заданий", "текущее задание на доске HUD (J)", -1, false, false));
         if (towns != null)
         {
             towns.ActiveTasks(lines, pos);

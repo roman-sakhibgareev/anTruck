@@ -71,6 +71,7 @@ public class GameManager : MonoBehaviour
     BaseDefense Defense => baseController.defense;
     public float TruckLifetime => localTruck.State.lifetime;
     public bool IsPaused => pause != PauseReason.None;
+    public PauseReason PauseReasons => pause;
     public bool PauseMenuOpen => (pause & PauseReason.Escape) != 0;   // the Esc pause menu (music pauses with it)
     // F4 cycles slow motion (x1, x2, x5, x10 slower); it multiplies the F2 speed.
     static readonly float[] slowFactors = { 1f, 0.5f, 0.2f, 0.1f };
@@ -164,12 +165,19 @@ public class GameManager : MonoBehaviour
         if (truck.Experience != null && truck.PlayerId != 0) truck.Experience.LeveledUp += () => Sfx.Play2D(Sfx.Id.LevelUp);
     }
 
+    float questTickAt;
+
     void Update()
     {
         // Safety net: the garage slow-down never outlives the garage (death, defeat, any close path).
         if (garage != null && garage.IsOpen && (IsDefeated || (IsStarted && IsTruckDead))) garage.Close();
         float wanted = WantedTimeScale();
         if (!Mathf.Approximately(Time.timeScale, wanted)) Time.timeScale = wanted;
+        if (IsStarted && Time.unscaledTime >= questTickAt)
+        {
+            questTickAt = Time.unscaledTime + 1f;
+            StartQuest.Tick(Defense);
+        }
         if (!IsStarted)
         {
             // Main menu: Esc closes the topmost sub-screen (slots, settings, help, stats, confirm).
@@ -759,6 +767,7 @@ public class GameManager : MonoBehaviour
         float reward = 1f;
         if (ant.affixes != EliteAffix.None)
             reward += (anthills != null ? anthills.settings.eliteRewardPerAffix : 0.75f) * Elites.Count(ant.affixes);
+        reward *= Evolution.RewardMult(ant.tier);   // green x1.1, blue x1.2, red x1.3, black x1.5
         // One bio orb (kill reward + any loot the thief carried) and one XP orb per ant.
         int bioDrop = Mathf.RoundToInt(ant.role.biomass * reward * biomass.economy.biomassDropMultiplier) + Mathf.Max(0, ant.stolen);
         int xpDrop = Mathf.RoundToInt(ant.role.xp * reward * xpBonus * biomass.economy.xpDropMultiplier);
@@ -797,6 +806,7 @@ public class GameManager : MonoBehaviour
 
     void OnQueenKilled(AntGroup group, int killerId)
     {
+        StartQuest.OnQueenKilled(group);
         if (group is Anthill h) ui.ShowToast(h.IsRuins ? "Королева убита" : "Королева убита — муравейник больше не растёт");
     }
 
@@ -828,12 +838,24 @@ public class GameManager : MonoBehaviour
         for (int i = 0; i < orbs; i++)
         {
             float ang = (i + UnityEngine.Random.value * 0.6f) / orbs * Mathf.PI * 2f;
-            Vector3 at = hill.position + new Vector3(Mathf.Cos(ang), 0.5f, Mathf.Sin(ang)) * (hill.radius * UnityEngine.Random.Range(0.35f, 0.7f));
+            Vector3 at = hill.position + new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * (hill.radius * UnityEngine.Random.Range(0.35f, 0.7f));
+            // Orbs rest on top of the ruins mesh, not on the terrain under it.
+            at.y = RuinsTopY(hill, at);
             SessionLog.DropSource = "hill";
-            biomass.Drop(at, Mathf.RoundToInt(3f * mul * biomass.economy.biomassDropMultiplier));
+            biomass.Drop(at, Mathf.RoundToInt(3f * mul * biomass.economy.biomassDropMultiplier), false, true);
             SessionLog.DropSource = "hill";
-            biomass.DropXp(at, Mathf.RoundToInt(2f * mul * biomass.economy.xpDropMultiplier));
+            biomass.DropXp(at, Mathf.RoundToInt(2f * mul * biomass.economy.xpDropMultiplier), true);
         }
+    }
+
+    static float RuinsTopY(Anthill hill, Vector3 at)
+    {
+        float y = AntManager.Instance != null ? AntManager.Instance.GroundHeight(at) : at.y;
+        Physics.SyncTransforms();
+        var hits = Physics.RaycastAll(at + Vector3.up * 40f, Vector3.down, 80f, ~0, QueryTriggerInteraction.Ignore);
+        foreach (var h in hits)
+            if (hill.view != null && h.collider.transform.IsChildOf(hill.view.transform)) y = Mathf.Max(y, h.point.y);
+        return y + 0.4f;
     }
 
     void OnTruckDamaged(TruckEntity truck, float amount)

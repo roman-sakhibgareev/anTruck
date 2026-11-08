@@ -15,6 +15,13 @@ public class StartQuestSave
     // Follow-up quests, both open once the opening quest is completed (old saves: start at 0).
     public int defend;            // "Учимся обороняться": raid squads wiped near the base
     public int hills;             // "Разозлить их": anthills destroyed
+    public int queens;            // "Разозлить их": queens killed (sub-goal)
+    // Later chain quests (ROADMAP_2026_11 items 14-18); each flag is set once and kept.
+    public bool radar;            // "Будьте готовы": radar mk1 bought
+    public bool walls;            // "Будьте готовы": a wall layer bought
+    public bool hq;               // "Сделаем базу снова великой": the Штаб is built
+    public bool warheadHave;      // "Ракетный удар": a warhead found / bought
+    public bool warheadFired;     // "Ракетный удар": a warhead launched
 }
 
 // The opening quest (Docs/Design/START_QUEST.md): at the start of every NEW game the player is told to
@@ -33,11 +40,18 @@ public static class StartQuest
 
     // Follow-ups (START_QUEST.md): defend = 10 raid squads wiped within DefendRadius of the base, angry = 3 hills.
     // Each pays once on completion: defend 1x, angry 1.5x the opening quest's full reward at the level then.
-    public const int DefendGoal = 10;
+    public const int DefendGoal = 6;
     public const int HillsGoal = 3;
+    public const int QueensGoal = 3;
     public const float DefendRadius = 350f;
     public const float AngryRewardMul = 1.5f;
-    public const int StageDefend = 3, StageAngry = 4;
+    public const int StageDefend = 3, StageAngry = 4, StageRadar = 5, StageWalls = 6, StagePrepared = 7, StageHq = 8, StageHave = 9, StageFired = 10;
+    // Reward of each later stage as a share of the opening quest's full reward (Full* at the level at that moment).
+    static float RewardShare(int stage) => stage switch
+    {
+        StageDefend => 1f, StageAngry => AngryRewardMul, StageRadar => 0.5f, StageWalls => 0.5f, StagePrepared => 1f,
+        StageHq => 2f, StageHave => 0.5f, _ => 2f,
+    };
 
     static bool active;
     static StartQuestSave state = new StartQuestSave();
@@ -52,10 +66,25 @@ public static class StartQuest
     public static Vector3 TargetPosition => state.targetPos;
     public static int DefendCount => state.defend;
     public static int HillsCount => state.hills;
+    public static int QueensCount => state.queens;
     public static bool DefendDone => state.defend >= DefendGoal;
-    public static bool AngryDone => state.hills >= HillsGoal;
+    public static bool HillsDone => state.hills >= HillsGoal;
+    public static bool QueensDone => state.queens >= QueensGoal;
+    public static bool AngryDone => HillsDone && QueensDone;
+    public static bool RadarDone => state.radar;
+    public static bool WallsDone => state.walls;
+    public static bool PreparedDone => state.radar && state.walls;
+    public static bool HqDone => state.hq;
+    public static bool HaveDone => state.warheadHave;
+    public static bool FiredDone => state.warheadFired;
+    // The chain after the opening quest runs in order: defend -> angry -> prepared -> hq -> rocket strike.
+    public static bool AngryOpen => Completed && DefendDone;
+    public static bool PreparedOpen => AngryOpen && AngryDone;
+    public static bool HqOpen => PreparedOpen && PreparedDone;
+    public static bool RocketOpen => HqOpen && HqDone;
+    public static bool AllDone => Completed && DefendDone && AngryDone && PreparedDone && HqDone && FiredDone;
     // Follow-ups are open (the opening quest done) and at least one is unfinished.
-    public static bool FollowUpsOpen => Completed && (!DefendDone || !AngryDone);
+    public static bool FollowUpsOpen => Completed && !AllDone;
     public static float FollowUpsDoneAt => followUpsDoneAt;
     static float followUpsDoneAt = -1f;
 
@@ -126,15 +155,49 @@ public static class StartQuest
         if (!active) return;
         if (state.completed)
         {
-            if (AngryDone) return;
+            if (!AngryOpen || HillsDone) return;
             state.hills++;
-            if (!AngryDone) Announce($"Задание «Разозлить их»: муравейники {state.hills}/{HillsGoal}");
+            if (!HillsDone) Announce($"Задание «Разозлить их»: муравейники {state.hills}/{HillsGoal}");
             Check();
             return;
         }
         if (state.hillDone || hill.id != state.targetId) return;
         state.hillDone = true;
         Check();
+    }
+
+    // A queen died (any hill): counts for the "Разозлить их" sub-goal once that quest is open.
+    public static void OnQueenKilled(AntGroup group)
+    {
+        if (!active || !AngryOpen || QueensDone) return;
+        if (group is Anthill h && h.abomination) return;
+        state.queens++;
+        if (!QueensDone) Announce($"Задание «Разозлить их»: королевы {state.queens}/{QueensGoal}");
+        Check();
+    }
+
+    // The rocket-strike launch hook (CommandCenter.TryLaunch).
+    public static void OnWarheadLaunched()
+    {
+        if (!active || !RocketOpen || state.warheadFired) return;
+        state.warheadFired = true;
+        state.warheadHave = true;
+        Check();
+    }
+
+    // About once a second (GameManager): the quests that follow what the player owns, not an event.
+    public static void Tick(BaseDefense defense)
+    {
+        if (!active || !state.completed || defense == null) return;
+        bool changed = false;
+        if (PreparedOpen)
+        {
+            if (!state.radar && defense.Radar != null && defense.Radar.Tier >= 1) { state.radar = true; changed = true; }
+            if (!state.walls && defense.WallLayers >= 1) { state.walls = true; changed = true; }
+        }
+        if (HqOpen && !state.hq && defense.Command != null && defense.Command.Built) { state.hq = true; changed = true; }
+        if (RocketOpen && !state.warheadHave && defense.Command != null && defense.Command.Warheads > 0) { state.warheadHave = true; changed = true; }
+        if (changed) Check();
     }
 
     public static void OnGroupWiped(AntGroup group)
@@ -175,13 +238,13 @@ public static class StartQuest
         var gm = GameManager.Instance;
         if (state.completed)
         {
-            if (DefendDone && AngryDone && followUpsDoneAt < 0f) followUpsDoneAt = Time.unscaledTime;
+            if (AllDone && followUpsDoneAt < 0f) followUpsDoneAt = Time.unscaledTime;
             return;
         }
         if (!state.hillDone || state.capture < CaptureGoal || state.gather < GatherGoal) return;
         state.completed = true;
         completedAt = Time.unscaledTime;
-        if (gm != null && gm.ui != null) gm.ui.ShowToast("Задание выполнено! Новые задания: «Учимся обороняться», «Разозлить их»");
+        if (gm != null && gm.ui != null) gm.ui.ShowToast("Задание выполнено! Новое задание: «Учимся обороняться»");
     }
 
     public static int Level
@@ -200,10 +263,12 @@ public static class StartQuest
     public static int FullBio => BioBase + BioPerLevel * Level;
 
     // Follow-up rewards at the current level.
-    public static int DefendXp => FullXp;
-    public static int DefendBio => FullBio;
-    public static int AngryXp => Mathf.RoundToInt(FullXp * AngryRewardMul);
-    public static int AngryBio => Mathf.RoundToInt(FullBio * AngryRewardMul);
+    public static int XpOf(int stage) => Mathf.Max(1, Mathf.RoundToInt(FullXp * RewardShare(stage)));
+    public static int BioOf(int stage) => Mathf.RoundToInt(FullBio * RewardShare(stage));
+    public static int DefendXp => XpOf(StageDefend);
+    public static int DefendBio => BioOf(StageDefend);
+    public static int AngryXp => XpOf(StageAngry);
+    public static int AngryBio => BioOf(StageAngry);
 
     static bool StageDone(int stage) => stage switch
     {
@@ -211,7 +276,26 @@ public static class StartQuest
         1 => state.capture >= CaptureGoal,
         2 => state.gather >= GatherGoal,
         StageDefend => DefendDone,
-        _ => AngryDone,
+        StageAngry => AngryDone,
+        StageRadar => state.radar,
+        StageWalls => state.walls,
+        StagePrepared => PreparedDone,
+        StageHq => state.hq,
+        StageHave => state.warheadHave,
+        _ => state.warheadFired,
+    };
+
+    static string StageName(int stage) => stage switch
+    {
+        StageDefend => "«Учимся обороняться» выполнено",
+        StageAngry => "«Разозлить их» выполнено",
+        StageRadar => "радар установлен",
+        StageWalls => "стены усилены",
+        StagePrepared => "«Будьте готовы» выполнено",
+        StageHq => "«Сделаем базу снова великой» выполнено",
+        StageHave => "боеголовка есть",
+        StageFired => "«Ракетный удар» выполнен",
+        _ => "этап выполнен",
     };
     public static bool StagePaid(int stage) => (state.paid & (1 << stage)) != 0;
 
@@ -220,15 +304,15 @@ public static class StartQuest
     {
         var gm = GameManager.Instance;
         if (gm == null) return;
-        for (int stage = 0; stage < 5; stage++)
+        for (int stage = 0; stage <= StageFired; stage++)
         {
             if (!StageDone(stage) || StagePaid(stage)) continue;
             state.paid |= 1 << stage;
-            int xp = stage == StageDefend ? DefendXp : stage == StageAngry ? AngryXp : StageXp;
-            int bio = stage == StageDefend ? DefendBio : stage == StageAngry ? AngryBio : StageBio;
+            int xp = stage >= StageDefend ? XpOf(stage) : StageXp;
+            int bio = stage >= StageDefend ? BioOf(stage) : StageBio;
             if (gm.baseController != null) gm.baseController.Storage += bio;
             if (gm.localTruck != null && gm.localTruck.Experience != null) gm.localTruck.Experience.Add(xp);   // may level up
-            string what = stage == StageDefend ? "«Учимся обороняться» выполнено" : stage == StageAngry ? "«Разозлить их» выполнено" : "этап выполнен";
+            string what = StageName(stage);
             if (gm.ui != null) gm.ui.ShowToast($"Задание: {what}. +{xp} опыта, +{bio} био на склад");
             Sfx.Play2D(Sfx.Id.LevelUp);   // saved by the next autosave
         }
@@ -242,12 +326,13 @@ public static class StartQuest
         else if (step == 1) state.capture = Mathf.Min(CaptureGoal, state.capture + 1);
         else if (step == 2) state.gather = Mathf.Min(GatherGoal, state.gather + 1);
         else if (step == 3 && state.completed) state.defend = Mathf.Min(DefendGoal, state.defend + 1);
-        else if (step == 4 && state.completed) state.hills = Mathf.Min(HillsGoal, state.hills + 1);
+        else if (step == 4 && state.completed) { state.hills = Mathf.Min(HillsGoal, state.hills + 1); state.queens = Mathf.Min(QueensGoal, state.queens + 1); }
+        else if (step == 5 && state.completed) { state.defend = DefendGoal; state.hills = HillsGoal; state.queens = QueensGoal; }
         Check();
     }
 
     public static string Report() => active
-        ? $"hill {(state.hillDone ? "done" : "open")} id={state.targetId} capture {state.capture}/{CaptureGoal} gather {state.gather}/{GatherGoal} completed={state.completed} defend {state.defend}/{DefendGoal} hills {state.hills}/{HillsGoal}"
+        ? $"hill {(state.hillDone ? "done" : "open")} id={state.targetId} capture {state.capture}/{CaptureGoal} gather {state.gather}/{GatherGoal} completed={state.completed} defend {state.defend}/{DefendGoal} hills {state.hills}/{HillsGoal} queens {state.queens}/{QueensGoal} radar {state.radar} walls {state.walls} hq {state.hq} warhead {state.warheadHave}/{state.warheadFired}"
         : "no quest";
 
     static float Flat(Vector3 a, Vector3 b)
