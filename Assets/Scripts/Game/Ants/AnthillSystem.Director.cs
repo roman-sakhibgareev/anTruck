@@ -239,12 +239,11 @@ public partial class AnthillSystem
     float DirectorWaveTarget(float hillTarget) => Mathf.Max(hillTarget, dirWaveSize);
 
     // Standard / Very easy: may a raid of this many ants set off now?
-    bool DirectorAllowsRaid(int size, bool giants = false)
+    bool DirectorAllowsRaid(int size)
     {
         if (dirRelaxing) return false;
         // The pause between waves; ants of a wave that is still gathering may keep joining it.
-        // Giants have their own pause (giantWaveGap), checked in TryMusterRaid.
-        if (!giants && GameTime < dirWaveGapUntil && musters.Count == 0) return false;
+        if (GameTime < dirWaveGapUntil && musters.Count == 0) return false;
         return dirAttackers + size <= dirBudget;
     }
 

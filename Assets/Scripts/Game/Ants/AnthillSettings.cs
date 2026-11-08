@@ -287,7 +287,9 @@ public class AnthillSettings : ScriptableObject
     public float RaidGrowth => Difficulty.RaidGrowth(raidGrowth > 1f ? raidGrowth : 1.2f);
     public int RaidMax => Difficulty.RaidMax(raidMaxSize > 0 ? raidMaxSize : 200);
     public int GiantWaveBase => giantWaveBase > 0 ? giantWaveBase : 1;
-    public int GiantWaveMax => Mathf.Max(GiantWaveBase, giantWaveMax > 0 ? giantWaveMax : 12);
+    public int GiantWaveMax => Mathf.Max(GiantWaveBase, giantWaveMax > 0 ? giantWaveMax : 6);
+    public int GiantLeadEvery => giantLeadEvery > 0 ? giantLeadEvery : 20;
+    public float GiantJoinRadius => giantJoinRadius > 0f ? giantJoinRadius : 1200f;
     public float RaidDecay => raidSuccessDecay > 0f ? raidSuccessDecay : 0.9f;
     public float RaidCalm => raidCalmReset > 0f ? raidCalmReset : 1500f;
     public float MusterRadius => musterRadius > 0f ? musterRadius : 450f;
@@ -696,14 +698,14 @@ public class AnthillSettings : ScriptableObject
     [Tooltip("Giant raids on the map at once (0 = no cap) and the most giants one raid may merge into (0 = no cap).")]
     public int maxGiantRaids = 6;
     public int giantRaidMax = 3;
-    [Tooltip("Giant waves (pooled like ordinary musters, counted in giants): first wave size, size cap, giant waves gathering/out at once (0 = no cap), and the wait (s) before the next giant wave after one ends.")]
+    [Tooltip("Giants never raid alone, they join ordinary musters as leaders: giants one hive sends at first, most giants in one wave, one giant per this many ants of the wave at most, and how far (m) from the muster a giant hive still sends them.")]
     public int giantWaveBase = 1;
-    public int giantWaveMax = 12;
+    public int giantWaveMax = 6;
+    public int giantLeadEvery = 20;
+    public float giantJoinRadius = 1200f;
     [Tooltip("A giant wave grows by 1 giant after this many failed waves of the hill (random between the two).")]
     public int giantStepFailsMin = 2;
     public int giantStepFailsMax = 4;
-    public int maxGiantMusters = 2;
-    public float giantWaveGap = 420f;
     [Tooltip("Giants walk to the base with this base bias (raidBaseBias is the floor; 0 = same as ordinary raids).")]
     [Range(0f, 1f)] public float giantBaseBias = 0.85f;
     [Tooltip("Multiplier of the HP of all giants (Brute / Titan / Horror). 0.2 = five times less.")]

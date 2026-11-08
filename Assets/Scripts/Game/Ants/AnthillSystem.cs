@@ -657,17 +657,18 @@ public partial class AnthillSystem : MonoBehaviour
     void TryLaunchRaid(Anthill h)
     {
         if (!MayRaid(h)) return;
+        // Giants never raid alone: they join ordinary musters as leaders (JoinGiantLeaders in AnthillSystem.Musters.cs).
+        if (!settings.legacyRaids && IsGiantHill(h)) return;
         if (Difficulty.Directed && !h.abomination && !h.giants && FlatDistance(h.position, BaseCenter) > DirRaidRange) return;
         if (BandsOn && !BandRaidRoll(h)) return;
         var level = LevelOf(h);
         int raidSoldiers = NightMods.RaidSoldiers(settings, level.raidSoldiers);   // night: smaller raids, sooner
         if (SpareSoldiers(h) < raidSoldiers || h.Workers < level.raidWorkers) return;
         // Performance: only so many giant raids walk the map at once.
-        // (Musters have their own cap, maxGiantMusters; this one is for the old direct raids.)
-        if (h.abomination && settings.legacyRaids && settings.maxGiantRaids > 0 && GiantRaidCount() >= settings.maxGiantRaids) return;
+        if (h.abomination && settings.maxGiantRaids > 0 && GiantRaidCount() >= settings.maxGiantRaids) return;
         // Standard / Very easy: the director decides (relax phase, attack budget; ANT_DIRECTOR.md).
-        if (Difficulty.Directed && !DirectorAllowsRaid(raidSoldiers + level.raidWorkers, IsGiantHill(h))) return;
-        if (!settings.legacyRaids && TryMusterRaid(h, raidSoldiers, level.raidWorkers)) return;
+        if (Difficulty.Directed && !DirectorAllowsRaid(raidSoldiers + level.raidWorkers)) return;
+        if (!settings.legacyRaids && !IsGiantHill(h) && TryMusterRaid(h, raidSoldiers, level.raidWorkers)) return;
         var r = CreateRaid(h.position + RandomOffset(h.radius + 10f), raidSoldiers, level.raidWorkers, h.id);
         h.counts[(int)AntRoleType.Soldier] -= raidSoldiers;
         h.counts[(int)AntRoleType.Worker] -= level.raidWorkers;
