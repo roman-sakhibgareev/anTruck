@@ -133,7 +133,7 @@ public partial class AnthillSystem
         h.queenProgress = 0f;
         return true;
     }
-    // Every frame: a materialized queen on the move leaves dark-blue blood behind her (one drop per metre).
+    // Every frame: a materialized queen on the move leaves dark-blue blood behind her (one drop per 3 / 4 / 5 m, picked at random).
     void UpdateQueenTrails()
     {
         for (int i = 0; i < anthills.Count; i++)
@@ -144,8 +144,10 @@ public partial class AnthillSystem
             Vector3 p = q.position;
             Vector3 d = p - h.queenTrailPos;
             d.y = 0f;
-            if (d.sqrMagnitude < 1f) continue;
+            float gap = Mathf.Max(1f, h.queenTrailGap);
+            if (d.sqrMagnitude < gap * gap) continue;
             if (d.sqrMagnitude < 100f) Blood.QueenDrop(new Vector3(p.x, ants.GroundHeight(p), p.z), ants.GroundNormal(p), Range(0.8f, 1.4f));
+            h.queenTrailGap = rng.Next(3) switch { 0 => 3f, 1 => 4f, _ => 5f };
             h.queenTrailPos = p;   // (a jump of 10 m+ is a teleport / first sighting: no drop)
         }
     }

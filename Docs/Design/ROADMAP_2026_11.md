@@ -91,3 +91,4 @@ Blender briefs to write early (long lead): buildings (1), crates (25), survivors
 - 2026-11-08: batch B coded (8, 13, mudflaps of 10); compiles offline, not play-tested.
 - 2026-11-08: batch C partly coded: 21, 25, 26. Open: 1, 2, 3 (need scene rebuild + Blender), 4 (needs a look at where hills settle in POIs).
 - 2026-11-08: batch H coded: 27/29 (level-up hint + two-line stamps), 28 (KillStreak downgrade), 30 (UpgradeSystem super offer at level 25, TruckState.superCard/superBreath, pierce+1 in ProjectileSystem.Fire, extra pick per level-up; "+1 card choice" read as one more pick per level-up). 4, 5 done. Not play-tested.
+- 2026-11-08: 33 coded (queen hit-spill interval 0.25->0.5 s, trail gaps x2). 32/31: ants are blocked only by PoiBuilding boxes (PushOut), not trees/village props; fast steps could tunnel through a wall (shallowest-axis push) -> AntManager.PushOutOfBuildings sub-steps. Trees: ants have no tree collision at all (open question). Not play-tested.

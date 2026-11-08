@@ -49,6 +49,7 @@ public partial class AntManager : MonoBehaviour
         public float rammedTimer;
         public Vector3 shove;           // thrown aside by a dozer blade (DOZER.md), m/s, decays
         public float emergeTimer;      // coming out of an anthill entrance
+        public float turnInPlace;      // seconds spent turning on the spot towards the wanted direction
         public float emergeFromY;
         public bool feral;              // lost its group (anthill destroyed): attacks until despawned
         public bool queenGuard;         // laid by the queen on the field: guards her to the death (QueenGuardIntent)
@@ -94,6 +95,7 @@ public partial class AntManager : MonoBehaviour
         public MaterialPropertyBlock eliteBlock;
         public float eliteScale = 1f;
         public float lastDamaged = -100f;
+        public float lastQueenSpill = -100f;
         public float blockBest, blockBestTime, blockBanUntil;   // blocker progress to its slot / no blocking until
         public float giveUpUntil;          // futile chase: no chasing until this time
         public float chaseSampleDist, chaseSampleTime, futileTime;
@@ -112,10 +114,12 @@ public partial class AntManager : MonoBehaviour
         public int chatterSound = -1;           // Sfx.PlayStoppable handle; cut off when the ant dies
         public float bleedUntil, dazeUntil, bleedTick;   // truck skills (SKILLS.md): bleeding DoT, dazed (slowed)
         public int bleedSource;
-        public float fireScale = 1f;             // fire nova damage factor (cards); fire ammo raises it to the shooter's damage factor
-        public float poisonScale = 1f;           // poison ammo: the shooter's damage factor (cards) when the stack was applied
+        public float fireStackDps = AmmoInfo.FireDps;      // damage per second of ONE fire stack: base + a share of the hit (fire nova: base x cards)
+        public float poisonStackDps = AmmoInfo.PoisonDps;  // damage per second of ONE poison stack: base + a share of the hit
         public float buff = 1f;                  // Commander aura: speed / damage factor
         public float shellHp, shellMax;          // Shielded
+        public int neoBlinks;                    // Neo: blinks left
+        public float neoReadyAt;                 // Neo: next blink allowed (also the end of the recharge after the last one)
         public float fuseTimer;                  // Exploder: lit fuse
         public bool fuseLit, fuseFlash;
         // Burrower: 0 on the surface, 1 sinking, 2 tunnelling (hidden), 3 the ground heaves (hidden), 4 rising
@@ -172,7 +176,7 @@ public partial class AntManager : MonoBehaviour
     public GameObject[] lootPrefabs = new GameObject[0];
 
     [Header("Limbs")]
-    [Tooltip("Chance that a hit cuts a limb off, plus this x (damage / max health).")]
+    [Tooltip("Unused since limbs are cut by HP thresholds (ShedDue); kept so serialized scenes still load.")]
     public float limbBaseChance = 0.12f;
     public float limbDamageFactor = 1.5f;
     [Tooltip("Multiplies the limb-loss chance of a hit (0.5 = limbs come off half as often). A separate field so the scene-serialized base values keep working.")]
@@ -204,6 +208,9 @@ public partial class AntManager : MonoBehaviour
     public float ramFullSpeed = 25f;
     [Tooltip("Damage the truck takes ramming a size-1 ant at roadkillSpeed (grows linearly with speed; x ram weight of the role).")]
     public float ramTruckDamage = 3f;
+    [Tooltip("Cap on ant-ram damage to the truck: share of max HP per second (a crowd cannot one-shot it). 0 = no cap.")]
+    public float ramCapShare = 0.2f;
+    float ramBucket = float.MaxValue, ramBucketTime;
     [Tooltip("Ram damage to a giant, as a share of the normal ram damage (queens are never rammed).")]
     public float ramGiantDamageFactor = 0.25f;
 
@@ -400,7 +407,7 @@ public partial class AntManager : MonoBehaviour
         for (int i = 1; i <= Evolution.MaxTier; i++)
         {
             tierBlocks[i] = new MaterialPropertyBlock();
-            tierBlocks[i].SetColor(BaseColorId, Color.white);
+            // no _BaseColor here: the material keeps the ant's own skin colour under the stripes
             SetStripes(tierBlocks[i], i, 0);
         }
         tierStripeBlocks = new MaterialPropertyBlock[Evolution.MaxTier + 1][];
@@ -410,7 +417,6 @@ public partial class AntManager : MonoBehaviour
             for (int v = 0; v < StripeVariants; v++)
             {
                 var b = new MaterialPropertyBlock();
-                b.SetColor(BaseColorId, Color.white);
                 SetStripes(b, i, v);
                 tierStripeBlocks[i][v] = b;
             }
@@ -527,8 +533,17 @@ public partial class AntManager : MonoBehaviour
     public static float DistanceToPlayers(Vector3 from)
     {
         TruckEntity.Nearest(from, t => t.PlayerId != 0, out float d);
+        // A strike target counts as a viewpoint: the ants around it are loaded so the missile camera sees them (COMMAND_CENTER_NUKE.md).
+        if (RevealActive)
+        {
+            float dx = from.x - RevealPoint.x, dz = from.z - RevealPoint.z;
+            d = Mathf.Min(d, Mathf.Sqrt(dx * dx + dz * dz));
+        }
         return d;
     }
+
+    public static bool RevealActive;
+    public static Vector3 RevealPoint;
 
     static float Sq(float v) => v * v;
 
@@ -577,6 +592,7 @@ public partial class AntManager : MonoBehaviour
     }
 
     const float EmergeTime = 1.5f;
+    const float GiantTurnInPlaceMax = 1.5f;
 
     void UpdateAnt(Ant a, float dt)
     {
@@ -624,6 +640,7 @@ public partial class AntManager : MonoBehaviour
         float targetDistSq;
         using (MkNearest.Auto()) target = Nearest(targets, a.position, out targetDistSq);
         if (IsBurrower(a) && !Legless(a) && UpdateBurrow(a, target, targetDistSq, dt)) return;
+        if ((a.affixes & EliteAffix.Neo) != 0) UpdateNeo(a);
 
         Intent intent;
         if (a.group != null)
@@ -670,21 +687,23 @@ public partial class AntManager : MonoBehaviour
         using (MkSteer.Auto()) Steer(a, intent, dt);
 
         Nearest(contacts, a.position, out float contactDistSq);
-        if (contactDistSq < 100f * 100f && !Legless(a))
-            using (MkSep.Auto()) a.position += Separation(a) * (separationStrength * dt);
+        // Giants always keep apart (also far from any truck, e.g. under the strike camera) and faster: they are huge and slow to turn.
+        bool bigAnt = a.Radius > CellSize;
+        if ((contactDistSq < 100f * 100f || bigAnt) && !Legless(a))
+            using (MkSep.Auto()) a.position += Separation(a) * (separationStrength * (bigAnt ? GiantSeparationBoost : 1f) * dt);
         if (contactDistSq < 20f * 20f)
         {
             for (int i = 0; i < contacts.Count; i++)
             {
                 Vector3 d = contacts[i].transform.position - a.position;
-                if (d.x * d.x + d.z * d.z < 20f * 20f && HandleTruckContact(a, contacts[i], intent.attack, dt)) return;
+                if (d.x * d.x + d.z * d.z < 20f * 20f && HandleTruckContact(a, contacts[i], intent.attack != null ? intent.attack : OpportunistBiteTarget(a, contacts[i]), dt)) return;
             }
         }
 
         if (defense != null) BlockAgainstBase(a, previous);
         if (intent.structure != null) BiteStructure(a, intent.structure, dt);
         if (a.group != null && a.group.HillRadius > 0f && a.Role != AntRoleType.Queen) KeepOutOfCircle(a, a.group.position, a.group.HillRadius + a.Radius * 0.5f);
-        if (!a.inside) PoiBuilding.PushOut(ref a.position, a.Radius);   // POI buildings are solid for ants
+        if (!a.inside) PushOutOfBuildings(a, previous);   // POI buildings are solid for ants
         a.position.x = Mathf.Clamp(a.position.x, mapMin.x, mapMax.x);
         a.position.z = Mathf.Clamp(a.position.z, mapMin.y, mapMax.y);
         using (MkGround.Auto()) a.position.y = GroundHeight(a.position);
@@ -698,6 +717,24 @@ public partial class AntManager : MonoBehaviour
         using (MkAnim.Auto()) Animate(a, dt);
         a.rammedTimer -= dt;
         UpdateFlash(a, dt);
+    }
+
+    // PoiBuilding.PushOut resolves one overlap by the shallowest axis, so a long step (a fast queen, game speed x20) that ends
+    // past the middle of a wall would be thrown out the far side. Long steps are pushed out in sub-steps of under one body radius.
+    void PushOutOfBuildings(Ant a, Vector3 from)
+    {
+        Vector3 d = a.position - from;
+        d.y = 0f;
+        float step = Mathf.Max(0.3f, a.Radius * 0.8f);
+        int n = Mathf.Min(12, Mathf.CeilToInt(d.magnitude / step));
+        if (n <= 1) { PoiBuilding.PushOut(ref a.position, a.Radius); return; }
+        Vector3 cur = from;
+        for (int i = 1; i <= n; i++)
+        {
+            cur = new Vector3(from.x + d.x * i / n, a.position.y, from.z + d.z * i / n) + (cur - new Vector3(from.x + d.x * (i - 1) / n, cur.y, from.z + d.z * (i - 1) / n));
+            PoiBuilding.PushOut(ref cur, a.Radius);
+        }
+        a.position.x = cur.x; a.position.z = cur.z;
     }
 
     // ---------- Healing at the hill (AnthillSettings "Healing at the hill") ----------
@@ -888,9 +925,14 @@ public partial class AntManager : MonoBehaviour
             if (Mathf.Abs(angle) > turnInPlaceAngle)
             {
                 TurnTowards(a, dir, role.TurnSpeed * dt);
+                // A slow-turning giant that keeps its target behind or beside it would spin on the spot for ever: after a short
+                // time it walks while it turns (wide arc) instead.
+                a.turnInPlace += dt;
+                if (a.turnInPlace > (role.IsGiant ? GiantTurnInPlaceMax : 6f)) targetSpeed = wantSpeed * 0.5f;
             }
             else
             {
+                a.turnInPlace = 0f;
                 TurnTowards(a, dir, role.TurnSpeed * movingTurnFactor * dt);
                 targetSpeed = wantSpeed * Mathf.Cos(angle * Mathf.Deg2Rad);
             }
@@ -909,6 +951,7 @@ public partial class AntManager : MonoBehaviour
         if (a.condition > 0 && a.health < a.maxHealth * CrippleSpeedHealth) targetSpeed = Mathf.Min(targetSpeed, CrawlSpeed(a));
         if (Legless(a)) targetSpeed = 0f;       // no leg left: cannot move at all (turns and bites in place)
         if (a.affixes != EliteAffix.None || a.buff != 1f) targetSpeed *= EliteSpeedMult(a);
+        if (a.tier > 0) targetSpeed *= Evolution.SpeedMult(a.tier);
         if (a.group is Raid) targetSpeed *= NightMods.Speed(settings);
         if (Time.time < a.stunUntil) targetSpeed = 0f;
         else
@@ -1004,7 +1047,7 @@ public partial class AntManager : MonoBehaviour
         {
             // Forager columns walk in a line behind the anchor (workers in the middle, soldiers
             // on the flanks); other groups in a loose crowd.
-            Vector3 toSlot = g is Forager column ? Flat(ColumnSlot(a, column) - a.position) : toAnchor + a.offset;
+            Vector3 toSlot = g is Forager column ? Flat(ColumnSlot(a, column) - a.position) : toAnchor + FormationSlot(a, g);
             if (!g.aggro && g.tactic != AntTactic.Retreat) toSlot += WaveOffset(a, g, g is Forager);
             float dist = toSlot.magnitude;
             if (dist < 1f) return default;
@@ -1259,6 +1302,33 @@ public partial class AntManager : MonoBehaviour
         }
     }
 
+    // Oriented march formation for raids / expeditions / walking foragers. The ant's stored random
+    // disc offset (radius formationRadius) only picks its place: soldiers fan out as a V-shaped
+    // vanguard (centre ant leads, outer ants trail), workers fill a block behind them, packed
+    // tighter towards the middle. Turns with the travel direction and grows with the head count.
+    Vector3 FormationSlot(Ant a, AntGroup g)
+    {
+        g.UpdateTravelDir();
+        Vector3 fwd = g.travelDir;
+        Vector3 right = new Vector3(fwd.z, 0f, -fwd.x);
+        float r0 = Mathf.Max(0.5f, settings.formationRadius);
+        float u = Mathf.Clamp(a.offset.x / r0, -1f, 1f);   // sideways -1..1
+        float v = Mathf.Clamp(a.offset.z / r0, -1f, 1f);   // depth -1..1
+        float size = r0 * Mathf.Clamp(Mathf.Sqrt(g.ants.Count / 10f), 0.8f, 2.4f);
+        float side, ahead;
+        if (a.Role == AntRoleType.Soldier)
+        {
+            side = u * size * 1.5f;
+            ahead = size * (0.9f - Mathf.Abs(u) * 1.3f) + v * size * 0.15f;
+        }
+        else
+        {
+            side = u * Mathf.Abs(u) * size * 1.1f;
+            ahead = -size * (0.5f + (v * 0.5f + 0.5f) * 1.3f);
+        }
+        return fwd * ahead + right * side;
+    }
+
     // Wavy march: the whole group snakes across its travel line, and each ant's slot breathes and
     // wobbles so the formation never stays fixed. Added to the slot, so pathing is untouched.
     Vector3 WaveOffset(Ant a, AntGroup g, bool column)
@@ -1374,6 +1444,17 @@ public partial class AntManager : MonoBehaviour
         return toTarget.sqrMagnitude > a.Radius * a.Radius ? toTarget.normalized * (a.role.WalkSpeed * wanderSpeedFactor) : Vector3.zero;
     }
 
+    // An ant whose intent has no attack (futile-chase wander, a leash/sight check that failed, a wander step, a detour)
+    // but that stands within reach of a truck it is hostile to still bites it. Not for fleeing / healing / hidden ants.
+    TruckEntity OpportunistBiteTarget(Ant a, TruckEntity truck)
+    {
+        if (a.inside || a.burrow != 0 || a.stolen > 0 || a.dummy) return null;
+        AntGroup g = a.group;
+        if (g == null) return a.feral ? truck : null;
+        if (!g.aggro || g.tactic == AntTactic.Retreat || a.Role == AntRoleType.Queen) return null;
+        return Fights(a, g, truck) ? truck : null;
+    }
+
     // Soft push out of the truck hull, roadkill, bites. Returns true if the ant died (run over).
     bool HandleTruckContact(Ant a, TruckEntity truck, TruckEntity attackTarget, float dt)
     {
@@ -1410,7 +1491,7 @@ public partial class AntManager : MonoBehaviour
                 RamImpact(a, truck, closest, 1f, self, impactSpeed);
                 if ((a.affixes & EliteAffix.Spiked) != 0)
                 {
-                    WorldActions.ApplyDamage(truck.Id, settings.spikeDamage, a.id);
+                    WorldActions.ApplyDamage(truck.Id, settings.spikeDamage, a.id, "spike");
                     BiteFx(a, closest, ImpactFx.Surface.Metal);
                 }
                 Blood.Hit(a.AimPoint, truck.transform.forward + Vector3.up * 0.3f, roadkillDamage, false);
@@ -1441,7 +1522,7 @@ public partial class AntManager : MonoBehaviour
             PlayAttack(a);
             float biteDmg = a.role.damageToUnits * Evolution.DamageMult(a.tier) * EliteDamageMult(a);
             if (truck.Damage != null) truck.Damage.RegisterHit(closest, biteDmg);
-            WorldActions.ApplyDamage(truck.Id, biteDmg, a.id);
+            WorldActions.ApplyDamage(truck.Id, biteDmg, a.id, "bite");
             if ((a.affixes & EliteAffix.Venom) != 0) truck.ApplyVenom(settings.venomDps, settings.venomSeconds);
             Sfx.Play(Sfx.Id.Bite, a.position);
             BiteFx(a, closest, ImpactFx.Surface.Metal);
@@ -1513,7 +1594,7 @@ public partial class AntManager : MonoBehaviour
             RamImpact(a, truck, bp, TruckDozer.StunMul[tier], TruckDozer.SelfMul[tier]);
             if ((a.affixes & EliteAffix.Spiked) != 0 && tier < 2)
             {
-                WorldActions.ApplyDamage(truck.Id, settings.spikeDamage, a.id);
+                WorldActions.ApplyDamage(truck.Id, settings.spikeDamage, a.id, "spike");
                 BiteFx(a, bp, ImpactFx.Surface.Metal);
             }
             a.shove = aside * Mathf.Min(TruckDozer.MaxShove, speed * TruckDozer.ShoveMul[tier] * shoveScale);
@@ -1564,9 +1645,19 @@ public partial class AntManager : MonoBehaviour
         }
         float dmg = ramTruckDamage * speed / roadkillSpeed * RamWeight(a.role) * selfMul;
         if (dmg <= 0f || truck.IgnoredByAnts) return;
+        // Pack cap: ramming a crowd cannot take more than ramCapShare of max HP per second (leaky bucket).
+        if (ramCapShare > 0f && truck.Health != null && truck.Health.Max > 0f)
+        {
+            float cap = ramCapShare * truck.Health.Max;
+            ramBucket = Mathf.Min(cap, ramBucket + (Time.time - ramBucketTime) * cap);
+            ramBucketTime = Time.time;
+            dmg = Mathf.Min(dmg, ramBucket);
+            ramBucket -= dmg;
+            if (dmg <= 0.01f) return;
+        }
         DamageNumbersFx.Show(truck.Id, truck.transform.position + Vector3.up * 2.5f, dmg, DamageNumbersFx.Kind.Explosion, false);
         if (truck.Damage != null) truck.Damage.RegisterHit(a.position, dmg);
-        WorldActions.ApplyDamage(truck.Id, dmg, a.id);
+        WorldActions.ApplyDamage(truck.Id, dmg, a.id, "ram");
     }
 
     // Small impact puff where a biting ant meets a wall or the truck; skipped when far from the camera.
@@ -1611,32 +1702,53 @@ public partial class AntManager : MonoBehaviour
     }
 
     // Overlap with neighbours (their radii summed), each pushes half.
+    // Giants (radius > one grid cell) are too big for the 3x3 cell lookup (two giants 20 m apart never saw each other and clipped):
+    // they live in 'bigAnts' and every ant checks that short list as well. A giant ignores small ants (it plows through them,
+    // the small ones give way fully); two giants share the push.
+    const float GiantSeparationBoost = 3f;
+    readonly List<Ant> bigAnts = new List<Ant>();
+
     Vector3 Separation(Ant a)
     {
         int cx = Cell(a.position.x), cz = Cell(a.position.z);
         Vector3 push = Vector3.zero;
-        for (int dx = -1; dx <= 1; dx++)
-        for (int dz = -1; dz <= 1; dz++)
+        bool aBig = a.Radius > CellSize;
+        if (!aBig)
         {
-            if (!grid.TryGetValue(Key(cx + dx, cz + dz), out var list)) continue;
-            for (int i = 0; i < list.Count; i++)
+            for (int dx = -1; dx <= 1; dx++)
+            for (int dz = -1; dz <= 1; dz++)
             {
-                Ant o = list[i];
-                if (o == a || !o.alive) continue;
-                float minDist = a.Radius + o.Radius;
-                Vector3 d = Flat(a.position - o.position);
-                float sq = d.sqrMagnitude;
-                if (sq >= minDist * minDist) continue;
-                if (sq < 0.0001f)
+                if (!grid.TryGetValue(Key(cx + dx, cz + dz), out var list)) continue;
+                for (int i = 0; i < list.Count; i++)
                 {
-                    d = new Vector3(Range(-1f, 1f), 0f, Range(-1f, 1f));
-                    sq = Mathf.Max(d.sqrMagnitude, 0.0001f);
+                    Ant o = list[i];
+                    if (o == a || !o.alive || o.Radius > CellSize) continue;   // big ones come from bigAnts
+                    push += OverlapPush(a, o, 0.5f);
                 }
-                float dist = Mathf.Sqrt(sq);
-                push += d / dist * ((minDist - dist) * 0.5f);
             }
         }
+        for (int i = 0; i < bigAnts.Count; i++)
+        {
+            Ant o = bigAnts[i];
+            if (o == a || !o.alive || o.Hidden) continue;
+            push += OverlapPush(a, o, aBig ? 0.5f : 1f);
+        }
         return push;
+    }
+
+    Vector3 OverlapPush(Ant a, Ant o, float share)
+    {
+        float minDist = a.Radius + o.Radius;
+        Vector3 d = Flat(a.position - o.position);
+        float sq = d.sqrMagnitude;
+        if (sq >= minDist * minDist) return Vector3.zero;
+        if (sq < 0.0001f)
+        {
+            d = new Vector3(Range(-1f, 1f), 0f, Range(-1f, 1f));
+            sq = Mathf.Max(d.sqrMagnitude, 0.0001f);
+        }
+        float dist = Mathf.Sqrt(sq);
+        return d / dist * ((minDist - dist) * share);
     }
 
     // ---------- Visuals and animation ----------
@@ -1859,6 +1971,32 @@ public partial class AntManager : MonoBehaviour
         foreach (var r in a.renderers) r.SetPropertyBlock(block);
     }
 
+    // Exploder / leafcutter / burrower / spitter paint the whole model with a role colour (shared block); an evolved one
+    // needs its tier stripes on top of that, so a (role block, tier, variant) copy is cached.
+    readonly Dictionary<long, MaterialPropertyBlock> roleStripeBlocks = new Dictionary<long, MaterialPropertyBlock>();
+
+    MaterialPropertyBlock RoleStripeBlock(Ant a)
+    {
+        var src = a.eliteBlock;
+        if (a.tier <= 0 || a.cube) return src;
+        Color baseCol;
+        if (src == exploderBlock) baseCol = new Color(1f, 0.6f, 0.2f);
+        else if (src == leafBlock) baseCol = new Color(0.6f, 0.95f, 0.45f);
+        else if (src == burrowerBlock) baseCol = new Color(0.8f, 0.6f, 0.4f);
+        else if (src == spitterBlock) baseCol = new Color(0.75f, 1f, 0.3f);
+        else return src;   // elite blocks already carry their stripes
+        int variant = (a.GetHashCode() & 0x7fffffff) % StripeVariants;
+        long key = ((long)(int)a.Role * 16 + a.tier) * 16 + variant;
+        if (!roleStripeBlocks.TryGetValue(key, out var b))
+        {
+            b = new MaterialPropertyBlock();
+            b.SetColor(BaseColorId, baseCol);
+            SetStripes(b, a.tier, variant);
+            roleStripeBlocks[key] = b;
+        }
+        return b;
+    }
+
     // ---------- Elites ----------
 
     // Set by the shell burst while it damages ants (Armored takes more from explosions).
@@ -1886,32 +2024,6 @@ public partial class AntManager : MonoBehaviour
         if (kind == 2) return;
         if (kind == 1)
         {
-    // Exploder / leafcutter / burrower / spitter paint the whole model with a role colour (shared block); an evolved one
-    // needs its tier stripes on top of that, so a (role block, tier, variant) copy is cached.
-    readonly Dictionary<long, MaterialPropertyBlock> roleStripeBlocks = new Dictionary<long, MaterialPropertyBlock>();
-
-    MaterialPropertyBlock RoleStripeBlock(Ant a)
-    {
-        var src = a.eliteBlock;
-        if (a.tier <= 0 || a.cube) return src;
-        Color baseCol;
-        if (src == exploderBlock) baseCol = new Color(1f, 0.6f, 0.2f);
-        else if (src == leafBlock) baseCol = new Color(0.6f, 0.95f, 0.45f);
-        else if (src == burrowerBlock) baseCol = new Color(0.8f, 0.6f, 0.4f);
-        else if (src == spitterBlock) baseCol = new Color(0.75f, 1f, 0.3f);
-        else return src;   // elite blocks already carry their stripes
-        int variant = (a.GetHashCode() & 0x7fffffff) % StripeVariants;
-        long key = ((long)(int)a.Role * 16 + a.tier) * 16 + variant;
-        if (!roleStripeBlocks.TryGetValue(key, out var b))
-        {
-            b = new MaterialPropertyBlock();
-            b.SetColor(BaseColorId, baseCol);
-            SetStripes(b, a.tier, variant);
-            roleStripeBlocks[key] = b;
-        }
-        return b;
-    }
-
             MakeElite(a, data.affixes, data.name);
             return;
         }
@@ -1934,7 +2046,11 @@ public partial class AntManager : MonoBehaviour
         if (first)
         {
             a.maxHealth *= settings.eliteHealthMult;
+            if ((affixes & EliteAffix.Bulk) != 0) a.maxHealth *= settings.bulkHealth;
+            if ((affixes & EliteAffix.Flash) != 0) a.maxHealth *= settings.flashHealth;
             a.health = a.maxHealth;
+            a.neoBlinks = settings.neoBlinks;
+            a.neoReadyAt = 0f;
             if ((affixes & EliteAffix.Shielded) != 0)
             {
                 a.shellMax = a.maxHealth * settings.shellShare;
@@ -1942,7 +2058,7 @@ public partial class AntManager : MonoBehaviour
             }
             if (!a.cube && a.visual != null)
             {
-                a.eliteScale = settings.eliteSizeMult;
+                a.eliteScale = settings.eliteSizeMult * ((affixes & EliteAffix.Bulk) != 0 ? settings.bulkSize : 1f);
                 a.visual.transform.localScale *= a.eliteScale;
             }
         }
@@ -1984,7 +2100,20 @@ public partial class AntManager : MonoBehaviour
     {
         float m = a.buff;
         if ((a.affixes & EliteAffix.Berserker) != 0) m *= 1f + settings.berserkSpeed * Missing(a);
+        if ((a.affixes & EliteAffix.Flash) != 0) m *= settings.flashSpeed;
         return m;
+    }
+
+    // Neo: a line of fire passing close makes it blink sideways. neoBlinks per set, neoBlinkCooldown between
+    // blinks, neoRecharge after the last one (then the set refills).
+    void UpdateNeo(Ant a)
+    {
+        if (Time.time < a.neoReadyAt) return;
+        if (a.neoBlinks <= 0) a.neoBlinks = settings.neoBlinks;   // recharge over
+        if (!ProjectileSystem.Incoming(a.position, settings.neoTriggerRadius * a.eliteScale, 0.3f, out Vector3 escape)) return;
+        a.position += escape * settings.neoDistance;
+        a.neoBlinks--;
+        a.neoReadyAt = Time.time + (a.neoBlinks > 0 ? settings.neoBlinkCooldown : settings.neoRecharge);
     }
 
     readonly List<Ant> commanders = new List<Ant>();
@@ -2068,6 +2197,7 @@ public partial class AntManager : MonoBehaviour
     // until it may dive again. Hidden underground: not hit, not targeted. True = the frame is used up.
     bool UpdateBurrow(Ant a, TruckEntity target, float targetDistSq, float dt)
     {
+        if (a.burrow != 0) dt *= settings.burrowRate;   // dive, tunnel, heave and rise all run faster
         switch (a.burrow)
         {
             case 0:
@@ -2999,39 +3129,31 @@ public partial class AntManager : MonoBehaviour
     }
 
     // Poison / fire ammo: +1 stack (max AmmoInfo.MaxStacks), the duration restarts.
-    public void ApplyStatus(Ant a, AmmoType type, int sourceId)
+    public void ApplyStatus(Ant a, AmmoType type, int sourceId, float hitDamage = 0f)
     {
         if (!a.alive) return;
         a.dotSource = sourceId;
-        // The shooter's damage multiplier (damage cards, part modifiers) scales the damage over time; the difficulty bonus
-        // is applied per tick inside Damage(). The duration multiplier is the hook for the future "DoT duration" card.
-        float scale = ShooterDamageScale(sourceId);
+        // Damage per stack = a flat base + a share of the hit that applied it (hitDamage already includes the weapon's
+        // damage cards / level bonus); the difficulty bonus is applied per tick inside Damage(). The duration multiplier
+        // is the hook for the future "DoT duration" card.
         float seconds = ShooterDotDuration(sourceId);
         if (type == AmmoType.Poison)
         {
             a.poisonStacks = Mathf.Min(AmmoInfo.MaxStacks, a.poisonStacks + 1);
             a.poisonUntil = Time.time + AmmoInfo.PoisonSeconds * seconds;
-            a.poisonScale = Mathf.Max(a.poisonScale, scale);
+            a.poisonStackDps = Mathf.Max(a.poisonStackDps, AmmoInfo.PoisonDps + AmmoInfo.PoisonWeaponShare * hitDamage);
         }
         else if (type == AmmoType.Fire)
         {
             a.fireStacks = Mathf.Min(AmmoInfo.MaxStacks, a.fireStacks + 1);
             a.fireUntil = Time.time + AmmoInfo.FireSeconds * seconds;
-            a.fireScale = Mathf.Max(a.fireScale, scale);
+            a.fireStackDps = Mathf.Max(a.fireStackDps, AmmoInfo.FireDps + AmmoInfo.FireWeaponShare * hitDamage);
             AmmoVfx.Burn(a);
         }
-        else if (type == AmmoType.Frozen) { a.slowUntil = Time.time + AmmoInfo.FrozenSeconds; return; }
+        else if (type == AmmoType.Frozen) { a.slowUntil = Time.time + AmmoInfo.FrozenSeconds; AmmoVfx.Chill(a); return; }
         else return;
-        if (a.dotTick <= 0f) a.dotTick = AmmoInfo.DotTick;
-    }
-
-    // Damage multiplier of the truck that fired (damage cards / modifiers on top of the weapon's base damage); 1 for towers.
-    static float ShooterDamageScale(int sourceId)
-    {
-        var truck = sourceId != 0 ? TruckEntity.Find(sourceId) : null;
-        var w = truck != null && truck.Stats != null ? truck.Stats.PrimaryWeapon : null;
-        if (w == null || w.damage <= 0f) return 1f;
-        return Mathf.Max(0.1f, truck.Stats.Damage / w.damage);
+        // The first tick lands on the next frame (poison and fire alike), later hits just feed the running tick.
+        if (a.dotTick <= 0f) a.dotTick = 0.0001f;
     }
 
     static float ShooterDotDuration(int sourceId)
@@ -3055,9 +3177,9 @@ public partial class AntManager : MonoBehaviour
         a.dotSource = sourceId;
         a.fireStacks = Mathf.Max(a.fireStacks, 1);
         a.fireUntil = Mathf.Max(a.fireUntil, Time.time + seconds);
-        a.fireScale = Mathf.Max(a.fireScale, scale);
+        a.fireStackDps = Mathf.Max(a.fireStackDps, AmmoInfo.FireDps * scale);
         AmmoVfx.Burn(a);
-        if (a.dotTick <= 0f) a.dotTick = AmmoInfo.DotTick;
+        if (a.dotTick <= 0f) a.dotTick = 0.0001f;
     }
 
     public void ApplyStun(Ant a, float seconds)
@@ -3078,46 +3200,57 @@ public partial class AntManager : MonoBehaviour
         if (a.alive) a.slowUntil = Mathf.Max(a.slowUntil, Time.time + seconds);
     }
 
-    // Electric ammo: the charge arcs to the nearest ants around the hit one (chain lightning, no stun).
+    // Electric ammo: the hit ant already took the round as electric damage; from it the charge jumps to the nearest ant
+    // not yet hit, up to ElectricArcTargets times, each jump ElectricArcFactor of the previous one (chain lightning).
     public void Shock(Ant a, float damage, int sourceId)
     {
         if (!a.alive) return;
         AmmoVfx.Spark(a.AimPoint, 8);
-        // Shared scratch list (a nested Shock from inside Damage gets its own), no closures: this runs per electric hit.
+        // Shared scratch lists (a nested Shock from inside Damage gets its own), no closures: this runs per electric hit.
         bool outer = !shocking;
         var near = outer ? shockScratch : new List<Ant>();
-        near.Clear();
-        QueryRadius(a.position, AmmoInfo.ElectricArcRadius, near);
-        for (int i = near.Count - 1; i >= 0; i--)
-            if (near[i] == a || !near[i].alive) near.RemoveAt(i);
-        shockCenter = a.position;
-        near.Sort(ByShockDistance);
-        int n = Mathf.Min(AmmoInfo.ElectricArcTargets, near.Count);
+        var visited = outer ? shockVisited : new List<Ant>();
+        visited.Clear();
+        visited.Add(a);
+        Ant from = a;
+        float dmg = damage;
         shocking = true;
         try
         {
-            for (int i = 0; i < n; i++)
+            for (int jump = 0; jump < AmmoInfo.ElectricArcTargets; jump++)
             {
-                AmmoVfx.Arc(a.AimPoint, near[i].AimPoint);
+                near.Clear();
+                QueryRadius(from.position, AmmoInfo.ElectricArcRadius, near);
+                Ant best = null;
+                float bestSqr = float.MaxValue;
+                for (int i = 0; i < near.Count; i++)
+                {
+                    var c = near[i];
+                    if (!c.alive || visited.Contains(c)) continue;
+                    float d = (c.position - from.position).sqrMagnitude;
+                    if (d < bestSqr) { bestSqr = d; best = c; }
+                }
+                if (best == null) break;
+                dmg *= AmmoInfo.ElectricArcFactor;
+                AmmoVfx.Arc(from.AimPoint, best.AimPoint);
                 DamageNumbersFx.Context = DamageNumbersFx.Kind.Electric;
-                Damage(near[i], damage * AmmoInfo.ElectricArcFactor, sourceId);
+                Damage(best, dmg, sourceId);
                 DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;
+                visited.Add(best);
+                from = best;
             }
         }
-        finally { if (outer) { shocking = false; near.Clear(); } }
+        finally { if (outer) { shocking = false; near.Clear(); visited.Clear(); } }
     }
 
-    static readonly List<Ant> shockScratch = new List<Ant>();
-    static Vector3 shockCenter;
+    static readonly List<Ant> shockScratch = new List<Ant>(), shockVisited = new List<Ant>();
     static bool shocking;
-    static readonly Comparison<Ant> ByShockDistance =
-        (x, y) => (x.position - shockCenter).sqrMagnitude.CompareTo((y.position - shockCenter).sqrMagnitude);
 
     // Damage over time every AmmoInfo.DotTick seconds (not every frame: each hit flashes the ant and can cut limbs).
     void UpdateStatus(Ant a, float dt)
     {
-        if (a.poisonStacks > 0 && Time.time >= a.poisonUntil) { a.poisonStacks = 0; a.poisonScale = 1f; }
-        if (a.fireStacks > 0 && Time.time >= a.fireUntil) { a.fireStacks = 0; a.fireScale = 1f; }
+        if (a.poisonStacks > 0 && Time.time >= a.poisonUntil) { a.poisonStacks = 0; a.poisonStackDps = AmmoInfo.PoisonDps; }
+        if (a.fireStacks > 0 && Time.time >= a.fireUntil) { a.fireStacks = 0; a.fireStackDps = AmmoInfo.FireDps; }
         if (a.bleedUntil > 0f)
         {
             if (Time.time >= a.bleedUntil) a.bleedUntil = 0f;
@@ -3140,7 +3273,7 @@ public partial class AntManager : MonoBehaviour
         a.dotTick -= dt;
         if (a.dotTick > 0f) return;
         a.dotTick = AmmoInfo.DotTick;
-        float poisonDps = a.poisonStacks * AmmoInfo.PoisonDps * a.poisonScale, fireDps = a.fireStacks * AmmoInfo.FireDps * a.fireScale;
+        float poisonDps = a.poisonStacks * a.poisonStackDps, fireDps = a.fireStacks * a.fireStackDps;
         float dps = poisonDps + fireDps;
         DamageNumbersFx.Context = fireDps >= poisonDps ? DamageNumbersFx.Kind.Fire : DamageNumbersFx.Kind.Poison;
         BypassDisc = true;      // fire and poison burn the body through a shield ant's disc at full strength
@@ -3183,6 +3316,18 @@ public partial class AntManager : MonoBehaviour
         }
         if (a.dummy) { if (HitFlashEnabled) HitFlash(a); return; }
         a.health -= amount;
+        // A hit queen spills her dark blue blood on the ground (at most twice a second).
+        if (amount > 0f && a.role.type == AntRoleType.Queen && Time.time - a.lastQueenSpill > 0.5f)
+        {
+            a.lastQueenSpill = Time.time;
+            int drops = amount > 40f ? 3 : amount > 10f ? 2 : 1;
+            for (int i = 0; i < drops; i++)
+            {
+                Vector2 o = UnityEngine.Random.insideUnitCircle * 1.6f;
+                Vector3 p = a.position + new Vector3(o.x, 0f, o.y);
+                Blood.QueenDrop(new Vector3(p.x, GroundHeight(p), p.z), GroundNormal(p), UnityEngine.Random.Range(0.8f, 1.6f));
+            }
+        }
         if (a.health <= 0f)
         {
             // The killing blow tears limbs off.
@@ -3218,8 +3363,8 @@ public partial class AntManager : MonoBehaviour
         int n;
         if (dead)
             n = UnityEngine.Random.value < 0.85f ? 1 + (fraction > 0.5f ? 1 : 0) + (UnityEngine.Random.value < 0.4f ? 1 : 0) : 0;
-        else if (a.severCooldown <= 0f && UnityEngine.Random.value < Mathf.Clamp((limbBaseChance + fraction * limbDamageFactor) * limbChanceScale, 0f, 0.9f))
-            n = 1 + (fraction > 0.4f && UnityEngine.Random.value < 0.5f ? 1 : 0);
+        else if (a.severCooldown <= 0f && a.limbs.SeveredCount < ShedDue(a.health / Mathf.Max(1f, a.maxHealth), AntLimbRig.LimbTotal))
+            n = 1;   // limbs go one by one as HP falls from 50% (ShedDue), not by chance on any hit
         else
             return;
         Vector3 dir = HitDirection(a, sourceId);
@@ -3343,11 +3488,12 @@ public partial class AntManager : MonoBehaviour
 
     // ---------- Group API used by AnthillSystem ----------
 
-    public Ant SpawnForGroup(Vector3 pos, AntGroup group, Vector3 offset, AntRoleType role, AntVariant variant = AntVariant.None)
+    public Ant SpawnForGroup(Vector3 pos, AntGroup group, Vector3 offset, AntRoleType role, AntVariant variant = AntVariant.None, int giantRoll = -1)
     {
         // Soldiers of an abomination hive are giants; the other special soldiers (hopper, exploding
         // ant, leafcutter, burrower) are counted as soldiers by their group.
-        if (group.giants && role == AntRoleType.Soldier && GiantRole(group.giantKind) != null)
+        // Hive population: giants are only settings.hiveGiantShare of the whole group (workers + soldiers), the other soldiers are ordinary.
+        if (group.giants && role == AntRoleType.Soldier && GiantRole(group.giantKind) != null && (giantRoll >= 0 ? giantRoll == 1 : rng.NextDouble() < HiveGiantChance(group)))
             role = AntRole.GiantType(group.giantKind);
         else if (role == AntRoleType.Soldier && variant != AntVariant.None)
         {
@@ -3363,13 +3509,21 @@ public partial class AntManager : MonoBehaviour
         return a;
     }
 
+    // Chance that a soldier of a giant group is a giant, so that giants end up as hiveGiantShare of its population.
+    public bool RollHiveGiant(AntGroup g) => rng.NextDouble() < HiveGiantChance(g);
+
+    public float HiveGiantChance(AntGroup g) => g.allGiants ? 1f : g.Soldiers <= 0 ? 0f : Mathf.Clamp01(settings.hiveGiantShare * g.Population / g.Soldiers);
+
+    // Base HP of a role; giants are scaled by settings.giantHealthMult.
+    float RoleHealth(AntRole role) => role.IsGiant && settings != null ? role.health * settings.giantHealthMult : role.health;
+
     // Evolution: health and damage multiplier and the model's colour (queens only get the colour).
     void SetTier(Ant a, int tier)
     {
         a.tier = tier;
         if (a.Role != AntRoleType.Queen)
         {
-            a.maxHealth = a.role.health * Evolution.HpMult(tier);
+            a.maxHealth = RoleHealth(a.role) * Evolution.HpMult(tier);
             a.health = a.maxHealth;
         }
         ApplyTint(a);
@@ -3434,7 +3588,7 @@ public partial class AntManager : MonoBehaviour
         a.angularSpeed = 0f;
         a.wanderTarget = pos;
         a.wanderTimer = Range(0f, 3f);
-        a.maxHealth = role.health;
+        a.maxHealth = RoleHealth(role);
         a.health = a.maxHealth;
         a.tier = 0;
         a.biteTimer = 0f;
@@ -3452,6 +3606,8 @@ public partial class AntManager : MonoBehaviour
         a.eliteName = null;
         a.eliteBlock = null;
         a.eliteScale = 1f;
+        a.neoBlinks = 0;
+        a.neoReadyAt = 0f;
         a.lastDamaged = -100f;
         a.blockSlot = -1;
         a.blockTruck = a.chaseTruck = null;
@@ -3465,8 +3621,8 @@ public partial class AntManager : MonoBehaviour
         a.shove = Vector3.zero;
         a.bleedUntil = a.dazeUntil = a.bleedTick = 0f;
         a.bleedSource = 0;
-        a.fireScale = 1f;
-        a.poisonScale = 1f;
+        a.fireStackDps = AmmoInfo.FireDps;
+        a.poisonStackDps = AmmoInfo.PoisonDps;
         a.buff = 1f;
         a.shellHp = a.shellMax = 0f;
         a.fuseTimer = 0f;
@@ -3675,14 +3831,16 @@ public partial class AntManager : MonoBehaviour
 
     GameObject CreateModel(AntRole role, bool rigged = false)
     {
-        var go = Instantiate(rigged ? role.rigPrefab : role.prefab, antRoot);
-        go.name = "Ant_" + role.type;
+        var go = Instantiate(rigged ? role.rigPrefab : role.prefab, antRoot);        go.name = "Ant_" + role.type;
         go.transform.localScale = Vector3.one * role.scale;
         var animator = go.GetComponent<Animator>();
         if (animator != null) animator.keepAnimatorStateOnDisable = true;
         var rig = go.GetComponent<AntLimbRig>();
         if (rig != null && role.limbsPrefab != null) rig.limbsPrefab = role.limbsPrefab;
         ApplyLodTransitions(go.GetComponent<LODGroup>());
+        // The PS1 sweep runs once a second: a fresh model would show its raw glossy FBX materials ("glowing ant") until then.
+        foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+            if (r is SkinnedMeshRenderer || r is MeshRenderer) r.sharedMaterials = Ps1WorldApplier.ToPs1(r.sharedMaterials);
         return go;
     }
 
@@ -3709,9 +3867,6 @@ public partial class AntManager : MonoBehaviour
         float s = GameSettings.AntViewScale;
         if (Mathf.Approximately(s, lodViewScale)) return;
         lodViewScale = s;
-        // The PS1 sweep runs once a second: a fresh model would show its raw glossy FBX materials ("glowing ant") until then.
-        foreach (var r in go.GetComponentsInChildren<Renderer>(true))
-            if (r is SkinnedMeshRenderer || r is MeshRenderer) r.sharedMaterials = Ps1WorldApplier.ToPs1(r.sharedMaterials);
         if (antRoot == null) return;
         foreach (var g in antRoot.GetComponentsInChildren<LODGroup>(true)) ApplyLodTransitions(g);
     }
@@ -3748,11 +3903,13 @@ public partial class AntManager : MonoBehaviour
     {
         for (int i = 0; i < usedCells.Count; i++) grid[usedCells[i]].Clear();
         usedCells.Clear();
+        bigAnts.Clear();
 
         for (int i = 0; i < alive.Count; i++)
         {
             Ant a = alive[i];
             if (a.Hidden) continue;
+            if (a.Radius > CellSize) bigAnts.Add(a);
             long key = Key(Cell(a.position.x), Cell(a.position.z));
             if (!grid.TryGetValue(key, out var list))
             {
