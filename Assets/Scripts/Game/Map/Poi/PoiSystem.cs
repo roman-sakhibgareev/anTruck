@@ -100,6 +100,7 @@ public class PoiSystem : MonoBehaviour
         int broke = 0;
         float baseDamage = MapDestructibles.PropDamage(caliberMm) * power;
         float f = Mathf.Max(0.5f, PoiBuilding.ArmorFactor(caliberMm));
+        TownCrate.Blast(center, radius, baseDamage);   // wooden cache crates
         TownPump.Blast(center, radius, baseDamage);   // fuel pumps of the POIs (TOWNS.md)
         foreach (var b in Buildings)
         {

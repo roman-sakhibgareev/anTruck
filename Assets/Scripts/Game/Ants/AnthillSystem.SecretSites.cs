@@ -20,11 +20,19 @@ public partial class AnthillSystem
         }
     }
 
-    void Brood(Vector3 pos, int soldiers, int workers, bool giants, int giantKind, int shields)
+    // A wild larva in an empty POI (TownSystem.Larvae): one to three ordinary ants, soldiers and workers mixed.
+    public void SpawnWildBrood(Vector3 pos)
+    {
+        int n = Random.Range(1, 4), soldiers = 0;
+        for (int i = 0; i < n; i++) if (Random.value < 0.6f) soldiers++;
+        Brood(pos, soldiers, n - soldiers, false, 0, 0, false);
+    }
+
+    void Brood(Vector3 pos, int soldiers, int workers, bool giants, int giantKind, int shields, bool elite = true)
     {
         var r = CreateRaid(pos, soldiers, workers, 0);
         r.tier = Evolution.Tier;
-        r.eliteBrood = true;
+        r.eliteBrood = elite;
         r.giants = giants;
         r.giantKind = giantKind;
         r.shields = shields;

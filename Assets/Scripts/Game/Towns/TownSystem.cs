@@ -32,7 +32,7 @@ public partial class TownSystem : MonoBehaviour
         public GameObject infestRoot;
         // phase objects
         public TownPump pump;
-        public PoiBuilding cacheBuilding;
+        public TownCrate crate;             // wooden crate hiding the cache (TownCrate)
         public string cacheWeapon;
         public GameObject cacheCrate;
         public Vector3 outpostSpot;
@@ -74,6 +74,7 @@ public partial class TownSystem : MonoBehaviour
     public void Begin(TownSave saved)
     {
         foreach (var st in sites) DestroySiteObjects(st);
+        ClearLarvae();
         sites.Clear();
         var pois = PoiSystem.Sites;
         for (int i = 0; i < pois.Length; i++)
@@ -126,6 +127,7 @@ public partial class TownSystem : MonoBehaviour
         if (st.infestRoot != null) Destroy(st.infestRoot);
         if (st.pump != null) Destroy(st.pump.gameObject);
         if (st.cacheCrate != null) Destroy(st.cacheCrate);
+        if (st.crate != null) Destroy(st.crate.gameObject);
         if (st.outpostRoot != null) Destroy(st.outpostRoot);
         st.towers.Clear();
     }
@@ -142,6 +144,7 @@ public partial class TownSystem : MonoBehaviour
         {
             tickTimer = TickStep;
             TickOwners();
+            TickLarvae();
             TickAmbush();
             TickPumps();
             TickSurvivors(TickStep);
@@ -151,6 +154,7 @@ public partial class TownSystem : MonoBehaviour
             firstTick = false;
         }
         UpdateTruckSite();
+        UpdateLarvae();
         UpdateOutpostServices(dt);
         UpdateHints();
     }

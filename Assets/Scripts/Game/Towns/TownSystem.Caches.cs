@@ -3,7 +3,7 @@ using UnityEngine;
 
 // Phase 6: rocket weapon caches. The five advanced rocket weapons cannot be bought until their cache is found
 // in a POI (institutes and factories first, nearest POI = cheapest weapon). The cache sits behind the walls of
-// a bunker / warehouse / lab: break the building (stage 2+), then E at the crate. Finding it unlocks buying.
+// a wooden crate standing in the POI (TownCrate, four demolition stages): smash it, then E at the cache. Finding it unlocks buying.
 // A razed POI keeps its cache in the rubble, so no weapon can be lost for good.
 public partial class TownSystem
 {
@@ -12,7 +12,6 @@ public partial class TownSystem
     public static readonly string[] LockedWeapons = { "weapon_rocket_block_16", "weapon_atgm_topattack", "weapon_rail_missiles", "weapon_rocket_pod_24", "weapon_rocket_block_12" };
     const float CacheReach = 7f;
     const float CacheHintReach = 40f;
-    const int CacheOpenStage = 2;
 
     readonly HashSet<string> unlockedWeapons = new HashSet<string>();
 
@@ -33,41 +32,48 @@ public partial class TownSystem
         {
             var st = order[i];
             st.cacheWeapon = LockedWeapons[i];
-            st.cacheBuilding = CacheBuilding(st);
             if (unlockedWeapons.Contains(st.cacheWeapon)) st.s.cacheTaken = true;
+            else
+            {
+                var rng = new System.Random(st.index * 7919 + 13);
+                Vector3 spot = CrateSpot(st, rng);
+                st.crate = TownCrate.Create(transform, spot, (float)rng.NextDouble() * 360f);
+            }
         }
     }
 
     static float Flat(Vector3 v) { v.y = 0f; return v.magnitude; }
 
-    static PoiBuilding CacheBuilding(Site st)
+    // A free spot inside the POI: clear of every building and of the pump.
+    Vector3 CrateSpot(Site st, System.Random rng)
     {
-        PoiRole[] prefer = { PoiRole.Bunker, PoiRole.Warehouse, PoiRole.Lab, PoiRole.Garages, PoiRole.Workshop, PoiRole.Admin };
-        foreach (var role in prefer)
-            foreach (var b in st.buildings) if (b != null && b.Spec.role == role && !PumpBuilding(st, b)) return b;
-        PoiBuilding best = null;
-        foreach (var b in st.buildings)
-            if (b != null && !PumpBuilding(st, b) && (best == null || b.Spec.width * b.Spec.depth > best.Spec.width * best.Spec.depth)) best = b;
-        return best;
+        for (int i = 0; i < 80; i++)
+        {
+            float a = (float)rng.NextDouble() * Mathf.PI * 2f, d = st.radius * (0.15f + 0.7f * (float)rng.NextDouble());
+            var p = st.center + new Vector3(Mathf.Sin(a) * d, 0f, Mathf.Cos(a) * d);
+            bool ok = true;
+            foreach (var b in st.buildings)
+            {
+                if (b == null) continue;
+                float half = 0.5f * Mathf.Sqrt(b.Spec.width * b.Spec.width + b.Spec.depth * b.Spec.depth) + 3f;
+                if (Flat(b.transform.position - p) < half) { ok = false; break; }
+            }
+            if (ok && st.pump != null && Flat(st.pump.transform.position - p) < 8f) ok = false;
+            if (!ok) continue;
+            p.y = PoiSystem.Height(new Vector2(p.x, p.z));
+            return p;
+        }
+        var q = st.center + new Vector3(st.radius * 0.5f, 0f, 0f);
+        q.y = PoiSystem.Height(new Vector2(q.x, q.z));
+        return q;
     }
 
-    // The pump stands in front of a garage; the crate must not share that spot (both answer E).
-    static bool PumpBuilding(Site st, PoiBuilding b)
-    {
-        if (st.pump == null) return false;
-        Vector3 front = b.transform.position + b.transform.forward * (b.Spec.depth * 0.5f + 2.5f);
-        return Flat(front - st.pump.transform.position) < 12f;
-    }
-
-    bool CacheOpen(Site st) => st.cacheBuilding == null || st.cacheBuilding.Stage >= CacheOpenStage;
+    bool CacheOpen(Site st) => st.crate == null || st.crate.Broken;
 
     Vector3 CacheSpot(Site st)
     {
-        if (st.cacheBuilding == null) return st.center;
-        var b = st.cacheBuilding;
-        Vector3 p = b.transform.position + b.transform.forward * (b.Spec.depth * 0.5f + 2.5f);
-        p.y = PoiSystem.Height(new Vector2(p.x, p.z));
-        return p;
+        if (st.crate == null) return st.center;
+        return st.crate.transform.position;
     }
 
     // The crate shows once the building is broken open (checked by the hint pass, cheap).
@@ -76,7 +82,7 @@ public partial class TownSystem
         bool want = st.cacheWeapon != null && !st.s.cacheTaken && CacheOpen(st);
         if (want == (st.cacheCrate != null)) return;
         if (!want) { Destroy(st.cacheCrate); st.cacheCrate = null; return; }
-        st.cacheCrate = TownProps.Crate(transform, CacheSpot(st), st.cacheBuilding != null ? st.cacheBuilding.transform.eulerAngles.y : 0f);
+        st.cacheCrate = TownProps.Crate(transform, CacheSpot(st), st.crate != null ? st.crate.transform.eulerAngles.y : 0f);
     }
 
     Site CacheSiteNear(Vector3 p, float reach)
@@ -94,8 +100,7 @@ public partial class TownSystem
     {
         var st = CacheSiteNear(p, CacheHintReach);
         if (st == null) return null;
-        string bname = st.cacheBuilding != null ? st.cacheBuilding.Spec.name : "здание";
-        if (!CacheOpen(st)) return SovietUI.Rich.Mute($"Тайник с оружием за стенами «{bname}» — разбейте здание");
+        if (!CacheOpen(st)) return SovietUI.Rich.Mute("В заброшенном объекте стоит деревянный ящик с оружием — разбейте его");
         if ((CacheSpot(st) - p).sqrMagnitude > CacheReach * CacheReach) return SovietUI.Rich.Hi("Тайник с оружием открыт") + " — подъедьте к ящику";
         return SovietUI.Rich.Hi("E") + $" — забрать из тайника: {WeaponName(st.cacheWeapon)}";
     }

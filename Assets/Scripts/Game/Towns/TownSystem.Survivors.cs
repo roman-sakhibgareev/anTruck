@@ -21,7 +21,7 @@ public partial class TownSystem
     float rescueProgress;
     bool rescueAmbushed;
     Vector3 flarePos;
-    Light flare;
+    GameObject flare;
     float mechanicTimer;
 
     public int SurvivorsAboard => survivorsAboard;
@@ -56,7 +56,7 @@ public partial class TownSystem
 
     void BeginSurvivors(TownSave saved)
     {
-        if (flare != null) Destroy(flare.transform.parent.parent.gameObject);
+        if (flare != null) Destroy(flare);
         flare = null;
         rescueProgress = 0f;
         rescueAmbushed = false;
@@ -130,9 +130,10 @@ public partial class TownSystem
         if (survivorSite >= 0)
         {
             var st = sites[survivorSite];
-            if (Now > survivorEndsAt || st.Owner == TownOwner.Infested)
+            // The signal only ends by its own timer (or a rescue): ants taking the town do not cancel it.
+            if (Now > survivorEndsAt)
             {
-                Toast(st.Owner == TownOwner.Infested ? $"Сигнал из {st.Name} оборвался: муравьи добрались до выживших" : $"Сигнал из {st.Name} погас");
+                Toast($"Сигнал из {st.Name} погас");
                 EndSignal();
                 return;
             }
@@ -177,6 +178,7 @@ public partial class TownSystem
         foreach (var st in sites)
         {
             if (st.poi.kind == PoiKind.Village || st.Owner == TownOwner.Infested || st.Razed) continue;
+            if (!HasSurvivorRoof(st)) continue;
             float d = Flat(st.center - basePos);
             if (d < 400f || d > 2800f) continue;
             pool.Add(st);
@@ -193,13 +195,23 @@ public partial class TownSystem
         OnSignalStarted(pick);
     }
 
+    // Survivors can only wait on a standing building with a flat roof (gable and sawtooth roofs are sloped).
+    static bool SurvivorRoof(PoiBuilding b) =>
+        b != null && !b.Ruined && b.Spec.roof == PoiRoof.Flat && b.Spec.role != PoiRole.Chimney && b.Spec.role != PoiRole.WaterTower;
+
+    static bool HasSurvivorRoof(Site st)
+    {
+        foreach (var b in st.buildings) if (SurvivorRoof(b)) return true;
+        return false;
+    }
+
     void PlaceFlare(Site st)
     {
         PoiBuilding top = null;
         foreach (var b in st.buildings)
-            if (b != null && !b.Ruined && b.Spec.role != PoiRole.Chimney && b.Spec.role != PoiRole.WaterTower && (top == null || b.Spec.Height > top.Spec.Height)) top = b;
+            if (SurvivorRoof(b) && (top == null || b.Spec.Height > top.Spec.Height)) top = b;
         flarePos = top != null ? top.Center + Vector3.up * (top.Spec.Height * 0.5f) : st.center + Vector3.up * 3f;
-        flare = TownProps.Flare(transform, flarePos);
+        flare = TownProps.Flare(transform, flarePos, top != null ? top.Spec.width * 0.5f : 2f, top != null ? top.Spec.depth * 0.5f : 2f);
         // the truck waits at the foot of the building
         flarePos = top != null ? top.transform.position + top.transform.forward * (top.Spec.depth * 0.5f + 5f) : st.center;
     }
@@ -208,13 +220,8 @@ public partial class TownSystem
     {
         survivorSite = -1;
         rescueProgress = 0f;
-        if (flare != null) Destroy(flare.transform.parent.parent.gameObject);
+        if (flare != null) Destroy(flare);
         flare = null;
-    }
-
-    void LateUpdate()
-    {
-        if (flare != null) flare.intensity = 3f + 1.5f * Mathf.PerlinNoise(Time.time * 6f, 0.3f);
     }
 
     string SurvivorHint(Vector3 p)

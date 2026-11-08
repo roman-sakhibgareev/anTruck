@@ -11,6 +11,10 @@ public class SecretEgg : MonoBehaviour
     public int Id { get; private set; }
     public SecretSites.Site Site { get; private set; }
     public bool Popped { get; private set; }
+    // Wild larva of an empty POI (TownSystem.Larvae): no secret site, a small mixed brood, not elite.
+    public bool wild;
+    public System.Action<SecretEgg> onPopped;
+    public static readonly System.Collections.Generic.List<SecretEgg> Wild = new System.Collections.Generic.List<SecretEgg>();
     public float Radius => RadiusOf(kind);
     float hp, maxHp, punch, phase;
     Collider body;
@@ -147,8 +151,29 @@ public class SecretEgg : MonoBehaviour
         Sfx.Play(kind >= Kind.Giga ? Sfx.Id.SplashBig : Sfx.Id.SplashSmall, c);
         gameObject.SetActive(false);
         var hills = AnthillSystem.Instance;
+        if (wild)
+        {
+            if (hills != null) hills.SpawnWildBrood(transform.position);
+            Wild.Remove(this);
+            onPopped?.Invoke(this);
+            return;
+        }
         if (hills != null) hills.SpawnEggBrood(transform.position, (int)kind);
         SecretSites.OnEggPopped(this);
+    }
+
+    void OnDestroy() => Wild.Remove(this);
+
+    // Explosion burst on the wild larvae (SecretSites.Blast).
+    public static void BlastWild(Vector3 center, float radius, float damage)
+    {
+        for (int i = Wild.Count - 1; i >= 0; i--)
+        {
+            var e = Wild[i];
+            if (e == null || e.Popped) { Wild.RemoveAt(i); continue; }
+            float d = Vector3.Distance(e.transform.position, center) - e.Radius;
+            if (d < radius) e.Hurt(damage * (1f - Mathf.Clamp01(d / radius) * 0.5f));
+        }
     }
 
     // Save / new game: the egg is back (or stays gone).

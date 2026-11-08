@@ -606,6 +606,7 @@ public class SecretSites : MonoBehaviour
     // Eggs in range of an explosion burst (shots and blasts, CommandCenter and ProjectileSystem).
     public static void Blast(Vector3 center, float radius, float damage)
     {
+        SecretEgg.BlastWild(center, radius, damage);
         for (int i = 0; i < All.Count; i++)
         {
             var s = All[i];

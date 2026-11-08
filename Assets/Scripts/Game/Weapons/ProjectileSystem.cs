@@ -33,6 +33,8 @@ public class ProjectileSystem : MonoBehaviour
         public float splash;                      // burst radius: the weapon's own, or the explosive ammo's
         public int pierceLeft;                     // ants still to fly through
         public readonly List<int> hitIds = new List<int>();   // ants already passed through
+        public readonly List<AntManager.Ant> dragged = new List<AntManager.Ant>();
+        public readonly List<int> draggedIds = new List<int>();   // cannonball: ants it carries along (SHIP_CANNON.md)
         public Renderer[] renderers;
         public AmmoType tinted;                    // ammo the visual is currently coloured for
         public Vector3 baseScale;                  // model visual's own scale (set on first use)
@@ -49,6 +51,7 @@ public class ProjectileSystem : MonoBehaviour
 
     // A free piercing shot shows as a brighter, bigger tracer.
     const float FreePierceScale = 1.6f;
+    const float DragSpeedFactor = 0.8f;      // cannonball: carried ants move at this share of the ball's speed (SHIP_CANNON.md)
 
     static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
     static readonly int ColorId = Shader.PropertyToID("_Color");
@@ -138,6 +141,7 @@ public class ProjectileSystem : MonoBehaviour
         p.pierceLeft = ammo == AmmoType.Piercing || p.freePierce ? AmmoInfo.PierceTargets : 0;
         if (ammo != AmmoType.Explosive && weapon.pierceTargets > p.pierceLeft) p.pierceLeft = weapon.pierceTargets;   // a cannonball plows through a crowd
         p.hitIds.Clear();
+        p.dragged.Clear(); p.draggedIds.Clear();
         p.tinted = (AmmoType)(-1);   // force a recolour: the same pooled visual may be a free pierce this time and not last time
         TintProjectile(p);
         if (model != null) p.visual.localScale = (p.baseScale == Vector3.zero ? (p.baseScale = p.visual.localScale) : p.baseScale) * (p.freePierce ? FreePierceScale : 1f);
@@ -236,6 +240,15 @@ public class ProjectileSystem : MonoBehaviour
         {
             Projectile p = flying[i];
             if (p.weapon.rocket) FlyRocket(p, dt);
+            // Cannonball: every ant it has hit is carried along at the ball's speed (shove is re-set each frame; it decays
+            // once the ball is gone). Heavy ants (giants, shields) lag behind through Knock's scale.
+            for (int d = p.dragged.Count - 1; d >= 0; d--)
+            {
+                var da = p.dragged[d];
+                if (da == null || !da.alive || da.id != p.draggedIds[d]) { p.dragged.RemoveAt(d); p.draggedIds.RemoveAt(d); continue; }
+                da.shove = Vector3.zero;
+                ants.Knock(da, p.velocity, p.velocity.magnitude * DragSpeedFactor, p.velocity.magnitude);
+            }
             Vector3 from = p.position;
             Vector3 step = p.velocity * dt;
             float stepLength = step.magnitude;
@@ -325,7 +338,21 @@ public class ProjectileSystem : MonoBehaviour
                 {
                     // A blast on a shield wall: the discs in the radius are hit by Explode (rocket = 15 bullets each), the shared pool too.
                     if (hitWall != null) anthills.WallHit(hitWall, hitDisc, damage, p.ownerId, p.weapon.rocket ? AntManager.RocketDiscHits : AntManager.BlastDiscHits, false);
-                    Explode(p, impact, damage);
+                    if (p.ammo == AmmoType.Explosive && p.weapon.splashRadius <= 0f)
+                    {
+                        // Explosive ammo on a plain gun: full bullet damage to the target, then a small burst at a share of it.
+                        if (hitAnt != null)
+                        {
+                            DamageNumbersFx.CritContext = p.crit;
+                            WorldActions.ApplyDamage(hitAnt.id, damage, p.ownerId);
+                            DamageNumbersFx.CritContext = false;
+                            Blood.Hit(impact, p.velocity, damage, !hitAnt.alive);
+                            if (hitAnt.alive && p.weapon.knockback > 0f) ants.Knock(hitAnt, p.velocity, p.weapon.knockback, AntManager.MaxShotKnock);
+                        }
+                        float blast = damage * AmmoInfo.ExplosiveBlastFactor * (p.weapon.pellets > 1 ? AmmoInfo.ExplosivePelletFactor : 1f);
+                        Explode(p, impact, blast, damage);
+                    }
+                    else Explode(p, impact, damage);
                     if (hitScenery && hitStructure != null && FriendlyFire) WorldActions.ApplyDamage(hitStructure.id, damage, p.ownerId);
                     if (hitScenery)
                         ImpactFx.Hit(impact, sceneryHit.normal, p.velocity.normalized, ImpactFx.Surface.Hill, 1f);
@@ -345,7 +372,7 @@ public class ProjectileSystem : MonoBehaviour
                     }
                     anthills.WallHit(hitWall, hitDisc, damage, p.ownerId, 1, !piercing);
                     // Fire and poison stick to the ant carrying the disc: full damage over time through the disc.
-                    if (hitDisc != null && hitDisc.alive && (p.ammo == AmmoType.Poison || p.ammo == AmmoType.Fire)) ants.ApplyStatus(hitDisc, p.ammo, p.ownerId);
+                    if (hitDisc != null && hitDisc.alive && (p.ammo == AmmoType.Poison || p.ammo == AmmoType.Fire)) ants.ApplyStatus(hitDisc, p.ammo, p.ownerId, damage);
                     Sfx.Play(Sfx.Id.Hit, impact, 0.8f, 0.55f);
                     Vector3 dir = p.velocity.normalized;
                     ImpactFx.Hit(impact, -dir, dir, ImpactFx.Surface.Hill, Mathf.Clamp01(damage / 40f));
@@ -362,20 +389,23 @@ public class ProjectileSystem : MonoBehaviour
                 {
                     DamageNumbersFx.CritContext = p.crit;
                     AntManager.BypassDisc = p.ammo == AmmoType.Piercing || p.freePierce;     // piercing rounds go through a shield ant's disc
+                    if (p.ammo == AmmoType.Electric) DamageNumbersFx.Context = DamageNumbersFx.Kind.Electric;   // the hit itself is electric damage
                     WorldActions.ApplyDamage(hitAnt.id, damage, p.ownerId);
+                    DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;
                     AntManager.BypassDisc = false;
                     DamageNumbersFx.CritContext = false;
                     Blood.Hit(impact, p.velocity, damage, !hitAnt.alive);
                     if (p.ownerId != 0) { LastAntHitTime = Time.unscaledTime; LastAntHitKill = !hitAnt.alive; }
                     if (hitAnt.alive && p.weapon != null && p.weapon.knockback > 0f) ants.Knock(hitAnt, p.velocity, p.weapon.knockback, p.weapon.pierceTargets > 0 ? p.weapon.knockback : AntManager.MaxShotKnock);
                     Sfx.Play(Sfx.Id.Hit, impact);
-                    if (p.ammo == AmmoType.Poison || p.ammo == AmmoType.Fire || p.ammo == AmmoType.Frozen) ants.ApplyStatus(hitAnt, p.ammo, p.ownerId);
+                    if (p.ammo == AmmoType.Poison || p.ammo == AmmoType.Fire || p.ammo == AmmoType.Frozen) ants.ApplyStatus(hitAnt, p.ammo, p.ownerId, damage);
                     if (p.ammo == AmmoType.Electric) ants.Shock(hitAnt, damage, p.ownerId);
                     if (p.pierceLeft > 0 && !expired)
                     {
                         // Through the ant and on: step past its body so the next sweep starts behind it.
                         p.pierceLeft--;
                         p.hitIds.Add(hitAnt.id);
+                        if (p.weapon.pierceTargets > 0 && p.weapon.knockback > 0f && hitAnt.alive && hitAnt.Role != AntRoleType.Queen) { p.dragged.Add(hitAnt); p.draggedIds.Add(hitAnt.id); }
                         Vector3 dir = p.velocity.normalized;
                         p.position = impact + dir * (hitAnt.Radius + projectileRadius);
                         p.traveled += Vector3.Distance(from, p.position);
@@ -397,6 +427,8 @@ public class ProjectileSystem : MonoBehaviour
                     var mound = hitStructure == null && sceneryHit.collider != null ? sceneryHit.collider.GetComponentInParent<AntMound>() : null;
                     var egg = SecretEgg.Of(sceneryHit.collider);
                     if (egg != null) egg.Hurt(damage * Difficulty.PlayerDamage(p.ownerId));
+                    var crate = TownCrate.Of(sceneryHit.collider);
+                    if (crate != null) crate.Shot(p.weapon.CaliberMm);
                     var swall = SecretWall.Of(sceneryHit.collider);
                     if (swall != null) swall.Shot(p.weapon.CaliberMm, p.velocity.normalized);
                     if (mound != null) mound.Damage(damage * Difficulty.PlayerDamage(p.ownerId));
@@ -566,8 +598,14 @@ public class ProjectileSystem : MonoBehaviour
     }
 
     // Shell burst: full damage to every ant within the splash radius.
-    void Explode(Projectile p, Vector3 point, float damage)
+    // 'damage' goes to the ants in the radius; 'structureDamage' (default = damage) to anthill heaps.
+    // Blast damage share by distance from the centre: 1 at the centre, 0.75 half-way, 0.5 at the radius (linear).
+    public const float BlastEdgeFactor = 0.5f;
+    public static float BlastFactor(float distance, float radius) => radius <= 0f ? 1f : 1f - (1f - BlastEdgeFactor) * Mathf.Clamp01(distance / radius);
+
+    void Explode(Projectile p, Vector3 point, float damage, float structureDamage = -1f)
     {
+        if (structureDamage < 0f) structureDamage = damage;
         float radius = p.splash;
         splashHits.Clear();
         ants.QueryRadius(point, radius, splashHits);
@@ -578,13 +616,14 @@ public class ProjectileSystem : MonoBehaviour
         DamageNumbersFx.Context = DamageNumbersFx.Kind.Explosion;
         foreach (var b in splashHits)
         {
-            WorldActions.ApplyDamage(b.id, damage, p.ownerId);
             Vector3 away = b.AimPoint - point;
+            float hit = damage * BlastFactor(Mathf.Max(0f, away.magnitude - b.Radius), radius);   // full at the centre, 75% half-way, 50% at the edge
+            WorldActions.ApplyDamage(b.id, hit, p.ownerId);
             away.y = Mathf.Max(away.y, 0.3f);
-            Blood.Hit(b.AimPoint, away, damage, !b.alive);
+            Blood.Hit(b.AimPoint, away, hit, !b.alive);
             // Shell bursts carry the pack's status too (poison / fire / cold / shock on every ant in the blast).
-            if (p.ammo == AmmoType.Poison || p.ammo == AmmoType.Fire || p.ammo == AmmoType.Frozen) ants.ApplyStatus(b, p.ammo, p.ownerId);
-            else if (p.ammo == AmmoType.Electric) ants.Shock(b, damage, p.ownerId);
+            if (p.ammo == AmmoType.Poison || p.ammo == AmmoType.Fire || p.ammo == AmmoType.Frozen) ants.ApplyStatus(b, p.ammo, p.ownerId, hit);
+            else if (p.ammo == AmmoType.Electric) ants.Shock(b, hit, p.ownerId);
         }
         AntManager.ExplosiveDamage = false;
         AntManager.ExplosiveDiscHits = AntManager.BlastDiscHits;
@@ -592,7 +631,7 @@ public class ProjectileSystem : MonoBehaviour
         Sfx.Play(radius < 2.5f ? Sfx.Id.ExplosionSmall : radius < 6f ? Sfx.Id.Explosion : Sfx.Id.ExplosionBig, point, Mathf.Clamp(0.6f + radius * 0.08f, 0.6f, 1.2f));
         if (anthills != null)
         {
-            anthills.SplashHills(point, radius, damage, p.ownerId);
+            anthills.SplashHills(point, radius, structureDamage, p.ownerId);
             if (p.ammo == AmmoType.Fire) anthills.IgniteHills(point, radius, AmmoInfo.HillBurnSeconds, p.ownerId);
         }
         MapDestructibles.Blast(point, radius, p.weapon.CaliberMm, p.ammo == AmmoType.Explosive ? 4f : 1.5f);
@@ -628,6 +667,13 @@ public class ProjectileSystem : MonoBehaviour
     void Release(int index)
     {
         Projectile p = flying[index];
+        // Cannonball ended: the ants it carried keep only the usual throw-back speed and slide to a stop.
+        for (int d = 0; d < p.dragged.Count; d++)
+        {
+            var da = p.dragged[d];
+            if (da != null && da.alive && da.id == p.draggedIds[d]) da.shove = Vector3.ClampMagnitude(da.shove, p.weapon.knockback);
+        }
+        p.dragged.Clear(); p.draggedIds.Clear();
         p.visual.gameObject.SetActive(false);
         EntityId key = PoolKey(p.model);
         if (!projectilePools.TryGetValue(key, out var pool)) projectilePools[key] = pool = new Stack<Projectile>();

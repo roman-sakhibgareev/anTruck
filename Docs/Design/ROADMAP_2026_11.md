@@ -25,10 +25,10 @@ Status: plan only, nothing implemented. Order = suggested execution order. Updat
 | 1 | More building detail + more 60-80s Soviet buildings | Blender requests (khrushchyovka panel blocks, shops, kindergarten, bus stop, water tower, garages, kiosks). Placeholders = existing 5-stage buildings. Row in `Docs/Blender/REQUESTS.md` + brief. | todo |
 | 2 | Varied city sizes (never smaller) | Size multiplier >= 1.0 per town seed; check POI footprint overlaps. | todo |
 | 3 | Two new big maze-like cities | Positions per Decisions; remove/move nearby villages; generate street grid with dead-ends/walls (ruined blocks). Check drivability for the truck and ant pathing. | todo |
-| 25 | Hidden weapons in Soviet wooden crates (4 demolition stages) | New crate prop on destructible-props pipeline, scattered in POIs; replace in-building weapon caches. Migration for saves with old caches. Blender request for the crate (placeholder = box). | todo |
-| 26 | Larvae in empty POIs (1-3 ants each, mixed, not only elites, random spots) | Reuse secret-site egg/larva logic with a normal-ant roll table and a count cap per POI. Balance vs Director (see balance-vs-director). | todo |
+| 25 | Hidden weapons in Soviet wooden crates (4 demolition stages) | New crate prop on destructible-props pipeline, scattered in POIs; replace in-building weapon caches. Migration for saves with old caches. Blender request for the crate (placeholder = box). | coded 2026-11-08, untested (TownCrate placeholder wood crate; Blender model optional later) |
+| 26 | Larvae in empty POIs (1-3 ants each, mixed, not only elites, random spots) | Reuse secret-site egg/larva logic with a normal-ant roll table and a count cap per POI. Balance vs Director (see balance-vs-director). | coded 2026-11-08, untested (TownSystem.Larvae) |
 | 4 | Ants occupy a POI from its centre | Currently spawn from the edge (corners-first rings). Add centre-out occupation for POIs; check AnthillSystem.Corners.cs interaction. | todo |
-| 21 | Survivors only on roofs they can stand on | Flat-roof test (normal angle) at spawn; skip tilted roofs; fallback ground spot. | todo |
+| 21 | Survivors only on roofs they can stand on | Flat-roof test (normal angle) at spawn; skip tilted roofs; fallback ground spot. | coded 2026-11-08, untested (flat-roof buildings only) |
 
 ## Batch D: survivors
 | # | Item | Notes | Status |
@@ -89,3 +89,4 @@ Blender briefs to write early (long lead): buildings (1), crates (25), survivors
 - 2026-11-08: plan written; decisions for 23/3/7/11 recorded; batch H (27-30) added and decided; batch I (31) added; 32-33 added to batch I.
 - 2026-11-08: batch A started: 6, 12, 20, 23 coded (offline compile OK, not play-tested, not committed because the files already had unrelated uncommitted edits); 5 and 9 need more info.
 - 2026-11-08: batch B coded (8, 13, mudflaps of 10); compiles offline, not play-tested.
+- 2026-11-08: batch C partly coded: 21, 25, 26. Open: 1, 2, 3 (need scene rebuild + Blender), 4 (needs a look at where hills settle in POIs).
