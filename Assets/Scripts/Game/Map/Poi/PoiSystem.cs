@@ -135,7 +135,7 @@ public class PoiSystem : MonoBehaviour
     {
         for (int i = 0; i < Sites.Length; i++)
         {
-            var plan = new PoiPlan { site = Sites[i], half = PoiPlanner.HalfExtents(Sites[i].kind) };
+            var plan = new PoiPlan { site = Sites[i], half = PoiPlanner.HalfExtents(Sites[i].kind, Sites[i].tier) };
             plan.SetFrame();
             if (plan.Contains(new Vector2(pos.x, pos.z), margin)) return i;
         }

@@ -24,7 +24,7 @@ public partial class TownSystem
         if (order.Count < LockedWeapons.Length)
         {
             var more = new List<Site>();
-            foreach (var st in sites) if (st.poi.kind == PoiKind.Sanatorium || st.poi.kind == PoiKind.Town) more.Add(st);
+            foreach (var st in sites) if (st.poi.kind == PoiKind.Sanatorium || st.poi.kind == PoiKind.Town || st.poi.kind == PoiKind.City) more.Add(st);
             more.Sort((a, b) => Flat(a.center - basePos).CompareTo(Flat(b.center - basePos)));
             foreach (var st in more) { if (order.Count >= LockedWeapons.Length) break; order.Add(st); }
         }

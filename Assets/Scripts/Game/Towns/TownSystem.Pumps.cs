@@ -16,7 +16,7 @@ public partial class TownSystem
     {
         foreach (var st in sites)
         {
-            if (st.poi.kind != PoiKind.Town && st.poi.kind != PoiKind.Factory) continue;
+            if (st.poi.kind != PoiKind.Town && st.poi.kind != PoiKind.City && st.poi.kind != PoiKind.Factory) continue;
             PoiBuilding garage = null;
             foreach (var b in st.buildings) if (b != null && b.Spec.role == PoiRole.Garages) { garage = b; break; }
             Vector3 pos;

@@ -225,6 +225,7 @@ public partial class TownSystem : MonoBehaviour
         switch (k)
         {
             case PoiKind.Town: return 1.3f;
+            case PoiKind.City: return 2.4f;
             case PoiKind.Sanatorium: return 1.5f;
             case PoiKind.Factory: return 1.8f;
             case PoiKind.Institute: return 2.1f;
@@ -237,6 +238,7 @@ public partial class TownSystem : MonoBehaviour
         switch (k)
         {
             case PoiKind.Town: return "посёлок";
+            case PoiKind.City: return "город";
             case PoiKind.Sanatorium: return "санаторий";
             case PoiKind.Factory: return "завод";
             case PoiKind.Institute: return "НИИ";
@@ -377,6 +379,7 @@ public partial class TownSystem : MonoBehaviour
         switch (k)
         {
             case PoiKind.Town: return MapIcon.Town;
+            case PoiKind.City: return MapIcon.Town;
             case PoiKind.Sanatorium: return MapIcon.Sanatorium;
             case PoiKind.Factory: return MapIcon.Factory;
             case PoiKind.Institute: return MapIcon.Institute;

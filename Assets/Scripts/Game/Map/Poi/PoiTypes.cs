@@ -6,7 +6,7 @@ using UnityEngine;
 // props; PoiSystem builds the buildings at runtime from the same deterministic plan (PoiPlanner).
 
 // Append-only: saved in AnthillSettings and used by the ants / future missions.
-public enum PoiKind { Village = 0, Town = 1, Sanatorium = 2, Factory = 3, Institute = 4 }
+public enum PoiKind { Village = 0, Town = 1, Sanatorium = 2, Factory = 3, Institute = 4, City = 5 }
 
 [System.Serializable]
 public struct PoiSite
@@ -18,6 +18,7 @@ public struct PoiSite
     public long skip;           // bit i = building i is not built (a road of the map runs through it)
     public string name;         // shown on maps / missions later (Russian)
     public float radius;        // built-up area, m
+    public int tier;            // size tier of a Town (0 = the original size, 1..2 = bigger, never smaller); 0 for the rest
 }
 
 // What a building is for (labels, future missions: "the upgrade is hidden in the boiler house").

@@ -9,6 +9,9 @@ public static partial class CountrysideBuilder
 {
     static readonly string[] SanatoriumNames = { "Санаторий «Берёзка»", "Санаторий «Сосновый бор»", "Санаторий «Голубые дали»" };
     static readonly string[] FactoryNames = { "Завод «Красный Октябрь»", "Завод «Серп и Молот»", "Завод «Металлист»" };
+    static readonly string[] CityNames = { "Новогорск", "Красногорск" };
+    // The two maze cities (ROADMAP_2026_11 item 3): between Грушевка and Вербовка, and where the Чистые Пруды / Слобода cluster was.
+    static readonly Vector2[] CityTargets = { new Vector2(871f, 1159f), new Vector2(314f, 2475f) };
     static readonly string[] InstituteNames = { "НИИ «Вектор»" };
     static readonly string[] TownNames = { "Красноднепровск", "Зареченск", "Первомайск", "Октябрьск", "Светлогорск", "Новоднепровск", "Комсомольск" };
 
@@ -27,9 +30,32 @@ public static partial class CountrysideBuilder
         };
         var chosen = new List<Village>();
         int towns = 0, sans = 0, facs = 0;
+        // Maze cities first: the village nearest to the target becomes the city (a new one is added when none is near),
+        // and every village under its footprint is removed below, so the road network ends at the city gates.
+        for (int ci = 0; ci < CityTargets.Length; ci++)
+        {
+            Village near = null;
+            float nd = 450f;
+            foreach (var v in L.villages)
+            {
+                float d = (v.center - CityTargets[ci]).magnitude;
+                if (!v.IsPoi && d < nd) { nd = d; near = v; }
+            }
+            if (near == null) { near = new Village { center = CityTargets[ci], houses = 30, length = 200f }; L.villages.Add(near); }
+            float cityReach = PoiPlanner.HalfExtents(PoiKind.City).magnitude;
+            near.kind = PoiKind.City;
+            near.seed = rng.Next(1, int.MaxValue);
+            near.name = CityNames[ci % CityNames.Length];
+            near.houses = 60;
+            near.length = 2f * (cityReach - 40f);
+            near.church = false;
+            near.variant = 0;
+            chosen.Add(near);
+        }
         foreach (var w in want)
         {
-            float reach = PoiPlanner.HalfExtents(w.kind).magnitude;
+            int tier = w.kind == PoiKind.Town ? rng.Next(0, 3) : 0;   // towns come in three sizes, never smaller than the original
+            float reach = PoiPlanner.HalfExtents(w.kind, tier).magnitude;
             var cands = new List<Village>();
             for (int pass = 0; pass < 2 && cands.Count == 0; pass++)
             {
@@ -57,6 +83,7 @@ public static partial class CountrysideBuilder
             }
             else pick = cands[rng.Next(cands.Count)];
             pick.kind = w.kind;
+            pick.tier = tier;
             pick.seed = rng.Next(1, int.MaxValue);
             switch (w.kind)
             {
@@ -71,7 +98,7 @@ public static partial class CountrysideBuilder
             chosen.Add(pick);
         }
         int removed = L.villages.RemoveAll(v => !v.IsPoi
-            && chosen.Exists(c => (c.center - v.center).magnitude < PoiPlanner.HalfExtents(c.kind).magnitude + 170f));
+            && chosen.Exists(c => (c.center - v.center).magnitude < PoiPlanner.HalfExtents(c.kind, c.tier).magnitude + 170f));
         var sb = new System.Text.StringBuilder($"POI: {chosen.Count} sites, {removed} nearby villages removed:");
         foreach (var c in chosen) sb.Append($" {c.kind} {c.name} ({c.center.x:0},{c.center.y:0});");
         Debug.Log(sb.ToString());
@@ -79,8 +106,8 @@ public static partial class CountrysideBuilder
 
     static PoiSite SiteOf(Village v, long skip) => new PoiSite
     {
-        kind = v.kind, center = v.center, dir = v.dir, seed = v.seed, skip = skip, name = v.name,
-        radius = PoiPlanner.HalfExtents(v.kind).magnitude,
+        kind = v.kind, tier = v.tier, center = v.center, dir = v.dir, seed = v.seed, skip = skip, name = v.name,
+        radius = PoiPlanner.HalfExtents(v.kind, v.tier).magnitude,
     };
 
     static Vector2 NearestEntrance(PoiPlan plan, Vector2 to)

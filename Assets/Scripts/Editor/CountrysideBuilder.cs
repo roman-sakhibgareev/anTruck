@@ -28,6 +28,7 @@ public static partial class CountrysideBuilder
         public int variant;         // 0 one street, 1 crossroads (a second street across the middle)
         // Point of interest (MAP_POI.md): Village = an ordinary village; else the site replaces it.
         public PoiKind kind;
+        public int tier;            // Town size tier (PoiPlanner.TownTierStep)
         public int seed;
         public string name;
         public PoiPlan plan;        // built once the direction is known
