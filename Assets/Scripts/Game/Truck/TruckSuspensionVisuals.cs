@@ -14,7 +14,7 @@ public class TruckSuspensionVisuals : MonoBehaviour
     Transform root;
     Transform signatureMesh;
     readonly List<Seg> segs = new List<Seg>();
-    static Mesh cube, cylinder, sphere;
+    static Mesh cube, cylinder, sphere, diffMesh;
     static Material steel, spring, rod;
 
     class Wheel
@@ -210,7 +210,7 @@ public class TruckSuspensionVisuals : MonoBehaviour
         float k = l.r;
         float toMiddle = l.z > 0f ? -1f : 1f;
         Vector3 Mid() => (L() + R()) * 0.5f;
-        var pumpkin = Piece(steel, sphere);
+        var pumpkin = Piece(steel, diffMesh != null ? diffMesh : sphere);
         Add(pumpkin, false, () => Mid() + Vector3.left * 0.001f, () => Mid() + Vector3.right * 0.001f, k * 0.5f, k * 0.55f, fixedScale: new Vector3(k * 0.55f, k * 0.5f, k * 0.55f));
         Add(steel, true, Mid, () => Mid() + new Vector3(0f, 0.02f, toMiddle * k * 0.45f), k * 0.18f, k * 0.18f);
     }
@@ -362,6 +362,7 @@ public class TruckSuspensionVisuals : MonoBehaviour
         if (cube == null) cube = PrimitiveMesh(PrimitiveType.Cube);
         if (cylinder == null) cylinder = PrimitiveMesh(PrimitiveType.Cylinder);
         if (sphere == null) sphere = PrimitiveMesh(PrimitiveType.Sphere);
+        if (diffMesh == null) diffMesh = KitModel.BakedMesh("SU_Diff");   // Blender differential housing (REQUESTS row 33)
         var shader = Shader.Find("Universal Render Pipeline/Lit");
         if (steel == null) steel = Mat(shader, new Color(0.11f, 0.11f, 0.1f), 0.25f, 0.5f);
         if (spring == null) spring = Mat(shader, new Color(0.07f, 0.07f, 0.065f), 0.3f, 0.6f);

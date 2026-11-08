@@ -32,6 +32,26 @@ public static class KitModel
         return go;
     }
 
+    // One mesh baked from a kit model (node transforms applied, materials ignored), for code that stretches shared meshes.
+    // Null when the model is missing.
+    public static Mesh BakedMesh(string name)
+    {
+        var prefab = Resources.Load<GameObject>("Kit/" + name);
+        if (prefab == null) return null;
+        var tmp = Object.Instantiate(prefab);
+        var combine = new System.Collections.Generic.List<CombineInstance>();
+        foreach (var mf in tmp.GetComponentsInChildren<MeshFilter>())
+        {
+            if (mf.sharedMesh == null) continue;
+            combine.Add(new CombineInstance { mesh = mf.sharedMesh, transform = tmp.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix });
+        }
+        Object.Destroy(tmp);
+        if (combine.Count == 0) return null;
+        var mesh = new Mesh { name = name + "_baked" };
+        mesh.CombineMeshes(combine.ToArray(), true, true);   // submeshes merged: one material
+        return mesh;
+    }
+
     public static void Recolor(GameObject go)
     {
         foreach (var r in go.GetComponentsInChildren<Renderer>(true))
