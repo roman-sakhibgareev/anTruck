@@ -490,13 +490,15 @@ public static class PoiPlanner
 
     // ---------- maze city ----------
 
-    // A big Soviet microdistrict town laid out as a maze: a 5 x 5 grid of 84 m cells, each walled by an L or a U of
-    // five-storey slabs (open sides at random), 6 m alleys between the cells, two avenues crossing at a square.
-    // The truck finds its way through the courtyards; every cell is a different shape. At most 62 buildings
-    // (the baked map's skip mask holds 64).
+    // A big Soviet garrison town (военный городок): a 5 x 5 grid of 84 m blocks. Each block is two parallel five-storey
+    // slabs facing each other across a 24 m courtyard; the blocks turn 90 degrees in a chessboard pattern, so every street
+    // is at least 24 m wide and runs straight between rows. It is a maze only because a few cross-street service
+    // buildings (shops, garages) plug some street segments and the civic buildings close the two avenues at the
+    // square: no street crosses the whole town in one line, the truck has to turn at the junctions.
+    // At most 62 buildings (the baked map's skip mask holds 64).
     static void City(Ctx c)
     {
-        const float Pitch = 84f, Slab = 60f, Off = 33f;
+        const float Pitch = 84f, Slab = 60f, Off = 18f;
         float H = 2.5f * Pitch + 5f;
         c.Entrance(0f, H + 8f);
         c.Entrance(0f, -H - 8f);
@@ -506,8 +508,8 @@ public static class PoiPlanner
         c.Road(-H - 6f, 0f, H + 6f, 0f, 5f);
         foreach (float g in new[] { -1.5f, -0.5f, 0.5f, 1.5f })
         {
-            c.Road(g * Pitch, -H, g * Pitch, H, 2.5f);
-            c.Road(-H, g * Pitch, H, g * Pitch, 2.5f);
+            c.Road(g * Pitch, -H, g * Pitch, H, 5f);
+            c.Road(-H, g * Pitch, H, g * Pitch, 5f);
         }
         c.Plaza(0f, 0f, 30f, 30f);
 
@@ -515,48 +517,44 @@ public static class PoiPlanner
         string[] people = { "Жилой дом №", "Дом №" };
         void Flats(float x, float z, float yaw, float len)
         {
-            if (count >= 50) return;
             bool tower = c.R() < 0.18f;
             int floors = tower ? 9 : (c.R() < 0.6f ? 5 : 4);
             var style = c.Pick(PoiStyle.Panel, PoiStyle.Silicate, PoiStyle.Brick);
             c.B(PoiRole.Khrushchevka, style, x, z, yaw, tower ? Mathf.Min(len, 36f) : len, 12f, floors, 3f, PoiRoof.Flat, people[0] + n++);
             count++;
         }
-        // side: 0 north (+z), 1 east, 2 south, 3 west; the slab faces the cell centre
-        void Side(float cx, float cz, int side)
-        {
-            switch (side & 3)
-            {
-                case 0: Flats(cx, cz + Off, 180f, Slab); break;
-                case 1: Flats(cx + Off, cz, -90f, Slab); break;
-                case 2: Flats(cx, cz - Off, 0f, Slab); break;
-                default: Flats(cx - Off, cz, 90f, Slab); break;
-            }
-        }
+        // block orientation: along x (slabs north and south of the courtyard) or along z (east and west);
+        // the avenue blocks flank their avenue, the rest alternate like a chessboard
+        bool AlongX(int i, int j) => i == 2 ? false : (j == 2 ? true : ((i + j) & 1) == 0);
         for (int i = 0; i < 5; i++)
             for (int j = 0; j < 5; j++)
             {
                 float cx = (i - 2) * Pitch, cz = (j - 2) * Pitch;
-                if (i == 2 && j == 2) continue;                        // the square
-                if (i == 4 && j == 4) continue;                        // service yard (below)
-                if (i == 2) { Side(cx, cz, 1); Side(cx, cz, 3); continue; }      // avenue x = 0 stays clear
-                if (j == 2) { Side(cx, cz, 0); Side(cx, cz, 2); continue; }      // avenue z = 0 stays clear
-                int r = c.Next(0, 4);
-                Side(cx, cz, r);
-                Side(cx, cz, r + 1);
-                if (c.R() < 0.25f) Side(cx, cz, r + 2);                  // a U: only one way in
-                // a lone kiosk/garage row in the courtyard, sometimes
-                if (c.R() < 0.3f && count < 52)
-                {
-                    c.B(PoiRole.Garages, PoiStyle.Brick, cx + c.R(-8f, 8f), cz + c.R(-8f, 8f), c.Pick(0f, 90f), 20f, 7f, 1, 3f, PoiRoof.Flat, "Гаражи");
-                    count++;
-                }
+                if ((i == 2 && j == 2) || (i == 4 && j == 4)) continue;       // the square, the service yard
+                if (AlongX(i, j)) { Flats(cx, cz + Off, 180f, Slab); Flats(cx, cz - Off, 0f, Slab); }
+                else { Flats(cx + Off, cz, -90f, Slab); Flats(cx - Off, cz, 90f, Slab); }
             }
+        // service buildings that plug a few street segments (between two blocks, at the height of the block centres)
+        float ExtX(int i, int j) => AlongX(i, j) ? 30f : 24f;
+        float ExtZ(int i, int j) => AlongX(i, j) ? 24f : 30f;
+        // (column, row) of the block pair the plug sits between; staggered so no street line stays open end to end
+        foreach (var (i, j) in new[] { (0, 1), (1, 3), (2, 1), (3, 3) })      // vertical streets, x = (i - 1.5) * Pitch
+        {
+            float gap = Pitch - ExtX(i, j) - ExtX(i + 1, j);
+            c.B(PoiRole.Shop, PoiStyle.Silicate, (i - 1.5f) * Pitch, (j - 2) * Pitch, 0f, gap + 2f, 10f, 2, 4f, PoiRoof.Flat, "Магазин");
+            count++;
+        }
+        foreach (var (i, j) in new[] { (3, 0), (1, 1), (0, 2), (2, 3) })      // horizontal streets, z = (j - 1.5) * Pitch
+        {
+            float gap = Pitch - ExtZ(i, j) - ExtZ(i, j + 1);
+            c.B(PoiRole.Garages, PoiStyle.Brick, (i - 2) * Pitch, (j - 1.5f) * Pitch, 90f, gap + 2f, 10f, 1, 3f, PoiRoof.Flat, "Гаражи");
+            count++;
+        }
         // civic buildings on the square
-        c.B(PoiRole.CultureHouse, PoiStyle.Plaster, -44f, 0f, 90f, 34f, 20f, 2, 4.6f, PoiRoof.Flat, "Дом культуры", true);
-        c.B(PoiRole.Council, PoiStyle.Brick, 44f, 0f, -90f, 30f, 14f, 3, 3.4f, PoiRoof.Flat, "Горисполком");
-        c.B(PoiRole.Shop, PoiStyle.Silicate, 0f, 44f, 180f, 30f, 16f, 2, 4f, PoiRoof.Flat, "Универмаг");
-        c.B(PoiRole.School, PoiStyle.Brick, 0f, -44f, 0f, 46f, 14f, 3, 3.5f, PoiRoof.Flat, "Школа");
+        c.B(PoiRole.CultureHouse, PoiStyle.Plaster, -40f, 0f, 90f, 34f, 20f, 2, 4.6f, PoiRoof.Flat, "Дом культуры", true);
+        c.B(PoiRole.Council, PoiStyle.Brick, 40f, 0f, -90f, 30f, 14f, 3, 3.4f, PoiRoof.Flat, "Горисполком");
+        c.B(PoiRole.Shop, PoiStyle.Silicate, 0f, 40f, 180f, 30f, 16f, 2, 4f, PoiRoof.Flat, "Универмаг");
+        c.B(PoiRole.School, PoiStyle.Brick, 0f, -40f, 0f, 46f, 14f, 3, 3.5f, PoiRoof.Flat, "Школа");
         count += 4;
         // service yard in the corner cell
         float sx = 2f * Pitch, sz = 2f * Pitch;
@@ -586,12 +584,12 @@ public static class PoiPlanner
         for (int i = 0; i < 5; i++)
             for (int j = 0; j < 5; j++)
             {
-                if ((i == 2 && j == 2) || (i == 4 && j == 4)) continue;
+                if ((i == 2 && j == 2) || (i == 4 && j == 4) || i == 2 || j == 2) continue;   // avenue blocks keep their road clear
                 float cx = (i - 2) * Pitch + c.R(-6f, 6f), cz = (j - 2) * Pitch + c.R(-6f, 6f);
                 if (c.R() < 0.5f) c.Prop("Swing_Set", cx, cz, c.R(0f, 360f));
                 if (c.R() < 0.5f) c.Prop("Bench_Wooden", cx + 5f, cz - 4f, c.R(0f, 360f));
                 c.Prop("@tree", cx - 6f, cz + 5f, 0f);
-                if (c.R() < 0.4f) c.Prop("Clothesline_Laundry", cx + 8f, cz + 8f, c.Pick(0f, 90f));
+                if (c.R() < 0.4f) c.Prop("Clothesline_Laundry", cx + 5f, cz + 5f, c.Pick(0f, 90f));
             }
         for (int i = 0; i < 14; i++)
         {
