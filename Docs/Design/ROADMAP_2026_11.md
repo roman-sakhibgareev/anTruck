@@ -58,6 +58,16 @@ Notes: check how the quest chain stores progress in saves (old saves mid-quest-2
 |---|------|-------|--------|
 | 24 | Day/night/fog/rain breaks textures | Debug-set time hid it. Repro with time x20 timelapse, drive across biomes/POIs, capture screenshots at intervals, compare. Suspects: fog/ambient transitions, PS1 shader stages, weather particle materials. Write a repro script/overlay command in DebugOptions. | todo |
 
+## Batch H: level-up and kill-streak additions (added 2026-11-08)
+| # | Item | Notes | Status |
+|---|------|-------|--------|
+| 27 | "НОВЫЙ УРОВЕНЬ" screen shows the level's free bonus | Text next to the title: this level gives +damage and +truck HP (show the exact numbers from the level formula). | todo |
+| 28 | Kill streak at S tier: downgrade instead of vanishing | When the timer runs out at S (and higher: SS/SSS), drop one tier and restart the timer; below S keep current behaviour unless told otherwise. See kill-streaks.md. Decide: does each tier have its own timer length? | todo |
+| 29 | Level-up cards: "НА ГРУЗОВИКЕ:" lists exact numbers | Show the total value gained per card type (same data as the "C" stats screen), not only the pick count. Reuse the stat computation from the C screen. UiAudit afterwards. | todo |
+| 30 | Level 25 SUPER CARD choice (pick 1 of 3) | (a) +1 second breath = one death avoidance; (b) +1 card choice at every level-up until end of game; (c) ALL bullets (not rockets) pierce 1 extra target: fire/poison/electric/freeze procs on both 1st and 2nd target, EXPLOSIVE ammo explodes only on the last target; stacks with PIERCING ammo (adds +1 to its count). Needs a super-card slot in the save, a level-25 trigger, and an entry in special-cards.md (the planned pierce card overlaps with (c)). | todo |
+
+Open questions for H: (28) own timer per tier? (30a) is the death-avoidance one-time per run or per life/respawn? (30c) pierce vs. ricochet/hitscan weapons: only physical projectiles?
+
 ## Suggested order
 A -> B(8, 13, 10) -> C -> D -> E -> F(7, then 11) -> G (G may run in parallel with anything as a timelapse test, as it needs only play-mode time).
 Blender briefs to write early (long lead): buildings (1), crates (25), survivors (19), ammo belts (10).
@@ -69,4 +79,4 @@ Blender briefs to write early (long lead): buildings (1), crates (25), survivors
 - 11: Giga = 1.2x the previous top draw distance; SuperShmupa = 1.2x Giga (assumed, adjust after a perf test).
 
 ## Implementation log
-- 2026-11-08: plan written.
+- 2026-11-08: plan written; decisions for 23/3/7/11 recorded; batch H (27-30) added.
