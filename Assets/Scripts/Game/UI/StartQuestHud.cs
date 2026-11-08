@@ -38,11 +38,11 @@ public class StartQuestHud
         UIFactory.Place(where.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(18f, -92f), new Vector2(-12f, -44f));
 
         lines = SovietUI.Label("Lines", root.transform, 20, TextAnchor.UpperLeft, false, null, false);
-        UIFactory.Place(lines.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(18f, 32f), new Vector2(-12f, -96f));
+        UIFactory.Place(lines.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(18f, 50f), new Vector2(-12f, -96f));
         lines.lineSpacing = 1.1f;
 
         reward = SovietUI.Label("Reward", root.transform, 17, TextAnchor.LowerLeft, false, SovietUI.Muted, false);
-        UIFactory.Place(reward.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(18f, 8f), new Vector2(-12f, 34f));
+        UIFactory.Place(reward.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(18f, 4f), new Vector2(-12f, 48f));
         root.SetActive(false);
     }
 

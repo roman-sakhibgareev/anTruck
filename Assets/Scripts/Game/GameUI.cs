@@ -458,6 +458,14 @@ public class GameUI : MonoBehaviour
 
     public void HideLevelUp() => levelUpPanel.SetActive(false);
 
+    // The stamp is small: the number part only (no bracketed explanation), at most ~30 characters.
+    static string ShortStamp(string s)
+    {
+        int p = s.IndexOf(" (");
+        if (p > 0) s = s.Substring(0, p);
+        return s.Length > 30 ? s.Substring(0, 29) + "…" : s;
+    }
+
     // "On the truck" line of a level-up card: how many of this card are taken and what they give in numbers now and after this pick.
     string OnTruckStamp(UpgradeSystem.Option o)
     {
@@ -470,9 +478,9 @@ public class GameUI : MonoBehaviour
             n++;
             sum += p.value;
         }
-        string after = Cards.Describe(o.type, sum + o.value);
+        string after = ShortStamp(Cards.Describe(o.type, sum + o.value));
         if (n == 0) return "НА ГРУЗОВИКЕ: 0\nстанет: " + after;
-        return "НА ГРУЗОВИКЕ: " + n + "\n" + Cards.Describe(o.type, sum) + " → " + after;
+        return "НА ГРУЗОВИКЕ: " + n + "\n" + ShortStamp(Cards.Describe(o.type, sum)) + " → " + after;
     }
 
     public void ShowDeath(GameManager.DeathReport r)
@@ -881,11 +889,12 @@ public class GameUI : MonoBehaviour
             UIFactory.Stretch(tier.rectTransform);
             choiceTiers.Add(tier);
             cBody.rectTransform.offsetMax = new Vector2(-22f, -98f);
+            cBody.rectTransform.offsetMin = new Vector2(22f, 100f);
             choiceButtons.Add(button.gameObject);
             choiceTitles.Add(cTitle);
             choiceTexts.Add(cBody);
             choiceStamps.Add(cStamp);
-            UIFactory.PlaceCentered(cStamp.rectTransform, new Vector2(0.5f, 0f), new Vector2(20f, 36f), new Vector2(330f, 66f));   // two lines: count, then the numbers
+            UIFactory.PlaceCentered(cStamp.rectTransform, new Vector2(0.5f, 0f), new Vector2(20f, 52f), new Vector2(330f, 96f));   // two lines: count, then the numbers
             cStamp.resizeTextMinSize = 14;
             cKey.text = $"[{i + 1}]";
         }

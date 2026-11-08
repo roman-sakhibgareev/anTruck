@@ -643,7 +643,7 @@ public class BaseWindow
         hint.text = "Радар показывает карту вокруг базы. Ракетный удар: цель не ближе " + WarheadInfo.MinRange(WarheadKind.Iskander).ToString("0") + "-" + WarheadInfo.MinRange(WarheadKind.Nuke).ToString("0") + " м от базы и грузовика (у каждой ракеты своё)";
         RadarCard(d);
         MagnetCard();
-        var card = Card(170f);
+        var card = Card(186f);
         Info(card, "Командный центр\n" + SovietUI.Rich.Small(cc.Built ? SovietUI.Rich.Ok("построен") + "\nРадар, антенна и ракетная шахта на территории базы" : "Не построен\n" + SovietUI.Rich.Mute("Нужен для запуска ракет"), 21));
         Buy(card, cc.Built ? "Построен" : $"Построить\n{BaseUpgrades.CommandCenterPrice} био", !cc.Built && Storage >= BaseUpgrades.CommandCenterPrice, () => WorldActions.TryBuildCommandCenter(PlayerId));
         if (!cc.Built) return;
@@ -683,7 +683,7 @@ public class BaseWindow
     // Giga magnet (ROADMAP_2026_11 item 7): pulls every loose orb to the truck; reload in game time.
     void MagnetCard()
     {
-        var card = Card(170f);
+        var card = Card(186f);
         string now = !GigaMagnet.Built ? "Не построен\n" + SovietUI.Rich.Mute("Притягивает к грузовику все шарики на карте (био и опыт)")
             : GigaMagnet.Pulling ? SovietUI.Rich.Ok("тянет шарики") + $"\nещё {Mathf.CeilToInt(GigaMagnet.PullLeft)} с"
             : GigaMagnet.Cooldown > 0f ? SovietUI.Rich.Ok("построен") + $"\nПерезарядка: {SovietUI.Rich.Hi(CommandCenter.FormatTime(GigaMagnet.Cooldown))}"
