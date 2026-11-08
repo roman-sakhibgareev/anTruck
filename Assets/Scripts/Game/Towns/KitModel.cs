@@ -1,0 +1,37 @@
+using UnityEngine;
+
+// Loader for the small Blender kit models in Assets/Resources/Kit (REQUESTS.md rows 38-43 and others). Every caller keeps its
+// procedural placeholder as the fallback: Spawn returns null when the model file is missing.
+// Materials are rebuilt through PoiMaterials from the FBX material colour so the PS1 look (shader swap, fog) stays the same.
+public static class KitModel
+{
+    public static GameObject Spawn(string name, Transform parent, Vector3 localPos, Quaternion localRot, float scale = 1f)
+    {
+        var prefab = Resources.Load<GameObject>("Kit/" + name);
+        if (prefab == null) return null;
+        var go = Object.Instantiate(prefab, parent, false);
+        go.name = name;
+        go.transform.localPosition = localPos;
+        go.transform.localRotation = localRot;
+        go.transform.localScale = Vector3.one * scale;
+        Recolor(go);
+        return go;
+    }
+
+    public static void Recolor(GameObject go)
+    {
+        foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+        {
+            var mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                if (mats[i] == null) continue;
+                Color c = (mats[i].HasProperty("_BaseColor") ? mats[i].GetColor("_BaseColor") : mats[i].color).linear;   // FBX stores the Blender linear value as sRGB
+                string n = mats[i].name;
+                bool glow = n.Contains("Glow") || n.Contains("Beacon") || n.Contains("Bulb");
+                mats[i] = PoiMaterials.Get("Mat_" + n, c, glow ? 0.9f : 0.15f);
+            }
+            r.sharedMaterials = mats;
+        }
+    }
+}

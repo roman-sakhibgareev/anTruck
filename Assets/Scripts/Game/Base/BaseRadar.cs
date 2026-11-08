@@ -256,6 +256,15 @@ public class BaseRadar : MonoBehaviour
         root.transform.position = new Vector3(w.x, ants != null ? ants.GroundHeight(w) : w.y, w.z);
 
         bool big = Tier >= 2;
+        var kitRadar = KitModel.Spawn(big ? "BS_Radar2" : "BS_Radar1", root.transform, Vector3.zero, Quaternion.identity);
+        if (kitRadar != null)
+        {
+            dish = FindChild(kitRadar.transform, "Dish");
+            var pad = root.AddComponent<BoxCollider>();   // a box on the pad; the open mast stays walkable
+            pad.center = new Vector3(0f, 0.2f, 0f); pad.size = new Vector3(big ? 8.4f : 6.8f, 0.4f, big ? 8.4f : 6.8f);
+            beacon = null;
+            return;
+        }
         float h = big ? 15f : 10f, foot = big ? 3.2f : 2.4f, top = big ? 1.4f : 1.1f;
         // Concrete pad and a lattice mast: four tapering legs with cross braces.
         Prim(PrimitiveType.Cube, "Pad", root.transform, new Vector3(0f, 0.2f, 0f), new Vector3(foot * 2f + 2f, 0.4f, foot * 2f + 2f), dark, true);
@@ -288,6 +297,12 @@ public class BaseRadar : MonoBehaviour
         Prim(PrimitiveType.Cube, "Counterweight", dish, new Vector3(0f, 0.3f, -0.9f), new Vector3(0.9f, 0.6f, 0.6f), dark, false);
         if (big) Prim(PrimitiveType.Cylinder, "IffAntenna", dish, new Vector3(0f, d * 0.55f, -0.2f), new Vector3(d * 0.6f, 0.06f, 0.4f), steel, false);
         beacon = Prim(PrimitiveType.Sphere, "Beacon", root.transform, new Vector3(top, h + 0.6f, top), Vector3.one * 0.5f, redLamp, false).GetComponent<Renderer>();
+    }
+
+    static Transform FindChild(Transform t, string name)
+    {
+        foreach (var c in t.GetComponentsInChildren<Transform>(true)) if (c.name == name) return c;
+        return null;
     }
 
     void DestroyModel()

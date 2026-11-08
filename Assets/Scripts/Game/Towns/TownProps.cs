@@ -25,6 +25,7 @@ public static class TownProps
         root.SetParent(parent, false);
         root.position = world;
         root.rotation = Quaternion.Euler(0f, (float)rng.NextDouble() * 360f, 0f);
+        if (KitModel.Spawn(rng.Next(2) == 0 ? "TWN_Mound_A" : "TWN_Mound_B", root, Vector3.zero, Quaternion.identity, size * 0.7f) != null) return;
         var dirt = M("Mat_Town_Dirt", new Color(0.30f, 0.21f, 0.13f));
         var resin = M("Mat_Town_Resin", new Color(0.16f, 0.11f, 0.07f), 0.5f);
         Prim(PrimitiveType.Sphere, root, new Vector3(0f, 0f, 0f), new Vector3(size * 1.4f, size * 0.7f, size), dirt);
@@ -41,15 +42,19 @@ public static class TownProps
         root.layer = MapLayers.Scenery;
         root.transform.SetParent(parent, false);
         root.transform.SetPositionAndRotation(world, Quaternion.Euler(0f, yaw, 0f));
+        bool kit = KitModel.Spawn("TWN_Pump", root.transform, Vector3.zero, Quaternion.identity) != null;
         var red = M("Mat_Town_PumpRed", new Color(0.62f, 0.12f, 0.08f));
         var white = M("Mat_Town_PumpWhite", new Color(0.85f, 0.83f, 0.76f));
         var tank = M("Mat_Town_Tank", new Color(0.40f, 0.44f, 0.36f));
         var dark = M("Mat_Poi_Dark_Metal", new Color(0.20f, 0.19f, 0.18f), 0.2f);
+        if (!kit)
+        {
         Prim(PrimitiveType.Cube, root.transform, new Vector3(0f, 0.15f, 0f), new Vector3(3.2f, 0.3f, 1.6f), dark);
         Prim(PrimitiveType.Cube, root.transform, new Vector3(-0.7f, 1.2f, 0f), new Vector3(0.8f, 1.9f, 0.6f), red);
         Prim(PrimitiveType.Cube, root.transform, new Vector3(-0.7f, 2.0f, 0.31f), new Vector3(0.6f, 0.35f, 0.02f), white);
         var t = Prim(PrimitiveType.Cylinder, root.transform, new Vector3(0.8f, 1.0f, 0f), new Vector3(1.1f, 0.9f, 1.1f), tank);
         Prim(PrimitiveType.Cylinder, root.transform, new Vector3(0.8f, 1.95f, 0f), new Vector3(0.3f, 0.08f, 0.3f), dark);
+        }
         var box = root.AddComponent<BoxCollider>();
         box.center = new Vector3(0f, 1.1f, 0f);
         box.size = new Vector3(3.2f, 2.2f, 1.6f);
@@ -61,6 +66,7 @@ public static class TownProps
         var root = new GameObject("FuelPumpWreck");
         root.transform.SetParent(parent, false);
         root.transform.SetPositionAndRotation(world, Quaternion.Euler(0f, yaw, 0f));
+        if (KitModel.Spawn("TWN_PumpWreck", root.transform, Vector3.zero, Quaternion.identity) != null) return root;
         var burnt = M("Mat_Town_Burnt", new Color(0.10f, 0.09f, 0.08f));
         Prim(PrimitiveType.Cube, root.transform, new Vector3(0f, 0.15f, 0f), new Vector3(3.2f, 0.3f, 1.6f), burnt);
         Prim(PrimitiveType.Cube, root.transform, new Vector3(-0.8f, 0.45f, 0.2f), new Vector3(0.8f, 0.6f, 0.6f), burnt).transform.localRotation = Quaternion.Euler(0f, 20f, 70f);
@@ -74,11 +80,14 @@ public static class TownProps
         var root = new GameObject("RocketCache");
         root.transform.SetParent(parent, false);
         root.transform.SetPositionAndRotation(world, Quaternion.Euler(0f, yaw, 0f));
+        if (KitModel.Spawn("TWN_Crate", root.transform, Vector3.zero, Quaternion.identity) == null)
+        {
         var olive = M("Mat_Town_Olive", new Color(0.30f, 0.34f, 0.20f));
         var red = M("Mat_Town_PumpRed", new Color(0.62f, 0.12f, 0.08f));
         Prim(PrimitiveType.Cube, root.transform, new Vector3(0f, 0.45f, 0f), new Vector3(2.6f, 0.9f, 0.9f), olive);
         Prim(PrimitiveType.Cube, root.transform, new Vector3(0f, 0.45f, 0f), new Vector3(0.25f, 0.92f, 0.92f), red);
         Prim(PrimitiveType.Cube, root.transform, new Vector3(0.2f, 1.15f, 0.1f), new Vector3(1.8f, 0.5f, 0.7f), olive).transform.localRotation = Quaternion.Euler(0f, 12f, 0f);
+        }
         var glow = new GameObject("Glow").AddComponent<Light>();
         glow.transform.SetParent(root.transform, false);
         glow.transform.localPosition = new Vector3(0f, 2.2f, 0f);
@@ -96,6 +105,7 @@ public static class TownProps
         var root = new GameObject("SurvivorFlare");
         root.transform.SetParent(parent, false);
         root.transform.position = roof;
+        if (KitModel.Spawn("TWN_Flare", root.transform, new Vector3(0.9f, 0f, 0.9f), Quaternion.identity) == null)
         Prim(PrimitiveType.Cylinder, root.transform, new Vector3(0.9f, 0.4f, 0.9f), new Vector3(0.12f, 0.4f, 0.12f), M("Mat_Poi_Dark_Metal", new Color(0.2f, 0.19f, 0.18f), 0.2f), false, "Launcher");
         float rx = Mathf.Clamp(halfW * 0.5f, 0.8f, 3f), rz = Mathf.Clamp(halfD * 0.5f, 0.8f, 3f);
         Vector3[] spots = { new Vector3(-rx, 0f, -rz * 0.3f), new Vector3(rx * 0.1f, 0f, rz), new Vector3(-rx * 0.2f, 0f, -rz), new Vector3(rx * 0.7f, 0f, -rz * 0.5f) };
@@ -191,6 +201,9 @@ public static class TownProps
         {
             Vector2 c = a + d * ((k + 0.5f) / n);
             float seg = len / n;
+            var bag = KitModel.Spawn("TWN_Sandbag", root, new Vector3(c.x, Gy(root, new Vector3(c.x, 0f, c.y)), c.y),
+                Quaternion.Euler(0f, yaw + 90f + ((float)rng.NextDouble() - 0.5f) * 4f, 0f), 1f);
+            if (bag != null) { var ls = bag.transform.localScale; bag.transform.localScale = new Vector3(seg * 0.5f, ls.y, ls.z); continue; }
             for (int row = 0; row < 3; row++)
             {
                 var go = Piece(PrimitiveType.Cube, root, new Vector3(c.x, 0.32f + row * 0.56f, c.y),
@@ -213,6 +226,7 @@ public static class TownProps
 
     static void LampPost(Transform root, Vector3 pos, Material wood, Material bulb)
     {
+        if (KitModel.Spawn("TWN_Lamp", root, new Vector3(pos.x, Gy(root, new Vector3(pos.x, 0f, pos.z)), pos.z), Quaternion.identity) != null) return;
         Piece(PrimitiveType.Cube, root, new Vector3(pos.x, 1.9f, pos.z), new Vector3(0.3f, 3.8f, 0.3f), wood);
         Piece(PrimitiveType.Cube, root, new Vector3(pos.x, 3.9f, pos.z), new Vector3(0.7f, 0.12f, 0.7f), wood);
         Piece(PrimitiveType.Sphere, root, new Vector3(pos.x, 3.6f, pos.z), Vector3.one * 0.4f, bulb);
@@ -294,10 +308,13 @@ public static class TownProps
                 LampPost(t, new Vector3(cx, 0f, cz), wood, bulb);
 
         // Flag on a tall pole with a star.
+        if (KitModel.Spawn("TWN_Flag", t, new Vector3(0f, Gy(t, new Vector3(0f, 0f, 6f)), 6f), Quaternion.identity) == null)
+        {
         Piece(PrimitiveType.Cylinder, t, new Vector3(0f, 4.5f, 6f), new Vector3(0.14f, 4.5f, 0.14f), dark);
         Piece(PrimitiveType.Cube, t, new Vector3(1.2f, 8.1f, 6f), new Vector3(2.4f, 1.4f, 0.04f), red);
         Piece(PrimitiveType.Cube, t, new Vector3(0.8f, 8.1f, 5.97f), new Vector3(0.45f, 0.45f, 0.03f), yellow).transform.localRotation = Quaternion.Euler(0f, 0f, 45f);
         Piece(PrimitiveType.Cube, t, new Vector3(0f, 0.3f, 6f), new Vector3(1.4f, 0.6f, 1.4f), sandA);
+        }
 
         var lamp = new GameObject("Lamp").AddComponent<Light>();
         lamp.transform.SetParent(t, false);
