@@ -55,7 +55,7 @@ Trailer: payload 1.5 t (light/medium guns only), real gun weight counts toward t
 ### 2. Realistic mount layouts per truck (replaces the lattice racks)
 Real gun trucks (technicals, ZU-23-2 on Ural/KamAZ, BM-21 on Ural, 2B9 on GAZ-66) put the heavy weapon low on the bed over the rear axle on a steel subframe, small guns on pintles at the bed corners or a ring over the cab. Mount positions per truck, generated from `TruckSpec` numbers:
 - **M (main)**: turntable on a bed subframe over the rear axle / bogie centre. Any size the payload allows. Heavy (>= 2.5 t) guns show folding outrigger jacks at the tail.
-- **C (cab ring)**: ring mount on a roll bar just behind the cab, top above the cab roof. Light only (<= 0.6 t), covers the front arc.
+- **C (cab ring)**: ring mount on a pedestal standing on the cab roof (over the middle of the roof, pivot ~0.7 m above it; was a roll bar behind the cab until 2026-11-08; secret crawlers keep the roll bar). Light only (<= 0.6 t), covers the front arc.
 - **T-L / T-R (tail pintles)**: posts at the rear bed corners, x = +-(halfWidth - 0.45). Light only, low; the main gun fires over them.
 - Max mounts by truck: GAZ-AA 2 (M + C, the bed is 2.6 m), GAZ-53 / GAZ-66 3 (M + C + one tail), ZIL-130 and up 4.
 Garage options stay "1/2/3/4 mounts" (save fields unchanged); a truck that cannot take N shows "нет места". The Sponson nodes get deleted.
@@ -110,3 +110,4 @@ Payload system: yes. Mount caps 2 / 3 / 4: yes. Price table: applied.
 - 2026-11-02: user request: guns stay on the bought truck. Park stores mount + trailer guns, Unpark puts the truck's own back (default gun on a new truck); garage row shows "на др. грузовике", the owned note counts them, buying from a parked truck is free after a Yes/No dialog. Unpark now drops the truck's own parked entry (stale entries counted its guns twice) and the save load selects the chassis without parking (`SelectChassisForRestore`: before, loading a save on a non-start truck parked the scene's start truck over the saved one and unparked a stale engine). Director check: rating reads the driven truck only, so a bare swapped truck lowers pressure honestly; `dirPeakRating` still keeps evolution from dropping; no tuning. Compiles; not play-tested.
 
 - 2026-11-05: GAZ-AA payload 1500 -> 2000 kg so the starting truck takes a 30 mm (1000 kg) or 50 mm (1800 kg) gun (not both at once).
+- 2026-11-08: ring mount moved onto the cab roof (TruckPlatforms.PointsOf/Build); compiles, not play-tested on all trucks.

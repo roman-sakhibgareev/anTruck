@@ -25,3 +25,5 @@ Code: `Game/Truck/TruckParts.cs` (split, wear, break), `TruckDent.Hide/RestVerti
 
 ## Implementation log
 - 2026-11-07: written and play-tested (front hits strip hood, grille, lamps, fender; windshield cracks; Repair restores).
+
+- 2026-11-08: hood/door/fender/bumper now hang by a hinge edge (swinging spring, kicked by hits) after the first lethal hit and fly off on the second; a dropped hood also knocks off the grille and lamps in front of it (TruckParts.Hang/Drop/DetachFront). Compiles, not play-tested.

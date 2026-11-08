@@ -150,11 +150,13 @@ public class TruckPlatforms : MonoBehaviour
         {
             p.deck = s.platformHeight - 0.12f; p.bedFront = s.cabRear - 0.3f; p.bedRear = s.zRear; p.bedX = s.halfWidth - 0.1f;
         }
-        p.ringZ = p.bedFront - 0.30f;            // just behind the headboard
-        p.ringTop = s.cabRoof - 0.12f;
+        // The "over the cab" mount stands on a pedestal on the cab roof (Docs/Design/WEAPON_PLATFORMS.md, 2026-11-08):
+        // over the middle of the roof, the gun pivot above the roof line.
+        p.ringZ = s.cabRear + (s.windshield - s.cabRear) * 0.45f;
+        p.ringTop = s.cabRoof + 0.55f;
         p.tailZ = p.bedRear + 0.50f;
         p.tailX = Mathf.Min(s.halfWidth - 0.45f, p.bedX - 0.40f);
-        float main = Mathf.Min(s.rearAxleZ, p.ringZ - 1.2f);
+        float main = Mathf.Min(s.rearAxleZ, p.bedFront - 0.30f - 1.2f);
         if (s.MaxMounts >= 3) main = Mathf.Max(main, p.tailZ + 1.1f);
         p.mainZ = main;
         if (s.secret)
@@ -208,7 +210,21 @@ public class TruckPlatforms : MonoBehaviour
             if (!bmp) pieces.Box("PL_AmmoBox", new Vector3(-boxX, p.deck + 0.18f, p.mainZ + 0.95f), new Vector3(0.42f, 0.36f, 0.62f));
             if (!bmp) pieces.Box("PL_AmmoBox", new Vector3(boxX, p.deck + 0.18f, p.mainZ + 0.95f), new Vector3(0.42f, 0.36f, 0.62f));
 
-            if (set >= 1 && !bmp)
+            if (set >= 1 && !bmp && !s.secret)
+            {
+                // Pedestal on the cab roof: base plate, column, raked braces to the plate corners, crossbar and ring plate.
+                float roofY = s.cabRoof;
+                float colH = p.ringTop - roofY - 0.04f;
+                pieces.Box("PL_TailBase", new Vector3(0f, roofY + 0.04f, p.ringZ), new Vector3(1.1f, 0.08f, 1.1f));
+                pieces.Box("PL_Post", new Vector3(0f, roofY + 0.04f + colH * 0.5f, p.ringZ), new Vector3(0.22f, colH, 0.22f), obstacle: true);
+                foreach (float bx in new[] { -1f, 1f })
+                    foreach (float bz in new[] { -1f, 1f })
+                        pieces.Strut("PL_Post", new Vector3(0f, p.ringTop - 0.08f, p.ringZ),
+                                     new Vector3(bx * 0.48f, roofY + 0.08f, p.ringZ + bz * 0.48f), 0.08f);
+                pieces.Box("PL_Cross", new Vector3(0f, p.ringTop, p.ringZ), new Vector3(0.9f, 0.12f, 0.12f), obstacle: true);
+                pieces.Cylinder("PL_RingPlate", new Vector3(0f, p.ringTop + 0.13f, p.ringZ), new Vector3(0.75f, 0.06f, 0.75f));
+            }
+            else if (set >= 1 && !bmp)
             {
                 // Roll bar behind the cab: two posts, a box-beam crossbar, struts raked back to the bed against recoil.
                 float postX = p.bedX - 0.12f;

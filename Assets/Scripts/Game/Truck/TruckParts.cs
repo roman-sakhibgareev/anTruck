@@ -25,11 +25,23 @@ public class TruckParts : MonoBehaviour
         public Bounds lb;                        // truck-local
         public Vector3 centre;                   // mesh space
         public float hp, maxHp;
-        public int state;                        // 0 intact, 1 cracked, 2 gone
+        public int state;                        // 0 intact, 1 cracked, 2 gone, 3 hanging by its mount (a second hit knocks it off)
         public GameObject crack;
         public int mainSub;
         public int TriCount { get { int n = 0; foreach (var t in tris) n += t.Count / 3; return n; } }
     }
+
+    // A part that hangs from its mount after the first lethal hit and swings with the truck's movement.
+    class Hanging
+    {
+        public Part part;
+        public Transform pivot, piece;
+        public Vector3 axis;                     // mesh-local hinge axis
+        public float sag, angle, vel;            // degrees; sag = resting angle
+    }
+
+    readonly List<Hanging> hanging = new List<Hanging>();
+    Vector3 lastVelocity;
 
     TruckEntity truck;
     TruckDamage damage;
@@ -62,6 +74,8 @@ public class TruckParts : MonoBehaviour
 
     void OnRepaired()
     {
+        foreach (var h in hanging) if (h.pivot != null) Destroy(h.pivot.gameObject);
+        hanging.Clear();
         foreach (var l in built.Values)
             foreach (var p in l)
             {
@@ -89,14 +103,135 @@ public class TruckParts : MonoBehaviour
             Vector3 lp = transform.InverseTransformPoint(point);
             foreach (var p in list)
             {
-                if (p.state >= 2) continue;
+                if (p.state == 2) continue;
                 float d = Mathf.Sqrt(p.lb.SqrDistance(lp));
                 if (d > reach) continue;
                 float share = Mathf.Lerp(1f, 0.25f, d / reach);
                 p.hp -= dmg * share;
-                if (p.hp <= 0f) Break(p, point);
+                if (p.hp <= 0f)
+                {
+                    if (p.state == 3) Drop(p, point);
+                    else if (CanHang(p.role)) Hang(p);
+                    else Break(p, point);
+                }
+                else if (p.state == 3) KickHanging(p, dmg);
                 else if (p.role == Role.Window && p.state == 0 && p.hp < p.maxHp * 0.6f) Crack(p, point);
             }
+        }
+    }
+
+    // ---------- Hanging parts ----------
+
+    static bool CanHang(Role r) => r == Role.Hood || r == Role.Door || r == Role.Fender || r == Role.Bumper;
+
+    // First lethal hit: the part comes off the body mesh but stays on its hinge edge, swinging, until hit again.
+    void Hang(Part p)
+    {
+        p.state = 3;
+        p.hp = p.maxHp * 0.5f;
+        var tf = p.mf.transform;
+        Bounds b = p.lb;
+        float side = b.center.x >= 0f ? 1f : -1f;
+        Vector3 hinge, axis, want;
+        float deg;
+        switch (p.role)
+        {
+            case Role.Hood:   hinge = new Vector3(b.center.x, b.max.y, b.min.z); axis = Vector3.right; want = Vector3.up; deg = 40f; break;
+            case Role.Door:   hinge = new Vector3(b.center.x, b.center.y, b.max.z); axis = Vector3.up; want = new Vector3(side, 0f, 0f); deg = 50f; break;
+            case Role.Fender: hinge = new Vector3(b.center.x - side * b.extents.x, b.max.y, b.center.z); axis = Vector3.forward; want = new Vector3(side, -0.3f, 0f); deg = 35f; break;
+            default:          hinge = new Vector3(b.center.x + side * b.extents.x, b.center.y, b.center.z); axis = Vector3.forward; want = Vector3.down; deg = 30f; break;
+        }
+        Vector3 r = b.center - hinge;
+        Vector3 moved = Quaternion.AngleAxis(10f, axis) * r - r;
+        if (Vector3.Dot(moved, want) < 0f) deg = -deg;
+
+        Vector3 hingeMesh = tf.InverseTransformPoint(transform.TransformPoint(hinge));
+        Vector3 axisMesh = tf.InverseTransformDirection(transform.TransformDirection(axis)).normalized;
+        var pivot = new GameObject("Hinge_" + p.role).transform;
+        pivot.SetParent(tf, false);
+        pivot.localPosition = hingeMesh;
+        var go = new GameObject("Hanging" + p.role);
+        go.layer = tf.gameObject.layer;
+        go.transform.SetParent(pivot, false);
+        go.transform.localPosition = p.centre - hingeMesh;
+        go.AddComponent<MeshFilter>().sharedMesh = BuildMesh(p, out _);
+        var mr = go.AddComponent<MeshRenderer>();
+        mr.sharedMaterials = p.mf.GetComponent<MeshRenderer>().sharedMaterials;
+        hanging.Add(new Hanging { part = p, pivot = pivot, piece = go.transform, axis = axisMesh, sag = deg, vel = deg * 3f });   // snaps open
+
+        dent.Hide(p.mf, p.verts, p.centre);
+        Vector3 wc = tf.TransformPoint(p.centre);
+        Sfx.Play(Sfx.Id.TruckHit, wc, 1f, 0.8f);
+        ImpactFx.Hit(wc, Vector3.up, Vector3.up, ImpactFx.Surface.Metal, 0.8f);
+        if (p.role == Role.Hood) DetachFront(p);
+    }
+
+    // The hood covers the nose: the grille and lamps in front of it come loose with it instead of floating.
+    void DetachFront(Part hood)
+    {
+        Bounds zone = hood.lb;
+        zone.Expand(0.5f);
+        foreach (var l in built.Values)
+            foreach (var q in l)
+            {
+                if (q.state == 2 || q == hood) continue;
+                if (q.role != Role.Grille && q.role != Role.Headlight && q.role != Role.Lamp) continue;
+                if (!zone.Intersects(q.lb)) continue;
+                Vector3 from = q.mf.transform.TransformPoint(q.centre) - transform.forward * 0.5f;
+                Break(q, from);
+            }
+    }
+
+    void KickHanging(Part p, float dmg)
+    {
+        foreach (var h in hanging) if (h.part == p) h.vel += (Random.value < 0.5f ? -1f : 1f) * Mathf.Clamp(dmg * 3f, 20f, 120f);
+    }
+
+    // Second lethal hit on a hanging part: it flies off from where it swings.
+    void Drop(Part p, Vector3 hitPoint)
+    {
+        p.state = 2;
+        for (int i = hanging.Count - 1; i >= 0; i--)
+        {
+            var h = hanging[i];
+            if (h.part != p) continue;
+            hanging.RemoveAt(i);
+            Vector3 pos = h.piece.position;
+            Vector3 away = pos - hitPoint; away.y = 0f;
+            away = away.sqrMagnitude > 0.01f ? away.normalized : transform.forward;
+            Vector3 truckV = truck.Body != null ? truck.Body.linearVelocity : Vector3.zero;
+            float mass = Mass(p.role);
+            Mesh m = h.piece.GetComponent<MeshFilter>().sharedMesh;
+            Vector3 vel = truckV * 0.7f + away * 3.5f + Vector3.up * 3f + Random.insideUnitSphere * 0.8f;
+            GibPool.ThrowPiece(m, h.piece.GetComponent<MeshRenderer>().sharedMaterials, pos, h.piece.rotation, p.mf.transform.lossyScale,
+                vel, vel.magnitude * mass, mass * 0.6f, mass);
+            Destroy(m, 90f);
+            Destroy(h.pivot.gameObject);
+            ImpactFx.Hit(hitPoint, -away, away, ImpactFx.Surface.Metal, 0.8f);
+            Sfx.Play(Sfx.Id.TruckHit, pos, 1f, 1f);
+            return;
+        }
+    }
+
+    void LateUpdate()
+    {
+        Vector3 v = truck != null && truck.Body != null ? truck.Body.linearVelocity : Vector3.zero;
+        float dt = Time.deltaTime;
+        Vector3 acc = dt > 0f ? (v - lastVelocity) / dt : Vector3.zero;
+        lastVelocity = v;
+        if (hanging.Count == 0 || dt <= 0f) return;
+        float shake = Mathf.Clamp(acc.magnitude, 0f, 40f) + v.magnitude * 0.4f;
+        float t = Time.time;
+        for (int i = 0; i < hanging.Count; i++)
+        {
+            var h = hanging[i];
+            if (h.pivot == null) continue;
+            // Damped spring around the resting sag, shaken by the ride (speed, bumps, braking).
+            float noise = Mathf.PerlinNoise(t * 4f + i * 7.3f, 0.5f) - 0.5f;
+            float force = -90f * (h.angle - h.sag) - 7f * h.vel + noise * shake * 18f;
+            h.vel += force * dt;
+            h.angle += h.vel * dt;
+            h.pivot.localRotation = Quaternion.AngleAxis(h.angle, h.axis);
         }
     }
 
@@ -125,6 +260,7 @@ public class TruckParts : MonoBehaviour
                 vel, vel.magnitude * mass, mass * 0.6f, mass);
             Destroy(m, 90f);
             if (p.role == Role.Headlight) Shards(worldCentre, p.mf, p.mainSub, 4, away, truckV, 0.1f);
+            if (p.role == Role.Hood) DetachFront(p);
             ImpactFx.Hit(hitPoint, -away, away, ImpactFx.Surface.Metal, 0.8f);
         }
         dent.Hide(p.mf, p.verts, p.centre);

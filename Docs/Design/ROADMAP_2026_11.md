@@ -15,9 +15,9 @@ Status: plan only, nothing implemented. Order = suggested execution order. Updat
 ## Batch B: truck visuals
 | # | Item | Notes | Status |
 |---|------|-------|--------|
-| 8 | Platform "over the cabin" slot really above the roof | Per-cab roof height from FBX/bounds; update PL_Kit layouts and weapon-mount cab-lift rule. | todo |
-| 13 | Parts falling off: no floating grille/lamps; hanging stage | Add a "dangling" state (hinge/swing on mount, then falls on next hit); hood falling must take dependants (grille/lamps) or those detach first. See TRUCK_PARTS.md. | todo |
-| 10 | Moving parts: mudflaps, swinging ammo belts | Mudflaps: cheap procedural pendulum driven by speed/accel. Belts: swinging belt mesh on belt-fed guns (Maxim, DShK, ZU-23), pendulum on fire/recoil. Blender request row if a belt model is needed (placeholder first). | todo |
+| 8 | Platform "over the cabin" slot really above the roof | Per-cab roof height from FBX/bounds; update PL_Kit layouts and weapon-mount cab-lift rule. | coded 2026-11-08, untested: ring mount on a cab-roof pedestal (TruckPlatforms.PointsOf/Build) |
+| 13 | Parts falling off: no floating grille/lamps; hanging stage | Add a "dangling" state (hinge/swing on mount, then falls on next hit); hood falling must take dependants (grille/lamps) or those detach first. See TRUCK_PARTS.md. | coded 2026-11-08, untested: hood/door/fender/bumper hang and swing, 2nd hit drops; dropped hood takes grille/lamps (TruckParts) |
+| 10 | Moving parts: mudflaps, swinging ammo belts | Mudflaps: cheap procedural pendulum driven by speed/accel. Belts: swinging belt mesh on belt-fed guns (Maxim, DShK, ZU-23), pendulum on fire/recoil. Blender request row if a belt model is needed (placeholder first). | mudflaps coded 2026-11-08, untested (TruckMudflaps.cs, procedural pendulum); gun ammo belts NOT done (needs belt model, Blender request) |
 
 ## Batch C: PoI / map work (shared code, do together)
 | # | Item | Notes | Status |
@@ -88,3 +88,4 @@ Blender briefs to write early (long lead): buildings (1), crates (25), survivors
 ## Implementation log
 - 2026-11-08: plan written; decisions for 23/3/7/11 recorded; batch H (27-30) added and decided; batch I (31) added; 32-33 added to batch I.
 - 2026-11-08: batch A started: 6, 12, 20, 23 coded (offline compile OK, not play-tested, not committed because the files already had unrelated uncommitted edits); 5 and 9 need more info.
+- 2026-11-08: batch B coded (8, 13, mudflaps of 10); compiles offline, not play-tested.

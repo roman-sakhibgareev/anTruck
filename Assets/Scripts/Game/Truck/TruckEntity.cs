@@ -131,6 +131,7 @@ public class TruckEntity : MonoBehaviour
         if (GetComponent<TruckDent>() == null) gameObject.AddComponent<TruckDent>();
         if (GetComponent<TruckParts>() == null) gameObject.AddComponent<TruckParts>();
         if (GetComponent<EngineVisuals>() == null) gameObject.AddComponent<EngineVisuals>();
+        if (GetComponent<TruckMudflaps>() == null) gameObject.AddComponent<TruckMudflaps>();
         if (GetComponent<AmmoPackVisuals>() == null) gameObject.AddComponent<AmmoPackVisuals>();
         if (Id == 0) SetId(EntityIds.Next());
     }
