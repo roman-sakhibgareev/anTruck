@@ -54,11 +54,15 @@ public class CarrotRod : MonoBehaviour
         mount.localRotation = Quaternion.Euler(-38f, 0f, 0f);   // leans forward and up (local +Z becomes forward-up)
 
         float len = 2.3f * s;
+        bool kitRod = KitModel.Spawn("CARROT_ROD", mount, Vector3.zero, Quaternion.identity, s) != null;
+        if (!kitRod)
+        {
         Part(mount, PrimitiveType.Cube, "Base", new Vector3(0f, -0.05f, -0.1f), new Vector3(0.22f, 0.12f, 0.3f) * s, Color.black);
         var rod = Part(mount, PrimitiveType.Cylinder, "Rod", new Vector3(0f, 0f, len * 0.5f), new Vector3(0.05f, len * 0.5f, 0.05f) * 1f, Wood);
         rod.localRotation = Quaternion.Euler(90f, 0f, 0f);
         rod.localScale = new Vector3(0.05f * s, len * 0.5f, 0.05f * s);
         Part(mount, PrimitiveType.Sphere, "Reel", new Vector3(0.07f * s, 0.02f, 0.25f * s), Vector3.one * 0.12f * s, Color.black);
+        }
 
         // Hanging line + carrot swing about the rod tip.
         var tip = new GameObject("Tip").transform;
@@ -68,6 +72,7 @@ public class CarrotRod : MonoBehaviour
         swing = new GameObject("Swing").transform;
         swing.SetParent(tip, false);
         float drop = 0.9f * s;
+        if (KitModel.Spawn("CARROT", swing, Vector3.zero, Quaternion.identity, s) != null) return;
         var line = Part(swing, PrimitiveType.Cylinder, "Line", new Vector3(0f, -drop * 0.5f, 0f), new Vector3(0.012f, drop * 0.5f, 0.012f), Line);
         var carrot = Part(swing, PrimitiveType.Capsule, "Carrot", new Vector3(0f, -drop - 0.22f * s, 0f), new Vector3(0.16f * s, 0.2f * s, 0.16f * s), Orange);
         carrot.localRotation = Quaternion.identity;

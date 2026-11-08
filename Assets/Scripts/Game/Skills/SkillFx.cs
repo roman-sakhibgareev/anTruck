@@ -83,6 +83,7 @@ public class SkillFx : MonoBehaviour
         var go = new GameObject("CaltropPatch");
         go.transform.position = ground + Vector3.up * 0.03f;
         go.transform.rotation = Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f);
+        if (KitModel.SpawnWith("SKILL_Caltrop_Patch", go.transform, Vector3.zero, Quaternion.identity, Vector3.one, Mat(new Color(0.18f, 0.18f, 0.2f))) != null) return go.transform;
         go.AddComponent<MeshFilter>().sharedMesh = patchMesh;
         var r = go.AddComponent<MeshRenderer>();
         r.sharedMaterial = Mat(new Color(0.18f, 0.18f, 0.2f));
@@ -175,16 +176,21 @@ public class SkillFx : MonoBehaviour
         var inst = Instance;
         if (inst.iceCount >= MaxIce) return;
         inst.iceCount++;
-        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-        Destroy(go.GetComponent<Collider>());
-        go.name = "IceChunk";
+        var iceMat = Mat(new Color(0.65f, 0.9f, 1f, 0.55f));
+        var go = new GameObject("IceChunk");
         go.transform.position = feet + Vector3.up * (antHeight * 0.35f);
         go.transform.rotation = Quaternion.Euler(UnityEngine.Random.Range(-8f, 8f), UnityEngine.Random.Range(0f, 90f), UnityEngine.Random.Range(-8f, 8f));
         go.transform.localScale = new Vector3(antHeight * 1.2f, antHeight * 0.8f, antHeight * 1.6f);
-        var r = go.GetComponent<Renderer>();
-        r.sharedMaterial = Mat(new Color(0.65f, 0.9f, 1f, 0.55f));
-        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        r.receiveShadows = false;
+        if (KitModel.SpawnWith("SKILL_Ice_Slab", go.transform, Vector3.zero, Quaternion.identity, Vector3.one, iceMat) == null)
+        {
+            var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(cube.GetComponent<Collider>());
+            cube.transform.SetParent(go.transform, false);
+            var r = cube.GetComponent<Renderer>();
+            r.sharedMaterial = iceMat;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            r.receiveShadows = false;
+        }
         inst.Add(go, SkillInfo.FrostStun, null).onEnd = () => inst.iceCount--;
     }
 

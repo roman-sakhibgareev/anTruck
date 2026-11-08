@@ -35,15 +35,29 @@ public class EngineVisuals : MonoBehaviour
         if (engine.EngineIndex == 0 && engine.Stage < 2) return;
         EnsureMaterials();
         float front = spec.zFront;
+        float ks = spec.halfWidth / 0.97f;   // the Blender kit is GAZ-AA sized
         if (engine.EngineIndex > 0)
+        {
+            if (!Kit("ENG_Swap_Block", new Vector3(0f, spec.height * 0.62f - 0.14f, front - 0.9f), ks))
             Piece(PrimitiveType.Cube, dark, new Vector3(0f, spec.height * 0.62f, front - 0.9f), new Vector3(spec.halfWidth * 1.1f, 0.28f, 1.1f), Vector3.zero);
+        }
         if (engine.Stage >= 2)
         {
             float x = spec.halfWidth + 0.05f;
+            if (!Kit("ENG_Stage2_Exhaust", new Vector3(x, spec.cabRoof * 0.85f - 0.45f, spec.cabRear + 0.1f), ks))
             Piece(PrimitiveType.Cylinder, steel, new Vector3(x, spec.cabRoof * 0.85f, spec.cabRear + 0.1f), new Vector3(0.12f, 0.9f, 0.12f), Vector3.zero);
         }
-        if (engine.Stage >= 3)
+        if (engine.Stage >= 3 && !Kit("ENG_Stage3_Turbo", new Vector3(-spec.halfWidth * 0.45f, spec.height * 0.72f - 0.1f, front - 0.9f), ks))
             Piece(PrimitiveType.Cylinder, steel, new Vector3(-spec.halfWidth * 0.45f, spec.height * 0.72f, front - 0.9f), new Vector3(0.3f, 0.2f, 0.3f), new Vector3(0f, 0f, 90f));
+    }
+
+    // The Blender kit piece (Assets/Resources/Kit), origin = mount point; false when the file is missing.
+    bool Kit(string name, Vector3 position, float scale)
+    {
+        var go = KitModel.Spawn(name, transform, position, Quaternion.identity, scale);
+        if (go == null) return false;
+        built.Add(go);
+        return true;
     }
 
     void Piece(PrimitiveType type, Material material, Vector3 position, Vector3 scale, Vector3 euler)

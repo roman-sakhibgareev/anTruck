@@ -18,6 +18,20 @@ public static class KitModel
         return go;
     }
 
+    // Same, but every renderer gets the one given material (effects with their own transparent / flat material).
+    public static GameObject SpawnWith(string name, Transform parent, Vector3 localPos, Quaternion localRot, Vector3 scale, Material mat)
+    {
+        var prefab = Resources.Load<GameObject>("Kit/" + name);
+        if (prefab == null) return null;
+        var go = Object.Instantiate(prefab, parent, false);
+        go.name = name;
+        go.transform.localPosition = localPos;
+        go.transform.localRotation = localRot;
+        go.transform.localScale = scale;
+        foreach (var r in go.GetComponentsInChildren<Renderer>(true)) { r.sharedMaterial = mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; }
+        return go;
+    }
+
     public static void Recolor(GameObject go)
     {
         foreach (var r in go.GetComponentsInChildren<Renderer>(true))
