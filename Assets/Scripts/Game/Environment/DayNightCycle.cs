@@ -91,6 +91,7 @@ public class DayNightCycle : MonoBehaviour
         var go = new GameObject("Environment");
         go.AddComponent<DayNightCycle>();
         go.AddComponent<WeatherSystem>();
+        go.AddComponent<AntEyeGlow>();
     }
 
     void Awake() { Instance = this; }

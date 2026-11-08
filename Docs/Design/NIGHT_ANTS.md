@@ -44,3 +44,4 @@ At night the ants are **bolder near their hills and send smaller raids sooner; f
 ## Implementation log
 - 2026-10-09: first version (settings, `NightMods`, wiring, debug menu, this doc).
 - 2026-10-10: Request #7 checked: the agent left it open; ant eyes have their own material (`A_Eye`, hopper `A_MutEye`), no UVs, so the plan is to enable Emission on that material in Unity (see ANTS_README sect. 13). Not done in this pass.
+- 2026-11-08: request #7 done Unity-side: Environment/AntEyeGlow.cs lights the A_Eye / A_MutEye / giant eye materials red by DayNightCycle.Night (emission confirmed set at 23:00; the glow on live ants not seen).
