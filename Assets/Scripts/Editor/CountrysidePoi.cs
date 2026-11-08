@@ -282,7 +282,7 @@ public static partial class CountrysideBuilder
         // Take the colours from the road tiles (Road_Asphalt_Straight / _Worn) so it matches the showcase pieces.
         Prop("Road_Asphalt_Straight");
         Prop("Road_Asphalt_Worn");
-        if (!Palette.ContainsKey(AsphaltMat)) Palette[AsphaltMat] = new Color(0.24f, 0.24f, 0.25f);
+        Palette[AsphaltMat] = new Color(0.12f, 0.12f, 0.135f);   // fixed dark neutral: the tile colours read brown next to the dirt
         if (!Palette.ContainsKey(AsphaltOldMat)) Palette[AsphaltOldMat] = new Color(0.33f, 0.32f, 0.31f);
         if (!Palette.ContainsKey(LineMat)) Palette[LineMat] = new Color(0.86f, 0.86f, 0.8f);
 
@@ -295,7 +295,7 @@ public static partial class CountrysideBuilder
             km += Ribbon(r.points, r.halfWidth, 0.02f + (index++ % 4) * 0.004f, r.main, AsphaltMat, true);
         }
         foreach (var r in lay.poiRoads)
-            if (r.asphalt) km += Ribbon(r.points, r.halfWidth, 0.025f, false, AsphaltMat, false);
+            if (r.asphalt) km += Ribbon(r.points, r.halfWidth, 0.06f, r.halfWidth >= 5f, AsphaltMat, false, r.halfWidth * 2f + 2f);
         foreach (var plan in lay.poiPlans)
             foreach (var pz in plan.plazas) PavePlaza(plan, pz.center, pz.half);
         Debug.Log($"Asphalt: {km / 1000f:0.0} km of paved road.");
@@ -313,7 +313,7 @@ public static partial class CountrysideBuilder
     static float Sq(float x) => x * x;
 
     // Returns the paved length in metres.
-    static float Ribbon(List<Vector2> pts, float hw, float lift, bool dashed, string mat, bool clip)
+    static float Ribbon(List<Vector2> pts, float hw, float lift, bool dashed, string mat, bool clip, float dashClear = 0f)
     {
         if (pts == null || pts.Count < 2) return 0f;
         const float Step = 3f;
@@ -390,9 +390,9 @@ public static partial class CountrysideBuilder
             Quad(buf, V(l0, 0f), c0, c1, V(l1, 0f), Vector3.up);
             Quad(buf, c0, V(r0, 0f), V(r1, 0f), c1, Vector3.up);
             paved += segLen[i];
-            if (dashed && i % 2 == 0)
+            if (dashed && i % 2 == 0 && (s[i] - pts[0]).magnitude > dashClear && (s[i + 1] - pts[pts.Count - 1]).magnitude > dashClear)
             {
-                const float lw = 0.07f;
+                float lw = hw >= 5f ? 0.16f : 0.07f;
                 var line = Mat(chunk, LineMat);
                 Quad(line, V(s[i] + nrm[i] * lw, 0.02f), V(s[i] - nrm[i] * lw, 0.02f), V(s[i + 1] - nrm[i + 1] * lw, 0.02f), V(s[i + 1] + nrm[i + 1] * lw, 0.02f), Vector3.up);
             }

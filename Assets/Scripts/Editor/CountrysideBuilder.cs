@@ -183,8 +183,11 @@ public static partial class CountrysideBuilder
                 foreach (var r in plan.roads)
                 {
                     var pr = new Road { halfWidth = r.halfWidth, main = false, asphalt = true };
-                    pr.points.Add(plan.World(r.a));
-                    pr.points.Add(plan.World(r.b));
+                    // Run each street on by its half-width at both ends: corners and T-junctions of the ring roads
+                    // come out filled square instead of notched, and a street reaches the far edge of the one it joins.
+                    Vector2 ra = r.a, rb = r.b, rd = (rb - ra).normalized;
+                    pr.points.Add(plan.World(ra - rd * r.halfWidth));
+                    pr.points.Add(plan.World(rb + rd * r.halfWidth));
                     L.poiRoads.Add(pr);
                 }
                 foreach (var pz in plan.plazas)
