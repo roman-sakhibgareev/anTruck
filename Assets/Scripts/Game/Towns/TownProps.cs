@@ -115,6 +115,26 @@ public static class TownProps
         Color[] coats = { new Color(0.35f, 0.4f, 0.3f), new Color(0.5f, 0.32f, 0.2f), new Color(0.25f, 0.3f, 0.45f), new Color(0.45f, 0.45f, 0.4f) };
         var coat = M("Mat_Survivor_Coat" + (variant & 3), coats[variant & 3], 0.1f);
         var skin = M("Mat_Survivor_Skin", new Color(0.8f, 0.62f, 0.5f), 0.1f);
+        // Blender figure (Assets/Resources/Survivors, REQUESTS row 55); the primitives below are the fallback.
+        var model = Resources.Load<GameObject>("Survivors/Survivor_" + "ABCD"[variant & 3] + "_Sit");
+        if (model != null)
+        {
+            var fig = Object.Instantiate(model, root.transform, false);
+            fig.name = "Model";
+            var mdark = M("Mat_Survivor_Dark", new Color(0.14f, 0.13f, 0.12f), 0.1f);
+            var mhair = M("Mat_Survivor_Hair", new Color(0.2f, 0.14f, 0.1f), 0.1f);
+            foreach (var r in fig.GetComponentsInChildren<Renderer>())
+            {
+                var mats = r.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                {
+                    string n = mats[i] != null ? mats[i].name : "";
+                    mats[i] = n.Contains("Coat") ? coat : n.Contains("Skin") ? skin : n.Contains("Hair") ? mhair : mdark;
+                }
+                r.sharedMaterials = mats;
+            }
+            return root;
+        }
         Prim(PrimitiveType.Cube, root.transform, new Vector3(0f, 0.15f, 0f), new Vector3(0.45f, 0.25f, 0.5f), coat);        // legs, crossed
         Prim(PrimitiveType.Cube, root.transform, new Vector3(0f, 0.55f, -0.05f), new Vector3(0.42f, 0.5f, 0.28f), coat);    // torso
         Prim(PrimitiveType.Sphere, root.transform, new Vector3(0f, 0.97f, -0.02f), Vector3.one * 0.26f, skin);              // head

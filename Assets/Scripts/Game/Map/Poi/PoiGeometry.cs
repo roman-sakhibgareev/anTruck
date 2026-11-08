@@ -165,6 +165,7 @@ public static class PoiGeometry
 
         Slabs(m, W, D, F, fh, s.roof == PoiRoof.Flat);
         Roof(m, s, W, D, Y0 + H);
+        Details(m, s, faces, W, D, F, fh, H);
         if (s.portico) Portico(m, s, W, D, H, plinthDepth);
         else if (PublicDoor(s.role) && s.role != PoiRole.Bunker && s.role != PoiRole.Checkpoint) Canopy(m, D);
         if (s.role == PoiRole.Bunker)
@@ -172,6 +173,84 @@ public static class PoiGeometry
             m.Begin(PoiMesh.MatDark, PoiPart.Detail);
             m.BoxMinMax(new Vector3(-W * 0.3f - 0.6f, Y0 + H, -0.6f), new Vector3(-W * 0.3f + 0.6f, Y0 + H + 1.6f, 0.6f));
             m.BoxMinMax(new Vector3(W * 0.3f - 0.6f, Y0 + H, -0.6f), new Vector3(W * 0.3f + 0.6f, Y0 + H + 1.2f, 0.6f));
+            m.End();
+        }
+    }
+
+    // 60s-80s Soviet detailing (ROADMAP_2026_11 item 1): balconies on the rear of panel blocks, door canopies, a stair head,
+    // roof vents and a TV antenna, a shop / club sign board on posts. All Detail parts, so they fall off with the damage stages.
+    static void Details(PoiMesh m, PoiBuildingSpec s, Wall[] faces, float W, float D, int F, float fh, float H)
+    {
+        bool panel = s.role == PoiRole.Khrushchevka || s.role == PoiRole.Block || s.role == PoiRole.Dormitory;
+        float h1 = Hash(Mathf.RoundToInt(s.pos.x * 10f), Mathf.RoundToInt(s.pos.y * 10f));
+        float top = Y0 + H;
+        if (panel && F >= 2 && fh <= 3.4f)
+        {
+            // Balconies: every second bay of the rear face above the ground floor; slab, front rail, side cheeks.
+            var w = faces[2];
+            int n = Mathf.Max(1, Mathf.RoundToInt(w.L / 3.1f));
+            float bw = w.L / n;
+            for (int i = 1; i < n - 1; i += 2)
+            {
+                float uc = -w.L * 0.5f + (i + 0.5f) * bw;
+                for (int f = 1; f < F; f++)
+                {
+                    float yb = Y0 + f * fh;
+                    m.Begin(PoiMesh.MatTrim, PoiPart.Detail);
+                    WallBox(m, w, uc - 1.1f, uc + 1.1f, yb - 0.05f, yb + 0.12f, 1.1f, 1.1f);                    // slab
+                    WallBox(m, w, uc - 1.1f, uc + 1.1f, yb + 0.12f, yb + 1.05f, 0.1f, 1.1f);                    // front rail panel
+                    WallBox(m, w, uc - 1.1f, uc - 1.0f, yb + 0.12f, yb + 1.05f, 1.1f, 1.1f);                    // cheeks
+                    WallBox(m, w, uc + 1.0f, uc + 1.1f, yb + 0.12f, yb + 1.05f, 1.1f, 1.1f);
+                    m.End();
+                }
+            }
+        }
+        // Door canopies over the rear doors of a khrushchyovka (a thin slab on two short posts).
+        if (s.role == PoiRole.Khrushchevka)
+        {
+            var w = faces[2];
+            int n = Mathf.Max(1, Mathf.RoundToInt(w.L / 3.1f));
+            float bw = w.L / n;
+            for (int i = 2; i < n - 1; i += 4)
+            {
+                float uc = -w.L * 0.5f + (i + 0.5f) * bw;
+                m.Begin(PoiMesh.MatTrim, PoiPart.Detail);
+                WallBox(m, w, uc - 1.3f, uc + 1.3f, Y0 + 2.75f, Y0 + 2.95f, 1.4f, 1.4f);
+                m.End();
+            }
+        }
+        if (s.roof == PoiRoof.Flat && (panel || s.role == PoiRole.School || s.role == PoiRole.Admin || s.role == PoiRole.Council))
+        {
+            float sx = (h1 - 0.5f) * W * 0.5f;
+            m.Begin(PoiMesh.MatTrim, PoiPart.Detail);
+            if (W > 10f && D > 8f)
+            {
+                m.BoxMinMax(new Vector3(sx - 1.6f, top + 0.7f, -1.4f), new Vector3(sx + 1.6f, top + 2.9f, 1.4f));              // stair / lift head
+                m.BoxMinMax(new Vector3(-W * 0.3f - 0.5f, top + 0.7f, D * 0.2f), new Vector3(-W * 0.3f + 0.5f, top + 1.5f, D * 0.2f + 0.8f));   // vents
+                m.BoxMinMax(new Vector3(W * 0.3f - 0.5f, top + 0.7f, -D * 0.2f - 0.8f), new Vector3(W * 0.3f + 0.5f, top + 1.5f, -D * 0.2f));
+            }
+            m.End();
+            if (panel)
+            {
+                // TV antenna: mast and three crossbars at the end of the roof.
+                float ax = W * 0.5f - 1.5f;
+                m.Begin(PoiMesh.MatDark, PoiPart.Detail);
+                m.BoxMinMax(new Vector3(ax - 0.04f, top + 0.7f, -0.04f), new Vector3(ax + 0.04f, top + 4.2f, 0.04f));
+                for (int k = 0; k < 3; k++)
+                    m.BoxMinMax(new Vector3(ax - 0.03f, top + 2.6f + k * 0.5f, -0.6f + k * 0.1f), new Vector3(ax + 0.03f, top + 2.66f + k * 0.5f, 0.6f - k * 0.1f));
+                m.End();
+            }
+        }
+        // Sign board over the entrance (a long board on two posts at the roof edge): shops, clubs, canteens, culture houses.
+        if ((s.role == PoiRole.Shop || s.role == PoiRole.Club || s.role == PoiRole.Canteen || s.role == PoiRole.CultureHouse) && s.roof == PoiRoof.Flat)
+        {
+            float bwid = Mathf.Min(W * 0.6f, 9f), z = D * 0.5f - 0.5f;
+            m.Begin(PoiMesh.MatDark, PoiPart.Detail);
+            m.BoxMinMax(new Vector3(-bwid * 0.5f, top + 1.0f, z - 0.15f), new Vector3(bwid * 0.5f, top + 2.3f, z + 0.15f));
+            m.End();
+            m.Begin(PoiMesh.MatTrim, PoiPart.Detail);
+            m.BoxMinMax(new Vector3(-bwid * 0.5f + 0.2f, top + 0.7f, z - 0.1f), new Vector3(-bwid * 0.5f + 0.35f, top + 1.0f, z + 0.1f));
+            m.BoxMinMax(new Vector3(bwid * 0.5f - 0.35f, top + 0.7f, z - 0.1f), new Vector3(bwid * 0.5f - 0.2f, top + 1.0f, z + 0.1f));
             m.End();
         }
     }
