@@ -952,7 +952,7 @@ public partial class AnthillSystem : MonoBehaviour
                 Raid b = raids[j];
                 // Roaming and chasing raids join up (a roaming raid next to an attack joins it); storming only with storming.
                 bool stateOk = b.state == a.state || (a.state != RaidState.Siege && b.state != RaidState.Siege);
-                if (!stateOk || b.destination != null || b.hunter || b.muster != null || b.giants != a.giants
+                if (!stateOk || b.destination != null || b.hunter || b.muster != null || b.giants != a.giants || b.allGiants != a.allGiants
                     || (a.tactic == AntTactic.Retreat) != (b.tactic == AntTactic.Retreat)
                     || FlatDistance(a.position, b.position) > settings.raidMergeRadius) continue;
                 if (a.giants && settings.giantRaidMax > 0 && a.Population + b.Population > settings.giantRaidMax) continue;
@@ -1088,6 +1088,7 @@ public partial class AnthillSystem : MonoBehaviour
 
     Anthill CreateAnthill(Vector3 pos, int level, int id = 0, float queenHealth = -1f, bool hive = false, int kind = -1)
     {
+        if (id == 0 && !hive) pos = PoiCentreSpot(pos, 0);   // inside a POI: from its middle outwards
         pos.y = ants.GroundHeight(pos);
         var h = new Anthill
         {
@@ -1633,8 +1634,14 @@ public partial class AnthillSystem : MonoBehaviour
         {
             var h = anthills[i];
             if (h.IsRuins) continue;
-            if (FlatDistance(point, h.position) <= h.radius + radius && point.y - h.position.y <= h.view.Height + radius)
-                DamageAnthill(h, damage, sourceId);
+            float flat = FlatDistance(point, h.position);
+            if (flat <= h.radius + radius && point.y - h.position.y <= h.view.Height + radius)
+            {
+                // Distance from the blast to the hill's surface: full damage at the centre, 50% at the radius.
+                float dealt = damage * ProjectileSystem.BlastFactor(Mathf.Max(0f, flat - h.radius), radius);
+                DamageAnthill(h, dealt, sourceId);
+                DamageNumbersFx.Show(h.id, point + Vector3.up * 1.5f, dealt, DamageNumbersFx.Kind.Explosion, false);
+            }
         }
         SplashMounds(point, radius, damage);
     }
@@ -1770,9 +1777,19 @@ public partial class AnthillSystem : MonoBehaviour
     {
         Vector3 offset = SpawnOffset(g);
         var variant = RollVariant(g, role);
+        // Giants of a hive leave one by one: a giant waits until the previous one has cleared the entrance.
+        int giantRoll = -1;
+        if (g is Anthill && g.giants && role == AntRoleType.Soldier)
+        {
+            if (g.pendingGiant < 0) g.pendingGiant = ants.RollHiveGiant(g) ? 1 : 0;
+            giantRoll = g.pendingGiant;
+            if (giantRoll == 1 && Time.time < g.nextGiantOut) return false;
+        }
         if (g.SpawnSpot(role, out Vector3 pos, out Vector3 heading))
         {
-            var ant = ants.SpawnForGroup(pos, g, offset, role, variant);
+            var ant = ants.SpawnForGroup(pos, g, offset, role, variant, giantRoll);
+            if (giantRoll == 1) g.nextGiantOut = Time.time + settings.giantEntranceInterval;
+            g.pendingGiant = -1;
             ants.Emerge(ant, pos, heading, g.spawnPath);
             return true;
         }
