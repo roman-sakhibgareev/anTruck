@@ -29,10 +29,12 @@ public static class WorldActions
     public static IDamageable Find(int id) => targets.TryGetValue(id, out var t) ? t : null;
 
     // Damage 'amount' to entity 'targetId', caused by entity 'sourceId' (0 = world).
-    public static bool ApplyDamage(int targetId, float amount, int sourceId)
+    // 'tag' names the damage kind for the session log ("ram", "bite", "spike", "impact"; untagged = "other").
+    public static bool ApplyDamage(int targetId, float amount, int sourceId, string tag = null)
     {
         var target = Find(targetId);
         if (target == null || !target.IsAlive || amount <= 0f) return false;
+        if (target is TruckHealth) SessionLog.Hurt(tag, amount);
         target.TakeDamage(amount, sourceId);
         return true;
     }
@@ -92,7 +94,7 @@ public static class WorldActions
         if (towers == null || tower < 0 || tower >= towers.Towers.Count) return false;
         var t = towers.Towers[tower];
         var part = towers.Weapons().Find(p => p.id == partId);
-        if (part == null || t.part == part || t.structure.destroyed || !game.baseController.TrySpend(part.price)) return false;
+        if (part == null || t.part == part || t.structure.destroyed || TownSystem.LockReason(part) != null || !game.baseController.TrySpend(part.FullPrice)) return false;
         towers.SetGun(t, part);
         game.Save();
         return true;
@@ -184,6 +186,19 @@ public static class WorldActions
         game.Save();
         return true;
     }
+
+    // ---------- Giga magnet (ROADMAP_2026_11 item 7) ----------
+
+    public static bool TryBuildMagnet(int playerId)
+    {
+        var defense = DefenseFor(playerId, out var game);
+        if (defense == null || GigaMagnet.Built || !game.baseController.TrySpend(GigaMagnet.Price)) return false;
+        GigaMagnet.Build();
+        game.Save();
+        return true;
+    }
+
+    public static bool TryFireMagnet(int playerId) => DefenseFor(playerId, out _) != null && GigaMagnet.Fire();
 
     // ---------- Command center / mini-nuke (COMMAND_CENTER_NUKE.md) ----------
 

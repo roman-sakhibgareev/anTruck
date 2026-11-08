@@ -538,6 +538,7 @@ public class BaseDefense : MonoBehaviour
         if (Mines != null) Mines.ResetAll();
         if (Command != null) Command.ResetAll();
         if (Radar != null) Radar.ResetAll();
+        GigaMagnet.Reset();
         LayoutChanged?.Invoke();
     }
 
@@ -556,6 +557,8 @@ public class BaseDefense : MonoBehaviour
         if (Mines != null) Mines.Capture(state);
         if (Command != null) Command.Capture(state);
         if (Radar != null) Radar.Capture(state);
+        state.magnetBuilt = GigaMagnet.Built;
+        state.magnetCooldown = GigaMagnet.Cooldown;
     }
 
     public void Restore(BaseState state)
@@ -581,6 +584,7 @@ public class BaseDefense : MonoBehaviour
         if (Mines != null) Mines.Restore(state);
         if (Command != null) Command.Restore(state);
         if (Radar != null) Radar.Restore(state);
+        GigaMagnet.Restore(state.magnetBuilt, state.magnetCooldown);
         LayoutChanged?.Invoke();
         if (state.structureHealth == null || state.structureHealth.Length != structures.Count) return;
         for (int i = 0; i < structures.Count; i++) SetHealth(structures[i], state.structureHealth[i]);

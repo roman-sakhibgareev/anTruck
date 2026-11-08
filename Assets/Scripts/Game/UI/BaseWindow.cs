@@ -642,6 +642,7 @@ public class BaseWindow
         if (cc == null) { hint.text = "Штаб недоступен"; return; }
         hint.text = "Радар показывает карту вокруг базы. Ракетный удар: цель не ближе " + WarheadInfo.MinRange(WarheadKind.Iskander).ToString("0") + "-" + WarheadInfo.MinRange(WarheadKind.Nuke).ToString("0") + " м от базы и грузовика (у каждой ракеты своё)";
         RadarCard(d);
+        MagnetCard();
         var card = Card(170f);
         Info(card, "Командный центр\n" + SovietUI.Rich.Small(cc.Built ? SovietUI.Rich.Ok("построен") + "\nРадар, антенна и ракетная шахта на территории базы" : "Не построен\n" + SovietUI.Rich.Mute("Нужен для запуска ракет"), 21));
         Buy(card, cc.Built ? "Построен" : $"Построить\n{BaseUpgrades.CommandCenterPrice} био", !cc.Built && Storage >= BaseUpgrades.CommandCenterPrice, () => WorldActions.TryBuildCommandCenter(PlayerId));
@@ -677,6 +678,19 @@ public class BaseWindow
         card = Card(170f);
         Info(card, "Перезарядка: " + WarheadInfo.Name(rushKind) + "\n" + SovietUI.Rich.Small($"Осталось: {SovietUI.Rich.Hi(CommandCenter.FormatTime(cc.CooldownLeft))}\nСрочная подготовка ракеты за био: цена падает по мере перезарядки", 21));
         Buy(card, $"Ускорить\n{rush} био", Storage >= rush, () => WorldActions.TryRushCooldown(PlayerId, rushKind));
+    }
+
+    // Giga magnet (ROADMAP_2026_11 item 7): pulls every loose orb to the truck; reload in game time.
+    void MagnetCard()
+    {
+        var card = Card(170f);
+        string now = !GigaMagnet.Built ? "Не построен\n" + SovietUI.Rich.Mute("Притягивает к грузовику все шарики на карте (био и опыт)")
+            : GigaMagnet.Pulling ? SovietUI.Rich.Ok("тянет шарики") + $"\nещё {Mathf.CeilToInt(GigaMagnet.PullLeft)} с"
+            : GigaMagnet.Cooldown > 0f ? SovietUI.Rich.Ok("построен") + $"\nПерезарядка: {SovietUI.Rich.Hi(CommandCenter.FormatTime(GigaMagnet.Cooldown))}"
+            : SovietUI.Rich.Ok("готов");
+        Info(card, "Гига-магнит\n" + SovietUI.Rich.Small(now, 21));
+        if (!GigaMagnet.Built) Buy(card, $"Построить\n{GigaMagnet.Price} био", Storage >= GigaMagnet.Price, () => WorldActions.TryBuildMagnet(PlayerId));
+        else Buy(card, GigaMagnet.Ready ? "Включить" : GigaMagnet.Pulling ? "Работает" : "Перезарядка", GigaMagnet.Ready, () => WorldActions.TryFireMagnet(PlayerId));
     }
 
     // Base radar (MAP_INTEL.md): live map around the base and a sector sweep further out.

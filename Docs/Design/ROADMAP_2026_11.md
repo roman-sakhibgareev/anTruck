@@ -50,8 +50,8 @@ Notes: check how the quest chain stores progress in saves (old saves mid-quest-2
 ## Batch F: new systems
 | # | Item | Notes | Status |
 |---|------|-------|--------|
-| 7 | Base upgrade: Giga magnet | Activated ability, price + cooldown balanced vs economy (Balance sliders). Performance: do NOT move all orbs in one frame or physics; spread over frames (budgeted N orbs/frame), pull via simple lerp/curve with no colliders, merge orbs into value packets on arrival, cap simultaneous flying orbs, and despawn on reach. Depends on 6 (more orbs alive). | todo |
-| 11 | Draw distance: "Giga" and "SuperShmupa" levels | Extend GraphicsApplier enum (append-only, saves). Ants far: LOD with static pose/low-rate animation, billboard or simple mesh, GPU instancing. Needs a perf test with a stress polygon (FPS stress polygon). | todo |
+| 7 | Base upgrade: Giga magnet | Activated ability, price + cooldown balanced vs economy (Balance sliders). Performance: do NOT move all orbs in one frame or physics; spread over frames (budgeted N orbs/frame), pull via simple lerp/curve with no colliders, merge orbs into value packets on arrival, cap simultaneous flying orbs, and despawn on reach. Depends on 6 (more orbs alive). | coded, compiles, not play-tested |
+| 11 | Draw distance: "Giga" and "SuperShmupa" levels | Extend GraphicsApplier enum (append-only, saves). Ants far: LOD with static pose/low-rate animation, billboard or simple mesh, GPU instancing. Needs a perf test with a stress polygon (FPS stress polygon). | coded, compiles, not play-tested |
 
 ## Batch G: render bug investigation
 | # | Item | Notes | Status |
@@ -93,3 +93,4 @@ Blender briefs to write early (long lead): buildings (1), crates (25), survivors
 - 2026-11-08: batch H coded: 27/29 (level-up hint + two-line stamps), 28 (KillStreak downgrade), 30 (UpgradeSystem super offer at level 25, TruckState.superCard/superBreath, pierce+1 in ProjectileSystem.Fire, extra pick per level-up; "+1 card choice" read as one more pick per level-up). 4, 5 done. Not play-tested.
 - 2026-11-08: 33 coded (queen hit-spill interval 0.25->0.5 s, trail gaps x2). 32/31: ants are blocked only by PoiBuilding boxes (PushOut), not trees/village props; fast steps could tunnel through a wall (shallowest-axis push) -> AntManager.PushOutOfBuildings sub-steps. Trees: ants have no tree collision at all (open question). Not play-tested.
 - 2026-11-08: quest chain 14-18 coded in StartQuest (defend 6 -> angry 3 hills + 3 queens -> prepared radar mk1 + wall layer -> Штаб -> warhead have + launch; sequential, polled by StartQuest.Tick 1 Hz, HUD board shows the current one). Old saves: defend goal 10->6, queens start at 0. Rewards = share of the opening quest full reward (StartQuest.RewardShare).
+- 2026-11-08: 7 coded (GIGA_MAGNET.md). 11 coded as two extra steps of the day view-distance slider (halves 7, 8 = x3.6, x4.32; camera far clip follows fog end); far-ant LOD change NOT done (ant view slider already goes to x10).

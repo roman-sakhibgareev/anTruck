@@ -112,6 +112,9 @@ public class BaseState
     public float iskanderCooldown, clusterCooldown;
     // MAP_INTEL.md: base radar tier (0 = not built; old saves lack it).
     public int radarTier;
+    // ROADMAP_2026_11 item 7: giga magnet (old saves: not built).
+    public bool magnetBuilt;
+    public float magnetCooldown;
     // Truck models found on the map and towed to the base (TruckSpecs ids).
     public string[] unlockedTrucks = new string[0];
 }

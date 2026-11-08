@@ -85,7 +85,7 @@ public class BiomassSystem : MonoBehaviour
         t.IsAlive && (xp ? t.Experience != null && t.PlayerId != 0 : t.Cargo != null && !t.Cargo.IsFull);
 
     // Nearest truck that can take this pickup and has it inside its (card-boosted) radius.
-    TruckEntity FindCollector(Vector3 pos, bool xp, bool manual)
+    TruckEntity FindCollector(Vector3 pos, bool xp, bool manual, bool magnet = false)
     {
         TruckEntity best = null;
         float bestSq = float.MaxValue;
@@ -94,7 +94,7 @@ public class BiomassSystem : MonoBehaviour
         {
             var t = all[i];
             if (!CanCollect(t, xp)) continue;
-            float radius = manual ? ManualPickupRadius : economy.pickupRadius * (t.Stats != null ? t.Stats.OrbPickupRadiusMultiplier : 1f);
+            float radius = magnet && t.PlayerId != 0 ? 100000f : manual ? ManualPickupRadius : economy.pickupRadius * (t.Stats != null ? t.Stats.OrbPickupRadiusMultiplier : 1f);
             Vector3 d = t.transform.position - pos;
             float sq = d.x * d.x + d.z * d.z;
             if (sq < radius * radius && sq < bestSq)
@@ -120,14 +120,14 @@ public class BiomassSystem : MonoBehaviour
         SessionLog.Event("pickup", SessionLog.At(p.ground, "kind", xp ? "xp" : "bio", "amount", amount, "src", p.src ?? "other"));
     }
 
-    public void DropXp(Vector3 position, int amount) => Drop(position, amount, true);
+    public void DropXp(Vector3 position, int amount, bool keepHeight = false) => Drop(position, amount, true, keepHeight);
 
-    public void Drop(Vector3 position, int amount, bool xp = false)
+    public void Drop(Vector3 position, int amount, bool xp = false, bool keepHeight = false)
     {
         if (amount <= 0) return;
         // One orb per drop, carrying the whole amount (fewer objects; size/model tier scale with the value).
         float a = (float)rng.NextDouble() * Mathf.PI * 2f, d = Mathf.Sqrt((float)rng.NextDouble()) * 0.5f;
-        Spawn(position + new Vector3(Mathf.Cos(a) * d, 0f, Mathf.Sin(a) * d), amount, xp);
+        Spawn(position + new Vector3(Mathf.Cos(a) * d, 0f, Mathf.Sin(a) * d), amount, xp, keepHeight);
     }
 
     // Debug: scatter count single-unit orbs (half bio, half XP) 15-45 m around the truck to test merging/perf.
@@ -146,14 +146,14 @@ public class BiomassSystem : MonoBehaviour
         for (int i = active.Count - 1; i >= 0; i--) Release(i);
     }
 
-    void Spawn(Vector3 position, int amount, bool xp)
+    void Spawn(Vector3 position, int amount, bool xp, bool keepHeight = false)
     {
         bool big = amount >= BigAmount && GetModel(xp, BigVariant) != null;
         int variant = big ? BigVariant : rng.Next(Variants);
         int key = (xp ? 100 : 0) + variant;
         Transform t = Acquire(key, xp, variant);
         var ants = AntManager.Instance;
-        position.y = ants != null ? ants.GroundHeight(position) : position.y;
+        if (!keepHeight) position.y = ants != null ? ants.GroundHeight(position) : position.y;
         t.position = position;
         ApplyScale(t, amount, big);
         t.gameObject.SetActive(true);
@@ -267,6 +267,9 @@ public class BiomassSystem : MonoBehaviour
     {
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
+        GigaMagnet.Tick(dt);
+        bool pulling = GigaMagnet.Pulling;
+        int fxBudget = 20;   // sounds + bursts per frame while the magnet empties the field
 
         mergeTimer += dt;
         if (mergeTimer >= MergeInterval)
@@ -292,7 +295,7 @@ public class BiomassSystem : MonoBehaviour
             if (p.collector != null && !CanCollect(p.collector, p.xp)) p.collector = null;
             if (p.collector == null)
             {
-                p.collector = FindCollector(pos, p.xp, p.manual);
+                p.collector = FindCollector(pos, p.xp, p.manual, pulling);
             }
             if (p.collector != null)
             {
@@ -303,11 +306,14 @@ public class BiomassSystem : MonoBehaviour
                     if (trail != null) { trail.Clear(); trail.emitting = true; }
                 }
                 p.attractTime += dt;
-                float step = economy.attractSpeed * (1f + p.attractTime * 3f) * dt;
+                float step = economy.attractSpeed * (1f + p.attractTime * 3f) * (pulling ? 4f : 1f) * dt;
                 if (toTruck.magnitude <= step + 1f)
                 {
-                    Sfx.Play(Sfx.Id.Pickup, pos);
-                    Burst(p.xp ? xpBurst : bioBurst, pos);
+                    if (!pulling || fxBudget-- > 0)
+                    {
+                        Sfx.Play(Sfx.Id.Pickup, pos);
+                        Burst(p.xp ? xpBurst : bioBurst, pos);
+                    }
                     if (p.xp)
                     {
                         p.collector.Experience.Add(p.amount);
