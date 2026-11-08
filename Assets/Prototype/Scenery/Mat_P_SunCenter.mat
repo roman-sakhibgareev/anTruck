@@ -104,7 +104,7 @@ Material:
     - _BumpScale: 1
     - _ClearCoatMask: 0
     - _ClearCoatSmoothness: 0
-    - _Cull: 2
+    - _Cull: 0
     - _Cutoff: 0.5
     - _DetailAlbedoMapScale: 1
     - _DetailNormalMapScale: 1
@@ -131,8 +131,8 @@ Material:
     - _XRMotionVectorsPass: 1
     - _ZWrite: 1
     m_Colors:
-    - _BaseColor: {r: 0.34919012, g: 0.2716997, b: 0.18974823, a: 1}
-    - _Color: {r: 0.3491901, g: 0.27169967, b: 0.1897482, a: 1}
+    - _BaseColor: {r: 0.3212549, g: 0.26422197, b: 0.20390569, a: 1}
+    - _Color: {r: 0.32125488, g: 0.26422194, b: 0.20390564, a: 1}
     - _EmissionColor: {r: 0, g: 0, b: 0, a: 1}
     - _SpecColor: {r: 0.19999996, g: 0.19999996, b: 0.19999996, a: 1}
   m_BuildTextureStacks: []

@@ -128,12 +128,36 @@ public static partial class CountrysideBuilder
         return data;
     }
 
+    // Late-Soviet Ukrainian countryside: dull greens, straw, rust, faded paint. The Blender kit ships candy colours
+    // (red/orange maples, purple lilac, pink cherry, bright blue walls), so fun colours are remapped here and
+    // everything else is desaturated and darkened a little.
+    static readonly Dictionary<string, Color> SovietOverride = new Dictionary<string, Color>
+    {
+        { "P_LeafRed", new Color(0.36f, 0.38f, 0.17f) }, { "P_LeafOrange", new Color(0.42f, 0.38f, 0.16f) },
+        { "P_LeafYellow", new Color(0.46f, 0.43f, 0.20f) }, { "P_LeafDry", new Color(0.42f, 0.38f, 0.22f) },
+        { "P_AppleRed", new Color(0.30f, 0.38f, 0.17f) }, { "P_Berry", new Color(0.26f, 0.34f, 0.16f) },
+        { "P_FlowerPurple", new Color(0.50f, 0.46f, 0.44f) }, { "P_FlowerPink", new Color(0.55f, 0.50f, 0.46f) },
+        { "P_FlowerRed", new Color(0.52f, 0.34f, 0.28f) },
+        { "P_WallBlue", new Color(0.50f, 0.56f, 0.56f) }, { "P_WoodBlue", new Color(0.30f, 0.40f, 0.42f) },
+        { "P_SignBlue", new Color(0.22f, 0.34f, 0.46f) }, { "P_Plinth", new Color(0.46f, 0.47f, 0.46f) },
+        { "P_WallYellow", new Color(0.66f, 0.62f, 0.46f) }, { "P_Pumpkin", new Color(0.58f, 0.40f, 0.18f) },
+    };
+
+    static Color SovietGrade(string name, Color c)
+    {
+        if (SovietOverride.TryGetValue(name, out var o)) return o;
+        Color.RGBToHSV(c, out float h, out float s, out float v);
+        if (name.Contains("Leaf") || name.Contains("Grass") || name.Contains("Pine") || name == "P_Moss" || name == "P_Fern") { s *= 0.7f; v *= 0.8f; }
+        else { s *= 0.8f; v *= 0.92f; }
+        return Color.HSVToRGB(h, s, v);
+    }
+
     static void RegisterColor(string name, Material mat)
     {
         if (Palette.ContainsKey(name)) return;
         Color c = mat.HasProperty("_BaseColor") ? mat.GetColor("_BaseColor") : mat.color;
-        Palette[name] = c;
-        Smoothness[name] = mat.HasProperty("_Smoothness") ? mat.GetFloat("_Smoothness") : 0.08f;
+        Palette[name] = SovietGrade(name, c);
+        Smoothness[name] =mat.HasProperty("_Smoothness") ? mat.GetFloat("_Smoothness") : 0.08f;
     }
 
     // ---------- Placing ----------

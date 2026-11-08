@@ -703,28 +703,28 @@ public static partial class CountrysideBuilder
 
     static readonly Dictionary<string, Color> Palette = new Dictionary<string, Color>
     {
-        { "wallWhite", new Color(0.93f, 0.92f, 0.85f) },
-        { "wallCream", new Color(0.9f, 0.84f, 0.62f) },
-        { "wallBlue", new Color(0.6f, 0.76f, 0.88f) },
-        { "wallGreen", new Color(0.74f, 0.85f, 0.66f) },
-        { "roofRed", new Color(0.55f, 0.22f, 0.15f) },
+        { "wallWhite", new Color(0.80f, 0.78f, 0.70f) },
+        { "wallCream", new Color(0.72f, 0.66f, 0.48f) },
+        { "wallBlue", new Color(0.46f, 0.55f, 0.58f) },
+        { "wallGreen", new Color(0.52f, 0.60f, 0.46f) },
+        { "roofRed", new Color(0.40f, 0.24f, 0.18f) },
         { "roofGray", new Color(0.36f, 0.38f, 0.4f) },
-        { "roofGreen", new Color(0.24f, 0.44f, 0.3f) },
-        { "roofThatch", new Color(0.7f, 0.6f, 0.33f) },
-        { "roofBlue", new Color(0.2f, 0.34f, 0.58f) },
-        { "window", new Color(0.13f, 0.28f, 0.62f) },
+        { "roofGreen", new Color(0.26f, 0.36f, 0.28f) },
+        { "roofThatch", new Color(0.56f, 0.48f, 0.30f) },
+        { "roofBlue", new Color(0.28f, 0.34f, 0.40f) },
+        { "window", new Color(0.14f, 0.20f, 0.30f) },
         { "door", new Color(0.35f, 0.22f, 0.12f) },
         { "brick", new Color(0.5f, 0.25f, 0.2f) },
         { "wood", new Color(0.5f, 0.38f, 0.25f) },
         { "trunk", new Color(0.33f, 0.24f, 0.15f) },
         { "birch", new Color(0.86f, 0.86f, 0.8f) },
         { "leafOak", new Color(0.22f, 0.42f, 0.17f) },
-        { "leafLight", new Color(0.42f, 0.58f, 0.2f) },
+        { "leafLight", new Color(0.34f, 0.44f, 0.20f) },
         { "leafPine", new Color(0.1f, 0.28f, 0.16f) },
-        { "leafAutumn", new Color(0.72f, 0.58f, 0.18f) },
-        { "bush", new Color(0.28f, 0.46f, 0.2f) },
-        { "hay", new Color(0.8f, 0.68f, 0.33f) },
-        { "gold", new Color(0.95f, 0.78f, 0.22f) },
+        { "leafAutumn", new Color(0.40f, 0.38f, 0.16f) },
+        { "bush", new Color(0.24f, 0.36f, 0.18f) },
+        { "hay", new Color(0.62f, 0.54f, 0.32f) },
+        { "gold", new Color(0.62f, 0.52f, 0.22f) },
         { "stone", new Color(0.55f, 0.55f, 0.52f) },
         { "pole", new Color(0.28f, 0.2f, 0.14f) },
     };
@@ -1373,7 +1373,7 @@ public static partial class CountrysideBuilder
         }
         m.SetColor("_BaseColor", Palette[name]);
         if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", Smoothness.TryGetValue(name, out float sm) ? sm : 0.08f);
-        if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 2f);
+        if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f);   // double sided: single-sided FBX walls/roofs read as holes from outside
         EditorUtility.SetDirty(m);
         return m;
     }
