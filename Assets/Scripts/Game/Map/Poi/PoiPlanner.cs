@@ -490,79 +490,97 @@ public static class PoiPlanner
 
     // ---------- maze city ----------
 
-    // A big Soviet garrison town (военный городок): a 5 x 5 grid of 84 m blocks. Each block is two parallel five-storey
-    // slabs facing each other across a 24 m courtyard; the blocks turn 90 degrees in a chessboard pattern, so every street
-    // is at least 24 m wide and runs straight between rows. It is a maze only because a few cross-street service
-    // buildings (shops, garages) plug some street segments and the civic buildings close the two avenues at the
-    // square: no street crosses the whole town in one line, the truck has to turn at the junctions.
-    // At most 62 buildings (the baked map's skip mask holds 64).
+    // A big Soviet garrison town (военный городок) laid out as a maze. Three square ring roads (half-sizes 62 / 132 / 202 m)
+    // around the central square; between the rings two rows of long five-storey slabs face each other across a 24 m
+    // courtyard. The rows are continuous: the only ways through them are the radial connector streets, and those are
+    // staggered (rotated pinwheel-style, a different offset in each band), so no street goes from the gate to the square
+    // in a line: you drive round the ring to the next connector, in, round again, in again. Every road is a real 10 m street,
+    // nothing stands on one. At most 62 buildings (the baked map's skip mask holds 64).
     static void City(Ctx c)
     {
-        const float Pitch = 84f, Slab = 60f, Off = 18f;
-        float H = 2.5f * Pitch + 5f;
+        float H = 2.5f * 84f + 5f;
+        const float R1 = 62f, R2 = 132f, R3 = 202f, RoadHw = 5f;
         c.Entrance(0f, H + 8f);
         c.Entrance(0f, -H - 8f);
         c.Entrance(H + 6f, 0f);
         c.Entrance(-H - 6f, 0f);
-        c.Road(0f, H + 8f, 0f, -H - 8f, 5f);
-        c.Road(-H - 6f, 0f, H + 6f, 0f, 5f);
-        foreach (float g in new[] { -1.5f, -0.5f, 0.5f, 1.5f })
+        // gates -> outer ring
+        c.Road(0f, H + 8f, 0f, R3, RoadHw);
+        c.Road(0f, -H - 8f, 0f, -R3, RoadHw);
+        c.Road(H + 6f, 0f, R3, 0f, RoadHw);
+        c.Road(-H - 6f, 0f, -R3, 0f, RoadHw);
+        // rings
+        foreach (float r in new[] { R1, R2, R3 })
         {
-            c.Road(g * Pitch, -H, g * Pitch, H, 5f);
-            c.Road(-H, g * Pitch, H, g * Pitch, 5f);
+            c.Road(-r, r, r, r, RoadHw);
+            c.Road(r, r, r, -r, RoadHw);
+            c.Road(r, -r, -r, -r, RoadHw);
+            c.Road(-r, -r, -r, r, RoadHw);
         }
-        c.Plaza(0f, 0f, 30f, 30f);
+        // radial connectors, one per side per band, rotated round the town; the offsets differ between the two bands
+        float[] open1 = { 36f, -36f, -36f, 36f };      // sides: 0 north (+z), 1 east (+x), 2 south, 3 west
+        float[] open2 = { -56f, 56f, 56f, -56f };
+        for (int sd = 0; sd < 4; sd++)
+        {
+            int side = sd;
+            Vector2 Pt(float t, float r) => side == 0 ? new Vector2(t, r) : side == 1 ? new Vector2(r, t) : side == 2 ? new Vector2(t, -r) : new Vector2(-r, t);
+            var a1 = Pt(open1[sd], R1); var b1 = Pt(open1[sd], R2);
+            var a2 = Pt(open2[sd], R2); var b2 = Pt(open2[sd], R3);
+            c.Road(a1.x, a1.y, b1.x, b1.y, RoadHw);
+            c.Road(a2.x, a2.y, b2.x, b2.y, RoadHw);
+        }
+        // the square and the four short axis streets from the inner ring to it
+        c.Plaza(0f, 0f, 28f, 28f);
+        c.Road(0f, R1 - 5f, 0f, 24f, 4f);
+        c.Road(0f, -R1 + 5f, 0f, -24f, 4f);
+        c.Road(R1 - 5f, 0f, 24f, 0f, 4f);
+        c.Road(-R1 + 5f, 0f, -24f, 0f, 4f);
 
-        int n = 1, count = 0;
-        string[] people = { "Жилой дом №", "Дом №" };
+        int n = 1;
         void Flats(float x, float z, float yaw, float len)
         {
-            bool tower = c.R() < 0.18f;
-            int floors = tower ? 9 : (c.R() < 0.6f ? 5 : 4);
+            int floors = c.R() < 0.6f ? 5 : 4;
             var style = c.Pick(PoiStyle.Panel, PoiStyle.Silicate, PoiStyle.Brick);
-            c.B(PoiRole.Khrushchevka, style, x, z, yaw, tower ? Mathf.Min(len, 36f) : len, 12f, floors, 3f, PoiRoof.Flat, people[0] + n++);
-            count++;
+            c.B(PoiRole.Khrushchevka, style, x, z, yaw, len, 12f, floors, 3f, PoiRoof.Flat, "Жилой дом №" + n++);
         }
-        // block orientation: along x (slabs north and south of the courtyard) or along z (east and west);
-        // the avenue blocks flank their avenue, the rest alternate like a chessboard
-        bool AlongX(int i, int j) => i == 2 ? false : (j == 2 ? true : ((i + j) & 1) == 0);
-        for (int i = 0; i < 5; i++)
-            for (int j = 0; j < 5; j++)
+        // slab rows: two per band, centred 17 m off the ring road they face, running the whole side except at the connector
+        void Seg(int sd, float r, float t0, float t1)
+        {
+            float len = t1 - t0;
+            if (len < 30f) return;
+            int cnt = Mathf.CeilToInt(len / 110f);
+            float sl = len / cnt;
+            for (int k = 0; k < cnt; k++)
             {
-                float cx = (i - 2) * Pitch, cz = (j - 2) * Pitch;
-                if ((i == 2 && j == 2) || (i == 4 && j == 4)) continue;       // the square, the service yard
-                if (AlongX(i, j)) { Flats(cx, cz + Off, 180f, Slab); Flats(cx, cz - Off, 0f, Slab); }
-                else { Flats(cx + Off, cz, -90f, Slab); Flats(cx - Off, cz, 90f, Slab); }
+                float t = t0 + sl * (k + 0.5f);
+                switch (sd)
+                {
+                    case 0: Flats(t, r, 180f, sl - 2f); break;
+                    case 1: Flats(r, t, -90f, sl - 2f); break;
+                    case 2: Flats(t, -r, 0f, sl - 2f); break;
+                    default: Flats(-r, t, 90f, sl - 2f); break;
+                }
             }
-        // service buildings that plug a few street segments (between two blocks, at the height of the block centres)
-        float ExtX(int i, int j) => AlongX(i, j) ? 30f : 24f;
-        float ExtZ(int i, int j) => AlongX(i, j) ? 24f : 30f;
-        // (column, row) of the block pair the plug sits between; staggered so no street line stays open end to end
-        foreach (var (i, j) in new[] { (0, 1), (1, 3), (2, 1), (3, 3) })      // vertical streets, x = (i - 1.5) * Pitch
-        {
-            float gap = Pitch - ExtX(i, j) - ExtX(i + 1, j);
-            c.B(PoiRole.Shop, PoiStyle.Silicate, (i - 1.5f) * Pitch, (j - 2) * Pitch, 0f, gap + 2f, 10f, 2, 4f, PoiRoof.Flat, "Магазин");
-            count++;
         }
-        foreach (var (i, j) in new[] { (3, 0), (1, 1), (0, 2), (2, 3) })      // horizontal streets, z = (j - 1.5) * Pitch
+        void Row(float r, float[] op)
         {
-            float gap = Pitch - ExtZ(i, j) - ExtZ(i, j + 1);
-            c.B(PoiRole.Garages, PoiStyle.Brick, (i - 2) * Pitch, (j - 1.5f) * Pitch, 90f, gap + 2f, 10f, 1, 3f, PoiRoof.Flat, "Гаражи");
-            count++;
+            float L = r - 12f;
+            for (int sd = 0; sd < 4; sd++) { Seg(sd, r, -L, op[sd] - 10f); Seg(sd, r, op[sd] + 10f, L); }
         }
-        // civic buildings on the square
-        c.B(PoiRole.CultureHouse, PoiStyle.Plaster, -40f, 0f, 90f, 34f, 20f, 2, 4.6f, PoiRoof.Flat, "Дом культуры", true);
-        c.B(PoiRole.Council, PoiStyle.Brick, 40f, 0f, -90f, 30f, 14f, 3, 3.4f, PoiRoof.Flat, "Горисполком");
-        c.B(PoiRole.Shop, PoiStyle.Silicate, 0f, 40f, 180f, 30f, 16f, 2, 4f, PoiRoof.Flat, "Универмаг");
-        c.B(PoiRole.School, PoiStyle.Brick, 0f, -40f, 0f, 46f, 14f, 3, 3.5f, PoiRoof.Flat, "Школа");
-        count += 4;
-        // service yard in the corner cell
-        float sx = 2f * Pitch, sz = 2f * Pitch;
-        c.B(PoiRole.Boiler, PoiStyle.Brick, sx - 10f, sz - 10f, 0f, 16f, 11f, 1, 6.5f, PoiRoof.Flat, "Котельная");
-        c.Chimney(sx + 8f, sz - 8f, 32f);
-        c.WaterTower(sx - 12f, sz + 14f, 22f);
-        c.B(PoiRole.Garages, PoiStyle.Brick, sx + 14f, sz + 12f, 0f, 30f, 7f, 1, 3f, PoiRoof.Flat, "Гаражи");
-        // the square and the avenues
+        Row(R1 + 17f, open1);
+        Row(R2 - 17f, open1);
+        Row(R2 + 17f, open2);
+        Row(R3 - 17f, open2);
+        // civic buildings round the square
+        c.B(PoiRole.CultureHouse, PoiStyle.Plaster, -40f, 34f, 90f, 30f, 20f, 2, 4.6f, PoiRoof.Flat, "Дом культуры", true);
+        c.B(PoiRole.Council, PoiStyle.Brick, 40f, 34f, -90f, 30f, 14f, 3, 3.4f, PoiRoof.Flat, "Горисполком");
+        c.B(PoiRole.Shop, PoiStyle.Silicate, -40f, -34f, 90f, 30f, 16f, 2, 4f, PoiRoof.Flat, "Универмаг");
+        c.B(PoiRole.School, PoiStyle.Brick, 40f, -34f, -90f, 36f, 14f, 3, 3.5f, PoiRoof.Flat, "Школа");
+        // service yard outside the north-east corner of the outer ring
+        c.B(PoiRole.Boiler, PoiStyle.Brick, 220f, 222f, 0f, 16f, 11f, 1, 6.5f, PoiRoof.Flat, "Котельная");
+        c.Chimney(232f, 214f, 32f);
+        c.WaterTower(212f, 228f, 22f);
+        // the square
         c.Prop("Monument_Soldier", 0f, 0f, 90f);
         c.Prop("@flowers", 8f, 6f, 0f);
         c.Prop("@flowers", -8f, -6f, 0f);
@@ -572,31 +590,36 @@ public static class PoiPlanner
             c.Prop("Bench_Wooden", sd * 16f, -14f, 0f);
             foreach (var zz in new[] { -1f, 1f }) c.Prop("Streetlamp_Soviet", sd * 26f, zz * 22f, 0f);
         }
-        c.Prop("Kiosk_Soviet", 24f, 26f, -90f);
-        c.Prop("Phone_Booth", -24f, -26f, 90f);
-        c.Prop("Bus_Stop_Soviet", 10f, 70f, -90f);
-        c.Prop("Billboard_Rusty", 12f, -70f, -90f);
-        c.Line("Streetlamp_Soviet", new Vector2(0f, H), new Vector2(0f, -H), 28f, 7f, 0f, true, 34f, Vector2.zero);
-        c.Line("Streetlamp_Soviet", new Vector2(-H, 0f), new Vector2(H, 0f), 28f, 7f, 0f, true, 34f, Vector2.zero);
-        c.Line("@poplar", new Vector2(0f, H), new Vector2(0f, -H), 14f, 9f, 0f, true, 36f, Vector2.zero);
-        c.Line("@poplar", new Vector2(-H, 0f), new Vector2(H, 0f), 14f, 9f, 0f, true, 36f, Vector2.zero);
-        // yard life: swings and trees in courtyards, parked cars in the alleys
-        for (int i = 0; i < 5; i++)
-            for (int j = 0; j < 5; j++)
-            {
-                if ((i == 2 && j == 2) || (i == 4 && j == 4) || i == 2 || j == 2) continue;   // avenue blocks keep their road clear
-                float cx = (i - 2) * Pitch + c.R(-6f, 6f), cz = (j - 2) * Pitch + c.R(-6f, 6f);
-                if (c.R() < 0.5f) c.Prop("Swing_Set", cx, cz, c.R(0f, 360f));
-                if (c.R() < 0.5f) c.Prop("Bench_Wooden", cx + 5f, cz - 4f, c.R(0f, 360f));
-                c.Prop("@tree", cx - 6f, cz + 5f, 0f);
-                if (c.R() < 0.4f) c.Prop("Clothesline_Laundry", cx + 5f, cz + 5f, c.Pick(0f, 90f));
-            }
-        for (int i = 0; i < 14; i++)
+        c.Prop("Kiosk_Soviet", 22f, 22f, -90f);
+        c.Prop("Phone_Booth", -22f, -22f, 90f);
+        c.Prop("Bus_Stop_Soviet", 10f, 50f, -90f);
+        c.Prop("Billboard_Rusty", -12f, -50f, 90f);
+        // street lamps along the rings and the gate streets
+        foreach (float r in new[] { R1, R2, R3 })
         {
-            float a = (c.Next(0, 4) - 1.5f) * Pitch;   // an alley line
-            float t = c.R(-H + 15f, H - 15f);
-            if (c.R() < 0.5f) c.Prop("@car", a, t, c.Pick(0f, 180f)); else c.Prop("@car", t, a, c.Pick(90f, -90f));
+            c.Line("Streetlamp_Soviet", new Vector2(-r, r), new Vector2(r, r), 30f, 7f, 0f, true);
+            c.Line("Streetlamp_Soviet", new Vector2(r, r), new Vector2(r, -r), 30f, 7f, 0f, true);
+            c.Line("Streetlamp_Soviet", new Vector2(r, -r), new Vector2(-r, -r), 30f, 7f, 0f, true);
+            c.Line("Streetlamp_Soviet", new Vector2(-r, -r), new Vector2(-r, r), 30f, 7f, 0f, true);
         }
+        c.Line("@poplar", new Vector2(0f, H + 8f), new Vector2(0f, R3 + 8f), 14f, 8f, 0f, true);
+        c.Line("@poplar", new Vector2(0f, -H - 8f), new Vector2(0f, -R3 - 8f), 14f, 8f, 0f, true);
+        c.Line("@poplar", new Vector2(H + 6f, 0f), new Vector2(R3 + 8f, 0f), 14f, 8f, 0f, true);
+        c.Line("@poplar", new Vector2(-H - 6f, 0f), new Vector2(-R3 - 8f, 0f), 14f, 8f, 0f, true);
+        // yard life in the courtyards (band centres), away from the connector openings
+        foreach (var (rc, op) in new[] { (R1 + 35f, open1), (R2 + 35f, open2) })
+            for (int sd = 0; sd < 4; sd++)
+                for (int k = 0; k < 7; k++)
+                {
+                    float t = c.R(-(rc - 20f), rc - 20f);
+                    if (Mathf.Abs(t - op[sd]) < 16f) continue;
+                    Vector2 q = sd == 0 ? new Vector2(t, rc) : sd == 1 ? new Vector2(rc, t) : sd == 2 ? new Vector2(t, -rc) : new Vector2(-rc, t);
+                    float roll = c.R();
+                    if (roll < 0.25f) c.Prop("Swing_Set", q.x, q.y, c.R(0f, 360f));
+                    else if (roll < 0.5f) c.Prop("Bench_Wooden", q.x, q.y, c.R(0f, 360f));
+                    else if (roll < 0.65f) c.Prop("Clothesline_Laundry", q.x, q.y, c.Pick(0f, 90f));
+                    else c.Prop("@tree", q.x, q.y, 0f);
+                }
         c.Grove("@bush", -H, -H, H, H, 26, 3f);
     }
 }
