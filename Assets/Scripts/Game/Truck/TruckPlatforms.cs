@@ -205,10 +205,7 @@ public class TruckPlatforms : MonoBehaviour
             // Everything stands on the truck's own bed floor (kept visible): turntable, roll bar, tail posts, ammo boxes.
             if (!bmp) pieces.Cylinder("PL_Turntable", new Vector3(0f, p.deck + 0.23f, p.mainZ), new Vector3(1.1f, 0.14f, 1.1f));
             if (!bmp) pieces.Cylinder("PL_Turntable", new Vector3(0f, p.deck + 0.08f, p.mainZ), new Vector3(1.3f, 0.16f, 1.3f));   // base ring bolted to the floor
-            // Ready-ammo boxes beside the main gun.
-            float boxX = p.bedX - 0.30f;
-            if (!bmp) pieces.Box("PL_AmmoBox", new Vector3(-boxX, p.deck + 0.18f, p.mainZ + 0.95f), new Vector3(0.42f, 0.36f, 0.62f));
-            if (!bmp) pieces.Box("PL_AmmoBox", new Vector3(boxX, p.deck + 0.18f, p.mainZ + 0.95f), new Vector3(0.42f, 0.36f, 0.62f));
+            // (the two ready-ammo boxes beside the main gun are gone: no standard ammo supply for now, ROADMAP_2026_11 item 9)
 
             if (set >= 1 && !bmp && !s.secret)
             {
