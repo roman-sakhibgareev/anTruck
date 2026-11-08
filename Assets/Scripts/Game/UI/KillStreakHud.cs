@@ -70,9 +70,13 @@ public class KillStreakHud
         streak.Killed += OnKill;
     }
 
+    int lastRank;
+
     void OnRank(int rank)
     {
-        if (rank > 0) { rankPop = 0f; Sfx.Play2D(Sfx.Id.LevelUp, 0.5f, 1.25f + 0.05f * rank); }
+        bool up = rank > lastRank;
+        lastRank = rank;
+        if (rank > 0 && up) { rankPop = 0f; Sfx.Play2D(Sfx.Id.LevelUp, 0.5f, 1.25f + 0.05f * rank); }
     }
 
     void OnKill(int n) => killPop = 0f;

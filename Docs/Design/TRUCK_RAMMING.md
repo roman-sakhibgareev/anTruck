@@ -46,3 +46,4 @@ Below 10 m/s nothing happens (the soft push-out stays).
 - 2026-10-17: stun on ram, truck ram damage, giants rammable, stunned ants do not bite.
 - 2026-11-01: garage dozer (DOZER.md) boosts front rams; the "Таран" card is no longer offered. `RamImpact` takes stun / self-damage multipliers.
 - 2026-11-01: fix: hull roadkill used scalar truck speed, so ants biting the rear of a fleeing truck got rammed. Now impact speed = truck velocity along the contact normal (into the ant); rear/side brushes no longer ram, reversing into ants still does. Stun, ant damage and truck self-damage scale with that impact speed.
+- 2026-11-08: ant-ram damage to the truck capped at `ramCapShare` (0.2) of max HP per second (leaky bucket in `AntManager.RamImpact`) after a 40 min run died in <1 s ramming ~70 soldiers (session_20261107_222743). Untested in play.

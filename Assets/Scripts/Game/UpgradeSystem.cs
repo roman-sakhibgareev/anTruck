@@ -13,6 +13,7 @@ public class UpgradeSystem : MonoBehaviour
         public CardTier tier;
         public float value;
         public bool night;
+        public int super;   // 1..3 = a level-25 super card (title/description set by hand), 0 = ordinary card
         public string title;
         public string description;
 
@@ -23,11 +24,22 @@ public class UpgradeSystem : MonoBehaviour
     public GameUI ui;
 
     int pending;
+    bool superPending;
     bool showing;
     readonly List<Option> choices = new List<Option>();
     System.Random rng = new System.Random(5);
 
     TruckEntity Truck => game.LocalTruck;
+    public const int SuperLevel = 25;
+
+    static Option SuperOption(int k, string title, string text) => new Option { super = k, category = CardCategory.Firepower, tier = CardTier.Legendary, title = title, description = text };
+
+    static List<Option> SuperOffer() => new List<Option>
+    {
+        SuperOption(1, "Ещё один вдох", "Ещё одно спасение от смерти за забег. Копится с купленным перком, сохраняется при смене грузовика."),
+        SuperOption(2, "Больше выбора", "Каждое повышение уровня до конца игры даёт на одну карточку больше."),
+        SuperOption(3, "Прошивающие пули", "Все пули (не ракеты) пробивают ещё одну цель. Огонь, яд, ток и холод действуют на обеих, взрывные пули взрываются на последней."),
+    };
 
     // Start, not OnEnable: TruckEntity finds its Experience in its own Awake, which may run
     // after this component's OnEnable.
@@ -42,7 +54,8 @@ public class UpgradeSystem : MonoBehaviour
     void OnLeveledUp()
     {
         if (DebugOptions.NoLevelUps || GameManager.Instance.IsTruckDead) return;
-        pending++;
+        pending += Truck.State.superCard == 2 ? 2 : 1;   // super card 2: one more pick per level-up
+        if (Truck.Experience.Level >= SuperLevel && !Truck.State.superOffered) { Truck.State.superOffered = true; superPending = true; }
         if (!showing) ShowNext();
     }
 
@@ -52,6 +65,7 @@ public class UpgradeSystem : MonoBehaviour
     public void ResetPending()
     {
         pending = 0;
+        superPending = false;
         showing = false;
         ui.HideLevelUp();
         GameManager.Instance.SetPause(PauseReason.LevelUp, false);
@@ -138,6 +152,15 @@ public class UpgradeSystem : MonoBehaviour
     void ShowNext()
     {
         // Offers with a card of an auto-picked category are taken on the spot, without pausing.
+        if (superPending && pending > 0)
+        {
+            choices.Clear();
+            choices.AddRange(SuperOffer());
+            showing = true;
+            GameManager.Instance.SetPause(PauseReason.LevelUp, true);
+            ui.ShowLevelUp(choices, Choose);
+            return;
+        }
         while (pending > 0)
         {
             choices.Clear();
@@ -164,7 +187,16 @@ public class UpgradeSystem : MonoBehaviour
     void Choose(int index)
     {
         if (!showing || GameManager.Instance.IsTruckDead || index < 0 || index >= choices.Count) return;
-        Truck.Stats.ApplyPick(choices[index].Pick);
+        var picked = choices[index];
+        if (picked.super > 0)
+        {
+            Truck.State.superCard = picked.super;
+            if (picked.super == 1) Truck.State.superBreath = 1;
+            superPending = false;
+            ShowNext();
+            return;
+        }
+        Truck.Stats.ApplyPick(picked.Pick);
         pending--;
         if (pending > 0)
         {

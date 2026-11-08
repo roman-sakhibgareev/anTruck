@@ -51,6 +51,9 @@ public class TruckState
     public int repairLevel;                 // Repair skill level 1..4 (always available); 0 = old save = level 1
     public int engineIndex;                 // installed engine (EngineConfig.Engines), 0 = stock; old saves: 0
     public int[] engineStages;              // stages bought per engine (TruckEngine); null in old saves = none
+    public int superCard;                   // level-25 super card taken: 0 none, 1 extra breath, 2 extra card pick per level-up, 3 bullets pierce +1 (SPECIAL_CARDS.md)
+    public bool superOffered;               // the level-25 choice was shown already
+    public int superBreath;                 // one-time extra survive-death charge of super card 1, used after the bought charges
     public int reviveCharges;               // survive-death charges left (GARAGE_EQUIPMENT.md), refilled in the hangar; old saves: 0
     public ParkedTruck[] parkedTrucks;      // upgrades bought for the other trucks, kept while parked (WEAPON_PLATFORMS.md); null in old saves
 }

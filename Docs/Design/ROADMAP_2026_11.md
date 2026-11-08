@@ -27,7 +27,7 @@ Status: plan only, nothing implemented. Order = suggested execution order. Updat
 | 3 | Two new big maze-like cities | Positions per Decisions; remove/move nearby villages; generate street grid with dead-ends/walls (ruined blocks). Check drivability for the truck and ant pathing. | todo |
 | 25 | Hidden weapons in Soviet wooden crates (4 demolition stages) | New crate prop on destructible-props pipeline, scattered in POIs; replace in-building weapon caches. Migration for saves with old caches. Blender request for the crate (placeholder = box). | coded 2026-11-08, untested (TownCrate placeholder wood crate; Blender model optional later) |
 | 26 | Larvae in empty POIs (1-3 ants each, mixed, not only elites, random spots) | Reuse secret-site egg/larva logic with a normal-ant roll table and a count cap per POI. Balance vs Director (see balance-vs-director). | coded 2026-11-08, untested (TownSystem.Larvae) |
-| 4 | Ants occupy a POI from its centre | Currently spawn from the edge (corners-first rings). Add centre-out occupation for POIs; check AnthillSystem.Corners.cs interaction. | todo |
+| 4 | Ants occupy a POI from its centre | Currently spawn from the edge (corners-first rings). Add centre-out occupation for POIs; check AnthillSystem.Corners.cs interaction. | coded, compiles, not play-tested |
 | 21 | Survivors only on roofs they can stand on | Flat-roof test (normal angle) at spawn; skip tilted roofs; fallback ground spot. | coded 2026-11-08, untested (flat-roof buildings only) |
 
 ## Batch D: survivors
@@ -61,10 +61,10 @@ Notes: check how the quest chain stores progress in saves (old saves mid-quest-2
 ## Batch H: level-up and kill-streak additions (added 2026-11-08)
 | # | Item | Notes | Status |
 |---|------|-------|--------|
-| 27 | "НОВЫЙ УРОВЕНЬ" screen shows the level's free bonus | Text next to the title: this level gives +damage and +truck HP (show the exact numbers from the level formula). | todo |
-| 28 | Kill streak at S tier: downgrade instead of vanishing | When the timer runs out at S (and higher: SS/SSS), drop one tier and restart the timer; below S keep current behaviour unless told otherwise. See kill-streaks.md. Decide: does each tier have its own timer length? | todo |
-| 29 | Level-up cards: "НА ГРУЗОВИКЕ:" lists exact numbers | Show the total value gained per card type (same data as the "C" stats screen), not only the pick count. Reuse the stat computation from the C screen. UiAudit afterwards. | todo |
-| 30 | Level 25 SUPER CARD choice (pick 1 of 3) | (a) +1 second breath = one death avoidance; (b) +1 card choice at every level-up until end of game; (c) ALL bullets (not rockets) pierce 1 extra target: fire/poison/electric/freeze procs on both 1st and 2nd target, EXPLOSIVE ammo explodes only on the last target; stacks with PIERCING ammo (adds +1 to its count). Needs a super-card slot in the save, a level-25 trigger, and an entry in special-cards.md (the planned pierce card overlaps with (c)). | todo |
+| 27 | "НОВЫЙ УРОВЕНЬ" screen shows the level's free bonus | Text next to the title: this level gives +damage and +truck HP (show the exact numbers from the level formula). | coded, compiles, not play-tested |
+| 28 | Kill streak at S tier: downgrade instead of vanishing | When the timer runs out at S (and higher: SS/SSS), drop one tier and restart the timer; below S keep current behaviour unless told otherwise. See kill-streaks.md. Decide: does each tier have its own timer length? | coded, compiles, not play-tested |
+| 29 | Level-up cards: "НА ГРУЗОВИКЕ:" lists exact numbers | Show the total value gained per card type (same data as the "C" stats screen), not only the pick count. Reuse the stat computation from the C screen. UiAudit afterwards. | coded, compiles, not play-tested |
+| 30 | Level 25 SUPER CARD choice (pick 1 of 3) | (a) +1 second breath = one death avoidance; (b) +1 card choice at every level-up until end of game; (c) ALL bullets (not rockets) pierce 1 extra target: fire/poison/electric/freeze procs on both 1st and 2nd target, EXPLOSIVE ammo explodes only on the last target; stacks with PIERCING ammo (adds +1 to its count). Needs a super-card slot in the save, a level-25 trigger, and an entry in special-cards.md (the planned pierce card overlaps with (c)). | coded, compiles, not play-tested |
 
 Decisions for H: (28) each tier has its own timer, and the fade speeds up with each consecutive downgrade (S->A faster than S sustain, A->B faster still; resets when kills continue; exact curve tuned in test). (30a) death avoidance is once per run, kept when the truck is changed, and stacks with the buyable SECONDS BREATH perk (separate extra charge). (30c) extra pierce applies to physical bullets; game has only bullets and rockets (no raycast weapons), so bullets only.
 
@@ -90,3 +90,4 @@ Blender briefs to write early (long lead): buildings (1), crates (25), survivors
 - 2026-11-08: batch A started: 6, 12, 20, 23 coded (offline compile OK, not play-tested, not committed because the files already had unrelated uncommitted edits); 5 and 9 need more info.
 - 2026-11-08: batch B coded (8, 13, mudflaps of 10); compiles offline, not play-tested.
 - 2026-11-08: batch C partly coded: 21, 25, 26. Open: 1, 2, 3 (need scene rebuild + Blender), 4 (needs a look at where hills settle in POIs).
+- 2026-11-08: batch H coded: 27/29 (level-up hint + two-line stamps), 28 (KillStreak downgrade), 30 (UpgradeSystem super offer at level 25, TruckState.superCard/superBreath, pierce+1 in ProjectileSystem.Fire, extra pick per level-up; "+1 card choice" read as one more pick per level-up). 4, 5 done. Not play-tested.

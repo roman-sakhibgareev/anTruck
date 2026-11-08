@@ -205,3 +205,6 @@ Commits: `bed62c5` elite core, `5f8c915` step 2 (affixes + exploding ant), `299c
 
 ### 7.5 Open questions from section 6, answered
 1. Elites alive at once: 14 (tunable). 2. Some affixes limited to certain ants: only through the conflict table, not by ant type. 3. Giants: full pool (see known gaps). 4. Icon style: simple glyph discs.
+- 2026-11-07: affixes Bulk (HP x1.5, size x1.5), Flash (HP x0.5, speed x1.5; Bulk+Flash never together), Neo (blinks 4 m sideways out of a ProjectileSystem aim line, 3 blinks 0.5 s apart, then 30 s recharge; `AntManager.UpdateNeo`). Tuning in AnthillSettings (bulk*/flash*/neo*). Not compiled or play-tested yet.
+
+- 2026-11-08: fire/poison DoT x1.5 (AmmoInfo Fire/Poison Dps + WeaponShare), acidDps 8->12. HUD: "Ярость муравьёв: N%" under the timer (GameUI.angerText).

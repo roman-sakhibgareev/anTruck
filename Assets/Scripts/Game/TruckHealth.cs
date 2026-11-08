@@ -72,8 +72,10 @@ public class TruckHealth : MonoBehaviour, IDamageable
     // Not while a garage preview is on (the truck is in the hangar then anyway).
     bool TrySurvive()
     {
-        if (State.reviveCharges <= 0 || (Entity.Loadout != null && Entity.Loadout.Previewing)) return false;
-        State.reviveCharges--;
+        if (Entity.Loadout != null && Entity.Loadout.Previewing) return false;
+        if (State.reviveCharges > 0) State.reviveCharges--;
+        else if (State.superBreath > 0) State.superBreath--;   // level-25 super card: one extra breath per run
+        else return false;
         State.health = Mathf.Max(1f, Max * reviveHealthShare);
         invulnUntil = Time.time + reviveInvulnSeconds;
         Survived?.Invoke();

@@ -36,3 +36,4 @@ Opened from the pause menu ("Статистика", live numbers of the running 
 
 ## Implementation log
 - 2026-10-17: first version (counters, pause + main menu screen).
+- 2026-11-08: added a "Игровой день" row (`DayNightCycle.DayAt(gameTime)`).

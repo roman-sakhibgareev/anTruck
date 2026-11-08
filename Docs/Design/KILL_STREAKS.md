@@ -69,3 +69,4 @@ Tune in the static arrays at the top of `KillStreak.cs`. The multiplier is appli
 ## Change 2026-10-17: HUD overlap fix
 
 The green "x1.35 опыта" text was drawn on the same line as "Убито подряд: N" (bonus right-aligned from x=220, counter overflowing past it), so the two overlapped. Now each has its own row: word, counter, bonus (left-aligned under the counter), timer bar. Panel height 116 -> 150 (root offsets `-334..-184`). Rows are stacked, so no value length (longest word "Сокрушительно", any count) can collide; the panel scales as one canvas element, so UI scale does not change the relationship. Captured in Play Mode (rank B, 25 kills): lines clean. Not checked at other UI scale values; the lower edge of the panel (34 px lower than before) not checked against other HUD elements besides the top-left cargo/storage text.
+- 2026-11-08: S+ tier now downgrades one tier when its timer runs out instead of vanishing; each consecutive downgrade fades faster (item 28).

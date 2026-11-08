@@ -22,3 +22,4 @@
 - 2026-11-07: built; snapshot lines verified in a short editor run.
 - 2026-11-07: logs moved next to the .exe (`SessionLogs/`), user request.
 - 2026-11-07: snapshots every 5 s (the truck path); analyzer prints TRIPS (each outing from the base: length, farthest point, kills, bio, xp) and `--svg map.svg` draws a top-down map: path coloured blue -> red over time, kills (yellow = the truck, red = towers / others), bio pickups, hills, deaths, base zone. Map checked only on a 4-point test log.
+- 2026-11-08: `hurt` event (truck damage summed per second by kind ram/bite/spike/impact/other; tag passed to `WorldActions.ApplyDamage`) and `buy` event (`BaseController.TrySpend` logs the calling method name, price, bio left). Analyzer not extended yet. Not play-tested; offline compile OK.

@@ -34,3 +34,8 @@ Code: `AnthillSystem.Colonies.cs` (HiveCap, HiveProgress, WantedHiveKind, CanBui
 
 - 2026-11-05: fewer giants (late game flood): hiveLayMult 4 -> 14, hive soldierCap 10 -> 5, hive raidSoldiers 4 -> 1 (they leave one by one), maxGiantRaids 10 -> 6, giantRaidMax 8 -> 3. Untested balance.
 - 2026-11-05: hive laying speed follows its own anger, `GiantAnger` = giants killed (`WorldStats.giantsKilled`, saved) / `giantAngerFull` (30), not the ordinary kill anger. Lay interval = lerp(`hiveLayMult` 14, `hiveLayMultAngry` 4, GiantAnger) x an ordinary queen interval. F1 overlay shows it.
+
+- 2026-11-08: giants HP x0.2 (`AnthillSettings.giantHealthMult`, via `AntManager.RoleHealth`); hives still lay them as before.
+- 2026-11-08: giants are no longer always elite (AlwaysElite = hunter || eliteBrood); they roll the normal elite chance.
+- 2026-11-08: giant hives (abomination, mega tiers) and their raids are no longer all-giant: each soldier spawn is a giant with chance `hiveGiantShare` (0.1) x population / soldiers, so giants are ~10% of the whole population and the other soldiers are ordinary soldiers (`AntManager.HiveGiantChance`, `SpawnForGroup`). Group strength in tactics blends soldier and giant strength by that chance. Abstract fights still use the giant role for a giant group's soldiers. Not play-tested; hive pressure/Director budget not retuned.
+- 2026-11-08: giants attack and defend: the giant leaders a hive sends to a muster are all giants (`AntGroup.allGiants`, `JoinGiantLeaders`, kept on split and merge), while the hill's own guards stay ~hiveGiantShare giants among ordinary soldiers. Raids are not saved, so the flag needs no save field.

@@ -140,6 +140,8 @@ public class ProjectileSystem : MonoBehaviour
         p.freePierce = freePierce && ammo != AmmoType.Explosive && ammo != AmmoType.Piercing;
         p.pierceLeft = ammo == AmmoType.Piercing || p.freePierce ? AmmoInfo.PierceTargets : 0;
         if (ammo != AmmoType.Explosive && weapon.pierceTargets > p.pierceLeft) p.pierceLeft = weapon.pierceTargets;   // a cannonball plows through a crowd
+        // Level-25 super card: every bullet of the player's guns pierces one more target (rockets excluded). Explosive rounds then burst on the last one.
+        if (!weapon.rocket && ownerId != 0) { var own = TruckEntity.Find(ownerId); if (own != null && own.State.superCard == 3) p.pierceLeft++; }
         p.hitIds.Clear();
         p.dragged.Clear(); p.draggedIds.Clear();
         p.tinted = (AmmoType)(-1);   // force a recolour: the same pooled visual may be a free pierce this time and not last time

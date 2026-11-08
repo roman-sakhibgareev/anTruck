@@ -8,7 +8,7 @@
 - Old saves: `weapon_canister` maps to `weapon_shipcannon` (`PartCatalog.LegacyWeapon`).
 
 ## Numbers
-Damage 70, 0.7 shots/s, 4-ball magazine, 4 s reload, ball speed 55 m/s, range 40 m, plows through 8 ants and throws each back at 14 m/s (giants x0.15, shield ants x0.5). Caliber 100 mm (big group, main mount only, min chassis 6 t). No splash, no twin.
+Damage 140 (x2 on 2026-11-08), 0.7 shots/s, 4-ball magazine, 4 s reload, ball speed 55 m/s, range 40 m, plows through 8 ants and throws each back at 14 m/s (giants x0.15, shield ants x0.5). Caliber 100 mm (big group, main mount only, min chassis 6 t). No splash, no twin.
 
 ## Decisions and deviations
 | Choice | Why |
@@ -23,3 +23,4 @@ Damage 70, 0.7 shots/s, 4-ball magazine, 4 s reload, ball speed 55 m/s, range 40
 
 ## Implementation log
 - 2026-11-06: first version.
+- 2026-11-08: damage 70 -> 140. Drag added: ants the ball hits are carried at 0.8x ball speed until it ends (`Projectile.dragged`, `ProjectileSystem.UpdateProjectiles`); on release they keep only the 14 m/s throw-back and slide to a stop. Before, a hit ant got one 14 m/s shove that decayed in under a second, so the ball just flew past. Queen not dragged; giants/shields lag via `AntManager.Knock` scale. Not play-tested; Director DPS scale raised (ANT_DIRECTOR.md).
