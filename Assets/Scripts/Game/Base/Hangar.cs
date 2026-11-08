@@ -195,10 +195,9 @@ public class Hangar : MonoBehaviour
             if (part != null) part.position += Vector3.up * 0.02f;
             // The base Pad material carries a depth offset (Ps1Style overlay rule) that pulls it in front of anything
             // a few cm above it at a distance, so the pad bled through the slab. Give the slab a stronger offset.
-            if (part != null)
-                foreach (var r in part.GetComponentsInChildren<Renderer>())
-                    foreach (var m in r.materials)
-                        if (m != null && m.HasProperty("_OffsetFactor")) { m.SetFloat("_OffsetFactor", -3f); m.SetFloat("_OffsetUnits", -6f); }
+            // The materials are only converted to Ps1/Lit later (Ps1WorldApplier, which also resets the offset),
+            // so the offset is applied from Update once they are converted.
+            if (part != null) floorRenderers.AddRange(part.GetComponentsInChildren<Renderer>());
             var mf = part != null ? part.GetComponent<MeshFilter>() : null;
             if (mf != null && mf.sharedMesh != null && part.GetComponent<Collider>() == null)
                 part.gameObject.AddComponent<MeshCollider>().sharedMesh = mf.sharedMesh;
@@ -434,8 +433,28 @@ public class Hangar : MonoBehaviour
 
     // ---------- Frame ----------
 
+    readonly List<Renderer> floorRenderers = new List<Renderer>();
+
+    // Pull the floor slab and turntable in front of the base Pad (its material has a -1/-2 depth offset) once their
+    // materials are Ps1/Lit. Own material instances, so nothing else picks the offset up.
+    void ApplyFloorOffset()
+    {
+        foreach (var r in floorRenderers)
+            if (r != null)
+                foreach (var m in r.sharedMaterials)
+                    if (!Ps1Style.IsPs1(m)) return;   // not converted yet, try next frame
+        foreach (var r in floorRenderers)
+        {
+            if (r == null) continue;
+            foreach (var m in r.materials)
+                if (m != null && m.HasProperty("_OffsetFactor")) { m.SetFloat("_OffsetFactor", -3f); m.SetFloat("_OffsetUnits", -6f); }
+        }
+        floorRenderers.Clear();
+    }
+
     void Update()
     {
+        if (floorRenderers.Count > 0) ApplyFloorOffset();
         float dt = Time.deltaTime;
         if (dt > 0f) UpdateDoor(dt);
         UpdateCutaway();
