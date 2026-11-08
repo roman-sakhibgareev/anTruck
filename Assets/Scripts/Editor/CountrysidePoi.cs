@@ -7,91 +7,57 @@ using UnityEngine;
 // Also paves the trunk roads and the roads into the POIs with an asphalt ribbon (the road tiles cannot follow curves).
 public static partial class CountrysideBuilder
 {
-    static readonly string[] SanatoriumNames = { "Санаторий «Берёзка»", "Санаторий «Сосновый бор»", "Санаторий «Голубые дали»" };
-    static readonly string[] FactoryNames = { "Завод «Красный Октябрь»", "Завод «Серп и Молот»", "Завод «Металлист»" };
-    static readonly string[] CityNames = { "Новогорск", "Красногорск" };
-    // The two maze cities (ROADMAP_2026_11 item 3): between Грушевка and Вербовка, and where the Чистые Пруды / Слобода cluster was.
-    static readonly Vector2[] CityTargets = { new Vector2(871f, 1159f), new Vector2(314f, 2475f) };
-    static readonly string[] InstituteNames = { "НИИ «Вектор»" };
-    static readonly string[] TownNames = { "Красноднепровск", "Зареченск", "Первомайск", "Октябрьск", "Светлогорск", "Новоднепровск", "Комсомольск" };
 
     // ---------- Layout ----------
 
-    // Turns some villages into POIs: the НИИ far out, two sanatoriums, two factories, five towns. Ordinary villages
-    // too close to a POI are removed (the POI takes their place in the road network).
+    // Fixed POI layout (user-approved 2026-11-09, Docs/Design/MAP_POI.md): every site stands exactly on its coordinates.
+    // The village nearest to the point (within 450 m) becomes the site, otherwise a new one is added; every other
+    // village under a site's footprint is removed, so the road network ends at the gates. Roads are routed after this.
+    // tier = town size (0 = original size, 1..2 bigger).
+    static readonly (PoiKind kind, string name, float x, float z, int tier)[] PoiLayout =
+    {
+        (PoiKind.Town, "Светлогорск", -2500f, -2550f, 0),
+        (PoiKind.Town, "Первомайск", 650f, -2550f, 0),
+        (PoiKind.Town, "Октябрьск", 2350f, -2150f, 0),
+        (PoiKind.Town, "Красноднепровск", -1250f, 50f, 0),
+        (PoiKind.Sanatorium, "Санаторий «Сосновый бор»", 1250f, -1000f, 0),
+        (PoiKind.Factory, "Завод «Серп и Молот»", 1500f, 1050f, 0),
+        (PoiKind.Factory, "Завод «Красный Октябрь»", -2300f, 1250f, 0),
+        (PoiKind.Town, "Зареченск", -650f, 1350f, 0),
+        (PoiKind.Institute, "НИИ «Вектор»", 2600f, -100f, 0),
+        (PoiKind.Sanatorium, "Санаторий «Берёзка»", -1850f, 2550f, 0),
+        (PoiKind.City, "Новогорск", 250f, 2650f, 0),
+        (PoiKind.City, "Красногорск", -850f, -1550f, 0),
+    };
+
     static void PickPois(Layout L, int seed)
     {
         var rng = new System.Random(seed * 31 + 7);
-        float half = L.mapSize * 0.5f;
-        var want = new List<(PoiKind kind, float minBase)>
-        {
-            (PoiKind.Institute, 2000f), (PoiKind.Sanatorium, 900f), (PoiKind.Factory, 900f), (PoiKind.Sanatorium, 900f), (PoiKind.Factory, 900f),
-            (PoiKind.Town, 600f), (PoiKind.Town, 600f), (PoiKind.Town, 600f), (PoiKind.Town, 600f), (PoiKind.Town, 600f),
-        };
         var chosen = new List<Village>();
-        int towns = 0, sans = 0, facs = 0;
-        // Maze cities first: the village nearest to the target becomes the city (a new one is added when none is near),
-        // and every village under its footprint is removed below, so the road network ends at the city gates.
-        for (int ci = 0; ci < CityTargets.Length; ci++)
+        foreach (var w in PoiLayout)
         {
-            Village near = null;
+            var target = new Vector2(w.x, w.z);
+            float reach = PoiPlanner.HalfExtents(w.kind, w.tier).magnitude;
+            Village pick = null;
             float nd = 450f;
             foreach (var v in L.villages)
             {
-                float d = (v.center - CityTargets[ci]).magnitude;
-                if (!v.IsPoi && d < nd) { nd = d; near = v; }
+                float d = (v.center - target).magnitude;
+                if (!v.IsPoi && d < nd) { nd = d; pick = v; }
             }
-            if (near == null) { near = new Village { center = CityTargets[ci], houses = 30, length = 200f }; L.villages.Add(near); }
-            float cityReach = PoiPlanner.HalfExtents(PoiKind.City).magnitude;
-            near.center = CityTargets[ci];   // roads are routed after this, so the city can stand exactly on its target
-            near.kind = PoiKind.City;
-            near.seed = rng.Next(1, int.MaxValue);
-            near.name = CityNames[ci % CityNames.Length];
-            near.houses = 60;
-            near.length = 2f * (cityReach - 40f);
-            near.church = false;
-            near.variant = 0;
-            chosen.Add(near);
-        }
-        foreach (var w in want)
-        {
-            int tier = w.kind == PoiKind.Town ? rng.Next(0, 3) : 0;   // towns come in three sizes, never smaller than the original
-            float reach = PoiPlanner.HalfExtents(w.kind, tier).magnitude;
-            var cands = new List<Village>();
-            for (int pass = 0; pass < 2 && cands.Count == 0; pass++)
-            {
-                float minBase = pass == 0 ? w.minBase : w.minBase * 0.6f;
-                foreach (var v in L.villages)
-                {
-                    if (v.IsPoi || v.center.magnitude < minBase) continue;
-                    if (Mathf.Abs(v.center.x) > half - reach - 60f || Mathf.Abs(v.center.y) > half - reach - 60f) continue;
-                    bool ok = true;
-                    foreach (var c in chosen)
-                    {
-                        float need = c.kind == PoiKind.Town && w.kind == PoiKind.Town ? 700f : 900f;
-                        if ((c.center - v.center).magnitude < need) { ok = false; break; }
-                    }
-                    if (ok) cands.Add(v);
-                }
-            }
-            if (cands.Count == 0) { Debug.LogWarning($"POI: no site for {w.kind}"); continue; }
-            Village pick;
-            if (w.kind == PoiKind.Town)
-            {
-                // The biggest villages grow into towns.
-                cands.Sort((a, b) => b.houses.CompareTo(a.houses));
-                pick = cands[rng.Next(Mathf.Min(3, cands.Count))];
-            }
-            else pick = cands[rng.Next(cands.Count)];
+            if (pick == null) { pick = new Village { center = target, houses = 30, length = 200f }; L.villages.Add(pick); }
+            pick.center = target;
             pick.kind = w.kind;
-            pick.tier = tier;
+            pick.tier = w.tier;
             pick.seed = rng.Next(1, int.MaxValue);
+            pick.name = w.name;
             switch (w.kind)
             {
-                case PoiKind.Town: pick.name = TownNames[towns++ % TownNames.Length]; pick.houses = 30; break;
-                case PoiKind.Sanatorium: pick.name = SanatoriumNames[sans++ % SanatoriumNames.Length]; pick.houses = 18; break;
-                case PoiKind.Factory: pick.name = FactoryNames[facs++ % FactoryNames.Length]; pick.houses = 20; break;
-                default: pick.name = InstituteNames[0]; pick.houses = 14; break;
+                case PoiKind.City: pick.houses = 60; break;
+                case PoiKind.Town: pick.houses = 30; break;
+                case PoiKind.Sanatorium: pick.houses = 18; break;
+                case PoiKind.Factory: pick.houses = 20; break;
+                default: pick.houses = 14; break;
             }
             pick.length = 2f * (reach - 40f);    // exported radius = length / 2 + 40 = the site's reach
             pick.church = false;

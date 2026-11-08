@@ -50,7 +50,7 @@ public class SecretSites : MonoBehaviour
             var kind = (SecretKind)k;
             var site = new Site { kind = kind, name = kind == SecretKind.Lab ? "Объект «Дубрава-7»" : "Войсковая часть 4411", radius = kind == SecretKind.Lab ? 70f : 80f };
             int seed = 7311 + k * 1913;
-            if (!PickSpot(terrain, settings, seed, site.radius, taken, out Vector3 spot)) continue;
+            if (!PickSpot(terrain, settings, seed, site.radius, taken, Anchors[k], out Vector3 spot)) continue;
             site.center = spot;
             Vector2 toBase = new Vector2(settings.baseCenter.x - spot.x, settings.baseCenter.z - spot.z);
             site.dir = toBase.sqrMagnitude > 1f ? toBase.normalized : Vector2.up;
@@ -70,7 +70,10 @@ public class SecretSites : MonoBehaviour
 
     // ---------- placement ----------
 
-    static bool PickSpot(Terrain terrain, AnthillSettings settings, int seed, float radius, List<Vector2> taken, out Vector3 spot)
+    // User-approved positions (2026-11-09, MAP_POI.md): the nearest flat meadow within 350 m of each point is used.
+    static readonly Vector2[] Anchors = { new Vector2(-2550f, -750f), new Vector2(2300f, 2700f) };
+
+    static bool PickSpot(Terrain terrain, AnthillSettings settings, int seed, float radius, List<Vector2> taken, Vector2 anchor, out Vector3 spot)
     {
         spot = default;
         var rng = new System.Random(seed);
@@ -80,8 +83,10 @@ public class SecretSites : MonoBehaviour
         float best = float.MaxValue;
         for (int i = 0; i < 500; i++)
         {
-            float x = Mathf.Lerp(o.x + margin, o.x + size.x - margin, (float)rng.NextDouble());
-            float z = Mathf.Lerp(o.z + margin, o.z + size.z - margin, (float)rng.NextDouble());
+            // first try is the anchor itself, then random points in a disc of 350 m around it
+            float ang = (float)rng.NextDouble() * Mathf.PI * 2f, rr = i == 0 ? 0f : 350f * Mathf.Sqrt((float)rng.NextDouble());
+            float x = Mathf.Clamp(anchor.x + Mathf.Cos(ang) * rr, o.x + margin, o.x + size.x - margin);
+            float z = Mathf.Clamp(anchor.y + Mathf.Sin(ang) * rr, o.z + margin, o.z + size.z - margin);
             var p = new Vector2(x, z);
             if (Vector2.Distance(p, baseXZ) < 2000f) continue;
             bool near = false;
@@ -97,6 +102,7 @@ public class SecretSites : MonoBehaviour
             }
             float score = hi - lo;
             if (score > 8f) continue;
+            score += rr * 0.02f;    // prefer spots close to the anchor
             var v = new Vector3(x, PoiSystem.Height(p), z);
             if (!MapLayers.IsFreeGround(terrain, v, radius * 0.5f)) continue;
             if (OnCrops(terrain, p, radius)) continue;
