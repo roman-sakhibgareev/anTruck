@@ -149,17 +149,21 @@ public class TruckDozer : MonoBehaviour
         {
             float w = Mathf.Max(bodyHalf * 1.7f, track * 1.7f), y0 = ground + 0.32f, y1 = ground + 1.15f, h = y1 - y0;
             b.Begin("DozerBars", 1, new Vector3(0f, (y0 + y1) * 0.5f, z), Quaternion.identity, Vector3.forward);
-            foreach (float k in new[] { -0.5f, 0f, 0.5f })
-                b.Box(new Vector3(0f, k * h * 0.9f, 0.04f), new Vector3(w, 0.085f, 0.085f), Pipe);
-            for (int i = 0; i < 4; i++)
+            bool bars = b.Model("DZ_Bars", new Vector3(w / 2.6f, h / 0.83f, 1f));
+            if (!bars)
             {
-                float x = -w * 0.5f + 0.05f + (w - 0.1f) * i / 3f;
-                b.Box(new Vector3(x, 0f, 0.04f), new Vector3(0.08f, h, 0.08f), Pipe);
+                foreach (float k in new[] { -0.5f, 0f, 0.5f })
+                    b.Box(new Vector3(0f, k * h * 0.9f, 0.04f), new Vector3(w, 0.085f, 0.085f), Pipe);
+                for (int i = 0; i < 4; i++)
+                {
+                    float x = -w * 0.5f + 0.05f + (w - 0.1f) * i / 3f;
+                    b.Box(new Vector3(x, 0f, 0.04f), new Vector3(0.08f, h, 0.08f), Pipe);
+                }
             }
             // Pointed ram prongs at the bottom, struts back into the frame.
             foreach (int s in new[] { -1, 1 })
             {
-                b.Box(new Vector3(s * w * 0.3f, -h * 0.5f + 0.02f, 0.18f), new Vector3(0.1f, 0.1f, 0.3f), Edge, new Vector3(0f, s * 12f, 0f));
+                if (!bars) b.Box(new Vector3(s * w * 0.3f, -h * 0.5f + 0.02f, 0.18f), new Vector3(0.1f, 0.1f, 0.3f), Edge, new Vector3(0f, s * 12f, 0f));
                 float reach = z + 0.04f - anchorZ;
                 b.Box(new Vector3(s * frameX, -h * 0.25f, -reach * 0.5f + 0.04f), new Vector3(0.09f, 0.09f, reach), Pipe);
                 b.Box(new Vector3(s * frameX, h * 0.18f, -reach * 0.45f + 0.04f), new Vector3(0.07f, 0.07f, reach * 1.05f), Pipe, new Vector3(18f, 0f, 0f));
@@ -173,10 +177,13 @@ public class TruckDozer : MonoBehaviour
         {
             float w = track * 2f + 0.1f, y0 = ground + 0.16f, h = 0.85f, y1 = y0 + h;
             b.Begin("DozerBlade", 2, new Vector3(0f, y0, z + 0.1f), Quaternion.identity, Vector3.forward);
+            if (!b.Model("DZ_Blade", new Vector3(w / 2.6f, 1f, 1f)))
+            {
             Moldboard(b, w, h, 0.04f, Paint, PaintDark);
             b.Box(new Vector3(0f, 0.04f, 0.2f), new Vector3(w, 0.08f, 0.09f), Edge);                         // cutting edge
             for (int i = 0; i < 3; i++)                                                                      // back ribs
                 b.Box(new Vector3((i - 1) * w * 0.33f, h * 0.5f, -0.07f), new Vector3(0.06f, h * 0.85f, 0.1f), PaintDark);
+            }
             Arms(b, z + 0.1f, anchorZ, frameX, ground, y0, 0.11f, PaintDark, false);
             b.End();
             center[2] = new Vector3(0f, (y0 + y1) * 0.5f, (front + z + 0.35f) * 0.5f);
@@ -187,6 +194,8 @@ public class TruckDozer : MonoBehaviour
         {
             float w = track * 2f + 0.4f, y0 = ground + 0.1f, h = 1.15f, y1 = y0 + h;
             b.Begin("DozerTank", 3, new Vector3(0f, y0, z + 0.12f), Quaternion.identity, Vector3.forward);
+            bool tank = b.Model("DZ_Tank", new Vector3(w / 3f, 1f, 1f));
+            if (!tank) {
             Moldboard(b, w, h, 0.06f, Paint, PaintDark);
             b.Box(new Vector3(0f, 0.05f, 0.24f), new Vector3(w, 0.1f, 0.12f), Edge);                         // heavy cutting edge
             int teeth = Mathf.RoundToInt(w / 0.32f);
@@ -222,6 +231,7 @@ public class TruckDozer : MonoBehaviour
             for (int i = 0; i < 5; i++)                                                                      // back ribs
                 b.Box(new Vector3((i - 2) * w * 0.22f, h * 0.5f, -0.08f), new Vector3(0.08f, h * 0.9f, 0.14f), PaintDark);
             b.Box(new Vector3(0f, h * 0.62f, -0.13f), new Vector3(w * 0.9f, 0.12f, 0.08f), PaintDark);      // cross beam
+            }
             Arms(b, z + 0.12f, anchorZ, frameX, ground, y0, 0.16f, PaintDark, true);
             b.End();
             center[3] = new Vector3(0f, (y0 + y1) * 0.5f, (front + z + 0.5f) * 0.5f);

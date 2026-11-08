@@ -118,6 +118,9 @@ public static class ArmorKit
             Box(new Vector3(x, y - h * 0.5f, zFace + 0.012f), new Vector3(w, 0.018f, 0.018f), Weld, new Vector3(0f, 0f, angle));
         }
 
+        // Blender kit model (Resources/Kit/<name>) as part of the current piece; false when the file is missing.
+        public bool Model(string name, Vector3 scale) => KitModel.Spawn(name, current, Vector3.zero, Quaternion.identity, scale) != null;
+
         public float Rand(int i) => Hash01(seed + 31 * i);
 
         public void End() => current = null;

@@ -174,9 +174,7 @@ public class DebrisSystem : MonoBehaviour
         if (meshes.TryGetValue(s, out var m) && m != null) return m;
         m = null;
         string res = s == Shape.Plank || s == Shape.Slab || s == Shape.Leaf ? "Box" : s == Shape.Twig || s == Shape.Wheel ? "Log" : s.ToString();
-        var go = Resources.Load<GameObject>("Debris/Debris_" + res);
-        var mf = go != null ? go.GetComponentInChildren<MeshFilter>() : null;
-        if (mf != null && mf.sharedMesh != null) m = mf.sharedMesh;
+        m = KitModel.BakedMeshAt("Debris/Debris_" + res, "Debris_" + res);   // null when the file is missing
         if (m == null) m = s == Shape.Chunk ? MakeChunk() : s == Shape.Shard ? MakeShard() : s == Shape.Log || s == Shape.Twig || s == Shape.Wheel ? MakeCylinder() : MakeBox();
         meshes[s] = m;
         return m;

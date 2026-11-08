@@ -12,9 +12,18 @@ public static class KitModel
         var go = Object.Instantiate(prefab, parent, false);
         go.name = name;
         go.transform.localPosition = localPos;
-        go.transform.localRotation = localRot;
+        go.transform.localRotation = localRot * prefab.transform.localRotation;   // keep the FBX axis conversion on the root
         go.transform.localScale = Vector3.one * scale;
         Recolor(go);
+        return go;
+    }
+
+    // Same as Spawn with a per-axis scale (parts stretched to a chassis width).
+    public static GameObject Spawn(string name, Transform parent, Vector3 localPos, Quaternion localRot, Vector3 scale)
+    {
+        var go = Spawn(name, parent, localPos, localRot, 1f);
+        // The root is turned -90 deg about X by the importer, so its local axes are (x, depth, up): swap y and z.
+        if (go != null) go.transform.localScale = new Vector3(scale.x, scale.z, scale.y);
         return go;
     }
 
@@ -26,24 +35,26 @@ public static class KitModel
         var go = Object.Instantiate(prefab, parent, false);
         go.name = name;
         go.transform.localPosition = localPos;
-        go.transform.localRotation = localRot;
-        go.transform.localScale = scale;
+        go.transform.localRotation = localRot * prefab.transform.localRotation;
+        go.transform.localScale = new Vector3(scale.x, scale.z, scale.y);   // see the Vector3 Spawn
         foreach (var r in go.GetComponentsInChildren<Renderer>(true)) { r.sharedMaterial = mat; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; }
         return go;
     }
 
     // One mesh baked from a kit model (node transforms applied, materials ignored), for code that stretches shared meshes.
     // Null when the model is missing.
-    public static Mesh BakedMesh(string name)
+    public static Mesh BakedMesh(string name) => BakedMeshAt("Kit/" + name, name);
+
+    public static Mesh BakedMeshAt(string path, string name)
     {
-        var prefab = Resources.Load<GameObject>("Kit/" + name);
+        var prefab = Resources.Load<GameObject>(path);
         if (prefab == null) return null;
         var tmp = Object.Instantiate(prefab);
         var combine = new System.Collections.Generic.List<CombineInstance>();
         foreach (var mf in tmp.GetComponentsInChildren<MeshFilter>())
         {
             if (mf.sharedMesh == null) continue;
-            combine.Add(new CombineInstance { mesh = mf.sharedMesh, transform = tmp.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix });
+            combine.Add(new CombineInstance { mesh = mf.sharedMesh, transform = mf.transform.localToWorldMatrix });   // tmp sits at the origin: keeps the root's axis rotation
         }
         Object.Destroy(tmp);
         if (combine.Count == 0) return null;
