@@ -130,13 +130,17 @@ public class AmmoPackVisuals : MonoBehaviour
                 break;
             case AmmoType.Piercing:
                 Part(root, PrimitiveType.Cube, "Crate", new Vector3(0f, 0.13f * s, 0f), new Vector3(0.5f * s, 0.26f * s, 0.3f * s), Steel);
+                // A belt of long rounds draped over the front of the crate; it hangs from a pivot and swings with the truck (item 10).
+                var pivot = new GameObject("BeltPivot").transform;
+                pivot.SetParent(root, false);
+                pivot.localPosition = new Vector3(0f, 0.3f * s, 0.12f * s * side);
+                pivot.gameObject.AddComponent<AmmoBeltSway>();
                 for (int i = 0; i < 6; i++)
                 {
-                    // A belt of long rounds draped over the front of the crate.
-                    var r = Part(root, PrimitiveType.Cylinder, "Round", new Vector3(-0.2f * s + i * 0.08f * s, 0.3f * s, 0.12f * s * side), new Vector3(0.045f * s, 0.07f * s, 0.045f * s), tint);
+                    var r = Part(pivot, PrimitiveType.Cylinder, "Round", new Vector3(-0.2f * s + i * 0.08f * s, -0.03f * s, 0f), new Vector3(0.045f * s, 0.07f * s, 0.045f * s), tint);
                     r.localRotation = Quaternion.Euler(90f, 0f, 0f);
                 }
-                Part(root, PrimitiveType.Cube, "Belt", new Vector3(0f, 0.27f * s, 0.12f * s * side), new Vector3(0.5f * s, 0.03f * s, 0.05f * s), Dark);
+                Part(pivot, PrimitiveType.Cube, "Belt", new Vector3(0f, -0.03f * s, 0f), new Vector3(0.5f * s, 0.03f * s, 0.05f * s), Dark);
                 break;
             case AmmoType.Poison:
                 Part(root, PrimitiveType.Cylinder, "Drum", new Vector3(0f, 0.27f * s, 0f), new Vector3(0.34f * s, 0.27f * s, 0.34f * s), tint * 0.55f);
@@ -186,5 +190,29 @@ public class AmmoPackVisuals : MonoBehaviour
         m.color = color;
         materials[color] = m;
         return m;
+    }
+}
+
+// Swings a hanging piece like a pendulum from the world acceleration of its pivot (no physics, cheap).
+public class AmmoBeltSway : MonoBehaviour
+{
+    Vector3 lastPos, lastVel, tilt, tiltVel;
+    bool init;
+
+    void LateUpdate()
+    {
+        float dt = Time.deltaTime;
+        if (dt <= 0f) return;
+        Vector3 pos = transform.parent.TransformPoint(transform.localPosition);
+        if (!init) { lastPos = pos; init = true; return; }
+        Vector3 vel = (pos - lastPos) / dt;
+        Vector3 acc = Vector3.ClampMagnitude((vel - lastVel) / dt, 40f);
+        lastPos = pos; lastVel = vel;
+        Vector3 local = transform.parent.InverseTransformDirection(acc);
+        // tilt.x pitches with forward accel, tilt.z rolls with sideways accel; spring + damping.
+        Vector3 target = new Vector3(local.z, 0f, -local.x) * 1.2f;
+        tiltVel += ((target - tilt) * 60f - tiltVel * 5f) * dt;
+        tilt = Vector3.ClampMagnitude(tilt + tiltVel * dt, 35f);
+        transform.localRotation = Quaternion.Euler(tilt.x, 0f, tilt.z);
     }
 }

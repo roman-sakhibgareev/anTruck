@@ -120,6 +120,21 @@ public static class TownProps
         Prim(PrimitiveType.Sphere, root.transform, new Vector3(0f, 0.97f, -0.02f), Vector3.one * 0.26f, skin);              // head
         Prim(PrimitiveType.Cube, root.transform, new Vector3(-0.27f, 0.5f, 0.08f), new Vector3(0.1f, 0.12f, 0.4f), coat);   // arms hold the rail
         Prim(PrimitiveType.Cube, root.transform, new Vector3(0.27f, 0.5f, 0.08f), new Vector3(0.1f, 0.12f, 0.4f), coat);
+        // Detail pass (item 19): hands, boots, a hat or hood, a backpack. Variants differ by headgear and pack.
+        var dark = M("Mat_Survivor_Dark", new Color(0.14f, 0.13f, 0.12f), 0.1f);
+        Prim(PrimitiveType.Sphere, root.transform, new Vector3(-0.27f, 0.5f, 0.3f), Vector3.one * 0.11f, skin);               // hands on the rail
+        Prim(PrimitiveType.Sphere, root.transform, new Vector3(0.27f, 0.5f, 0.3f), Vector3.one * 0.11f, skin);
+        Prim(PrimitiveType.Cube, root.transform, new Vector3(-0.12f, 0.06f, 0.3f), new Vector3(0.15f, 0.12f, 0.24f), dark);    // boots
+        Prim(PrimitiveType.Cube, root.transform, new Vector3(0.12f, 0.06f, 0.3f), new Vector3(0.15f, 0.12f, 0.24f), dark);
+        Prim(PrimitiveType.Cube, root.transform, new Vector3(0f, 0.5f, -0.28f), new Vector3(0.34f, 0.4f, 0.16f), (variant & 1) == 0 ? dark : coat); // backpack
+        Prim(PrimitiveType.Cube, root.transform, new Vector3(0f, 0.34f, 0.08f), new Vector3(0.44f, 0.05f, 0.3f), dark);        // belt
+        if ((variant & 2) == 0)
+        {
+            Prim(PrimitiveType.Cylinder, root.transform, new Vector3(0f, 1.1f, -0.02f), new Vector3(0.3f, 0.025f, 0.3f), dark);    // hat brim
+            Prim(PrimitiveType.Cylinder, root.transform, new Vector3(0f, 1.14f, -0.02f), new Vector3(0.22f, 0.05f, 0.22f), dark);   // hat crown
+        }
+        else
+            Prim(PrimitiveType.Sphere, root.transform, new Vector3(0f, 1.02f, -0.04f), new Vector3(0.3f, 0.26f, 0.3f), coat);      // hood
         return root;
     }
 
