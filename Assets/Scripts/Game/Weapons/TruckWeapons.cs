@@ -100,6 +100,10 @@ public class TruckWeapons : MonoBehaviour
         }
     }
 
+    // Manual mode: LMB fires every mount; holding digit N fires only mount N (index N-1), set each frame by LocalTruckInput.
+    public static int ManualKeyMask;
+    public static bool MountKeyHeld(int mount) => mount >= 0 && mount < 31 && (ManualKeyMask & (1 << mount)) != 0;
+
     // Which mounts are manual (default: none = auto). A manual mount holds fire unless manual aim (T) is on. Saved per mount index.
     // Trailer guns are keyed by trailer, not by mount index: the index shifts when the mount set changes.
     string ManualMountKey(int mount) => IsTrailerMount(mount) ? "weapons.manualTrailer" + TrailerOfMount(mount) : "weapons.manualMount" + mount;

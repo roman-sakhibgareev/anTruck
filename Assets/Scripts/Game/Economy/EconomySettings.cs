@@ -16,7 +16,7 @@ public class EconomySettings : ScriptableObject
     [Tooltip("Pickups closer than this to the truck fly into the cargo bed.")]
     public float pickupRadius = 12f;
     [Tooltip("Seconds a pickup lies on the ground before disappearing.")]
-    public float pickupLifetime = 180f;
+    public float pickupLifetime = 1800f;   // 1.5 game days (day = 20 min)
     public float attractSpeed = 12f;
 
     [Header("Base")]

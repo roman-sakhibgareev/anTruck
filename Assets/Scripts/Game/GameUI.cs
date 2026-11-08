@@ -70,9 +70,11 @@ public class GameUI : MonoBehaviour
     readonly List<Image> choiceHeaders = new List<Image>();
     CardPick[] deathCards = new CardPick[0];
     Text deathCardsLabel;
+    Text angerText;   // ants' anger (AnthillSystem.Anger 0..1) under the timer
     float lastHealth;
     float flashAlpha;
     float toastTimer;
+    CanvasGroup toastGroup;
     bool toastFlash;
 
     void Awake()
@@ -150,6 +152,12 @@ public class GameUI : MonoBehaviour
 
             var time = TimeSpan.FromSeconds(game.GameTime);
             timeText.text = $"{(int)time.TotalMinutes:00}:{time.Seconds:00}";
+            if (angerText != null && game.anthills != null)
+            {
+                float anger = game.anthills.Anger;
+                angerText.text = $"Ярость муравьёв: {Mathf.RoundToInt(anger * 100f)}%";
+                angerText.color = Color.Lerp(new Color(0.95f, 0.9f, 0.55f), new Color(1f, 0.25f, 0.15f), anger);
+            }
         }
 
         ApplyStatsLayout();
@@ -196,7 +204,7 @@ public class GameUI : MonoBehaviour
             crosshair.color = Color.Lerp(Color.white, ProjectileSystem.LastAntHitKill ? new Color(1f, 0.25f, 0.2f) : new Color(1f, 0.85f, 0.3f), k);
             crosshair.rectTransform.localScale = Vector3.one * (1f + 0.5f * k);
         }
-        if (refreshText) aimModeText.text = manualAim ? SovietUI.Rich.Hi("РУЧНОЙ ОГОНЬ") + "  ЛКМ — стрелять,  ПКМ — прицел,  T — автоприцел" : "";
+        if (refreshText) aimModeText.text = manualAim ? SovietUI.Rich.Hi("РУЧНОЙ ОГОНЬ") + "  ЛКМ — стрелять из всех,  1-9 — выстрел из одного орудия,  ПКМ — прицел,  T — автоприцел" : "";
 
         gauges.Update(Truck.Car, Truck.Fuel, Truck.Armor);
         WatchFuel();
@@ -213,7 +221,9 @@ public class GameUI : MonoBehaviour
         var toastCol = toastFlash ? SovietUI.Danger : SovietUI.Cream;
         float toastA = Mathf.Clamp01(toastTimer);
         if (toastFlash) toastA *= Mathf.Repeat(Time.unscaledTime, 0.7f) < 0.4f ? 1f : 0.15f;
-        toastText.color = new Color(toastCol.r, toastCol.g, toastCol.b, toastA);
+        // Fade the whole label: rich-text <color> spans ("Второе дыхание!") ignore the Text colour's alpha and never faded.
+        toastText.color = new Color(toastCol.r, toastCol.g, toastCol.b, 1f);
+        toastGroup.alpha = toastA;
 
         if (health.Current < lastHealth) flashAlpha = 0.35f;
         lastHealth = health.Current;
@@ -743,6 +753,10 @@ public class GameUI : MonoBehaviour
         timeText = SovietUI.Label("Timer", timerPlate.transform, 46, TextAnchor.MiddleCenter);
         UIFactory.Stretch(timeText.rectTransform);
 
+        angerText = SovietUI.Label("Anger", h, 22, TextAnchor.MiddleCenter);
+        angerText.raycastTarget = false;
+        UIFactory.PlaceCentered(angerText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -144f), new Vector2(300f, 30f));
+
         var infoPlate = SovietUI.Slab("InfoPlate", h);
         infoPlate.raycastTarget = false;
         infoRect = infoPlate.rectTransform;
@@ -775,6 +789,9 @@ public class GameUI : MonoBehaviour
 
         toastText = SovietUI.Label("Toast", h, 34, TextAnchor.MiddleCenter);
         UIFactory.Place(toastText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(-400f, 210f), new Vector2(400f, 260f));
+        toastGroup = toastText.gameObject.AddComponent<CanvasGroup>();
+        toastGroup.alpha = 0f;
+        toastGroup.blocksRaycasts = false;
 
         crosshair = SovietUI.Label("Crosshair", h, 40, TextAnchor.MiddleCenter);
         crosshair.text = "+";

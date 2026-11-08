@@ -249,9 +249,10 @@ public class WeaponController : MonoBehaviour
             TurnTowards(wantYaw, wantElevation, turn, dt);
 
             // The trigger always fires, even while the barrel is still slewing: shots leave along the barrel's current direction.
-            coaxWants = TriggerHeld;
+            bool trigger = TriggerHeld || (truckWeapon && TruckWeapons.MountKeyHeld(mountIndex));
+            coaxWants = trigger;
             coaxRange = reach;
-            if (cooldown <= 0f && TriggerHeld)
+            if (cooldown <= 0f && trigger)
             {
                 Fire(reach);
                 AfterShot();
@@ -673,7 +674,6 @@ public class WeaponController : MonoBehaviour
             if (truck != null) cards = truck.Stats;
         }
         float damage = Stats.Damage;
-        if (ammo == AmmoType.Explosive && pellets > 1) damage *= AmmoInfo.ExplosivePelletFactor;
         Vector3 forward = pitchPivot.forward;
         int barrels = SalvoSize;
         lastSalvo = barrels;
@@ -700,6 +700,7 @@ public class WeaponController : MonoBehaviour
                 bool freePierce = weapon.piercingChance > 0f && rng.NextDouble() < weapon.piercingChance;
                 projectiles.Fire(weapon, ownerId, muzzle.position, SpreadDirection(forward, Stats.Spread), shotDamage, range, ammo, crit, freePierce, antTarget);
             }
+            if (truckWeapon) EjectCasing(muzzle);   // one stream of brass per barrel
             if (k < barrels - 1) projectiles.MuzzleFlash(muzzle.position, forward, weapon.muzzleFlashSize * flashScale);
         }
         if (truckWeapon) ProjectileSystem.NoteShot(ownerId * 32 + mountIndex,muzzle.position, forward, range);
@@ -739,8 +740,6 @@ public class WeaponController : MonoBehaviour
         var gm = GameManager.Instance;
         if (gm == null || gm.localTruck == null || gm.localTruck.Id != ownerId) return;
         float cal = weapon.CaliberMm;
-        if (!weapon.rocket && cal < 76f)
-            ImpactFx.Casing(muzzle.position - pitchPivot.forward * 0.2f, pitchPivot.right, cal);
         if (gm.cameraFollow != null && cal >= 20f && Time.time >= nextKick)
         {
             nextKick = Time.time + 0.08f;
@@ -748,6 +747,17 @@ public class WeaponController : MonoBehaviour
         }
     }
     float nextKick;
+
+    // Spent brass from one barrel (the local player's truck only). Barrels left / right of the mount's axis throw it
+    // to their own side, so a x2 / x4 gun shows 2 / 4 streams; a single barrel ejects to the right.
+    void EjectCasing(Transform muzzle)
+    {
+        var gm = GameManager.Instance;
+        if (gm == null || gm.localTruck == null || gm.localTruck.Id != ownerId || weapon.rocket) return;
+        float lateral = Vector3.Dot(muzzle.position - pitchPivot.position, pitchPivot.right);
+        Vector3 side = pitchPivot.right * (lateral < -0.05f ? -1f : 1f);
+        ImpactFx.Casing(muzzle.position - pitchPivot.forward * 0.2f, side, weapon.CaliberMm, weapon.pellets > 1);
+    }
 
     // Coaxial PKTs: own timer (coax rate x guns), own belt and reload, standard rounds, no splash.
     void TickCoax(float dt)

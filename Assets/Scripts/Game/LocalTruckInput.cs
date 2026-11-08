@@ -8,6 +8,8 @@ public class LocalTruckInput : MonoBehaviour
     public GameManager game;
 
     bool cruise;
+    // Shown on the speedometer (DriveGauges).
+    public static bool CruiseOn { get; private set; }
 
     void Update()
     {
@@ -18,7 +20,9 @@ public class LocalTruckInput : MonoBehaviour
         var kb = Keyboard.current;
         bool playing = game.IsStarted && !game.IsPaused;
 
-        if (!playing) cruise = false;
+        // Cruise survives the level-up / card pauses; any other pause or a stopped game cancels it.
+        if (!playing && (!game.IsStarted || (game.PauseReasons & ~(PauseReason.LevelUp | PauseReason.Cards)) != 0)) cruise = false;
+        CruiseOn = cruise;
         if (kb != null && playing)
         {
             if (kb.wKey.isPressed || kb.upArrowKey.isPressed) commands.throttle += 1f;
@@ -31,11 +35,22 @@ public class LocalTruckInput : MonoBehaviour
             if (kb.fKey.wasPressedThisFrame) cruise = !cruise;
             if (cruise && (commands.throttle < 0f || kb.spaceKey.isPressed || !truck.IsAlive)) cruise = false;
             if (cruise && commands.throttle < 1f) commands.throttle = 1f;
+            CruiseOn = cruise;
             if (kb.enterKey.wasPressedThisFrame || kb.rKey.wasPressedThisFrame) truck.QueueAction(TruckActions.Respawn);
             if (kb.rKey.wasPressedThisFrame && truck.IsAlive && truck.Weapons != null) truck.Weapons.ReloadAll();
             if (kb.eKey.wasPressedThisFrame) truck.QueueAction(TruckActions.Interact);
             if (kb.qKey.wasPressedThisFrame) truck.QueueAction(TruckActions.Board);
             if (kb.tKey.wasPressedThisFrame) TruckWeapons.ManualAim = !TruckWeapons.ManualAim;
+            // Manual fire: LMB fires every mount; holding 1..9 fires that one mount at once (0 stays the x2 game speed). Ctrl+digits stay the auto-target modes.
+            TruckWeapons.ManualKeyMask = 0;
+            if (TruckWeapons.ManualAim && !(game.garage != null && game.garage.IsOpen) && !kb.leftCtrlKey.isPressed && !kb.rightCtrlKey.isPressed)
+            {
+                var digits = new[] { kb.digit1Key, kb.digit2Key, kb.digit3Key, kb.digit4Key, kb.digit5Key, kb.digit6Key, kb.digit7Key, kb.digit8Key, kb.digit9Key };
+                var pad = new[] { kb.numpad1Key, kb.numpad2Key, kb.numpad3Key, kb.numpad4Key, kb.numpad5Key, kb.numpad6Key, kb.numpad7Key, kb.numpad8Key, kb.numpad9Key };
+                for (int d = 0; d < digits.Length; d++)
+                    if ((digits[d].isPressed || pad[d].isPressed) && truck.Weapons != null && d < truck.Weapons.MountCount)
+                        TruckWeapons.ManualKeyMask |= 1 << d;
+            }
             // Tab: the weapons' target moves to the next enemy (nearest first).
             if (kb.tabKey.wasPressedThisFrame && !TruckWeapons.ManualAim)
             {

@@ -18,6 +18,9 @@ public class BaseWindow
     readonly Button[] tabButtons = new Button[TabNames.Length];
     readonly Text[] tabLabels = new Text[TabNames.Length];
     readonly RectTransform content;
+    RectTransform sticky, viewRect;       // sticky strip above the scrolling list (Towers tab: picker + summary)
+    bool useSticky;
+    const float StickyH = 250f, ViewTop = 204f;
     readonly ScrollRect scroll;
 
     int tab, tower, lastSignature = int.MinValue;
@@ -95,7 +98,19 @@ public class BaseWindow
         var viewGo = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
         var view = (RectTransform)viewGo.transform;
         view.SetParent(panel.transform, false);
-        UIFactory.Place(view, Vector2.zero, Vector2.one, new Vector2(24f, 22f), new Vector2(-24f, -204f));
+        UIFactory.Place(view, Vector2.zero, Vector2.one, new Vector2(24f, 22f), new Vector2(-24f, -ViewTop));
+        viewRect = view;
+        var stickyGo = new GameObject("Sticky", typeof(RectTransform));
+        sticky = (RectTransform)stickyGo.transform;
+        sticky.SetParent(panel.transform, false);
+        UIFactory.Place(sticky, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(30f, -ViewTop - StickyH), new Vector2(-30f, -ViewTop));
+        var stickyList = stickyGo.AddComponent<VerticalLayoutGroup>();
+        stickyList.spacing = 10f;
+        stickyList.padding = new RectOffset(6, 6, 4, 0);
+        stickyList.childControlWidth = stickyList.childControlHeight = true;
+        stickyList.childForceExpandWidth = true;
+        stickyList.childForceExpandHeight = false;
+        stickyGo.SetActive(false);
         var catcher = viewGo.AddComponent<Image>();
         catcher.color = new Color(0f, 0f, 0f, 0f);
         var contentGo = new GameObject("Content", typeof(RectTransform));
@@ -329,6 +344,15 @@ public class BaseWindow
             child.SetActive(false);
             UnityEngine.Object.Destroy(child);
         }
+        for (int i = sticky.childCount - 1; i >= 0; i--)
+        {
+            var child = sticky.GetChild(i).gameObject;
+            child.SetActive(false);
+            UnityEngine.Object.Destroy(child);
+        }
+        useSticky = false;
+        sticky.gameObject.SetActive(false);
+        viewRect.offsetMax = new Vector2(-24f, -ViewTop);
         header.text = $"БАЗА     Склад: {SovietUI.Rich.Hi(Storage.ToString())} био";
         for (int i = 0; i < tabButtons.Length; i++)
         {
@@ -390,6 +414,10 @@ public class BaseWindow
         tower = Mathf.Clamp(tower, 0, towers.Towers.Count - 1);
         hint.text = "Орудие покупается для каждой башни отдельно, патроны — один вид на башню";
 
+        // Tower picker and summary stay pinned above the scrolling list.
+        useSticky = true;
+        sticky.gameObject.SetActive(true);
+        viewRect.offsetMax = new Vector2(-24f, -ViewTop - StickyH);
         // Tower picker: a row of big square buttons.
         var pick = Row(84f);
         for (int i = 0; i < towers.Towers.Count; i++)
@@ -412,6 +440,7 @@ public class BaseWindow
         Info(summary, $"Башня {tower + 1}" + (destroyedTower ? "  " + SovietUI.Rich.Bad("разрушена") : "") + "\n" +
             SovietUI.Rich.Small($"Орудие: {SovietUI.Rich.Hi(tw.WeaponName)}\nДальность {Mathf.RoundToInt(tw.Range)} м,  урон/с ≈ {Mathf.RoundToInt(tw.Dps)}\n{ammoLine}", 21));
 
+        useSticky = false;
         Heading("Орудие");
         foreach (var part in towers.Weapons())
         {
@@ -420,21 +449,30 @@ public class BaseWindow
             int rest = 0;
             foreach (var other in towers.Towers) if (other.part != part && !(other.structure != null && other.structure.destroyed)) rest++;
             var card = Card(116f);
-            float shots = w.BaseStat(StatType.FireRate) * BaseUpgrades.TowerRateFactor;
-            Info(card, part.displayName + "\n" + SovietUI.Rich.Small($"урон {SovietUI.Rich.Hi((w.damage * Mathf.Max(1, w.pellets)).ToString("0"))} x {shots:0.0}/с   цена {part.price} био", 21));
+            int price = part.FullPrice;
+            string lockWhy = TownSystem.LockReason(part);
+            int barrels = 0;
+            if (w.salvo && w.model != null)
+                foreach (var tr in w.model.GetComponentsInChildren<Transform>(true)) if (tr.name.Contains("_Muzzle_")) barrels++;
+            barrels = Mathf.Max(1, barrels);
+            float shots = w.BaseStat(StatType.FireRate) * BaseUpgrades.TowerRateFactor * TownSystem.TowerRateMul;
+            float perShot = w.BaseStat(StatType.Damage) * Mathf.Max(1, w.pellets) * barrels;
+            string tier = part.upgradeOf != null ? "  " : "";
+            Info(card, tier + part.displayName + "\n" + SovietUI.Rich.Small($"урон {SovietUI.Rich.Hi(perShot.ToString("0.#"))} x {shots:0.0}/с   дальность {Mathf.RoundToInt(Mathf.Max(BaseTowers.MinCoverRange, w.BaseStat(StatType.Range)))} м   цена {price} био" + (lockWhy != null ? "\n" + SovietUI.Rich.Bad(lockWhy) : ""), 21));
             string partId = part.id;
-            if (!installed && !destroyedTower)
+            bool canBuy = !installed && !destroyedTower && lockWhy == null;
+            if (canBuy)
             {
                 int ti = tower;
                 var twc = tw;
                 var partRef = part;
-                Look(card, BasePreview.Kind.Tower, ti, $"Башня {ti + 1}: {part.displayName}", part.price, () => true,
+                Look(card, BasePreview.Kind.Tower, ti, $"Башня {ti + 1}: {part.displayName}", price, () => true,
                     () => WorldActions.TrySetTowerGun(PlayerId, ti, partId), () => towers.SetGun(twc, partRef));
             }
-            Buy(card, installed ? "Установлено" : $"На башню {tower + 1}\n{part.price} био", !installed && !destroyedTower && Storage >= part.price,
+            Buy(card, installed ? "Установлено" : $"На башню {tower + 1}\n{price} био", canBuy && Storage >= price,
                 () => WorldActions.TrySetTowerGun(PlayerId, tower, partId), 250f);
             var captured = part;
-            Buy(card, rest == 0 ? "Везде" : $"На все ({rest})\n{rest * part.price} био", rest > 0 && Storage >= rest * part.price,
+            Buy(card, rest == 0 ? "Везде" : $"На все ({rest})\n{rest * price} био", rest > 0 && lockWhy == null && Storage >= rest * price,
                 () => SetAll(captured), 250f);
         }
 
@@ -450,8 +488,33 @@ public class BaseWindow
             Info(card, AmmoInfo.Name(ammo) + "\n" + SovietUI.Rich.Small(SovietUI.Rich.Mute(AmmoInfo.Description(ammo)), 19));
             var a = ammo;
             string label = current ? "Заряжено" : owned ? "Зарядить" : $"Купить\n{price} био";
-            Buy(card, label, !current && !destroyedTower && (owned || Storage >= price), () => WorldActions.TrySetTowerAmmo(PlayerId, tower, a), ButtonW - 100f);
+            Buy(card, label, !current && !destroyedTower && (owned || Storage >= price), () => WorldActions.TrySetTowerAmmo(PlayerId, tower, a), 250f);
+
+            // Same ammo on every standing tower that takes it and does not have it loaded yet.
+            int rest = 0, cost = 0;
+            foreach (var other in towers.Towers)
+            {
+                if ((other.structure != null && other.structure.destroyed) || other.ammo == ammo || (other.def != null && !other.def.Accepts(ammo))) continue;
+                rest++;
+                if (!other.Owns(ammo)) cost += price;
+            }
+            Buy(card, rest == 0 ? "Везде" : $"На все ({rest})\n{cost} био", rest > 0 && Storage >= cost, () => SetAllAmmo(a), 250f);
         }
+    }
+
+    // One ammo kind on every standing tower, as far as the storage reaches.
+    bool SetAllAmmo(AmmoType ammo)
+    {
+        var towers = Defense.Towers;
+        bool any = false;
+        for (int i = 0; i < towers.Towers.Count; i++)
+        {
+            var t = towers.Towers[i];
+            if (t.ammo == ammo || (t.structure != null && t.structure.destroyed) || (t.def != null && !t.def.Accepts(ammo))) continue;
+            if (!WorldActions.TrySetTowerAmmo(PlayerId, i, ammo)) break;
+            any = true;
+        }
+        return any;
     }
 
     // One weapon on every standing tower that does not have it, as far as the storage reaches.
@@ -694,7 +757,7 @@ public class BaseWindow
     // A card is an inset with a horizontal layout: text first, buttons after it.
     Transform Card(float height)
     {
-        var image = SovietUI.Inset("Card", content);
+        var image = SovietUI.Inset("Card", useSticky ? sticky : content);
         var row = image.gameObject.AddComponent<HorizontalLayoutGroup>();
         row.padding = new RectOffset(18, 14, 10, 10);
         row.spacing = 12f;
@@ -709,7 +772,7 @@ public class BaseWindow
     Transform Row(float height)
     {
         var go = new GameObject("Row", typeof(RectTransform));
-        go.transform.SetParent(content, false);
+        go.transform.SetParent(useSticky ? sticky : content, false);
         var row = go.AddComponent<HorizontalLayoutGroup>();
         row.spacing = 8f;
         row.padding = new RectOffset(0, 0, 4, 4);

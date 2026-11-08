@@ -89,8 +89,8 @@ public static class TownProps
         return root;
     }
 
-    // Survivors on a roof: a launcher tube, a few seated survivors, and a signal rocket that is fired every
-    // ~22 s, hangs red in the sky and slowly sinks (SignalFlareFx). Returns the root (destroy it to end the signal).
+    // Survivors on a roof: a launcher tube, a few seated survivors, and a signal rocket that is fired once
+    // (SignalFlareFx), hangs red in the sky and slowly sinks. Returns the root (destroy it to end the signal).
     public static GameObject Flare(Transform parent, Vector3 roof, float halfW, float halfD)
     {
         var root = new GameObject("SurvivorFlare");
@@ -341,65 +341,128 @@ public static class TownProps
 }
 
 
-// Fires a red signal rocket from the roof, lets it hang and sink slowly while it burns, fades, repeats.
+// Fires a red signal flare from the roof: a bright streak going up, then a white-hot spark with a red halo that
+// hangs, flickers and sinks slowly under a thin smoke trail, then fades (fired once).
 public class SignalFlareFx : MonoBehaviour
 {
-    const float Period = 24f, RiseT = 2.5f, BurnT = 19f, FadeT = 2.5f;
+    const float RiseT = 2.5f, BurnT = 19f, FadeT = 3.75f;   // fired once; the fade is 1.5x slower than before
     const float Apex = 95f, SinkSpeed = 2.8f;
-    Transform head;
+    Transform head, core, halo;
+    SpriteRenderer coreR, haloR;
+    TrailRenderer streak, smoke;
     Light light;
     float t;
+    static Sprite glowSprite;
+
+    // Soft round glow (alpha falls off from the centre), shared by all flares.
+    static Sprite GlowSprite()
+    {
+        if (glowSprite != null) return glowSprite;
+        const int n = 64;
+        var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, name = "FlareGlow" };
+        for (int y = 0; y < n; y++)
+            for (int x = 0; x < n; x++)
+            {
+                float d = Vector2.Distance(new Vector2(x, y), new Vector2(n * 0.5f - 0.5f, n * 0.5f - 0.5f)) / (n * 0.5f);
+                float a = Mathf.Clamp01(1f - d);
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, a * a * a));
+            }
+        tex.Apply();
+        glowSprite = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), n);
+        return glowSprite;
+    }
+
+    static TrailRenderer MakeTrail(Transform parent, string name, Color start, Color end, float width, float time)
+    {
+        var go = new GameObject(name);
+        go.transform.SetParent(parent, false);
+        var tr = go.AddComponent<TrailRenderer>();
+        tr.sharedMaterial = new Material(Shader.Find("Sprites/Default"));
+        tr.time = time;
+        tr.widthMultiplier = width;
+        tr.minVertexDistance = 0.3f;
+        tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        tr.colorGradient = new Gradient
+        {
+            colorKeys = new[] { new GradientColorKey(start, 0f), new GradientColorKey(end, 1f) },
+            alphaKeys = new[] { new GradientAlphaKey(start.a, 0f), new GradientAlphaKey(0f, 1f) }
+        };
+        tr.widthCurve = new AnimationCurve(new Keyframe(0f, 1f), new Keyframe(1f, 0.15f));
+        return tr;
+    }
 
     public void Init(Material mat)
     {
-        var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-        Object.Destroy(go.GetComponent<Collider>());
-        go.name = "SignalRocket";
-        go.transform.SetParent(transform, false);
-        // Flat, fog-free glow: the lit PS1 material went black at night and sank into the fog far away.
-        var glow = new Material(Shader.Find("Sprites/Default")) { name = "Mat_Town_FlareGlow", color = new Color(1f, 0.35f, 0.2f, 1f) };
-        go.GetComponent<Renderer>().sharedMaterial = glow;
-        go.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        head = go.transform;
+        head = new GameObject("SignalRocket").transform;
+        head.SetParent(transform, false);
+        halo = new GameObject("Halo").transform;
+        halo.SetParent(head, false);
+        haloR = halo.gameObject.AddComponent<SpriteRenderer>();
+        haloR.sprite = GlowSprite();
+        haloR.color = new Color(1f, 0.18f, 0.08f, 0.75f);
+        core = new GameObject("Core").transform;
+        core.SetParent(head, false);
+        coreR = core.gameObject.AddComponent<SpriteRenderer>();
+        coreR.sprite = GlowSprite();
+        coreR.color = new Color(1f, 0.9f, 0.75f, 1f);
+        foreach (var r in new[] { haloR, coreR }) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.sharedMaterial = new Material(Shader.Find("Sprites/Default")); r.color = r.color; }
+        coreR.sortingOrder = 1;
+        streak = MakeTrail(head, "Streak", new Color(1f, 0.85f, 0.5f, 1f), new Color(1f, 0.2f, 0.05f, 0f), 1.4f, 1.2f);
+        smoke = MakeTrail(head, "Smoke", new Color(0.7f, 0.62f, 0.58f, 0.55f), new Color(0.45f, 0.42f, 0.4f, 0f), 2.2f, 7f);
         light = new GameObject("Light").AddComponent<Light>();
         light.transform.SetParent(head, false);
         light.type = LightType.Point;
         light.color = new Color(1f, 0.25f, 0.15f);
         light.shadows = LightShadows.None;
-        t = Period - 1f;   // first rocket goes up almost at once
+        t = 0f;   // the single flare goes up at once
     }
 
     void Update()
     {
         t += Time.deltaTime;
-        if (t >= Period) t -= Period;
         if (t < RiseT)
         {
             float k = t / RiseT;
-            Place(Apex * (1f - (1f - k) * (1f - k)), 0.7f, 2.5f, 90f);
+            Place(Apex * (1f - (1f - k) * (1f - k)), 0.5f, 2.5f, 90f, 1f, true);
         }
         else if (t < RiseT + BurnT)
         {
             float b = t - RiseT;
-            float flick = 0.85f + 0.3f * Mathf.PerlinNoise(Time.time * 7f, 0.3f);
-            Place(Apex - SinkSpeed * b, 2.2f, 6f * flick, 150f);
+            float flick = 0.8f + 0.4f * Mathf.PerlinNoise(Time.time * 11f, 0.3f);
+            Place(Apex - SinkSpeed * b, 1.0f * flick, 6f * flick, 150f, 1f, false);
         }
         else if (t < RiseT + BurnT + FadeT)
         {
             float f = 1f - (t - RiseT - BurnT) / FadeT;
-            Place(Apex - SinkSpeed * BurnT, 2.2f * f + 0.2f, 6f * f, 150f);
+            Place(Apex - SinkSpeed * BurnT, 1.0f * f + 0.1f, 6f * f, 150f, f, false);
         }
-        else head.gameObject.SetActive(false);
+        else
+        {
+            if (head.gameObject.activeSelf) head.gameObject.SetActive(false);
+            enabled = false;   // one flare only
+        }
     }
 
-    void Place(float y, float size, float intensity, float range)
+    void Place(float y, float size, float intensity, float range, float alpha, bool rising)
     {
-        if (!head.gameObject.activeSelf) head.gameObject.SetActive(true);
+        if (!head.gameObject.activeSelf)
+        {
+            head.gameObject.SetActive(true);
+            streak.Clear();
+            smoke.Clear();
+        }
         head.position = transform.position + Vector3.up * y;
-        // grows with the camera distance so the flare stays a readable dot from across the map
+        // grows with the camera distance so the flare stays a readable spark from across the map
         var cam = Camera.main;
         float far = cam != null ? Vector3.Distance(cam.transform.position, head.position) * 0.012f : 0f;
-        head.localScale = Vector3.one * Mathf.Max(size, far);
+        float s = Mathf.Max(size, far);
+        if (cam != null) head.rotation = cam.transform.rotation;   // billboard
+        core.localScale = Vector3.one * s * 1.3f;
+        halo.localScale = Vector3.one * s * 5f;
+        var hc = haloR.color; hc.a = 0.75f * alpha; haloR.color = hc;
+        var cc = coreR.color; cc.a = alpha; coreR.color = cc;
+        streak.emitting = rising;
+        smoke.emitting = !rising && alpha > 0.5f;
         light.intensity = intensity;
         light.range = range;
     }
