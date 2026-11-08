@@ -66,7 +66,7 @@ Notes: check how the quest chain stores progress in saves (old saves mid-quest-2
 | 29 | Level-up cards: "НА ГРУЗОВИКЕ:" lists exact numbers | Show the total value gained per card type (same data as the "C" stats screen), not only the pick count. Reuse the stat computation from the C screen. UiAudit afterwards. | todo |
 | 30 | Level 25 SUPER CARD choice (pick 1 of 3) | (a) +1 second breath = one death avoidance; (b) +1 card choice at every level-up until end of game; (c) ALL bullets (not rockets) pierce 1 extra target: fire/poison/electric/freeze procs on both 1st and 2nd target, EXPLOSIVE ammo explodes only on the last target; stacks with PIERCING ammo (adds +1 to its count). Needs a super-card slot in the save, a level-25 trigger, and an entry in special-cards.md (the planned pierce card overlaps with (c)). | todo |
 
-Open questions for H: (28) own timer per tier? (30a) is the death-avoidance one-time per run or per life/respawn? (30c) pierce vs. ricochet/hitscan weapons: only physical projectiles?
+Decisions for H: (28) each tier has its own timer, and the fade speeds up with each consecutive downgrade (S->A faster than S sustain, A->B faster still; resets when kills continue; exact curve tuned in test). (30a) death avoidance is once per run and kept when the truck is changed. (30c) extra pierce applies to physical bullets; instant-hit (raycast) weapons, if any exist, get it too as long as damage is per-target; to be verified in code when implementing.
 
 ## Suggested order
 A -> B(8, 13, 10) -> C -> D -> E -> F(7, then 11) -> G (G may run in parallel with anything as a timelapse test, as it needs only play-mode time).
@@ -79,4 +79,4 @@ Blender briefs to write early (long lead): buildings (1), crates (25), survivors
 - 11: Giga = 1.2x the previous top draw distance; SuperShmupa = 1.2x Giga (assumed, adjust after a perf test).
 
 ## Implementation log
-- 2026-11-08: plan written; decisions for 23/3/7/11 recorded; batch H (27-30) added.
+- 2026-11-08: plan written; decisions for 23/3/7/11 recorded; batch H (27-30) added and decided.
