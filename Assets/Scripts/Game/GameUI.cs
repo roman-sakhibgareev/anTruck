@@ -242,6 +242,7 @@ public class GameUI : MonoBehaviour
             if (kb.digit1Key.wasPressedThisFrame || kb.numpad1Key.wasPressedThisFrame) Choose(0);
             else if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame) Choose(1);
             else if (kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame) Choose(2);
+            else if (kb.digit4Key.wasPressedThisFrame || kb.numpad4Key.wasPressedThisFrame) Choose(3);
         }
     }
 
@@ -428,6 +429,8 @@ public class GameUI : MonoBehaviour
             bool used = i < options.Count;
             choiceButtons[i].SetActive(used);
             if (!used) continue;
+            float cx = (i - (options.Count - 1) * 0.5f) * 420f;
+            UIFactory.Place((RectTransform)choiceButtons[i].transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(cx - 190f, -170f), new Vector2(cx + 190f, 150f));
             var o = options[i];
             var tierColor = Cards.TierColor(o.tier);
             // Paper tinted by category; a coloured frame and tier name for anything above Common.
@@ -448,7 +451,7 @@ public class GameUI : MonoBehaviour
         if (levelUpHint != null)
         {
             int lvl = experience != null ? experience.Level : 1;
-            levelUpHint.text = $"Уровень {lvl}: +{TruckStats.LevelBonusPerLevel * 100f:0.#}% урона и +{TruckStats.LevelBonusPerLevel * 100f:0.#}% здоровья (всего +{stats.LevelBonus * 100f:0.#}%)  ·  выберите 1 / 2 / 3";
+            levelUpHint.text = $"Уровень {lvl}: +{TruckStats.LevelBonusPerLevel * 100f:0.#}% урона и +{TruckStats.LevelBonusPerLevel * 100f:0.#}% здоровья (всего +{stats.LevelBonus * 100f:0.#}%)  ·  выберите " + (options.Count > 3 ? "1 / 2 / 3 / 4" : "1 / 2 / 3");
         }
         levelUpPanel.SetActive(true);
     }
@@ -853,10 +856,10 @@ public class GameUI : MonoBehaviour
         levelUpHint = hint;
         UIFactory.Place(hint.rectTransform, Vector2.zero, new Vector2(1f, 0.42f), new Vector2(16f, 12f), new Vector2(-16f, 0f));
 
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < 4; i++)
         {
             int index = i;
-            float x = (i - 1) * 420f;
+            float x = (i - 1) * 420f;   // re-centred for the card count in ShowLevelUp
             var button = SovietUI.Card($"Choice{i + 1}", dim.transform, () => Choose(index), out var cTitle, out var cBody, out var cStamp, out var cKey);
             UIFactory.Place((RectTransform)button.transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(x - 190f, -170f), new Vector2(x + 190f, 150f));
             var cardImage = button.GetComponent<Image>();

@@ -96,6 +96,7 @@ public partial class AntManager : MonoBehaviour
         public float eliteScale = 1f;
         public float lastDamaged = -100f;
         public float lastQueenSpill = -100f;
+        public float queenSpillGap = 0.5f;   // random next interval between hit spills
         public float blockBest, blockBestTime, blockBanUntil;   // blocker progress to its slot / no blocking until
         public float giveUpUntil;          // futile chase: no chasing until this time
         public float chaseSampleDist, chaseSampleTime, futileTime;
@@ -3317,9 +3318,10 @@ public partial class AntManager : MonoBehaviour
         if (a.dummy) { if (HitFlashEnabled) HitFlash(a); return; }
         a.health -= amount;
         // A hit queen spills her dark blue blood on the ground (at most twice a second).
-        if (amount > 0f && a.role.type == AntRoleType.Queen && Time.time - a.lastQueenSpill > 0.5f)
+        if (amount > 0f && a.role.type == AntRoleType.Queen && Time.time - a.lastQueenSpill > a.queenSpillGap)
         {
             a.lastQueenSpill = Time.time;
+            a.queenSpillGap = QueenSpillGaps[UnityEngine.Random.Range(0, QueenSpillGaps.Length)];
             int drops = amount > 40f ? 3 : amount > 10f ? 2 : 1;
             for (int i = 0; i < drops; i++)
             {
@@ -3860,6 +3862,7 @@ public partial class AntManager : MonoBehaviour
     }
 
     float lodViewScale = 1f;
+    static readonly float[] QueenSpillGaps = { 0.4f, 0.5f, 0.65f, 0.8f };
 
     // Re-applies the cull distance to every ant model (pooled ones included) when the setting changes.
     void RefreshViewDistance()

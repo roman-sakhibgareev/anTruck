@@ -37,7 +37,7 @@ public class UpgradeSystem : MonoBehaviour
     static List<Option> SuperOffer() => new List<Option>
     {
         SuperOption(1, "Ещё один вдох", "Ещё одно спасение от смерти за забег. Копится с купленным перком, сохраняется при смене грузовика."),
-        SuperOption(2, "Больше выбора", "Каждое повышение уровня до конца игры даёт на одну карточку больше."),
+        SuperOption(2, "Больше выбора", "Каждое повышение уровня до конца игры предлагает четвёртую карточку на выбор."),
         SuperOption(3, "Прошивающие пули", "Все пули (не ракеты) пробивают ещё одну цель. Огонь, яд, ток и холод действуют на обеих, взрывные пули взрываются на последней."),
     };
 
@@ -54,7 +54,7 @@ public class UpgradeSystem : MonoBehaviour
     void OnLeveledUp()
     {
         if (DebugOptions.NoLevelUps || GameManager.Instance.IsTruckDead) return;
-        pending += Truck.State.superCard == 2 ? 2 : 1;   // super card 2: one more pick per level-up
+        pending++;
         if (Truck.Experience.Level >= SuperLevel && !Truck.State.superOffered) { Truck.State.superOffered = true; superPending = true; }
         if (!showing) ShowNext();
     }
@@ -164,7 +164,7 @@ public class UpgradeSystem : MonoBehaviour
         while (pending > 0)
         {
             choices.Clear();
-            choices.AddRange(RollOffer());
+            choices.AddRange(RollOffer(Truck.State.superCard == 2 ? 4 : 3));   // super card 2: a fourth card at every level-up
             int auto = AutoPickIndex(choices, GameSettings.CardAutoPickMask);
             if (auto < 0) break;
             var o = choices[auto];
