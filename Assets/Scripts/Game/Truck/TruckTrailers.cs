@@ -32,7 +32,8 @@ public class TruckTrailers : MonoBehaviour
     public static float MassOf(Kind k) => k == Kind.Heavy ? HeavyMassKg : BaseMassKg;
     public static float PayloadOf(Kind k) => k == Kind.Heavy ? HeavyPayloadKg : PayloadKg;
 
-    // Health and armor (truck max health is 100 on the stock truck).
+    // Health and armor (truck max health is 100 on the stock truck). The KindHealth values are the trailer's own base;
+    // the real maximum adds half of the towing truck's (MaxOf).
     public const int MaxArmor = 3;
     static readonly float[] KindHealth = { 120f, 260f };
     public static readonly float[] ArmorDamageMult = { 1f, 0.8f, 0.65f, 0.5f };
@@ -112,8 +113,11 @@ public class TruckTrailers : MonoBehaviour
     public event Action<int, Vector3> Destroyed;
 
     public Kind KindOf(int index) => trailers[index].kind;
-    public float HealthOf(int index) => trailers[index].health;
-    public float MaxHealthOf(int index) => MaxHealthOf(trailers[index].kind, trailers[index].armor);
+    public float HealthOf(int index) => Mathf.Min(trailers[index].health, MaxHealthOf(index));
+    public float MaxHealthOf(int index) => MaxOf(trailers[index]);
+    // Own base health + 50% of the towing truck's max health (so upgrading the truck's health toughens its trailers too).
+    public const float TruckHealthShare = 0.5f;
+    float MaxOf(Trailer t) => MaxHealthOf(t.kind, t.armor) + TruckHealthShare * (entity != null && entity.Stats != null ? entity.Stats.MaxHealth : 100f);
     public int ArmorOf(int index) => trailers[index].armor;
     public float ArmorHitsOf(int index) => HitsLeft(trailers[index]);
     public int MaxArmorHitsOf(int index) => MaxArmorHits(trailers[index].kind, trailers[index].armor);
@@ -331,7 +335,7 @@ public class TruckTrailers : MonoBehaviour
             t.wheelRadius = Mathf.Max(0.2f, w.y);
             t.track = Mathf.Max(1f, Mathf.Abs(w.x) * 2f);
         }
-        t.health = MaxHealthOf(kind, 0);
+        t.health = MaxOf(t);
         // The FBX plate sets are single meshes; breakable plates are built in pieces instead.
         foreach (var a in t.armorParts) if (a != null) a.SetActive(false);
         BuildArmorKit(t);
@@ -614,8 +618,8 @@ public class TruckTrailers : MonoBehaviour
             var t = trailers[i];
             t.armor = armor != null && i < armor.Length ? Mathf.Clamp(armor[i], 0, MaxArmor) : 0;
             t.armorHits = armorHits != null && i < armorHits.Length ? armorHits[i] : -1f;
-            float max = MaxHealthOf(t.kind, t.armor);
-            t.health = health != null && i < health.Length && health[i] > 0f ? Mathf.Min(health[i], max) : max;
+            float max = MaxOf(t);
+            t.health = health != null && i < health.Length && health[i] > 0f ? health[i] : max;   // not clamped: the truck's stats may not be ready yet when a save loads (HealthOf clamps for display)
             ShowArmor(t);
         }
     }
@@ -918,7 +922,7 @@ public class TruckTrailers : MonoBehaviour
     // A badly hurt trailer smokes (below 35% health).
     void Smoke(Trailer t, float dt)
     {
-        float max = MaxHealthOf(t.kind, t.armor);
+        float max = MaxOf(t);
         if (t.health > max * 0.35f) return;
         t.smokeTimer -= dt;
         if (t.smokeTimer > 0f) return;

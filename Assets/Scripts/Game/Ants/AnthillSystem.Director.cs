@@ -26,7 +26,7 @@ public partial class AnthillSystem
     const float DirRatingWeight = 0.1f;
     // Hills farther than this from the base never send raids on Standard / Very easy: they spend their ants spreading.
     const float DirRaidRange = 1200f;
-    const float DirDpsLow = 30f, DirDpsHigh = 2500f;   // effective DPS (splash, ammo, reloads counted)
+    const float DirDpsLow = 30f, DirDpsHigh = 2200f;   // effective DPS (splash, ammo, reloads counted)
 
     float dirTruckHurt, dirBaseHurt, dirDeaths, dirKillHeat, dirHillHeat;
     int dirLastKills = -1, dirLastHills = -1;
@@ -274,7 +274,7 @@ public partial class AnthillSystem
             float trArmor = 0f;
             for (int i = 0; i < tr.Count; i++)
             {
-                hp += 0.5f * tr.MaxHealthOf(i);
+                hp += 0.5f * TruckTrailers.MaxHealthOf(tr.KindOf(i), 0);   // own base only: the truck share of its max HP is already counted in 'hp'
                 trArmor += Mathf.Clamp01(tr.ArmorOf(i) / (float)TruckTrailers.MaxArmor);
             }
             armor = (armor + trArmor) / (1 + tr.Count);
@@ -306,7 +306,7 @@ public partial class AnthillSystem
             // x2 / x4 guns fire every barrel together: n projectiles (and n rounds of the magazine) per shot (GUN_FAMILIES.md).
             int barrels = def.salvo ? BarrelsOf(def) : 1;
             float gun = dmg * pellets * barrels * rate;
-            if (def.splashRadius > 0f) gun *= 1f + 0.35f * Mathf.Min(def.splashRadius, 8f);   // ants caught per burst
+            if (def.splashRadius > 0f) gun *= 1f + 0.35f * 0.75f * Mathf.Min(def.splashRadius, 8f);   // ants caught per burst, at ~75% average blast strength (centre 100%, edge 50%)
             gun *= 1f + def.piercingChance;
             // Ship cannon: the ball plows through up to pierceTargets ants (same weight as the piercing pack).
             if (def.pierceTargets > 1) gun *= 1f + 0.5f * def.pierceTargets;

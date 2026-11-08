@@ -45,6 +45,7 @@ public class NukeFx : MonoBehaviour
         public Vector3 center;
         public float radius, age, life, tick, emit;
         public int sourceId;
+        public float pct;       // share of max HP burned per second (ants, hills)
     }
     readonly List<Fire> fires = new List<Fire>();
     readonly List<AntManager.Ant> fireHits = new List<AntManager.Ant>();
@@ -107,11 +108,11 @@ public class NukeFx : MonoBehaviour
     }
 
     // Burning ground at a blast: lasts 'seconds', burns ants and trucks inside, leaves flames and smoke.
-    public static void AddFire(Vector3 center, float radius, float seconds, int sourceId)
+    public static void AddFire(Vector3 center, float radius, float seconds, int sourceId, float pctPerSecond = 0.02f)
     {
         var fx = Get();
         if (fx.fires.Count > 90) fx.fires.RemoveAt(0);
-        fx.fires.Add(new Fire { center = center, radius = radius, life = seconds, sourceId = sourceId });
+        fx.fires.Add(new Fire { center = center, radius = radius, life = seconds, sourceId = sourceId, pct = pctPerSecond });
     }
 
     // Warning siren at 'pos' for 'seconds': a recorded civil-defence siren (Resources/Sfx/nuke_siren, public domain,
@@ -297,9 +298,18 @@ public class NukeFx : MonoBehaviour
             {
                 fireHits.Clear();
                 antMgr.QueryRadius(f.center, f.radius, fireHits);
-                for (int k = 0; k < fireHits.Count; k++) if (fireHits[k].alive) antMgr.ApplyBurn(fireHits[k], 3f, 1.5f * fade + 0.3f, f.sourceId);
+                // Burning is a share of the victim's max HP per second (flames only for show on top).
+                DamageNumbersFx.Context = DamageNumbersFx.Kind.Fire;
+                for (int k = 0; k < fireHits.Count; k++)
+                {
+                    var ant = fireHits[k];
+                    if (!ant.alive) continue;
+                    antMgr.ApplyBurn(ant, 3f, 0.05f, f.sourceId);
+                    WorldActions.ApplyDamage(ant.id, ant.maxHealth * f.pct * 0.5f * fade, f.sourceId);
+                }
+                DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;
             }
-            if (AnthillSystem.Instance != null) AnthillSystem.Instance.IgniteHills(f.center, f.radius, 2f, f.sourceId);
+            if (AnthillSystem.Instance != null) AnthillSystem.Instance.BurnHillsPercent(f.center, f.radius, f.pct * 0.5f * fade, 2f, f.sourceId);
             foreach (var truck in TruckEntity.All)
             {
                 if (truck == null || !truck.IsAlive || truck.Health == null) continue;

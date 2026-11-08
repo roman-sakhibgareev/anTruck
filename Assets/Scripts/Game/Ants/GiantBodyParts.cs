@@ -13,7 +13,8 @@ using UnityEngine;
 [DisallowMultipleComponent]
 public class GiantBodyParts : MonoBehaviour
 {
-    public const int PartCount = 8;
+    public const int PartCount = 14;   // chunks that can come off
+    const int LeafCount = 28;          // small pieces the body is cut into; the inner half never comes off
 
     // ---------- Shared, per model ----------
 
@@ -285,25 +286,72 @@ public class GiantBodyParts : MonoBehaviour
                 pts.Add((verts[t[i]] + verts[t[i + 1]] + verts[t[i + 2]]) / 3f);
             }
         }
-        if (pts.Count < PartCount * 4) return null;
+        if (pts.Count < LeafCount * 4) return null;
         var p = new Partition();
         var arr = pts.ToArray();
-        var leafSum = new Vector3[PartCount];
-        var leafCount = new int[PartCount];
+        var leafSum = new Vector3[LeafCount];
+        var leafCount = new int[LeafCount];
         int leaves = 0;
-        p.root = Build(p, arr, 0, arr.Length, PartCount, leafSum, leafCount, ref leaves);
-        // Outermost chunks first.
+        p.root = Build(p, arr, 0, arr.Length, LeafCount, leafSum, leafCount, ref leaves);
         Vector3 center = Vector3.zero;
         foreach (var v in arr) center += v;
         center /= arr.Length;
-        var order = new List<int>();
-        for (int i = 0; i < leaves; i++) order.Add(i);
-        var dist = new float[PartCount];
-        for (int i = 0; i < leaves; i++) dist[i] = (leafSum[i] / Mathf.Max(1, leafCount[i]) - center).sqrMagnitude;
-        order.Sort((x, y) => dist[y].CompareTo(dist[x]));
-        p.rank = new int[PartCount];
+        var cen = new Vector3[LeafCount];
+        for (int i = 0; i < leaves; i++) cen[i] = leafSum[i] / Mathf.Max(1, leafCount[i]);
+        // Only the outer shell can come off: the PartCount small leaves farthest from the body's
+        // axis (or from its centre without Gaster/Head bones). The core stays, so a giant is chipped
+        // away piece by piece instead of losing whole sections.
+        bool hasAxis = BodyAxis(smr, out Vector3 axis);
+        var outer = new float[LeafCount];
+        for (int i = 0; i < leaves; i++)
+        {
+            Vector3 d = cen[i] - center;
+            if (hasAxis) d -= axis * Vector3.Dot(d, axis);
+            outer[i] = d.sqrMagnitude;
+        }
+        var byOuter = new List<int>();
+        for (int i = 0; i < leaves; i++) byOuter.Add(i);
+        byOuter.Sort((x, y) => outer[y].CompareTo(outer[x]));
+        if (byOuter.Count > PartCount) byOuter.RemoveRange(PartCount, byOuter.Count - PartCount);
+        // Order: rear first (the "ass"), then alternately from the front and the rear, middle last.
+        var order = new List<int>(byOuter);
+        if (hasAxis)
+        {
+            var proj = new float[LeafCount];
+            for (int i = 0; i < leaves; i++) proj[i] = Vector3.Dot(cen[i], axis);
+            order.Sort((x, y) => proj[x].CompareTo(proj[y]));   // rear .. front
+            var alt = new List<int>();
+            int lo = 0, hi = order.Count - 1;
+            bool rear = true;
+            while (lo <= hi) { alt.Add(order[rear ? lo++ : hi--]); rear = !rear; }
+            order = alt;
+        }
+        p.rank = new int[LeafCount];
+        for (int i = 0; i < LeafCount; i++) p.rank[i] = -1;   // core leaves stay
         for (int r = 0; r < order.Count; r++) p.rank[order[r]] = r;
         return p;
+    }
+
+    // Unit vector from the Gaster bone to the Head bone in mesh space (rest pose, from the bind poses).
+    static bool BodyAxis(SkinnedMeshRenderer smr, out Vector3 axis)
+    {
+        axis = Vector3.forward;
+        var bones = smr.bones;
+        var bind = smr.sharedMesh.bindposes;
+        if (bones == null || bind == null || bones.Length != bind.Length) return false;
+        int head = -1, gaster = -1;
+        for (int i = 0; i < bones.Length; i++)
+        {
+            if (bones[i] == null) continue;
+            if (head < 0 && bones[i].name == "Head") head = i;
+            else if (gaster < 0 && bones[i].name == "Gaster") gaster = i;
+        }
+        if (head < 0 || gaster < 0) return false;
+        Vector3 h = bind[head].inverse.GetColumn(3), g = bind[gaster].inverse.GetColumn(3);
+        Vector3 d = h - g;
+        if (d.sqrMagnitude < 1e-8f) return false;
+        axis = d.normalized;
+        return true;
     }
 
     static int Build(Partition p, Vector3[] pts, int lo, int hi, int leavesWanted, Vector3[] leafSum, int[] leafCount, ref int leaves)

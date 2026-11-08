@@ -30,6 +30,23 @@ public partial class AnthillSystem
         }
     }
 
+    // Burning ground of a warhead: every hill under it loses 'share' of its max HP per call and burns visibly.
+    public void BurnHillsPercent(Vector3 point, float radius, float share, float seconds, int sourceId)
+    {
+        for (int i = anthills.Count - 1; i >= 0; i--)
+        {
+            var h = anthills[i];
+            if (h.IsRuins || h.removed) continue;
+            if (FlatDistance(point, h.position) <= h.radius + radius && point.y - h.position.y <= h.view.Height + radius)
+            {
+                IgniteHill(h, seconds, sourceId);
+                float dealt = h.maxHealth * share;
+                DamageNumbersFx.Show(h.id, h.position + Vector3.up * (h.view.Height + 1.5f), dealt, DamageNumbersFx.Kind.Fire, false);
+                DamageAnthill(h, dealt, sourceId);
+            }
+        }
+    }
+
     void UpdateBurning(float dt)
     {
         burnClock += dt;

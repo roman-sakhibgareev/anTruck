@@ -12,7 +12,7 @@ public static class SkillInfo
     public static bool AlwaysOwned(SkillType t) => t == SkillType.Repair || t == SkillType.Unstuck;
 
     // ---------- Shared with the ant side (AntManager statuses) ----------
-    public const float BleedDps = 2f;           // bleeding debuff of the caltrops
+    public const float BleedDps = 5f;           // bleeding debuff of the caltrops
     public const float BleedSeconds = 5f;
     public const float DazeSpeed = 0.5f;        // dazed ants walk at half speed
 
@@ -21,7 +21,7 @@ public static class SkillInfo
     public const float CaltropsPatchLife = 10f;     // each patch stays this long
     public const float CaltropsPatchRadius = 1.6f;
     public const float CaltropsSpacing = 1.8f;      // metres of travel between two patches
-    public const float CaltropsDps = 2f;            // damage per second to an ant standing on a patch
+    public const float CaltropsDps = 8f;            // damage per second to an ant standing on a patch
     public const float CaltropsTick = 0.5f;
 
     // ---------- Frost nova ----------

@@ -22,6 +22,9 @@ public enum EliteAffix
     Venom = 512,        // its bite poisons the truck
     Thief = 1024,       // steals cargo from the truck bed and runs for the nearest anthill
     Burrower = 2048,    // dives underground and comes up beside the truck
+    Bulk = 4096,        // x1.5 health and size
+    Flash = 8192,       // x0.5 health, x1.5 speed
+    Neo = 16384,        // blinks sideways out of a line of fire (3 blinks, then a long recharge)
 }
 
 // An elite that is not on the map right now (stored on its group, see AntGroup.StoreAnt).
@@ -39,10 +42,11 @@ public static class Elites
         EliteAffix.Armored, EliteAffix.Regenerating, EliteAffix.Berserker,
         EliteAffix.Splitter, EliteAffix.AcidBlood, EliteAffix.Spiked,
         EliteAffix.Commander, EliteAffix.Exploder, EliteAffix.Shielded, EliteAffix.Venom, EliteAffix.Thief, EliteAffix.Burrower,
+        EliteAffix.Bulk, EliteAffix.Flash, EliteAffix.Neo,
     };
 
-    static readonly string[] titles = { "Бронированный", "Регенерация", "Берсерк", "Делящийся", "Кислотная кровь", "Шипастый", "Командир", "Взрывник", "Щитоносец", "Яд", "Вор", "Землерой" };
-    static readonly string[] glyphs = { "Б", "Р", "Я", "Д", "К", "Ш", "Л", "В", "Щ", "О", "Г", "Н" };
+    static readonly string[] titles = { "Бронированный", "Регенерация", "Берсерк", "Делящийся", "Кислотная кровь", "Шипастый", "Командир", "Взрывник", "Щитоносец", "Яд", "Вор", "Землерой", "Булк", "Флэш", "Нео" };
+    static readonly string[] glyphs = { "Б", "Р", "Я", "Д", "К", "Ш", "Л", "В", "Щ", "О", "Г", "Н", "М", "С", "Т" };
     static readonly string[] hints =
     {
         "меньше урона от пуль",
@@ -57,6 +61,9 @@ public static class Elites
         "укус отравляет грузовик",
         "крадёт груз из кузова и бежит в муравейник; убей — вернёшь",
         "ныряет под землю и всплывает рядом с грузовиком",
+        "больше и живучее: HP x1.5, размер x1.5",
+        "быстрый, но хрупкий: скорость x1.5, HP x0.5",
+        "телепортируется в сторону из-под пуль: 3 раза, потом долгая перезарядка",
     };
     static readonly Color[] colors =
     {
@@ -64,6 +71,7 @@ public static class Elites
         new Color(1f, 0.75f, 0.2f), new Color(0.65f, 1f, 0.1f), new Color(0.75f, 0.45f, 1f),
         new Color(1f, 0.5f, 0.8f), new Color(1f, 0.5f, 0.1f), new Color(0.3f, 0.65f, 1f), new Color(0.2f, 0.8f, 0.7f),
         new Color(0.95f, 0.95f, 0.55f), new Color(0.7f, 0.5f, 0.3f),
+        new Color(0.85f, 0.25f, 0.25f), new Color(1f, 0.95f, 0.2f), new Color(0.2f, 1f, 0.35f),
     };
 
     static readonly string[] firstNames =
@@ -120,6 +128,8 @@ public static class Elites
     {
         // A bursting ant can't split or lead from the back; a thief runs, so it doesn't burst or lead.
         const EliteAffix runners = EliteAffix.Exploder | EliteAffix.Commander;
+        if (next == EliteAffix.Bulk) return (chosen & EliteAffix.Flash) != 0;
+        if (next == EliteAffix.Flash) return (chosen & EliteAffix.Bulk) != 0;
         if (next == EliteAffix.Exploder) return (chosen & (EliteAffix.Splitter | EliteAffix.Commander | EliteAffix.Thief)) != 0;
         if (next == EliteAffix.Splitter) return (chosen & EliteAffix.Exploder) != 0;
         if (next == EliteAffix.Commander) return (chosen & (EliteAffix.Exploder | EliteAffix.Thief | EliteAffix.Burrower)) != 0;

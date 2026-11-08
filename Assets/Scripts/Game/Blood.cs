@@ -157,7 +157,7 @@ public class Blood : MonoBehaviour
         if (shader == null) shader = Shader.Find("Unlit/Transparent Cutout");
         material = MakeMaterial(Resources.Load<Material>("Blood/BloodSpray"), shader, new Color(0.38f, 0.42f, 0.14f), MakeSplat(1));
         decalMaterial = MakeMaterial(Resources.Load<Material>("Blood/BloodDecal"), shader, new Color(0.22f, 0.26f, 0.08f), MakeSplat(2));
-        queenMaterial = MakeMaterial(Resources.Load<Material>("Blood/BloodDecal"), shader, new Color(0.03f, 0.07f, 0.34f), MakeSplat(3));
+        queenMaterial = MakeMaterial(Resources.Load<Material>("Blood/BloodDecal"), shader, new Color(0.04f, 0.055f, 0.2f) + new Color(0.07f, 0.035f, 0.01f), MakeSplat(3));
         cloudMaterial = MakeCloudMaterial();
         puffProps = new MaterialPropertyBlock();
     }

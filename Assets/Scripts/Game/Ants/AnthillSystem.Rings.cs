@@ -12,7 +12,7 @@ public enum BandRole { Raid, Expansion, Outer }
 // Replaces the single tightening ring of AnthillSystem.Encircle.cs while settings.bandsEnabled.
 public partial class AnthillSystem
 {
-    float angerTime;               // 0..1 from play time (saved)
+    float angerTime;               // raw anger from play time, >1 allowed (see Anger curve; saved)
     float bandSpawnTimer;
     bool angerFromOldSave;
     int[] bandHills = new int[0], bandHives = new int[0], bandSites = new int[0];
@@ -41,7 +41,12 @@ public partial class AnthillSystem
     public float AngerKills => Mathf.Clamp01(Evolution.Kills * Difficulty.AngerMul / Mathf.Max(1f, settings.angerKillsFull));
     // Hive anger: its own scale, from the giants the player has killed (not the ordinary kill anger). Speeds up giant laying.
     public float GiantAnger => GameManager.Instance == null ? 0f : Mathf.Clamp01(GameManager.Instance.Stats.giantsKilled * Difficulty.AngerMul / Mathf.Max(1f, settings.giantAngerFull));
-    public float Anger => Mathf.Clamp01(angerTime + AngerKills);
+    public float AngerKillsRaw => Evolution.Kills * Difficulty.AngerMul / Mathf.Max(1f, settings.angerKillsFull);   // not capped
+    // Anger 0..AngerMax: raw (time + kills) grows 1:1 up to 100%, then 2x slower up to 200%, then 3x slower up to AngerMax.
+    public const float AngerMax = 3f;
+    public float Anger => AngerCurve(angerTime + AngerKillsRaw);
+    static float AngerCurve(float raw) => Mathf.Min(AngerMax, raw <= 1f ? raw : raw <= 3f ? 1f + (raw - 1f) * 0.5f : 2f + (raw - 3f) / 3f);
+    static float AngerCurveInverse(float a) => a <= 1f ? a : a <= 2f ? 1f + (a - 1f) * 2f : 3f + (a - 2f) * 3f;
     public float AngerTime => angerTime;
 
     public float BandWake(int b) => b <= 0 ? 0f : Mathf.Min(0.95f, settings.bandWakeFirst + (b - 1) * settings.bandWakeStep);
@@ -60,10 +65,10 @@ public partial class AnthillSystem
         if (!BandsOn) return;
         if (angerFromOldSave)
         {
-            angerTime = Mathf.Clamp01(GameTime * Difficulty.AngerMul / Mathf.Max(1f, settings.angerTimeFull));
+            angerTime = Mathf.Min(1f, GameTime * Difficulty.AngerMul / Mathf.Max(1f, settings.angerTimeFull));
             angerFromOldSave = false;
         }
-        angerTime = Mathf.Min(1f, angerTime + t * Difficulty.AngerMul * DirectorSpreadMul / Mathf.Max(1f, settings.angerTimeFull));
+        angerTime = Mathf.Min(AngerCurveInverse(AngerMax), angerTime + t * Difficulty.AngerMul * DirectorSpreadMul / Mathf.Max(1f, settings.angerTimeFull));
         int n = BandCount;
         if (bandHills.Length != n)
         {
@@ -354,8 +359,8 @@ public partial class AnthillSystem
 
     // ---------- Debug ----------
 
-    public void DebugAddAnger(float amount) => angerTime = Mathf.Clamp01(angerTime + amount);
-    public void DebugSetAnger(float value) => angerTime = Mathf.Clamp01(value - AngerKills);
+    public void DebugAddAnger(float amount) => DebugSetAnger(Anger + amount);
+    public void DebugSetAnger(float value) => angerTime = Mathf.Max(0f, AngerCurveInverse(Mathf.Clamp(value, 0f, AngerMax)) - AngerKillsRaw);
 
     public string BandReport()
     {

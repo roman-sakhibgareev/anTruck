@@ -201,7 +201,15 @@ public class WeaponDefinition : ScriptableObject
     }
     public static int Mask(params AmmoType[] types) { int m = 0; foreach (var t in types) m |= 1 << (int)t; return m; }
 
-    public float TurnSpeed => baseTurnSpeed * turnSpeedMultiplier;
+    // Multi-barrel mounts (x2 / x4 variants: "_twin", "_quad", and the Maxim whose base part is already the x2 model)
+    // slew 1.5x faster, yaw and pitch alike (pitch is a fraction of the yaw speed).
+    public bool MultiBarrel => id != null && (id.EndsWith("_twin") || id.EndsWith("_quad") || id.EndsWith("maxim"));
+    public const float MultiBarrelTurnBonus = 1.5f;
+    public float TurnSpeed => baseTurnSpeed * turnSpeedMultiplier * (MultiBarrel ? MultiBarrelTurnBonus : 1f);
+
+    // Every weapon but the shotgun (spas12) has its spread cone cut by 25% (the shotgun's wide cone is the point).
+    public const float SpreadScale = 0.75f;
+    public float EffectiveSpread => id != null && id.EndsWith("spas12") ? spread : spread * SpreadScale;
 
     public float BaseStat(StatType stat)
     {
@@ -210,7 +218,7 @@ public class WeaponDefinition : ScriptableObject
             case StatType.Damage: return damage;
             case StatType.FireRate: return fireRate;
             case StatType.Range: return range;
-            case StatType.Spread: return spread;
+            case StatType.Spread: return EffectiveSpread;
             case StatType.TurnSpeed: return TurnSpeed;
             default: return 0f;
         }

@@ -166,7 +166,7 @@ public class TruckDamage : MonoBehaviour
         float dmg = Mathf.Min((dv - impactThreshold) * healthSharePerMps, maxHitShare) * max * ramScale;
         RegisterHit(cp.point, dmg);
         ImpactFx.Hit(cp.point, cp.normal, -cp.normal, ImpactFx.Surface.Metal, Mathf.Clamp01(dv / 25f));
-        WorldActions.ApplyDamage(entity.Id, dmg, entity.Id);
+        WorldActions.ApplyDamage(entity.Id, dmg, entity.Id, "impact");
     }
 
     // Records damage in the zone nearest to a world point. Called for physical impacts here and for

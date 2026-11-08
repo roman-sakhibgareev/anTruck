@@ -69,8 +69,52 @@ public class AnthillView : MonoBehaviour
         model.transform.localScale = popScale * 0.55f;
     }
 
+    // Construction site (queen's expedition): a dug crater rim, spoil heaps and soil pellets around the rising hill
+    // (Resources/Anthill/AnthillSite_Dig, Blender), plus dust thrown up while the workers dig. Gone with the view.
+    Transform site;
+    float siteGrow, siteDustTimer;
+    static GameObject sitePrefab;
+    static bool sitePrefabLooked;
+
+    public void ShowSite(Vector3 groundWorld)
+    {
+        if (site != null) return;
+        if (!sitePrefabLooked) { sitePrefab = Resources.Load<GameObject>("Anthill/AnthillSite_Dig"); sitePrefabLooked = true; }
+        if (sitePrefab == null) return;
+        site = Instantiate(sitePrefab, transform, false).transform;
+        site.name = "BuildSite";
+        site.position = groundWorld + Vector3.down * 0.08f;
+        site.localRotation = Quaternion.identity;
+        siteGrow = 0f;
+        ApplySiteScale();
+        // Opening burst: the ground is broken up.
+        ImpactFx.Puff(groundWorld, Mathf.Max(4f, diameter * 0.25f), new Color(0.45f, 0.35f, 0.28f, 0.8f), 6, 3f, 1.2f, 2.5f);
+    }
+
+    void ApplySiteScale()
+    {
+        if (site == null) return;
+        // The rim grows in over the first part of the build, the footprint of the finished hill is its inner edge.
+        float k = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(siteGrow));
+        site.localScale = new Vector3(diameter * k, diameter * Mathf.Max(0.3f, k), diameter * k);
+    }
+
+    void UpdateSite()
+    {
+        if (site == null) return;
+        if (siteGrow < 1f) { siteGrow = Mathf.Min(1f, siteGrow + Time.deltaTime * 0.6f); ApplySiteScale(); }
+        if (rise >= 1f) return;
+        siteDustTimer -= Time.deltaTime;
+        if (siteDustTimer > 0f) return;
+        siteDustTimer = Random.Range(0.35f, 0.8f);
+        float a = Random.value * Mathf.PI * 2f;
+        Vector3 p = site.position + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * diameter * Random.Range(0.45f, 0.7f);
+        ImpactFx.Puff(p, Mathf.Max(2.5f, diameter * 0.08f), new Color(0.45f, 0.35f, 0.28f, 0.7f), 2, 2.5f, 0.9f, 1.8f);
+    }
+
     void Update()
     {
+        UpdateSite();
         if (morphing)
         {
             morphT += Time.deltaTime;
@@ -149,6 +193,37 @@ public class AnthillView : MonoBehaviour
         }
     }
 
+    // The pit surfaces of the hill models are single sided and their inner faces can point the wrong way: the hole looks
+    // see-through. Hole materials get a shared double sided clone. Same for the thin card meshes (needles, twigs) and, on the
+    // giants' hive models (ABx_Maw / Sac / Larva ... are open shells), every material.
+    static readonly Dictionary<Material, Material> holeFix = new Dictionary<Material, Material>();
+
+    static bool ThinSurface(string n) => n.Contains("Hole") || n.Contains("Needles") || n.Contains("Twig") || n.Contains("Maw") || n.Contains("Sac") || n.Contains("Larva");
+
+    void DoubleSideHoles()
+    {
+        bool hive = OwnHiveModel;
+        foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+        {
+            var mats = r.sharedMaterials;
+            bool changed = false;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                var m = mats[i];
+                if (m == null || !m.HasProperty("_Cull") || !(hive || ThinSurface(m.name))) continue;
+                if (!holeFix.TryGetValue(m, out var fix) || fix == null)
+                {
+                    fix = new Material(m) { name = m.name + " (2-sided)" };
+                    fix.SetFloat("_Cull", 0f);
+                    holeFix[m] = fix;
+                }
+                mats[i] = fix;
+                changed = true;
+            }
+            if (changed) r.sharedMaterials = mats;
+        }
+    }
+
     bool OwnHiveModel => model != null && model.name.StartsWith("Abomination");
 
     // Evolution tier: the dome is tinted like the ants.
@@ -209,6 +284,7 @@ public class AnthillView : MonoBehaviour
             else if (n.Contains("_Spawn_")) { entrances.Add(c); entranceIds.Add(id); }
         }
         entranceReady = new float[entrances.Count];
+        DoubleSideHoles();
         spikes = null;
         BuildSpikes();
         ApplyState();

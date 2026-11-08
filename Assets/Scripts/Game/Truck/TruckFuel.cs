@@ -108,7 +108,25 @@ public class TruckFuel : MonoBehaviour
         }
         else burn = e.Car.SpeedKmh > 5f ? idle * coastIdleShare : idle;
         if (State.fuel < 0f) State.fuel = cap;
-        State.fuel = Mathf.Max(0f, State.fuel - burn * Stats.FuelBurnMultiplier * dt);
+        float used = burn * Stats.FuelBurnMultiplier * dt;
+        State.fuel = Mathf.Max(0f, State.fuel - used);
+        // Rolling average: both sums fade with a time constant, so it follows the last minute or so.
+        float fade = Mathf.Exp(-dt / AvgWindow);
+        avgLitres = avgLitres * fade + used;
+        avgMetres = avgMetres * fade + Mathf.Abs(e.Car.SpeedKmh) / 3.6f * dt;
+    }
+
+    const float AvgWindow = 60f;   // seconds
+    float avgLitres, avgMetres;
+
+    // Average consumption over the recent drive, L per 100 km; false until the truck has covered ~40 m.
+    public bool TryGetAverageConsumption(out float litresPer100Km)
+    {
+        litresPer100Km = 0f;
+        if (avgMetres < 40f) return false;
+        // The burn is sped up by timeScale so a tank lasts minutes; divide it out so the figure reads like a real car's L/100 km.
+        litresPer100Km = avgLitres / avgMetres * 100000f / Mathf.Max(1f, timeScale);
+        return true;
     }
 
     // The fuel in the tank is a payload (quantized so the suspension is not redone every frame).

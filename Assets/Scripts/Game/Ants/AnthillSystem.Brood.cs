@@ -60,7 +60,7 @@ public partial class AnthillSystem
 
     // ---------- The queen's own brood ----------
 
-    public int QueenBroodMax(Anthill h) => settings.queenBroodBase + Mathf.FloorToInt(settings.queenBroodPerLevel * (h.level - 1));
+    public int QueenBroodMax(Anthill h) => settings.queenBroodBase * Mathf.Max(1, h.level);
 
     public int QueenBroodLeft(Anthill h) => Mathf.Max(0, QueenBroodMax(h) - Mathf.CeilToInt(h.queenLaid));
 

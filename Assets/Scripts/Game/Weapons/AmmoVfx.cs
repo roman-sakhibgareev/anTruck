@@ -30,6 +30,8 @@ public class AmmoVfx : MonoBehaviour
     int nextBolt;
     Flame[] flames = new Flame[MaxFlames];
     int flameCount;
+    Flame[] chilled = new Flame[MaxFlames];
+    int chillCount;
     ParticleSystem flame, sparks, glow, embers, soot;
     readonly Vector3[] buf = new Vector3[BoltPoints];
 
@@ -52,6 +54,9 @@ public class AmmoVfx : MonoBehaviour
 
     // A fire round just set (or re-fed) this ant: flame burst now, flames follow it while the burn lasts.
     public static void Burn(AntManager.Ant a) { if (instance != null && Enabled && a != null) instance.Ignite(a); }
+
+    // A frozen round chilled this ant: an ice-shard burst now, drifting frost motes while the slow lasts.
+    public static void Chill(AntManager.Ant a) { if (instance != null && Enabled && a != null) instance.Freeze(a); }
 
     // Muzzle effect for special rounds (electric: blue sparks, fire: a small flame puff).
     public static void Muzzle(Vector3 at, Vector3 dir, AmmoType type)
@@ -219,6 +224,25 @@ public class AmmoVfx : MonoBehaviour
             flames[i] = f;
             if (n > 0) EmitFlames(a.position + a.up * (h * Random.Range(0.2f, 0.9f)), n, h, 1f, Vector3.up);
         }
+
+        for (int i = chillCount - 1; i >= 0; i--)
+        {
+            var f = chilled[i];
+            var a = f.ant;
+            if (a == null || !a.alive || a.id != f.id || now >= a.slowUntil)
+            {
+                chilled[i] = chilled[--chillCount];
+                chilled[chillCount] = default;
+                continue;
+            }
+            if (a.Hidden) continue;
+            float h = Mathf.Max(0.3f, a.role.Height);
+            f.acc += dt * 12f;
+            int n = (int)f.acc;
+            f.acc -= n;
+            chilled[i] = f;
+            if (n > 0) EmitFrost(a.position + a.up * (h * Random.Range(0.1f, 0.9f)), n, h, 0.4f);
+        }
     }
 
     // ---- bolts ----
@@ -321,6 +345,31 @@ public class AmmoVfx : MonoBehaviour
                 soot.Emit(k, 1);
             }
         }
+    }
+
+    // Frost: pale blue-white shards (the spark system with a cold palette, longer life, slow drift).
+    void EmitFrost(Vector3 at, int count, float scale, float speed)
+    {
+        float far = Far(at);
+        for (int i = 0; i < count; i++)
+        {
+            var p = new ParticleSystem.EmitParams();
+            p.position = at + Random.insideUnitSphere * (0.25f * scale);
+            p.velocity = Random.onUnitSphere * speed + Vector3.down * 0.2f;
+            p.startLifetime = Random.Range(0.4f, 0.8f);
+            p.startSize = Random.Range(0.1f, 0.22f) * far;
+            p.startColor = Color.Lerp(new Color(0.55f, 0.85f, 1f), new Color(0.9f, 1f, 1f), Random.value);
+            sparks.Emit(p, 1);
+        }
+    }
+
+    void Freeze(AntManager.Ant a)
+    {
+        float h = Mathf.Max(0.3f, a.role.Height);
+        EmitFrost(a.AimPoint, 10, h, 2.5f);
+        for (int i = 0; i < chillCount; i++)
+            if (chilled[i].ant == a) { chilled[i].id = a.id; return; }
+        if (chillCount < MaxFlames) chilled[chillCount++] = new Flame { ant = a, id = a.id };
     }
 
     void Ignite(AntManager.Ant a)

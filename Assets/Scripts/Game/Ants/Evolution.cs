@@ -17,6 +17,8 @@ public static class Evolution
     public static int[] mixedHills   = { 0,   10,   20,   30,    40 };
     public static float[] hpMultiplier = { 1f, 1.6f, 2.5f, 4f, 6f };
     public static float[] damageMultiplier = { 1f, 1.4f, 2f, 3f, 4f };
+    public static float[] speedMultiplier = { 1f, 1.1f, 1.2f, 1.3f, 1.5f };    // walking speed by tier
+    public static float[] rewardMultiplier = { 1f, 1.1f, 1.2f, 1.3f, 1.5f };   // bio and XP per kill by tier
     public static readonly string[] names = { "обычные", "зелёные", "синие", "красные", "чёрные" };
     public static readonly Color[] tints =
     {
@@ -93,6 +95,8 @@ public static class Evolution
 
     public static float HpMult(int tier) => hpMultiplier[Mathf.Clamp(tier, 0, MaxTier)];
     public static float DamageMult(int tier) => damageMultiplier[Mathf.Clamp(tier, 0, MaxTier)];
+    public static float SpeedMult(int tier) => speedMultiplier[Mathf.Clamp(tier, 0, MaxTier)];
+    public static float RewardMult(int tier) => rewardMultiplier[Mathf.Clamp(tier, 0, MaxTier)];
     public static Color Tint(int tier) => tints[Mathf.Clamp(tier, 0, MaxTier)];
 
     // Stripe paint of an evolved ant (zebra / tiger look over the natural colour); tier 4+ = black.

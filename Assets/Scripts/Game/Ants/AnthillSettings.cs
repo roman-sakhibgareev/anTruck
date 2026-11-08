@@ -92,6 +92,8 @@ public class AnthillSettings : ScriptableObject
     public int maxDespawnsPerFrame = 40;
     [Tooltip("New ants of a materialized anthill come out of each entrance at most this often, s.")]
     public float entranceSpawnInterval = 0.35f;
+    [Tooltip("Seconds between two giants leaving the same hill (they are huge: one by one so they do not clip).")]
+    public float giantEntranceInterval = 4f;
 
     [Header("Ant behaviour")]
     [Tooltip("Guards wander this far from the edge of their anthill.")]
@@ -225,13 +227,12 @@ public class AnthillSettings : ScriptableObject
     public int queenEscapeRetinue = 4;
     [Tooltip("Open ground for her new hill is searched this far from where she was saved, m.")]
     public float queenSiteMin = 40f, queenSiteMax = 220f;
-    [Tooltip("Soldiers the queen herself can squirt out (her own limit, apart from the hill's food): base + per level above 1.")]
-    public int queenBroodBase = 12;
-    public float queenBroodPerLevel = 4f;
+    [Tooltip("Soldiers the queen herself can squirt out (her own limit, apart from the hill's food): base x hill level (6 at L1, 54 at L9).")]
+    public int queenBroodBase = 6;
     [Tooltip("Inside and left in peace, she grows back this many of them a second.")]
     public float queenBroodRegen = 0.1f;
-    [Tooltip("The queen's model grows this much per hill level above 1 (L9 = 1 + 8x).")]
-    public float queenSizePerLevel = 0.06f;
+    [Tooltip("The queen's model grows this much per hill level above 1 (L2 x1.1, L3 x1.2 ... L9 x1.8).")]
+    public float queenSizePerLevel = 0.1f;
 
     [Tooltip("Seconds the ruins of a destroyed anthill stay on the map.")]
     public float ruinsLifetime = 90f;
@@ -710,6 +711,8 @@ public class AnthillSettings : ScriptableObject
     [Range(0f, 1f)] public float giantBaseBias = 0.85f;
     [Tooltip("Multiplier of the HP of all giants (Brute / Titan / Horror). 0.2 = five times less.")]
     public float giantHealthMult = 0.2f;
+    [Tooltip("Share of a giant hive's (and its raids') whole population that are giants; the rest of the soldiers are ordinary soldiers.")]
+    [Range(0f, 1f)] public float hiveGiantShare = 0.1f;
     [Tooltip("The brood mother of a hive lays a giant this many times slower than an ordinary queen lays an ant (was 8).")]
     public float hiveLayMult = 14f;
     [Tooltip("Giants the player must kill for the hives to be fully angry (GiantAnger 1); at that point a hive lays hiveLayMultAngry times slower than an ordinary queen instead of hiveLayMult.")]

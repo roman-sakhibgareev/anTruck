@@ -39,6 +39,9 @@ public abstract class AntGroup
     public int tier;                   // evolution tier its ants were born with (Evolution)
     public Vector3[] spawnPath;        // way out of the entrance the last SpawnSpot picked
     public bool giants;                // its soldiers are giants (an abomination hive and its raids)
+    public int pendingGiant = -1;      // hive soldier about to come out: 1 giant, 0 ordinary, -1 not rolled yet (kept while it waits its turn)
+    public float nextGiantOut;         // earliest time the next giant may leave the hill (they leave one by one)
+    public bool allGiants;             // every soldier is a giant: the giant leaders a hive sends to a muster (the hill's own guards are only hiveGiantShare giants)
     public bool hunter;                // a lone elite roaming the map (Raid): its soldier is always elite
 
     // Elites that are not on the map (despawned soldiers), and soldiers already rolled as plain:
@@ -46,7 +49,7 @@ public abstract class AntGroup
     public readonly List<EliteData> elites = new List<EliteData>();
     public int plainStored;
     public bool eliteBrood;            // hatched from a secret-site egg (SecretSites): every soldier is an elite; not saved
-    public bool AlwaysElite => giants || hunter || eliteBrood;
+    public bool AlwaysElite => hunter || eliteBrood;
     public int giantKind;              // …of this kind (AntRole.GiantType: the hive's variant)
 
     // Queen
@@ -54,6 +57,7 @@ public abstract class AntGroup
     public float queenHealth;
     public float queenMaxHealth;
     public AntManager.Ant queenAnt;    // materialized queen, or null
+    public float queenTrailGap = 1f;   // metres to the next drop (1.5 / 2 / 2.5 m, random)
     public Vector3 queenTrailPos;      // where the queen last dropped blood on her trail
 
     // Fight bookkeeping of the materialized ants (Time.time): when the group's attack began and

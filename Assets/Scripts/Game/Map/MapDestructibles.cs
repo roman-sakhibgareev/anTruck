@@ -166,6 +166,18 @@ public static class MapDestructibles
         return x1;
     }
 
+    // Ants have no physics: pushes a ground point out of the standing trees, houses and rocks around it (every live chunk it touches).
+    public static bool PushOut(ref Vector3 pos, float radius)
+    {
+        if (chunks.Count == 0) return false;
+        bool moved = false;
+        int x1 = ChunkRange(pos, radius + 4f, out int x0, out int z0, out int z1);
+        for (int cx = x0; cx <= x1; cx++)
+            for (int cz = z0; cz <= z1; cz++)
+                if (chunks.TryGetValue(Key(cx, cz), out var c)) moved |= c.PushOut(ref pos, radius);
+        return moved;
+    }
+
     // Closest live object within 'reach' metres of a point (its surface), or false.
     public static bool Find(Vector3 p, float reach, out DestructibleChunk chunk, out int index)
     {

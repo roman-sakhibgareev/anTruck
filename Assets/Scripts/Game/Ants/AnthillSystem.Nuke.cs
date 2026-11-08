@@ -21,7 +21,7 @@ public partial class AnthillSystem
             float d = FlatDistance(point, h.position);
             if (d > radius + h.radius) continue;
             bool core = d <= radius * NukeCoreShare;
-            float keepOuter = 1f - 0.6f * power, keepCore = 1f - Mathf.Min(1f, power * 1.25f);
+            float keepOuter = Mathf.Max(0f, 1f - 0.6f * power), keepCore = 1f - Mathf.Min(1f, power * 1.25f);
             if (h.abomination) { h.counts[0] = (int)(h.counts[0] * keepOuter); h.counts[1] = (int)(h.counts[1] * keepOuter); }
             else if (core) { h.counts[0] = (int)(h.counts[0] * keepCore); h.counts[1] = (int)(h.counts[1] * keepCore); if (keepCore <= 0f) h.guardSoldiers = 0; h.guardSoldiers = Mathf.Min(h.guardSoldiers, h.Soldiers); }
             else { h.counts[0] = (int)(h.counts[0] * keepOuter); h.counts[1] = (int)(h.counts[1] * keepOuter); h.guardSoldiers = Mathf.Min(h.guardSoldiers, h.Soldiers); }
@@ -37,7 +37,7 @@ public partial class AnthillSystem
         {
             if (g == null || g.removed || g is Anthill) continue;
             if (FlatDistance(point, g.position) > radius) continue;
-            float keep = g.giants ? 1f - 0.7f * power : Mathf.Max(0f, 1f - power * 1.4f);
+            float keep = g.giants ? Mathf.Max(0f, 1f - 0.7f * power) : Mathf.Max(0f, 1f - power * 1.4f);
             for (int i = 0; i < g.counts.Length; i++) g.counts[i] = (int)(g.counts[i] * keep);
             if (!g.giants && power >= 0.5f) { g.hasQueen = false; g.queenHealth = 0f; }
             if (g.Materialized == 0 && g.Population == 0 && !g.hasQueen) RemoveGroup(g);

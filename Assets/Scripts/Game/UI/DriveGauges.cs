@@ -35,8 +35,9 @@ public class DriveGauges
 
     readonly GameObject root;
     readonly Dial tach = new Dial(), speedo = new Dial(), fuelDial = new Dial();
-    readonly Text gearText, rpmText, speedText, surfaceText, statusText, fuelText;
+    readonly Text gearText, rpmText, speedText, surfaceText, statusText, fuelText, consumptionText;
     readonly Image fuelLamp;
+    readonly Text cruiseText;
     Texture2D tachTexture, speedoTexture, fuelTexture;
 
     public DriveGauges(Transform parent)
@@ -51,11 +52,14 @@ public class DriveGauges
         BuildDial(fuelDial, "FuelGauge", new Vector2(20f + DialSize * 2f + 20f + FuelDialSize * 0.5f, 70f + FuelDialSize * 0.5f + 24f), 3, FuelDialSize);
         fuelDial.needleImage.color = NeedleColor;
         fuelText = SovietUI.Label("FuelLevel", fuelDial.root, 18, TextAnchor.MiddleCenter, true, SovietUI.Ink, false);
-        UIFactory.PlaceCentered(fuelText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -40f), new Vector2(110f, 24f));
+        UIFactory.PlaceCentered(fuelText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -32f), new Vector2(110f, 24f));
+        // Consumption sits inside the dial face, under the level readout.
+        consumptionText = SovietUI.Label("FuelConsumption", fuelDial.root, 14, TextAnchor.MiddleCenter, true, SovietUI.Ink, false);
+        UIFactory.PlaceCentered(consumptionText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -54f), new Vector2(104f, 18f));
         fuelLamp = UIFactory.Image("LowFuelLamp", fuelDial.root, new Color(0.9f, 0.1f, 0.05f, 0f));
         fuelLamp.sprite = SovietTextures.Hub();
         fuelLamp.raycastTarget = false;
-        UIFactory.PlaceCentered(fuelLamp.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -14f), new Vector2(20f, 20f));
+        UIFactory.PlaceCentered(fuelLamp.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -8f), new Vector2(18f, 18f));
 
         gearText = SovietUI.Label("Gear", tach.root, 52, TextAnchor.MiddleCenter, true, SovietUI.Ink, false);
         UIFactory.PlaceCentered(gearText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -40f), new Vector2(120f, 64f));
@@ -74,6 +78,10 @@ public class DriveGauges
         UIFactory.PlaceCentered(surfaceText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -92f), new Vector2(150f, 22f));
         statusText = SovietUI.Label("Status", speedo.root, 22, TextAnchor.MiddleCenter, true, SovietUI.Ink, false);
         UIFactory.PlaceCentered(statusText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 38f), new Vector2(150f, 26f));
+        cruiseText = SovietUI.Label("Cruise", speedo.root, 16, TextAnchor.MiddleCenter, true, SovietUI.Ink, false);
+        cruiseText.text = SovietUI.Rich.Ok("АВТОГАЗ");
+        UIFactory.PlaceCentered(cruiseText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -111f), new Vector2(110f, 20f));
+        cruiseText.gameObject.SetActive(false);
     }
 
     public void SetActive(bool on) => root.SetActive(on);
@@ -176,16 +184,51 @@ public class DriveGauges
         fuelDial.needle.localRotation = Quaternion.Euler(0f, 0f, -(FuelStart + t * FuelSweep));
         fuelDial.needleImage.color = fuel.IsLow ? NeedleRedline : NeedleColor;
         fuelText.text = $"{fuel.Amount:0} л";
+        consumptionText.text = fuel.TryGetAverageConsumption(out float per100) ? $"{per100:0} л/100 км" : "— л/100 км";
         // Low-fuel lamp: blinks below the reserve, steady when dry.
         bool blink = outOfFuel || (fuel.IsLow && Mathf.Repeat(Time.unscaledTime, 1f) < 0.6f);
         fuelLamp.color = new Color(0.95f, 0.12f, 0.05f, blink ? 1f : fuel.IsLow ? 0.25f : 0.08f);
     }
 
+    // Armor plates left, a bar under the fuel gauge (hidden while no plates are fitted).
+    RectTransform armorBar;
+    Image armorFill;
+    Text armorLabel;
+    int lastArmorShown = int.MinValue;
+
+    void BuildArmorBar()
+    {
+        var fill = SovietUI.Bar("ArmorBar", root.transform, new Color(0.55f, 0.6f, 0.4f), out armorLabel, out armorFill);
+        armorBar = (RectTransform)fill.parent.parent;
+        armorBar.anchorMin = armorBar.anchorMax = Vector2.zero;
+        armorBar.pivot = new Vector2(0.5f, 0.5f);
+        armorBar.anchoredPosition = new Vector2(20f + DialSize * 2f + 20f + FuelDialSize * 0.5f, 70f + 12f);
+        armorBar.sizeDelta = new Vector2(FuelDialSize, 22f);
+        armorLabel.fontSize = 14;
+        armorBar.gameObject.SetActive(false);
+    }
+
+    void UpdateArmor(TruckArmor armor)
+    {
+        int max = armor != null ? armor.MaxHits : 0;
+        if (armorBar == null) return;
+        bool on = max > 0;
+        if (armorBar.gameObject.activeSelf != on) armorBar.gameObject.SetActive(on);
+        if (!on) { lastArmorShown = int.MinValue; return; }
+        float f = armor.Fraction;
+        armorFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(f), 1f);
+        armorFill.color = f <= 0.25f ? NeedleRedline : new Color(0.55f, 0.6f, 0.4f);
+        int shown = Mathf.CeilToInt(armor.Hits);
+        if (shown != lastArmorShown) { lastArmorShown = shown; armorLabel.text = $"БРОНЯ {shown}/{max}"; }
+    }
+
     int lastRpmShown = int.MinValue, lastSpeedShown = int.MinValue;
 
-    public void Update(CarController car, TruckFuel fuel = null)
+    public void Update(CarController car, TruckFuel fuel = null, TruckArmor armor = null)
     {
         if (car == null) return;
+        if (armorBar == null) BuildArmorBar();
+        UpdateArmor(armor);
         UpdateFuel(fuel, car.OutOfFuel);
         float redline = car.RedlineRpm;
         float tachMax = Mathf.Ceil(redline * 1.12f / 500f) * 500f;
@@ -217,5 +260,6 @@ public class DriveGauges
         else if (slide > 0.45f && car.SpeedKmh > 8f) statusText.text = SovietUI.Rich.Bad("ЗАНОС");
         else if (spin > 0.6f && car.Throttle > 0.3f) statusText.text = SovietUI.Rich.Bad("БУКСУЕТ");
         else statusText.text = "";
+        if (cruiseText.gameObject.activeSelf != LocalTruckInput.CruiseOn) cruiseText.gameObject.SetActive(LocalTruckInput.CruiseOn);
     }
 }

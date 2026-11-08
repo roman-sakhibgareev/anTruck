@@ -221,7 +221,7 @@ public partial class AnthillSystem
     }
 
     // Fighting strength: soldiers count fully (a giant like a whole squad), workers a little.
-    float Strength(AntGroup g) => g.Soldiers * (g.giants ? 10f : g.hunter ? 6f : settings.SoldierStrength) + g.Workers * settings.workerStrength;
+    float Strength(AntGroup g) => g.Soldiers * (g.giants ? Mathf.Lerp(settings.SoldierStrength, 10f, ants.HiveGiantChance(g)) : g.hunter ? 6f : settings.SoldierStrength) + g.Workers * settings.workerStrength;
 
     // Is there a safe place (an anthill, or a group with soldiers) the group reaches before the
     // truck catches it? Workers only run when it is; a cornered group fights instead.

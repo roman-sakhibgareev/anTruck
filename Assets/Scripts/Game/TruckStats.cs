@@ -93,6 +93,8 @@ public class TruckStats : MonoBehaviour
         if (initialized) return;
         initialized = true;
         car = GetComponent<CarController>();
+        var exp = GetComponent<Experience>();
+        if (exp != null) exp.LeveledUp += Recalculate;
         Recalculate();
     }
 
@@ -115,6 +117,19 @@ public class TruckStats : MonoBehaviour
     {
         EnsureInitialized();
         return Evaluate(stat, source, replacement, primaryWeapon);
+    }
+
+    // The truck's overall damage modifier (cards, parts, level bonus) as a multiplier on any damage, without a weapon's base value.
+    // Used by the command-center warheads (Iskander, cluster).
+    public float DamageMultiplier
+    {
+        get
+        {
+            EnsureInitialized();
+            float flat = 0f, percent = LevelBonus, multiply = 1f;
+            foreach (var pair in sources) Accumulate(pair.Value, StatType.Damage, ref flat, ref percent, ref multiply);
+            return Mathf.Max(0f, 1f + percent) * multiply;
+        }
     }
 
     // Weapon stat of any weapon with this truck's modifiers (cards, parts).
@@ -317,7 +332,9 @@ public class TruckStats : MonoBehaviour
     public float RegenPerSecondWith(float value) => regenCount > 0 ? RegenPerSecond + RegenBasePerSecond * RegenCardScale * value : RegenBasePerSecond;
     // Damage factor of the truck skills (caltrops, thunder, fire nova): the weapon damage card ("Калибр")
     // plus any old skill-damage picks (those cards are no longer offered).
-    public float SkillDamageFactor(UpgradeType oldSkillCard) => 1f + CardSum(UpgradeType.Damage) + CardSum(oldSkillCard);
+    // Damage factor of the damage-over-time ammo (poison / fire): the same cards and level bonus as the weapons, whichever gun fires.
+    public float AmmoDamageFactor => 1f + CardSum(UpgradeType.Damage) + LevelBonus;
+    public float SkillDamageFactor(UpgradeType oldSkillCard) => 1f + CardSum(UpgradeType.Damage) + CardSum(oldSkillCard) + LevelBonus;
 
     static StatType? CardStat(UpgradeType type)
     {
@@ -379,9 +396,22 @@ public class TruckStats : MonoBehaviour
         Changed?.Invoke();
     }
 
+    // Every level above 1 gives +0.7% weapon damage, +0.7% skill damage and +0.7% max HP (Docs/Design/LEVEL_BONUS.md).
+    public const float LevelBonusPerLevel = 0.007f;
+    Experience levelSource;
+    public float LevelBonus
+    {
+        get
+        {
+            if (levelSource == null) levelSource = GetComponent<Experience>();
+            return levelSource != null ? LevelBonusPerLevel * Mathf.Max(0, levelSource.LevelSafe - 1) : 0f;
+        }
+    }
+
     float Evaluate(StatType stat, string overrideSource, StatModifier[] overrideModifiers, WeaponDefinition weapon)
     {
         float flat = 0f, percent = 0f, multiply = 1f;
+        if (stat == StatType.Damage || stat == StatType.MaxHealth) percent += LevelBonus;
         bool overridden = false;
         foreach (var pair in sources)
         {

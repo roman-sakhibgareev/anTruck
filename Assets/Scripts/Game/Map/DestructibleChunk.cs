@@ -88,6 +88,59 @@ public class DestructibleChunk : MonoBehaviour
 
     public Vector3 Center(int i) { var p = data.posR[i]; return new Vector3(p.x, p.y, p.z); }
 
+    // ---- Ants walk around standing tall objects (trees, houses, rocks ...): a coarse grid of the solid records ----
+    const float GridCell = 8f, MinBlockHeight = 1.4f;
+    Dictionary<int, List<int>> grid;
+    static readonly List<int> noCell = new List<int>();
+
+    static int CellKey(int gx, int gz) => gx * 8192 + gz;
+
+    void BuildGrid()
+    {
+        grid = new Dictionary<int, List<int>>();
+        if (data == null || data.halfX == null || data.halfX.Length < data.Count) return;
+        for (int i = 0; i < data.Count; i++)
+        {
+            if (data.solidCount[i] == 0 || data.height[i] < MinBlockHeight) continue;
+            var r = data.posR[i];
+            float reach = Mathf.Max(data.halfX[i], data.halfZ[i]) * 1.42f + 1.5f;
+            int x0 = Mathf.FloorToInt((r.x - reach) / GridCell), x1 = Mathf.FloorToInt((r.x + reach) / GridCell);
+            int z0 = Mathf.FloorToInt((r.z - reach) / GridCell), z1 = Mathf.FloorToInt((r.z + reach) / GridCell);
+            for (int gx = x0; gx <= x1; gx++)
+                for (int gz = z0; gz <= z1; gz++)
+                {
+                    int key = CellKey(gx, gz);
+                    if (!grid.TryGetValue(key, out var l)) grid[key] = l = new List<int>(4);
+                    l.Add(i);
+                }
+        }
+    }
+
+    // Moves a ground point (an ant of the given radius) out of the standing solid objects of this chunk, sliding along them.
+    public bool PushOut(ref Vector3 pos, float radius)
+    {
+        if (grid == null) BuildGrid();
+        if (grid.Count == 0 || !grid.TryGetValue(CellKey(Mathf.FloorToInt(pos.x / GridCell), Mathf.FloorToInt(pos.z / GridCell)), out var cell)) return false;
+        bool moved = false;
+        for (int k = 0; k < cell.Count; k++)
+        {
+            int i = cell[k];
+            if (destroyed != null && destroyed[i]) continue;
+            var r = data.posR[i];
+            if (pos.y > r.y + data.height[i] || pos.y < r.y - 1.5f) continue;
+            float a = data.yaw[i] * Mathf.Deg2Rad, c = Mathf.Cos(a), s = Mathf.Sin(a);
+            float dx = pos.x - r.x, dz = pos.z - r.z;
+            float lx = dx * c - dz * s, lz = dx * s + dz * c;
+            float ox = data.halfX[i] + radius - Mathf.Abs(lx), oz = data.halfZ[i] + radius - Mathf.Abs(lz);
+            if (ox <= 0f || oz <= 0f) continue;
+            if (ox < oz) lx += lx >= 0f ? ox : -ox; else lz += lz >= 0f ? oz : -oz;
+            pos.x = r.x + lx * c + lz * s;
+            pos.z = r.z - lx * s + lz * c;
+            moved = true;
+        }
+        return moved;
+    }
+
     // Distance of a world point from object i's footprint box (negative = inside); infinity when far above / below it.
     public float GapTo(int i, Vector3 p, float reachY)
     {

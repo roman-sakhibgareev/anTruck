@@ -10,7 +10,7 @@ public class TruckArmor : MonoBehaviour
 {
     // Per tier (index = position in the catalog's Armor list, 0 = none): what that tier adds.
     public static readonly float[] ReductionInc = { 0f, 0.15f, 0.10f, 0.10f, 0.10f };   // totals 15 / 25 / 35 / 45 %
-    public static readonly int[] HitsInc = { 0, 40, 40, 60, 80 };                          // totals 40 / 80 / 140 / 220
+    public static readonly int[] HitsInc = { 0, 100, 100, 150, 200 };                       // totals 100 / 200 / 350 / 550
     // A hit wears the plates by damage / HitDamageRef hits (a soldier bite = 1, a giant up to MaxHitCost).
     public const float HitDamageRef = 10f, MaxHitCost = 8f;
 

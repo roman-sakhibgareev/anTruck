@@ -10,7 +10,7 @@ public class ImpactFx : MonoBehaviour
     public enum Surface { Ground, Hill, Wall, Metal }
 
     static ImpactFx instance;
-    ParticleSystem dust, chips, sparks, casings;
+    ParticleSystem dust, chips, sparks;
     // Blender debris chunks (Resources/Debris/Debris_<Kind>_A..C); null when the models are missing.
     ParticleSystem dirtMesh, stoneMesh;
 
@@ -46,20 +46,96 @@ public class ImpactFx : MonoBehaviour
         }
     }
 
-    // Spent brass flung out of a gun's ejection side: a few tiny gold flecks with gravity (pooled, 64 max, culled by distance).
-    public static void Casing(Vector3 point, Vector3 side, float caliberMm)
+    // Spent cartridge cases flung out of a gun's ejection side: little lathe-turned meshes that tumble and fall (pooled,
+    // culled by distance). Shape by caliber: rifle (bottleneck) / heavy machine gun (big bottleneck) / autocannon
+    // (long straight case) / shotgun hull (red plastic, brass base). A Blender model can replace a class by dropping
+    // Resources/Casings/Casing_<Rifle|Heavy|Cannon|Shell>.fbx.
+    public enum CasingKind { Rifle, Heavy, Cannon, Shell, Tank }
+
+    public static CasingKind CasingFor(float caliberMm, bool shotgun) =>
+        shotgun ? CasingKind.Shell : caliberMm < 10f ? CasingKind.Rifle : caliberMm < 19f ? CasingKind.Heavy : caliberMm < 60f ? CasingKind.Cannon : CasingKind.Tank;
+
+    public static void Casing(Vector3 point, Vector3 side, float caliberMm, bool shotgun = false)
     {
         if (instance == null || !Enabled) return;
         var cam = Camera.main;
         if (cam != null && (cam.transform.position - point).sqrMagnitude > 90f * 90f) return;
+        var kind = CasingFor(caliberMm, shotgun);
+        var ps = instance.casingSystems[(int)kind];
+        if (ps == null) return;
         var p = new ParticleSystem.EmitParams();
         p.position = point;
-        p.velocity = side * Random.Range(2.5f, 4.5f) + Vector3.up * Random.Range(1.5f, 3f) + Random.insideUnitSphere * 0.6f;
-        p.startLifetime = Random.Range(0.45f, 0.8f);
-        p.startSize = Mathf.Clamp(caliberMm * 0.012f, 0.05f, 0.2f);
-        p.startColor = new Color(0.95f, 0.78f, 0.3f);
-        p.rotation = Random.Range(0f, 360f);
-        instance.casings.Emit(p, 1);
+        float heavy = kind == CasingKind.Tank ? 0.5f : kind == CasingKind.Cannon ? 0.7f : kind == CasingKind.Heavy ? 0.85f : 1f;   // big cases are flung less far
+        p.velocity = side * Random.Range(2.5f, 4.5f) * heavy + Vector3.up * Random.Range(1.5f, 3f) * heavy + Random.insideUnitSphere * 0.6f;
+        p.startLifetime = Random.Range(0.55f, 0.9f);
+        p.startSize = kind == CasingKind.Tank ? Mathf.Clamp(caliberMm / 76f, 1f, 2f) : 1f;   // tank cases grow with the bore
+        p.startColor = kind == CasingKind.Shell ? Color.white : new Color(0.95f, 0.78f, 0.3f);
+        p.rotation3D = new Vector3(Random.Range(0f, 360f), Random.Range(0f, 360f), Random.Range(0f, 360f));
+        ps.Emit(p, 1);
+    }
+
+    // Case profiles as (radius, height) pairs from the base up, in metres (a touch bigger than life so they read at truck-cam distance).
+    static readonly float[][] casingProfiles =
+    {
+        new[] { 0.000f,0f, 0.014f,0f, 0.014f,0.003f, 0.011f,0.003f, 0.011f,0.075f, 0.008f,0.090f, 0.0045f,0.105f, 0.0045f,0.115f, 0f,0.115f },   // rifle
+        new[] { 0.000f,0f, 0.026f,0f, 0.026f,0.005f, 0.020f,0.005f, 0.020f,0.110f, 0.014f,0.140f, 0.0085f,0.165f, 0.0085f,0.180f, 0f,0.180f }, // heavy
+        new[] { 0.000f,0f, 0.034f,0f, 0.034f,0.006f, 0.028f,0.006f, 0.026f,0.220f, 0.019f,0.250f, 0.019f,0.260f, 0f,0.260f },                  // cannon
+        new[] { 0.000f,0f, 0.020f,0f, 0.020f,0.015f, 0.018f,0.015f, 0.018f,0.115f, 0.0175f,0.125f, 0f,0.125f },                                // shotgun hull
+        new[] { 0.000f,0f, 0.055f,0f, 0.055f,0.01f, 0.047f,0.01f, 0.044f,0.330f, 0.032f,0.380f, 0.032f,0.400f, 0f,0.400f },                    // tank round case
+    };
+
+    static Mesh LatheMesh(float[] profile, int sides)
+    {
+        int rings = profile.Length / 2;
+        var verts = new System.Collections.Generic.List<Vector3>();
+        var tris = new System.Collections.Generic.List<int>();
+        for (int r = 0; r < rings; r++)
+            for (int i = 0; i < sides; i++)
+            {
+                float ang = i * Mathf.PI * 2f / sides;
+                float rad = profile[r * 2], h = profile[r * 2 + 1];
+                verts.Add(new Vector3(Mathf.Cos(ang) * rad, h - 0.05f, Mathf.Sin(ang) * rad));   // centred a little: tumbles around its middle
+            }
+        for (int r = 0; r < rings - 1; r++)
+            for (int i = 0; i < sides; i++)
+            {
+                int a = r * sides + i, b = r * sides + (i + 1) % sides, c = a + sides, d = b + sides;
+                tris.Add(a); tris.Add(c); tris.Add(b);
+                tris.Add(b); tris.Add(c); tris.Add(d);
+            }
+        var m = new Mesh { name = "Casing" };
+        m.SetVertices(verts);
+        m.SetTriangles(tris, 0);
+        m.RecalculateNormals();
+        return m;
+    }
+
+    ParticleSystem[] casingSystems;
+
+    void BuildCasings()
+    {
+        casingSystems = new ParticleSystem[5];
+        string[] names = { "Rifle", "Heavy", "Cannon", "Shell", "Tank" };
+        for (int k = 0; k < 5; k++)
+        {
+            Mesh mesh = null;
+            Material mat = null;
+            var go = Resources.Load<GameObject>("Casings/Casing_" + names[k]);
+            var mf = go != null ? go.GetComponentInChildren<MeshFilter>() : null;
+            if (mf != null && mf.sharedMesh != null) mesh = mf.sharedMesh;
+            if (mesh == null) mesh = LatheMesh(casingProfiles[k], 8);
+            var ps = Build("Casing" + names[k], Shader.Find("Sprites/Default"), null, 2.4f, k == 0 ? 160 : k == 4 ? 30 : 100);
+            var r = ps.GetComponent<ParticleSystemRenderer>();
+            r.renderMode = ParticleSystemRenderMode.Mesh;
+            r.mesh = mesh;
+            if (k == 3) { mat = new Material(Shader.Find("Sprites/Default")) { color = new Color(0.8f, 0.12f, 0.1f) }; r.sharedMaterial = mat; }
+            var col = ps.colorOverLifetime; col.enabled = false;
+            var rot = ps.rotationOverLifetime; rot.enabled = true; rot.separateAxes = true;
+            var spin = new ParticleSystem.MinMaxCurve(-900f * Mathf.Deg2Rad, 900f * Mathf.Deg2Rad);
+            rot.x = spin; rot.y = spin; rot.z = spin;
+            var main = ps.main; main.startRotation3D = true;
+            casingSystems[k] = ps;
+        }
     }
 
     // Small coloured bits thrown from a point (wheelspin: grass clippings, mud, gravel): flat chips with gravity.
@@ -86,7 +162,7 @@ public class ImpactFx : MonoBehaviour
         dust = Build("ImpactDust", shader, soft, 0f, 260);
         chips = Build("ImpactChips", shader, null, 1.8f, 160);
         sparks = Build("ImpactSparks", shader, null, 1.2f, 100);
-        casings = Build("Casings", shader, null, 2.4f, 64);
+        BuildCasings();
         dirtMesh = BuildMesh("Dirt", 120);
         stoneMesh = BuildMesh("Stone", 80);
     }

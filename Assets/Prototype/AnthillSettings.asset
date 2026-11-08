@@ -610,10 +610,10 @@ MonoBehaviour:
   queenEscapeRetinue: 4
   queenSiteMin: 40
   queenSiteMax: 220
-  queenBroodBase: 12
+  queenBroodBase: 6
   queenBroodPerLevel: 4
   queenBroodRegen: 0.1
-  queenSizePerLevel: 0.06
+  queenSizePerLevel: 0.1
   ruinsLifetime: 90
   maxAnthills: 220
   raidSpeed: 4.2

@@ -18,7 +18,7 @@ MonoBehaviour:
   spacerClass: M
   barrelAxisHeight: 0.4835
   barrelReach: 1.5
-  damage: 5.5
+  damage: 9
   pellets: 1
   fireRate: 10
   range: 34

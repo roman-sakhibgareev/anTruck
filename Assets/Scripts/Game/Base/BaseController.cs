@@ -264,10 +264,11 @@ public class BaseController : MonoBehaviour
     }
 
     // Spending goes through WorldActions.
-    public bool TrySpend(int amount)
+    public bool TrySpend(int amount, [System.Runtime.CompilerServices.CallerMemberName] string what = "")
     {
         if (Storage < amount) return false;
         Storage -= amount;
+        if (amount > 0) SessionLog.Event("buy", "what", what, "price", amount, "left", Storage);
         return true;
     }
 

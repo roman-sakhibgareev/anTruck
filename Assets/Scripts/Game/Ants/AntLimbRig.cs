@@ -44,6 +44,7 @@ public class AntLimbRig : MonoBehaviour
 
     public int LegsLost { get; private set; }
     public int SeveredCount => severedCount;
+    public static int LimbTotal => LimbNames.Length;
     public Transform CarrySocket { get; private set; }
 
     void Awake() => Build();

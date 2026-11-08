@@ -728,12 +728,13 @@ public partial class AntManager : MonoBehaviour
         d.y = 0f;
         float step = Mathf.Max(0.3f, a.Radius * 0.8f);
         int n = Mathf.Min(12, Mathf.CeilToInt(d.magnitude / step));
-        if (n <= 1) { PoiBuilding.PushOut(ref a.position, a.Radius); return; }
+        if (n <= 1) { PoiBuilding.PushOut(ref a.position, a.Radius); MapDestructibles.PushOut(ref a.position, Mathf.Min(a.Radius, 1.5f)); return; }
         Vector3 cur = from;
         for (int i = 1; i <= n; i++)
         {
             cur = new Vector3(from.x + d.x * i / n, a.position.y, from.z + d.z * i / n) + (cur - new Vector3(from.x + d.x * (i - 1) / n, cur.y, from.z + d.z * (i - 1) / n));
             PoiBuilding.PushOut(ref cur, a.Radius);
+            MapDestructibles.PushOut(ref cur, Mathf.Min(a.Radius, 1.5f));
         }
         a.position.x = cur.x; a.position.z = cur.z;
     }

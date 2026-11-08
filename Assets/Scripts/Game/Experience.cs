@@ -16,6 +16,8 @@ public class Experience : MonoBehaviour
     TruckState State => (entity != null ? entity : entity = GetComponent<TruckEntity>()).State;
 
     public int Level => State.level;
+    // Level for stat bonuses: 1 while the truck state is not there yet (stats evaluate during Awake).
+    public int LevelSafe { get { var e = entity != null ? entity : entity = GetComponent<TruckEntity>(); return e != null && e.State != null ? e.State.level : 1; } }
     public int Xp => State.xp;
     // Slower levelling: the old curve x2 at the start, the factor keeps growing with the level (not serialized,
     // so scenes with the old field values pick it up).

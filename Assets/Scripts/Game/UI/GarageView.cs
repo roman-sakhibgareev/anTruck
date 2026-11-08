@@ -1115,9 +1115,9 @@ public class GarageView : MonoBehaviour
         if (o.chassis != null) return ChassisBonus(o.chassis);
         if (o.set >= 0) return $"креплений: {Truck.Weapons.mountSets[o.set].mounts.Length}, грузоподъёмность {TruckSpecs.Get(Loadout.CommittedChassis).PayloadKg / 1000f:0.#} т";
         if (o.isTrailer && o.trailer == HeavyTrailer)
-            return $"двухосный, одно тяжёлое орудие до {TruckTrailers.HeavyPayloadKg / 1000f:0} т: БМ-13, БМ-21, ТОС-1А, «Ураган», «Смерч»; прочность {TruckTrailers.MaxHealthOf(TruckTrailers.Kind.Heavy, 0):0}";
+            return $"двухосный, одно тяжёлое орудие до {TruckTrailers.HeavyPayloadKg / 1000f:0} т: БМ-13, БМ-21, ТОС-1А, «Ураган», «Смерч»; прочность {TruckTrailers.MaxHealthOf(TruckTrailers.Kind.Heavy, 0):0} + 50% здоровья грузовика";
         if (o.isTrailer) return (o.trailer == 0 ? "одно орудие до 1,5 т (и «Буря-6»), цепляется к грузовику" : "ещё одно орудие, цепляется к первому прицепу")
-                                + $"; прочность {TruckTrailers.MaxHealthOf(TruckTrailers.Kind.Small, 0):0}";
+                                + $"; прочность {TruckTrailers.MaxHealthOf(TruckTrailers.Kind.Small, 0):0} + 50% здоровья грузовика";
         if (o.isTrailerArmor)
         {
             var trs = Truck.Trailers;
@@ -1527,7 +1527,7 @@ public class GarageView : MonoBehaviour
         int barrels = w.salvo ? Barrels(w) : 1;
         float rate = w.fireRate;
         float gun = w.damage * Mathf.Max(1, w.pellets) * barrels * rate;
-        if (w.splashRadius > 0f) gun *= 1f + 0.35f * Mathf.Min(w.splashRadius, 8f);
+        if (w.splashRadius > 0f) gun *= 1f + 0.35f * 0.75f * Mathf.Min(w.splashRadius, 8f);   // same as the Director: blast falloff
         gun *= 1f + w.piercingChance;
         if (w.pierceTargets > 1) gun *= 1f + 0.5f * w.pierceTargets;
         if (w.falloffEnd > 0f) gun *= 0.5f * (1f + w.falloffMinFactor);

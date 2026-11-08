@@ -5,7 +5,7 @@ using UnityEngine;
 [CreateAssetMenu(menuName = "Truck Prototype/Truck Definition", fileName = "TruckDefinition")]
 public class TruckDefinition : ScriptableObject
 {
-    public float maxHealth = 100f;
+    public float maxHealth = 200f;
     [Tooltip("Top speed, m/s. Speed modifiers scale both top speed and motor torque.")]
     public float speed = 22f;
     [Tooltip("Tyre friction multiplier.")]

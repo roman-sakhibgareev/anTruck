@@ -110,6 +110,14 @@ public class DayNightCycle : MonoBehaviour
         debugOffsetHours = Mathf.Repeat(hour - baseHour, 24f);
     }
 
+    // Day number (1 = the first day) for a game time in seconds; the clock starts at startHour, days roll over at midnight.
+    public static int DayAt(float gameTime)
+    {
+        var d = Instance;
+        float len = d != null ? d.dayLengthMinutes : 20f, start = d != null ? d.startHour : 9f;
+        return 1 + Mathf.FloorToInt((start + gameTime / Mathf.Max(1f, len * 60f) * 24f) / 24f);
+    }
+
     float ComputeBaseHour(float gameTime)
     {
         return startHour + gameTime / Mathf.Max(1f, dayLengthMinutes * 60f) * 24f;

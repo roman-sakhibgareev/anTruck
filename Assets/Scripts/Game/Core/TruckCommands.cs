@@ -7,6 +7,7 @@ public enum TruckActions
     Flip = 1,       // put an overturned truck back on its wheels
     Respawn = 2,    // new truck after death
     Interact = 4,   // garage
+    Board = 8,      // climb into a found (wild) truck
 }
 
 // Everything a truck's controller asks of it this frame. Filled by an input source (local

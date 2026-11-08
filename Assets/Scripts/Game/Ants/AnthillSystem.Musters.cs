@@ -296,6 +296,7 @@ public partial class AnthillSystem
             int n = Mathf.Min(Mathf.FloorToInt(h.raidTarget + 0.001f), cap - sent, SpareSoldiers(h));
             if (n < 1) continue;
             var r = CreateRaid(h.position + RandomOffset(h.radius + 10f), n, 0, h.id);
+            r.allGiants = true;      // the attackers are real giants; the hill keeps its ordinary guards (+ its share of giants)
             h.counts[(int)AntRoleType.Soldier] -= n;
             MoveExcess(h, r);
             r.muster = m;
@@ -317,6 +318,7 @@ public partial class AnthillSystem
         from.counts[(int)AntRoleType.Worker] -= w;
         to.tier = from.tier;
         to.giants = from.giants;
+        to.allGiants = from.allGiants;
         to.giantKind = from.giantKind;
         to.enraged = from.enraged;
         to.shields = Mathf.Min(s, from.shields / 2);

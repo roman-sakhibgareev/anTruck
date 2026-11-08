@@ -13,6 +13,7 @@ public class CardsPanel : MonoBehaviour
     GameObject root;
     Text title, footer;
     readonly Text[] columns = new Text[3];
+    readonly ScrollRect[] scrolls = new ScrollRect[3];
     bool pausedByMe;
     readonly System.Action[] autoLabels = new System.Action[3];
 
@@ -55,10 +56,45 @@ public class CardsPanel : MonoBehaviour
 
             var back = SovietUI.Inset("Back" + c, plate.transform);
             UIFactory.PlaceCentered(back.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, -2f), new Vector2(490f, 490f));
-            columns[c] = SovietUI.Label("Rows" + c, plate.transform, 26, TextAnchor.UpperLeft, false);
+            // Scrollable column: a masked viewport with the text as content that grows with the card list.
+            var viewImg = UIFactory.Image("View" + c, plate.transform, new Color(0f, 0f, 0f, 0f));
+            viewImg.gameObject.AddComponent<RectMask2D>();
+            var view = viewImg.rectTransform;
+            UIFactory.PlaceCentered(view, new Vector2(0.5f, 0.5f), new Vector2(x - 8f, -2f), new Vector2(450f, 470f));
+            columns[c] = SovietUI.Label("Rows" + c, view, 26, TextAnchor.UpperLeft, false);
             columns[c].supportRichText = true;
             columns[c].horizontalOverflow = HorizontalWrapMode.Wrap;
-            UIFactory.PlaceCentered(columns[c].rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, -2f), new Vector2(466f, 470f));
+            columns[c].verticalOverflow = VerticalWrapMode.Overflow;
+            var rows = columns[c].rectTransform;
+            rows.anchorMin = new Vector2(0f, 1f);
+            rows.anchorMax = new Vector2(1f, 1f);
+            rows.pivot = new Vector2(0.5f, 1f);
+            rows.sizeDelta = Vector2.zero;
+            rows.anchoredPosition = Vector2.zero;
+            columns[c].gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var sr = viewImg.gameObject.AddComponent<ScrollRect>();
+            sr.viewport = view;
+            sr.content = rows;
+            sr.horizontal = false;
+            sr.vertical = true;
+            sr.movementType = ScrollRect.MovementType.Clamped;
+            sr.scrollSensitivity = 40f;
+            scrolls[c] = sr;
+
+            // A visible scrollbar (groove + amber handle on the right edge); hidden while the list fits.
+            var bar = UIFactory.Image("Bar" + c, plate.transform, new Color(0f, 0f, 0f, 0.6f));
+            UIFactory.PlaceCentered(bar.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x + 232f, -2f), new Vector2(14f, 470f));
+            var area = new GameObject("Area", typeof(RectTransform)).GetComponent<RectTransform>();
+            area.SetParent(bar.transform, false);
+            UIFactory.Stretch(area);
+            var handle = UIFactory.Image("Handle", area, SovietUI.Amber);
+            UIFactory.Stretch(handle.rectTransform);
+            var sb = bar.gameObject.AddComponent<Scrollbar>();
+            sb.handleRect = handle.rectTransform;
+            sb.targetGraphic = handle;
+            sb.direction = Scrollbar.Direction.BottomToTop;
+            sr.verticalScrollbar = sb;
+            sr.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
 
             // Auto-pick switch for this category (same setting as on the level-up screen; needed here because
             // with auto-pick on the level-up screen no longer opens, so it could not be turned off there).
@@ -100,7 +136,11 @@ public class CardsPanel : MonoBehaviour
     public void Show(CardPick[] picks, string heading, bool pauseGame)
     {
         title.text = heading;
-        for (int c = 0; c < 3; c++) columns[c].text = ColumnText((CardCategory)c, picks);
+        for (int c = 0; c < 3; c++)
+        {
+            columns[c].text = ColumnText((CardCategory)c, picks);
+            scrolls[c].verticalNormalizedPosition = 1f;
+        }
         footer.text = Tally(picks);
         foreach (var refresh in autoLabels) refresh?.Invoke();
         root.SetActive(true);
@@ -163,6 +203,7 @@ public class CardsPanel : MonoBehaviour
         var sb = new StringBuilder($"Всего карточек: {picks.Length}");
         for (int t = 0; t < Cards.TierCount; t++)
             sb.Append("     <color=#").Append(Hex(Cards.TierColor((CardTier)t))).Append('>').Append(Cards.TierName((CardTier)t)).Append(": ").Append(counts[t]).Append("</color>");
+        sb.Append("     ").Append(SovietUI.Rich.Mute("Колесо мыши — прокрутка списков"));
         return sb.ToString();
     }
 }

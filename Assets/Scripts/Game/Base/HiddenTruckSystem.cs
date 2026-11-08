@@ -83,7 +83,7 @@ public class HiddenTruckSystem : MonoBehaviour
         live = l.ToArray();
     }
 
-    public const int ExtraCopies = 2;       // x3 spots per truck type
+    public const int ExtraCopies = 0;       // 0 = one unique truck of each type on the map (2 extra POI copies were tried 2026-11-08 and removed)
     const int SpareBio = 400;               // reward for towing / boarding a truck type you already own
 
     // New game / loaded save: put every truck on its spot (saved ones where they were, the rest

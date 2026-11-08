@@ -6,7 +6,7 @@ using UnityEngine;
 
 // Play-session telemetry for balance work (Docs/Design/SESSION_LOG.md). Writes one JSON object per line to
 // <folder of the .exe>/SessionLogs/session_<date>_<time>.jsonl in every build (a friend can send the file), analysed by
-// Tools/analyze_session.py. Events: kill, pickup, hill, unload, death, wave, snap (every SnapInterval s (5)).
+// Tools/analyze_session.py. Events: kill, pickup, hill, unload, death, wave, hurt (truck damage per second by kind), buy (purchase: method name, price, bio left), snap (every SnapInterval s (5)).
 // Everything is cheap string appends; the file is flushed every few seconds and on quit.
 public static class SessionLog
 {
@@ -22,6 +22,37 @@ public static class SessionLog
     public static string TakeSource() { string s = DropSource ?? "other"; DropSource = null; return s; }
 
     public static string Path { get; private set; }
+
+    // Damage the player truck took, summed per second by kind (ram, bite, spike, impact, other); written as a "hurt" event.
+    static float hurtStart = -1f;
+    static readonly string[] hurtKinds = { "ram", "bite", "spike", "impact", "other" };
+    static readonly float[] hurtSum = new float[5];
+
+    public static void Hurt(string kind, float amount)
+    {
+        var game = GameManager.Instance;
+        if (game == null || !game.IsStarted || amount <= 0f) return;
+        if (hurtStart >= 0f && game.GameTime - hurtStart >= 1f) FlushHurt();
+        if (hurtStart < 0f) hurtStart = game.GameTime;
+        int i = Array.IndexOf(hurtKinds, kind);
+        hurtSum[i < 0 ? 4 : i] += amount;
+    }
+
+    static void FlushHurt()
+    {
+        if (hurtStart < 0f) return;
+        hurtStart = -1f;
+        float total = 0f;
+        for (int i = 0; i < hurtSum.Length; i++) total += hurtSum[i];
+        var r = hurtSum;
+        float ram = r[0], bite = r[1], spike = r[2], impact = r[3], other = r[4];
+        Array.Clear(hurtSum, 0, hurtSum.Length);
+        if (total <= 0f) return;
+        var lt = GameManager.Instance != null ? GameManager.Instance.LocalTruck : null;
+        var p = lt != null ? lt.transform.position : Vector3.zero;
+        Event("hurt", "total", total, "ram", ram, "bite", bite, "spike", spike, "impact", impact, "other", other,
+            "x", Mathf.Round(p.x), "z", Mathf.Round(p.z));
+    }
 
     static bool Open()
     {
@@ -66,6 +97,7 @@ public static class SessionLog
     {
         var game = GameManager.Instance;
         if (game == null || !game.IsStarted || !Open()) return;
+        if (hurtStart >= 0f && name != "hurt" && (name == "death" || game.GameTime - hurtStart >= 1f)) FlushHurt();
         sb.Clear();
         sb.Append("{\"e\":\"").Append(name).Append("\",\"t\":").Append(F(game.GameTime));
         for (int i = 0; i + 1 < kv.Length; i += 2)
