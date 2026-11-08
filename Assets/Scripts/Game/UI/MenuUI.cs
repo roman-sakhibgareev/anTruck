@@ -580,8 +580,9 @@ public class MenuUI : MonoBehaviour
         ToggleRow(t, "Виньетка", y -= pitch, () => GameSettings.Vignette = !GameSettings.Vignette, out gfxVignetteLabel);
         ChoiceSliderRow(t, "Туман и дымка", y -= pitch, 5,
             () => GameSettings.FogHalves, v => GameSettings.FogHalves = v, v => v == 0 ? "нет" : $"x{v * 0.5f:0.#}");
-        ChoiceSliderRow(t, "Дальность видимости днём", y -= pitch, 5,
-            () => GameSettings.ViewDistHalves - 2, v => GameSettings.ViewDistHalves = v + 2, v => $"x{(v + 2) * 0.5f:0.#}");
+        ChoiceSliderRow(t, "Дальность видимости днём", y -= pitch, 7,
+            () => GameSettings.ViewDistHalves - 2, v => GameSettings.ViewDistHalves = v + 2,
+            v => v == 5 ? "гига x3.6" : v == 6 ? "супаШмупа x4.3" : $"x{(v + 2) * 0.5f:0.#}");
         ToggleRow(t, "Цифры урона", y -= pitch, () => GameSettings.DamageNumbers = !GameSettings.DamageNumbers, out gfxDamageNumbersLabel);
         ToggleRow(t, "Серия убийств", y -= pitch, () => GameSettings.KillStreakHud = !GameSettings.KillStreakHud, out gfxStreakLabel);
         SliderRow(t, "Дальность видимости врагов", y -= pitch, GameSettings.MinAntView, GameSettings.MaxAntView, 1f,
