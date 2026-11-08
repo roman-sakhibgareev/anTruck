@@ -5,12 +5,12 @@ Status: plan only, nothing implemented. Order = suggested execution order. Updat
 ## Batch A: quick bugs and small fixes (do first, low risk)
 | # | Item | Notes / approach | Status |
 |---|------|------------------|--------|
-| 5 | Tower weapon preview stays installed after quitting preview | Find the garage base-manager preview path; preview must be a visual-only ghost, or revert state on tab close / garage exit / Esc. Check all exit paths. | todo |
-| 9 | Beds start with 2 ammo boxes | Find the bed ammo-box visuals; spawn boxes only for owned special ammo types, none by default. | todo |
-| 12 | Sticky tower row in base Towers tab | Move the number-selector + info row out of the scroll view (UiAudit F7 afterwards). | todo |
-| 23 | Manual mode: number key fires immediately | Change input in manual-fire (T aim); update Help page (`MenuUI.HelpCombat`). Decide: does LMB still fire the "selected" weapon? (assume yes, selection stays for LMB). | todo |
-| 20 | Survivor flare: fire once, fade 1.5x slower | Towns/survivor quest code; one-shot flag + fade duration x1.5. | todo |
-| 6 | Orbs live ~1.5 game days | Find orb lifetime; convert to game-day time (DayNight), not real seconds. Watch orb count/FPS (see 7). | todo |
+| 5 | Tower weapon preview stays installed after quitting preview | Find the garage base-manager preview path; preview must be a visual-only ghost, or revert state on tab close / garage exit / Esc. Check all exit paths. | blocked: code reads correct (BasePreview.Restore, all exit paths end the preview); needs a play-mode repro |
+| 9 | Beds start with 2 ammo boxes | Find the bed ammo-box visuals; spawn boxes only for owned special ammo types, none by default. | blocked: AmmoPackVisuals skips Standard slots; the 2 boxes are probably platform PL_AmmoBox (TruckPlatforms.cs:208) or baked in bed meshes; need to know which truck/bed |
+| 12 | Sticky tower row in base Towers tab | Move the number-selector + info row out of the scroll view (UiAudit F7 afterwards). | coded 2026-11-08, untested in editor (sticky strip in BaseWindow; check with UiAudit) |
+| 23 | Manual mode: number key fires immediately | Change input in manual-fire (T aim); update Help page (`MenuUI.HelpCombat`). Decide: does LMB still fire the "selected" weapon? (assume yes, selection stays for LMB). | coded 2026-11-08, untested (ManualKeyMask; Help + HUD text updated) |
+| 20 | Survivor flare: fire once, fade 1.5x slower | Towns/survivor quest code; one-shot flag + fade duration x1.5. | coded 2026-11-08, untested (fired once, fade 3.75 s) |
+| 6 | Orbs live ~1.5 game days | Find orb lifetime; convert to game-day time (DayNight), not real seconds. Watch orb count/FPS (see 7). | coded 2026-11-08, untested (pickupLifetime 180 -> 1800 s = 1.5 days; merging keeps count down) |
 
 ## Batch B: truck visuals
 | # | Item | Notes | Status |
@@ -87,3 +87,4 @@ Blender briefs to write early (long lead): buildings (1), crates (25), survivors
 
 ## Implementation log
 - 2026-11-08: plan written; decisions for 23/3/7/11 recorded; batch H (27-30) added and decided; batch I (31) added; 32-33 added to batch I.
+- 2026-11-08: batch A started: 6, 12, 20, 23 coded (offline compile OK, not play-tested, not committed because the files already had unrelated uncommitted edits); 5 and 9 need more info.
