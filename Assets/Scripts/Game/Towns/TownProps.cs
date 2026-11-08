@@ -105,6 +105,28 @@ public static class TownProps
         return root;
     }
 
+    // Instantiates the Blender figure (pose "Sit" or "Rope") under root, recoloured with the game materials. False = no model file.
+    public static bool AttachModel(Transform root, int variant, string pose, Material coat, Material skin)
+    {
+        var model = Resources.Load<GameObject>("Survivors/Survivor_" + "ABCD"[variant & 3] + "_" + pose);
+        if (model == null) return false;
+        var fig = Object.Instantiate(model, root, false);
+        fig.name = "Model_" + pose;
+        var mdark = M("Mat_Survivor_Dark", new Color(0.14f, 0.13f, 0.12f), 0.1f);
+        var mhair = M("Mat_Survivor_Hair", new Color(0.2f, 0.14f, 0.1f), 0.1f);
+        foreach (var r in fig.GetComponentsInChildren<Renderer>())
+        {
+            var mats = r.sharedMaterials;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                string n = mats[i] != null ? mats[i].name : "";
+                mats[i] = n.Contains("Coat") ? coat : n.Contains("Skin") ? skin : n.Contains("Hair") ? mhair : mdark;
+            }
+            r.sharedMaterials = mats;
+        }
+        return true;
+    }
+
     // A seated survivor (placeholder primitives): body + head + arms, sitting on a truck roof. Local frame: feet at 0.
     public static GameObject Survivor(Transform parent, Vector3 localPos, float yaw, int variant)
     {
@@ -116,25 +138,8 @@ public static class TownProps
         var coat = M("Mat_Survivor_Coat" + (variant & 3), coats[variant & 3], 0.1f);
         var skin = M("Mat_Survivor_Skin", new Color(0.8f, 0.62f, 0.5f), 0.1f);
         // Blender figure (Assets/Resources/Survivors, REQUESTS row 55); the primitives below are the fallback.
-        var model = Resources.Load<GameObject>("Survivors/Survivor_" + "ABCD"[variant & 3] + "_Sit");
-        if (model != null)
-        {
-            var fig = Object.Instantiate(model, root.transform, false);
-            fig.name = "Model";
-            var mdark = M("Mat_Survivor_Dark", new Color(0.14f, 0.13f, 0.12f), 0.1f);
-            var mhair = M("Mat_Survivor_Hair", new Color(0.2f, 0.14f, 0.1f), 0.1f);
-            foreach (var r in fig.GetComponentsInChildren<Renderer>())
-            {
-                var mats = r.sharedMaterials;
-                for (int i = 0; i < mats.Length; i++)
-                {
-                    string n = mats[i] != null ? mats[i].name : "";
-                    mats[i] = n.Contains("Coat") ? coat : n.Contains("Skin") ? skin : n.Contains("Hair") ? mhair : mdark;
-                }
-                r.sharedMaterials = mats;
-            }
-            return root;
-        }
+        root.AddComponent<SurvivorTag>().variant = variant;
+        if (AttachModel(root.transform, variant, "Sit", coat, skin)) return root;
         Prim(PrimitiveType.Cube, root.transform, new Vector3(0f, 0.15f, 0f), new Vector3(0.45f, 0.25f, 0.5f), coat);        // legs, crossed
         Prim(PrimitiveType.Cube, root.transform, new Vector3(0f, 0.55f, -0.05f), new Vector3(0.42f, 0.5f, 0.28f), coat);    // torso
         Prim(PrimitiveType.Sphere, root.transform, new Vector3(0f, 0.97f, -0.02f), Vector3.one * 0.26f, skin);              // head
@@ -526,6 +531,18 @@ public class SurvivorRopeDrop : MonoBehaviour
         {
             var k = kids[i];
             k.SetParent(host.transform, true);
+            var sit = k.Find("Model_Sit");
+            if (sit != null)
+            {
+                var tag = k.GetComponent<SurvivorTag>();
+                var coatM = sit.GetComponentInChildren<Renderer>().sharedMaterials;
+                var cm = coatM.Length > 0 ? coatM[0] : null;
+                var sm = coatM.Length > 1 ? coatM[1] : null;
+                var tmp = new GameObject("tmp").transform;
+                if (TownProps.AttachModel(tmp, tag != null ? tag.variant : 0, "Rope", cm, sm)) { Destroy(sit.gameObject); }
+                for (int c = tmp.childCount - 1; c >= 0; c--) tmp.GetChild(c).SetParent(k, false);
+                Destroy(tmp.gameObject);
+            }
             var f = new Figure { t = k, startAt = 1f + i * Gap, topY = k.position.y, anchor = k.position, phase = i * 1.7f };
             f.groundY = PoiSystem.Height(new Vector2(k.position.x, k.position.z));
             var r = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -534,7 +551,7 @@ public class SurvivorRopeDrop : MonoBehaviour
             r.GetComponent<Renderer>().sharedMaterial = rope;
             r.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
             f.rope = r.transform;
-            float h = Mathf.Max(0.5f, f.topY - f.groundY);
+            float h = Mathf.Max(0.5f, f.topY + 2.6f - f.groundY);   // reaches above the raised hands
             r.transform.position = new Vector3(f.anchor.x, f.groundY + h * 0.5f, f.anchor.z);
             r.transform.localScale = new Vector3(0.04f, h, 0.04f);
             fx.figures.Add(f);
@@ -573,3 +590,5 @@ public class SurvivorRopeDrop : MonoBehaviour
         if (!any || age > MaxLife) Destroy(gameObject);
     }
 }
+
+public class SurvivorTag : MonoBehaviour { public int variant; }

@@ -198,6 +198,7 @@ public class AmmoBeltSway : MonoBehaviour
 {
     Vector3 lastPos, lastVel, tilt, tiltVel;
     bool init;
+    public bool yawOnly;   // hang under world gravity: only the parent's heading is followed, not its pitch
 
     void LateUpdate()
     {
@@ -214,6 +215,7 @@ public class AmmoBeltSway : MonoBehaviour
         Vector3 target = new Vector3(local.z, 0f, -local.x) * 1.2f;
         tiltVel += ((target - tilt) * 60f - tiltVel * 5f) * dt;
         tilt = Vector3.ClampMagnitude(tilt + tiltVel * dt, 35f);
-        transform.localRotation = Quaternion.Euler(tilt.x, 0f, tilt.z);
+        if (yawOnly) transform.rotation = Quaternion.Euler(0f, transform.parent.eulerAngles.y, 0f) * Quaternion.Euler(tilt.x, 0f, tilt.z);
+        else transform.localRotation = Quaternion.Euler(tilt.x, 0f, tilt.z);
     }
 }
