@@ -207,6 +207,7 @@ public class AmmoBeltSway : MonoBehaviour
         if (!init) { lastPos = pos; init = true; return; }
         Vector3 vel = (pos - lastPos) / dt;
         Vector3 acc = Vector3.ClampMagnitude((vel - lastVel) / dt, 40f);
+        if (float.IsNaN(acc.x + acc.y + acc.z)) { lastVel = Vector3.zero; tilt = tiltVel = Vector3.zero; return; }
         lastPos = pos; lastVel = vel;
         Vector3 local = transform.parent.InverseTransformDirection(acc);
         // tilt.x pitches with forward accel, tilt.z rolls with sideways accel; spring + damping.

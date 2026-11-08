@@ -33,6 +33,7 @@ public class TruckMudflaps : MonoBehaviour
         if (id != builtChassis) { builtChassis = id; Rebuild(TruckSpecs.Get(id)); }
         float dt = Time.deltaTime;
         Vector3 v = truck.Velocity;
+        if (float.IsNaN(v.x + v.y + v.z)) v = Vector3.zero;
         Vector3 accWorld = dt > 0f ? (v - lastVelocity) / dt : Vector3.zero;
         lastVelocity = v;
         if (flaps.Count == 0 || dt <= 0f) return;
