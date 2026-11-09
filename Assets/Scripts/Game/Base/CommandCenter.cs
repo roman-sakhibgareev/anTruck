@@ -681,6 +681,7 @@ public class CommandCenter : MonoBehaviour
         foreach (var mat in lr.materials) if (mat != null && mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0f);
         Bounds bb = lr.bounds;
         OpenSiloLid(bb.center);
+        CutBaseFloor(bb);
         pit = liner.gameObject;
         float padTop = root.transform.position.y + 0.25f;
         Bounds cap = bb;
@@ -741,7 +742,10 @@ public class CommandCenter : MonoBehaviour
                     // All three corners inside the opening radius: the lid's outer fan triangles have centroids near the
                     // rim, so a centroid test left a ring of lid behind.
                     bool inside = Flat2(a, centre) < radius * radius && Flat2(b, centre) < radius * radius && Flat2(c, centre) < radius * radius;
-                    if (flat && inside) continue;
+                    // Lid fan triangles reach past the corner test (outer vertices beyond the radius), so also drop any flat
+                    // triangle whose centroid is well inside the opening.
+                    bool central = Flat2((a + b + c) / 3f, centre) < 4.6f * 4.6f;
+                    if (flat && (inside || central)) continue;
                     keep.Add(tris[i]); keep.Add(tris[i + 1]); keep.Add(tris[i + 2]);
                 }
                 copy.SetTriangles(keep, s);
@@ -752,8 +756,63 @@ public class CommandCenter : MonoBehaviour
         }
     }
 
+    // The base yard floor (scene object Base/Pad, one 128x128 slab 1.5 cm thick) lies across the whole site and covered
+    // the shaft. Its renderer is replaced by four strips around the opening (the slab's collider stays; SiloPitCap/pad
+    // colliders are unchanged).
+    Renderer floorR;
+    readonly List<GameObject> floorStrips = new List<GameObject>();
+
+    void CutBaseFloor(Bounds hole)
+    {
+        RestoreFloor();
+        var bc = defense != null ? defense.baseController : null;
+        var pad = bc != null ? bc.transform.Find("Pad") : null;
+        var r = pad != null ? pad.GetComponent<Renderer>() : null;
+        if (r == null) return;
+        Bounds pb = r.bounds;
+        float y0 = pb.min.y, y1 = pb.max.y;
+        float hx0 = Mathf.Max(hole.min.x - 0.1f, pb.min.x), hx1 = Mathf.Min(hole.max.x + 0.1f, pb.max.x);
+        float hz0 = Mathf.Max(hole.min.z - 0.1f, pb.min.z), hz1 = Mathf.Min(hole.max.z + 0.1f, pb.max.z);
+        if (hx1 <= hx0 || hz1 <= hz0) return;
+        floorR = r;
+        r.enabled = false;
+        // x range full, z below the hole / above the hole; then x left / right of the hole within the hole's z band.
+        AddFloorStrip(r, pb.min.x, pb.max.x, pb.min.z, hz0, y0, y1);
+        AddFloorStrip(r, pb.min.x, pb.max.x, hz1, pb.max.z, y0, y1);
+        AddFloorStrip(r, pb.min.x, hx0, hz0, hz1, y0, y1);
+        AddFloorStrip(r, hx1, pb.max.x, hz0, hz1, y0, y1);
+    }
+
+    void AddFloorStrip(Renderer src, float x0, float x1, float z0, float z1, float y0, float y1)
+    {
+        if (x1 - x0 < 0.01f || z1 - z0 < 0.01f) return;
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        go.name = "BaseFloorStrip";
+        var col = go.GetComponent<Collider>(); if (col != null) Destroy(col);
+        go.transform.SetParent(src.transform.parent, true);
+        go.transform.position = new Vector3((x0 + x1) * 0.5f, (y0 + y1) * 0.5f, (z0 + z1) * 0.5f);
+        go.transform.rotation = Quaternion.identity;
+        go.transform.localScale = Vector3.one;
+        go.transform.localScale = new Vector3((x1 - x0) / go.transform.lossyScale.x, Mathf.Max(0.001f, y1 - y0) / go.transform.lossyScale.y, (z1 - z0) / go.transform.lossyScale.z);
+        var mr = go.GetComponent<Renderer>();
+        mr.sharedMaterial = src.sharedMaterial;
+        mr.shadowCastingMode = src.shadowCastingMode;
+        mr.receiveShadows = src.receiveShadows;
+        go.layer = src.gameObject.layer;
+        floorStrips.Add(go);
+    }
+
+    void RestoreFloor()
+    {
+        foreach (var g in floorStrips) if (g != null) Destroy(g);
+        floorStrips.Clear();
+        if (floorR != null) floorR.enabled = true;
+        floorR = null;
+    }
+
     void RestoreHoles()
     {
+        RestoreFloor();
         if (savedHoles != null && holeData != null) holeData.SetHoles(savedHoleX, savedHoleY, savedHoles);
         savedHoles = null; holeData = null;
         if (pitCap != null) Destroy(pitCap);
