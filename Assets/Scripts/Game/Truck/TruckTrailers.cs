@@ -762,7 +762,14 @@ public class TruckTrailers : MonoBehaviour
         if (!alive) { wasAlive = false; return; }
         if (!wasAlive) { wasAlive = true; needSnap = true; }
         float dt = Time.deltaTime;
-        if (dt <= 0f) return;
+        // Frozen time (the garage runs at timeScale 0): a trailer just built or previewed still has to be put behind the truck,
+        // otherwise it stays at the world origin, inside whatever stands there.
+        bool frozen = dt <= 0f;
+        if (frozen)
+        {
+            if (!needSnap) return;
+            dt = 1f / 60f;
+        }
         if (Time.frameCount % 30 == 0) RefreshMass();   // the F3 mass slider acts live
         int wheelSig = WheelSignature();
         if (wheelSig != skinSignature)
@@ -789,7 +796,7 @@ public class TruckTrailers : MonoBehaviour
             hook = t.hitchRear != null ? t.hitchRear.position : t.root.transform.position;
         }
         needSnap = false;
-        UpdateHitchForce(dt);
+        if (!frozen) UpdateHitchForce(dt);
     }
 
     void Solve(Trailer t, Vector3 hook, Vector3 parentHeading, float maxAngleDeg, bool snap, float dt)
