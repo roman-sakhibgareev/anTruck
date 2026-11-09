@@ -64,7 +64,6 @@ public static class Cards
         UpgradeType.BlastRadius, UpgradeType.DotDuration,
         // Only while a weapon with a magazine is installed (UpgradeSystem.Pool; every truck gun has one).
         UpgradeType.AmmoCapacity,
-        UpgradeType.SkillRadius,
     };
     public static readonly UpgradeType[] SkillMobility = { UpgradeType.NitroCooldown, UpgradeType.NitroDuration };
     public static readonly UpgradeType[] SkillDefence = { UpgradeType.FrostCooldown, UpgradeType.FrostRadius, UpgradeType.FrostDuration };
@@ -214,7 +213,6 @@ public static class Cards
             case UpgradeType.BlastRadius: return "Радиус взрыва";
             case UpgradeType.DotDuration: return "Яд и огонь: длительность";
             case UpgradeType.AmmoCapacity: return "Ёмкость боекомплекта";
-            case UpgradeType.SkillRadius: return "Размах умений";
             default: return t.ToString();
         }
     }
@@ -268,7 +266,6 @@ public static class Cards
             case UpgradeType.BlastRadius: return $"+{p}% к радиусу взрыва фугасных патронов";
             case UpgradeType.DotDuration: return $"+{p}% ко времени действия яда и огня патронов";
             case UpgradeType.AmmoCapacity: return $"+{p}% к ёмкости магазина оружия";
-            case UpgradeType.SkillRadius: return $"+{p}% к радиусу всех умений с областью (лёд, гром, огонь)";
             default: return $"+{p}%";
         }
     }

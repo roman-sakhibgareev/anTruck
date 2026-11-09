@@ -20,8 +20,6 @@ public enum UpgradeType
     ReloadSpeed,
     // Magazine size of every truck weapon with a magazine (all of them; base tower guns have none).
     AmmoCapacity,
-    // Radius of every area skill (frost, thunder, fire nova); offered once one of them is bought.
-    SkillRadius,
 }
 
 // Final truck characteristics. Each stat is

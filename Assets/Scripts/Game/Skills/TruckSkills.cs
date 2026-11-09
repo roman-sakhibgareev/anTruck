@@ -127,13 +127,11 @@ public class TruckSkills : MonoBehaviour
 
     public float CaltropsSeconds => SkillInfo.CaltropsDropSeconds * (1f + Sum(UpgradeType.CaltropsDuration));
     public float CaltropsDamageFactor => DamageFactor(UpgradeType.CaltropsDamage);
-    // The "Размах умений" card: one factor on every area skill radius.
-    float AreaFactor => 1f + Sum(UpgradeType.SkillRadius);
-    public float FrostRadius => SkillInfo.FrostRadius * (1f + Sum(UpgradeType.FrostRadius)) * AreaFactor;
+    public float FrostRadius => SkillInfo.FrostRadius * (1f + Sum(UpgradeType.FrostRadius));
     public float FrostFactor => 1f + Sum(UpgradeType.FrostDuration);
-    public float ThunderRadius => SkillInfo.ThunderRadius * (1f + Sum(UpgradeType.ThunderRadius)) * AreaFactor;
+    public float ThunderRadius => SkillInfo.ThunderRadius * (1f + Sum(UpgradeType.ThunderRadius));
     public float ThunderDamage => SkillInfo.ThunderDamage * DamageFactor(UpgradeType.ThunderDamage);
-    public float FireNovaRadius => SkillInfo.FireNovaRadius * (1f + Sum(UpgradeType.FireRadius)) * AreaFactor;
+    public float FireNovaRadius => SkillInfo.FireNovaRadius * (1f + Sum(UpgradeType.FireRadius));
     public float FireNovaSeconds => SkillInfo.FireNovaSeconds * (1f + Sum(UpgradeType.FireDuration));
     public float FireNovaDamageFactor => DamageFactor(UpgradeType.FireDamage);
     public float NitroSeconds => SkillInfo.NitroSeconds * (1f + Sum(UpgradeType.NitroDuration));
