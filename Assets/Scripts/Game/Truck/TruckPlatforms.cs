@@ -115,7 +115,7 @@ public class TruckPlatforms : MonoBehaviour
     public struct Points
     {
         public float deck, bedFront, bedRear, bedX, ringZ, ringTop, mainZ, tailZ, tailX;
-        public Vector3 Main => new Vector3(0f, deck + 0.30f, mainZ);
+        public Vector3 Main => new Vector3(0f, deck + 0.02f, mainZ);   // on the deck itself: it was +0.30 when two turntable rings stood under the gun (removed in 255c2a9, left it floating)
         public Vector3 Ring => new Vector3(0f, ringTop + 0.16f, ringZ);
         public Vector3 TailC => new Vector3(0f, deck + 0.08f, tailZ);
         public Vector3 TailL => new Vector3(-tailX, deck + 0.08f, tailZ);

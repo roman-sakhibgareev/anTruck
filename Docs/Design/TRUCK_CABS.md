@@ -25,3 +25,4 @@ Unity `TruckSpecs` cab numbers (`cabRoof`, `cabRear`, `windshield`) are unchange
 ## Implementation log
 - 2026-11-01: four cab faces reworked.
 - 2026-11-09: ZIL-131 hood rear sunk into the cab front (closes the seam); KamAZ exhaust stack moved 0.22 m back off the front wheel, cab mask got a framed wide grille and upper-left vent louvres. Source blend + FBX re-exported (compare_raw: all nodes unchanged). Not seen in Play Mode.
+- 2026-11-09: GAZ-53 hood top sunk 0.17 m into the cab front (visible gap closed); the unused turntable (square plate, posts, black bolt ring, 272 faces) deleted from all eight `<Truck>_Platform_Single` beds (the gun now stands on the deck, `TruckPlatforms.Points.Main` lowered to deck + 0.02). Source blend + 8 FBX re-exported (compare_raw: all nodes unchanged; backup in `Trucks/_backup_gaz53_hood/`). Not seen in Play Mode.
