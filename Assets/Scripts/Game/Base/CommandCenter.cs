@@ -640,6 +640,17 @@ public class CommandCenter : MonoBehaviour
         if (liner == null) return;
         var lr = liner.GetComponent<Renderer>();
         if (lr == null) return;
+        // The liner mesh in CC_Complex.fbx was exported lying on its side (its 15.5 m depth runs along the horizontal
+        // axis instead of down, so it stuck out of the pad as a raised box). Stand it up about the shaft axis (the
+        // model's X axis, through the origin = pad top); whichever sign puts it below the pad wins.
+        if (lr.bounds.size.y < lr.bounds.size.z)
+        {
+            Quaternion keep = liner.localRotation;
+            liner.localRotation = Quaternion.Euler(90f, 0f, 0f) * keep;
+            float up = lr.bounds.max.y;
+            liner.localRotation = Quaternion.Euler(-90f, 0f, 0f) * keep;
+            if (lr.bounds.max.y > up) liner.localRotation = Quaternion.Euler(90f, 0f, 0f) * keep;
+        }
         Bounds bb = lr.bounds;
         pit = liner.gameObject;
         float padTop = root.transform.position.y + 0.25f;
