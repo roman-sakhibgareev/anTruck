@@ -34,6 +34,7 @@ public partial class AntManager : MonoBehaviour
         public Vector3 velocity;        // last frame's movement, m/s (turrets lead with it)
         public Vector3 heading = Vector3.forward;
         public Vector3 up = Vector3.up; // smoothed terrain normal
+        public bool lifted;             // standing on / climbing over a fence, wall, building or hill (body pitches along the climb)
         public float speed;             // forward speed for the animation (real, smoothed), m/s
         public float moveSpeed;         // forward speed the ant walks at (steering), m/s
         public float angularSpeed;      // °/s, > 0 turning right
@@ -353,15 +354,31 @@ public partial class AntManager : MonoBehaviour
     static readonly int StripeParamId = Shader.PropertyToID("_StripeParam");
 
     // Evolution stripes (the model keeps its natural colour; Ps1/Lit paints the bands).
-    static void SetStripes(MaterialPropertyBlock b, int tier, int variant)
+    static void SetStripes(MaterialPropertyBlock b, int tier, int variant, float coverageMul = 1f)
     {
         Color sc = Evolution.StripeColor(tier);
-        b.SetVector(StripeColorId, new Vector4(sc.r, sc.g, sc.b, Evolution.StripeCoverage(tier)));
+        b.SetVector(StripeColorId, new Vector4(sc.r, sc.g, sc.b, Evolution.StripeCoverage(tier) * coverageMul));
         b.SetVector(StripeParamId, new Vector4(0.85f + 0.12f * (variant % 3), (variant * 0.37f) % 1f, 0f, 0f));
     }
 
+    // Giants (A/B/C) are huge, so full-share stripes cover them completely: a third of the normal coverage.
+    const float GiantStripeShare = 1f / 3f;
+    readonly Dictionary<int, MaterialPropertyBlock> giantStripeBlocks = new Dictionary<int, MaterialPropertyBlock>();
+
     MaterialPropertyBlock TierBlock(Ant a)
     {
+        if (a.role.IsGiant)
+        {
+            int variant = (a.GetHashCode() & 0x7fffffff) % StripeVariants;
+            int key = Mathf.Clamp(a.tier, 0, Evolution.MaxTier) * 16 + variant;
+            if (!giantStripeBlocks.TryGetValue(key, out var gb))
+            {
+                gb = new MaterialPropertyBlock();
+                SetStripes(gb, Mathf.Clamp(a.tier, 0, Evolution.MaxTier), variant, GiantStripeShare);
+                giantStripeBlocks[key] = gb;
+            }
+            return gb;
+        }
         var arr = tierStripeBlocks[Mathf.Clamp(a.tier, 0, Evolution.MaxTier)];
         return arr[(a.GetHashCode() & 0x7fffffff) % StripeVariants];
     }
@@ -683,7 +700,6 @@ public partial class AntManager : MonoBehaviour
         bool storming = a.group is Raid sr && sr.Storming;
         if (defense != null && !storming && !defense.IsInside(a.position) && !TestPolygon.Contains(a.position))
             AvoidCircle(a, ref intent.move, defense.Center, defense.FarHalf * 1.42f + a.Radius);
-        if (a.group != null && a.group.HillRadius > 0f) AvoidCircle(a, ref intent.move, a.group.position, a.group.HillRadius + a.Radius * 0.5f);
 
         Vector3 previous = a.position;
         using (MkSteer.Auto()) Steer(a, intent, dt);
@@ -704,11 +720,18 @@ public partial class AntManager : MonoBehaviour
 
         if (defense != null) BlockAgainstBase(a, previous);
         if (intent.structure != null) BiteStructure(a, intent.structure, dt);
-        if (a.group != null && a.group.HillRadius > 0f && a.Role != AntRoleType.Queen) KeepOutOfCircle(a, a.group.position, a.group.HillRadius + a.Radius * 0.5f);
-        if (!a.inside) PushOutOfBuildings(a, previous);   // POI buildings are solid for ants
+        // Ants walk over hills, fences, walls and buildings (climbing to their top); only trees (and the base) stop them.
+        float surfaceTop = float.NegativeInfinity;
+        if (!a.inside) surfaceTop = PushOutOfBuildings(a, previous, dt);
         a.position.x = Mathf.Clamp(a.position.x, mapMin.x, mapMax.x);
         a.position.z = Mathf.Clamp(a.position.z, mapMin.y, mapMax.y);
-        using (MkGround.Auto()) a.position.y = GroundHeight(a.position);
+        using (MkGround.Auto())
+        {
+            float gy = GroundHeight(a.position);
+            a.lifted = surfaceTop > gy + 0.05f || previous.y > gy + 0.05f;
+            if (surfaceTop > gy) a.position.y = Mathf.MoveTowards(Mathf.Max(previous.y, gy), surfaceTop, ClimbSpeed * dt);   // up onto it
+            else a.position.y = previous.y > gy + 0.05f ? Mathf.MoveTowards(previous.y, gy, ClimbSpeed * 1.4f * dt) : gy;      // down again
+        }
 
         a.velocity = (a.position - previous) / dt;
         // Animation speed from the real displacement (pushes along the body count, sideways
@@ -721,23 +744,29 @@ public partial class AntManager : MonoBehaviour
         UpdateFlash(a, dt);
     }
 
-    // PoiBuilding.PushOut resolves one overlap by the shallowest axis, so a long step (a fast queen, game speed x20) that ends
-    // past the middle of a wall would be thrown out the far side. Long steps are pushed out in sub-steps of under one body radius.
-    void PushOutOfBuildings(Ant a, Vector3 from)
+    // Only trees stop an ant; fences, walls, houses, rocks, cars and POI buildings are walked over. Returns the height of the
+    // surface under the ant (-infinity when it stands on plain ground). Trees are pushed out of in sub-steps of under one body
+    // radius so a long step (fast queen, game speed x20) cannot jump through a trunk, and the ant slips round it.
+    const float ClimbSpeed = 9f;
+    float PushOutOfBuildings(Ant a, Vector3 from, float dt)
     {
         Vector3 d = a.position - from;
         d.y = 0f;
+        float r = Mathf.Min(a.Radius, 1.5f), side = a.role.RunSpeed * dt * 0.8f, top = float.NegativeInfinity;
         float step = Mathf.Max(0.3f, a.Radius * 0.8f);
-        int n = Mathf.Min(12, Mathf.CeilToInt(d.magnitude / step));
-        if (n <= 1) { PoiBuilding.PushOut(ref a.position, a.Radius); MapDestructibles.PushOut(ref a.position, Mathf.Min(a.Radius, 1.5f)); return; }
+        int n = Mathf.Clamp(Mathf.CeilToInt(d.magnitude / step), 1, 12);
         Vector3 cur = from;
         for (int i = 1; i <= n; i++)
         {
-            cur = new Vector3(from.x + d.x * i / n, a.position.y, from.z + d.z * i / n) + (cur - new Vector3(from.x + d.x * (i - 1) / n, cur.y, from.z + d.z * (i - 1) / n));
-            PoiBuilding.PushOut(ref cur, a.Radius);
-            MapDestructibles.PushOut(ref cur, Mathf.Min(a.Radius, 1.5f));
+            Vector3 p = new Vector3(from.x + d.x * i / n, a.position.y, from.z + d.z * i / n);
+            p.x += cur.x - (from.x + d.x * (i - 1) / n);   // keep earlier push-outs
+            p.z += cur.z - (from.z + d.z * (i - 1) / n);
+            top = float.NegativeInfinity;
+            MapDestructibles.PushOut(ref p, r, ref top, d, side);
+            cur = p;
         }
         a.position.x = cur.x; a.position.z = cur.z;
+        return Mathf.Max(top, PoiBuilding.TopAt(a.position));
     }
 
     // ---------- Healing at the hill (AnthillSettings "Healing at the hill") ----------
@@ -1760,7 +1789,17 @@ public partial class AntManager : MonoBehaviour
     void PlaceVisual(Ant a, float dt)
     {
         Vector3 n = GroundNormal(a.position);
-        a.up = Vector3.Slerp(a.up, n, Mathf.Min(1f, 8f * dt));
+        Vector3 flatHead = Vector3.ProjectOnPlane(a.heading, Vector3.up);
+        if (a.lifted && flatHead.sqrMagnitude > 1e-4f)
+        {
+            // Climbing over an obstacle: pitch the body along the real path (nose up going up, nose down coming off), up to a
+            // near-vertical wall climb; the slerp below blends it in and out so level -> vertical is never a snap.
+            flatHead.Normalize();
+            float vy = a.velocity.y, h = Mathf.Max(Mathf.Sqrt(a.velocity.x * a.velocity.x + a.velocity.z * a.velocity.z), 1.5f);
+            float pitch = Mathf.Clamp(Mathf.Atan2(vy, h) * Mathf.Rad2Deg, -75f, 75f);
+            n = Quaternion.AngleAxis(-pitch, Vector3.Cross(Vector3.up, flatHead)) * Vector3.up;
+        }
+        a.up = Vector3.Slerp(a.up, n, Mathf.Min(1f, 10f * dt));
         Vector3 fwd = Vector3.ProjectOnPlane(a.heading, a.up);
         if (fwd.sqrMagnitude < 1e-4f) fwd = a.heading;
         a.transform.SetPositionAndRotation(a.position + Vector3.up * a.yOffset, Quaternion.LookRotation(fwd, a.up));
