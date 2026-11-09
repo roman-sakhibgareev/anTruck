@@ -33,6 +33,7 @@ public class AnthillView : MonoBehaviour
 
     int tier;
     bool abomination;
+    Transform extraExits;
     Transform spikes;
 
     // Mega evolution (AnthillSystem.Mega): the hill shakes and spits dust while it mutates, then the new
@@ -193,6 +194,79 @@ public class AnthillView : MonoBehaviour
         }
     }
 
+    // The models carry 4-14 exits whatever their size: a 118 m hill with 14 holes looked silly. Big hills get extra
+    // exits (about one per 4.5 m of diameter in total): a dark pit with a soil rim on the dome, plus the same marker
+    // set the model's own exits have (Spawn / Hole / HoleIn / Ground) so ants walk out of them the same way.
+    void AddExtraEntrances()
+    {
+        if (model == null || abomination) return;
+        int extra = Mathf.RoundToInt(diameter / 4.5f) - entrances.Count;
+        if (extra <= 0) return;
+        float sc = Mathf.Max(0.01f, model.transform.localScale.x);
+        float r = diameter * 0.5f / sc, h = height / sc;
+        var rng = new System.Random(Mathf.RoundToInt(transform.position.x * 17f + transform.position.z * 5f));
+        var col = collider != null ? collider.GetComponentInChildren<Collider>(true) : null;
+        var source = model.GetComponentInChildren<Renderer>(true);
+        var pitBlock = new MaterialPropertyBlock(); pitBlock.SetColor("_BaseColor", new Color(0.05f, 0.035f, 0.025f));
+        var rimBlock = new MaterialPropertyBlock(); rimBlock.SetColor("_BaseColor", new Color(0.3f, 0.21f, 0.13f));
+        var placed = new List<Vector3>();
+        foreach (var e in entrances) placed.Add(model.transform.InverseTransformPoint(e.position));
+        var root = new GameObject("ExtraExits").transform;
+        root.SetParent(model.transform, false);
+        extraExits = root;
+        for (int n = 0; n < extra; n++)
+        {
+            Vector3 local = default, normal = Vector3.up;
+            bool ok = false;
+            for (int tries = 0; tries < 40 && !ok; tries++)
+            {
+                float a = (float)rng.NextDouble() * Mathf.PI * 2f;
+                float f = 0.3f + 0.58f * Mathf.Sqrt((float)rng.NextDouble());
+                local = new Vector3(Mathf.Cos(a) * f * r, h * Mathf.Sqrt(1f - f * f) * 0.9f, Mathf.Sin(a) * f * r);
+                normal = new Vector3(local.x / (r * r), local.y / (h * h), local.z / (r * r)).normalized;
+                if (col != null)
+                {
+                    var ray = new Ray(model.transform.TransformPoint(new Vector3(local.x, h * 3f, local.z)), Vector3.down);
+                    if (col.Raycast(ray, out var hit, h * 6f * sc)) { local = model.transform.InverseTransformPoint(hit.point); normal = model.transform.InverseTransformDirection(hit.normal).normalized; }
+                }
+                ok = true;
+                foreach (var q in placed) if ((q - local).sqrMagnitude < (5f / sc) * (5f / sc)) { ok = false; break; }
+            }
+            if (!ok) continue;
+            placed.Add(local);
+            int id = 1000 + n;
+            Vector3 outward = new Vector3(local.x, 0f, local.z).normalized;
+            Transform Mark(string nm, Vector3 at, Vector3 fwd)
+            {
+                var t = new GameObject(nm).transform;
+                t.SetParent(root, false);
+                t.localPosition = at;
+                if (fwd.sqrMagnitude > 1e-4f) t.localRotation = Quaternion.LookRotation(fwd);
+                return t;
+            }
+            var spawn = Mark("Extra_Spawn_" + id, local + normal * 0.2f / sc, outward);
+            holes[id] = Mark("Extra_Hole_" + id, local - normal * 0.4f / sc, outward);
+            holesIn[id] = Mark("Extra_HoleIn_" + id, local - normal * 2.5f / sc, outward);
+            grounds[id] = Mark("Extra_Ground_" + id, new Vector3(outward.x * (r + 4f / sc), 0f, outward.z * (r + 4f / sc)), outward);
+            entrances.Add(spawn);
+            entranceIds.Add(id);
+            for (int k = 0; k < 2; k++)
+            {
+                var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                Destroy(disc.GetComponent<Collider>());
+                disc.name = k == 0 ? "ExitRim" : "ExitPit";
+                disc.transform.SetParent(root, false);
+                disc.transform.localRotation = Quaternion.FromToRotation(Vector3.up, normal);
+                disc.transform.localPosition = local + normal * (k == 0 ? 0.05f : 0.12f) / sc;
+                float d = (k == 0 ? 3.4f : 2.1f) / sc;
+                disc.transform.localScale = new Vector3(d, 0.05f / sc, d);
+                var mr = disc.GetComponent<Renderer>();
+                if (source != null) mr.sharedMaterial = source.sharedMaterial;
+                mr.SetPropertyBlock(k == 0 ? rimBlock : pitBlock);
+            }
+        }
+    }
+
     // The pit surfaces of the hill models are single sided and their inner faces can point the wrong way: the hole looks
     // see-through. Hole materials get a shared double sided clone. Same for the thin card meshes (needles, twigs) and, on the
     // giants' hive models (ABx_Maw / Sac / Larva ... are open shells), every material.
@@ -283,6 +357,7 @@ public class AnthillView : MonoBehaviour
             else if (n.EndsWith("_Ruins")) ruins = c;
             else if (n.Contains("_Spawn_")) { entrances.Add(c); entranceIds.Add(id); }
         }
+        AddExtraEntrances();
         entranceReady = new float[entrances.Count];
         DoubleSideHoles();
         spikes = null;
@@ -337,6 +412,7 @@ public class AnthillView : MonoBehaviour
         if (collider != null) collider.gameObject.SetActive(state != AnthillState.Ruins && rise >= 0.5f);
         if (colliderRuins != null) colliderRuins.gameObject.SetActive(state == AnthillState.Ruins);
         if (spikes != null) spikes.gameObject.SetActive(state != AnthillState.Ruins);
+        if (extraExits != null) extraExits.gameObject.SetActive(state != AnthillState.Ruins);
     }
 
     // Construction: 0 = under the ground, 1 = built. Colliders only once it's up.
