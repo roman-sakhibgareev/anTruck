@@ -37,3 +37,4 @@ Opened from the pause menu ("Статистика", live numbers of the running 
 ## Implementation log
 - 2026-10-17: first version (counters, pause + main menu screen).
 - 2026-11-08: added a "Игровой день" row (`DayNightCycle.DayAt(gameTime)`).
+- 2026-11-09: the HUD stats panel (I key, both short and full modes) now shows the in-game day ("День N", `DayNightCycle.DayAt`) on the clock line; short mode is one line taller (128).

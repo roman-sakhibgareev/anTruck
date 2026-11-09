@@ -167,13 +167,13 @@ public class GameUI : MonoBehaviour
         if (statsMode != 0 && refreshText)
         {
             string clock = DayNightCycle.Instance != null && WeatherSystem.Instance != null
-                ? $"{DayNightCycle.Clock(DayNightCycle.Instance.Hour)}  {WeatherSystem.Label(WeatherSystem.Instance.Current)}" : "";
+                ? $"День {DayNightCycle.DayAt(game.GameTime)}  {DayNightCycle.Clock(DayNightCycle.Instance.Hour)}  {WeatherSystem.Label(WeatherSystem.Instance.Current)}" : "";
             string weapon = stats.PrimaryWeapon != null ? stats.PrimaryWeapon.displayName : "Без оружия";
             string damage = $"{stats.Damage:0.#}{(stats.PrimaryWeapon != null && stats.PrimaryWeapon.pellets > 1 ? $" ×{stats.PrimaryWeapon.pellets}" : "")}";
             if (statsMode == 1)
             {
                 infoText.text =
-                    $"Убито: {game.Kills}" + (clock.Length > 0 ? $"   {clock}" : "") + "\n" +
+                    $"Убито: {game.Kills}" + (clock.Length > 0 ? $"\n{clock}" : "") + "\n" +
                     $"{weapon}\n" +
                     $"{stats.Range:0.#} м · урон {damage} · {stats.FireRate:0.#}/с";
             }
@@ -365,7 +365,7 @@ public class GameUI : MonoBehaviour
         if (mode == appliedStats) return;
         appliedStats = mode;
         infoRect.gameObject.SetActive(mode != 0);
-        float w = 350f, h = mode == 2 ? 335f : 104f;
+        float w = 350f, h = mode == 2 ? 350f : 128f;
         UIFactory.Place(infoRect, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-20f - w, -60f - h), new Vector2(-20f, -60f));
         infoText.fontSize = mode == 2 ? 21 : 19;
         float top = mode == 0 ? -60f : -70f - h;

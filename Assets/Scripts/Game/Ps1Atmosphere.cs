@@ -82,6 +82,8 @@ public class Ps1Atmosphere : MonoBehaviour
         // (the fog end used to "breathe" with two sines; removed 2026-10-17: the fog edge rippled over a still camera)
         fogEnd /= Mathf.Max(0.25f, GameSettings.FogScale);
         float fogStart = Mathf.Min(FogStartDay, fogEnd * 0.15f);
+        // Missile camera (K): the camera is hundreds of metres out, normal fog would hide everything.
+        if (NukeCam.Active) { fogEnd = Mathf.Max(fogEnd, 6000f); fogStart = Mathf.Max(fogStart, 2500f); }
         // The new far view levels (ViewDistScale up to x4.3) need a camera that draws that far.
         var farCam = Camera.main;
         if (farCam != null && farCam.farClipPlane < fogEnd + 100f) farCam.farClipPlane = fogEnd + 100f;
