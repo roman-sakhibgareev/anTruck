@@ -22,6 +22,9 @@ public class SlotMachine : MonoBehaviour
     [Tooltip("Every tier above Common is this many times less likely than in a level-up roll.")]
     public float rigDivisor = 2f;
 
+    [Tooltip("Pity: every 3 rolls in a row without any rarity card adds this much to the multiplier of all rarity rolls (0.25 = x1.25, x1.5, ...). Resets on any non-Common drop.")]
+    public float pityStep = 0.25f;
+
     [Header("Placement")]
     [Tooltip("Hangar-local position of the machine (inside, left of the truck lane, clear of the turntable and benches).")]
     public Vector3 localPosition = new Vector3(-8.5f, 0.08f, 8f);
@@ -39,7 +42,7 @@ public class SlotMachine : MonoBehaviour
     readonly Text[] reelTexts = new Text[3];
     Image resultBox;
     RectTransform plateRt, resultBoxRt, resultTextRt;
-    Text historyText;
+    Text historyText, summaryText, pityText;
     Color resultBaseColor = Color.white;
     const float PlateX = -170f;
 
@@ -96,7 +99,16 @@ public class SlotMachine : MonoBehaviour
 
     // ---------- Odds ----------
 
-    public float TierPercent(CardTier t) => Cards.RiggedChancePercent(t, rigDivisor, GameManager.Instance != null && GameManager.Instance.LocalTruck != null ? GameManager.Instance.LocalTruck.Stats.Luck : 0f);
+    public float TierPercent(CardTier t) => Cards.RiggedChancePercent(t, rigDivisor, CurrentLuck, PityBoost);
+
+    float CurrentLuck => GameManager.Instance != null && GameManager.Instance.LocalTruck != null ? GameManager.Instance.LocalTruck.Stats.Luck : 0f;
+
+    // Pity (session only): rolls since the last non-Common card; every 3 add pityStep to the rarity multiplier.
+    static int missStreak;
+    static int totalRolls;
+    static readonly int[] tierCounts = new int[Cards.TierCount];
+    int PityLevel => missStreak / 3;
+    float PityBoost => 1f + pityStep * PityLevel;
 
     // ---------- World model (placeholder primitives; Blender request in Docs/Blender/REQUESTS.md) ----------
 
@@ -211,6 +223,10 @@ public class SlotMachine : MonoBehaviour
         oddsText.supportRichText = true;
         UIFactory.PlaceCentered(oddsText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -190f), new Vector2(1080f, 34f));
 
+        pityText = SovietUI.Label("Pity", t, 19, TextAnchor.MiddleCenter, false);
+        pityText.supportRichText = true;
+        UIFactory.PlaceCentered(pityText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -226f), new Vector2(1080f, 30f));
+
         var spin = SovietUI.Button("Spin", t, TrySpin, out spinLabel, 32);
         UIFactory.PlaceCentered((RectTransform)spin.transform, new Vector2(0.5f, 0.5f), new Vector2(-250f, -280f), new Vector2(460f, 76f));
         var close = SovietUI.Button("Close", t, () => Close(), out var closeLabel, 30);
@@ -218,15 +234,7 @@ public class SlotMachine : MonoBehaviour
         UIFactory.PlaceCentered((RectTransform)close.transform, new Vector2(0.5f, 0.5f), new Vector2(250f, -280f), new Vector2(460f, 76f));
         SovietUI.Ants(t, 6);
 
-        var sb = new StringBuilder("Шансы автомата:  ");
-        for (int i = 0; i < Cards.TierCount; i++)
-        {
-            var tier = (CardTier)i;
-            if (i > 0) sb.Append("   ");
-            sb.Append("<color=#").Append(SovietUI.Hex(Cards.TierColor(tier))).Append('>').Append(Cards.TierName(tier)).Append(' ')
-              .Append(TierPercent(tier).ToString("0.###")).Append("%</color>");
-        }
-        oddsText.text = sb.ToString();
+        RefreshOdds();
     }
 
     void BuildHistory(Transform parent)
@@ -236,6 +244,9 @@ public class SlotMachine : MonoBehaviour
         var head = SovietUI.Label("HistoryHead", box.transform, 28, TextAnchor.MiddleCenter, false);
         head.text = "ИСТОРИЯ";
         UIFactory.PlaceCentered(head.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 360f), new Vector2(240f, 44f));
+        summaryText = SovietUI.Label("HistorySummary", box.transform, 20, TextAnchor.UpperLeft, false);
+        summaryText.supportRichText = true;
+        UIFactory.PlaceCentered(summaryText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 255f), new Vector2(240f, 170f));
         historyText = SovietUI.Label("HistoryList", box.transform, 20, TextAnchor.UpperLeft, false);
         historyText.supportRichText = true;
         historyText.horizontalOverflow = HorizontalWrapMode.Wrap;
@@ -243,7 +254,7 @@ public class SlotMachine : MonoBehaviour
         historyText.resizeTextForBestFit = true;
         historyText.resizeTextMinSize = 12;
         historyText.resizeTextMaxSize = 20;
-        UIFactory.PlaceCentered(historyText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -25f), new Vector2(240f, 690f));
+        UIFactory.PlaceCentered(historyText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -110f), new Vector2(240f, 500f));
     }
 
     // "+7.4%" for the history: the sign and number that open the card description, else the raw value.
@@ -257,9 +268,38 @@ public class SlotMachine : MonoBehaviour
         return "+" + (pick.value * 100f).ToString("0.#") + "%";
     }
 
+    void RefreshOdds()
+    {
+        if (oddsText == null) return;
+        var sb = new StringBuilder("Шансы автомата:  ");
+        for (int i = 0; i < Cards.TierCount; i++)
+        {
+            var tier = (CardTier)i;
+            if (i > 0) sb.Append("   ");
+            sb.Append("<color=#").Append(SovietUI.Hex(Cards.TierColor(tier))).Append('>').Append(Cards.TierName(tier)).Append(' ')
+              .Append(TierPercent(tier).ToString("0.###")).Append("%</color>");
+        }
+        oddsText.text = sb.ToString();
+        int lvl = PityLevel;
+        int toNext = 3 - missStreak % 3;
+        pityText.text = (lvl > 0
+            ? $"Бонус удачи: {SovietUI.Rich.Ok("×" + PityBoost.ToString("0.##"))} к шансам редких   "
+            : "Бонус удачи: нет   ")
+            + SovietUI.Rich.Mute($"(без редких: {missStreak}, рост через {toNext})");
+    }
+
     void RefreshHistory()
     {
         if (historyText == null) return;
+        RefreshOdds();
+        var ss = new StringBuilder("Круток: ").Append(SovietUI.Rich.Hi(totalRolls.ToString()));
+        for (int i = 0; i < Cards.TierCount; i++)
+        {
+            float pct = totalRolls > 0 ? tierCounts[i] * 100f / totalRolls : 0f;
+            ss.Append("\n<color=#").Append(SovietUI.Hex(Cards.TierColor((CardTier)i))).Append('>').Append(Cards.TierName((CardTier)i))
+              .Append("</color>: ").Append(tierCounts[i]).Append("  ").Append(SovietUI.Rich.Mute(pct.ToString("0.#") + "%"));
+        }
+        summaryText.text = ss.ToString();
         if (history.Count == 0) { historyText.text = SovietUI.Rich.Mute("Пока пусто."); return; }
         var sb = new StringBuilder();
         for (int i = 0; i < history.Count; i++)
@@ -322,7 +362,10 @@ public class SlotMachine : MonoBehaviour
         }
 
         var pool = UpgradeSystem.Pool(baseController != null && GameManager.Instance != null ? GameManager.Instance.LocalTruck : null);
-        last = Cards.Roll(rng, pool[rng.Next(pool.Count)], Cards.RollTierRigged(rng, rigDivisor, truck.Stats.Luck));
+        last = Cards.Roll(rng, pool[rng.Next(pool.Count)], Cards.RollTierRigged(rng, rigDivisor, truck.Stats.Luck, PityBoost));
+        totalRolls++;
+        tierCounts[(int)last.Tier]++;
+        missStreak = last.Tier == CardTier.Common ? missStreak + 1 : 0;
         lastDescription = UpgradeSystem.Describe(last, truck.Stats).description;
         truck.Stats.ApplyPick(last);
         hasLast = true;

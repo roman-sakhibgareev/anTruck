@@ -45,6 +45,12 @@ Correction (2026-11-09): earlier versions of this doc listed the level-up odds a
 - A side panel lists the last 20 rolled cards (newest first, tier-coloured), kept for the session only (static list, not saved). An entry is added when the spin is paid, the panel refreshes when the result shows.
 - Not play-tested yet; run `UiAudit` (F7) on the screen (plate shifted left by 170 to make room for the history panel).
 
+## Pity bonus and roll statistics
+- Every 3 rolls in a row that give only Common add `pityStep` (0.25) to a multiplier on all four rarity rolls (x1.25 after 3, x1.5 after 6, ...; each roll still capped at 95%). Any non-Common drop resets it to x1. `Cards.RollTierRigged/RiggedChancePercent` take a `boost` argument for this.
+- The machine screen shows the current (boosted) odds, plus a line "Бонус удачи: xN к шансам редких (без редких: n, рост через k)". Refreshed when the result shows, so it never spoils a roll.
+- The history board has a summary on top: total rolls and, per rarity, count and actual share.
+- Pity streak, totals and history live in statics for the session only: not saved, reset on restart (a known gap).
+
 ## Known gaps
 - Not-enough-bio message, Esc close (via `CardsPanel.Close`) and the in-world E prompt were not verified live; the spin screen and a granted card were (screenshots viewed).
 - Price, odds and range are guesses; 50 bio per card at 97.5% Common may be too cheap or too dear next to level-up cards. Cards stack, so spamming is limited only by bio.
@@ -61,3 +67,4 @@ Correction (2026-11-09): earlier versions of this doc listed the level-up odds a
 - 2026-10-17: first version (machine, spin screen, rigged odds, Help line, Blender request).
 - 2026-11-09: spin animations (scrolling reels, bounce, tier flash, shake), skip on second press, history of 20; slot divisor 3 -> 2; odds table corrected to the sequential-roll numbers.
 - 2026-11-09: card name in the result is cream (was amber, read like Legendary); odds line shows 3 decimals; history rows carry the rolled stat value ("+7.4%", sign from the description) and the list has more side padding (240 wide in the 320 board).
+- 2026-11-09: pity bonus (x+0.25 per 3 misses), live odds + bonus line, roll totals per rarity in the history board. Not play-tested.

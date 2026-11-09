@@ -116,9 +116,9 @@ public static class Cards
 
     // Real drop chance in percent of a tier after the sequential rolls. Slot machine: every roll is `divisor`
     // times less likely.
-    public static float RiggedChancePercent(CardTier t, float divisor, float luck = 0f)
+    public static float RiggedChancePercent(CardTier t, float divisor, float luck = 0f, float boost = 1f)
     {
-        float scale = LuckFactor(luck) / divisor, left = 100f;
+        float scale = LuckFactor(luck) * boost / divisor, left = 100f;
         for (int i = TierCount - 1; i >= 1; i--)
         {
             float hit = left * RollChance((CardTier)i, scale) / 100f;
@@ -128,9 +128,9 @@ public static class Cards
         return left;   // Common
     }
 
-    public static CardTier RollTierRigged(System.Random rng, float divisor, float luck = 0f)
+    public static CardTier RollTierRigged(System.Random rng, float divisor, float luck = 0f, float boost = 1f)
     {
-        float scale = LuckFactor(luck) / divisor;
+        float scale = LuckFactor(luck) * boost / divisor;
         for (int i = TierCount - 1; i >= 1; i--)
             if (rng.NextDouble() * 100.0 < RollChance((CardTier)i, scale)) return (CardTier)i;
         return CardTier.Common;
