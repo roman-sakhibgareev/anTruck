@@ -50,7 +50,7 @@ public class SlotMachine : MonoBehaviour
     Color resultFlash = Color.white;
 
     // Last 20 rolled cards, newest first (kept for the whole session).
-    struct HistoryEntry { public CardTier tier; public string title; }
+    struct HistoryEntry { public CardTier tier; public string title, value; }
     static readonly List<HistoryEntry> history = new List<HistoryEntry>();
     const int HistoryMax = 20;
     bool pausedByMe;
@@ -224,7 +224,7 @@ public class SlotMachine : MonoBehaviour
             var tier = (CardTier)i;
             if (i > 0) sb.Append("   ");
             sb.Append("<color=#").Append(SovietUI.Hex(Cards.TierColor(tier))).Append('>').Append(Cards.TierName(tier)).Append(' ')
-              .Append(TierPercent(tier).ToString("0.#")).Append("%</color>");
+              .Append(TierPercent(tier).ToString("0.###")).Append("%</color>");
         }
         oddsText.text = sb.ToString();
     }
@@ -235,7 +235,7 @@ public class SlotMachine : MonoBehaviour
         UIFactory.PlaceCentered(box.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(PlateX + 580f + 10f + 160f, 0f), new Vector2(320f, 800f));
         var head = SovietUI.Label("HistoryHead", box.transform, 28, TextAnchor.MiddleCenter, false);
         head.text = "ИСТОРИЯ";
-        UIFactory.PlaceCentered(head.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 360f), new Vector2(290f, 44f));
+        UIFactory.PlaceCentered(head.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 360f), new Vector2(240f, 44f));
         historyText = SovietUI.Label("HistoryList", box.transform, 20, TextAnchor.UpperLeft, false);
         historyText.supportRichText = true;
         historyText.horizontalOverflow = HorizontalWrapMode.Wrap;
@@ -243,7 +243,18 @@ public class SlotMachine : MonoBehaviour
         historyText.resizeTextForBestFit = true;
         historyText.resizeTextMinSize = 12;
         historyText.resizeTextMaxSize = 20;
-        UIFactory.PlaceCentered(historyText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -25f), new Vector2(290f, 700f));
+        UIFactory.PlaceCentered(historyText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -25f), new Vector2(240f, 690f));
+    }
+
+    // "+7.4%" for the history: the sign and number that open the card description, else the raw value.
+    static string ValueText(CardPick pick, string description)
+    {
+        if (!string.IsNullOrEmpty(description) && (description[0] == '+' || description[0] == '−'))
+        {
+            int sp = description.IndexOf(' ');
+            return sp > 0 ? description.Substring(0, sp) : description;
+        }
+        return "+" + (pick.value * 100f).ToString("0.#") + "%";
     }
 
     void RefreshHistory()
@@ -255,7 +266,7 @@ public class SlotMachine : MonoBehaviour
         {
             var h = history[i];
             if (i > 0) sb.Append('\n');
-            sb.Append("<color=#").Append(SovietUI.Hex(Cards.TierColor(h.tier))).Append('>').Append(h.title).Append("</color>");
+            sb.Append("<color=#").Append(SovietUI.Hex(Cards.TierColor(h.tier))).Append('>').Append(h.title).Append("</color> ").Append(h.value);
         }
         historyText.text = sb.ToString();
     }
@@ -315,7 +326,7 @@ public class SlotMachine : MonoBehaviour
         lastDescription = UpgradeSystem.Describe(last, truck.Stats).description;
         truck.Stats.ApplyPick(last);
         hasLast = true;
-        history.Insert(0, new HistoryEntry { tier = last.Tier, title = Cards.Title(last.Type).ToUpperInvariant() });
+        history.Insert(0, new HistoryEntry { tier = last.Tier, title = Cards.Title(last.Type).ToUpperInvariant(), value = ValueText(last, lastDescription) });
         if (history.Count > HistoryMax) history.RemoveRange(HistoryMax, history.Count - HistoryMax);
         spinning = true;
         spinTime = 0f;
@@ -495,7 +506,7 @@ public class SlotMachine : MonoBehaviour
         if (!hasLast) return;
         string tierHex = SovietUI.Hex(Cards.TierColor(last.Tier));
         resultText.text =
-            $"<color=#{tierHex}>{Cards.TierName(last.Tier).ToUpperInvariant()}</color>   {SovietUI.Rich.Hi(Cards.Title(last.Type).ToUpperInvariant())}\n" +
+            $"<color=#{tierHex}>{Cards.TierName(last.Tier).ToUpperInvariant()}</color>   <color=#{SovietUI.Hex(SovietUI.Cream)}>{Cards.Title(last.Type).ToUpperInvariant()}</color>\n" +
             lastDescription.Replace("\n", " ") + "\n" +
             SovietUI.Rich.Ok("Карточка установлена на грузовик");
         RefreshInfo(null);

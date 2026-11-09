@@ -60,3 +60,4 @@ Correction (2026-11-09): earlier versions of this doc listed the level-up odds a
 - 2026-10-17: fix pass: PS1 materials (was pink), moved into the hangar, E conflict with garage resolved.
 - 2026-10-17: first version (machine, spin screen, rigged odds, Help line, Blender request).
 - 2026-11-09: spin animations (scrolling reels, bounce, tier flash, shake), skip on second press, history of 20; slot divisor 3 -> 2; odds table corrected to the sequential-roll numbers.
+- 2026-11-09: card name in the result is cream (was amber, read like Legendary); odds line shows 3 decimals; history rows carry the rolled stat value ("+7.4%", sign from the description) and the list has more side padding (240 wide in the 320 board).
