@@ -139,6 +139,7 @@ public partial class TownSystem : MonoBehaviour
         Hint = null;
         if (!begun || game == null || !game.IsStarted || game.IsPaused) return;
         float dt = Time.deltaTime;
+        UpdateFueling(dt);
         tickTimer -= dt;
         if (tickTimer <= 0f)
         {

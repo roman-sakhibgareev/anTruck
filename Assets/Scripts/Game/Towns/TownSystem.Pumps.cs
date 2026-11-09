@@ -70,23 +70,52 @@ public partial class TownSystem
         if (stock < 1f) return SovietUI.Rich.Mute($"Колонка пуста до завтра (через {Mathf.CeilToInt((st.s.pumpReadyAt - Now) / 60f)} мин)");
         var fuel = Truck.Fuel;
         if (fuel != null && fuel.Amount >= fuel.Capacity - 0.5f) return SovietUI.Rich.Mute($"Колонка: {stock:0} л, бак полон");
+        if (fuelingAt == st) return SovietUI.Rich.Hi("Заправка") + $": +{fuelingAdded:0} л, в колонке {stock:0} л (E — стоп)";
         return SovietUI.Rich.Hi("E") + $" — заправиться на колонке ({stock:0} л)";
     }
+
+    const float PumpRate = 6f;      // L/s of the nozzle
+    Site fuelingAt;
+    float fuelingAdded;
+    float fuelingSfx;
 
     bool TryPump(TruckEntity truck, Vector3 p)
     {
         var st = PumpNear(p);
         if (st == null || st.Owner == TownOwner.Infested || truck.Fuel == null) return false;
+        if (fuelingAt == st) { StopFueling(); return true; }   // E again = stop
+        if (PumpStock(st) < 1f) return true;
+        if (truck.Fuel.Amount >= truck.Fuel.Capacity - 0.5f) return true;
+        fuelingAt = st;
+        fuelingAdded = 0f;
+        fuelingSfx = 0f;
+        return true;
+    }
+
+    void StopFueling()
+    {
+        if (fuelingAt != null && fuelingAdded >= 1f) Toast($"Заправлено {fuelingAdded:0} л, в колонке осталось {PumpStock(fuelingAt):0} л");
+        fuelingAt = null;
+    }
+
+    // Every frame: the nozzle pours PumpRate L/s while the truck stands at the pump.
+    void UpdateFueling(float dt)
+    {
+        if (fuelingAt == null) return;
+        var truck = Truck;
+        var st = fuelingAt;
+        if (truck == null || !truck.IsAlive || truck.Fuel == null || st.pump == null || st.s.pumpDestroyed || st.Owner == TownOwner.Infested
+            || truck.Speed > 3f || (st.pump.transform.position - truck.transform.position).sqrMagnitude > PumpReach * PumpReach)
+        { StopFueling(); return; }
         float stock = PumpStock(st);
-        if (stock < 1f) return true;
-        float added = truck.Fuel.Add(stock);
-        if (added <= 0.01f) return true;
+        float added = truck.Fuel.Add(Mathf.Min(stock, PumpRate * dt));
+        fuelingAdded += added;
         st.s.pumpLitres = stock - added;
         if (st.s.pumpLitres < 1f) { st.s.pumpLitres = 0f; st.s.pumpReadyAt = Now + PumpRefill; }
         else if (st.s.pumpReadyAt <= Now) st.s.pumpReadyAt = Now + PumpRefill;
-        Sfx.Play(Sfx.Id.Unload, p, 0.6f, 1.3f);
-        Toast($"Заправлено {added:0} л, в колонке осталось {st.s.pumpLitres:0} л");
-        return true;
+        fuelingSfx -= dt;
+        if (fuelingSfx <= 0f) { fuelingSfx = 0.5f; Sfx.Play(Sfx.Id.Unload, st.pump.transform.position, 0.4f, 1.3f); }
+        if (added <= 0.001f || st.s.pumpLitres < 1f) StopFueling();
     }
 
     // TownPump broke: boom, then a wreck in its place.

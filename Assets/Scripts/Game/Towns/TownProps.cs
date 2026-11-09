@@ -95,12 +95,13 @@ public static class TownProps
         glow.color = new Color(1f, 0.75f, 0.3f);
         glow.range = 7f;
         glow.intensity = 1.5f;
+        CacheSmoke.Attach(root.transform, new Vector3(0f, 1.4f, 0f), 2f);
         return root;
     }
 
     // Survivors on a roof: a launcher tube, a few seated survivors, and a signal rocket that is fired once
     // (SignalFlareFx), hangs red in the sky and slowly sinks. Returns the root (destroy it to end the signal).
-    public static GameObject Flare(Transform parent, Vector3 roof, float halfW, float halfD)
+    public static GameObject Flare(Transform parent, Vector3 roof, float halfW, float halfD, int count, Vector3 edgeDir, float edgeDist)
     {
         var root = new GameObject("SurvivorFlare");
         root.transform.SetParent(parent, false);
@@ -108,10 +109,12 @@ public static class TownProps
         if (KitModel.Spawn("TWN_Flare", root.transform, new Vector3(0.9f, 0f, 0.9f), Quaternion.identity) == null)
         Prim(PrimitiveType.Cylinder, root.transform, new Vector3(0.9f, 0.4f, 0.9f), new Vector3(0.12f, 0.4f, 0.12f), M("Mat_Poi_Dark_Metal", new Color(0.2f, 0.19f, 0.18f), 0.2f), false, "Launcher");
         float rx = Mathf.Clamp(halfW * 0.5f, 0.8f, 3f), rz = Mathf.Clamp(halfD * 0.5f, 0.8f, 3f);
-        Vector3[] spots = { new Vector3(-rx, 0f, -rz * 0.3f), new Vector3(rx * 0.1f, 0f, rz), new Vector3(-rx * 0.2f, 0f, -rz), new Vector3(rx * 0.7f, 0f, -rz * 0.5f) };
-        for (int i = 0; i < spots.Length; i++)
+        Vector3[] spots = { new Vector3(-rx, 0f, -rz * 0.3f), new Vector3(rx * 0.1f, 0f, rz), new Vector3(-rx * 0.2f, 0f, -rz), new Vector3(rx * 0.7f, 0f, -rz * 0.5f), new Vector3(rx * 0.8f, 0f, rz * 0.6f) };
+        count = Mathf.Clamp(count, 1, spots.Length);
+        for (int i = 0; i < count; i++)
             Survivor(root.transform, spots[i], 40f * i + 15f, i);
         root.AddComponent<SignalFlareFx>().Init(M("Mat_Town_Flare", new Color(1f, 0.25f, 0.15f), 0.9f));
+        root.AddComponent<SurvivorRescueFx>().Setup(edgeDir, edgeDist);
         return root;
     }
 
@@ -133,6 +136,7 @@ public static class TownProps
                 mats[i] = n.Contains("Coat") ? coat : n.Contains("Skin") ? skin : n.Contains("Hair") ? mhair : mdark;
             }
             r.sharedMaterials = mats;
+            foreach (var m in mats) if (m != null && m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f);   // the figures are open shells: draw both sides
         }
         return true;
     }
@@ -525,86 +529,133 @@ public class SignalFlareFx : MonoBehaviour
     }
 }
 
-// The rescued survivors leave the roof: each lowers itself down a rope at walking pace (one after another), then runs to the
-// truck and is gone. Takes the figures over from the flare root (which the caller destroys right after). ROADMAP_2026_11 item 22.
-public class SurvivorRopeDrop : MonoBehaviour
+// The rescue scene on the flare root. While the truck waits (progress 0..1) the survivors walk to the roof edge facing the truck,
+// one rope drops down the outside of the wall and they climb down it one by one, in step with the progress. Each one that lands
+// runs to the truck and boards (vanishes). On completion the scene detaches from the town and cleans itself up.
+public class SurvivorRescueFx : MonoBehaviour
 {
-    const float LowerSpeed = 0.9f, RunSpeed = 3.2f, Gap = 1.4f, MaxLife = 60f;
+    const float WalkSpeed = 1.6f, RunSpeed = 3.4f, UnrollSpeed = 6f, MaxRate = 1.5f, MaxLife = 60f, RescueSeconds = 25f;
 
-    class Figure { public Transform t; public Transform rope; public float startAt, groundY, topY; public Vector3 anchor; public bool landed; public float phase; }
+    class Figure { public Transform t; public Vector3 spot, wait; public bool rope, landed, gone; public float phase; }
     readonly System.Collections.Generic.List<Figure> figures = new System.Collections.Generic.List<Figure>();
+    Vector3 edgeDir; float edgeDist;
+    Vector3 ropeTop, ropeBase;      // world: where the rope hangs from, where it touches the ground
+    Transform rope;
+    float unrolled, shown, target, finishedAge;
+    bool built, released;
     Transform truck;
-    float age;
 
-    public static void Start(GameObject flareRoot, Transform truck)
+    public void Setup(Vector3 dir, float dist) { edgeDir = dir; edgeDist = dist; }
+
+    // Called by the town every tick: progress 0..1 and the truck the survivors run to.
+    public void SetProgress(float p01, Transform truckT) { target = Mathf.Clamp01(p01); truck = truckT; }
+
+    // Rescue done: let the figures finish their climb and the run, then remove everything.
+    public void Release(Transform truckT)
     {
-        var host = new GameObject("SurvivorRopeDrop");
-        var fx = host.AddComponent<SurvivorRopeDrop>();
-        fx.truck = truck;
-        var rope = PoiMaterials.Get("Mat_Survivor_Rope", new Color(0.55f, 0.45f, 0.3f), 0.1f);
-        var kids = new System.Collections.Generic.List<Transform>();
-        foreach (Transform c in flareRoot.transform) if (c.name == "Survivor") kids.Add(c);
-        for (int i = 0; i < kids.Count; i++)
+        truck = truckT; target = 1f; released = true;
+        transform.SetParent(null, true);
+        var fl = GetComponent<SignalFlareFx>(); if (fl != null) Destroy(fl);
+        foreach (var l in GetComponentsInChildren<Light>()) l.enabled = false;
+    }
+
+    void Build()
+    {
+        built = true;
+        foreach (Transform c in transform) if (c.name == "Survivor") figures.Add(new Figure { t = c, spot = c.position, phase = figures.Count * 1.7f });
+        Vector3 roof = transform.position;
+        ropeTop = roof + edgeDir * (edgeDist + 0.18f);
+        float gy = PoiSystem.Height(new Vector2(ropeTop.x, ropeTop.z));
+        ropeBase = new Vector3(ropeTop.x, gy, ropeTop.z);
+        Vector3 side = Vector3.Cross(Vector3.up, edgeDir);
+        for (int i = 0; i < figures.Count; i++)
         {
-            var k = kids[i];
-            k.SetParent(host.transform, true);
-            var sit = k.Find("Model_Sit");
-            if (sit != null)
-            {
-                var tag = k.GetComponent<SurvivorTag>();
-                var coatM = sit.GetComponentInChildren<Renderer>().sharedMaterials;
-                var cm = coatM.Length > 0 ? coatM[0] : null;
-                var sm = coatM.Length > 1 ? coatM[1] : null;
-                var tmp = new GameObject("tmp").transform;
-                if (TownProps.AttachModel(tmp, tag != null ? tag.variant : 0, "Rope", cm, sm)) { Destroy(sit.gameObject); }
-                for (int c = tmp.childCount - 1; c >= 0; c--) tmp.GetChild(c).SetParent(k, false);
-                Destroy(tmp.gameObject);
-            }
-            var f = new Figure { t = k, startAt = 1f + i * Gap, topY = k.position.y, anchor = k.position, phase = i * 1.7f };
-            f.groundY = PoiSystem.Height(new Vector2(k.position.x, k.position.z));
-            var r = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            Destroy(r.GetComponent<Collider>());
-            r.transform.SetParent(host.transform, true);
-            r.GetComponent<Renderer>().sharedMaterial = rope;
-            r.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            f.rope = r.transform;
-            float h = Mathf.Max(0.5f, f.topY + 2.6f - f.groundY);   // reaches above the raised hands
-            r.transform.position = new Vector3(f.anchor.x, f.groundY + h * 0.5f, f.anchor.z);
-            r.transform.localScale = new Vector3(0.04f, h, 0.04f);
-            fx.figures.Add(f);
+            float off = (i - (figures.Count - 1) * 0.5f) * 0.55f;
+            figures[i].wait = roof + edgeDir * (edgeDist - 0.9f - (i % 2) * 0.35f) + side * off;
         }
+        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        Destroy(go.GetComponent<Collider>());
+        go.name = "SurvivorRope";
+        go.transform.SetParent(transform, true);
+        go.GetComponent<Renderer>().sharedMaterial = PoiMaterials.Get("Mat_Survivor_Rope", new Color(0.55f, 0.45f, 0.3f), 0.1f);
+        go.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        go.SetActive(false);
+        rope = go.transform;
+    }
+
+    void SwapToRope(Figure f)
+    {
+        f.rope = true;
+        var sit = f.t.Find("Model_Sit");
+        if (sit == null) return;
+        var tag = f.t.GetComponent<SurvivorTag>();
+        var mats = sit.GetComponentInChildren<Renderer>().sharedMaterials;
+        var tmp = new GameObject("tmp").transform;
+        if (TownProps.AttachModel(tmp, tag != null ? tag.variant : 0, "Rope", mats.Length > 0 ? mats[0] : null, mats.Length > 1 ? mats[1] : null)) Destroy(sit.gameObject);
+        for (int c = tmp.childCount - 1; c >= 0; c--) tmp.GetChild(c).SetParent(f.t, false);
+        Destroy(tmp.gameObject);
     }
 
     void Update()
     {
-        age += Time.deltaTime;
-        bool any = false;
-        foreach (var f in figures)
+        if (!built) Build();
+        float dt = Time.deltaTime;
+        int n = figures.Count;
+        if (n == 0) { if (released) Destroy(gameObject); return; }
+        shown = Mathf.MoveTowards(shown, target, dt / RescueSeconds * MaxRate);
+        bool active = shown > 0.001f;
+
+        // the rope drops from the roof edge down the outside of the wall
+        float full = Mathf.Max(0.5f, ropeTop.y + 2.4f - ropeBase.y);
+        unrolled = Mathf.MoveTowards(unrolled, active ? full : 0f, UnrollSpeed * dt);
+        rope.gameObject.SetActive(unrolled > 0.05f);
+        rope.position = new Vector3(ropeTop.x, ropeTop.y + 2.4f - unrolled * 0.5f, ropeTop.z);
+        rope.localScale = new Vector3(0.04f, unrolled, 0.04f);
+
+        bool anyLeft = false;
+        for (int i = 0; i < n; i++)
         {
-            if (f.t == null) continue;
-            if (age < f.startAt) { any = true; continue; }
+            var f = figures[i];
+            if (f.gone || f.t == null) continue;
+            anyLeft = true;
             Vector3 p = f.t.position;
-            if (!f.landed)
+            float d = Mathf.Clamp01(shown * n - i);          // 0 = on the roof, 1 = on the ground
+            if (f.landed)
             {
-                p.y = Mathf.MoveTowards(p.y, f.groundY, LowerSpeed * Time.deltaTime);
-                p.x = f.anchor.x + Mathf.Sin(age * 1.3f + f.phase) * 0.12f;   // gentle sway on the rope
-                f.t.position = p;
-                if (p.y <= f.groundY + 0.01f) { f.landed = true; if (f.rope != null) Destroy(f.rope.gameObject); }
-                any = true;
-            }
-            else if (truck != null)
-            {
+                if (truck == null) { Destroy(f.t.gameObject); f.gone = true; continue; }
                 Vector3 to = truck.position - p; to.y = 0f;
-                if (to.magnitude < 3f) { Destroy(f.t.gameObject); f.t = null; continue; }
-                p += to.normalized * RunSpeed * Time.deltaTime;
+                if (to.magnitude < 3f) { Destroy(f.t.gameObject); f.gone = true; continue; }
+                p += to.normalized * RunSpeed * dt;
                 p.y = PoiSystem.Height(new Vector2(p.x, p.z));
                 f.t.position = p;
                 f.t.rotation = Quaternion.LookRotation(to.normalized, Vector3.up);
-                any = true;
             }
-            else { Destroy(f.t.gameObject); f.t = null; }
+            else if (d > 0.001f && unrolled >= full - 0.05f)
+            {
+                if (!f.rope) SwapToRope(f);
+                Vector3 hang = new Vector3(ropeTop.x + Mathf.Sin(Time.time * 1.3f + f.phase) * 0.08f, ropeTop.y, ropeTop.z);
+                Vector3 pos = Vector3.Lerp(hang, ropeBase, Mathf.SmoothStep(0f, 1f, d));
+                // the first moment: step from the waiting spot onto the rope
+                if (d < 0.06f) pos = Vector3.Lerp(f.wait, hang, d / 0.06f);
+                f.t.position = pos;
+                f.t.rotation = Quaternion.LookRotation(edgeDir, Vector3.up);
+                if (d >= 0.999f) f.landed = true;
+            }
+            else
+            {
+                // walk from the sitting spot to the edge once the rescue starts, back if it falls off
+                Vector3 goal = active ? f.wait : f.spot;
+                f.t.position = Vector3.MoveTowards(p, goal, WalkSpeed * dt);
+                Vector3 dir = goal - p; dir.y = 0f;
+                if (active && dir.sqrMagnitude < 0.01f) dir = edgeDir;
+                if (dir.sqrMagnitude > 0.01f) f.t.rotation = Quaternion.Slerp(f.t.rotation, Quaternion.LookRotation(dir.normalized, Vector3.up), 6f * dt);
+            }
         }
-        if (!any || age > MaxLife) Destroy(gameObject);
+        if (released)
+        {
+            finishedAge += dt;
+            if (!anyLeft || finishedAge > MaxLife) Destroy(gameObject);
+        }
     }
 }
 

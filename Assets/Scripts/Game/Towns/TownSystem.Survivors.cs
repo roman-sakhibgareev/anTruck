@@ -22,6 +22,8 @@ public partial class TownSystem
     bool rescueAmbushed;
     Vector3 flarePos;
     GameObject flare;
+    int survivorPlanned = 3;
+    SurvivorRescueFx flareFx;
     float mechanicTimer;
 
     public int SurvivorsAboard => survivorsAboard;
@@ -152,16 +154,21 @@ public partial class TownSystem
                     Toast("Выжившие выбираются из здания — держитесь!");
                 }
                 rescueProgress += dt;
+                if (flareFx != null) flareFx.SetProgress(rescueProgress / RescueTime, truck.transform);
                 if (rescueProgress >= RescueTime)
                 {
-                    survivorsAboard = 2 + Random.Range(0, 4);
+                    survivorsAboard = survivorPlanned;
                     survivorPerk = Random.Range(0, perks.Length);
                     Toast($"Выжившие в кузове ({survivorsAboard} чел.)! Довезите их на базу");
-                    if (flare != null) SurvivorRopeDrop.Start(flare, truck.transform);   // they climb down a rope, then run to the truck
+                    if (flareFx != null) { flareFx.Release(truck.transform); flare = null; flareFx = null; }   // the scene finishes itself
                     EndSignal();
                 }
             }
-            else rescueProgress = Mathf.Max(0f, rescueProgress - dt * 0.5f);
+            else
+            {
+                rescueProgress = Mathf.Max(0f, rescueProgress - dt * 0.5f);
+                if (flareFx != null) flareFx.SetProgress(rescueProgress / RescueTime, truck != null ? truck.transform : null);
+            }
             return;
         }
 
@@ -212,7 +219,13 @@ public partial class TownSystem
         foreach (var b in st.buildings)
             if (SurvivorRoof(b) && (top == null || b.Spec.Height > top.Spec.Height)) top = b;
         flarePos = top != null ? top.Center + Vector3.up * (top.Spec.Height * 0.5f) : st.center + Vector3.up * 3f;
-        flare = TownProps.Flare(transform, flarePos, top != null ? top.Spec.width * 0.5f : 2f, top != null ? top.Spec.depth * 0.5f : 2f);
+        survivorPlanned = 2 + Random.Range(0, 4);
+        // the rope hangs from the roof edge on the side where the truck waits (the building's front)
+        Vector3 edgeDir = top != null ? top.transform.forward : Vector3.forward;
+        edgeDir.y = 0f; edgeDir.Normalize();
+        flare = TownProps.Flare(transform, flarePos, top != null ? top.Spec.width * 0.5f : 2f, top != null ? top.Spec.depth * 0.5f : 2f,
+            survivorPlanned, edgeDir, top != null ? top.Spec.depth * 0.5f : 2f);
+        flareFx = flare.GetComponent<SurvivorRescueFx>();
         // the truck waits at the foot of the building
         flarePos = top != null ? top.transform.position + top.transform.forward * (top.Spec.depth * 0.5f + 5f) : st.center;
     }
@@ -223,6 +236,7 @@ public partial class TownSystem
         rescueProgress = 0f;
         if (flare != null) Destroy(flare);
         flare = null;
+        flareFx = null;
     }
 
     string SurvivorHint(Vector3 p)
