@@ -80,12 +80,15 @@ public class TruckLights : MonoBehaviour
             if (rig.hasHead) headLost[truckLocal.x < (rig.head[0].x + rig.head[1].x) * 0.5f ? 0 : 1] = true;
             return;
         }
-        foreach (var r in rig.tails)
+        for (int i = 0; i < rig.tails.Count; i++)
         {
+            var r = rig.tails[i];
             if (r == null || !r.enabled) continue;
             if ((transform.InverseTransformPoint(r.bounds.center) - truckLocal).sqrMagnitude > 0.5f * 0.5f) continue;
             r.enabled = false;
             tailsLost.Add(r);
+            // the reverse lamp of that side shares the broken rear lamp unit: it goes dark too
+            if (i < rig.reverses.Count && rig.reverses[i] != null) { rig.reverses[i].enabled = false; tailsLost.Add(rig.reverses[i]); }
         }
     }
 
@@ -547,14 +550,23 @@ public class TruckLights : MonoBehaviour
             back = transform.TransformDirection(new Vector3(0f, 0f, sign));
             tail = transform.TransformPoint(rig.rear);
         }
+        // Torn-off rear lamps: the real brake / reverse light follows the lamp that is left (none left = dark).
+        float working = 1f;
+        if (tailsLost.Count > 0 && !TrailerTail(out _, out _))
+        {
+            int ok = 0; Vector3 at = Vector3.zero;
+            foreach (var t in rig.tails) if (t != null && t.enabled) { ok++; at = t.bounds.center; }
+            working = rig.tails.Count > 0 ? ok / (float)rig.tails.Count : 1f;
+            if (ok == 1) tail = at;
+        }
         brakeLight.transform.position = tail + back * 0.4f;
         reverseLight.transform.SetPositionAndRotation(tail + back * 0.2f + Vector3.up * 0.1f,
             Quaternion.LookRotation(back) * Quaternion.Euler(14f, 0f, 0f));
 
         float k = Mathf.Clamp01(night * 1.5f);
-        brakeLight.intensity = brake * BrakeLightIntensity * k;
+        brakeLight.intensity = brake * BrakeLightIntensity * k * working;
         brakeLight.enabled = brakeLight.intensity > 0.02f;
-        reverseLight.intensity = reverse * ReverseLightIntensity * k;
+        reverseLight.intensity = reverse * ReverseLightIntensity * k * working;
         reverseLight.enabled = reverseLight.intensity > 0.02f;
     }
 

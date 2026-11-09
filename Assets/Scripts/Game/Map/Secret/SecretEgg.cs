@@ -13,6 +13,8 @@ public class SecretEgg : MonoBehaviour
     public bool Popped { get; private set; }
     // Wild larva of an empty POI (TownSystem.Larvae): no secret site, a small mixed brood, not elite.
     public bool wild;
+    public AnthillSystem.WildBroodPlan plan;   // wild larva: what it will hatch; its size follows the brood
+    float planCheck;
     public System.Action<SecretEgg> onPopped;
     public static readonly System.Collections.Generic.List<SecretEgg> Wild = new System.Collections.Generic.List<SecretEgg>();
     public float Radius => RadiusOf(kind);
@@ -122,8 +124,17 @@ public class SecretEgg : MonoBehaviour
         return eggMesh;
     }
 
+    // Wild larva: size from the brood inside (count and size of the ants). 0.9 = a lone worker, about 3 = a giant.
+    public void RefreshWild()
+    {
+        if (!wild) return;
+        if (!plan.Valid || plan.tier != Evolution.Tier) plan = AnthillSystem.RollWildBrood();
+        transform.localScale = Vector3.one * Mathf.Clamp(Mathf.Pow(plan.Weight, 0.45f), 0.9f, 3.2f);
+    }
+
     void Update()
     {
+        if (wild && !Popped && Time.time >= planCheck) { planCheck = Time.time + 2f; RefreshWild(); }
         if (Popped || larva == null) return;
         punch = Mathf.MoveTowards(punch, 0f, Time.deltaTime * 3f);
         float s = Time.time * 1.7f + phase;
@@ -155,7 +166,7 @@ public class SecretEgg : MonoBehaviour
         var hills = AnthillSystem.Instance;
         if (wild)
         {
-            if (hills != null) hills.SpawnWildBrood(transform.position);
+            if (hills != null) hills.SpawnWildBrood(transform.position, plan);
             Wild.Remove(this);
             onPopped?.Invoke(this);
             return;

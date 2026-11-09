@@ -33,3 +33,4 @@
 - 2026-11-01: first version (TruckLights.cs, headlight spots moved onto the lenses).
 - 2026-11-01: marker lamps glow with the headlights; brake/reverse lights move to the last trailer's tail (`TruckTrailers.HitchOf/RearHitchOf`). Seen in Play Mode on KamAZ + 1 trailer.
 - 2026-11-01: trailer reverse lamps + amber trailer markers (trailer FBX Read/Write on); marker lamps split amber/white per lamp. Seen in Play Mode on gun and heavy trailers, ZIL-130, KamAZ, GAZ-53, Ural, KrAZ.
+- 2026-11-10: a torn-off rear lamp also kills the reverse lamp box of its side; the real brake / reverse lights halve with one lamp left and move to the working lamp (none left = dark). Headlight beams already died per side. Compiles; not play-tested.

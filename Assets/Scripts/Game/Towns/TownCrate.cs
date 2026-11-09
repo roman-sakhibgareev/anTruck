@@ -7,6 +7,7 @@ using UnityEngine;
 public class TownCrate : MonoBehaviour
 {
     public const float MaxHp = 150f;
+    public const float Scale = 4f;   // the whole crate is drawn and collides x4 so it can be seen from afar (was 1.2 x 0.8 x 0.8 m)
 
     public static readonly List<TownCrate> All = new List<TownCrate>();
 
@@ -14,6 +15,7 @@ public class TownCrate : MonoBehaviour
     int stage = -1;
     readonly GameObject[] stages = new GameObject[4];
     Collider body;
+    ParticleSystem smoke;
     static Mesh cubeMesh;
 
     public bool Broken => hp <= 0f;
@@ -25,6 +27,7 @@ public class TownCrate : MonoBehaviour
         var go = new GameObject("WoodenCrate") { layer = MapLayers.Scenery };
         go.transform.SetParent(parent, false);
         go.transform.SetPositionAndRotation(world, Quaternion.Euler(0f, yaw, 0f));
+        go.transform.localScale = Vector3.one * Scale;
         var c = go.AddComponent<TownCrate>();
         var box = go.AddComponent<BoxCollider>();
         box.center = new Vector3(0f, 0.4f, 0f);
@@ -41,6 +44,7 @@ public class TownCrate : MonoBehaviour
             Build(g.transform, s, wood, dark, paint);
         }
         c.SetStage(0);
+        c.smoke = CacheSmoke.Attach(go.transform, new Vector3(0f, 0.85f, 0f), Scale);   // local top of the crate; the parent scale lifts it to the real top
         All.Add(c);
         return c;
     }
@@ -126,6 +130,7 @@ public class TownCrate : MonoBehaviour
         Splinters(10);
         Sfx.Play(Sfx.Id.TruckHit, transform.position, 0.8f, 1.2f);
         if (body != null) body.enabled = false;
+        if (smoke != null) smoke.Stop(true, ParticleSystemStopBehavior.StopEmitting);
         for (int i = 0; i < stages.Length; i++) if (stages[i] != null) stages[i].SetActive(false);
         All.Remove(this);
     }
@@ -143,7 +148,7 @@ public class TownCrate : MonoBehaviour
         {
             Vector3 vel = Random.insideUnitSphere * 2.5f + Vector3.up * Random.Range(1.5f, 3.5f);
             Vector3 size = new Vector3(Random.Range(0.25f, 0.6f), 0.04f, Random.Range(0.06f, 0.14f));
-            GibPool.ThrowPiece(cubeMesh, mat, transform.position + Vector3.up * Random.Range(0.2f, 0.7f), Random.rotation, size, vel, vel.magnitude * 0.3f, 0.3f, 0.5f);
+            GibPool.ThrowPiece(cubeMesh, mat, transform.position + Vector3.up * Random.Range(0.2f, 0.7f) * Scale, Random.rotation, size * Scale, vel, vel.magnitude * 0.3f, 0.3f, 0.5f);
         }
     }
 
@@ -157,7 +162,7 @@ public class TownCrate : MonoBehaviour
             var c = All[i];
             if (c == null) { All.RemoveAt(i); continue; }
             float d = Vector3.Distance(c.transform.position, center);
-            if (d <= radius + 1.5f) c.Hurt(damage * (1f - Mathf.Clamp01(d / (radius + 1.5f)) * 0.5f));
+            if (d <= radius + 1.5f + Scale) c.Hurt(damage * (1f - Mathf.Clamp01(d / (radius + 1.5f)) * 0.5f));
         }
     }
 }

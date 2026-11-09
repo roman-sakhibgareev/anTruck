@@ -24,13 +24,14 @@ public class TownSiteSave
     public bool outpostLost;        // an outpost stood here and was overrun (rebuild is cheaper)
     public float outpostHp;
     public int outpostTier;         // towers bought (1-2)
-    public int larvae;              // bitmask of the wild larvae already popped (TownSystem.Larvae)
+    public long larvae;             // bitmask of the wild larvae already popped (TownSystem.Larvae)
 }
 
 [Serializable]
 public class TownSave
 {
     public TownSiteSave[] sites;
+    public long[] villageLarvae;    // popped-larva masks of the plain villages (index in AnthillSettings.villages)
     public int[] perks;             // TownPerk counts
     public string[] unlockedWeapons;// rocket caches found (unlock buying)
     public float survivorNextAt;    // game time of the next survivor signal

@@ -20,12 +20,35 @@ public partial class AnthillSystem
         }
     }
 
-    // A wild larva in an empty POI (TownSystem.Larvae): one to three ordinary ants, soldiers and workers mixed.
-    public void SpawnWildBrood(Vector3 pos)
+    // A wild larva in an empty POI (TownSystem.Larvae): ordinary ants that follow the current evolution stage (Evolution.Tier,
+    // 0..4): the brood grows with the stage (1-3 ants at stage 0, up to 5-7 at stage 4), workers give way to soldiers, shield
+    // ants join from stage 2 and a lone giant from stage 4. Brood() already stamps the stage on the raid (HP / damage / tint).
+    // What a wild larva will hatch. Rolled when the larva is made (and again when the evolution stage moves on) so its size can show it.
+    public struct WildBroodPlan
     {
-        int n = Random.Range(1, 4), soldiers = 0;
-        for (int i = 0; i < n; i++) if (Random.value < 0.6f) soldiers++;
-        Brood(pos, soldiers, n - soldiers, false, 0, 0, false);
+        public int tier, soldiers, workers, shields;
+        public bool giant;
+        public bool Valid => soldiers + workers > 0 || giant;
+        // Relative body mass of the brood: a worker is 1, a soldier 1.3, a shield ant 2.2, a lone giant 10.
+        public float Weight => workers + (soldiers - shields) * 1.3f + shields * 2.2f + (giant ? 10f : 0f);
+    }
+
+    public static WildBroodPlan RollWildBrood()
+    {
+        int tier = Evolution.Tier;
+        int n = Random.Range(1, 4) + tier;
+        float soldierChance = Mathf.Min(0.6f + 0.1f * tier, 0.95f);
+        int soldiers = 0;
+        for (int i = 0; i < n; i++) if (Random.value < soldierChance) soldiers++;
+        int shields = tier >= 2 ? Mathf.Min(soldiers, Random.Range(0, tier)) : 0;
+        return new WildBroodPlan { tier = tier, soldiers = soldiers, workers = n - soldiers, shields = shields, giant = tier >= 4 && Random.value < 0.25f };
+    }
+
+    public void SpawnWildBrood(Vector3 pos, WildBroodPlan plan)
+    {
+        if (!plan.Valid) plan = RollWildBrood();
+        Brood(pos, plan.soldiers, plan.workers, false, 0, plan.shields, false);
+        if (plan.giant) Brood(pos + Vector3.right * 4f, 1, 0, true, Random.value < 0.5f ? 0 : 1, 0, false);
     }
 
     void Brood(Vector3 pos, int soldiers, int workers, bool giants, int giantKind, int shields, bool elite = true)
@@ -63,7 +86,7 @@ public partial class AnthillSystem
             var p = center + new Vector3(Mathf.Sin(a) * d, 0f, Mathf.Cos(a) * d);
             p.y = ants.GroundHeight(p);
             if (!IsValidAnthillSpot(p, 0f)) continue;
-            CreateAnthill(p, 1);
+            CreateAnthill(p, 1, 0, -1f, false, -1, "secret-site");
             made++;
         }
     }

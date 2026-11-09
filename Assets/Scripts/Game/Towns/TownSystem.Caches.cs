@@ -10,7 +10,7 @@ public partial class TownSystem
     // Cheapest first (HEAVY_ROCKET_WEAPONS.md prices).
     // Part ids (catalog), not WeaponDefinition names. Twins point at these through upgradeOf.
     public static readonly string[] LockedWeapons = { "weapon_rocket_block_16", "weapon_atgm_topattack", "weapon_rail_missiles", "weapon_rocket_pod_24", "weapon_rocket_block_12" };
-    const float CacheReach = 7f;
+    const float CacheReach = 12f;   // the wooden crate is 4x bigger now (TownCrate.Scale)
     const float CacheHintReach = 40f;
 
     readonly HashSet<string> unlockedWeapons = new HashSet<string>();

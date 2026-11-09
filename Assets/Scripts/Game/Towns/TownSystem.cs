@@ -90,6 +90,7 @@ public partial class TownSystem : MonoBehaviour
         foreach (var b in PoiSystem.Buildings)
             if (b != null && b.SiteIndex >= 0 && b.SiteIndex < sites.Count) sites[b.SiteIndex].buildings.Add(b);
 
+        villageLarvaeMask = saved != null && saved.villageLarvae != null ? (long[])saved.villageLarvae.Clone() : new long[0];
         perks = new int[4];
         if (saved != null && saved.perks != null)
             for (int i = 0; i < Mathf.Min(perks.Length, saved.perks.Length); i++) perks[i] = saved.perks[i];
@@ -116,6 +117,7 @@ public partial class TownSystem : MonoBehaviour
             sites = list,
             perks = (int[])perks.Clone(),
             unlockedWeapons = new List<string>(unlockedWeapons).ToArray(),
+            villageLarvae = villageLarvaeMask,
         };
         CaptureSurvivors(save);
         CaptureMissions(save);
