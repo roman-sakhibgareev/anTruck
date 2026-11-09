@@ -12,6 +12,7 @@ public class MenuUI : MonoBehaviour
     public GameManager game;
 
     GameObject mainMenu, pauseMenu, settingsMenu, graphicsMenu, helpMenu, confirmDialog, slotMenu, statsMenu;
+    BestiaryScreen bestiary;
     Button continueButton, loadButton, statsButton;
     Text continueLabel, saveNote, confirmText, confirmYesLabel, slotTitle;
     Action confirmAction;
@@ -38,6 +39,8 @@ public class MenuUI : MonoBehaviour
         BuildGraphics(root);
         BuildHelp(root);
         BuildStatsScreen(root);
+        bestiary = new BestiaryScreen(root, r => { var ar = game != null && game.ants != null ? game.ants.Role(r) : null; return ar != null && !string.IsNullOrEmpty(ar.displayName) ? ar.displayName : r.ToString(); }, () => game != null && game.anthills != null ? game.anthills.settings : null);
+        gameObject.AddComponent<BestiaryTracker>();
         BuildSlots(root);
         BuildConfirm(root);
 
@@ -84,16 +87,17 @@ public class MenuUI : MonoBehaviour
 
         continueButton = Menu("Continue", frame.transform, "", () => game.ContinueLatest(), 70f, 104f);
         continueLabel = continueButton.GetComponentInChildren<Text>();
-        Menu("NewGame", frame.transform, "Новая игра", () => ShowSlots(SlotMode.New), -30f, 80f);
-        loadButton = Menu("Load", frame.transform, "Загрузить игру", () => ShowSlots(SlotMode.Load), -120f, 80f);
-        statsButton = Menu("Stats", frame.transform, "Статистика", ShowStatsFromSave, -210f, 80f);
-        Menu("Settings", frame.transform, "Настройки", () => ShowSettings(true), -300f, 80f);
-        Menu("Quit", frame.transform, "Выйти из игры", () => game.QuitGame(), -390f, 80f);
+        Menu("NewGame", frame.transform, "Новая игра", () => ShowSlots(SlotMode.New), -20f, 72f);
+        loadButton = Menu("Load", frame.transform, "Загрузить игру", () => ShowSlots(SlotMode.Load), -100f, 72f);
+        statsButton = Menu("Stats", frame.transform, "Статистика", ShowStatsFromSave, -180f, 72f);
+        Menu("Bestiary", frame.transform, "Бестиарий", () => bestiary.Show(), -260f, 72f);
+        Menu("Settings", frame.transform, "Настройки", () => ShowSettings(true), -340f, 72f);
+        Menu("Quit", frame.transform, "Выйти из игры", () => game.QuitGame(), -420f, 72f);
 
         VersionLabel(frame.transform);
 
         saveNote = SovietUI.Label("Note", frame.transform, 20, TextAnchor.MiddleLeft, false);
-        UIFactory.PlaceCentered(saveNote.rectTransform, new Vector2(0f, 0.5f), new Vector2(PanelX, -470f), new Vector2(ButtonW, 70f));
+        UIFactory.PlaceCentered(saveNote.rectTransform, new Vector2(0f, 0.5f), new Vector2(PanelX, -500f), new Vector2(ButtonW, 70f));
 
         // Ants walk over the plate and its buttons (a layer above them, same rect as the plate).
         var antArea = new GameObject("AntArea", typeof(RectTransform)).GetComponent<RectTransform>();
@@ -286,15 +290,16 @@ public class MenuUI : MonoBehaviour
         UIFactory.PlaceCentered(pauseDifficulty.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 316f), new Vector2(470f, 30f));
 
         PauseButton(plate.transform, "Продолжить (Esc)", () => game.SetPause(PauseReason.Escape, false), 263f);
-        PauseButton(plate.transform, "Сохранить игру", () => ShowSlots(SlotMode.Save), 197f);
-        PauseButton(plate.transform, "Загрузить игру", () => ShowSlots(SlotMode.Load), 131f);
-        PauseButton(plate.transform, "Новая игра", () => ShowSlots(SlotMode.New), 65f);
-        PauseButton(plate.transform, "Карточки (C)", () => CardsPanel.Instance?.Show(game.LocalTruck.Stats.Picks, "КАРТОЧКИ ГРУЗОВИКА", false), -1f);
-        PauseButton(plate.transform, "Журнал (L)", () => JournalPanel.Instance?.Show(false), -67f);
-        PauseButton(plate.transform, "Статистика", () => ShowStats(game.Stats, game.GameTime, $"Текущая игра · {Difficulty.Name(Difficulty.Current)}"), -133f);
-        PauseButton(plate.transform, "Настройки", () => ShowSettings(true), -199f);
-        PauseButton(plate.transform, "Помощь", () => helpMenu.SetActive(true), -265f);
-        PauseButton(plate.transform, "Выйти в меню", () => game.QuitToMenu(), -331f);
+        PauseButton(plate.transform, "Сохранить игру", () => ShowSlots(SlotMode.Save), 203f);
+        PauseButton(plate.transform, "Загрузить игру", () => ShowSlots(SlotMode.Load), 143f);
+        PauseButton(plate.transform, "Новая игра", () => ShowSlots(SlotMode.New), 83f);
+        PauseButton(plate.transform, "Карточки (C)", () => CardsPanel.Instance?.Show(game.LocalTruck.Stats.Picks, "КАРТОЧКИ ГРУЗОВИКА", false), 23f);
+        PauseButton(plate.transform, "Журнал (L)", () => JournalPanel.Instance?.Show(false), -37f);
+        PauseButton(plate.transform, "Бестиарий", () => bestiary.Show(), -97f);
+        PauseButton(plate.transform, "Статистика", () => ShowStats(game.Stats, game.GameTime, $"Текущая игра · {Difficulty.Name(Difficulty.Current)}"), -157f);
+        PauseButton(plate.transform, "Настройки", () => ShowSettings(true), -217f);
+        PauseButton(plate.transform, "Помощь", () => helpMenu.SetActive(true), -277f);
+        PauseButton(plate.transform, "Выйти в меню", () => game.QuitToMenu(), -337f);
         PauseButton(plate.transform, "Выйти из игры", () => game.QuitGame(), -397f);
 
         SovietUI.Ants(plate.transform, 7);
@@ -350,7 +355,7 @@ public class MenuUI : MonoBehaviour
     {
         var b = SovietUI.Button(text, parent, onClick, out var label, 34);
         label.text = text;
-        UIFactory.PlaceCentered((RectTransform)b.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, y), new Vector2(480f, 64f));
+        UIFactory.PlaceCentered((RectTransform)b.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, y), new Vector2(480f, 56f));
     }
 
     // ---------- Settings ----------
@@ -760,6 +765,7 @@ public class MenuUI : MonoBehaviour
         if (confirmDialog.activeSelf) confirmDialog.SetActive(false);
         else if (slotMenu.activeSelf) slotMenu.SetActive(false);
         else if (helpMenu.activeSelf) helpMenu.SetActive(false);
+        else if (bestiary != null && bestiary.IsOpen) bestiary.Hide();
         else if (statsMenu.activeSelf) statsMenu.SetActive(false);
         else if (graphicsMenu.activeSelf) graphicsMenu.SetActive(false);
         else if (settingsMenu.activeSelf) settingsMenu.SetActive(false);
@@ -816,6 +822,7 @@ public class MenuUI : MonoBehaviour
         if (!visible && settingsMenu != null) { settingsMenu.SetActive(false); graphicsMenu.SetActive(false); }
         if (!visible && helpMenu != null) helpMenu.SetActive(false);
         if (!visible && statsMenu != null) statsMenu.SetActive(false);
+        if (!visible && bestiary != null) bestiary.Hide();
         if (!visible && slotMenu != null) slotMenu.SetActive(false);
         if (!visible && confirmDialog != null) confirmDialog.SetActive(false);
     }
