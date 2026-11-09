@@ -143,6 +143,9 @@ public class TruckPlatforms : MonoBehaviour
         }
     }
 
+    // Public view of the measured bed for other visuals (ammo packs): false when the chassis has no cargo bed entry.
+    public static bool BedBox(string id, out float floor, out float front, out float rear, out float halfX) => Bed(id, out floor, out front, out rear, out halfX);
+
     public static Points PointsOf(TruckSpec s)
     {
         var p = new Points();

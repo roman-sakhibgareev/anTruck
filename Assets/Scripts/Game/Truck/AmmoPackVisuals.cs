@@ -35,9 +35,24 @@ public class AmmoPackVisuals : MonoBehaviour
     public static Vector3 SlotPosition(TruckSpec spec, int slot)
     {
         float side = (slot & 1) == 0 ? -1f : 1f;
+        if (TruckPlatforms.BedBox(spec.id, out float floor, out float front, out float rear, out float halfX))
+        {
+            // Sit on the measured bed floor, inside the side boards and clear of the headboard / tailgate.
+            float s = BedScale(spec);
+            float bx = Mathf.Max(0.1f, halfX - 0.28f - 0.3f * s);
+            float bz = slot < 2 ? front - 0.2f - 0.4f * s : rear + 0.2f + 0.4f * s;
+            return new Vector3(side * bx, floor, bz);
+        }
         float x = side * (spec.halfWidth - 0.45f);
         float z = slot < 2 ? spec.cabRear - 0.65f : spec.zRear + 0.65f;
         return new Vector3(x, spec.platformHeight, z);
+    }
+
+    // The shared kit is modelled for the GAZ-AA bed (inner half width ~1.0): scale it to the chassis' bed, not the body width.
+    public static float BedScale(TruckSpec spec)
+    {
+        if (TruckPlatforms.BedBox(spec.id, out _, out _, out _, out float halfX)) return Mathf.Clamp(halfX / 1.0f, 0.8f, 1.3f);
+        return spec.halfWidth / 0.97f;
     }
 
     void LateUpdate()
@@ -103,7 +118,7 @@ public class AmmoPackVisuals : MonoBehaviour
         inst.transform.localPosition = Vector3.zero;
         inst.transform.localRotation = Quaternion.identity;
         // The shared kit is modelled for the GAZ-AA bed (halfWidth 0.97): scale it to the chassis.
-        inst.transform.localScale = Vector3.one * (spec.halfWidth / 0.97f);
+        inst.transform.localScale = Vector3.one * BedScale(spec);
         return true;
     }
 
@@ -118,7 +133,7 @@ public class AmmoPackVisuals : MonoBehaviour
 
     void BuildPlaceholder(Transform root, TruckSpec spec, int slot, AmmoType type)
     {
-        float s = spec.halfWidth / 0.97f;
+        float s = BedScale(spec);
         float side = (slot & 1) == 0 ? -1f : 1f;
         Color tint = AmmoInfo.Tint(type);
         switch (type)
