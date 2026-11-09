@@ -89,27 +89,27 @@ public static class AmmoInfo
     // Price of loading a base tower with this kind: the belt price, cheaper with survivor quartermasters (TOWNS.md).
     public static int TowerPrice(AmmoType t) => Mathf.RoundToInt(Price(t) * TownSystem.TowerAmmoPriceMul);
 
-    // Biomass price of ONE belt slot of this kind for the weapon on a mount: the kind's base price scaled by the weapon's
-    // price (sqrt(price / 400), clamped 0.4..2). The same for the 1st..4th slot; see AMMO_BELT.md.
+    // Biomass price of ONE belt slot of this kind for the weapon on a mount: the kind's base price + 20% of the price of
+    // the weapon's first (x1) variant, so x2/x4 versions cost the same ammo as the x1. Same for the 1st..4th slot; see AMMO_BELT.md.
+    public const float WeaponPriceShare = 0.2f;
     public static int Price(AmmoType t, TruckPart weapon)
     {
         int basePrice = Price(t);
-        if (weapon == null) return basePrice;
-        float scale = Mathf.Clamp(Mathf.Sqrt(weapon.basePrice / 400f), 0.4f, 2f);
-        return Mathf.Max(5, Mathf.RoundToInt(basePrice * scale / 5f) * 5);
+        if (weapon == null || basePrice == 0) return basePrice;
+        return basePrice + Mathf.RoundToInt(weapon.Root.price * WeaponPriceShare);
     }
 
-    // Base (kind-only) price: the scale 1 price, also what a base tower pays before the quartermaster discount.
+    // Base (kind-only) price, also what a base tower pays before the quartermaster discount.
     public static int Price(AmmoType t)
     {
         switch (t)
         {
-            case AmmoType.Explosive: return 160;
-            case AmmoType.Piercing: return 100;
-            case AmmoType.Poison: return 140;
-            case AmmoType.Fire: return 140;
-            case AmmoType.Electric: return 160;
-            case AmmoType.Frozen: return 80;
+            case AmmoType.Explosive: return 140;
+            case AmmoType.Piercing: return 80;
+            case AmmoType.Poison: return 120;
+            case AmmoType.Fire: return 120;
+            case AmmoType.Electric: return 140;
+            case AmmoType.Frozen: return 60;
             default: return 0;
         }
     }
