@@ -92,13 +92,13 @@ public static class AmmoInfo
     // Biomass price of ONE belt slot of this kind for the weapon on a mount: the kind's base price + 20% of the price of
     // the weapon's first (x1) variant, so x2/x4 versions cost the same ammo as the x1. Same for the 1st..4th slot; see AMMO_BELT.md.
     public const float WeaponPriceShare = 0.2f;
-    public const int StockGunPrice = 115;   // SPAS-12 price
+    public const int StockGunPrice = 100;   // stand-in price of the free Maxim
     public static int Price(AmmoType t, TruckPart weapon)
     {
         int basePrice = Price(t);
         if (weapon == null || basePrice == 0) return basePrice;
         int gunPrice = weapon.Root.price;
-        if (gunPrice <= 0) gunPrice = StockGunPrice;   // the free starting Maxim is priced like the SPAS-12
+        if (gunPrice <= 0) gunPrice = StockGunPrice;   // the free starting Maxim is priced as a 100 gun
         return basePrice + Mathf.RoundToInt(gunPrice * WeaponPriceShare);
     }
 
