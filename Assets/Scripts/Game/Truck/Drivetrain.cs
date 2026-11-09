@@ -34,7 +34,8 @@ public class Drivetrain
     public bool IsNeutral { get; private set; }
     public int GearCount { get; private set; } = 5;
 
-    float shiftTimer, sinceShift = 10f;
+    float shiftTimer, sinceShift = 10f, noUpshiftUntil;
+    float accel, lastSpeed, curSlope, curTorqueScale = 1f, curSpeed;
     bool limiterCut;
     float shiftDuration = 0.3f;
 
@@ -147,15 +148,17 @@ public class Drivetrain
     public const int MaxGears = 12;
 
     // Speed reached at the redline in each gear, as a fraction of the top speed.
-    static readonly float[] Fractions4 = { 0.27f, 0.52f, 0.77f, 1f };
-    static readonly float[] Fractions5 = { 0.22f, 0.4f, 0.6f, 0.8f, 1f };
+    // Real truck boxes (ZIL-130 7.44/4.10/2.29/1.47/1.0, GAZ-53 6.55/3.09/1.71/1.0): a deep crawler first gear so a loaded
+    // truck can climb a slope, not the old near-even steps (0.22 first) that left 1st-2nd with half the real pulling force.
+    static readonly float[] Fractions4 = { 0.155f, 0.325f, 0.585f, 1f };
+    static readonly float[] Fractions5 = { 0.135f, 0.245f, 0.44f, 0.68f, 1f };
 
     // Gearboxes with more speeds (KamAZ range splitter): even steps from a slightly deeper first gear to the top one.
     static float Fraction(int gears, int gear)
     {
         if (gears <= 4) return Fractions4[Mathf.Clamp(gear - 1, 0, 3)];
         if (gears == 5) return Fractions5[Mathf.Clamp(gear - 1, 0, 4)];
-        const float first = 0.165f;
+        const float first = 0.09f;   // KamAZ: low range first gear ~ 0.09 of the top speed
         return Mathf.Pow(first, (gears - Mathf.Clamp(gear, 1, gears)) / (float)(gears - 1));
     }
 
@@ -187,8 +190,9 @@ public class Drivetrain
     // throttle: 0..1 in the wanted direction. reverse: the driver wants to go backwards.
     // speedAlong: signed forward speed, m/s. drivenOmega: driven wheel speed, rad/s (>= 0; above groundOmega when
     // the tyres spin). groundOmega: the wheel speed the road speed implies — the gearbox decides on this one.
-    public Output Step(float dt, DriveTuning t, Profile profile, float power, float wheelRadius, float throttle, bool reverse, float speedAlong, float drivenOmega, float groundOmega, float torqueScale = 1f, float shiftScale = 1f)
+    public Output Step(float dt, DriveTuning t, Profile profile, float power, float wheelRadius, float throttle, bool reverse, float speedAlong, float drivenOmega, float groundOmega, float torqueScale = 1f, float shiftScale = 1f, float slope = 0f)
     {
+        curSlope = slope; curTorqueScale = torqueScale; curSpeed = Mathf.Abs(speedAlong);
         GearCount = Mathf.Clamp(profile.gears, 1, MaxGears);
         if (Gear > GearCount) Gear = GearCount;   // chassis swapped from a box with more speeds
         var p = profile;
@@ -214,7 +218,10 @@ public class Drivetrain
         float groundRpm = groundOmega * absRatio * 30f / Mathf.PI;
 
         // Revs: wheel-driven, with the clutch slipping in first / reverse, and a flare while shifting.
-        float slipRpm = Mathf.Lerp(idleRpm, t.launchRpm * k, throttle);
+        // With the pedal down the clutch slips at a launch rpm that grows with the load (a climb at full throttle revs
+        // the engine up towards the power band instead of holding it at the launch rpm, mid-range, while crawling).
+        float fullSlip = Mathf.Max(t.launchRpm * k, redlineRpm * 0.75f);
+        float slipRpm = Mathf.Lerp(idleRpm, Mathf.Lerp(t.launchRpm * k, fullSlip, Mathf.Clamp01((throttle - 0.6f) / 0.4f)), throttle);
         bool launching = Mathf.Abs(Gear) == 1 && mechRpm < slipRpm;
         float target = launching ? slipRpm : Mathf.Max(idleRpm, mechRpm);
         // The engine has inertia: it gains revs at revRate (a little less during a shift), loses them a bit faster.
@@ -235,7 +242,15 @@ public class Drivetrain
         // Spinning wheels hold the road-speed revs below the shift point forever (heavy truck stuck in 2nd, engine screaming):
         // when the engine sits near the redline with the wheels well past the road speed, shift on the engine revs.
         float shiftRpm = groundRpm;
-        if (throttle > 0.5f && Rpm > redlineRpm * 0.85f && drivenOmega > groundOmega * 1.25f + 0.5f) shiftRpm = Mathf.Max(groundRpm, Rpm);
+        // Flat ground only: on a grade the spin revs are no sign that a taller gear pulls (the truck bogs down in it and
+        // hunts back, 1-2-1-2 up the whole ramp), the road-speed revs decide there.
+        if (curSlope < 0.03f && throttle > 0.5f && Rpm > redlineRpm * 0.85f && drivenOmega > groundOmega * 1.25f + 0.5f) shiftRpm = Mathf.Max(groundRpm, Rpm);
+        // Smoothed road acceleration: a truck that is slowing with the pedal down is lugging up a slope.
+        accel = Mathf.Lerp(accel, (speedAlong - lastSpeed) / Mathf.Max(0.0001f, dt), 1f - Mathf.Exp(-dt / 0.4f));
+        lastSpeed = speedAlong;
+        // A truck that has (almost) stopped is back in first: the box would otherwise step down one gear per second
+        // and launch a standing start (a ramp foot, a stop after braking) in 3rd or 4th.
+        if (Gear > 1 && !reverse && speedAlong < 0.6f) { Gear = 1; shiftTimer = 0f; sinceShift = 10f; }
         if (Gear > 0 && !reverse) AutoShift(t, p, power, wheelRadius, throttle, shiftRpm);
 
         IsNeutral = throttle < 0.02f && Mathf.Abs(speedAlong) < 0.3f;
@@ -271,7 +286,15 @@ public class Drivetrain
         float upRpm = Mathf.Lerp(t.upshiftRpmLight, t.upshiftRpmFull, Mathf.Clamp01(throttle * 1.2f)) * k;
         float downRpm = (t.downshiftRpm + 300f * throttle) * k;
         float cur = Mathf.Abs(RatioOf(t, p, Gear, wheelRadius, power));
-        if (Gear < GearCount && mechRpm > upRpm)
+        // Climbing: with the pedal down and the truck not gaining speed, a taller gear would stall it. Hold the gear
+        // until the revs reach the redline (limiter) instead of upshifting into a gear that cannot pull the slope.
+        bool lugging = throttle > 0.7f && accel < 0.15f && mechRpm < p.redline * 0.97f;
+        // On a grade the redline is no reason to shift: 1st gear tops out at ~11 km/h, and the limiter holds it there
+        // better than a taller gear that cannot climb. Shift only when the next gear really pulls and the truck is gaining speed.
+        if (Gear < GearCount && mechRpm > upRpm && !lugging && curSlope >= 0.03f
+            && (Time.time < noUpshiftUntil || !CanPullNext(t, p, power, wheelRadius, throttle, mechRpm, cur) || (throttle > 0.7f && accel < 0.3f)))
+            lugging = true;
+        if (Gear < GearCount && mechRpm > upRpm && !lugging)
         {
             float next = Mathf.Abs(RatioOf(t, p, Gear + 1, wheelRadius, power));
             // Only if the next gear can still pull: its revs must stay clear of the downshift point (no hunting).
@@ -281,13 +304,38 @@ public class Drivetrain
                 float skip = Mathf.Abs(RatioOf(t, p, Gear + 2, wheelRadius, power));
                 if (mechRpm * skip / cur > downRpm + 300f * k) { Shift(Gear + 2); return; }
             }
-            if (mechRpm * next / cur > downRpm + 300f * k) Shift(Gear + 1);
+            if (mechRpm * next / cur > downRpm + 150f * k) Shift(Gear + 1);
         }
-        else if (Gear > 1 && mechRpm < downRpm)
+        else if (Gear > 1 && (mechRpm < downRpm || (throttle > 0.7f && accel < -0.2f && mechRpm < p.redline * 0.6f)))
         {
             float lower = Mathf.Abs(RatioOf(t, p, Gear - 1, wheelRadius, power));
-            if (mechRpm * lower / cur < p.redline * 0.85f) Shift(Gear - 1);
+            if (mechRpm * lower / cur < p.redline * 0.85f)
+            {
+                Shift(Gear - 1);
+                if (curSlope >= 0.03f) noUpshiftUntil = Time.time + 6f;   // a downshift on a grade means the taller gear failed: no 1-2-1-2 hunting
+            }
         }
+    }
+
+
+    // Slope + speed check before an upshift: would the next gear still have a pulling surplus on this grade at this
+    // speed? Wheel force = engine torque at the revs the next gear gives x its ratio / wheel radius; the load is the
+    // grade (sin of pitch), rolling resistance and air drag. Without a surplus the box stays in the gear, so a truck that
+    // climbs nicely in 1st is not shifted into a gear that lets it roll back.
+    bool CanPullNext(DriveTuning t, Profile p, float power, float wheelRadius, float throttle, float mechRpm, float curRatio)
+    {
+        if (curSlope < 0.03f) return true;   // flat or downhill: normal rev-based shifting
+        float next = Mathf.Abs(RatioOf(t, p, Gear + 1, wheelRadius, power));
+        // The torque is cut (and then eases back in) for the shift while the grade keeps braking the truck: judge the next
+        // gear at the speed it will really have afterwards, not at today's (else 1-2-1-2 hunting up a gentle ramp).
+        float lost = 9.81f * curSlope * (shiftDuration + 0.3f) * 0.35f;   // measured: the drive line and wheel inertia carry about a third of the grade's braking
+        float keep = curSpeed > 0.1f ? Mathf.Clamp01((curSpeed - lost) / curSpeed) : 0f;
+        float rpmNext = mechRpm * keep * next / curRatio;
+        if (rpmNext < p.idle * 1.15f) return false;
+        float fraction = p.curve != null ? Sample(p.curve, rpmNext / p.redline) : TorqueFraction(rpmNext / p.redline, p.diesel);
+        float force = p.torque * power * power * curTorqueScale * fraction * Mathf.Max(0.6f, throttle) * next * TransmissionEfficiency / Mathf.Max(0.1f, wheelRadius);
+        float need = p.mass * 9.81f * (curSlope + 0.05f) + t.airDrag * curSpeed * curSpeed;
+        return force * 0.85f > need * 1.5f;
     }
 
     void Shift(int gear)

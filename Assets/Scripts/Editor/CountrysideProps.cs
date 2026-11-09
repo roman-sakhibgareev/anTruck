@@ -168,9 +168,11 @@ public static partial class CountrysideBuilder
         var p = Prop(name);
         if (p == null) return false;
         var chunk = ChunkAt(x, z);
-        Vector3 origin = new Vector3(x, Ground(x, z) + lift, z);
         Quaternion q = Quaternion.Euler(0f, yaw, 0f);
         var kind = KindOf(name);
+        float gy = Ground(x, z);
+        if (kind == DestructKind.House || kind == DestructKind.Shed) gy = LowestGround(x, z, p, q, scale, gy);
+        Vector3 origin = new Vector3(x, gy + lift, z);
         bool own = recChunk == null && kind != null;
         if (own) RecBegin(chunk, kind.Value);
         placedCount.TryGetValue(name, out int pc);
@@ -196,6 +198,22 @@ public static partial class CountrysideBuilder
             RecEnd(new Vector3(c.x, origin.y + p.bounds.min.y * scale, c.z), Mathf.Max(hx, hz), h, hx, hz, yaw);
         }
         return true;
+    }
+
+    // Buildings on a slope: anchor on the lowest ground under the footprint (sampled on a 3x3 grid, at most 2.5 m below
+    // the centre) so the downhill side never hangs in the air; the uphill side sinks into the slope instead.
+    static float LowestGround(float x, float z, PropData p, Quaternion q, float scale, float centreY)
+    {
+        float hx = 0.5f * p.size.x * scale, hz = 0.5f * p.size.z * scale;
+        Vector3 c = q * (p.bounds.center * scale);
+        float low = centreY;
+        for (int i = -1; i <= 1; i++)
+            for (int j = -1; j <= 1; j++)
+            {
+                Vector3 o = q * new Vector3(i * hx, 0f, j * hz);
+                low = Mathf.Min(low, Ground(x + c.x + o.x, z + c.z + o.z));
+            }
+        return Mathf.Max(low, centreY - 2.5f);
     }
 
     // Which props can be broken (DESTRUCTIBLE_PROPS.md): everything except the skip list below. Ant-infested props

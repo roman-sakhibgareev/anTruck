@@ -500,7 +500,7 @@ public class CarController : MonoBehaviour
         float groundOmega = Mathf.Abs(forwardSpeed) / radius;
         float drivenOmega = Mathf.Max(groundOmega, wheelOmega);
         drivetrain.NoLimiter = nitro || nitroBlend > 0f;
-        var drive = drivetrain.Step(dt, t, profile, power, radius, throttle, reverse, forwardSpeed, drivenOmega, groundOmega, cardTorque * Tire.torqueMul * overloadTorque, cardShift);
+        var drive = drivetrain.Step(dt, t, profile, power, radius, throttle, reverse, forwardSpeed, drivenOmega, groundOmega, cardTorque * Tire.torqueMul * overloadTorque, cardShift, Mathf.Clamp(transform.forward.y, -1f, 1f));
 
         float motor = drive.wheelTorque * 0.5f;
         // Traction control: the more the driven wheels spin past the grip, the more the engine is cut.

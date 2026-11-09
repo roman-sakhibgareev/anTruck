@@ -762,7 +762,9 @@ public partial class AnthillSystem : MonoBehaviour
             if (r.destination.removed) r.destination = null;
             else
             {
-                if (MoveTowards(r, r.destination.position, r.TravelSpeed * dt)) JoinGroup(r, r.destination);
+                // Ants are kept out of the hill dome, so the column joins at the door instead of walking to the dead centre.
+                if (FlatDistance(r.position, r.destination.position) <= r.destination.HillRadius + 4f
+                    || MoveTowards(r, r.destination.position, r.TravelSpeed * dt)) JoinGroup(r, r.destination);
                 return;
             }
         }
