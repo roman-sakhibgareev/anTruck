@@ -107,13 +107,9 @@ public class DamageNumbersFx : MonoBehaviour
     }
 
     // Dark outline: green poison numbers vanished against the grass without it.
-    static Font numberFont;
-
     Text NewLabel()
     {
         var t = SovietUI.Label("N", canvas, 30, TextAnchor.MiddleCenter);
-        if (numberFont == null) numberFont = Font.CreateDynamicFontFromOSFont(new[] { "Segoe UI", "Arial", "Verdana" }, 32);   // plain sans instead of the Soviet head font
-        if (numberFont != null) t.font = numberFont;
         var o = t.gameObject.AddComponent<Outline>();
         o.effectColor = new Color(0f, 0f, 0f, 0.95f);
         o.effectDistance = new Vector2(2f, -2f);
