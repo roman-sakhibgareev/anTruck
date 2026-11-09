@@ -23,6 +23,7 @@ public class CommandCenter : MonoBehaviour
     BaseDefense defense;
     GameObject root;
     Transform dish, hatchA, hatchB;
+    bool dishWorldSpin;
     GameObject pit;                     // dark opening shown on the pad while the hatch is open
     Renderer beacon;
     float hatchOpen, hatchTarget, hatchDirA = -1f, hatchDirB = 1f;
@@ -620,8 +621,32 @@ public class CommandCenter : MonoBehaviour
         hatchBaseB = hatchB != null ? hatchB.localPosition : Vector3.zero;
         hatchOpen = 0f;
         hatchTarget = 0f;
+        ReplaceRadar();
         BuildPit();
         ApplyHatch();
+    }
+
+    // The radar in CC_Complex (a flat octagon on a thin lattice) is replaced by the Blender-made lattice tower with a
+    // dish (Resources/Base/CC_RadarDish.fbx: RadarTower + RadarDish). The old tier-1 node keeps its box collider but
+    // stops drawing; the dish spins about the world up axis.
+    void ReplaceRadar()
+    {
+        var prefab = Resources.Load<GameObject>("Base/CC_RadarDish");
+        if (prefab == null) return;
+        Transform old = null;
+        foreach (var t in root.GetComponentsInChildren<Transform>(true)) if (t.name == "CC_Radar_T1") { old = t; break; }
+        var oldR = old != null ? old.GetComponent<Renderer>() : null;
+        if (oldR == null) return;
+        Bounds ob = oldR.bounds;
+        oldR.enabled = false;
+        if (dish != null) { foreach (var r in dish.GetComponentsInChildren<Renderer>(true)) r.enabled = false; }
+        var go = Instantiate(prefab, root.transform, false);
+        go.name = "CC_RadarNew";
+        go.transform.position = new Vector3(ob.center.x, ob.min.y, ob.center.z);
+        go.transform.rotation = Quaternion.identity;
+        dish = null;
+        foreach (var t in go.GetComponentsInChildren<Transform>(true)) if (t.name == "RadarDish") { dish = t; break; }
+        dishWorldSpin = dish != null;
     }
 
     // The silo is a real shaft: CC_Complex has the opening cut in the pad plus the CC_SiloPit liner (walls, floor, ribs).
@@ -655,6 +680,7 @@ public class CommandCenter : MonoBehaviour
         // The liner's faces point outwards (it is a box seen from inside), so backface culling hid the whole shaft.
         foreach (var mat in lr.materials) if (mat != null && mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0f);
         Bounds bb = lr.bounds;
+        OpenSiloLid(bb.center);
         pit = liner.gameObject;
         float padTop = root.transform.position.y + 0.25f;
         Bounds cap = bb;
@@ -686,6 +712,43 @@ public class CommandCenter : MonoBehaviour
         box.size = new Vector3(cap.size.x, 1f, cap.size.z);
     }
 
+    // CC_Silo's collar carries a solid flat disc across the opening (the pad itself is cut). Drop its flat triangles
+    // inside the opening radius from a private copy of the mesh so the shaft shows.
+    void OpenSiloLid(Vector3 centre)
+    {
+        foreach (var t in root.GetComponentsInChildren<Transform>(true))
+        {
+            if (t.name != "CC_Silo") continue;
+            var mf = t.GetComponent<MeshFilter>();
+            if (mf == null || mf.sharedMesh == null || !mf.sharedMesh.isReadable) return;
+            Mesh src = mf.sharedMesh;
+            var verts = src.vertices;
+            var copy = Instantiate(src);
+            copy.name = src.name + "_open";
+            copy.subMeshCount = src.subMeshCount;
+            const float radius = 4.3f;
+            for (int s = 0; s < src.subMeshCount; s++)
+            {
+                var tris = src.GetTriangles(s);
+                var keep = new List<int>(tris.Length);
+                for (int i = 0; i < tris.Length; i += 3)
+                {
+                    Vector3 a = t.TransformPoint(verts[tris[i]]), b = t.TransformPoint(verts[tris[i + 1]]), c = t.TransformPoint(verts[tris[i + 2]]);
+                    Vector3 m = (a + b + c) / 3f;
+                    Vector3 n = Vector3.Cross(b - a, c - a).normalized;
+                    bool flat = Mathf.Abs(n.y) > 0.9f;
+                    float dx = m.x - centre.x, dz = m.z - centre.z;
+                    if (flat && dx * dx + dz * dz < radius * radius) continue;
+                    keep.Add(tris[i]); keep.Add(tris[i + 1]); keep.Add(tris[i + 2]);
+                }
+                copy.SetTriangles(keep, s);
+            }
+            copy.RecalculateBounds();
+            mf.sharedMesh = copy;
+            return;
+        }
+    }
+
     void RestoreHoles()
     {
         if (savedHoles != null && holeData != null) holeData.SetHoles(savedHoleX, savedHoleY, savedHoles);
@@ -710,6 +773,7 @@ public class CommandCenter : MonoBehaviour
         if (root != null) Destroy(root);
         root = null;
         dish = hatchA = hatchB = null;
+        dishWorldSpin = false;
         pit = null;
         beacon = null;
     }
@@ -932,7 +996,7 @@ public class CommandCenter : MonoBehaviour
 
     void Animate(float dt)
     {
-        if (dish != null) dish.Rotate(0f, 22f * dt, 0f, Space.Self);
+        if (dish != null) { if (dishWorldSpin) dish.Rotate(Vector3.up, 22f * dt, Space.World); else dish.Rotate(0f, 22f * dt, 0f, Space.Self); }
         if (!Mathf.Approximately(hatchOpen, hatchTarget))
         {
             hatchOpen = Mathf.MoveTowards(hatchOpen, hatchTarget, dt / 2f);
