@@ -91,3 +91,4 @@ Damage over time ticks every 0.5 s through `AntManager.Damage` (so shields, armo
 | Cue: tracer/model 1.6x bigger; on Standard rounds also glowing piercing white-blue, on other packs the pack colour stays (size only) | Readable without hiding the pack kind |
 **Known gaps:** untested in play; stacking on shotgun not applicable (feature only on 20 mm); the sibling session's uncommitted `Difficulty.PlayerDamage` edit in ProjectileSystem.cs was left out of this commit.
 - 2026-10-17: prices x4 (per belt slot now): explosive 160, piercing 100, poison 140, fire 140, electric 160, frozen 80; see AMMO_BELT.md. The pack price table above is historic.
+- 2026-11-09: poison 4 flat + 28% weapon share per stack, 6 s (was 3 / 18% / 5 s); poison DoT ignores the Armored reduction (fire does not); poisoned ants cannot heal (Regenerating, hill healing). Not play-tested.

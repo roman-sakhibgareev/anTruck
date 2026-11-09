@@ -107,6 +107,7 @@ public partial class AntManager : MonoBehaviour
         public float dodgeUntil;           // dodging a round until this time, towards…
         public Vector3 dodgeDir;           // …this flat direction
         public float regenTick;
+        public float regenPool, regenCooldownUntil;   // Regenerating: heal left (absolute HP; <0 = not set), pool refills after the cooldown
         // Poison / fire ammo: stacks (max AmmoInfo.MaxStacks), when they wear off, who gets the kill
         public int poisonStacks, fireStacks;
         public float poisonUntil, fireUntil, dotTick;
@@ -743,6 +744,7 @@ public partial class AntManager : MonoBehaviour
 
     bool CanHeal(Ant a)
     {
+        if (a.poisonStacks > 0) return false;   // poison stops healing
         switch (a.role.type)
         {
             case AntRoleType.Worker:
@@ -2492,9 +2494,21 @@ public partial class AntManager : MonoBehaviour
 
     void UpdateElite(Ant a, float dt)
     {
-        if ((a.affixes & EliteAffix.Regenerating) == 0 || a.health >= a.maxHealth) return;
-        if (Time.time - a.lastDamaged < settings.regenDelay) return;
-        a.health = Mathf.Min(a.maxHealth, a.health + a.maxHealth * settings.regenPerSecond * dt);
+        if ((a.affixes & EliteAffix.Regenerating) == 0) return;
+        if (a.regenCooldownUntil > 0f)
+        {
+            if (Time.time < a.regenCooldownUntil) return;
+            a.regenCooldownUntil = 0f;
+            a.regenPool = -1f;
+        }
+        if (a.health >= a.maxHealth || a.poisonStacks > 0) return;
+        // Small ants heal faster and from a bigger pool, giants slower from a smaller one (size = role HP vs a soldier).
+        float s = Mathf.Clamp(RoleHealth(a.role) / Mathf.Max(1f, settings.regenRefHealth), 0.25f, 10f);
+        if (a.regenPool < 0f) a.regenPool = a.maxHealth * settings.regenPoolFactor * Mathf.Pow(s, -0.3f);
+        float heal = Mathf.Min(a.maxHealth * settings.regenPerSecond * Mathf.Pow(s, -0.5f) * dt, a.maxHealth - a.health, a.regenPool);
+        a.health += heal;
+        a.regenPool -= heal;
+        if (a.regenPool <= 0.001f) a.regenCooldownUntil = Time.time + settings.regenCooldown;
         a.regenTick -= dt;
         if (a.regenTick <= 0f)
         {
@@ -3279,7 +3293,11 @@ public partial class AntManager : MonoBehaviour
         float dps = poisonDps + fireDps;
         DamageNumbersFx.Context = fireDps >= poisonDps ? DamageNumbersFx.Kind.Fire : DamageNumbersFx.Kind.Poison;
         BypassDisc = true;      // fire and poison burn the body through a shield ant's disc at full strength
-        Damage(a, dps * AmmoInfo.DotTick, a.dotSource);
+        // Poison ignores the Armored reduction: scale its share up so the reduction cancels out.
+        float dotDamage = dps * AmmoInfo.DotTick;
+        if ((a.affixes & EliteAffix.Armored) != 0 && settings.armoredFactor > 0.01f)
+            dotDamage += poisonDps * AmmoInfo.DotTick * (1f / settings.armoredFactor - 1f);
+        Damage(a, dotDamage, a.dotSource);
         BypassDisc = false;
         DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;
     }
@@ -3617,6 +3635,8 @@ public partial class AntManager : MonoBehaviour
         a.blockBanUntil = a.giveUpUntil = 0f;
         a.chaseSampleTime = a.futileTime = 0f;
         a.regenTick = 0f;
+        a.regenPool = -1f;
+        a.regenCooldownUntil = 0f;
         a.poisonStacks = a.fireStacks = 0;
         a.poisonUntil = a.fireUntil = a.dotTick = 0f;
         a.dotSource = 0;

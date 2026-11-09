@@ -11,7 +11,7 @@ public enum EliteAffix
 {
     None = 0,
     Armored = 1,        // takes much less damage (explosions less so)
-    Regenerating = 2,   // heals while left alone
+    Regenerating = 2,   // constant heal from a pool, then a cooldown
     Berserker = 4,      // faster and harder-hitting the more it is hurt
     Splitter = 8,       // bursts into small ants when it dies
     AcidBlood = 16,     // leaves an acid pool when it dies
@@ -50,7 +50,7 @@ public static class Elites
     static readonly string[] hints =
     {
         "меньше урона от пуль",
-        "лечится, если его не бьют",
+        "постоянно лечится (мелкие быстрее, гиганты медленнее), пока не исчерпает запас; яд останавливает лечение",
         "чем меньше HP, тем быстрее и злее",
         "после смерти — стайка мелких",
         "после смерти — лужа кислоты",

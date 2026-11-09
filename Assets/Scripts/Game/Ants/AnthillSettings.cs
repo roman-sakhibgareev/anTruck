@@ -425,9 +425,13 @@ public class AnthillSettings : ScriptableObject
     [Tooltip("Armored: damage taken x this (bullets) / x this (explosions).")]
     public float armoredFactor = 0.4f;
     public float armoredExplosiveFactor = 0.75f;
-    [Tooltip("Regenerating: share of max health per second, after regenDelay seconds without being hit.")]
-    public float regenPerSecond = 0.03f;
-    public float regenDelay = 3f;
+    [Tooltip("Regenerating: share of max health per second for a soldier-sized ant (small ants faster, giants slower), hits do not pause it.")]
+    public float regenPerSecond = 0.005f;
+    [Tooltip("Regenerating: total heal pool as a multiple of max health (soldier-sized); when used up, the affix is off for regenCooldown seconds.")]
+    public float regenPoolFactor = 2f;
+    public float regenCooldown = 120f;
+    [Tooltip("Role HP that counts as size 1 for Regenerating.")]
+    public float regenRefHealth = 90f;
     [Tooltip("Berserker: up to +this speed / damage at 0 health.")]
     public float berserkSpeed = 0.8f;
     public float berserkDamage = 0.8f;

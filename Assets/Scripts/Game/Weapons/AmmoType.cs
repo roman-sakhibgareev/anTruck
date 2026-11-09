@@ -30,9 +30,9 @@ public static class AmmoInfo
     public const int PierceTargets = 1;    // ants a piercing round passes through
 
     // Base numbers; the shooter's damage factor (Damage cards + level bonus, TruckStats.AmmoDamageFactor) multiplies them.
-    public const float PoisonDps = 3f;   // per stack, flat part
-    public const float PoisonWeaponShare = 0.18f;   // + this share of the hit's damage per second, per stack (hit = base + all bonus damage)
-    public const float PoisonSeconds = 5f;
+    public const float PoisonDps = 4f;   // per stack, flat part
+    public const float PoisonWeaponShare = 0.28f;   // + this share of the hit's damage per second, per stack (hit = base + all bonus damage)
+    public const float PoisonSeconds = 6f;
     public const float FireDps = 6f;     // per stack, flat part
     public const float FireWeaponShare = 0.375f;     // + this share of the hit's damage per second, per stack
     public const float FireSeconds = 3f;
@@ -78,7 +78,7 @@ public static class AmmoInfo
         {
             case AmmoType.Explosive: return $"Полный урон цели и взрыв: {ExplosiveBlastFactor * 100:0}% урона пули по муравьям в радиусе {ExplosiveRadius:0} м";
             case AmmoType.Piercing: return "Пробивает одного муравья и летит дальше";
-            case AmmoType.Poison: return $"Яд: до {MaxStacks} слоёв, {PoisonDps:0} урона/с на слой, {PoisonSeconds:0} с";
+            case AmmoType.Poison: return $"Яд: до {MaxStacks} слоёв, {PoisonDps:0} урона/с на слой, {PoisonSeconds:0} с; игнорирует броню, отравленный не лечится";
             case AmmoType.Electric: return $"Электрический урон цели, затем цепная молния на {ElectricArcTargets} ближайших муравьёв, каждый прыжок слабее на {(1f - ElectricArcFactor) * 100:0}%";
             case AmmoType.Frozen: return $"Холод: скорость x{FrozenSlow:0.00} на {FrozenSeconds:0} с";
             case AmmoType.Fire: return $"Огонь: до {MaxStacks} слоёв, {FireDps:0} урона/с на слой, {FireSeconds:0} с";
