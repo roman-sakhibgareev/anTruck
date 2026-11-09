@@ -287,9 +287,37 @@ public class AnthillView : MonoBehaviour
         DoubleSideHoles();
         spikes = null;
         BuildSpikes();
+        BuildSoilDome(intact);
+        BuildSoilDome(damaged);
         ApplyState();
         ApplyRise();
         ApplyTint();
+    }
+
+    // The L5+ placeholder models have almost no solid soil (only sticks and a little rubble), so the hill looked
+    // see-through. Add a solid dome of the model's own soil material under the sticks (ANTHILL_LEVELS_AND_EVOLUTION.md).
+    void BuildSoilDome(Transform state)
+    {
+        if (state == null || abomination || model == null || !model.name.StartsWith("Anthill_L")) return;
+        if (!int.TryParse(model.name.Substring(9, 1), out int lvl) || lvl < 5) return;
+        var rends = state.GetComponentsInChildren<Renderer>(true);
+        if (rends.Length == 0) return;
+        Material soil = null;
+        foreach (var r in rends)
+            foreach (var m in r.sharedMaterials) if (soil == null && m != null && m.name.Contains("Soil")) soil = m;
+        if (soil == null) soil = rends[0].sharedMaterial;
+        var dome = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        Destroy(dome.GetComponent<Collider>());
+        dome.name = "SoilDome";
+        dome.transform.SetParent(state, false);
+        // The stick scatter of these models is far wider than the hill, so size from the level, not the mesh bounds.
+        float rx = diameter * 0.5f * 0.92f, ry = Mathf.Max(height, 1f);
+        var ls = state.lossyScale;
+        dome.transform.position = transform.position;
+        dome.transform.localScale = new Vector3(rx * 2f / ls.x, ry * 2f / ls.y, rx * 2f / ls.z);
+        var dr = dome.GetComponent<Renderer>();
+        dr.sharedMaterial = soil;
+        dr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
     }
 
     public void SetState(AnthillState newState)
