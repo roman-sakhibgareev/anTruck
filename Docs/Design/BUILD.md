@@ -21,6 +21,8 @@
 
 **v0.2.2 (2026-11-01):** friend build. Build Scene + `PlayerBuild` succeeded (1112 MB, 0 errors); `Builds/anTruck_v0.2.2.zip` (342.3 MB, 213 entries, DoNotShip excluded, README_TEST.txt inside). Not smoke-tested. Built from the working tree (includes uncommitted truck lights / menu foliage / trailer work).
 
+**v0.3.10 (2026-11-09):** version bump 0.3.9 -> 0.3.10, Build Scene + `PlayerBuild` succeeded (1113 MB, 0 errors); `Builds/anTruck_v0.3.10.zip` (342 MiB, made with 7-Zip: Git's GNU `tar -a` writes a plain tar, not a zip; DoNotShip/BackUpThisFolder/SessionLogs excluded). Not smoke-tested.
+
 ## Black screen: cause and fix
 - **Cause:** `PC_Renderer` held a `ScreenSpaceAmbientOcclusion` renderer feature (inactive). URP's global settings had dropped the SSAO resource entries (inactive feature, so the editor did not serialize them). In the player `ScreenSpaceAmbientOcclusion.Create()` still runs, found no resources, threw NullReference, the render pipeline failed to create, and the screen stayed black after the splash. Player log: "Couldn't find the required resources for the ScreenSpaceAmbientOcclusion render feature" followed by ~800k "Blitter is already initialized" exceptions.
 - **Fix:** removed the SSAO feature from `Assets/Settings/PC_Renderer.asset` (`m_RendererFeatures: []`). PS1 mode owns SSAO anyway (off); `GraphicsApplier`/`Ps1Atmosphere` iterate `FindObjectsOfTypeAll<ScreenSpaceAmbientOcclusion>()`, so with no feature they simply do nothing. The Settings "SSAO" toggle is now a no-op.
@@ -121,3 +123,9 @@ Known gaps: migration and menu title not run yet; Quest/other UI texts mentionin
 - 2026-11-08: v0.3.6 friend build (`Builds/anTruck_v0.3.6.zip`, 336.8 MB, BackUpThisFolder and SessionLogs excluded, README_TEST.txt updated): `BuildGame` via editor menu succeeded (1175 MB, 0 errors), no Build Scene step. v0.3.5 was skipped (another session had bumped it uncommitted). Version verified in globalgamemanagers. Not smoke-tested. Built from the working tree (other sessions' uncommitted edits included). Note: `Tools/make_build.ps1` waits for a `[PlayerBuild]` log line but the menu item logs `[BuildGame]`, so it hangs after a successful build; fix the script or the menu path.
 
 - 2026-11-08: v0.3.7 friend build (`Builds/anTruck_v0.3.7.zip`, 336.8 MB, BackUpThisFolder and SessionLogs excluded): `BuildGame` via `make_build.ps1` succeeded (1175 MB, 0 errors), no Build Scene step. Fixed raw newlines in `BaseWindow.cs` strings that blocked compilation. Script zip step used Git tar (not a real zip), so the zip was redone with `System32\tar.exe`; fix the script to call that path. Not smoke-tested. Built from the working tree.
+
+**v0.3.8 (2026-11-09):** `make_build.ps1` build, `Builds\anTruck_v0.3.8.zip` (345.7 MB). Not smoke-tested. Built from the working tree.
+
+**v0.3.9 (2026-11-09):** `make_build.ps1` build, `Builds\anTruck_v0.3.9.zip` (345.6 MB). Not smoke-tested. Built from the working tree.
+
+**v0.3.11 (2026-11-09):** `make_build.ps1` build, `Builds\anTruck_v0.3.11.zip` (345.7 MB). Not smoke-tested. Built from the working tree.
