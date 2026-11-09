@@ -99,13 +99,16 @@ public class NukeFx : MonoBehaviour
         {
             Vector3 pos = a + d * ((i + Random.value) / n);
             Vector3 side = Random.insideUnitSphere;
-            // fire: bright, short, shrinks away behind the nozzle
-            fx.Spawn(pos, -dir * 14f, 9f * size, 2.5f, 0.28f, new Color(1f, 0.82f, 0.4f, 0.95f), new Color(1f, 0.3f, 0.05f, 0f), 2.5f, 0f, false);
+            // fire: a bright jet along the first ~gap metres behind the nozzle, narrowing as it goes; smoke only starts after it
+            float gap = 24f * size;
+            float f = Random.value;
+            Vector3 fpos = pos - dir * (f * gap);
+            fx.Spawn(fpos, -dir * 14f, 9f * size * (1f - 0.55f * f), 2.5f, 0.28f, new Color(1f, 0.82f, 0.4f, 0.95f), new Color(1f, 0.3f, 0.05f, 0f), 2.5f, 0f, false);
             if (Random.value < 0.5f)
-                fx.Spawn(pos + side * 0.5f, -dir * 22f + side * 6f, 4f * size, 1f, 0.5f, new Color(1f, 0.55f, 0.15f, 0.8f), new Color(0.8f, 0.2f, 0.05f, 0f), 2f, 0f, false);
+                fx.Spawn(fpos + side * 0.5f, -dir * 22f + side * 6f, 4f * size, 1f, 0.5f, new Color(1f, 0.55f, 0.15f, 0.8f), new Color(0.8f, 0.2f, 0.05f, 0f), 2f, 0f, false);
             // smoke: starts dense white-grey, grows wide, drifts with the wind, fades slowly
             float thick = 0.55f + 0.35f * lowAir;
-            fx.Spawn(pos + side * 0.6f, -dir * 5f + side * 3f, 5f * size, Random.Range(26f, 40f) * size, Random.Range(14f, 22f),
+            fx.Spawn(pos - dir * (gap + Random.value * 4f) + side * 0.6f, -dir * 5f + side * 3f, 5f * size, Random.Range(26f, 40f) * size, Random.Range(14f, 22f),
                 new Color(0.93f, 0.92f, 0.9f, thick), new Color(0.58f, 0.58f, 0.6f, 0f), 0.5f, 0.35f, false);
             if (Random.value < 0.25f)   // sparks / burning flecks thrown out sideways
                 fx.Spawn(pos, -dir * 10f + side * 12f, 1.4f, 0.4f, Random.Range(0.6f, 1.3f), new Color(1f, 0.9f, 0.5f, 1f), new Color(1f, 0.4f, 0.1f, 0f), 0.8f, -6f, false);
