@@ -32,3 +32,4 @@
 - 2026-10-11: first version.
 - 2026-10-17: enemy hit flash turned off. `AntManager.HitFlashEnabled` (static, default false) gates the 0.08 s tint/material swap on damage (`AntManager.cs` damage path, shell-absorbed hits, `AntManager.Shield.cs` `HitFlash` for shield discs). Exploder fuse blink (gameplay warning) and elite/tier/status tints are untouched. Anthills/mounds/structures have no hit flash (static tint only). Compile checked; not play-tested visually.
 - 2026-11-09: poison numbers sit to the right, fire to the left, electric lower right; crits float 52 px higher (DamageNumbersFx.OffsetOf).
+- 2026-11-10: numbers use a plain system sans (Segoe UI/Arial/Verdana) instead of the Soviet head font.
