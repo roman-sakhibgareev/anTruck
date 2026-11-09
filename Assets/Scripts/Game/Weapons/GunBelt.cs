@@ -33,7 +33,7 @@ public static class GunBelt
     }
 
     // prefix = the model's name ("G02_DShK_x2"); pitch = the node the barrels and boxes are children of.
-    public static void Attach(string prefix, Transform pitch, TruckAmmo ammo = null, int mount = 0)
+    public static void Attach(string prefix, Transform pitch, TruckAmmo ammo = null, int mount = 0, GameObject bulletModel = null)
     {
         if (pitch == null || pitch.Find("GunBelt_1") != null || !TryFamily(prefix, out var f, out int n)) return;
 
@@ -64,35 +64,67 @@ public static class GunBelt
                 // One belt per barrel: both belts of a 2x2 box leave the outer face side by side along its length.
                 float fOff = rows == 1 ? 0f : (row == 0 ? 0.25f : -0.25f) * f.bl;
                 Vector3 anchor = new Vector3(boxX + side * (f.bw / 2f + size * 0.15f), boxH / 2f - size * 0.6f, boxF + fOff);
-                Build(pitch, ++id, anchor, side, size, brass, link, ammo, mount);
+                Build(pitch, ++id, anchor, side, size, brass, link, ammo, mount, bulletModel);
             }
         }
     }
 
-    static void Build(Transform pitch, int id, Vector3 localAnchor, float side, float size, Material brass, Material link, TruckAmmo ammo, int mount)
+    // A real disintegrating-link belt: a vertical strip of dark steel links with a round stuck sideways in each one, rounds
+    // touching side by side (pitch = case diameter). Per round: link block at the rear, brass case, and the bullet = the
+    // gun's own projectile model (WeaponDefinition.projectileModel) scaled to a bullet length, nose pointing outward.
+    static void Build(Transform pitch, int id, Vector3 localAnchor, float side, float size, Material brass, Material link, TruckAmmo ammo, int mount, GameObject bulletModel)
     {
         var pivot = new GameObject("GunBelt_" + id).transform;
         pivot.SetParent(pitch, false);
         pivot.localPosition = localAnchor;
         var sway = pivot.gameObject.AddComponent<AmmoBeltSway>();
         sway.yawOnly = true;
-        const int rounds = 16;   // 2x+ longer than the first version (7)
-        var renderers = new Renderer[rounds];
+        const int rounds = 16;
+        float d = size * 0.8f;               // case diameter
+        float step = d * 1.04f;              // pitch along the strip: rounds nearly touch
+        float caseLen = d * 1.9f, linkLen = d * 1.3f, bulletLen = d * 2.1f;
+        var bullets = new Renderer[rounds][];
         for (int i = 0; i < rounds; i++)
         {
-            float y = -size * 1.4f * (i + 0.5f);
+            float y = -step * (i + 0.5f);
             // The strip leaves the box outward, then falls straight down.
             float bend = side * Mathf.Max(0f, 1f - i * 0.5f) * size * 0.35f;
-            Piece(pivot, PrimitiveType.Cube, new Vector3(bend, y, 0f), new Vector3(size * 0.45f, size * 1.1f, size * 0.9f), link);          // link strip
-            var round = Piece(pivot, PrimitiveType.Cylinder, new Vector3(bend + side * size * 0.3f, y, 0f), new Vector3(size * 0.55f, size * 0.55f, size * 0.55f), brass);
-            round.localRotation = Quaternion.Euler(0f, 0f, 90f);
-            renderers[i] = round.GetComponent<Renderer>();
+            float x0 = bend;                                    // rear end of the round (link side)
+            Piece(pivot, PrimitiveType.Cube, new Vector3(x0 + side * linkLen * 0.5f, y, 0f), new Vector3(linkLen, step * 0.97f, d * 1.3f), link);
+            var cs = Piece(pivot, PrimitiveType.Cylinder, new Vector3(x0 + side * (linkLen * 0.3f + caseLen * 0.5f), y, 0f), new Vector3(d * 0.96f, caseLen * 0.5f, d * 0.96f), brass);
+            cs.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            float xf = x0 + side * (linkLen * 0.3f + caseLen);  // case mouth: the bullet starts here
+            bullets[i] = AddBullet(pivot, bulletModel, new Vector3(xf, y, 0f), side, bulletLen, d * 0.9f, brass);
         }
         if (ammo != null)
         {
             var colors = pivot.gameObject.AddComponent<GunBeltRounds>();
-            colors.Setup(ammo, mount, renderers, brass);
+            colors.Setup(ammo, mount, bullets);
         }
+    }
+
+    // One bullet: the projectile model rotated nose (+Y) outward and scaled to 'length'; a plain brass cylinder without a model.
+    static Renderer[] AddBullet(Transform pivot, GameObject model, Vector3 basePos, float side, float length, float width, Material brass)
+    {
+        if (model == null)
+        {
+            var b = Piece(pivot, PrimitiveType.Cylinder, basePos + new Vector3(side * length * 0.5f, 0f, 0f), new Vector3(length * 0.3f, length * 0.5f, length * 0.3f), brass);
+            b.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            return new[] { b.GetComponent<Renderer>() };
+        }
+        var holder = new GameObject("Bullet").transform;
+        holder.SetParent(pivot, false);
+        var inst = Object.Instantiate(model, holder);
+        inst.transform.localPosition = Vector3.zero;
+        inst.transform.localRotation = Quaternion.identity;
+        foreach (var c in inst.GetComponentsInChildren<Collider>()) Object.Destroy(c);
+        foreach (var r in inst.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        float k = 1f, wk = 1f, baseOffset = 0f;
+        if (LocalBounds(holder, out var b2) && b2.size.y > 0.0001f) { k = length / b2.size.y; wk = width / Mathf.Max(0.0001f, Mathf.Max(b2.size.x, b2.size.z)); baseOffset = b2.min.y * k; }
+        holder.localScale = new Vector3(wk, k, wk);   // as long as asked, as thick as the case
+        holder.localRotation = Quaternion.Euler(0f, 0f, -90f * side);   // +Y nose -> outward
+        holder.localPosition = basePos - new Vector3(side * baseOffset, 0f, 0f);   // base of the model on the case mouth
+        return inst.GetComponentsInChildren<Renderer>();
     }
 
     // Combined bounds of the node's meshes in its own local space.
@@ -127,18 +159,22 @@ public static class GunBelt
     }
 }
 
-// Colours the rounds of a hanging gun belt by the belt of its mount (TruckAmmo.Effective): round i shows belt slot i % 4,
-// so a bought poison slot puts a green round in every fourth place. Standard rounds stay brass.
+// Colours the bullets of a hanging gun belt by the belt of its mount (TruckAmmo.Effective): round i shows belt slot i % 4,
+// so a bought poison slot puts a green bullet in every fourth place. Standard bullets keep the model's own look.
 public class GunBeltRounds : MonoBehaviour
 {
+    static readonly int BaseColorId = Shader.PropertyToID("_BaseColor");
+    static readonly int ColorId = Shader.PropertyToID("_Color");
+    static readonly int EmissionId = Shader.PropertyToID("_EmissionColor");
+    static MaterialPropertyBlock block;
+
     TruckAmmo ammo;
     int mount;
-    Renderer[] rounds;
-    Material brass;
+    Renderer[][] bullets;
 
-    public void Setup(TruckAmmo ammo, int mount, Renderer[] rounds, Material brass)
+    public void Setup(TruckAmmo ammo, int mount, Renderer[][] bullets)
     {
-        this.ammo = ammo; this.mount = mount; this.rounds = rounds; this.brass = brass;
+        this.ammo = ammo; this.mount = mount; this.bullets = bullets;
         ammo.Changed += Refresh;
         Refresh();
     }
@@ -147,13 +183,22 @@ public class GunBeltRounds : MonoBehaviour
 
     void Refresh()
     {
-        if (ammo == null || rounds == null) return;
-        for (int i = 0; i < rounds.Length; i++)
+        if (ammo == null || bullets == null) return;
+        if (block == null) block = new MaterialPropertyBlock();
+        for (int i = 0; i < bullets.Length; i++)
         {
-            if (rounds[i] == null) continue;
             var kind = ammo.Effective(mount, i % AmmoInfo.BeltSlots);
-            rounds[i].sharedMaterial = kind == AmmoType.Standard ? brass
-                : PoiMaterials.Get("Mat_GunBelt_" + kind, AmmoInfo.Tint(kind), 0.5f);
+            Color c = kind == AmmoType.Standard ? Color.clear : AmmoInfo.Tint(kind);
+            foreach (var r in bullets[i])
+            {
+                if (r == null) continue;
+                if (kind == AmmoType.Standard) { r.SetPropertyBlock(null); continue; }
+                block.Clear();
+                block.SetColor(BaseColorId, c);
+                block.SetColor(ColorId, c);
+                block.SetColor(EmissionId, c * 0.8f);
+                r.SetPropertyBlock(block);
+            }
         }
     }
 }
