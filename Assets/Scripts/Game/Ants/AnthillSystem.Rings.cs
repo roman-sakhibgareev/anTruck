@@ -42,11 +42,21 @@ public partial class AnthillSystem
     // Hive anger: its own scale, from the giants the player has killed (not the ordinary kill anger). Speeds up giant laying.
     public float GiantAnger => GameManager.Instance == null ? 0f : Mathf.Clamp01(GameManager.Instance.Stats.giantsKilled * Difficulty.AngerMul / Mathf.Max(1f, settings.giantAngerFull));
     public float AngerKillsRaw => Evolution.Kills * Difficulty.AngerMul / Mathf.Max(1f, settings.angerKillsFull);   // not capped
-    // Anger 0..AngerMax: raw (time + kills) grows 1:1 up to 100%, then 2x slower up to 200%, then 3x slower up to AngerMax.
-    public const float AngerMax = 3f;
+    // Anger 0..AngerMax: raw (time + kills) grows 1:1 up to 100%, then each further 100% step needs one more raw unit than the last (2x slower, 3x, 4x ... up to 1000%).
+    public const float AngerMax = 10f;
     public float Anger => AngerCurve(angerTime + AngerKillsRaw);
-    static float AngerCurve(float raw) => Mathf.Min(AngerMax, raw <= 1f ? raw : raw <= 3f ? 1f + (raw - 1f) * 0.5f : 2f + (raw - 3f) / 3f);
-    static float AngerCurveInverse(float a) => a <= 1f ? a : a <= 2f ? 1f + (a - 1f) * 2f : 3f + (a - 2f) * 3f;
+    static float AngerCurve(float raw)
+    {
+        if (raw <= 1f) return Mathf.Max(0f, raw);
+        float n = Mathf.Floor((Mathf.Sqrt(8f * raw + 1f) - 1f) * 0.5f);   // whole 100% steps reached: cumulative raw is n(n+1)/2
+        return Mathf.Min(AngerMax, n + (raw - n * (n + 1f) * 0.5f) / (n + 1f));
+    }
+    static float AngerCurveInverse(float a)
+    {
+        if (a <= 1f) return a;
+        float n = Mathf.Floor(a);
+        return n * (n + 1f) * 0.5f + (a - n) * (n + 1f);
+    }
     public float AngerTime => angerTime;
 
     public float BandWake(int b) => b <= 0 ? 0f : Mathf.Min(0.95f, settings.bandWakeFirst + (b - 1) * settings.bandWakeStep);

@@ -213,7 +213,7 @@ public static class GameSettings
 
     // Enemy view distance multiplier (1..10): how much farther than the original ants stay drawn
     // (the LOD "culled" screen-height threshold is divided by it). Master switch off = 1.
-    public const int MinAntView = 1, MaxAntView = 10;
+    public const int MinAntView = 1, MaxAntView = 13;
     public static int AntViewRaw { get => GfxInt("gfx.antview", 4, MinAntView, MaxAntView); set => SetGfxInt("gfx.antview", value, MinAntView, MaxAntView); }
     public static float AntViewScale => GfxEnhanced ? AntViewRaw : 1f;
 }

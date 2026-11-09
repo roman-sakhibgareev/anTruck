@@ -83,3 +83,4 @@ PS1 look is permanent (no toggle). It overrides render scale, upscaler, AA, SSAO
 | `RenderScaleTenths` property kept | PerfTest still uses it; it is not shown in the menu any more. |
 **Known gaps:** World (prop/vehicle) textures keep the 64 px cap at every level (not scaled by the option); sky pixel clouds and the menu backdrop ground are not affected; HUD/UI never pixelated. Level 0 still uses flat PS1 lighting and point-filtered 64 px textures, so it is "less pixelated", not a realistic look. Not seen in a built player; dusk/night not captured; no per-level performance numbers (lower scale should be cheaper).
 
+- 2026-11-09: enemy draw distance slider extended to x13 (was x10).
