@@ -30,6 +30,7 @@ public class DamageNumbersFx : MonoBehaviour
         public Kind kind;
         public bool crit;
         public float age;
+        public Vector2 offset;   // screen offset by kind, so poison / fire / electric numbers don't hide under the white hit number
     }
 
     readonly List<Entry> live = new List<Entry>();
@@ -66,6 +67,20 @@ public class DamageNumbersFx : MonoBehaviour
         }
     }
 
+    // Poison to the right, fire to the left, electric lower right; crits float above (screen units).
+    static Vector2 OffsetOf(Kind kind, bool crit)
+    {
+        Vector2 o = Vector2.zero;
+        switch (kind)
+        {
+            case Kind.Poison: o = new Vector2(46f, 0f); break;
+            case Kind.Fire: o = new Vector2(-46f, 0f); break;
+            case Kind.Electric: o = new Vector2(40f, -26f); break;
+        }
+        if (crit) o.y += 52f;
+        return o;
+    }
+
     void Add(int targetId, Vector3 world, float amount, Kind kind, bool crit)
     {
         int key = targetId * 16 + (int)kind + (crit ? 4 : 0);
@@ -88,7 +103,7 @@ public class DamageNumbersFx : MonoBehaviour
         text.color = ColorOf(kind, crit);
         text.text = Format(amount);
         text.rectTransform.sizeDelta = new Vector2(240f, 80f);
-        live.Add(new Entry { text = text, key = key, world = world + Random.insideUnitSphere * 0.25f, amount = amount, kind = kind, crit = crit });
+        live.Add(new Entry { text = text, key = key, world = world + Random.insideUnitSphere * 0.25f, amount = amount, kind = kind, crit = crit, offset = OffsetOf(kind, crit) });
     }
 
     // Dark outline: green poison numbers vanished against the grass without it.
@@ -133,7 +148,7 @@ public class DamageNumbersFx : MonoBehaviour
             if (screen.z <= 0f) { e.text.enabled = false; continue; }
             e.text.enabled = true;
             RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRect, screen, null, out Vector2 local);
-            e.text.rectTransform.anchoredPosition = local;
+            e.text.rectTransform.anchoredPosition = local + e.offset;
             float t = e.age / Life;
             var c = e.text.color;
             c.a = t < 0.6f ? 1f : 1f - (t - 0.6f) / 0.4f;

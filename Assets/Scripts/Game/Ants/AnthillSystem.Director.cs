@@ -94,7 +94,7 @@ public partial class AnthillSystem
 
     void HookEvolution()
     {
-        Evolution.KillScale = () => Difficulty.Directed ? 1f + 0.5f * dirPeakRating : 1f;
+        Evolution.KillScale = () => (Difficulty.Directed ? 1f + 0.5f * dirPeakRating : 1f) * (1f + AngerEvolveBonus * AngerExtra);
         Evolution.Hold = () => EvolutionHeld;
     }
 
@@ -158,7 +158,7 @@ public partial class AnthillSystem
         }
 
         // Budget and who is out.
-        dirBudget = Mathf.Lerp(DirBudgetMin, Mathf.Max(DirBudgetMin, settings.RaidMax), Pressure);
+        dirBudget = Mathf.Lerp(DirBudgetMin, Mathf.Max(DirBudgetMin, settings.RaidMax) * (1f + AngerRaidBonus * AngerExtra), Pressure);
         int out_ = 0;
         for (int i = 0; i < raids.Count; i++)
         {
@@ -311,7 +311,7 @@ public partial class AnthillSystem
             // Ship cannon: the ball plows through up to pierceTargets ants (same weight as the piercing pack).
             if (def.pierceTargets > 1) gun *= 1f + 0.5f * def.pierceTargets;
             // Falloff (shotgun): about half-way between full damage and the far-range minimum is what a typical fight sees.
-            if (def.falloffEnd > 0f) gun *= 0.5f * (1f + def.falloffMinFactor);
+            if (def.HasFalloff) gun *= 0.5f * (1f + def.FalloffMin);
             if (def.magazine > 0 && rate > 0f)
             {
                 float burst = def.magazine / (barrels * rate);

@@ -245,11 +245,29 @@ public class WeaponDefinition : ScriptableObject
         }
     }
 
+    // Bullets lose punch with distance, small bores most (7.62 mm keeps 50% at the end of its range, 57 mm 95%).
+    // An explicit falloff (shotgun) wins; rockets and guns with no known bore have none. Full damage up to 30% of the range.
+    public const float CaliberFalloffStart = 0.3f;
+    public float FalloffMin
+    {
+        get
+        {
+            if (falloffEnd > falloffStart && falloffMinFactor < 1f) return falloffMinFactor;
+            if (rocket) return 1f;
+            return Mathf.Lerp(0.5f, 0.95f, Mathf.Clamp01((CaliberMm - 7f) / 50f));
+        }
+    }
+    public bool HasFalloff => FalloffMin < 1f;
+
     public float Falloff(float distance)
     {
-        if (falloffMinFactor >= 1f || falloffEnd <= falloffStart) return 1f;
-        float t = Mathf.InverseLerp(falloffStart, falloffEnd, distance);
-        return Mathf.Lerp(1f, falloffMinFactor, t);
+        float min = FalloffMin;
+        if (min >= 1f) return 1f;
+        bool explicitCurve = falloffEnd > falloffStart && falloffMinFactor < 1f;
+        float start = explicitCurve ? falloffStart : range * CaliberFalloffStart;
+        float end = explicitCurve ? falloffEnd : range;
+        if (end <= start) return 1f;
+        return Mathf.Lerp(1f, min, Mathf.InverseLerp(start, end, distance));
     }
 
     // Name prefix of the model's objects: "W03_HMG_12_7".

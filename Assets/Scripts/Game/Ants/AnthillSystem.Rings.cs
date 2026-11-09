@@ -44,6 +44,10 @@ public partial class AnthillSystem
     public float AngerKillsRaw => Evolution.Kills * Difficulty.AngerMul / Mathf.Max(1f, settings.angerKillsFull);   // not capped
     // Anger 0..AngerMax: raw (time + kills) grows 1:1 up to 100%, then each further 100% step needs one more raw unit than the last (2x slower, 3x, 4x ... up to 1000%).
     public const float AngerMax = 10f;
+    // What anger above 100% does besides waking bands: per extra 100% the raid budget grows 40%, kills count 30% more
+    // towards evolution, and hill queens lay 15% faster (so 1000% = x4.6 raids, x3.7 evolution, x2.4 laying).
+    public const float AngerRaidBonus = 0.4f, AngerEvolveBonus = 0.3f, AngerLayBonus = 0.15f;
+    public float AngerExtra => Mathf.Max(0f, Anger - 1f);
     public float Anger => AngerCurve(angerTime + AngerKillsRaw);
     static float AngerCurve(float raw)
     {

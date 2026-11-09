@@ -1266,7 +1266,7 @@ public class GarageView : MonoBehaviour
             if (w.magazine > 0) sb.Append($"<size=18>Обойма {Mathf.Max(w.magazine, Mathf.RoundToInt(w.magazine * Truck.Stats.MagazineFactor))}, перезарядка {w.reloadTime / Truck.Stats.ReloadSpeed:0.#} с</size>\n");
             sb.Append($"<size=18>Масса {w.WeightKg:0} кг (с {MinTruckName(w.WeightKg)}); загрузка {PayloadUsed():0} из {TruckSpecs.Get(Loadout.CommittedChassis).PayloadKg:0} кг</size>\n");
             if (w.splashRadius > 0f) sb.Append($"<size=18>Разрыв: {w.splashRadius:0.#} м</size>\n");
-            if (w.falloffMinFactor < 1f) sb.Append($"<size=18>Урон {w.falloffMinFactor * 100f:0}% на {w.falloffEnd:0} м</size>\n");
+            if (w.HasFalloff) sb.Append($"<size=18>Урон {w.FalloffMin * 100f:0}% на {(w.falloffEnd > w.falloffStart ? w.falloffEnd : w.range):0} м</size>\n");
             if (w.piercingChance > 0f) sb.Append("<size=20>").Append(PierceTip(w)).Append("</size>\n");
             return sb.ToString();
         }
@@ -1530,7 +1530,7 @@ public class GarageView : MonoBehaviour
         if (w.splashRadius > 0f) gun *= 1f + 0.35f * 0.75f * Mathf.Min(w.splashRadius, 8f);   // same as the Director: blast falloff
         gun *= 1f + w.piercingChance;
         if (w.pierceTargets > 1) gun *= 1f + 0.5f * w.pierceTargets;
-        if (w.falloffEnd > 0f) gun *= 0.5f * (1f + w.falloffMinFactor);
+        if (w.HasFalloff) gun *= 0.5f * (1f + w.FalloffMin);
         if (w.magazine > 0 && rate > 0f)
         {
             float burst = w.magazine / (barrels * rate);

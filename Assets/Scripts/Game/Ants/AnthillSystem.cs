@@ -1245,7 +1245,7 @@ public partial class AnthillSystem : MonoBehaviour
         var level = LevelOf(h);
         int cap =Mathf.RoundToInt((level.workerCap + level.soldierCap) * settings.queenSpawnCapMultiplier);
         // The brood mother of a hive lays giants: much slower.
-        float interval = settings.queenSpawnInterval * (h.abomination ? Mathf.Lerp(settings.hiveLayMult, settings.hiveLayMultAngry, GiantAnger) : 1f);
+        float interval = settings.queenSpawnInterval * (h.abomination ? Mathf.Lerp(settings.hiveLayMult, settings.hiveLayMultAngry, GiantAnger) : 1f) / (1f + AngerLayBonus * AngerExtra);
         h.queenSpawnTimer += t;
         while (h.queenSpawnTimer >= interval)
         {
