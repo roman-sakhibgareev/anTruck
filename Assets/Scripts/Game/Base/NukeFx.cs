@@ -16,9 +16,10 @@ public class NukeFx : MonoBehaviour
 
     public enum Style { Nuke, Heavy, Bomblet }
 
-    const int MaxPuffs = 3400;
-    const float ColumnTime = 7f;            // seconds the column / cap keep growing
-    const float LingerTime = 90f;           // fire and smoke on the crater
+    const int MaxPuffs = 5200;
+    const float Slow = 1.6f;                // the tactical nuke plays in slow motion relative to the other warheads
+    const float ColumnTime = 11f;            // seconds the column / cap keep growing
+    const float LingerTime = 140f;           // fire and smoke on the crater
 
     class Puff
     {
@@ -371,13 +372,13 @@ public class NukeFx : MonoBehaviour
             b.fireball = true;
             bool nuke = b.style == Style.Nuke, heavy = b.style == Style.Heavy;
             // Flash sprite and fireball.
-            Spawn(b.center + Vector3.up * 40f * s, Vector3.zero, 60f * s, (nuke ? 520f : 420f) * s, nuke ? 0.9f : 0.7f, new Color(1f, 0.97f, 0.8f, 1f), new Color(1f, 0.85f, 0.4f, 0f), 0f, 0f, false);
+            Spawn(b.center + Vector3.up * 40f * s, Vector3.zero, 60f * s, (nuke ? 520f : 420f) * s, nuke ? 1.5f : 0.7f, new Color(1f, 0.97f, 0.8f, 1f), new Color(1f, 0.85f, 0.4f, 0f), 0f, 0f, false);
             int balls = nuke ? 44 : heavy ? 30 : 8;
             for (int i = 0; i < balls; i++)
             {
                 Vector3 v = Random.onUnitSphere;
                 v.y = Mathf.Abs(v.y) * 0.8f + 0.1f;
-                Spawn(b.center + Vector3.up * 20f * s + Random.insideUnitSphere * 10f * s, v * Random.Range(20f, 75f) * s, 35f * s, 170f * s, Random.Range(nuke ? 5f : 2.5f, nuke ? 8f : 4.5f),
+                Spawn(b.center + Vector3.up * 20f * s + Random.insideUnitSphere * 10f * s, v * Random.Range(20f, 75f) * s, 35f * s, 170f * s, Random.Range(nuke ? 8f : 2.5f, nuke ? 13f : 4.5f),
                     new Color(1f, 0.75f, 0.25f, 0.95f), new Color(0.3f, 0.12f, 0.05f, 0f), 0.6f, 6f, false);
             }
             // Dirt and rock thrown up and out, falling back (negative rise = gravity), dark brown chunks.
@@ -430,17 +431,17 @@ public class NukeFx : MonoBehaviour
         // Light of the fireball: a hard flicker at first, then it dies down with the fire.
         if (b.light != null)
         {
-            float fade = Mathf.Exp(-t / (b.style == Style.Nuke ? 3.2f : 1.6f));
+            float fade = Mathf.Exp(-t / (b.style == Style.Nuke ? 5.5f : 1.6f));
             float baseI = b.style == Style.Nuke ? 14f : 6f;
             b.light.intensity = baseI * fade * (0.85f + 0.15f * Mathf.Sin(t * 37f)) + (t < ColumnTime + 20f ? 0.6f * Mathf.Exp(-t / 25f) : 0f);
-            if (t > 40f) { Destroy(b.light.gameObject); b.light = null; }
+            if (t > 70f) { Destroy(b.light.gameObject); b.light = null; }
         }
 
         // Ring: grows to the shock front radius with a dust wall on it; the front also breaks scenery as it passes.
         if (b.ring != null)
         {
             b.ringAge += dt;
-            float ringTime = b.style == Style.Nuke ? 4.5f : 2.2f;
+            float ringTime = b.style == Style.Nuke ? 7.5f : 2.2f;
             float rt = b.ringAge / ringTime;
             float frontMax = b.waveMax > 0f ? b.waveMax : b.radius * 1.5f;
             if (rt >= 1f) { Destroy(b.ring.gameObject); b.ring = null; }
@@ -456,7 +457,7 @@ public class NukeFx : MonoBehaviour
                     float ang = Random.value * Mathf.PI * 2f;
                     Vector3 dir = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
                     Vector3 pos = b.center + dir * front + Vector3.up * 3f;
-                    Spawn(pos, dir * 16f * s + Vector3.up * Random.Range(4f, 14f), 24f * s, 95f * s, Random.Range(4f, 6f),
+                    Spawn(pos, dir * 16f * s + Vector3.up * Random.Range(4f, 14f), 24f * s, 95f * s, Random.Range(4f, 6f) * (b.style == Style.Nuke ? Slow : 1f),
                         new Color(0.62f, 0.5f, 0.38f, 0.6f), new Color(0.4f, 0.34f, 0.28f, 0f), 0.7f, 2.5f, false);
                 }
                 if (b.waveMax > 0f)
@@ -473,7 +474,7 @@ public class NukeFx : MonoBehaviour
         }
 
         // Condensation halo (the white ring around the rising cap): a flat ring that spreads and thins out.
-        if (b.style == Style.Nuke && b.halo == null && b.haloAge < 0f && t > 1.1f)
+        if (b.style == Style.Nuke && b.halo == null && b.haloAge < 0f && t > 1.8f)
         {
             var hgo = new GameObject("NukeHalo");
             hgo.transform.position = b.center + Vector3.up * 330f * s;
@@ -485,7 +486,7 @@ public class NukeFx : MonoBehaviour
         if (b.halo != null)
         {
             b.haloAge += dt;
-            float ht = b.haloAge / 6f;
+            float ht = b.haloAge / 10f;
             if (ht >= 1f) { Destroy(b.halo.gameObject); b.halo = null; }
             else
             {
@@ -498,54 +499,76 @@ public class NukeFx : MonoBehaviour
 
         if (b.style == Style.Nuke)
         {
-            // Column and cap.
+            // Column and cap, built from layers so the cloud reads as a mushroom: ribbed stem with a dust foot,
+            // a rolling toroidal cap (vortex ring), a pale condensation top, a glowing underside and a fiery core.
             if (t < ColumnTime)
             {
-                float head = 540f * s * (1f - Mathf.Exp(-t / 2.4f));
-                float capR = Mathf.Lerp(18f, 165f, Mathf.Clamp01(t / ColumnTime)) * s;
-                int perFrame = Mathf.Max(1, Mathf.RoundToInt(dt * 70f));
-                for (int i = 0; i < perFrame; i++)
+                float u = Mathf.Clamp01(t / ColumnTime);
+                float head = 540f * s * (1f - Mathf.Exp(-t / (2.4f * Slow)));
+                float capR = Mathf.Lerp(18f, 175f, Mathf.Sqrt(u)) * s;
+                float hot = 1f - u;
+                float tubeR = capR * 0.36f, ringR = capR * 0.82f;
+                float capY = head * 0.93f;
+                // Cap volume: puffs on a torus, rolling outwards on top and down on the outer edge.
+                int tor = Mathf.Max(1, Mathf.RoundToInt(dt * 60f));
+                for (int i = 0; i < tor; i++)
+                {
+                    float ang = Random.value * Mathf.PI * 2f, phi = Random.value * Mathf.PI * 2f;
+                    Vector3 radial = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
+                    float rr = ringR + tubeR * Mathf.Cos(phi), yy = tubeR * 0.8f * Mathf.Sin(phi);
+                    Vector3 roll = (radial * Mathf.Sin(phi) - Vector3.up * Mathf.Cos(phi)) * 13f * s;
+                    float sh = Random.Range(0.75f, 1.2f);
+                    float lit = Mathf.Clamp01(0.5f - Mathf.Sin(phi) * 0.5f) * hot;   // underside stays hot longest
+                    Color c0 = Color.Lerp(new Color(0.42f * sh, 0.34f * sh, 0.29f * sh, 0.9f), new Color(1f, 0.55f, 0.18f, 0.95f), lit);
+                    Spawn(b.center + Vector3.up * (capY + yy) + radial * rr, roll + Vector3.up * 3f, 30f * s, 105f * s, 17f * Slow * 0.8f,
+                        c0, new Color(0.24f, 0.21f, 0.2f, 0f), 0.4f, 1.2f, false);
+                }
+                // Pale condensation cap on top.
+                int top = Mathf.Max(1, Mathf.RoundToInt(dt * 16f));
+                for (int i = 0; i < top; i++)
                 {
                     float ang = Random.value * Mathf.PI * 2f;
                     Vector3 radial = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
-                    float rr = capR * Mathf.Sqrt(Random.value);
-                    Vector3 pos = b.center + Vector3.up * (head + Random.Range(-12f, 12f) * s) + radial * rr;
-                    float hot = 1f - Mathf.Clamp01(t / ColumnTime);
-                    Spawn(pos, radial * 6f * s + Vector3.up * 4f, 38f * s, 125f * s, 13f,
-                        Color.Lerp(new Color(0.33f, 0.26f, 0.22f, 0.9f), new Color(1f, 0.6f, 0.2f, 0.95f), hot), new Color(0.2f, 0.18f, 0.17f, 0f), 0.35f, 1.5f, false);
+                    Spawn(b.center + Vector3.up * (head * 1.03f + Random.Range(0f, 12f) * s) + radial * capR * 0.8f * Mathf.Sqrt(Random.value), radial * 8f * s, 40f * s, 120f * s, 15f * Slow * 0.8f,
+                        new Color(0.72f, 0.7f, 0.68f, 0.7f), new Color(0.6f, 0.6f, 0.62f, 0f), 0.4f, 0.8f, false);
                 }
-                // Rolling rim of the cap: smoke thrown outwards and curling down, the toroidal look of the mushroom.
-                int rim = Mathf.Max(1, Mathf.RoundToInt(dt * 42f));
-                for (int i = 0; i < rim; i++)
+                // Fiery core inside the cap and stem.
+                if (t < 6f * Slow)
                 {
-                    float ang = Random.value * Mathf.PI * 2f;
-                    Vector3 radial = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
-                    Spawn(b.center + Vector3.up * head * 0.96f + radial * capR * 1.05f, radial * 16f * s + Vector3.down * 5f * s, 30f * s, 82f * s, 11f,
-                        new Color(0.45f, 0.36f, 0.3f, 0.85f), new Color(0.22f, 0.2f, 0.19f, 0f), 0.4f, -1f, false);
+                    int core = Mathf.Max(1, Mathf.RoundToInt(dt * 24f * (1f - t / (6f * Slow))));
+                    for (int i = 0; i < core; i++)
+                    {
+                        Vector2 c = Random.insideUnitCircle * capR * 0.5f;
+                        Spawn(b.center + new Vector3(c.x, head * Random.Range(0.55f, 0.95f), c.y), Vector3.up * 6f * s, 34f * s, 80f * s, 3.2f * Slow,
+                            new Color(1f, 0.62f, 0.2f, 0.85f), new Color(0.4f, 0.18f, 0.1f, 0f), 0.5f, 1f, false);
+                    }
                 }
-                int stem = Mathf.Max(1, Mathf.RoundToInt(dt * 30f));
+                // Stem: ribbed (the radius swells and pinches along its height) and darker toward the top.
+                int stem = Mathf.Max(1, Mathf.RoundToInt(dt * 34f));
                 for (int i = 0; i < stem; i++)
                 {
                     float y = Random.value * head * 0.92f;
-                    Vector2 c = Random.insideUnitCircle * (12f + 10f * y / Mathf.Max(1f, head)) * s;
-                    Spawn(b.center + new Vector3(c.x, y, c.y), new Vector3(-c.x, 0f, -c.y) * 0.2f + Vector3.up * 8f, 22f * s, 62f * s, 10f,
-                        new Color(0.42f, 0.33f, 0.27f, 0.85f), new Color(0.18f, 0.17f, 0.16f, 0f), 0.4f, 1f, false);
+                    float rib = 1f + 0.3f * Mathf.Sin(y / (38f * s) + t * 0.6f);
+                    Vector2 c = Random.insideUnitCircle * (12f + 12f * y / Mathf.Max(1f, head)) * rib * s;
+                    float sh = Random.Range(0.8f, 1.15f);
+                    Spawn(b.center + new Vector3(c.x, y, c.y), new Vector3(-c.x, 0f, -c.y) * 0.2f + Vector3.up * 8f, 22f * s, 64f * s, 10f * Slow,
+                        new Color(0.42f * sh, 0.33f * sh, 0.27f * sh, 0.85f), new Color(0.18f, 0.17f, 0.16f, 0f), 0.4f, 1f, false);
                 }
-                // Fire-lit underside of the cap: a ring of hot orange puffs that cools to smoke.
-                if (t < 4.5f)
+                // Dust foot: the stem flares out where it meets the ground and billows outwards.
+                if (u < 0.8f)
                 {
-                    int under = Mathf.Max(1, Mathf.RoundToInt(dt * 20f));
-                    for (int i = 0; i < under; i++)
+                    int foot = Mathf.Max(1, Mathf.RoundToInt(dt * 16f));
+                    for (int i = 0; i < foot; i++)
                     {
                         float ang = Random.value * Mathf.PI * 2f;
                         Vector3 radial = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
-                        Spawn(b.center + Vector3.up * head * 0.86f + radial * capR * Random.Range(0.4f, 0.95f), radial * 5f * s, 26f * s, 70f * s, 3.5f,
-                            new Color(1f, 0.55f, 0.15f, 0.8f), new Color(0.35f, 0.2f, 0.12f, 0f), 0.5f, 0.5f, false);
+                        Spawn(b.center + radial * Random.Range(15f, 50f) * s + Vector3.up * 6f, radial * 12f * s, 30f * s, 90f * s, 9f * Slow,
+                            new Color(0.5f, 0.4f, 0.3f, 0.7f), new Color(0.35f, 0.3f, 0.26f, 0f), 0.6f, 1f, false);
                     }
                 }
                 // Hot glow in the stem for the first seconds.
-                if (t < 3f && Random.value < dt * 30f)
-                    Spawn(b.center + Vector3.up * Random.value * head * 0.6f, Vector3.up * 10f * s, 30f * s, 70f * s, 1.2f, new Color(1f, 0.7f, 0.25f, 0.8f), new Color(1f, 0.25f, 0.05f, 0f), 0.5f, 2f, false);
+                if (t < 3f * Slow && Random.value < dt * 30f)
+                    Spawn(b.center + Vector3.up * Random.value * head * 0.6f, Vector3.up * 10f * s, 30f * s, 70f * s, 1.2f * Slow, new Color(1f, 0.7f, 0.25f, 0.8f), new Color(1f, 0.25f, 0.05f, 0f), 0.5f, 2f, false);
             }
         }
         else if (b.style == Style.Heavy)
@@ -727,7 +750,7 @@ public class NukeFx : MonoBehaviour
         }
         if (!flashImage.gameObject.activeSelf) flashImage.gameObject.SetActive(true);
         flashImage.color = new Color(1f, 0.97f, 0.88f, Mathf.Clamp01(flashAlpha));
-        flashAlpha = Mathf.MoveTowards(flashAlpha, 0f, Time.unscaledDeltaTime * 0.45f);
+        flashAlpha = Mathf.MoveTowards(flashAlpha, 0f, Time.unscaledDeltaTime * 0.3f);
     }
 
     // ---------- Siren clip ----------
