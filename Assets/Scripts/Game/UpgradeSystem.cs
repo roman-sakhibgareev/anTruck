@@ -95,6 +95,7 @@ public class UpgradeSystem : MonoBehaviour
         if (skills == null) return pool;
         for (int s = 0; s < SkillInfo.Count; s++)
             if (skills.Owns((SkillType)s)) pool.AddRange(SkillInfo.Cards((SkillType)s));
+        if (skills.Owns(SkillType.FrostNova) || skills.Owns(SkillType.Thunder) || skills.Owns(SkillType.FireNova)) pool.Add(UpgradeType.SkillRadius);
         return pool;
     }
 
