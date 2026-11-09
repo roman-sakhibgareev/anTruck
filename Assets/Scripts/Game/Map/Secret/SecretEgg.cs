@@ -49,6 +49,7 @@ public class SecretEgg : MonoBehaviour
         pad.transform.SetParent(go.transform, false);
         float padY = Mathf.Max(0.12f, r * 0.14f);
         pad.transform.localScale = new Vector3(r * 1.25f, padY * 2f, r * 1.25f);
+        pad.transform.localPosition = new Vector3(0f, -padY * 0.9f, 0f);
         pad.AddComponent<MeshFilter>().sharedMesh = PadMesh();
         var pr = pad.AddComponent<MeshRenderer>();
         Color slime = ColorOf(kind);
@@ -64,7 +65,7 @@ public class SecretEgg : MonoBehaviour
         {
             var holder = new GameObject("LarvaHolder");
             holder.transform.SetParent(go.transform, false);
-            holder.transform.localPosition = new Vector3(0f, padY * 1.4f, 0f);
+            holder.transform.localPosition = new Vector3(0f, padY * 1.4f - r * 0.4f, 0f);   // sunk into the ground
             e.larva = holder.transform;
             var lg = new GameObject("Larva") { layer = MapLayers.Scenery };
             lg.transform.SetParent(holder.transform, false);
@@ -134,6 +135,7 @@ public class SecretEgg : MonoBehaviour
     public void Hurt(float damage)
     {
         if (Popped || damage <= 0f) return;
+        if (wild) { Pop(); return; }   // a wild larva bursts on any damage
         hp -= damage;
         punch = 1f;
         Sfx.Play(Sfx.Id.Squash, transform.position, 0.6f, 1f + (int)kind * -0.15f);
