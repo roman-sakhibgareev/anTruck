@@ -714,6 +714,8 @@ public class CommandCenter : MonoBehaviour
 
     // CC_Silo's collar carries a solid flat disc across the opening (the pad itself is cut). Drop its flat triangles
     // inside the opening radius from a private copy of the mesh so the shaft shows.
+    static float Flat2(Vector3 p, Vector3 c) { float dx = p.x - c.x, dz = p.z - c.z; return dx * dx + dz * dz; }
+
     void OpenSiloLid(Vector3 centre)
     {
         foreach (var t in root.GetComponentsInChildren<Transform>(true))
@@ -726,7 +728,7 @@ public class CommandCenter : MonoBehaviour
             var copy = Instantiate(src);
             copy.name = src.name + "_open";
             copy.subMeshCount = src.subMeshCount;
-            const float radius = 4.3f;
+            const float radius = 5.2f;
             for (int s = 0; s < src.subMeshCount; s++)
             {
                 var tris = src.GetTriangles(s);
@@ -734,11 +736,12 @@ public class CommandCenter : MonoBehaviour
                 for (int i = 0; i < tris.Length; i += 3)
                 {
                     Vector3 a = t.TransformPoint(verts[tris[i]]), b = t.TransformPoint(verts[tris[i + 1]]), c = t.TransformPoint(verts[tris[i + 2]]);
-                    Vector3 m = (a + b + c) / 3f;
                     Vector3 n = Vector3.Cross(b - a, c - a).normalized;
                     bool flat = Mathf.Abs(n.y) > 0.9f;
-                    float dx = m.x - centre.x, dz = m.z - centre.z;
-                    if (flat && dx * dx + dz * dz < radius * radius) continue;
+                    // All three corners inside the opening radius: the lid's outer fan triangles have centroids near the
+                    // rim, so a centroid test left a ring of lid behind.
+                    bool inside = Flat2(a, centre) < radius * radius && Flat2(b, centre) < radius * radius && Flat2(c, centre) < radius * radius;
+                    if (flat && inside) continue;
                     keep.Add(tris[i]); keep.Add(tris[i + 1]); keep.Add(tris[i + 2]);
                 }
                 copy.SetTriangles(keep, s);
