@@ -214,6 +214,13 @@ public static class HiddenTruckPlacer
                 // origin of the truck so that the body box is centred on centerFlat
                 Vector3 originFlat = centerFlat - rot * new Vector3(0f, 0f, (spec.zFront + spec.zRear) * 0.5f);
                 if (!ValidateSpot(terrain, game, spec, originFlat, cy, strict, wildHunt, out string why)) continue;
+                if (inPoi)
+                {
+                    // Hidden from outside the POI: buildings / fences must block the view from the surrounding ring
+                    // (strict for the first part of the search, a little exposure allowed near the end).
+                    float seen = ExposedFromOutside(terrain, poi.Value, originFlat + rot * new Vector3(0f, spec.height * 0.5f, (spec.zFront + spec.zRear) * 0.5f));
+                    if (seen > (attempt < poiTries * 2 / 3 ? 0.07f : 0.25f)) continue;
+                }
                 pos = new Vector3(originFlat.x, 0f, originFlat.z);
                 yaw = cy;
                 string where = inPoi ? $"POI {poi.Value.kind} '{poi.Value.name}'" : inVillage ? "village" : "wild";
@@ -222,6 +229,22 @@ public static class HiddenTruckPlacer
             }
         }
         return false;
+    }
+
+    // Share (0..1) of 16 viewpoints on a ring just outside the POI that have a clear line to the point.
+    static float ExposedFromOutside(Terrain terrain, PoiSite ps, Vector3 target)
+    {
+        const int views = 16;
+        int seen = 0;
+        float ringR = ps.radius + 35f;
+        for (int i = 0; i < views; i++)
+        {
+            float a = i / (float)views * Mathf.PI * 2f;
+            Vector2 q = ps.center + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * ringR;
+            float qy = terrain.SampleHeight(new Vector3(q.x, 0f, q.y)) + terrain.transform.position.y + 2.5f;
+            if (!Physics.Linecast(new Vector3(q.x, qy, q.y), target, 1 << MapLayers.Scenery, QueryTriggerInteraction.Ignore)) seen++;
+        }
+        return seen / (float)views;
     }
 
     static bool NearestWall(Vector3 origin, out RaycastHit best)
