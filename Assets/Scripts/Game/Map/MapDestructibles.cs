@@ -166,15 +166,16 @@ public static class MapDestructibles
         return x1;
     }
 
-    // Ants have no physics: pushes a ground point out of the standing trees, houses and rocks around it (every live chunk it touches).
-    public static bool PushOut(ref Vector3 pos, float radius)
+    // Ants have no physics: pushes a ground point out of the standing trees and reports the top of anything else under it
+    // (ants walk over that; see DestructibleChunk.PushOut) in every live chunk it touches.
+    public static bool PushOut(ref Vector3 pos, float radius, ref float top, Vector3 move, float side)
     {
         if (chunks.Count == 0) return false;
         bool moved = false;
         int x1 = ChunkRange(pos, radius + 4f, out int x0, out int z0, out int z1);
         for (int cx = x0; cx <= x1; cx++)
             for (int cz = z0; cz <= z1; cz++)
-                if (chunks.TryGetValue(Key(cx, cz), out var c)) moved |= c.PushOut(ref pos, radius);
+                if (chunks.TryGetValue(Key(cx, cz), out var c)) moved |= c.PushOut(ref pos, radius, ref top, move, side);
         return moved;
     }
 
@@ -238,6 +239,32 @@ public static class MapDestructibles
                 float k = 1f - Mathf.Clamp01(gap / radius) * 0.5f;
                 float f = Mathf.Max(0.5f, ArmorFactor(c.Kind(i), caliberMm));
                 if (c.Hurt(i, baseDamage * k * f, away)) broke++;
+            }
+        }
+        return broke;
+    }
+
+    // Travelling shock front (mini-nuke): every object whose surface lies between innerR and outerR from the centre
+    // takes damage that falls off towards maxR, ignoring armour. Called slice by slice while the ring grows, so
+    // each object is hit once, as the front passes. peak = damage at the centre: trees (100 hp) fall almost to maxR,
+    // sheds and fences earlier, houses (1500 hp) only close in.
+    public static int Wave(Vector3 center, float innerR, float outerR, float maxR, float peak)
+    {
+        if (chunks.Count == 0 || outerR <= innerR) return 0;
+        int broke = 0;
+        int x1 = ChunkRange(center, outerR + 12f, out int x0, out int z0, out int z1);
+        for (int cx = x0; cx <= x1; cx++)
+        for (int cz = z0; cz <= z1; cz++)
+        {
+            if (!chunks.TryGetValue(Key(cx, cz), out var c)) continue;
+            for (int i = 0; i < c.Count; i++)
+            {
+                if (!c.IsAlive(i)) continue;
+                float gap = c.GapTo(i, center, maxR);
+                if (gap < innerR || gap >= outerR) continue;
+                float f = 1f - Mathf.Clamp01(gap / maxR);
+                Vector3 away = c.Center(i) - center;
+                if (c.Hurt(i, peak * f * Mathf.Sqrt(f), away)) broke++;
             }
         }
         return broke;

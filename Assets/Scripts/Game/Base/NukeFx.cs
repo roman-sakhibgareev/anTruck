@@ -16,7 +16,7 @@ public class NukeFx : MonoBehaviour
 
     public enum Style { Nuke, Heavy, Bomblet }
 
-    const int MaxPuffs = 2200;
+    const int MaxPuffs = 3400;
     const float ColumnTime = 7f;            // seconds the column / cap keep growing
     const float LingerTime = 90f;           // fire and smoke on the crater
 
@@ -37,6 +37,22 @@ public class NukeFx : MonoBehaviour
         public SpriteRenderer ring;
         public bool fireball;
         public Style style;
+        // Shock front: grows to waveMax, damaging scenery slice by slice (MapDestructibles.Wave).
+        public float waveMax, prevFront, waveTick, wavePeak;
+        // The blast reaches the camera at the speed of sound: flash first, then the thump and shake.
+        public float camDist, arriveAt;
+        public bool arrived;
+        public Light light;
+        public SpriteRenderer halo;
+        public float haloAge = -1f;
+    }
+    const float SoundSpeed = 340f;
+
+    static void Kill(Blast b)
+    {
+        if (b.ring != null) Destroy(b.ring.gameObject);
+        if (b.halo != null) Destroy(b.halo.gameObject);
+        if (b.light != null) Destroy(b.light.gameObject);
     }
 
     // Burning ground: flames and smoke on a disc, and a damage tick on ants and trucks standing in it.
@@ -194,11 +210,17 @@ public class NukeFx : MonoBehaviour
             float flash = k * Mathf.Clamp01(facing * 1.5f + 0.3f);
             fx.flashAlpha = Mathf.Max(fx.flashAlpha, Mathf.Clamp01(flash * 1.1f));
             b.shake = k;
+            b.camDist = d;
+            b.arriveAt = style == Style.Bomblet ? 0f : Mathf.Min(d, 1500f) / SoundSpeed;
+            // Close blasts shake at once; far ones when the sound and pressure arrive (StepBlast).
+            if (b.arriveAt < 0.15f) b.arrived = true;
             var game = GameManager.Instance;
-            if (game != null && game.cameraFollow != null && k > 0f) game.cameraFollow.Shake(Mathf.Clamp01(k * 1.2f));
+            if (b.arrived && game != null && game.cameraFollow != null && k > 0f) game.cameraFollow.Shake(Mathf.Clamp01(k * 1.2f));
+            else if (!b.arrived && style == Style.Nuke && game != null && game.cameraFollow != null && k > 0f) game.cameraFollow.Shake(Mathf.Clamp01(k * 0.3f));
         }
+        else b.arrived = true;
         Sfx.Play(Sfx.Id.Explosion, center, style == Style.Bomblet ? 0.8f : 1f, style == Style.Nuke ? 0.5f : style == Style.Heavy ? 0.7f : 1.1f);
-        if (style != Style.Bomblet) Sfx.Play2D(Sfx.Id.Explosion, style == Style.Nuke ? 0.8f : 0.5f, style == Style.Nuke ? 0.4f : 0.6f);
+        if (style != Style.Bomblet && b.arrived) Sfx.Play2D(Sfx.Id.Explosion, style == Style.Nuke ? 0.8f : 0.5f, style == Style.Nuke ? 0.4f : 0.6f);
     }
 
     public static void ClearAll()
@@ -206,8 +228,10 @@ public class NukeFx : MonoBehaviour
         if (instance == null) return;
         foreach (var p in instance.active) { p.sr.gameObject.SetActive(false); instance.pool.Push(p); }
         instance.active.Clear();
+        foreach (var b in instance.blasts) Kill(b);
         instance.blasts.Clear();
         instance.fires.Clear();
+        RadiationZones.Clear();
         foreach (var c in instance.craters) if (c != null) Destroy(c);
         instance.craters.Clear();
         instance.flashAlpha = 0f;
@@ -221,6 +245,7 @@ public class NukeFx : MonoBehaviour
     {
         float dt = Time.deltaTime;
         StepSiren(Time.unscaledDeltaTime);
+        RadiationZones.Step(dt);
         var cam = Camera.main;
         Quaternion face = cam != null ? cam.transform.rotation : Quaternion.identity;
 
@@ -232,7 +257,7 @@ public class NukeFx : MonoBehaviour
             StepBlast(b, before, dt);
             if (b.age > ColumnTime + LingerTime)
             {
-                if (b.ring != null) Destroy(b.ring.gameObject);
+                Kill(b);
                 blasts.RemoveAt(i);
             }
         }
@@ -325,10 +350,20 @@ public class NukeFx : MonoBehaviour
     {
         float s = b.style == Style.Bomblet ? Mathf.Max(0.08f, b.radius / 160f) : Mathf.Clamp(b.radius / 160f, 0.4f, 3f);
         float t = b.age;
-        if (b.shake > 0f && t < 2.5f)
+        if (!b.arrived && t >= b.arriveAt)
+        {
+            // The pressure wave and the sound reach the camera: heavy thump and a long rumble.
+            b.arrived = true;
+            var game = GameManager.Instance;
+            if (game != null && game.cameraFollow != null && b.shake > 0f) game.cameraFollow.Shake(Mathf.Clamp01(b.shake * 1.5f));
+            Sfx.Play2D(Sfx.Id.Explosion, 0.9f, b.style == Style.Nuke ? 0.35f : 0.55f);
+            flashAlpha = Mathf.Max(flashAlpha, Mathf.Clamp01(b.shake * 0.25f));
+        }
+        float since = t - b.arriveAt;
+        if (b.arrived && b.shake > 0f && since < 4f)
         {
             var game = GameManager.Instance;
-            if (game != null && game.cameraFollow != null) game.cameraFollow.Shake(0.05f * b.shake * (1f - t / 2.5f));
+            if (game != null && game.cameraFollow != null) game.cameraFollow.Shake(0.06f * b.shake * (1f - since / 4f));
         }
 
         if (!b.fireball)
@@ -356,6 +391,30 @@ public class NukeFx : MonoBehaviour
                 Spawn(b.center + Vector3.up * 2f + outward * Random.Range(0f, 20f) * s, v, sz, sz * 1.3f, Random.Range(3f, 6f),
                     new Color(0.24f, 0.18f, 0.12f, 1f), new Color(0.2f, 0.16f, 0.12f, 0f), 0.05f, -120f * s - 25f, false);
             }
+            if (nuke || heavy)
+            {
+                // Glowing embers thrown far and falling back, and the fireball's light on the whole scene.
+                int embers = nuke ? 90 : 30;
+                for (int i = 0; i < embers; i++)
+                {
+                    Vector3 v = Random.onUnitSphere;
+                    v.y = Mathf.Abs(v.y) * 0.9f + 0.25f;
+                    Spawn(b.center + Vector3.up * 15f * s, v * Random.Range(60f, 190f) * s, 4.5f * Mathf.Max(0.5f, s), 1.2f, Random.Range(3.5f, 7f),
+                        new Color(1f, 0.92f, 0.6f, 1f), new Color(1f, 0.25f, 0.05f, 0f), 0.15f, -70f * s - 20f, false);
+                }
+                var lgo = new GameObject("NukeLight");
+                lgo.transform.position = b.center + Vector3.up * 70f * s;
+                b.light = lgo.AddComponent<Light>();
+                b.light.type = LightType.Point;
+                b.light.color = new Color(1f, 0.62f, 0.25f);
+                b.light.range = (nuke ? 900f : 350f) * Mathf.Max(0.5f, s);
+                b.light.intensity = nuke ? 14f : 6f;
+                b.light.shadows = LightShadows.None;
+                // Travelling shock front: knocks over trees and props well beyond the kill radius.
+                b.waveMax = b.radius * (nuke ? 2.3f : 2f);
+                b.wavePeak = nuke ? 2600f : 900f;
+                b.prevFront = b.radius * 0.2f;
+            }
             if (b.style != Style.Bomblet)
             {
                 // Shock ring on the ground.
@@ -368,25 +427,72 @@ public class NukeFx : MonoBehaviour
             }
         }
 
-        // Ring: radius grows to 1.5 * blast radius; dust skirt rides on it.
+        // Light of the fireball: a hard flicker at first, then it dies down with the fire.
+        if (b.light != null)
+        {
+            float fade = Mathf.Exp(-t / (b.style == Style.Nuke ? 3.2f : 1.6f));
+            float baseI = b.style == Style.Nuke ? 14f : 6f;
+            b.light.intensity = baseI * fade * (0.85f + 0.15f * Mathf.Sin(t * 37f)) + (t < ColumnTime + 20f ? 0.6f * Mathf.Exp(-t / 25f) : 0f);
+            if (t > 40f) { Destroy(b.light.gameObject); b.light = null; }
+        }
+
+        // Ring: grows to the shock front radius with a dust wall on it; the front also breaks scenery as it passes.
         if (b.ring != null)
         {
             b.ringAge += dt;
-            float ringTime = b.style == Style.Nuke ? 3.2f : 1.8f;
+            float ringTime = b.style == Style.Nuke ? 4.5f : 2.2f;
             float rt = b.ringAge / ringTime;
+            float frontMax = b.waveMax > 0f ? b.waveMax : b.radius * 1.5f;
             if (rt >= 1f) { Destroy(b.ring.gameObject); b.ring = null; }
             else
             {
-                float diameter = Mathf.Lerp(20f, b.radius * 3f, 1f - (1f - rt) * (1f - rt));
+                float front = Mathf.Lerp(10f, frontMax, 1f - (1f - rt) * (1f - rt));
+                float diameter = front * 2f;
                 b.ring.transform.localScale = new Vector3(diameter, diameter, 1f);
                 b.ring.color = new Color(1f, 0.93f, 0.75f, 0.85f * (1f - rt));
-                for (int k = 0; k < 3; k++)
+                int dust = b.style == Style.Nuke ? 9 : 4;
+                for (int k = 0; k < dust; k++)
                 {
                     float ang = Random.value * Mathf.PI * 2f;
                     Vector3 dir = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
-                    Vector3 pos = b.center + dir * diameter * 0.5f + Vector3.up * 3f;
-                    Spawn(pos, dir * 14f * s + Vector3.up * 3f, 20f * s, 70f * s, 4f, new Color(0.62f, 0.5f, 0.38f, 0.55f), new Color(0.4f, 0.34f, 0.28f, 0f), 0.7f, 2f, false);
+                    Vector3 pos = b.center + dir * front + Vector3.up * 3f;
+                    Spawn(pos, dir * 16f * s + Vector3.up * Random.Range(4f, 14f), 24f * s, 95f * s, Random.Range(4f, 6f),
+                        new Color(0.62f, 0.5f, 0.38f, 0.6f), new Color(0.4f, 0.34f, 0.28f, 0f), 0.7f, 2.5f, false);
                 }
+                if (b.waveMax > 0f)
+                {
+                    b.waveTick += dt;
+                    if (b.waveTick >= 0.05f)
+                    {
+                        b.waveTick = 0f;
+                        MapDestructibles.Wave(b.center, b.prevFront, front, b.waveMax, b.wavePeak);
+                        b.prevFront = front;
+                    }
+                }
+            }
+        }
+
+        // Condensation halo (the white ring around the rising cap): a flat ring that spreads and thins out.
+        if (b.style == Style.Nuke && b.halo == null && b.haloAge < 0f && t > 1.1f)
+        {
+            var hgo = new GameObject("NukeHalo");
+            hgo.transform.position = b.center + Vector3.up * 330f * s;
+            hgo.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+            b.halo = hgo.AddComponent<SpriteRenderer>();
+            b.halo.sprite = RingSprite();
+            b.haloAge = 0f;
+        }
+        if (b.halo != null)
+        {
+            b.haloAge += dt;
+            float ht = b.haloAge / 6f;
+            if (ht >= 1f) { Destroy(b.halo.gameObject); b.halo = null; }
+            else
+            {
+                float d = Mathf.Lerp(120f, 900f, 1f - (1f - ht) * (1f - ht)) * s;
+                b.halo.transform.localScale = new Vector3(d, d, 1f);
+                b.halo.transform.position = b.center + Vector3.up * (330f + 150f * ht) * s;
+                b.halo.color = new Color(0.95f, 0.95f, 1f, 0.55f * (1f - ht));
             }
         }
 
@@ -395,9 +501,9 @@ public class NukeFx : MonoBehaviour
             // Column and cap.
             if (t < ColumnTime)
             {
-                float head = 460f * s * (1f - Mathf.Exp(-t / 2.4f));
-                float capR = Mathf.Lerp(18f, 130f, Mathf.Clamp01(t / ColumnTime)) * s;
-                int perFrame = Mathf.Max(1, Mathf.RoundToInt(dt * 45f));
+                float head = 540f * s * (1f - Mathf.Exp(-t / 2.4f));
+                float capR = Mathf.Lerp(18f, 165f, Mathf.Clamp01(t / ColumnTime)) * s;
+                int perFrame = Mathf.Max(1, Mathf.RoundToInt(dt * 70f));
                 for (int i = 0; i < perFrame; i++)
                 {
                     float ang = Random.value * Mathf.PI * 2f;
@@ -409,7 +515,7 @@ public class NukeFx : MonoBehaviour
                         Color.Lerp(new Color(0.33f, 0.26f, 0.22f, 0.9f), new Color(1f, 0.6f, 0.2f, 0.95f), hot), new Color(0.2f, 0.18f, 0.17f, 0f), 0.35f, 1.5f, false);
                 }
                 // Rolling rim of the cap: smoke thrown outwards and curling down, the toroidal look of the mushroom.
-                int rim = Mathf.Max(1, Mathf.RoundToInt(dt * 24f));
+                int rim = Mathf.Max(1, Mathf.RoundToInt(dt * 42f));
                 for (int i = 0; i < rim; i++)
                 {
                     float ang = Random.value * Mathf.PI * 2f;
@@ -424,6 +530,18 @@ public class NukeFx : MonoBehaviour
                     Vector2 c = Random.insideUnitCircle * (12f + 10f * y / Mathf.Max(1f, head)) * s;
                     Spawn(b.center + new Vector3(c.x, y, c.y), new Vector3(-c.x, 0f, -c.y) * 0.2f + Vector3.up * 8f, 22f * s, 62f * s, 10f,
                         new Color(0.42f, 0.33f, 0.27f, 0.85f), new Color(0.18f, 0.17f, 0.16f, 0f), 0.4f, 1f, false);
+                }
+                // Fire-lit underside of the cap: a ring of hot orange puffs that cools to smoke.
+                if (t < 4.5f)
+                {
+                    int under = Mathf.Max(1, Mathf.RoundToInt(dt * 20f));
+                    for (int i = 0; i < under; i++)
+                    {
+                        float ang = Random.value * Mathf.PI * 2f;
+                        Vector3 radial = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
+                        Spawn(b.center + Vector3.up * head * 0.86f + radial * capR * Random.Range(0.4f, 0.95f), radial * 5f * s, 26f * s, 70f * s, 3.5f,
+                            new Color(1f, 0.55f, 0.15f, 0.8f), new Color(0.35f, 0.2f, 0.12f, 0f), 0.5f, 0.5f, false);
+                    }
                 }
                 // Hot glow in the stem for the first seconds.
                 if (t < 3f && Random.value < dt * 30f)
