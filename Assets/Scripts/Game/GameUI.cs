@@ -136,7 +136,7 @@ public class GameUI : MonoBehaviour
         if (refreshText)
         {
             string status = Truck != null ? (Truck.Venomed ? "  " + SovietUI.Rich.Ok("ЯД") : "") + (Truck.Slowed ? "  " + SovietUI.Rich.Hi("ЗАМЕДЛЕН") : "") : "";
-            hpText.text = $"Прочность  {Mathf.CeilToInt(health.Current)} / {Mathf.CeilToInt(health.Max)}{status}";
+            hpText.text = $"Прочность  {Mathf.CeilToInt(health.Current)} / {Mathf.CeilToInt(health.Max)}{status}" + (health.Breaths > 0 ? "  " + SovietUI.Rich.Hi("Дыхание x" + health.Breaths) : "");
         }
         UpdateTrailerBars();
 

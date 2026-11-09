@@ -30,6 +30,9 @@ public class TruckHealth : MonoBehaviour, IDamageable
     float invulnUntil = -1f;
     public bool ReviveShielded => Time.time < invulnUntil;
     public int ReviveCharges => State.reviveCharges;
+    public int SuperBreaths => State.superBreath;
+    // Lethal hits the truck can still survive (bought charges + the level-25 card's one): shown in the HUD and the garage.
+    public int Breaths => State.reviveCharges + State.superBreath;
 
     void Awake()
     {

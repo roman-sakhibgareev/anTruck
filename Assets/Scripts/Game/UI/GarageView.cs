@@ -261,14 +261,19 @@ public class GarageView : MonoBehaviour
                 for (int i = 0; i < Truck.Weapons.mountSets.Length; i++) options.Add(new Option { set = i });
                 break;
             case Place.Wheels: AddSlot(PartSlot.Wheels); break;
-            case Place.Armor: AddSlot(PartSlot.Armor); AddSlot(PartSlot.Dozer); break;
+            case Place.Armor:
+                options.Add(new Option { header = "Броня", headerNote = "плиты корпуса и прицепов" });
+                AddSlot(PartSlot.Armor);
+                options.Add(new Option { header = "Бульдозерный отвал", headerNote = "таранит и расчищает путь" });
+                AddSlot(PartSlot.Dozer);
+                break;
             case Place.Cargo: AddSlot(PartSlot.Cargo); break;
             case Place.Fuel: AddSlot(PartSlot.Fuel); break;
             case Place.Equipment:
-                foreach (var p in catalog.ForSlot(PartSlot.Magnet)) if (!p.isDefault) options.Add(new Option { part = p });
-                foreach (var p in catalog.ForSlot(PartSlot.Revive)) if (!p.isDefault) options.Add(new Option { part = p });
-                foreach (var p in catalog.ForSlot(PartSlot.NightVision)) if (!p.isDefault) options.Add(new Option { part = p });
-                foreach (var p in catalog.ForSlot(PartSlot.Optics)) if (!p.isDefault) options.Add(new Option { part = p });
+                AddEquipment(PartSlot.Magnet, "Магнит сфер", "радиус сбора биомассы и опыта");
+                AddEquipment(PartSlot.Revive, "Второе дыхание", "переживает смертельный удар; заряды обновляются в ангаре");
+                AddEquipment(PartSlot.NightVision, "Ночное видение", "видно в темноте");
+                AddEquipment(PartSlot.Optics, "Оптика", "дальность всех орудий");
                 break;
             case Place.Chassis:
                 foreach (var spec in TruckSpecs.Listed(game.baseController)) options.Add(new Option { chassis = spec });
@@ -311,7 +316,7 @@ public class GarageView : MonoBehaviour
     void LayoutDetails()
     {
         if (detailBox == null || rightRt == null || rightRt.rect.height < 200f) return;
-        float top = place == Place.Ammo ? -58f - BeltPanelHeight : -58f;
+        float top = place == Place.Ammo ? ListTop - BeltPanelHeight : ListTop;
         int shown = Mathf.Min(visibleRows, options.Count);
         float fromBottom = rightRt.rect.height + top - shown * 62f - 6f;
         detailBox.offsetMax = new Vector2(detailBox.offsetMax.x, Mathf.Max(DetailsTop, fromBottom));
@@ -346,15 +351,35 @@ public class GarageView : MonoBehaviour
     {
         float h = rightRt != null ? rightRt.rect.height : 0f;
         if (h < 200f) return Mathf.Min(9, rows.Count);
-        float avail = h - DetailsTop - 58f - (place == Place.Ammo ? BeltPanelHeight : 0f) - 4f;
+        float avail = h - DetailsTop + ListTop - (place == Place.Ammo ? BeltPanelHeight : 0f) - 4f;
         return Mathf.Clamp(Mathf.FloorToInt(avail / 62f), 3, rows.Count);
     }
 
     // The ammo place has the belt editor above the list: the rows start lower there.
     const float BeltPanelHeight = 178f;
+
+    // Everything of the garage lives in one right-hand panel: group tabs, place chips, (mount chips), title, list, details, buy.
+    // ListTop is where the option list starts, from the panel top (negative).
+    static readonly Place[][] Groups =
+    {
+        new[] { Place.Chassis, Place.Engine, Place.Wheels, Place.Fuel },
+        new[] { Place.Mount, Place.Platform, Place.Ammo, Place.Trailers },
+        new[] { Place.Armor, Place.Equipment, Place.Skills, Place.Cargo },
+    };
+    static readonly string[] GroupNames = { "ТЕХНИКА", "ОРУЖИЕ", "ЗАЩИТА И УМЕНИЯ" };
+    const float TabRowH = 46f, ChipRowH = 44f, MountRowH = 42f, TitleH = 42f;
+    bool ShowMountRow => place == Place.Mount || place == Place.Ammo;
+    float TabsBottom => (AmmoOnly ? 6f : 8f + TabRowH + 4f + ChipRowH + 6f) + (ShowMountRow ? MountRowH + 4f : 0f);
+    float ListTop => -(TabsBottom + TitleH + 4f);
+    static int GroupOf(Place p)
+    {
+        for (int g = 0; g < Groups.Length; g++) foreach (var q in Groups[g]) if (q == p) return g;
+        return 0;
+    }
     void LayoutRows()
     {
-        float top = place == Place.Ammo ? -58f - BeltPanelHeight : -58f;
+        float top = place == Place.Ammo ? ListTop - BeltPanelHeight : ListTop;
+        if (beltRoot != null) UIFactory.Place(beltRoot, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, ListTop - BeltPanelHeight), new Vector2(0f, ListTop));
         for (int i = 0; i < rows.Count; i++)
             UIFactory.Place((RectTransform)rows[i].button.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(rows[i].option != null && rows[i].option.indent ? 44f : 10f, top - i * 62f - 58f), new Vector2(-34f, top - i * 62f));
         if (beltRoot != null) beltRoot.gameObject.SetActive(place == Place.Ammo);
@@ -375,7 +400,9 @@ public class GarageView : MonoBehaviour
         if (scrollTrack.gameObject.activeSelf != needed) scrollTrack.gameObject.SetActive(needed);
         if (!needed) return;
         var trackRt = scrollTrack.rectTransform;
-        trackRt.offsetMin = new Vector2(trackRt.offsetMin.x, -58f - visibleRows * 62f + 4f);
+        float listStart = place == Place.Ammo ? ListTop - BeltPanelHeight : ListTop;
+        trackRt.offsetMax = new Vector2(trackRt.offsetMax.x, listStart);
+        trackRt.offsetMin = new Vector2(trackRt.offsetMin.x, listStart - visibleRows * 62f + 4f);
         float h = trackRt.rect.height;
         float handleH = Mathf.Max(48f, h * visibleRows / options.Count);
         float t = listScroll / (float)MaxScroll;
@@ -775,7 +802,7 @@ public class GarageView : MonoBehaviour
         HandleScrollbar(mouse, pos);
         if (scrollDragging) dragging = false;
         float wheel = mouse.scroll.ReadValue().y;
-        if (overUi && wheel != 0f && options.Count > visibleRows && pos.x > Screen.width - 660f)
+        if (overUi && wheel != 0f && options.Count > visibleRows && pos.x > Screen.width - 740f)
         {
             listScroll += wheel > 0f ? -1 : 1;
             RebuildOptions();
@@ -949,15 +976,8 @@ public class GarageView : MonoBehaviour
         header.text = AmmoOnly ? $"ЗАСТАВА: БОЕПРИПАСЫ     Склад: {Storage} био" : $"ГАРАЖ     Склад: {Storage} био";
         if (baseButtonGo != null) baseButtonGo.SetActive(!AmmoOnly);
         if (hotspotLayer != null) hotspotLayer.gameObject.SetActive(!AmmoOnly);
-        for (int i = 0; i < placeButtons.Count; i++)
-        {
-            var p = (Place)i;
-            placeButtons[i].gameObject.SetActive(!AmmoOnly || p == Place.Ammo);
-            bool sel = p == place;
-            placeButtons[i].GetComponent<Image>().color = sel ? Installed : Selected;
-            if (p == Place.Mount) placeLabels[i].text = "Оружие";
-        }
-        UpdateMountButtons();
+        UpdateLives();
+        UpdateTabs();
 
         placeTitle.text = PlaceTitle();
         foreach (var row in rows)
@@ -1001,37 +1021,68 @@ public class GarageView : MonoBehaviour
         removeButton.interactable = previewing == null && Loadout.GetWeapon(mount) != null;
     }
 
-    // Mount buttons under "Оружие" in the left panel: one per mount of the current platform.
+    // Tab strip of the right panel: group tabs, the places of the open group as chips, and (weapons / ammo) one chip per mount.
+    readonly List<Button> groupButtons = new List<Button>();
     readonly List<Button> mountButtons = new List<Button>();
     readonly List<Text> mountLabels = new List<Text>();
+    Button livesButton;
+    Text livesLabel, exitLabel;
 
-    void UpdateMountButtons()
+    static void PlaceChip(Component c, int index, int count, float top, float height)
     {
-        int count = Truck.Weapons.MountCount;
-        // Stack: "Оружие", its mounts, then the other places.
-        float y = -12f;
+        UIFactory.Place((RectTransform)c.transform, new Vector2(index / (float)count, 1f), new Vector2((index + 1) / (float)count, 1f),
+            new Vector2(3f, -(top + height)), new Vector2(-3f, -top));
+    }
+
+    void UpdateTabs()
+    {
+        int group = GroupOf(place);
+        float chipTop = 8f + TabRowH + 4f;
+        for (int g = 0; g < groupButtons.Count; g++)
+        {
+            groupButtons[g].gameObject.SetActive(!AmmoOnly);
+            groupButtons[g].GetComponent<Image>().color = g == group ? Installed : Selected;
+        }
         for (int i = 0; i < placeButtons.Count; i++)
         {
-            UIFactory.Place((RectTransform)placeButtons[i].transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, y - 46f), new Vector2(-10f, y));
-            y -= 52f;
-            if (i != (int)Place.Mount) continue;
-            for (int m = 0; m < Mathf.Min(count, mountButtons.Count); m++)
-            {
-                UIFactory.Place((RectTransform)mountButtons[m].transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(34f, y - 40f), new Vector2(-10f, y));
-                y -= 44f;
-            }
-            y -= 6f;
+            var p = (Place)i;
+            int at = Array.IndexOf(Groups[GroupOf(p)], p);
+            bool shown = !AmmoOnly && GroupOf(p) == group;
+            placeButtons[i].gameObject.SetActive(shown);
+            if (!shown) continue;
+            PlaceChip(placeButtons[i], at, Groups[group].Length, chipTop, ChipRowH);
+            placeButtons[i].GetComponent<Image>().color = p == place ? Installed : Selected;
         }
+        float mountTop = AmmoOnly ? 6f : chipTop + ChipRowH + 6f;
+        int count = Truck.Weapons.MountCount;
         for (int m = 0; m < mountButtons.Count; m++)
         {
-            bool exists = m < count;
+            bool exists = ShowMountRow && m < count;
             mountButtons[m].gameObject.SetActive(exists);
             if (!exists) continue;
-            var w = Loadout.GetWeapon(m);
-            string what = w != null ? w.displayName : "пусто";
-            mountLabels[m].text = Truck.Weapons.IsTrailerMount(m) ? $"Прицеп {Truck.Weapons.TrailerOfMount(m) + 1}: {what}" : $"Крепление {m + 1}: {what}";
-            mountButtons[m].GetComponent<Image>().color = place == Place.Mount && m == mount ? Installed : Selected;
+            PlaceChip(mountButtons[m], m, mountButtons.Count, mountTop, MountRowH);
+            bool trailer = Truck.Weapons.IsTrailerMount(m);
+            bool empty = Loadout.GetWeapon(m) == null;
+            string name = trailer ? "Пр." + (Truck.Weapons.TrailerOfMount(m) + 1) : "Кр." + (m + 1);
+            mountLabels[m].text = empty ? SovietUI.Rich.Mute(name) : name;
+            int current = place == Place.Ammo ? ammoMount : mount;
+            mountButtons[m].GetComponent<Image>().color = m == current ? Installed : Selected;
         }
+        UIFactory.Place(placeTitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(14f, -(TabsBottom + TitleH)), new Vector2(-190f, -TabsBottom));
+        UIFactory.Place((RectTransform)removeButton.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-186f, -(TabsBottom + TitleH)), new Vector2(-10f, -TabsBottom));
+    }
+
+    // "Второе дыхание" charges left (bought ones plus the level-25 card's one) over the bought maximum, always in the top bar.
+    void UpdateLives()
+    {
+        if (livesLabel == null) return;
+        livesButton.gameObject.SetActive(!AmmoOnly);
+        int left = Truck.Health.Breaths;
+        int max = Mathf.Max(left, Loadout.CommittedReviveCharges + Truck.Health.SuperBreaths);
+        livesLabel.text = max <= 0
+            ? SovietUI.Rich.Mute("Второе дыхание: нет")
+            : "Второе дыхание: " + (left > 0 ? SovietUI.Rich.Hi(left + " / " + max) : SovietUI.Rich.Bad(left + " / " + max));
+        SovietUI.EqualizeLabels(new[] { livesLabel, exitLabel });
     }
 
     string PlaceTitle()
@@ -1642,6 +1693,44 @@ public class GarageView : MonoBehaviour
         beltHint.text = "Клик по слоту — сменить тип (только купленные), ПКМ — назад. Ниже покупка слотов.";
     }
 
+    void AddEquipment(PartSlot slot, string title, string note)
+    {
+        bool head = false;
+        foreach (var p in catalog.ForSlot(slot))
+        {
+            if (p.isDefault) continue;
+            if (!head) { options.Add(new Option { header = title, headerNote = note }); head = true; }
+            options.Add(new Option { part = p });
+        }
+    }
+
+    void BuildTabs(Transform parent)
+    {
+        for (int g = 0; g < Groups.Length; g++)
+        {
+            int group = g;
+            var b = SovietUI.FlatButton("Group" + g, parent, () => Select(Groups[group][0], Groups[group][0] == Place.Mount ? mount : 0), out var label, SovietUI.Size.Row);
+            label.text = GroupNames[g];
+            UIFactory.Place((RectTransform)b.transform, new Vector2(g / 3f, 1f), new Vector2((g + 1) / 3f, 1f), new Vector2(3f, -(8f + TabRowH)), new Vector2(-3f, -8f));
+            groupButtons.Add(b);
+        }
+        foreach (Place p in Enum.GetValues(typeof(Place)))
+        {
+            var pp = p;
+            var b = SovietUI.FlatButton("Place_" + p, parent, () => Select(pp, pp == Place.Mount ? mount : pp == Place.Ammo ? ammoMount : 0), out var label, SovietUI.Size.Small);
+            label.text = p == Place.Skills ? "Умения" : p == Place.Platform ? "Платформа" : p == Place.Wheels ? "Колёса" : p == Place.Armor ? "Броня" : p == Place.Cargo ? "Кузов" : p == Place.Fuel ? "Бак" : p == Place.Engine ? "Двигатель" : p == Place.Chassis ? "Грузовик" : p == Place.Ammo ? "Патроны" : p == Place.Trailers ? "Прицепы" : p == Place.Equipment ? "Оснащение" : "Оружие";
+            placeButtons.Add(b);
+            placeLabels.Add(label);
+        }
+        for (int m = 0; m < 4 + TruckTrailers.Max; m++)
+        {
+            int index = m;
+            var mb = SovietUI.FlatButton("Mount" + m, parent, () => Select(place == Place.Ammo ? Place.Ammo : Place.Mount, index), out var ml, SovietUI.Size.Small);
+            mountButtons.Add(mb);
+            mountLabels.Add(ml);
+        }
+    }
+
     void Build()
     {
         var canvas = UIFactory.Canvas("GarageCanvas", transform, 6);
@@ -1658,55 +1747,31 @@ public class GarageView : MonoBehaviour
         UIFactory.Place(top.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(0f, -76f), Vector2.zero);
         header = SovietUI.Label("Header", top.transform, 34, TextAnchor.MiddleLeft);
         UIFactory.Place(header.rectTransform, Vector2.zero, Vector2.one, new Vector2(30f, 0f), new Vector2(-600f, 0f));
-        var exit = SovietUI.FlatButton("Exit", top.transform, () => CloseRequested?.Invoke(), out var exitLabel, 22);
+        var exit = SovietUI.FlatButton("Exit", top.transform, () => CloseRequested?.Invoke(), out exitLabel, SovietUI.Size.Row);
         exitLabel.text = "Выехать (E / Esc)";
         UIFactory.Place((RectTransform)exit.transform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-260f, 12f), new Vector2(-20f, -12f));
-        var baseButton = SovietUI.FlatButton("Base", top.transform, () => BaseRequested?.Invoke(), out var baseLabel, 22);
-        baseLabel.text = "База: ремонт, башни";
+        livesButton = SovietUI.FlatButton("Lives", top.transform, () => Select(Place.Equipment), out livesLabel, SovietUI.Size.Row);
+        UIFactory.Place((RectTransform)livesButton.transform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-640f, 12f), new Vector2(-280f, -12f));
+        livesButton.GetComponent<Image>().color = new Color(1f, 0.93f, 0.7f, 1f);
+
+        // The base (repair, towers) is a big button of its own in the bottom-left corner, easy to find.
+        var baseButton = SovietUI.FlatButton("Base", rootRt, () => BaseRequested?.Invoke(), out var baseLabel, SovietUI.Size.Sub);
+        baseLabel.text = "БАЗА: ремонт, башни";
+        baseButton.GetComponent<Image>().color = new Color(1f, 0.82f, 0.45f, 1f);
         baseButtonGo = baseButton.gameObject;
-        UIFactory.Place((RectTransform)baseButton.transform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-540f, 12f), new Vector2(-280f, -12f));
+        UIFactory.Place((RectTransform)baseButton.transform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(20f, 20f), new Vector2(360f, 100f));
 
         hint = SovietUI.Body("Hint", rootRt, 20, TextAnchor.LowerCenter);
         hint.text = "Мышь с зажатой кнопкой — вращать, колесо — масштаб. Метки на грузовике — что можно поменять. Клик по варианту — примерить, покупка — отдельной кнопкой";
-        UIFactory.Place(hint.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(400f, 16f), new Vector2(-660f, 70f));
-
-        // Left: places on the truck.
-        var left = SovietUI.SidePanel("Left", rootRt);
-        left.color = new Color(1f, 1f, 1f, 0.97f);
-        UIFactory.Place(left.rectTransform, new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(20f, 90f), new Vector2(380f, -96f));
-        float y = -12f;
-        foreach (Place p in Enum.GetValues(typeof(Place)))
-        {
-            var pp = p;
-            var b = SovietUI.FlatButton("Place_" + p, left.transform, () => Select(pp, pp == Place.Mount ? mount : pp == Place.Ammo ? ammoMount : 0), out var label, 22);
-            label.text = p == Place.Skills ? "Умения" : p == Place.Platform ? "Платформа" : p == Place.Wheels ? "Колёса" : p == Place.Armor ? "Броня" : p == Place.Cargo ? "Кузов" : p == Place.Fuel ? "Топливный бак" : p == Place.Engine ? "Двигатель" : p == Place.Chassis ? "Грузовик" : p == Place.Ammo ? "Боеприпасы" : p == Place.Trailers ? "Прицепы" : p == Place.Equipment ? "Оснащение" : "Оружие";
-            UIFactory.Place((RectTransform)b.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(10f, y - 46f), new Vector2(-10f, y));
-            placeButtons.Add(b);
-            placeLabels.Add(label);
-            y -= 52f;
-            if (p == Place.Mount)
-            {
-                for (int m = 0; m < 4 + TruckTrailers.Max; m++)
-                {
-                    int index = m;
-                    var mb = SovietUI.FlatButton("Mount" + m, left.transform, () => Select(Place.Mount, index), out var ml, 17);
-                    ml.alignment = TextAnchor.MiddleLeft;
-                    UIFactory.Place((RectTransform)mb.transform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(34f, y - 40f), new Vector2(-10f, y));
-                    mountButtons.Add(mb);
-                    mountLabels.Add(ml);
-                    y -= 44f;
-                }
-                y -= 6f;
-            }
-        }
+        UIFactory.Place(hint.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(380f, 16f), new Vector2(-740f, 70f));
 
         // Right: options of the selected place, comparison and the buy button.
         var right = SovietUI.SidePanel("Right", rootRt);
         right.color = new Color(1f, 1f, 1f, 0.97f);
-        UIFactory.Place(right.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-640f, 20f), new Vector2(-20f, -96f));
+        UIFactory.Place(right.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-720f, 20f), new Vector2(-20f, -96f));
         rightRt = right.rectTransform;
+        BuildTabs(right.transform);
         placeTitle = SovietUI.Label("Title", right.transform, 26, TextAnchor.MiddleLeft);
-        UIFactory.Place(placeTitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(14f, -52f), new Vector2(-14f, -6f));
         float ry = -58f;
         for (int i = 0; i < 16; i++)
         {
@@ -1728,7 +1793,7 @@ public class GarageView : MonoBehaviour
         }
 
         // Scrollbar of the option list: a dark groove on the right edge with a plate handle (shown only when the list is longer than its rows).
-        float listTop = -58f, listBottom = -58f - 9 * 62f + 4f;
+        float listTop = -58f, listBottom = -58f - 9 * 62f + 4f;   // repositioned by UpdateScrollbar
         scrollTrack = UIFactory.Image("ScrollTrack", right.transform, new Color(0.03f, 0.04f, 0.02f, 0.75f));
         UIFactory.Place(scrollTrack.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-28f, listBottom), new Vector2(-10f, listTop));
         scrollHandle = UIFactory.Image("Handle", scrollTrack.transform, SovietUI.Amber);
@@ -1751,6 +1816,6 @@ public class GarageView : MonoBehaviour
         UIFactory.Place((RectTransform)cancelButton.transform, new Vector2(0.62f, 0f), new Vector2(1f, 0f), new Vector2(5f, 12f), new Vector2(-10f, 60f));
         removeButton = SovietUI.FlatButton("Remove", right.transform, Remove, out var removeLabel, 17);
         removeLabel.text = "Снять оружие";
-        UIFactory.Place((RectTransform)removeButton.transform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-180f, -50f), new Vector2(-10f, -10f));
+        removeButton.gameObject.SetActive(false);
     }
 }
