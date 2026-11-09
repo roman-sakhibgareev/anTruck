@@ -771,10 +771,13 @@ public class GameManager : MonoBehaviour
         // One bio orb (kill reward + any loot the thief carried) and one XP orb per ant.
         int bioDrop = Mathf.RoundToInt(ant.role.biomass * reward * biomass.economy.biomassDropMultiplier) + Mathf.Max(0, ant.stolen);
         int xpDrop = Mathf.RoundToInt(ant.role.xp * reward * xpBonus * biomass.economy.xpDropMultiplier);
+        bool wasManual = BiomassSystem.ManualDrops;
+        if (ant.manualLoot) BiomassSystem.ManualDrops = true;
         SessionLog.DropSource = "kill";
         biomass.Drop(ant.position, bioDrop);
         SessionLog.DropSource = "kill";
         biomass.DropXp(ant.position, xpDrop);
+        BiomassSystem.ManualDrops = wasManual;
         SessionLog.Event("kill", SessionLog.At(ant.position, "role", ant.Role.ToString(), "tier", ant.tier, "elite", ant.affixes != EliteAffix.None,
             "killer", killerId, "mine", killer != null && killer == localTruck, "bio", bioDrop, "xp", xpDrop));
     }

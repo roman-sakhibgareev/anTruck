@@ -459,6 +459,7 @@ public class CommandCenter : MonoBehaviour
             foreach (var a in hits)
             {
                 if (!a.alive) continue;
+                a.manualLoot = true;   // survivors that burn to death later keep manual loot too
                 float k = Mathf.Clamp01(Flat(a.position, point) / radius);
                 float damage = a.role.IsGiant
                     ? a.maxHealth * Mathf.Lerp(spec.giantNear, spec.giantFar, k) * mod
@@ -651,6 +652,8 @@ public class CommandCenter : MonoBehaviour
             liner.localRotation = Quaternion.Euler(-90f, 0f, 0f) * keep;
             if (lr.bounds.max.y > up) liner.localRotation = Quaternion.Euler(90f, 0f, 0f) * keep;
         }
+        // The liner's faces point outwards (it is a box seen from inside), so backface culling hid the whole shaft.
+        foreach (var mat in lr.materials) if (mat != null && mat.HasProperty("_Cull")) mat.SetFloat("_Cull", 0f);
         Bounds bb = lr.bounds;
         pit = liner.gameObject;
         float padTop = root.transform.position.y + 0.25f;
@@ -693,8 +696,12 @@ public class CommandCenter : MonoBehaviour
 
     static float HatchSide(Transform hatch)
     {
-        var mf = hatch != null ? hatch.GetComponent<MeshFilter>() : null;
-        return mf != null && mf.sharedMesh != null && mf.sharedMesh.bounds.center.z < 0f ? -1f : 1f;
+        // Which way the half lies from the shaft axis, in the parent's frame (the frame its localPosition slides in).
+        // The mesh-local bounds are not reliable: the FBX nodes carry a 180-degree rotation after the re-export.
+        var r = hatch != null ? hatch.GetComponent<Renderer>() : null;
+        if (r == null || hatch.parent == null) return 1f;
+        float z = hatch.parent.InverseTransformPoint(r.bounds.center).z - hatch.localPosition.z;
+        return z < 0f ? -1f : 1f;
     }
 
     void DestroyModel()

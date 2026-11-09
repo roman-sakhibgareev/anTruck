@@ -135,6 +135,7 @@ public partial class AntManager : MonoBehaviour
         public int stolen;                       // Thief: biomass taken from a truck, being carried off
         public GameObject thiefLoot;             // …shown in the jaws
         public bool suicide;                     // burst on a truck: no kill credit, no reward
+        public bool manualLoot;                  // hit by a rocket blast / its burning ground: its orbs lie where it fell (touch to take)
         // Shield ant (AntManager.Shield / AnthillSystem.Shield): its place in the wall and what it is doing there
         public ShieldSlot shieldSlot;
         public int shieldPhase;                  // ShieldPhase: 0 free
@@ -3690,6 +3691,7 @@ public partial class AntManager : MonoBehaviour
         a.fuseTimer = 0f;
         a.fuseLit = a.fuseFlash = false;
         a.suicide = false;
+        a.manualLoot = false;
         a.stolen = 0;
         a.thiefLoot = null;
         a.burrow = 0;

@@ -333,12 +333,18 @@ public class NukeFx : MonoBehaviour
                 {
                     var ant = fireHits[k];
                     if (!ant.alive) continue;
+                    ant.manualLoot = true;   // nuke / Iskander / cluster kills never pull their orbs in
                     antMgr.ApplyBurn(ant, 3f, 0.05f, f.sourceId);
                     WorldActions.ApplyDamage(ant.id, ant.maxHealth * f.pct * 0.5f * fade, f.sourceId);
                 }
                 DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;
             }
-            if (AnthillSystem.Instance != null) AnthillSystem.Instance.BurnHillsPercent(f.center, f.radius, f.pct * 0.5f * fade, 2f, f.sourceId);
+            if (AnthillSystem.Instance != null)
+            {
+                BiomassSystem.ManualDrops = true;
+                AnthillSystem.Instance.BurnHillsPercent(f.center, f.radius, f.pct * 0.5f * fade, 2f, f.sourceId);
+                BiomassSystem.ManualDrops = false;
+            }
             foreach (var truck in TruckEntity.All)
             {
                 if (truck == null || !truck.IsAlive || truck.Health == null) continue;
