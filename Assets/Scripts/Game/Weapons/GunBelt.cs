@@ -8,12 +8,19 @@ using UnityEngine;
 public static class GunBelt
 {
     // Per family: receiver (w, h, len), ammo box (w, h, len), jacket radius (0 = none), barrel radius, coax (wider columns).
-    struct Fam { public float rw, rh, rl, bw, bh, bl, jr, r; public bool coax; }
+    struct Fam { public float rw, rh, rl, bw, bh, bl, jr, r, gx, bxo; public bool coax; }   // gx / bxo: explicit gun column x and box offset from it (0 = derive)
 
     static bool TryFamily(string prefix, out Fam f, out int n)
     {
         f = default; n = 1;
         if (string.IsNullOrEmpty(prefix)) return false;
+        // Rotary gun (W05 / W06 twin): box on the -x side of each gun, centre 0.135 from the barrel axis.
+        if (prefix.StartsWith("W05_Minigun") || prefix.StartsWith("W06_Minigun"))
+        {
+            f = new Fam { rw = 0.17f, rh = 0.15f, rl = 0.31f, bw = 0.13f, bh = 0.15f, bl = 0.20f, jr = 0.075f, r = 0.05f, gx = prefix.StartsWith("W06") ? 0.16f : 0f, bxo = 0.135f };
+            n = prefix.StartsWith("W06") ? 2 : 1;
+            return true;
+        }
         int x = prefix.LastIndexOf("_x");
         if (x < 0 || !int.TryParse(prefix.Substring(x + 2), out n)) return false;
         string fam = prefix.Substring(0, x);
@@ -55,8 +62,8 @@ public static class GunBelt
         for (int col = 0; col < (n == 1 ? 1 : 2); col++)
         {
             float side = n == 1 ? singleSide : (col == 0 ? -1f : 1f);
-            float colX = n == 1 ? 0f : side * sx;
-            float boxX = n == 1 ? singleSide * (f.rw / 2f + f.bw / 2f + 0.012f) : colX + side * (pitchW / 2f + f.bw / 2f + 0.012f);
+            float colX = n == 1 ? 0f : side * (f.gx > 0f ? f.gx : sx);
+            float boxX = f.bxo > 0f ? colX + (n == 1 ? singleSide : side) * f.bxo : n == 1 ? singleSide * (f.rw / 2f + f.bw / 2f + 0.012f) : colX + side * (pitchW / 2f + f.bw / 2f + 0.012f);
             float boxH = f.bh * (n == 4 ? 1.6f : 1f);
             int rows = n == 4 ? 2 : 1;
             for (int row = 0; row < rows; row++)
@@ -87,14 +94,15 @@ public static class GunBelt
         for (int i = 0; i < rounds; i++)
         {
             float y = -step * (i + 0.5f);
-            // The strip leaves the box outward, then falls straight down.
+            // The strip leaves the box outward, then falls straight down; every round points along the barrel (+z).
             float bend = side * Mathf.Max(0f, 1f - i * 0.5f) * size * 0.35f;
-            float x0 = bend;                                    // rear end of the round (link side)
-            Piece(pivot, PrimitiveType.Cube, new Vector3(x0 + side * linkLen * 0.5f, y, 0f), new Vector3(linkLen, step * 0.97f, d * 1.3f), link);
-            var cs = Piece(pivot, PrimitiveType.Cylinder, new Vector3(x0 + side * (linkLen * 0.3f + caseLen * 0.5f), y, 0f), new Vector3(d * 0.96f, caseLen * 0.5f, d * 0.96f), brass);
-            cs.localRotation = Quaternion.Euler(0f, 0f, 90f);
-            float xf = x0 + side * (linkLen * 0.3f + caseLen);  // case mouth: the bullet starts here
-            bullets[i] = AddBullet(pivot, bulletModel, new Vector3(xf, y, 0f), side, bulletLen, d * 0.9f, brass);
+            float z0 = -(linkLen + caseLen) * 0.5f;             // rear end of the round (link side)
+            Piece(pivot, PrimitiveType.Cube, new Vector3(bend, y, z0 + linkLen * 0.5f), new Vector3(d * 1.3f, step * 0.97f, linkLen), link);
+            var cs = Piece(pivot, PrimitiveType.Cylinder, new Vector3(bend, y, z0 + linkLen * 0.3f + caseLen * 0.5f), new Vector3(d * 0.96f, caseLen * 0.5f, d * 0.96f), brass);
+            cs.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            float zf = z0 + linkLen * 0.3f + caseLen;           // case mouth
+            // The bullet sits inside the case: its rear half is hidden in the brass, the front half sticks out.
+            bullets[i] = AddBullet(pivot, bulletModel, new Vector3(bend, y, zf - bulletLen * 0.5f), bulletLen, d * 0.8f, brass);
         }
         if (ammo != null)
         {
@@ -104,12 +112,12 @@ public static class GunBelt
     }
 
     // One bullet: the projectile model rotated nose (+Y) outward and scaled to 'length'; a plain brass cylinder without a model.
-    static Renderer[] AddBullet(Transform pivot, GameObject model, Vector3 basePos, float side, float length, float width, Material brass)
+    static Renderer[] AddBullet(Transform pivot, GameObject model, Vector3 basePos, float length, float width, Material brass)
     {
         if (model == null)
         {
-            var b = Piece(pivot, PrimitiveType.Cylinder, basePos + new Vector3(side * length * 0.5f, 0f, 0f), new Vector3(length * 0.3f, length * 0.5f, length * 0.3f), brass);
-            b.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            var b = Piece(pivot, PrimitiveType.Cylinder, basePos + new Vector3(0f, 0f, length * 0.5f), new Vector3(length * 0.3f, length * 0.5f, length * 0.3f), brass);
+            b.localRotation = Quaternion.Euler(90f, 0f, 0f);
             return new[] { b.GetComponent<Renderer>() };
         }
         var holder = new GameObject("Bullet").transform;
@@ -122,8 +130,8 @@ public static class GunBelt
         float k = 1f, wk = 1f, baseOffset = 0f;
         if (LocalBounds(holder, out var b2) && b2.size.y > 0.0001f) { k = length / b2.size.y; wk = width / Mathf.Max(0.0001f, Mathf.Max(b2.size.x, b2.size.z)); baseOffset = b2.min.y * k; }
         holder.localScale = new Vector3(wk, k, wk);   // as long as asked, as thick as the case
-        holder.localRotation = Quaternion.Euler(0f, 0f, -90f * side);   // +Y nose -> outward
-        holder.localPosition = basePos - new Vector3(side * baseOffset, 0f, 0f);   // base of the model on the case mouth
+        holder.localRotation = Quaternion.Euler(90f, 0f, 0f);   // +Y nose -> forward (+z, the barrel direction)
+        holder.localPosition = basePos - new Vector3(0f, 0f, baseOffset);   // base of the model on the case mouth
         return inst.GetComponentsInChildren<Renderer>();
     }
 
