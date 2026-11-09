@@ -17,8 +17,9 @@ public class SlotMachine : MonoBehaviour
     public static SlotMachine Instance { get; private set; }
 
     [Header("Rules")]
-    [Tooltip("Biomass from the base storage per spin.")]
-    public int price = 50;
+    [Tooltip("Biomass from the base storage for the first spin; every spin made this session adds +1.")]
+    public int basePrice = 50;
+    public int price => basePrice + totalRolls;
     [Tooltip("Every tier above Common is this many times less likely than in a level-up roll.")]
     public float rigDivisor = 2f;
 

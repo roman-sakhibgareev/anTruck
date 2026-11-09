@@ -68,3 +68,4 @@ Correction (2026-11-09): earlier versions of this doc listed the level-up odds a
 - 2026-11-09: spin animations (scrolling reels, bounce, tier flash, shake), skip on second press, history of 20; slot divisor 3 -> 2; odds table corrected to the sequential-roll numbers.
 - 2026-11-09: card name in the result is cream (was amber, read like Legendary); odds line shows 3 decimals; history rows carry the rolled stat value ("+7.4%", sign from the description) and the list has more side padding (240 wide in the 320 board).
 - 2026-11-09: pity bonus (x+0.25 per 3 misses), live odds + bonus line, roll totals per rarity in the history board. Not play-tested.
+- 2026-11-09: spin price rises +1 bio per spin made this session (`price = basePrice + totalRolls`, first spin 50, spin 100 = 149, no cap). Session-only like the pity counter (resets on restart); daily/saved reset undecided. Not play-tested.
