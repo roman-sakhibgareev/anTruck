@@ -294,7 +294,7 @@ public class CommandCenter : MonoBehaviour
             {
                 float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-2f, 0f, clock));
                 float tailDepth = flightKind == WarheadKind.Cluster ? 7.5f : flightKind == WarheadKind.Iskander ? 6.5f : 8.5f;
-                missile.SetPositionAndRotation(new Vector3(from.x, Mathf.Lerp(from.y - tailDepth - 8f, from.y, k), from.z), Quaternion.LookRotation(Vector3.up));
+                missile.SetPositionAndRotation(new Vector3(from.x, Mathf.Lerp(from.y - tailDepth - 5f, from.y, k), from.z), Quaternion.LookRotation(Vector3.up));
                 if (missileFlame != null) missileFlame.localScale = new Vector3(1f, 1f, 0.05f);
                 if (!missile.gameObject.activeSelf) missile.gameObject.SetActive(true);
             }
@@ -623,36 +623,61 @@ public class CommandCenter : MonoBehaviour
         ApplyHatch();
     }
 
-    // The pad under the hatch is solid, so opening the hatch showed bare concrete. A black opening is laid on the pad
-    // over the hatch footprint (shown only while open), and the missile now rises out of it before flying.
-    float pitY;
+    // The silo is a real shaft: CC_Complex has the opening cut in the pad plus the CC_SiloPit liner (walls, floor, ribs).
+    // The terrain under the pad is cut open (holes) so the shaft is not filled with ground, and an invisible collider
+    // closes the opening and the hole spill so the truck keeps driving over it.
+    bool[,] savedHoles;
+    int savedHoleX, savedHoleY;
+    TerrainData holeData;
+    GameObject pitCap;
+
     void BuildPit()
     {
         pit = null;
-        if (hatchA == null) return;
-        Bounds bb = default;
-        bool any = false;
-        foreach (var h in new[] { hatchA, hatchB })
+        RestoreHoles();
+        Transform liner = null;
+        foreach (var t in root.GetComponentsInChildren<Transform>(true)) if (t.name == "CC_SiloPit") { liner = t; break; }
+        if (liner == null) return;
+        var lr = liner.GetComponent<Renderer>();
+        if (lr == null) return;
+        Bounds bb = lr.bounds;
+        pit = liner.gameObject;
+        float padTop = root.transform.position.y + 0.25f;
+        Bounds cap = bb;
+        var ants = AntManager.Instance;
+        var terr = ants != null ? ants.terrain : null;
+        if (terr != null && terr.terrainData != null)
         {
-            if (h == null) continue;
-            foreach (var r in h.GetComponentsInChildren<Renderer>())
+            var td = terr.terrainData;
+            Vector3 o = terr.transform.position;
+            int res = td.holesResolution;
+            float cw = td.size.x / res, ch = td.size.z / res;
+            int x0 = Mathf.Max(0, Mathf.FloorToInt((bb.min.x - o.x) / cw)), x1 = Mathf.Min(res - 1, Mathf.FloorToInt((bb.max.x - o.x) / cw));
+            int y0 = Mathf.Max(0, Mathf.FloorToInt((bb.min.z - o.z) / ch)), y1 = Mathf.Min(res - 1, Mathf.FloorToInt((bb.max.z - o.z) / ch));
+            if (x1 >= x0 && y1 >= y0)
             {
-                if (!any) { bb = r.bounds; any = true; } else bb.Encapsulate(r.bounds);
+                holeData = td;
+                savedHoleX = x0; savedHoleY = y0;
+                savedHoles = td.GetHoles(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
+                td.SetHoles(x0, y0, new bool[y1 - y0 + 1, x1 - x0 + 1]);   // false = hole
+                Vector3 mn = new Vector3(o.x + x0 * cw, 0f, o.z + y0 * ch), mx = new Vector3(o.x + (x1 + 1) * cw, 0f, o.z + (y1 + 1) * ch);
+                cap = new Bounds(new Vector3((mn.x + mx.x) * 0.5f, padTop, (mn.z + mx.z) * 0.5f), new Vector3(mx.x - mn.x, 0f, mx.z - mn.z));
             }
         }
-        if (!any) return;
-        pitY = bb.min.y + 0.04f;
-        pit = GameObject.CreatePrimitive(PrimitiveType.Quad);
-        Destroy(pit.GetComponent<Collider>());
-        pit.name = "SiloPit";
-        pit.transform.SetParent(root.transform, true);
-        pit.transform.position = new Vector3(bb.center.x, pitY, bb.center.z);
-        pit.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-        pit.transform.localScale = new Vector3(bb.size.x * 0.96f, bb.size.z * 0.96f, 1f);
-        var mr = pit.GetComponent<Renderer>();
-        mr.sharedMaterial = MissileMat("SiloPit", new Color(0.015f, 0.012f, 0.01f), true);
-        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        pit.SetActive(false);
+        pitCap = new GameObject("SiloPitCap");
+        pitCap.transform.SetParent(root.transform, true);
+        pitCap.transform.position = new Vector3(cap.center.x, padTop - 0.5f, cap.center.z);
+        pitCap.transform.rotation = Quaternion.identity;
+        var box = pitCap.AddComponent<BoxCollider>();
+        box.size = new Vector3(cap.size.x, 1f, cap.size.z);
+    }
+
+    void RestoreHoles()
+    {
+        if (savedHoles != null && holeData != null) holeData.SetHoles(savedHoleX, savedHoleY, savedHoles);
+        savedHoles = null; holeData = null;
+        if (pitCap != null) Destroy(pitCap);
+        pitCap = null;
     }
 
     static float HatchSide(Transform hatch)
@@ -663,6 +688,7 @@ public class CommandCenter : MonoBehaviour
 
     void DestroyModel()
     {
+        RestoreHoles();
         if (root != null) Destroy(root);
         root = null;
         dish = hatchA = hatchB = null;
@@ -881,7 +907,6 @@ public class CommandCenter : MonoBehaviour
     void ApplyHatch()
     {
         if (hatchA == null) return;
-        if (pit != null) pit.SetActive(hatchOpen > 0.02f);
         float slide = hatchOpen * 5.4f;
         hatchA.localPosition = hatchBaseA + Vector3.forward * (hatchDirA * slide);
         if (hatchB != null) hatchB.localPosition = hatchBaseB + Vector3.forward * (hatchDirB * slide);
@@ -900,6 +925,9 @@ public class CommandCenter : MonoBehaviour
 
     void OnDestroy()
     {
+        RestoreHoles();
         if (Instance == this) Instance = null;
     }
+
+    void OnApplicationQuit() { RestoreHoles(); }
 }
