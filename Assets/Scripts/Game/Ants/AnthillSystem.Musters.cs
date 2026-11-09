@@ -315,7 +315,7 @@ public partial class AnthillSystem
         {
             var h = order[i];
             h.raidTarget = Mathf.Clamp(h.raidTarget, baseSize, hillCap);
-            int n = Mathf.Min(Mathf.FloorToInt(h.raidTarget + 0.001f), cap - sent, SpareSoldiers(h));
+            int n = Mathf.Min(Mathf.FloorToInt(h.raidTarget + 0.001f), cap - sent, SpareSoldiers(h), settings.GiantKindWave(h.giantKind));
             if (n < 1) continue;
             var r = CreateRaid(h.position + RandomOffset(h.radius + 10f), n, 0, h.id);
             r.allGiants = true;      // the attackers are real giants; the hill keeps its ordinary guards (+ its share of giants)

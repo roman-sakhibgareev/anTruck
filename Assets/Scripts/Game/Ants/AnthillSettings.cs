@@ -701,8 +701,11 @@ public class AnthillSettings : ScriptableObject
     public float hiveTitanProgress = 0.2f;
     public float hiveHorrorProgress = 0.5f;
     [Tooltip("Giant raids on the map at once (0 = no cap) and the most giants one raid may merge into (0 = no cap).")]
-    public int maxGiantRaids = 6;
-    public int giantRaidMax = 3;
+    public int maxGiantRaids = 3;
+    public int giantRaidMax = 2;
+    [Tooltip("Per giant type (Brute, Titan, Horror): most hives alive at once, and most giants of that type one hill sends in a wave.")]
+    public int[] hiveKindMax = { 12, 5, 2 };
+    public int[] giantKindWaveMax = { 6, 2, 1 };
     [Tooltip("Giants never raid alone, they join ordinary musters as leaders: giants one hive sends at first, most giants in one wave, one giant per this many ants of the wave at most, and how far (m) from the muster a giant hive still sends them.")]
     public int giantWaveBase = 1;
     public int giantWaveMax = 6;
@@ -863,7 +866,13 @@ public class AnthillSettings : ScriptableObject
     public float HiveHorrorAt => hiveHorrorProgress > 0f ? hiveHorrorProgress : 0.5f;
     public int MegaMinLevel(int tier) => megaMinLevels != null && megaMinLevels.Length >= 3 && megaMinLevels[tier - 1] > 0 ? megaMinLevels[tier - 1] : 3 * tier;
     public float MegaScale(int kind) => megaTierScale != null && megaTierScale.Length >= 3 && megaTierScale[Mathf.Clamp(kind, 0, 2)] > 0f ? megaTierScale[Mathf.Clamp(kind, 0, 2)] : (kind <= 0 ? 0.7f : kind == 1 ? 1f : 1.5f);
-    public int MegaMax(int tier) => megaMaxPerTier != null && megaMaxPerTier.Length >= 3 && megaMaxPerTier[tier - 1] > 0 ? megaMaxPerTier[tier - 1] : (tier == 1 ? 16 : tier == 2 ? 8 : 4);
+    public int MegaMax(int tier)
+    {
+        int m = megaMaxPerTier != null && megaMaxPerTier.Length >= 3 && megaMaxPerTier[tier - 1] > 0 ? megaMaxPerTier[tier - 1] : (tier == 1 ? 16 : tier == 2 ? 8 : 4);
+        return Mathf.Min(m, HiveKindMax(tier - 1));
+    }
+    public int HiveKindMax(int kind) => hiveKindMax != null && kind >= 0 && kind < hiveKindMax.Length && hiveKindMax[kind] > 0 ? hiveKindMax[kind] : (kind == 0 ? 12 : kind == 1 ? 5 : 2);
+    public int GiantKindWave(int kind) => giantKindWaveMax != null && kind >= 0 && kind < giantKindWaveMax.Length && giantKindWaveMax[kind] > 0 ? giantKindWaveMax[kind] : (kind == 0 ? 6 : kind == 1 ? 2 : 1);
     public float MegaRoom => megaRoomFactor > 0f ? megaRoomFactor : 0.2f;
     public float MegaMorph => megaMorphSeconds > 0f ? megaMorphSeconds : 8f;
     public float MegaConsume => megaConsumeShare > 0f ? megaConsumeShare : 0.5f;

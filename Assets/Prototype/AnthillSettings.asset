@@ -892,7 +892,7 @@ MonoBehaviour:
   hiveCoverArc: 60
   abominationShields: 2
   abominationMinHills: 2
-  maxAbominations: 20
+  maxAbominations: 12
   megaEnabled: 1
   legacyEdgeHives: 0
   megaQuietSeconds: 240
@@ -918,8 +918,8 @@ MonoBehaviour:
   hiveBuildInterval: 90
   hiveTitanProgress: 0.2
   hiveHorrorProgress: 0.5
-  maxGiantRaids: 6
-  giantRaidMax: 3
+  maxGiantRaids: 3
+  giantRaidMax: 2
   giantWaveBase: 1
   giantWaveMax: 6
   giantLeadEvery: 20

@@ -537,6 +537,7 @@ public partial class AnthillSystem
         if (pos.x - radius < mapMin.x || pos.x + radius > mapMax.x || pos.z - radius < mapMin.y || pos.z + radius > mapMax.y) return false;
         // A freshly cleared POI or an outpost (TOWNS.md).
         if (TownSystem.BlocksSettle(pos)) return false;
+        if (RadiationZones.Contains(pos, radius)) return false;   // fresh nuke ground
         for (int i = 0; i < anthills.Count; i++)
         {
             var h = anthills[i];
@@ -563,7 +564,10 @@ public partial class AnthillSystem
     // workers stay; the young queen becomes the brood mother.
     void CompleteHive(Expedition e)
     {
-        var h = CreateAnthill(e.target, 1, 0, -1f, true);
+        // Per-type cap: a full Horror/Titan type falls back to the next lighter one.
+        int kind = settings.HiveVariantAt(e.target);
+        while (kind > 0 && HiveCountOfKind(kind) >= settings.HiveKindMax(kind)) kind--;
+        var h = CreateAnthill(e.target, 1, 0, -1f, true, kind, e.reason ?? "hive", e.parentId);
         h.colonyId = e.colonyId;
         h.queenYaw = e.queenYaw;
         h.counts[(int)AntRoleType.Worker] = e.Workers;
