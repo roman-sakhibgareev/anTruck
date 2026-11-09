@@ -91,6 +91,7 @@ public class TruckLoadout : MonoBehaviour
         stats.SetModifiers(SourceKey(part.slot), StackedModifiers(part));
         if (part.slot == PartSlot.Wheels) stats.SetTire(part.tire);
         if (part.slot == PartSlot.Magnet) stats.OrbRadiusGarageMultiplier = 1f + part.orbRadiusBonus;
+        if (part.slot == PartSlot.SkillAmp) stats.SkillRadiusGarageMultiplier = 1f + part.skillRadiusBonus;
         if (visuals != null) visuals.Apply(part);
         SyncState();
         Changed?.Invoke();

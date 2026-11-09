@@ -2,7 +2,7 @@ using UnityEngine;
 
 // Append only (saved as the index of TruckState.parts). Magnet / Revive: garage "Оснащение" page (GARAGE_EQUIPMENT.md).
 // Dozer: ram bars / dozer blades, garage "Броня" page (DOZER.md).
-public enum PartSlot { Wheels, Weapon, Armor, Cargo, Fuel, Magnet, Revive, NightVision, Optics, Dozer }
+public enum PartSlot { Wheels, Weapon, Armor, Cargo, Fuel, Magnet, Revive, NightVision, Optics, Dozer, SkillAmp }
 
 public enum PartVisual { None, Cannon, MachineGun, LightArmor, HeavyArmor, FuelTank1, FuelTank2, FuelTank3 }
 
@@ -117,6 +117,8 @@ public class TruckPart : ScriptableObject
     public TireProfile tire = new TireProfile();
     [Tooltip("Magnet slot only: orb pickup radius bonus (0.15 = +15%), multiplied with the orb-radius cards.")]
     public float orbRadiusBonus;
+    [Tooltip("SkillAmp slot only: radius bonus of every area skill (frost, thunder, fire nova), 0.2 = +20%.")]
+    public float skillRadiusBonus;
     [Tooltip("Revive slot only: lethal hits survived per hangar visit (GARAGE_EQUIPMENT.md).")]
     public int reviveCharges;
     [Tooltip("NightVision slot only: 1 = green single tube, 2 = green-blue four tubes (NVG.md).")]
@@ -140,6 +142,7 @@ public class TruckPart : ScriptableObject
             case PartSlot.NightVision: return "Ночное видение";
             case PartSlot.Optics: return "Оптика";
             case PartSlot.Dozer: return "Отвал";
+            case PartSlot.SkillAmp: return "Усилитель умений";
             default: return slot.ToString();
         }
     }

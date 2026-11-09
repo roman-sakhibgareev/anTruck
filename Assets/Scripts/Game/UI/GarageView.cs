@@ -274,6 +274,7 @@ public class GarageView : MonoBehaviour
                 AddEquipment(PartSlot.Revive, "Второе дыхание", "переживает смертельный удар; заряды обновляются в ангаре");
                 AddEquipment(PartSlot.NightVision, "Ночное видение", "видно в темноте");
                 AddEquipment(PartSlot.Optics, "Оптика", "дальность всех орудий");
+                AddEquipment(PartSlot.SkillAmp, "Усилитель умений", "радиус льда, грома и огня");
                 break;
             case Place.Chassis:
                 foreach (var spec in TruckSpecs.Listed(game.baseController)) options.Add(new Option { chassis = spec });
@@ -648,7 +649,7 @@ public class GarageView : MonoBehaviour
         return "-";
     }
 
-    static bool IsEquipment(PartSlot slot) => slot == PartSlot.Magnet || slot == PartSlot.Revive || slot == PartSlot.NightVision || slot == PartSlot.Optics;
+    static bool IsEquipment(PartSlot slot) => slot == PartSlot.Magnet || slot == PartSlot.Revive || slot == PartSlot.NightVision || slot == PartSlot.Optics || slot == PartSlot.SkillAmp;
 
     // Position of the part in its slot's catalog order (the default part is 0).
     int TierIndex(TruckPart part) => part != null ? catalog.ForSlot(part.slot).IndexOf(part) : 0;
@@ -1203,6 +1204,7 @@ public class GarageView : MonoBehaviour
         if (p.slot == PartSlot.Magnet) return $"радиус сбора био и опыта +{Mathf.RoundToInt(p.orbRadiusBonus * 100f)}%";
         if (p.slot == PartSlot.Revive) return $"переживает смертельный удар: {p.reviveCharges} {Charges(p.reviveCharges)} (разово)";
         if (p.slot == PartSlot.NightVision) return p.nvgLevel >= 2 ? "зелёно-синее изображение, 4 трубки, клавиша X" : "зелёное изображение, 1 трубка, клавиша X";
+        if (p.slot == PartSlot.SkillAmp) return $"радиус льда, грома и огня +{Mathf.RoundToInt(p.skillRadiusBonus * 100f)}%";
         if (p.slot == PartSlot.Optics) return $"дальность всех орудий +{Mathf.RoundToInt(p.modifiers[0].value * 100f)}%";
         if (p.slot == PartSlot.Dozer)
         {

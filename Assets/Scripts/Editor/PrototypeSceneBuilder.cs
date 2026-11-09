@@ -892,6 +892,11 @@ public static class PrototypeSceneBuilder
             OpticsPart("optics_t1", "Оптика I", 450, false, 0.05f),
             OpticsPart("optics_t2", "Оптика II", 1500, false, 0.10f),
             OpticsPart("optics_t3", "Оптика III", 3750, false, 0.15f),
+            // Skill amplifier: radius of frost / thunder / fire nova. One tier installed (no stacking).
+            SkillAmpPart("skillamp_none", "Без усилителя", 0, true, 0f),
+            SkillAmpPart("skillamp_t1", "Усилитель умений I", 400, false, 0.15f),
+            SkillAmpPart("skillamp_t2", "Усилитель умений II", 1200, false, 0.30f),
+            SkillAmpPart("skillamp_t3", "Усилитель умений III", 3000, false, 0.50f),
             // Dozer (DOZER.md): ram bonuses per tier live in TruckDozer; the parts carry the price and the speed cost.
             DozerPart("dozer_none", "Без отвала", 0, true, 0f),
             DozerPart("dozer_t1", "Таранные брусья", 265, false, 0f),
@@ -950,6 +955,15 @@ public static class PrototypeSceneBuilder
         part.modifiers = rangeBonus > 0f
             ? new[] { new StatModifier(StatType.Range, ModifierKind.Percent, rangeBonus) }
             : new StatModifier[0];
+        EditorUtility.SetDirty(part);
+        return part;
+    }
+
+    // Skill amplifier parts are re-seeded on every rebuild: area skill radius bonus (not a stat modifier).
+    static TruckPart SkillAmpPart(string id, string displayName, int price, bool isDefault, float radiusBonus)
+    {
+        var part = EquipmentPart(id, PartSlot.SkillAmp, displayName, price, isDefault, 0f, 0);
+        part.skillRadiusBonus = radiusBonus;
         EditorUtility.SetDirty(part);
         return part;
     }

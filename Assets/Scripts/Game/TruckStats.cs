@@ -251,6 +251,8 @@ public class TruckStats : MonoBehaviour
     // absorbed XpRadius) times the garage factor. The garage upgrade sets OrbRadiusGarageMultiplier.
     public float OrbRadiusCardMultiplier => 1f + CardSum(UpgradeType.BioRadius);
     public float OrbRadiusGarageMultiplier { get; set; } = 1f;
+    // Garage "Усилитель умений": one factor on the radius of every area skill (TruckSkills).
+    public float SkillRadiusGarageMultiplier { get; set; } = 1f;
     public float OrbPickupRadiusMultiplier => OrbRadiusCardMultiplier * OrbRadiusGarageMultiplier;
 
     // Crit chance is a total over 3 levels: 0-100% rolls x1.5, 100-200% means every hit crits x1.5 and the

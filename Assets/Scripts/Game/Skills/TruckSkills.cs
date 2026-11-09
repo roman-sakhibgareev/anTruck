@@ -127,11 +127,13 @@ public class TruckSkills : MonoBehaviour
 
     public float CaltropsSeconds => SkillInfo.CaltropsDropSeconds * (1f + Sum(UpgradeType.CaltropsDuration));
     public float CaltropsDamageFactor => DamageFactor(UpgradeType.CaltropsDamage);
-    public float FrostRadius => SkillInfo.FrostRadius * (1f + Sum(UpgradeType.FrostRadius));
+    // Garage "Усилитель умений" factor on every area skill radius.
+    float AreaFactor => Stats != null ? Stats.SkillRadiusGarageMultiplier : 1f;
+    public float FrostRadius => SkillInfo.FrostRadius * (1f + Sum(UpgradeType.FrostRadius)) * AreaFactor;
     public float FrostFactor => 1f + Sum(UpgradeType.FrostDuration);
-    public float ThunderRadius => SkillInfo.ThunderRadius * (1f + Sum(UpgradeType.ThunderRadius));
+    public float ThunderRadius => SkillInfo.ThunderRadius * (1f + Sum(UpgradeType.ThunderRadius)) * AreaFactor;
     public float ThunderDamage => SkillInfo.ThunderDamage * DamageFactor(UpgradeType.ThunderDamage);
-    public float FireNovaRadius => SkillInfo.FireNovaRadius * (1f + Sum(UpgradeType.FireRadius));
+    public float FireNovaRadius => SkillInfo.FireNovaRadius * (1f + Sum(UpgradeType.FireRadius)) * AreaFactor;
     public float FireNovaSeconds => SkillInfo.FireNovaSeconds * (1f + Sum(UpgradeType.FireDuration));
     public float FireNovaDamageFactor => DamageFactor(UpgradeType.FireDamage);
     public float NitroSeconds => SkillInfo.NitroSeconds * (1f + Sum(UpgradeType.NitroDuration));
