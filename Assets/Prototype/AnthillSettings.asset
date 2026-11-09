@@ -874,7 +874,7 @@ MonoBehaviour:
   - {x: 1, y: 3}
   - {x: 2, y: 4}
   - {x: 3, y: 5}
-  startEdgeLevels: {x: 4, y: 5}
+  startEdgeLevels: {x: 2, y: 3}
   poiPriority: 0.8
   poiHillArea: 70
   poiHillSpacing: 36
