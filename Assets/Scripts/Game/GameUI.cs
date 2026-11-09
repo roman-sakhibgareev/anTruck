@@ -845,6 +845,7 @@ public class GameUI : MonoBehaviour
 
         streakHud = new KillStreakHud(h);
         questHud = new StartQuestHud(h);
+        if (h.gameObject.GetComponent<StructureHpBars>() == null) h.gameObject.AddComponent<StructureHpBars>();
         taskHud = new TaskTrackerHud(h);
         gauges = new DriveGauges(h);
         BuildLevelUpPanel(h);
