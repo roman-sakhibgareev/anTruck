@@ -651,6 +651,26 @@ public class TruckTrailers : MonoBehaviour
         if (any) Persist();
     }
 
+    // Auto-repair from the Regen cards also heals the trailers (same fraction of max HP per second as the truck).
+    float regenPersistTimer;
+    void RegenTick(float dt)
+    {
+        if (dt <= 0f || entity == null || entity.Stats == null || !entity.Stats.HasRegen) return;
+        float rate = entity.Stats.RegenPerSecond * dt;
+        bool any = false;
+        for (int i = 0; i < trailers.Count; i++)
+        {
+            if (trailers[i].health <= 0f) continue;
+            float max = MaxHealthOf(i);
+            if (trailers[i].health >= max) continue;
+            trailers[i].health = Mathf.Min(max, trailers[i].health + max * rate);
+            any = true;
+        }
+        if (!any) return;
+        regenPersistTimer += dt;
+        if (regenPersistTimer >= 1f) { regenPersistTimer = 0f; Persist(); }
+    }
+
     public void RepairFull()
     {
         for (int i = 0; i < trailers.Count; i++) trailers[i].health = MaxHealthOf(i);
@@ -762,6 +782,7 @@ public class TruckTrailers : MonoBehaviour
         if (!alive) { wasAlive = false; return; }
         if (!wasAlive) { wasAlive = true; needSnap = true; }
         float dt = Time.deltaTime;
+        RegenTick(dt);
         // Frozen time (the garage runs at timeScale 0): a trailer just built or previewed still has to be put behind the truck,
         // otherwise it stays at the world origin, inside whatever stands there.
         bool frozen = dt <= 0f;
