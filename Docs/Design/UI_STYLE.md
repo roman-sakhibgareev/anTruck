@@ -28,6 +28,7 @@ Checked by `UiAudit` (F7, or F1 > Интерфейс). Run it on every screen yo
 **Building blocks**
 - Text only through `SovietUI.Label` (Impact, titles/numbers) or `SovietUI.Body` (bold Courier, everything else). Never `UIFactory.Text`, `AddComponent<Text>` or another font in player UI (debug UI is exempt).
 - Colours from the `SovietUI` palette / `Rich` helpers; behind text on metal use `SovietUI.Inset` (`InsetColor`, one alpha). Full-screen dimmer = `SovietUI.Dim`.
+- **Scrolling lists always get a visible scrollbar** (dark groove + `SovietUI.Amber` handle, `ScrollRect.ScrollbarVisibility.AutoHide`), placed in a gap reserved beside the viewport so nothing is overlapped or pushed past the panel edge. Reference implementations: `CardsPanel`, `BestiaryScreen`, `BaseWindow`, `GarageView` (custom).
 - Backgrounds: screen/dialog = `LargePanel`; tall side panel = `SidePanel`; small HUD plate = `Panel`/`Slab`; heading banner = `RedPlate`; gauges = `DashPlate`; list rows/buttons = `Button` (menus) or `FlatButton` (garage, dense lists).
 
 **Sizes** — only `SovietUI.Size` steps (canvas px at 1920x1080, UI size 1.0):
@@ -133,3 +134,4 @@ Applies to `fontSize`, button sizes, best-fit min/max and `<size=N>` tags. Write
 - 2026-11-04: dev teleport: F7 over the open big map moves the truck to the cursor point (`MinimapUI.TeleportTo`, DevMode only; UiAudit skips F7 while the big map is open).
 
 - 2026-11-08: tried Segoe UI, user preferred Impact/Courier: reverted. Fonts stay as above.
+- 2026-11-09: scrollbar rule added; BaseWindow (base upgrades list) was the one ScrollRect without a visible bar: bar added on the right, viewport and sticky row narrowed by 26 px to make room. Not viewed in the editor.

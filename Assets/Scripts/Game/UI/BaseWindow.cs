@@ -98,12 +98,12 @@ public class BaseWindow
         var viewGo = new GameObject("Viewport", typeof(RectTransform), typeof(RectMask2D));
         var view = (RectTransform)viewGo.transform;
         view.SetParent(panel.transform, false);
-        UIFactory.Place(view, Vector2.zero, Vector2.one, new Vector2(24f, 22f), new Vector2(-24f, -ViewTop));
+        UIFactory.Place(view, Vector2.zero, Vector2.one, new Vector2(24f, 22f), new Vector2(-50f, -ViewTop));   // right gap holds the scrollbar
         viewRect = view;
         var stickyGo = new GameObject("Sticky", typeof(RectTransform));
         sticky = (RectTransform)stickyGo.transform;
         sticky.SetParent(panel.transform, false);
-        UIFactory.Place(sticky, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(30f, -ViewTop - StickyH), new Vector2(-30f, -ViewTop));
+        UIFactory.Place(sticky, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(30f, -ViewTop - StickyH), new Vector2(-56f, -ViewTop));
         var stickyList = stickyGo.AddComponent<VerticalLayoutGroup>();
         stickyList.spacing = 10f;
         stickyList.padding = new RectOffset(6, 6, 4, 0);
@@ -135,6 +135,21 @@ public class BaseWindow
         scroll.vertical = true;
         scroll.movementType = ScrollRect.MovementType.Clamped;
         scroll.scrollSensitivity = 60f;
+
+        // Visible scrollbar (groove + amber handle) right of the list; hidden while everything fits.
+        var barImg = UIFactory.Image("ScrollBar", panel.transform, new Color(0f, 0f, 0f, 0.6f));
+        UIFactory.Place(barImg.rectTransform, new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(-42f, 22f), new Vector2(-28f, -ViewTop));
+        var barArea = new GameObject("Area", typeof(RectTransform)).GetComponent<RectTransform>();
+        barArea.SetParent(barImg.transform, false);
+        UIFactory.Stretch(barArea);
+        var barHandle = UIFactory.Image("Handle", barArea, SovietUI.Amber);
+        UIFactory.Stretch(barHandle.rectTransform);
+        var sbar = barImg.gameObject.AddComponent<Scrollbar>();
+        sbar.handleRect = barHandle.rectTransform;
+        sbar.targetGraphic = barHandle;
+        sbar.direction = Scrollbar.Direction.BottomToTop;
+        scroll.verticalScrollbar = sbar;
+        scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
 
         // Preview bar at the bottom of the screen: title, camera views, buy, back.
         var barPanel = SovietUI.LargePanel("BasePreviewBar", canvas);
@@ -308,6 +323,7 @@ public class BaseWindow
             h = h * 31 + tab;
             h = h * 31 + tower;
             h = h * 31 + d.WallTier;
+            h = h * 31 + d.GarageTier;
             h = h * 31 + d.WallLayers;
             h = h * 31 + d.ThornTier;
             h = h * 31 + d.LampTier;
@@ -544,10 +560,21 @@ public class BaseWindow
         string stats = $"Прочность сегмента {Mathf.RoundToInt(d.settings.segmentHealth * cur.healthMultiplier)}";
         if (!maxed) stats += " → " + SovietUI.Rich.Ok(Mathf.RoundToInt(d.settings.segmentHealth * d.WallTierDef(wt + 1).healthMultiplier).ToString());
         var tierCard = Card(128f);
-        Info(tierCard, $"Материал стен: уровень {wt} / {wmax} — {(wt >= 2 ? "усиленный бетон" : "обычные")}\n" + SovietUI.Rich.Small(stats, 21));
+        Info(tierCard, $"Стены Mk{wt} / Mk{wmax} — {BaseDefense.WallTierName(wt)}\n" + SovietUI.Rich.Small(stats, 21));
         int tierPrice = maxed ? 0 : d.WallTierDef(wt + 1).price;
-        if (!maxed) Look(tierCard, BasePreview.Kind.Walls, -1, $"Стены: уровень {wt + 1}", tierPrice, () => true, () => WorldActions.TryUpgradeWalls(PlayerId), () => d.SetWallTier(wt + 1));
-        Buy(tierCard, maxed ? "Максимум" : $"Усилить до {wt + 1}\n{tierPrice} био", !maxed && storage >= tierPrice, () => WorldActions.TryUpgradeWalls(PlayerId));
+        if (!maxed) Look(tierCard, BasePreview.Kind.Walls, -1, $"Стены Mk{wt + 1}", tierPrice, () => true, () => WorldActions.TryUpgradeWalls(PlayerId), () => d.SetWallTier(wt + 1));
+        Buy(tierCard, maxed ? "Максимум" : $"Стены Mk{wt + 1}\n{tierPrice} био", !maxed && storage >= tierPrice, () => WorldActions.TryUpgradeWalls(PlayerId));
+
+        // The garage itself.
+        int gt = d.GarageTier;
+        bool gMaxed = gt >= BaseDefense.MaxGarageTier;
+        var garageCard = Card(128f);
+        float gNow = d.Headquarters.maxHealth, gNext = gNow / (gt >= 2 ? d.settings.garageMk2HealthMultiplier : 1f) * d.settings.garageMk2HealthMultiplier;
+        Info(garageCard, $"Ангар Mk{gt} / Mk{BaseDefense.MaxGarageTier}\n" + SovietUI.Rich.Small(
+            $"Прочность {Mathf.RoundToInt(gNow)}" + (gMaxed ? "" : " → " + SovietUI.Rich.Ok(Mathf.RoundToInt(gNext).ToString()) + ", новые стены"), 21));
+        int gPrice = gMaxed ? 0 : d.settings.garageMk2Price;
+        if (!gMaxed) Look(garageCard, BasePreview.Kind.Garage, -1, "Ангар Mk2", gPrice, () => true, () => WorldActions.TryUpgradeGarage(PlayerId), () => d.SetGarageTier(gt + 1));
+        Buy(garageCard, gMaxed ? "Максимум" : $"Ангар Mk{gt + 1}\n{gPrice} био", !gMaxed && storage >= gPrice, () => WorldActions.TryUpgradeGarage(PlayerId));
 
         // Extra rings.
         int layers = d.WallLayers;
