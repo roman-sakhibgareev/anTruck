@@ -24,6 +24,7 @@ public class TownSiteSave
     public bool outpostLost;        // an outpost stood here and was overrun (rebuild is cheaper)
     public float outpostHp;
     public int outpostTier;         // towers bought (1-2)
+    public long[] larvaeMore;       // popped larvae 64..255
     public long larvae;             // bitmask of the wild larvae already popped (TownSystem.Larvae)
 }
 

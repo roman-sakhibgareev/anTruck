@@ -11,6 +11,23 @@ public partial class TownSystem
     const float LarvaTouch = 2.2f;
     long[] villageLarvaeMask = new long[0];
 
+    const int MaxSiteLarvae = 200;
+
+    static bool LarvaPopped(TownSiteSave s, int k)
+    {
+        if (k < 63) return (s.larvae & (1L << k)) != 0;
+        int w = (k - 63) / 63;
+        return s.larvaeMore != null && w < s.larvaeMore.Length && (s.larvaeMore[w] & (1L << ((k - 63) % 63))) != 0;
+    }
+
+    static void SetLarvaPopped(TownSiteSave s, int k)
+    {
+        if (k < 63) { s.larvae |= 1L << k; return; }
+        int w = (k - 63) / 63;
+        if (s.larvaeMore == null || s.larvaeMore.Length <= w) System.Array.Resize(ref s.larvaeMore, w + 1);
+        s.larvaeMore[w] |= 1L << ((k - 63) % 63);
+    }
+
     // Called every tick: seeds each never-infested site once per session (the save keeps which ones were popped).
     void TickLarvae()
     {
@@ -23,18 +40,18 @@ public partial class TownSystem
             var rng = new System.Random(st.index * 104729 + 7);
             int nb = 0;
             foreach (var b in st.buildings) if (b != null) nb++;
-            int count = rng.Next(nb / 2, nb + 1);   // from half of the buildings up to as many as there are buildings
-            if (count < 1) count = 1;
-            for (int k = 0; k < count && k < 62; k++)
+            int baseCount = Mathf.Max(1, rng.Next(nb / 2, nb + 1));   // half of the buildings up to as many as there are
+            int count = Mathf.Min(MaxSiteLarvae, Mathf.RoundToInt(baseCount * Mathf.Lerp(2f, 4f, (float)rng.NextDouble())));   // x2 .. x4 of that
+            for (int k = 0; k < count; k++)
             {
                 Vector3 spot = CrateSpot(st, rng);
-                if ((st.s.larvae & (1L << k)) != 0) continue;
+                if (LarvaPopped(st.s, k)) continue;
                 var egg = SecretEgg.Create(transform, SecretEgg.Kind.Small, spot, 900 + st.index * 10 + k, null, (float)rng.NextDouble() * 360f);
                 egg.wild = true;
                 egg.RefreshWild();   // size follows the brood inside (pad, larva and collider scale together)
                 int bit = k;
                 var site = st;
-                egg.onPopped = e => { site.s.larvae |= 1L << bit; larvae.Remove(e); };
+                egg.onPopped = e => { SetLarvaPopped(site.s, bit); larvae.Remove(e); };
                 SecretEgg.Wild.Add(egg);
                 larvae.Add(egg);
             }
