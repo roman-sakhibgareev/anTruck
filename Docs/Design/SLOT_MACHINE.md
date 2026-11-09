@@ -10,25 +10,25 @@ A placeholder slot machine stands inside the hangar (left of the truck lane, nea
 - `Assets/Scripts/Game/Cards/CardDefs.cs`: `Cards.RiggedChancePercent`, `Cards.RollTierRigged`.
 - Hooks: `GameUI` (HUD hint `SlotMachine.Hint`), `CardsPanel.Close()` (calls `SlotMachine.CloseOpen()` so Esc closes the screen), `MenuUI.HelpDriving` (Help line).
 - The machine creates itself at runtime (`[RuntimeInitializeOnLoadMethod]` next to the `BaseController`), child of the `Hangar` transform at hangar-local (-8.5, 0.08, 8), yaw 90 (faces the truck lane); falls back to the base root if no hangar. No scene rebuild needed.
-- Tunables (inspector/code defaults): `price` 50, `rigDivisor` 3, `useRange` 5 m, `localPosition`, `localYaw`, `maxSpeed` 6 m/s.
+- Tunables (inspector/code defaults): `price` 50, `rigDivisor` 2, `useRange` 5 m, `localPosition`, `localYaw`, `maxSpeed` 6 m/s.
 
 ## Odds
-The kind is uniform over all 21 kinds (like a level-up offer slot). Tier: Common keeps its place as the "rest", every other tier has its level-up chance divided by 3.
+The kind is uniform over all 21 kinds (like a level-up offer slot). Tier is rolled like a level-up card (`Cards.RollTierRigged`): Legendary, Epic, Rare, Uncommon are rolled one after another, rarest first, each only if the previous roll failed; no hit = Common. Per-roll chances are Legendary 0.03%, Epic 0.6%, Rare 1.5%, Uncommon 3% (`Cards.TierChance`); the slot machine divides each of them by `rigDivisor` = 2. Luck multiplies the rolls by (1 + 2 x luck). Numbers below are the real chance per tier at Luck 0 (`Cards.RiggedChancePercent`), also shown on the machine screen.
 
-| Tier | Level-up chance | Slot machine |
+| Tier | Level-up roll | Slot machine (/2) |
 |---|---|---|
-| Обычная (white) | 80.5% | **93.5%** (the rest) |
-| Необычная | 12% | 4% |
-| Редкая | 5% | 1.67% |
-| Эпическая | 2% | 0.67% |
-| Легендарная | 0.5% | 0.17% |
+| Обычная (white) | 94.94% | **97.45%** (the rest) |
+| Необычная | 2.94% | **1.48%** (~1 in 67) |
+| Редкая | 1.49% | **0.75%** (~1 in 133) |
+| Эпическая | 0.60% | **0.30%** (~1 in 333) |
+| Легендарная | 0.03% | **0.015%** (~1 in 6700) |
 
-Checked with 200k rolls: 93.4 / 4.06 / 1.69 / 0.71 / 0.17 %. The same table is shown on the screen.
+Correction (2026-11-09): earlier versions of this doc listed the level-up odds as 80.5 / 12 / 5 / 2 / 0.5% and the slot odds as 93.5 / 4 / 1.67 / 0.67 / 0.17%. Those were the old level-up table; the level-up odds had since been lowered to the sequential rolls above, and the divisor was 3 until now.
 
 ## Decisions and deviations
 | Choice | Why |
 |---|---|
-| "White has the standard chance" read as "white absorbs what the others lose" | The raw standard 80.5% plus the divided rest sums to 87%, not 100. Common as the remainder is how `RollTier` already works; effective white chance is 93.5%. If 80.5% literally was meant, the rest would need renormalising (white ~92.5%): nearly identical. |
+| Common is the remainder, rare tiers use the level-up sequential rolls divided by `rigDivisor` | Same mechanism as `RollTier`, so Luck and future tier changes carry over automatically. |
 | Card is rolled and granted at spin start, reels are decoration | Closing the screen mid-spin or a crash cannot lose a paid card. |
 | Spend from base storage, not truck cargo | Same currency as the garage ("bio" the player banks at base). |
 | Self-bootstrapping component instead of a `PrototypeSceneBuilder` entry | Avoids rebuilding/committing the big, already-dirty `SampleScene.unity`. Cost: not visible in the scene hierarchy while editing. Move into the builder when the scene is next rebuilt anyway. |
@@ -39,9 +39,15 @@ Checked with 200k rolls: 93.4 / 4.06 / 1.69 / 0.71 / 0.17 %. The same table is s
 | Moved into the hangar, E no longer blocked by `InGarage` | Inside the hangar E used to open the garage anywhere. `GameManager.ProcessActions` now skips `garage.Open()` while `SlotMachine.Hint` is set (truck within 5 m of the machine and slow), so E belongs to the machine only there; at the turntable E still opens the garage. One-line edit in a shared file. |
 | Ordinary (non-rigged) kind selection | The brief rigged rarity only. |
 
+## Spin screen animation, skip, history
+- Reels scroll (new word drops in from the top inside a clipped window), stop one after another with a bounce; the result box pops and flashes in the tier colour; Rare and above also shake the plate (harder per tier).
+- One button/key cycle: Enter / Space / button = roll, again while spinning = skip (all reels stop, result shown), again = roll. The button label shows "Пропустить" during a spin.
+- A side panel lists the last 20 rolled cards (newest first, tier-coloured), kept for the session only (static list, not saved). An entry is added when the spin is paid, the panel refreshes when the result shows.
+- Not play-tested yet; run `UiAudit` (F7) on the screen (plate shifted left by 170 to make room for the history panel).
+
 ## Known gaps
 - Not-enough-bio message, Esc close (via `CardsPanel.Close`) and the in-world E prompt were not verified live; the spin screen and a granted card were (screenshots viewed).
-- Price, odds and range are guesses; 50 bio per card at 93.5% Common may be too cheap or too dear next to level-up cards. Cards stack, so spamming is limited only by bio.
+- Price, odds and range are guesses; 50 bio per card at 97.5% Common may be too cheap or too dear next to level-up cards. Cards stack, so spamming is limited only by bio.
 - Position was checked by eye in one editor capture only (clear of turntable r 5.5 at z -3, benches at x +-10.8, door lane |x|<6); a truck driving in at speed was not tested against its collider.
 - Machine is boxes and a sphere; no sound beyond the UI click, no lever animation, no collider on parts other than base/body.
 - No autosave right after a spin (the next base entry / quit saves).
@@ -53,3 +59,4 @@ Checked with 200k rolls: 93.4 / 4.06 / 1.69 / 0.71 / 0.17 %. The same table is s
 ## Implementation log
 - 2026-10-17: fix pass: PS1 materials (was pink), moved into the hangar, E conflict with garage resolved.
 - 2026-10-17: first version (machine, spin screen, rigged odds, Help line, Blender request).
+- 2026-11-09: spin animations (scrolling reels, bounce, tier flash, shake), skip on second press, history of 20; slot divisor 3 -> 2; odds table corrected to the sequential-roll numbers.

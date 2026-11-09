@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -19,7 +20,7 @@ public class SlotMachine : MonoBehaviour
     [Tooltip("Biomass from the base storage per spin.")]
     public int price = 50;
     [Tooltip("Every tier above Common is this many times less likely than in a level-up roll.")]
-    public float rigDivisor = 3f;
+    public float rigDivisor = 2f;
 
     [Header("Placement")]
     [Tooltip("Hangar-local position of the machine (inside, left of the truck lane, clear of the turntable and benches).")]
@@ -37,6 +38,21 @@ public class SlotMachine : MonoBehaviour
     Text infoText, resultText, oddsText, spinLabel;
     readonly Text[] reelTexts = new Text[3];
     Image resultBox;
+    RectTransform plateRt, resultBoxRt, resultTextRt;
+    Text historyText;
+    Color resultBaseColor = Color.white;
+    const float PlateX = -170f;
+
+    // Animation state (unscaled time).
+    readonly bool[] reelDone = new bool[3];
+    readonly float[] doneAt = new float[3];
+    float flipStart, resultAt = -10f, shakeAt = -10f, shakeAmp;
+    Color resultFlash = Color.white;
+
+    // Last 20 rolled cards, newest first (kept for the whole session).
+    struct HistoryEntry { public CardTier tier; public string title; }
+    static readonly List<HistoryEntry> history = new List<HistoryEntry>();
+    const int HistoryMax = 20;
     bool pausedByMe;
 
     // Spin animation (unscaled time, the game is paused while the screen is open).
@@ -145,7 +161,9 @@ public class SlotMachine : MonoBehaviour
         UIFactory.Stretch(dim.rectTransform);
         panel = dim.gameObject;
         var plate = SovietUI.LargePanel("Plate", dim.transform);
-        UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1160f, 800f));
+        plateRt = plate.rectTransform;
+        UIFactory.PlaceCentered(plateRt, new Vector2(0.5f, 0.5f), new Vector2(PlateX, 0f), new Vector2(1160f, 800f));
+        BuildHistory(dim.transform);
         var banner = SovietUI.RedPlate("Banner", plate.transform);
         UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 336f), new Vector2(760f, 84f));
         var title = SovietUI.Label("Title", banner.transform, 50, TextAnchor.MiddleCenter);
@@ -166,20 +184,27 @@ public class SlotMachine : MonoBehaviour
             UIFactory.PlaceCentered(head.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, 205f), new Vector2(320f, 32f));
             var back = SovietUI.Inset("ReelBack" + i, t);
             UIFactory.PlaceCentered(back.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, 120f), new Vector2(320f, 120f));
-            var txt = SovietUI.Label("Reel" + i, t, 36, TextAnchor.MiddleCenter);
+            // Clipped window so the reel text can scroll through it.
+            var clip = new GameObject("ReelClip" + i, typeof(RectTransform), typeof(RectMask2D));
+            clip.transform.SetParent(t, false);
+            UIFactory.PlaceCentered((RectTransform)clip.transform, new Vector2(0.5f, 0.5f), new Vector2(x, 120f), new Vector2(296f, 104f));
+            var txt = SovietUI.Label("Reel" + i, clip.transform, 36, TextAnchor.MiddleCenter);
             txt.resizeTextForBestFit = true;
             txt.resizeTextMinSize = 18;
             txt.resizeTextMaxSize = 36;
             txt.text = "?";
-            UIFactory.PlaceCentered(txt.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(x, 120f), new Vector2(296f, 104f));
+            UIFactory.Stretch(txt.rectTransform);
             reelTexts[i] = txt;
         }
 
         resultBox = SovietUI.Inset("ResultBack", t);
+        resultBoxRt = resultBox.rectTransform;
+        resultBaseColor = resultBox.color;
         UIFactory.PlaceCentered(resultBox.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -70f), new Vector2(1020f, 170f));
         resultText = SovietUI.Label("Result", t, 30, TextAnchor.MiddleCenter, false);
         resultText.supportRichText = true;
         resultText.horizontalOverflow = HorizontalWrapMode.Wrap;
+        resultTextRt = resultText.rectTransform;
         UIFactory.PlaceCentered(resultText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -70f), new Vector2(980f, 150f));
 
         oddsText = SovietUI.Label("Odds", t, 19, TextAnchor.MiddleCenter, false);
@@ -204,12 +229,45 @@ public class SlotMachine : MonoBehaviour
         oddsText.text = sb.ToString();
     }
 
+    void BuildHistory(Transform parent)
+    {
+        var box = SovietUI.LargePanel("History", parent);
+        UIFactory.PlaceCentered(box.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(PlateX + 580f + 10f + 160f, 0f), new Vector2(320f, 800f));
+        var head = SovietUI.Label("HistoryHead", box.transform, 28, TextAnchor.MiddleCenter, false);
+        head.text = "ИСТОРИЯ";
+        UIFactory.PlaceCentered(head.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 360f), new Vector2(290f, 44f));
+        historyText = SovietUI.Label("HistoryList", box.transform, 20, TextAnchor.UpperLeft, false);
+        historyText.supportRichText = true;
+        historyText.horizontalOverflow = HorizontalWrapMode.Wrap;
+        historyText.verticalOverflow = VerticalWrapMode.Truncate;
+        historyText.resizeTextForBestFit = true;
+        historyText.resizeTextMinSize = 12;
+        historyText.resizeTextMaxSize = 20;
+        UIFactory.PlaceCentered(historyText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -25f), new Vector2(290f, 700f));
+    }
+
+    void RefreshHistory()
+    {
+        if (historyText == null) return;
+        if (history.Count == 0) { historyText.text = SovietUI.Rich.Mute("Пока пусто."); return; }
+        var sb = new StringBuilder();
+        for (int i = 0; i < history.Count; i++)
+        {
+            var h = history[i];
+            if (i > 0) sb.Append('\n');
+            sb.Append("<color=#").Append(SovietUI.Hex(Cards.TierColor(h.tier))).Append('>').Append(h.title).Append("</color>");
+        }
+        historyText.text = sb.ToString();
+    }
+
     void Open()
     {
         var g = GameManager.Instance;
         spinning = false;
         hasLast = false;
-        for (int i = 0; i < 3; i++) reelTexts[i].text = "?";
+        resultAt = shakeAt = -10f;
+        for (int i = 0; i < 3; i++) { reelTexts[i].text = "?"; reelTexts[i].color = SovietUI.Cream; reelDone[i] = true; doneAt[i] = -10f; }
+        RefreshHistory();
         resultText.text = SovietUI.Rich.Mute("Опустите рычаг — выпадет случайная карточка.");
         RefreshInfo(null);
         panel.SetActive(true);
@@ -235,14 +293,15 @@ public class SlotMachine : MonoBehaviour
         int bio = baseController != null ? baseController.Storage : 0;
         string cost = $"Цена: {SovietUI.Rich.Hi(price.ToString())} биомассы     На складе: {(bio >= price ? SovietUI.Rich.Ok(bio.ToString()) : SovietUI.Rich.Bad(bio.ToString()))}";
         infoText.text = warning != null ? SovietUI.Rich.Bad(warning) : cost;
-        spinLabel.text = $"Крутить — {price} био  (Enter)";
+        spinLabel.text = spinning ? "Пропустить  (Enter)" : $"Крутить — {price} био  (Enter)";
     }
 
     void TrySpin()
     {
         var g = GameManager.Instance;
         var truck = g != null ? g.LocalTruck : null;
-        if (spinning || truck == null || !truck.IsAlive || baseController == null) return;
+        if (spinning) { Skip(); return; }
+        if (truck == null || !truck.IsAlive || baseController == null) return;
         if (!baseController.TrySpend(price))
         {
             RefreshInfo($"Не хватает биомассы: нужно {price}, на складе {baseController.Storage}");
@@ -256,11 +315,33 @@ public class SlotMachine : MonoBehaviour
         lastDescription = UpgradeSystem.Describe(last, truck.Stats).description;
         truck.Stats.ApplyPick(last);
         hasLast = true;
+        history.Insert(0, new HistoryEntry { tier = last.Tier, title = Cards.Title(last.Type).ToUpperInvariant() });
+        if (history.Count > HistoryMax) history.RemoveRange(HistoryMax, history.Count - HistoryMax);
         spinning = true;
         spinTime = 0f;
         nextFlip = 0f;
+        flipStart = 0f;
+        resultAt = -10f;
+        for (int i = 0; i < 3; i++) reelDone[i] = false;
         resultText.text = "";
         RefreshInfo(null);
+        Sfx.Play2D(Sfx.Id.Click);
+    }
+
+    // Second press while spinning: stop all reels at once and show the card.
+    void Skip()
+    {
+        for (int i = 0; i < 3; i++)
+            if (!reelDone[i]) FinishReel(i);
+        spinning = false;
+        ShowResult();
+    }
+
+    void FinishReel(int i)
+    {
+        reelDone[i] = true;
+        doneAt[i] = Time.unscaledTime;
+        ShowFinal(i);
         Sfx.Play2D(Sfx.Id.Click);
     }
 
@@ -281,6 +362,7 @@ public class SlotMachine : MonoBehaviour
                 if (kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame || kb.spaceKey.wasPressedThisFrame) TrySpin();
             }
             if (spinning) Animate();
+            AnimateFx();
             return;
         }
 
@@ -302,11 +384,16 @@ public class SlotMachine : MonoBehaviour
     {
         spinTime += Time.unscaledDeltaTime;
         bool flip = spinTime >= nextFlip;
-        if (flip) nextFlip = spinTime + 0.07f;
+        if (flip)
+        {
+            nextFlip = spinTime + 0.07f;
+            flipStart = spinTime;
+        }
 
         for (int i = 0; i < 3; i++)
         {
-            if (spinTime >= stopAt[i]) { ShowFinal(i); continue; }
+            if (reelDone[i]) continue;
+            if (spinTime >= stopAt[i]) { FinishReel(i); continue; }
             if (!flip) continue;
             switch (i)
             {
@@ -333,6 +420,53 @@ public class SlotMachine : MonoBehaviour
             spinning = false;
             ShowResult();
         }
+    }
+
+    // Per-frame visual effects: scrolling reels, stop bounce, result pop + tier flash, plate shake.
+    void AnimateFx()
+    {
+        float now = Time.unscaledTime;
+        for (int i = 0; i < 3; i++)
+        {
+            float y = 0f;
+            var c = reelTexts[i].color;
+            if (!reelDone[i])
+            {
+                float ph = Mathf.Clamp01((spinTime - flipStart) / 0.07f);
+                y = Mathf.Lerp(56f, -56f, ph);   // new word drops in from the top
+                c.a = 0.7f;
+            }
+            else
+            {
+                float t = now - doneAt[i];
+                if (t >= 0f && t < 0.6f) y = 38f * Mathf.Exp(-14f * t) * Mathf.Cos(30f * t);
+                c.a = 1f;
+            }
+            reelTexts[i].rectTransform.anchoredPosition = new Vector2(0f, y);
+            reelTexts[i].color = c;
+        }
+
+        float rt2 = now - resultAt;
+        if (rt2 >= 0f && rt2 < 1.2f)
+        {
+            float pop = 1f + 0.09f * Mathf.Exp(-9f * rt2) * Mathf.Cos(20f * rt2);
+            resultBoxRt.localScale = resultTextRt.localScale = new Vector3(pop, pop, 1f);
+            resultBox.color = Color.Lerp(resultFlash, resultBaseColor, Mathf.Clamp01(rt2));
+        }
+        else
+        {
+            resultBoxRt.localScale = resultTextRt.localScale = Vector3.one;
+            resultBox.color = resultBaseColor;
+        }
+
+        float st = now - shakeAt;
+        Vector2 sh = Vector2.zero;
+        if (st >= 0f && st < 0.7f)
+        {
+            float k = shakeAmp * (1f - st / 0.7f);
+            sh = new Vector2(Mathf.Sin(st * 90f) * k, Mathf.Cos(st * 77f) * k);
+        }
+        plateRt.anchoredPosition = new Vector2(PlateX, 0f) + sh;
     }
 
     void ShowFinal(int reel)
@@ -365,6 +499,14 @@ public class SlotMachine : MonoBehaviour
             lastDescription.Replace("\n", " ") + "\n" +
             SovietUI.Rich.Ok("Карточка установлена на грузовик");
         RefreshInfo(null);
+        RefreshHistory();
+        resultAt = Time.unscaledTime;
+        resultFlash = Color.Lerp(Color.white, Cards.TierColor(last.Tier), last.Tier == CardTier.Common ? 0.15f : 0.85f);
+        if ((int)last.Tier >= 2)
+        {
+            shakeAt = resultAt;
+            shakeAmp = 4f * ((int)last.Tier - 1);
+        }
         Sfx.Play2D(Sfx.Id.Click);
     }
 }
