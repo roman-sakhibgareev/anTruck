@@ -34,7 +34,7 @@ public class GameUI : MonoBehaviour
     Image damageFlash;
     Text crosshair, aimModeText;
     GameObject levelUpPanel, deathPanel, defeatPanel;
-    Text levelUpHint;
+    Text levelUpHint, levelUpTitle;
     RectTransform hqFill;
     Text hqText, defeatText, defeatTitle, alertText;
     float lastAttackSeen = -999f;
@@ -420,8 +420,9 @@ public class GameUI : MonoBehaviour
         toastFlash = true;
     }
 
-    public void ShowLevelUp(IReadOnlyList<UpgradeSystem.Option> choices, Action<int> callback)
+    public void ShowLevelUp(IReadOnlyList<UpgradeSystem.Option> choices, Action<int> callback, int pendingLevels = 1)
     {
+        if (levelUpTitle != null) levelUpTitle.text = pendingLevels > 1 ? $"НОВЫХ УРОВНЕЙ: {pendingLevels}" : "НОВЫЙ УРОВЕНЬ";
         options = new List<UpgradeSystem.Option>(choices);
         onChoose = callback;
         for (int i = 0; i < choiceButtons.Count; i++)
@@ -863,7 +864,8 @@ public class GameUI : MonoBehaviour
         // Two separate labels (one multi-line label with a <size> tag sat off-centre): heading in the
         // upper part, hint in the lower part, both middle-centred so padding is equal at any UI scale.
         var title = SovietUI.Label("Title", banner.transform, SovietUI.Size.Big, TextAnchor.MiddleCenter);
-        title.text = "НОВЫЙ УРОВЕНЬ!";
+        title.text = "НОВЫЙ УРОВЕНЬ";
+        levelUpTitle = title;
         UIFactory.Place(title.rectTransform, new Vector2(0f, 0.42f), Vector2.one, new Vector2(16f, 0f), new Vector2(-16f, -12f));
         var hint = SovietUI.Label("Hint", banner.transform, SovietUI.Size.Row, TextAnchor.MiddleCenter);
         hint.text = "Выберите улучшение (мышь или 1 / 2 / 3)";

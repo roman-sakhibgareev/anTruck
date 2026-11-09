@@ -135,7 +135,7 @@ public class BaseMines : MonoBehaviour
             WorldActions.ApplyDamage(b.id, damage, 0);
             Vector3 away = b.AimPoint - point;
             away.y = Mathf.Max(away.y, 0.5f);
-            Blood.Hit(b.AimPoint, away, damage, !b.alive);
+            Blood.Hit(b.AimPoint, away, damage, !b.alive, b.Role == AntRoleType.Queen);
         }
         AntManager.ExplosiveDamage = false;
         DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;

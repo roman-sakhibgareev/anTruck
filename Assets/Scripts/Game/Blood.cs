@@ -14,6 +14,7 @@ public class Blood : MonoBehaviour
     {
         public Vector3 position, velocity;
         public float size, age, life;
+        public bool queen;   // dark-blue queen blood
         public bool trail;   // a drop of a flying limb's trail: small, rarely leaves a splat
     }
 
@@ -47,7 +48,7 @@ public class Blood : MonoBehaviour
     const int BatchSize = 1000;
 
     Mesh quad;
-    Material material, decalMaterial, queenMaterial;
+    Material material, decalMaterial, queenMaterial, queenSprayMaterial;
     // Dark-blue drops left behind a queen on the move: a ring buffer (the oldest drop is overwritten), not saved.
     readonly Matrix4x4[] queenDrops = new Matrix4x4[256];
     int queenHead, queenCount;
@@ -89,9 +90,9 @@ public class Blood : MonoBehaviour
     }
 
     // A bullet (or ram) hits at 'point' flying along 'direction'.
-    public static void Hit(Vector3 point, Vector3 direction, float damage, bool kill)
+    public static void Hit(Vector3 point, Vector3 direction, float damage, bool kill, bool queen = false)
     {
-        if (instance != null && Enabled) instance.Spray(point, direction, damage, kill);
+        if (instance != null && Enabled) instance.Spray(point, direction, damage, kill, queen);
     }
 
     // Gore burst of a body blown apart: blood sprays in every direction (mostly outward and up), plus
@@ -158,6 +159,7 @@ public class Blood : MonoBehaviour
         material = MakeMaterial(Resources.Load<Material>("Blood/BloodSpray"), shader, new Color(0.38f, 0.42f, 0.14f), MakeSplat(1));
         decalMaterial = MakeMaterial(Resources.Load<Material>("Blood/BloodDecal"), shader, new Color(0.22f, 0.26f, 0.08f), MakeSplat(2));
         queenMaterial = MakeMaterial(Resources.Load<Material>("Blood/BloodDecal"), shader, new Color(0.04f, 0.055f, 0.2f) + new Color(0.07f, 0.035f, 0.01f), MakeSplat(3));
+        queenSprayMaterial = MakeMaterial(Resources.Load<Material>("Blood/BloodSpray"), shader, new Color(0.04f, 0.055f, 0.2f) + new Color(0.07f, 0.035f, 0.01f), MakeSplat(1));
         cloudMaterial = MakeCloudMaterial();
         puffProps = new MaterialPropertyBlock();
     }
@@ -357,7 +359,7 @@ public class Blood : MonoBehaviour
     float Rand() => (float)rng.NextDouble();
     float Range(float a, float b) => a + (float)rng.NextDouble() * (b - a);
 
-    void Spray(Vector3 point, Vector3 direction, float damage, bool kill)
+    void Spray(Vector3 point, Vector3 direction, float damage, bool kill, bool queen)
     {
         if (direction.sqrMagnitude < 1e-4f) direction = Vector3.up;
         direction.Normalize();
@@ -383,10 +385,15 @@ public class Blood : MonoBehaviour
                 velocity = dir * speed,
                 size = Range(0.18f, 0.55f) * SizeScale * (kill ? 1.25f : 1f),
                 life = 3f,
+                queen = queen,
             };
         }
         // A drop right under the wound.
-        if (Rand() < (kill ? 1f : 0.4f)) AddSplat(point + direction * Range(0f, 2f), Range(0.8f, 1.6f) * SizeScale);
+        if (Rand() < (kill ? 1f : 0.4f))
+        {
+            if (queen) AddQueenSplat(point + direction * Range(0f, 2f), Range(0.8f, 1.6f) * SizeScale);
+            else AddSplat(point + direction * Range(0f, 2f), Range(0.8f, 1.6f) * SizeScale);
+        }
     }
 
     const int BurstParticlesPerFrame = 160;
@@ -427,6 +434,14 @@ public class Blood : MonoBehaviour
             Vector2 o = new Vector2(Range(-1f, 1f), Range(-1f, 1f)) * size * 0.8f;
             AddSplat(position + new Vector3(o.x, 0f, o.y), Range(1.6f, 3.2f) * size * SizeScale);
         }
+    }
+
+    void AddQueenSplat(Vector3 position, float size)
+    {
+        var ants = AntManager.Instance;
+        if (ants == null || queenMaterial == null) return;
+        position.y = ants.GroundHeight(position);
+        AddQueenDrop(position, ants.GroundNormal(position), size);
     }
 
     void AddSplat(Vector3 position, float size)
@@ -599,7 +614,11 @@ public class Blood : MonoBehaviour
                 bool landed = p.position.y <= ground + 0.05f;
                 if (landed || p.age >= p.life)
                 {
-                    if (landed && Rand() < (p.trail ? 0.3f : 0.75f))
+                    if (landed && p.queen)
+                    {
+                        if (Rand() < 0.75f) AddQueenSplat(new Vector3(p.position.x, ground, p.position.z), p.size * Range(2f, 3.6f));
+                    }
+                    else if (landed && Rand() < (p.trail ? 0.3f : 0.75f))
                         AddDecalAt(new Vector3(p.position.x, ground, p.position.z), ants.GroundNormal(p.position), p.size * Range(2f, 3.6f));
                     particles[i] = particles[--particleCount];
                 }
@@ -612,16 +631,22 @@ public class Blood : MonoBehaviour
         // Flying sprites face the camera.
         Quaternion face = cam.transform.rotation;
         int n = 0;
-        for (int i = 0; i < particleCount; i++)
+        for (int pass = 0; pass < 2; pass++)
         {
-            batch[n++] = Matrix4x4.TRS(particles[i].position, face, Vector3.one * particles[i].size);
-            if (n == BatchSize)
+            var mat = pass == 0 ? material : queenSprayMaterial;
+            for (int i = 0; i < particleCount; i++)
             {
-                Graphics.DrawMeshInstanced(quad, 0, material, batch, n, null, UnityEngine.Rendering.ShadowCastingMode.Off, false);
-                n = 0;
+                if (particles[i].queen != (pass == 1)) continue;
+                batch[n++] = Matrix4x4.TRS(particles[i].position, face, Vector3.one * particles[i].size);
+                if (n == BatchSize)
+                {
+                    Graphics.DrawMeshInstanced(quad, 0, mat, batch, n, null, UnityEngine.Rendering.ShadowCastingMode.Off, false);
+                    n = 0;
+                }
             }
+            if (n > 0) Graphics.DrawMeshInstanced(quad, 0, mat, batch, n, null, UnityEngine.Rendering.ShadowCastingMode.Off, false);
+            n = 0;
         }
-        if (n > 0) Graphics.DrawMeshInstanced(quad, 0, material, batch, n, null, UnityEngine.Rendering.ShadowCastingMode.Off, false);
 
         // Splats on the ground: only the cells near the camera.
         Vector3 camPos = cam.transform.position;

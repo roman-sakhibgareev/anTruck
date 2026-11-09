@@ -158,7 +158,7 @@ public class UpgradeSystem : MonoBehaviour
             choices.AddRange(SuperOffer());
             showing = true;
             GameManager.Instance.SetPause(PauseReason.LevelUp, true);
-            ui.ShowLevelUp(choices, Choose);
+            ui.ShowLevelUp(choices, Choose, pending);
             return;
         }
         while (pending > 0)
@@ -181,7 +181,7 @@ public class UpgradeSystem : MonoBehaviour
         }
         showing = true;
         GameManager.Instance.SetPause(PauseReason.LevelUp, true);
-        ui.ShowLevelUp(choices, Choose);
+        ui.ShowLevelUp(choices, Choose, pending);
     }
 
     void Choose(int index)

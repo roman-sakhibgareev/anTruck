@@ -55,3 +55,4 @@ Supersedes the fog part of [MAP_FOG_AND_ZOOM.md](MAP_FOG_AND_ZOOM.md) (zoom/pan 
 - 2026-11-03: live/explored/memory model, radar 2 tiers, icon set, names, legend; MAP_FOG_AND_ZOOM fog behaviour superseded.
 - 2026-11-03: radar raid early warning (tier 2 at gathering, tier 1 when moving), toasts + map marker; `GameUI.ShowToast` got an optional duration. Checked in Play Mode with an injected muster (slot 3, cleaned up); not seen with a real director-driven raid yet.
 - 2026-11-04: the swarm icon (foragers / raids) is one dot instead of three (size still shows headcount).
+- 2026-11-09: map wheel zoom keeps the point under the cursor fixed (`MinimapUI.ZoomAt`).

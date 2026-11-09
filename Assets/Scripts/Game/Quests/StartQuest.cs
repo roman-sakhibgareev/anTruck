@@ -77,9 +77,9 @@ public static class StartQuest
     public static bool HqDone => state.hq;
     public static bool HaveDone => state.warheadHave;
     public static bool FiredDone => state.warheadFired;
-    // The chain after the opening quest runs in order: defend -> angry -> prepared -> hq -> rocket strike.
-    public static bool AngryOpen => Completed && DefendDone;
-    public static bool PreparedOpen => AngryOpen && AngryDone;
+    // The chain after the opening quest runs in order: (defend + angry together) -> prepared -> hq -> rocket strike.
+    public static bool AngryOpen => Completed;   // defend and angry are given together
+    public static bool PreparedOpen => AngryOpen && DefendDone && AngryDone;
     public static bool HqOpen => PreparedOpen && PreparedDone;
     public static bool RocketOpen => HqOpen && HqDone;
     public static bool AllDone => Completed && DefendDone && AngryDone && PreparedDone && HqDone && FiredDone;

@@ -31,3 +31,4 @@
 - 2026-10-09: permanent splats with per-cell merging.
 - 2026-10-28: ant blood spray/decal recoloured olive (crushed-bug look).
 - 2026-11-06: a merged cell keeps one stain that only grows (no new small splats beside it, no re-rolled rotation); before, every merge re-rolled the stain and small splats kept reappearing. Checked: 120 hits on one spot gave 1 -> 3 -> 5 splats, then 1 stain.
+- 2026-11-09: the queen spills her own trail-coloured blood (spray, drops, ground splats) when hit; `Blood.Hit(..., queen)`. Impact splashes are skipped beyond 400 m and become one tiny puff beyond 120 m.

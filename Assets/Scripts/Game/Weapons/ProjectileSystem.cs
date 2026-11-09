@@ -348,7 +348,7 @@ public class ProjectileSystem : MonoBehaviour
                             DamageNumbersFx.CritContext = p.crit;
                             WorldActions.ApplyDamage(hitAnt.id, damage, p.ownerId);
                             DamageNumbersFx.CritContext = false;
-                            Blood.Hit(impact, p.velocity, damage, !hitAnt.alive);
+                            Blood.Hit(impact, p.velocity, damage, !hitAnt.alive, hitAnt.Role == AntRoleType.Queen);
                             if (hitAnt.alive && p.weapon.knockback > 0f) ants.Knock(hitAnt, p.velocity, p.weapon.knockback, AntManager.MaxShotKnock);
                         }
                         float blast = damage * AmmoInfo.ExplosiveBlastFactor * (p.weapon.pellets > 1 ? AmmoInfo.ExplosivePelletFactor : 1f);
@@ -396,7 +396,7 @@ public class ProjectileSystem : MonoBehaviour
                     DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;
                     AntManager.BypassDisc = false;
                     DamageNumbersFx.CritContext = false;
-                    Blood.Hit(impact, p.velocity, damage, !hitAnt.alive);
+                    Blood.Hit(impact, p.velocity, damage, !hitAnt.alive, hitAnt.Role == AntRoleType.Queen);
                     if (p.ownerId != 0) { LastAntHitTime = Time.unscaledTime; LastAntHitKill = !hitAnt.alive; }
                     if (hitAnt.alive && p.weapon != null && p.weapon.knockback > 0f) ants.Knock(hitAnt, p.velocity, p.weapon.knockback, p.weapon.pierceTargets > 0 ? p.weapon.knockback : AntManager.MaxShotKnock);
                     Sfx.Play(Sfx.Id.Hit, impact);
@@ -622,7 +622,7 @@ public class ProjectileSystem : MonoBehaviour
             float hit = damage * BlastFactor(Mathf.Max(0f, away.magnitude - b.Radius), radius);   // full at the centre, 75% half-way, 50% at the edge
             WorldActions.ApplyDamage(b.id, hit, p.ownerId);
             away.y = Mathf.Max(away.y, 0.3f);
-            Blood.Hit(b.AimPoint, away, hit, !b.alive);
+            Blood.Hit(b.AimPoint, away, hit, !b.alive, b.Role == AntRoleType.Queen);
             // Shell bursts carry the pack's status too (poison / fire / cold / shock on every ant in the blast).
             if (p.ammo == AmmoType.Poison || p.ammo == AmmoType.Fire || p.ammo == AmmoType.Frozen) ants.ApplyStatus(b, p.ammo, p.ownerId, hit);
             else if (p.ammo == AmmoType.Electric) ants.Shock(b, hit, p.ownerId);

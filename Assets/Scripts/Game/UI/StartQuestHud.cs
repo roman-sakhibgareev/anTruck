@@ -95,17 +95,12 @@ public class StartQuestHud
             title.color = allDone ? SovietUI.Good : SovietUI.Amber;
             reward.text = allDone ? "Все награды получены" : "Награда за каждую цель и за задание";
             if (allDone) { title.text = "ЗАДАНИЯ ВЫПОЛНЕНЫ"; where.text = ""; lines.text = ""; return; }
-            if (!StartQuest.DefendDone)
+            if (!StartQuest.DefendDone || !StartQuest.AngryDone)
             {
-                title.text = "ЗАДАНИЕ: УЧИМСЯ ОБОРОНЯТЬСЯ";
-                where.text = $"Разбивайте рейды на подходе к базе (до {Mathf.RoundToInt(StartQuest.DefendRadius)} м). Муравейники трогать не нужно.";
-                lines.text = FollowLine(false, $"Отряды рейдеров у базы {StartQuest.DefendCount}/{StartQuest.DefendGoal}", StartQuest.DefendXp, StartQuest.DefendBio);
-            }
-            else if (!StartQuest.AngryDone)
-            {
-                title.text = "ЗАДАНИЕ: РАЗОЗЛИТЬ ИХ";
-                where.text = "Пора ответить: разрушайте муравейники и убивайте королев.";
+                title.text = "НОВЫЕ ЗАДАНИЯ";
+                where.text = $"Учимся обороняться: рейды на подходе к базе (до {Mathf.RoundToInt(StartQuest.DefendRadius)} м). Разозлить их: муравейники и королевы.";
                 lines.text =
+                    FollowLine(StartQuest.DefendDone, $"Отряды рейдеров у базы {StartQuest.DefendCount}/{StartQuest.DefendGoal}", StartQuest.DefendXp, StartQuest.DefendBio) + "\n" +
                     FollowLine(StartQuest.HillsDone, $"Муравейники {StartQuest.HillsCount}/{StartQuest.HillsGoal}", StartQuest.AngryXp, StartQuest.AngryBio) + "\n" +
                     FollowLine(StartQuest.QueensDone, $"Королевы {StartQuest.QueensCount}/{StartQuest.QueensGoal}", 0, 0).Replace(" +0 оп +0 био", "");
             }

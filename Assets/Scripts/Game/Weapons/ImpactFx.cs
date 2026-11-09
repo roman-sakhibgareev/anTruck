@@ -236,7 +236,22 @@ public class ImpactFx : MonoBehaviour
         Vector3 lift = point + normal * 0.05f;
         // Grow with camera distance so far impacts still read on screen.
         var cam = Camera.main;
-        float far = cam != null ? Mathf.Clamp(Vector3.Distance(cam.transform.position, point) / 20f, 1f, 30f) : 1f;
+        float dist = cam != null ? Vector3.Distance(cam.transform.position, point) : 0f;
+        float far = Mathf.Clamp(dist / 20f, 1f, 30f);
+        // Distant hits cost almost nothing: past 400 m nothing, past 120 m one tiny puff (a few pixels), no chips or sparks.
+        if (dist > 400f) return;
+        if (dist > 120f)
+        {
+            var q = new ParticleSystem.EmitParams();
+            q.position = lift;
+            q.velocity = normal * 0.6f;
+            q.startLifetime = 0.4f;
+            q.startSize = Mathf.Max(0.5f, dist * 0.008f);
+            q.startColor = Color.Lerp(earth, Color.white, 0.25f) * new Color(1f, 1f, 1f, 0.45f);
+            dust.Emit(q, 1);
+            return;
+        }
+        far = Mathf.Min(far, 6f);
 
         // Dust puff: slow soft billboards drifting up.
         int dustCount = (metal ? 1 : 3) + Mathf.RoundToInt(strength * (metal ? 2f : 5f));

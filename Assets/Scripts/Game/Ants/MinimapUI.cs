@@ -102,6 +102,22 @@ public class MinimapUI : MonoBehaviour
         zoom = Mathf.Clamp(value, 1f, MaxZoom);
     }
 
+    // Wheel zoom keeps the world point under the cursor fixed (the view re-centres around it, so follow mode ends).
+    void ZoomAt(float factor, Vector2 screen)
+    {
+        float oldZoom = zoom;
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(map, screen, null, out var local)) { ZoomBy(factor); return; }
+        Vector2 bl = local + Vector2.Scale(map.pivot, map.rect.size);
+        Vector2 off = (bl - new Vector2(size * 0.5f, size * 0.5f)) / size;   // -0.5..0.5 of the view
+        Vector3 c = Center;
+        float oldView = View;
+        SetZoom(zoom * factor);
+        if (Mathf.Approximately(zoom, oldZoom)) return;
+        Vector3 under = c + new Vector3(off.x * oldView, 0f, off.y * oldView);
+        panCenter = under - new Vector3(off.x * View, 0f, off.y * View);
+        follow = false;
+    }
+
     void Recenter()
     {
         follow = true;
@@ -122,7 +138,7 @@ public class MinimapUI : MonoBehaviour
         Vector2 pos = mouse.position.ReadValue();
         bool inside = RectTransformUtility.RectangleContainsScreenPoint(map, pos, null);
         float wheel = mouse.scroll.ReadValue().y;
-        if (inside && Mathf.Abs(wheel) > 0.01f) ZoomBy(wheel > 0f ? 1.25f : 0.8f);
+        if (inside && Mathf.Abs(wheel) > 0.01f) ZoomAt(wheel > 0f ? 1.25f : 0.8f, pos);
         if (mouse.leftButton.wasPressedThisFrame && inside)
         {
             dragging = true;
