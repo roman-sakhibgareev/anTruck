@@ -23,6 +23,7 @@ public class CommandCenter : MonoBehaviour
     BaseDefense defense;
     GameObject root;
     Transform dish, hatchA, hatchB;
+    GameObject pit;                     // dark opening shown on the pad while the hatch is open
     Renderer beacon;
     float hatchOpen, hatchTarget, hatchDirA = -1f, hatchDirB = 1f;
     Vector3 hatchBaseA, hatchBaseB;
@@ -286,7 +287,19 @@ public class CommandCenter : MonoBehaviour
     void StepFlight(float dt, GameManager game)
     {
         clock += dt;
-        if (clock < 0f) return;
+        if (clock < 0f)
+        {
+            // Hatch opening, then the missile rises out of the shaft.
+            if (missile != null && hatchOpen > 0.5f)
+            {
+                float k = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(-2f, 0f, clock));
+                float tailDepth = flightKind == WarheadKind.Cluster ? 7.5f : flightKind == WarheadKind.Iskander ? 6.5f : 8.5f;
+                missile.SetPositionAndRotation(new Vector3(from.x, Mathf.Lerp(from.y - tailDepth - 8f, from.y, k), from.z), Quaternion.LookRotation(Vector3.up));
+                if (missileFlame != null) missileFlame.localScale = new Vector3(1f, 1f, 0.05f);
+                if (!missile.gameObject.activeSelf) missile.gameObject.SetActive(true);
+            }
+            return;
+        }
         float s = clock / duration;
         bool burst = flightKind == WarheadKind.Cluster && s >= ClusterBurstAt;
         if (s >= 1f || burst)
@@ -485,6 +498,7 @@ public class CommandCenter : MonoBehaviour
         // The base is never inside the zone (targets keep NukeMinDistance), nothing to do for it.
 
         NukeFx.Detonate(point, radius, spec.style);
+        if (spec.style == NukeFx.Style.Nuke) RadiationZones.Add(point, radius, sourceId);   // 5 min: ants burn, no hills founded
         NukeFx.AddFire(point, spec.fireRadius, spec.fireSeconds, sourceId, spec.firePct * statMod);
         if (announce) Toast(spec.style == NukeFx.Style.Nuke ? "Ядерный удар нанесён" : "Удар «Искандер» нанесён");
     }
@@ -605,7 +619,40 @@ public class CommandCenter : MonoBehaviour
         hatchBaseB = hatchB != null ? hatchB.localPosition : Vector3.zero;
         hatchOpen = 0f;
         hatchTarget = 0f;
+        BuildPit();
         ApplyHatch();
+    }
+
+    // The pad under the hatch is solid, so opening the hatch showed bare concrete. A black opening is laid on the pad
+    // over the hatch footprint (shown only while open), and the missile now rises out of it before flying.
+    float pitY;
+    void BuildPit()
+    {
+        pit = null;
+        if (hatchA == null) return;
+        Bounds bb = default;
+        bool any = false;
+        foreach (var h in new[] { hatchA, hatchB })
+        {
+            if (h == null) continue;
+            foreach (var r in h.GetComponentsInChildren<Renderer>())
+            {
+                if (!any) { bb = r.bounds; any = true; } else bb.Encapsulate(r.bounds);
+            }
+        }
+        if (!any) return;
+        pitY = bb.min.y + 0.04f;
+        pit = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        Destroy(pit.GetComponent<Collider>());
+        pit.name = "SiloPit";
+        pit.transform.SetParent(root.transform, true);
+        pit.transform.position = new Vector3(bb.center.x, pitY, bb.center.z);
+        pit.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+        pit.transform.localScale = new Vector3(bb.size.x * 0.96f, bb.size.z * 0.96f, 1f);
+        var mr = pit.GetComponent<Renderer>();
+        mr.sharedMaterial = MissileMat("SiloPit", new Color(0.015f, 0.012f, 0.01f), true);
+        mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        pit.SetActive(false);
     }
 
     static float HatchSide(Transform hatch)
@@ -619,6 +666,7 @@ public class CommandCenter : MonoBehaviour
         if (root != null) Destroy(root);
         root = null;
         dish = hatchA = hatchB = null;
+        pit = null;
         beacon = null;
     }
 
@@ -833,6 +881,7 @@ public class CommandCenter : MonoBehaviour
     void ApplyHatch()
     {
         if (hatchA == null) return;
+        if (pit != null) pit.SetActive(hatchOpen > 0.02f);
         float slide = hatchOpen * 5.4f;
         hatchA.localPosition = hatchBaseA + Vector3.forward * (hatchDirA * slide);
         if (hatchB != null) hatchB.localPosition = hatchBaseB + Vector3.forward * (hatchDirB * slide);
