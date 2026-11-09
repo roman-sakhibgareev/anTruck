@@ -284,15 +284,16 @@ public class TruckPlatforms : MonoBehaviour
     }
 
     // The "over the cab" mount: a different steel stand per truck, all ending in a ring plate at p.ringTop + 0.13 and
-    // reaching down into the roof (legs end a hand below the roof line so nothing floats over a sloped roof).
+    // sunk 15 cm into the roof (it is domed), built from closed primitives only (Builder.Solid).
     static void CabMount(Builder pieces, Points p, TruckSpec s)
     {
-        float roofY = s.cabRoof, plateY = p.ringTop + 0.13f, z0 = p.ringZ, top = p.ringTop;
+        float roofY = s.cabRoof, plateY = p.ringTop + 0.13f, z0 = p.ringZ, top = p.ringTop + 0.1f;   // legs end inside the plate
+        pieces.Solid = true;   // closed primitives only: the Blender kit pieces are open tubes (see-through from inside)
         float roofL = Mathf.Max(0.6f, s.windshield - s.cabRear);
         float dx = Mathf.Min(0.55f, s.halfWidth - 0.4f), dz = Mathf.Min(0.45f, roofL * 0.4f);
-        float foot = roofY - 0.06f;
+        float foot = roofY - 0.15f;   // sunk into the roof: it is domed and sloped at the edges
         void Plate(float w) => pieces.Cylinder("PL_RingPlate", new Vector3(0f, plateY, z0), new Vector3(w, 0.06f, w));
-        void Base(float w, float d) => pieces.Box("PL_TailBase", new Vector3(0f, roofY + 0.03f, z0), new Vector3(w, 0.06f, d));
+        void Base(float w, float d) => pieces.Box("PL_TailBase", new Vector3(0f, roofY - 0.01f, z0), new Vector3(w, 0.06f, d));
         void Leg(float x, float z, float topX, float topZ, float th) =>
             pieces.Strut("PL_Post", new Vector3(x, foot, z0 + z), new Vector3(topX, top, z0 + topZ), th);
         void Upright(float x, float z, float th) =>
@@ -326,16 +327,16 @@ public class TruckPlatforms : MonoBehaviour
             case "ZIL_130":     // arch: two side posts and an overhead beam carrying the plate
                 foreach (float sx in new[] { -1f, 1f })
                 {
-                    pieces.Box("PL_TailBase", new Vector3(sx * dx, roofY + 0.03f, z0), new Vector3(0.22f, 0.06f, 0.5f));
+                    pieces.Box("PL_TailBase", new Vector3(sx * dx, roofY - 0.01f, z0), new Vector3(0.22f, 0.06f, 0.5f));
                     Upright(sx * dx, 0f, 0.1f);
-                    pieces.Strut("PL_Post", new Vector3(sx * dx, top - 0.05f, z0), new Vector3(sx * dx * 0.3f, top + 0.08f, z0), 0.07f);
+                    pieces.Strut("PL_Post", new Vector3(sx * dx, top - 0.1f, z0), new Vector3(sx * dx * 0.3f, top - 0.02f, z0), 0.07f);
                 }
-                pieces.Box("PL_Cross", new Vector3(0f, top + 0.08f, z0), new Vector3(0.7f, 0.1f, 0.14f), obstacle: true);
+                pieces.Box("PL_Cross", new Vector3(0f, top - 0.03f, z0), new Vector3(0.7f, 0.1f, 0.14f), obstacle: true);
                 Plate(0.7f);
                 break;
             case "ZIL_131":     // Y-fork: a short column splitting into forward and rearward arms
                 Base(0.8f, 1.0f);
-                pieces.Box("PL_Post", new Vector3(0f, roofY + 0.1f, z0), new Vector3(0.2f, 0.2f, 0.2f), obstacle: true);
+                pieces.Box("PL_Post", new Vector3(0f, (roofY + top) * 0.5f, z0), new Vector3(0.2f, top - roofY, 0.2f), obstacle: true);
                 Leg(0f, 0f, 0f, -0.3f, 0.1f); Leg(0f, 0f, 0f, 0.3f, 0.1f);
                 pieces.Box("PL_Cross", new Vector3(0f, top, z0), new Vector3(0.3f, 0.1f, 0.7f), obstacle: true);
                 Plate(0.75f);
@@ -353,7 +354,7 @@ public class TruckPlatforms : MonoBehaviour
                 Plate(0.8f);
                 break;
             case "KamAZ_5320":  // heavy drum: wide base ring, thick column, rear buttresses
-                pieces.Cylinder("PL_TailBase", new Vector3(0f, roofY + 0.04f, z0), new Vector3(1.3f, 0.08f, 1.3f));
+                pieces.Cylinder("PL_TailBase", new Vector3(0f, roofY, z0), new Vector3(1.3f, 0.08f, 1.3f));
                 pieces.Cylinder("PL_Post", new Vector3(0f, (roofY + top) * 0.5f, z0), new Vector3(0.5f, top - roofY, 0.5f));
                 pieces.Box("PL_Post", new Vector3(0f, roofY + 0.1f, z0), new Vector3(0.7f, 0.1f, 0.7f), obstacle: true);
                 foreach (float sx in new[] { -1f, 1f })
@@ -371,6 +372,7 @@ public class TruckPlatforms : MonoBehaviour
                 Plate(0.8f);
                 break;
         }
+        pieces.Solid = false;
     }
 
     // ---------- Payload and outriggers ----------
@@ -415,6 +417,7 @@ public class TruckPlatforms : MonoBehaviour
         public readonly List<WeaponClearance.Obb> obstacles = new List<WeaponClearance.Obb>();
         public float mass;
         public Vector3 moment;
+        public bool Solid;   // ignore the Blender kit: closed Unity primitives only
 
         public Builder(Transform root, int layer) { this.root = root; this.layer = layer; }
 
@@ -435,7 +438,7 @@ public class TruckPlatforms : MonoBehaviour
         void Place(string piece, PrimitiveType fallback, Vector3 center, Vector3 size, Quaternion rotation, bool obstacle)
         {
             GameObject go = null;
-            var source = Kit != null ? Kit.transform.Find(piece) : null;
+            var source = Kit != null && !Solid ? Kit.transform.Find(piece) : null;
             if (source != null)
             {
                 go = Instantiate(source.gameObject);
