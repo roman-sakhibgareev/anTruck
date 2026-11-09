@@ -290,7 +290,7 @@ public static class WorldActions
         var part = truck.Loadout.GetWeapon(mountIndex);
         if (part == null || part.weapon == null || !part.weapon.Accepts(type)) return false;
         if (truck.Ammo.OwnedSlots(part, type) >= AmmoInfo.BeltSlots) return false;
-        if (!game.baseController.TrySpend(AmmoInfo.Price(type))) return false;
+        if (!game.baseController.TrySpend(AmmoInfo.Price(type, part))) return false;
         truck.Ammo.GrantSlot(part, type);
         game.Save();
         return true;

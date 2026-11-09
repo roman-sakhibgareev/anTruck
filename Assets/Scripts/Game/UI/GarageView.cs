@@ -558,7 +558,7 @@ public class GarageView : MonoBehaviour
             if (beltPart == null) return new Deal { label = "На креплении нет оружия", enabled = false };
             int have = Truck.Ammo.OwnedSlots(beltPart, type);
             if (have >= AmmoInfo.BeltSlots) return new Deal { label = "Куплены все 4 слота", enabled = false };
-            int cost = AmmoInfo.Price(type);
+            int cost = AmmoInfo.Price(type, beltPart);
             return new Deal { label = $"Купить слот {have + 1}/{AmmoInfo.BeltSlots} — {cost} био", enabled = Storage >= cost, run = () => BuyAmmoSlot(pid, at, type) };
         }
         if (o.set >= 0)
@@ -1089,7 +1089,7 @@ public class GarageView : MonoBehaviour
         }
         if (o.isAmmo)
         {
-            int cost = AmmoInfo.Price(o.ammo);
+            int cost = AmmoInfo.Price(o.ammo, Loadout.GetWeapon(ammoMount));
             int have = Truck.Ammo.OwnedSlots(Loadout.GetWeapon(ammoMount), o.ammo);
             if (have >= AmmoInfo.BeltSlots) return "все 4";
             return (Storage >= cost ? "" : "<color=#" + SovietUI.Hex(SovietUI.Danger) + ">") + cost + " био/слот" + (Storage >= cost ? "" : "</color>");
@@ -1503,7 +1503,7 @@ public class GarageView : MonoBehaviour
                 int onBelt = 0;
                 for (int i = 0; i < AmmoInfo.BeltSlots; i++) if (ammo.Effective(ammoMount, i) == shownKind) onBelt++;
                 sb.Append("<size=18>Куплено слотов для «").Append(part.displayName).Append("»: ").Append(owned).Append("/").Append(AmmoInfo.BeltSlots)
-                  .Append(", на ленте: ").Append(onBelt).Append(" (").Append(onBelt * 25).Append("% выстрелов). Слот стоит ").Append(AmmoInfo.Price(shownKind)).Append(" био, цена не растёт.</size>\n");
+                  .Append(", на ленте: ").Append(onBelt).Append(" (").Append(onBelt * 25).Append("% выстрелов). Слот стоит ").Append(AmmoInfo.Price(shownKind, part)).Append(" био, цена не растёт.</size>\n");
             }
         }
         sb.Append("<size=17><color=#").Append(SovietUI.Hex(SovietUI.Muted)).Append(">Выстрелы идут по ленте 1→4 и по кругу, один слот на выстрел. Патроны не кончаются (счёта нет). ")

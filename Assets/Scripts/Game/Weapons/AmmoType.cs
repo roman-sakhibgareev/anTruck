@@ -89,7 +89,17 @@ public static class AmmoInfo
     // Price of loading a base tower with this kind: the belt price, cheaper with survivor quartermasters (TOWNS.md).
     public static int TowerPrice(AmmoType t) => Mathf.RoundToInt(Price(t) * TownSystem.TowerAmmoPriceMul);
 
-    // Biomass price of ONE belt slot of this kind for a weapon (the same for the 1st..4th slot; see AMMO_BELT.md).
+    // Biomass price of ONE belt slot of this kind for the weapon on a mount: the kind's base price scaled by the weapon's
+    // price (sqrt(price / 400), clamped 0.4..2). The same for the 1st..4th slot; see AMMO_BELT.md.
+    public static int Price(AmmoType t, TruckPart weapon)
+    {
+        int basePrice = Price(t);
+        if (weapon == null) return basePrice;
+        float scale = Mathf.Clamp(Mathf.Sqrt(weapon.basePrice / 400f), 0.4f, 2f);
+        return Mathf.Max(5, Mathf.RoundToInt(basePrice * scale / 5f) * 5);
+    }
+
+    // Base (kind-only) price: the scale 1 price, also what a base tower pays before the quartermaster discount.
     public static int Price(AmmoType t)
     {
         switch (t)
