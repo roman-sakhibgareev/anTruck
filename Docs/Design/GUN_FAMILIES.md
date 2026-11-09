@@ -48,3 +48,4 @@ Modelled on the M45 quad mount photo: all barrels on ONE shared cradle. x2 = two
 - 2026-11-08: KPVT damage 5.5 -> 9 (x1/x2/x4): the 11-07 balance pass raised DShK 4 -> 6 but left KPVT at 5.5, so the bigger gun hit weaker per shot. Not play-tested.
 - 2026-11-08: per-shot damage now rises with caliber: KPVT 9, ZU-23/AZP-23 7 -> 12, ZK453 12 -> 22, 2A11 20 -> 28 (x1/x2/x4). DPS of those guns rises accordingly; not play-tested, Director not retuned.
 - 2026-11-09: GunBelt now covers every gun under 57 mm (added 72-K, 61-K, ZK453, AZP-23, 2A11; S-68 stays beltless) and belts hang 16 rounds instead of 7. Compiles offline; not play-tested.
+- 2026-11-09: hanging gun belts take the colour of the mount's ammo belt: round i shows belt slot i % 4 (`TruckAmmo.Effective`, `GunBeltRounds`, recoloured on `TruckAmmo.Changed`); Standard stays brass, specials use `AmmoInfo.Tint`. Compiles, not play-tested.

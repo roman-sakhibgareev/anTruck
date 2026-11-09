@@ -568,7 +568,7 @@ public class TruckWeapons : MonoBehaviour
         controller.spinNode = FindDeep(model.transform, prefix + "_Spin");
         controller.enabled = firing;
         slot.controller = controller;
-        GunBelt.Attach(prefix,pitch != null ? pitch : model.transform);   // swinging ammo belt on the belt-fed machine guns
+        GunBelt.Attach(prefix,pitch != null ? pitch : model.transform, entity != null ? entity.Ammo : null, slot.mountIndex);   // swinging ammo belt on the belt-fed machine guns
         if (slot.mountIndex == 0) TurretHeadlight.Attach(controller);   // one lamp per turret (night)
     }
 

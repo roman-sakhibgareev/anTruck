@@ -33,7 +33,7 @@ public static class GunBelt
     }
 
     // prefix = the model's name ("G02_DShK_x2"); pitch = the node the barrels and boxes are children of.
-    public static void Attach(string prefix, Transform pitch)
+    public static void Attach(string prefix, Transform pitch, TruckAmmo ammo = null, int mount = 0)
     {
         if (pitch == null || pitch.Find("GunBelt_1") != null || !TryFamily(prefix, out var f, out int n)) return;
 
@@ -64,12 +64,12 @@ public static class GunBelt
                 // One belt per barrel: both belts of a 2x2 box leave the outer face side by side along its length.
                 float fOff = rows == 1 ? 0f : (row == 0 ? 0.25f : -0.25f) * f.bl;
                 Vector3 anchor = new Vector3(boxX + side * (f.bw / 2f + size * 0.15f), boxH / 2f - size * 0.6f, boxF + fOff);
-                Build(pitch, ++id, anchor, side, size, brass, link);
+                Build(pitch, ++id, anchor, side, size, brass, link, ammo, mount);
             }
         }
     }
 
-    static void Build(Transform pitch, int id, Vector3 localAnchor, float side, float size, Material brass, Material link)
+    static void Build(Transform pitch, int id, Vector3 localAnchor, float side, float size, Material brass, Material link, TruckAmmo ammo, int mount)
     {
         var pivot = new GameObject("GunBelt_" + id).transform;
         pivot.SetParent(pitch, false);
@@ -77,6 +77,7 @@ public static class GunBelt
         var sway = pivot.gameObject.AddComponent<AmmoBeltSway>();
         sway.yawOnly = true;
         const int rounds = 16;   // 2x+ longer than the first version (7)
+        var renderers = new Renderer[rounds];
         for (int i = 0; i < rounds; i++)
         {
             float y = -size * 1.4f * (i + 0.5f);
@@ -85,6 +86,12 @@ public static class GunBelt
             Piece(pivot, PrimitiveType.Cube, new Vector3(bend, y, 0f), new Vector3(size * 0.45f, size * 1.1f, size * 0.9f), link);          // link strip
             var round = Piece(pivot, PrimitiveType.Cylinder, new Vector3(bend + side * size * 0.3f, y, 0f), new Vector3(size * 0.55f, size * 0.55f, size * 0.55f), brass);
             round.localRotation = Quaternion.Euler(0f, 0f, 90f);
+            renderers[i] = round.GetComponent<Renderer>();
+        }
+        if (ammo != null)
+        {
+            var colors = pivot.gameObject.AddComponent<GunBeltRounds>();
+            colors.Setup(ammo, mount, renderers, brass);
         }
     }
 
@@ -117,5 +124,36 @@ public static class GunBelt
         r.sharedMaterial = mat;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         return go.transform;
+    }
+}
+
+// Colours the rounds of a hanging gun belt by the belt of its mount (TruckAmmo.Effective): round i shows belt slot i % 4,
+// so a bought poison slot puts a green round in every fourth place. Standard rounds stay brass.
+public class GunBeltRounds : MonoBehaviour
+{
+    TruckAmmo ammo;
+    int mount;
+    Renderer[] rounds;
+    Material brass;
+
+    public void Setup(TruckAmmo ammo, int mount, Renderer[] rounds, Material brass)
+    {
+        this.ammo = ammo; this.mount = mount; this.rounds = rounds; this.brass = brass;
+        ammo.Changed += Refresh;
+        Refresh();
+    }
+
+    void OnDestroy() { if (ammo != null) ammo.Changed -= Refresh; }
+
+    void Refresh()
+    {
+        if (ammo == null || rounds == null) return;
+        for (int i = 0; i < rounds.Length; i++)
+        {
+            if (rounds[i] == null) continue;
+            var kind = ammo.Effective(mount, i % AmmoInfo.BeltSlots);
+            rounds[i].sharedMaterial = kind == AmmoType.Standard ? brass
+                : PoiMaterials.Get("Mat_GunBelt_" + kind, AmmoInfo.Tint(kind), 0.5f);
+        }
     }
 }
