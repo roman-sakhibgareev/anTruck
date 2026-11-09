@@ -284,13 +284,19 @@ public static class MapDestructibles
     // Truck contact. Momentum along the contact normal decides: smashed (break), shoved loose (rocks, barrels,
     // crates, cars) or nothing (a normal collision). 'keep' = share of the truck's speed it keeps, 'damageScale' =
     // share of the impact damage that still applies. Returns false when nothing happened.
-    public static bool Ram(Vector3 contact, Vector3 normal, Vector3 truckVelocity, float truckMass, out float keep, out float damageScale)
+    // Dozer (DOZER.md): a front hit with a blade counts the truck's momentum x DozerMomentumMul (trees and walls break at a
+    // moderate speed with the tank blade) and smashes small props from DozerSmashSpeed instead of 30 km/h.
+    public static readonly float[] DozerMomentumMul = { 1f, 1.5f, 2.2f, 3f };
+    public static readonly float[] DozerSmashSpeed = { SmashSpeed, 6f, 4f, 2f };
+
+    public static bool Ram(Vector3 contact, Vector3 normal, Vector3 truckVelocity, float truckMass, out float keep, out float damageScale, int dozerTier = 0)
     {
         keep = 1f; damageScale = 1f;
         float approach = -Vector3.Dot(truckVelocity, normal);
         if (approach < 1.5f || !Find(contact - normal * 0.1f, 0.6f, out var c, out int i)) return false;
         var kp = Params(c.Kind(i));
-        float momentum = truckMass * approach;
+        dozerTier = Mathf.Clamp(dozerTier, 0, 3);
+        float momentum = truckMass * approach * DozerMomentumMul[dozerTier];
         if (momentum >= kp.breakMomentum)
         {
             c.Break(i, -normal);
@@ -298,7 +304,7 @@ public static class MapDestructibles
             return true;
         }
         // Anything smaller than a truck (not a rock) is smashed at 30 km/h whatever the truck weighs.
-        if (approach >= SmashSpeed && IsSmall(c, i))
+        if (approach >= DozerSmashSpeed[dozerTier] && IsSmall(c, i))
         {
             c.Break(i, -normal);
             keep = kp.speedKeep; damageScale = kp.ramDamage;
@@ -314,6 +320,28 @@ public static class MapDestructibles
             return true;
         }
         return false;
+    }
+
+    // Blade probe: the dozer blade sticks out ahead of the hull, so props in front of it are smashed before the hull touches
+    // them (same thresholds as Ram). 'tip' = middle of the blade's front edge. Returns true when something broke.
+    public static bool DozerSweep(Vector3 tip, Vector3 forward, float halfWidth, Vector3 velocity, float truckMass, int tier, out float keep)
+    {
+        keep = 1f;
+        tier = Mathf.Clamp(tier, 0, 3);
+        float approach = Vector3.Dot(velocity, forward);
+        if (tier <= 0 || approach < 1.5f) return false;
+        bool any = false;
+        for (int n = 0; n < 3; n++)
+        {
+            if (!Find(tip, halfWidth, out var c, out int i)) break;
+            var kp = Params(c.Kind(i));
+            bool smash = truckMass * approach * DozerMomentumMul[tier] >= kp.breakMomentum || (approach >= DozerSmashSpeed[tier] && IsSmall(c, i));
+            if (!smash) break;
+            c.Break(i, forward);
+            keep = Mathf.Min(keep, kp.speedKeep);
+            any = true;
+        }
+        return any;
     }
 
     // Objects without a collider (bushes, open gates, low props) are swept by the truck's body. Called a few times a second.

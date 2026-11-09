@@ -51,3 +51,4 @@ Procedural boxes (`ArmorKit.Builder`, not breakable), fitted per chassis from th
 ## Implementation log
 - 2026-11-01: slot, 3 tiers, blade contact / ram / shove, procedural models, Ram card disabled.
 - 2026-11-01: truck share of ram damage 50/25/10% (user: 10% at the tank blade); now also on hull rams (side/corner) and on props smashed with the front (`TruckDamage.RamScenery`). Compiles offline, not play-tested.
+- 2026-11-10: props break easier with the blade (user request). Front hits count truck momentum x1.5/2.2/3 (`MapDestructibles.DozerMomentumMul`) and smash small props from 6/4/2 m/s instead of 30 km/h (`DozerSmashSpeed`); tier 3 breaks trees at about 4 m/s for a 3 t truck. A blade probe (`TruckDozer.Blade`, `MapDestructibles.DozerSweep`, 0.15 s tick in `TruckDamage.FixedUpdate`) smashes props in front of the blade before the hull touches them. Compiles offline, not play-tested.

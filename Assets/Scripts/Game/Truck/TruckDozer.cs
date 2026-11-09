@@ -68,6 +68,17 @@ public class TruckDozer : MonoBehaviour
         return true;
     }
 
+    // Middle of the blade's front edge (world) and half its width; false without a blade.
+    public bool Blade(out Vector3 tip, out float halfWidth)
+    {
+        tip = transform.position; halfWidth = 0f;
+        int t = shownTier;
+        if (t <= 0 || t > 3 || boxHalf[t] == Vector3.zero) return false;
+        tip = transform.TransformPoint(boxCenter[t] + new Vector3(0f, 0f, boxHalf[t].z));
+        halfWidth = boxHalf[t].x;
+        return true;
+    }
+
     void LateUpdate()
     {
         if (entity == null) return;

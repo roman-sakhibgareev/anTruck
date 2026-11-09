@@ -70,6 +70,14 @@ public class TruckDamage : MonoBehaviour
             MapDestructibles.SweepSoft(mid, reach, v, entity.Body.mass);
             MapDestructibles.SweepSoft(mid + fwd, reach, v, entity.Body.mass);
             MapDestructibles.SweepSoft(mid - fwd, reach, v, entity.Body.mass);
+            // Dozer blade: props ahead of it break before the hull reaches them.
+            var dz = entity.Dozer;
+            if (dz != null && dz.Tier > 0 && dz.Blade(out Vector3 tip, out float bw))
+            {
+                float ahead = Mathf.Clamp(Vector3.Dot(v, transform.forward) * 0.1f, 0f, 1.5f);
+                if (MapDestructibles.DozerSweep(tip + transform.forward * ahead, transform.forward, bw * 0.85f + 0.15f, v, entity.Body.mass, dz.Tier, out float bk))
+                    entity.Body.linearVelocity = entity.Body.linearVelocity * bk;
+            }
         }
     }
 
@@ -83,12 +91,12 @@ public class TruckDamage : MonoBehaviour
         {
             ContactPoint cp = c.GetContact(i);
             if (cp.normal.y > groundNormalY) continue;
-            if (!MapDestructibles.Ram(cp.point, cp.normal, preVelocity, entity.Body.mass, out float keep, out float dmgScale)) continue;
-            // Dozer (DOZER.md): a prop smashed with the front takes the tier's share of the impact.
+            // Dozer (DOZER.md): a prop smashed with the front breaks easier and takes the tier's share of the impact.
             var dozer = entity.Dozer;
-            if (dozer != null && dozer.Tier > 0 && Vector3.Dot(cp.point - transform.position, transform.forward) > 0f
-                && Vector3.Dot(-cp.normal, transform.forward) > 0.5f)
-                dmgScale *= TruckDozer.SelfMul[dozer.Tier];
+            int bladeTier = dozer != null && dozer.Tier > 0 && Vector3.Dot(cp.point - transform.position, transform.forward) > 0f
+                && Vector3.Dot(-cp.normal, transform.forward) > 0.5f ? dozer.Tier : 0;
+            if (!MapDestructibles.Ram(cp.point, cp.normal, preVelocity, entity.Body.mass, out float keep, out float dmgScale, bladeTier)) continue;
+            if (bladeTier > 0) dmgScale *= TruckDozer.SelfMul[bladeTier];
             scale = Mathf.Min(scale, dmgScale);
             // Give back part of the speed the solver took.
             Vector3 v = entity.Body.linearVelocity;
