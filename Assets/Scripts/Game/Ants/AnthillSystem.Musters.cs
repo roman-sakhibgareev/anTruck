@@ -42,6 +42,11 @@ public partial class AnthillSystem
 
     static bool IsGiantHill(Anthill h) => h.giants || h.abomination;
 
+    // An ordinary roaming raid of a hill that is in no muster (and is not chasing, retreating or a hunter).
+    bool IsOrphanRaid(Raid r) =>
+        !settings.legacyRaids && r.muster == null && r.sourceId != 0 && r.destination == null && !r.hunter && !r.giants && !r.allGiants
+        && !r.aggro && r.state == RaidState.Roam && r.tactic != AntTactic.Retreat;
+
     public static int Committed(RaidMuster m)
     {
         int n = 0;
@@ -143,15 +148,20 @@ public partial class AnthillSystem
                 int pop = Committed(m);
                 float el = now - m.created;
                 bool full = pop >= m.target;
-                bool late = el >= settings.MusterGather && (pop >= settings.MusterFill * m.target || el >= settings.MusterGather * 3f);
-                if (full || late) BeginStage(m, pop, now);
+                // Leaves only when (nearly) full. After a long wait with at least 60% it goes anyway; below that the
+                // gathered ants are sent back to their hills instead of marching out as a small wave.
+                bool late = el >= settings.MusterGather && pop >= settings.MusterFill * m.target;
+                bool patient = el >= settings.MusterGather * 5f && pop >= 0.6f * m.target;
+                if (full || late || patient) BeginStage(m, pop, now);
+                else if (el >= settings.MusterGather * 5f) DisbandMuster(m, i);
             }
             else if (m.phase == 1)
             {
                 if (m.members.Count == 0) { EndMuster(m, -1, i); continue; }
                 bool all = true;
                 for (int j = 0; j < m.members.Count; j++) if (!m.members[j].staged) { all = false; break; }
-                if (all || (m.firstArrive >= 0f && now - m.firstArrive >= settings.MusterStageWait) || now - m.stageStart >= settings.MusterStageMax)
+                // Everybody waits at the staging ring until every sector is in place, so all sides hit together.
+                if (all || now - m.stageStart >= settings.MusterStageMax)
                     BeginAssault(m, now);
             }
             else
@@ -162,6 +172,18 @@ public partial class AnthillSystem
                     EndMuster(m, m.breached ? 1 : m.lastPop >= m.launched * 0.5f ? 0 : -1, i);
             }
         }
+    }
+
+    // A muster that never filled up: everybody walks back into a hill, nothing attacks.
+    void DisbandMuster(RaidMuster m, int index)
+    {
+        for (int j = 0; j < m.members.Count; j++)
+        {
+            var r = m.members[j];
+            var refuge = Refuge(r.position);
+            if (refuge != null) r.destination = refuge;
+        }
+        EndMuster(m, 0, index);
     }
 
     // outcome: 1 success, 0 neutral, -1 failure. Adapts the contributors' raid target size.

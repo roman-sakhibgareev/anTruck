@@ -249,7 +249,7 @@ public partial class AnthillSystem : MonoBehaviour
         }
 
         var e = CreateExpedition(h.position + RandomOffset(h.radius + 6f), spot, h.id, settings.EscortSoldiers, settings.escortWorkers,
-            settings.GetLevel(1).health, 0, colonyId, hive);
+            settings.GetLevel(1).health, 0, colonyId, hive, hive ? "young-queen-hive" : "young-queen");
         h.counts[(int)AntRoleType.Soldier] -= settings.EscortSoldiers;
         h.counts[(int)AntRoleType.Worker] -= settings.escortWorkers;
         MoveExcess(h, e);
@@ -259,12 +259,13 @@ public partial class AnthillSystem : MonoBehaviour
     }
 
     Expedition CreateExpedition(Vector3 pos, Vector3 target, int parentId, int soldiers, int workers, float queenHealth, int id = 0,
-        int colonyId = 0, bool hive = false)
+        int colonyId = 0, bool hive = false, string why = "young-queen")
     {
         pos.y = ants.GroundHeight(pos);
         target.y = ants.GroundHeight(target);
         var e = new Expedition
         {
+            reason = why,
             position = pos,
             target = target,
             parentId = parentId,
@@ -280,7 +281,16 @@ public partial class AnthillSystem : MonoBehaviour
         e.counts[(int)AntRoleType.Worker] = workers;
         expeditions.Add(e);
         AddGroup(e, id);
+        if (id == 0)    // a restored one was logged when it left
+            SessionLog.Event("exp_start", SessionLog.At(target, "why", why, "parent", parentId, "hive", hive, "colony", colonyId,
+                "fromX", Mathf.Round(pos.x), "fromZ", Mathf.Round(pos.z), "soldiers", soldiers, "workers", workers));
         return e;
+    }
+
+    // Every expedition that does not end in a hill: why, and where it stood.
+    void LogExpeditionEnd(Expedition e, string how)
+    {
+        SessionLog.Event("exp_fail", SessionLog.At(e.target, "how", how, "why", e.reason ?? "?", "parent", e.parentId, "progress", e.progress));
     }
 
     void StartBuilding(Expedition e)
@@ -346,7 +356,7 @@ public partial class AnthillSystem : MonoBehaviour
             CompleteHive(e);
             return;
         }
-        var h = CreateAnthill(e.target, 1, 0, e.queenHealth);
+        var h = CreateAnthill(e.target, 1, 0, e.queenHealth, false, -1, e.reason ?? "expedition", e.parentId);
         h.colonyId = e.colonyId;
         h.queenYaw = e.queenYaw;
         h.counts[(int)AntRoleType.Soldier] = e.Soldiers;
@@ -373,6 +383,7 @@ public partial class AnthillSystem : MonoBehaviour
     void CancelExpedition(Expedition e, int sourceId)
     {
         ExpansionsCancelled++;
+        LogExpeditionEnd(e, sourceId != 0 ? "killed-by-player" : "killed");
         if (e.view != null) StructureViews.Burst(e.target, e.radius * 0.6f, e.view.RuinsMaterial(), 12);
         EscortToRaid(e, sourceId);
     }
@@ -381,6 +392,7 @@ public partial class AnthillSystem : MonoBehaviour
     void DisbandExpedition(Expedition e)
     {
         ExpansionsCancelled++;
+        if (e.state == ExpeditionState.Stalled) LogExpeditionEnd(e, "stalled");
         if (e.queenAnt != null) ants.Despawn(e.queenAnt);
         e.hasQueen = false;
         EscortToRaid(e, 0);
@@ -415,7 +427,7 @@ public partial class AnthillSystem : MonoBehaviour
             spot = pos + toBase.normalized * Mathf.Min(120f, toBase.magnitude * 0.5f);
         }
         return CreateExpedition(pos, spot, 0, settings.EscortSoldiers, settings.escortWorkers, settings.GetLevel(1).health, 0,
-            CreateColony(spot).id);
+            CreateColony(spot).id, false, "debug");
     }
 
     // ---------- Foraging ----------
@@ -750,7 +762,12 @@ public partial class AnthillSystem : MonoBehaviour
         {
             var e = expeditions[i];
             // Walks on while the escort fights.
-            if (e.state == ExpeditionState.Travel && MoveTowards(e, e.target, e.TravelSpeed * dt)) StartBuilding(e);
+            if (e.state == ExpeditionState.Travel && MoveTowards(e, e.target, e.TravelSpeed * dt))
+            {
+                // The site went radioactive on the way: the queen turns back (the escort roams on as a raid).
+                if (RadiationZones.Contains(e.target, e.radius)) { LogExpeditionEnd(e, "radiation"); DisbandExpedition(e); }
+                else StartBuilding(e);
+            }
         }
     }
 
@@ -937,8 +954,16 @@ public partial class AnthillSystem : MonoBehaviour
                 }
                 continue;
             }
-            // Storm the base: near enough, big enough, grace period over.
-            if (r.destination == null && r.state != RaidState.Siege && !GraceActive && (r.muster == null || r.muster.phase >= 2) && (r.Population >= settings.siegeMinSize || (r.giants && (r.Population >= 2 || settings.legacyRaids)))
+            // A hill's raid that belongs to no muster (survivors of a finished wave, a loaded save, escorts) never
+            // storms on its own: it goes home and is sent again inside the next full muster (BROOD/MUSTER docs).
+            if (IsOrphanRaid(r))
+            {
+                var refuge = Refuge(r.position);
+                if (refuge != null) r.destination = refuge;
+            }
+            // Storm the base: near enough, big enough, grace period over. Muster members only after the common assault.
+            bool mayStorm = r.muster != null ? r.muster.phase >= 2 : (r.giants || r.sourceId == 0 || settings.legacyRaids);
+            if (r.destination == null && r.state != RaidState.Siege && !GraceActive && mayStorm && (r.Population >= settings.siegeMinSize || (r.giants && (r.Population >= 2 || settings.legacyRaids)))
                 && FlatDistance(r.position, BaseCenter) < settings.siegeRadius)
                 r.state = RaidState.Siege;
         }
@@ -1088,7 +1113,7 @@ public partial class AnthillSystem : MonoBehaviour
         return viewPos;
     }
 
-    Anthill CreateAnthill(Vector3 pos, int level, int id = 0, float queenHealth = -1f, bool hive = false, int kind = -1)
+    Anthill CreateAnthill(Vector3 pos, int level, int id = 0, float queenHealth = -1f, bool hive = false, int kind = -1, string how = null, int parentId = 0)
     {
         if (id == 0 && !hive) pos = PoiCentreSpot(pos, 0);   // inside a POI: from its middle outwards
         pos.y = ants.GroundHeight(pos);
@@ -1119,6 +1144,9 @@ public partial class AnthillSystem : MonoBehaviour
         }
         if (queenHealth > 0f) h.queenHealth = Mathf.Min(queenHealth, h.queenMaxHealth);
         UpdateAnthillState(h);
+        // Build log (SESSION_LOG.md): how = expedition reason, "worldgen" hills are not logged (how == null).
+        if (how != null)
+            SessionLog.Event("hill_built", SessionLog.At(pos, "how", how, "parent", parentId, "hive", hive, "level", level, "id", h.id));
         return h;
     }
 
@@ -1510,7 +1538,7 @@ public partial class AnthillSystem : MonoBehaviour
     // Places an anthill ignoring all placement rules (base exclusion, spacing, limit).
     public Anthill DebugSpawnAnthill(Vector3 pos, int level, bool full)
     {
-        var h = CreateAnthill(pos, Mathf.Clamp(level, 1, settings.MaxLevel));
+        var h = CreateAnthill(pos, Mathf.Clamp(level, 1, settings.MaxLevel), 0, -1f, false, -1, "debug");
         if (full) FillAnthill(h);
         return h;
     }
@@ -1582,6 +1610,7 @@ public partial class AnthillSystem : MonoBehaviour
     public bool IsValidAnthillSpot(Vector3 pos, float extraSpacing)
     {
         if (pos.x < mapMin.x || pos.x > mapMax.x || pos.z < mapMin.y || pos.z > mapMax.y) return false;
+        if (RadiationZones.Contains(pos, settings.MaxDiameter * 0.5f)) return false;
         // Room for both hills at their biggest, plus the spacing.
         float spacing = settings.MaxDiameter + settings.anthillMinSpacing + extraSpacing;
         for (int i = 0; i < anthills.Count; i++)
