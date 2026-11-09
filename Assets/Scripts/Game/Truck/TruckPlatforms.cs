@@ -153,7 +153,7 @@ public class TruckPlatforms : MonoBehaviour
         // The "over the cab" mount stands on a pedestal on the cab roof (Docs/Design/WEAPON_PLATFORMS.md, 2026-11-08):
         // over the middle of the roof, the gun pivot above the roof line.
         p.ringZ = s.cabRear + (s.windshield - s.cabRear) * 0.45f;
-        p.ringTop = s.cabRoof + 0.55f;
+        p.ringTop = s.cabRoof + 0.22f;
         p.tailZ = p.bedRear + 0.50f;
         p.tailX = Mathf.Min(s.halfWidth - 0.45f, p.bedX - 0.40f);
         float main = Mathf.Min(s.rearAxleZ, p.bedFront - 0.30f - 1.2f);
@@ -335,7 +335,7 @@ public class TruckPlatforms : MonoBehaviour
                 break;
             case "ZIL_131":     // Y-fork: a short column splitting into forward and rearward arms
                 Base(0.8f, 1.0f);
-                pieces.Box("PL_Post", new Vector3(0f, roofY + 0.2f, z0), new Vector3(0.2f, 0.34f, 0.2f), obstacle: true);
+                pieces.Box("PL_Post", new Vector3(0f, roofY + 0.1f, z0), new Vector3(0.2f, 0.2f, 0.2f), obstacle: true);
                 Leg(0f, 0f, 0f, -0.3f, 0.1f); Leg(0f, 0f, 0f, 0.3f, 0.1f);
                 pieces.Box("PL_Cross", new Vector3(0f, top, z0), new Vector3(0.3f, 0.1f, 0.7f), obstacle: true);
                 Plate(0.75f);
@@ -365,7 +365,7 @@ public class TruckPlatforms : MonoBehaviour
                 {
                     Leg(-dx, sz * dz, 0f, sz * 0.18f, 0.1f);
                     Leg(dx, sz * dz, 0f, sz * 0.18f, 0.1f);
-                    pieces.Box("PL_Cross", new Vector3(0f, roofY + 0.25f, z0 + sz * dz * 0.75f), new Vector3(dx * 1.2f, 0.07f, 0.07f));
+                    pieces.Box("PL_Cross", new Vector3(0f, roofY + 0.12f, z0 + sz * dz * 0.75f), new Vector3(dx * 1.2f, 0.07f, 0.07f));
                 }
                 pieces.Box("PL_Cross", new Vector3(0f, top, z0), new Vector3(0.3f, 0.12f, 0.5f), obstacle: true);
                 Plate(0.8f);
