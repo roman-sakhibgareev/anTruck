@@ -216,6 +216,7 @@ public partial class AnthillSystem
         }
         if (m.phase > 0)
         {
+            SessionLog.Event("muster_end", "launched", m.launched, "left", m.lastPop, "breached", m.breached ? 1 : 0, "outcome", outcome, "dur", (int)(now - m.outStart));
             DirectorWaveEnded(m.launched, outcome);   // a wave that set off ends: the ants relax (Standard / Very easy)
             if (outcome > 0) MusterSuccesses++;
             else if (outcome < 0) MusterFailures++;
@@ -240,7 +241,8 @@ public partial class AnthillSystem
     // The gathered ants leave their hills: split into 2-4 sub-raids, one per bearing around the base.
     void BeginStage(RaidMuster m, int total, float now)
     {
-        SessionLog.Event("muster_go", "ants", total, "target", (int)m.target, "hills", m.contributors.Count, "wait", (int)(now - m.created));
+        SessionLog.Event("muster_go", "ants", total, "target", (int)m.target, "hills", m.contributors.Count, "wait", (int)(now - m.created),
+            "from", MusterSources(m), "d", (int)Vector3.Distance(m.anchor, BaseCenter));
         for (int k = 0; k < m.contributors.Count; k++)
             if (m.contributors[k] != null && m.contributors[k].raidMuster == m) m.contributors[k].raidMuster = null;
         RaidsLaunched += m.members.Count;
@@ -353,6 +355,27 @@ public partial class AnthillSystem
         return to;
     }
 
+    // Log text "x:z:ants;..." of where the muster's ants come from (members grouped by their source hill).
+    string MusterSources(RaidMuster m)
+    {
+        var sb = new System.Text.StringBuilder();
+        var seen = new List<int>();
+        for (int i = 0; i < m.members.Count; i++)
+        {
+            int sid = m.members[i].sourceId;
+            if (seen.Contains(sid)) continue;
+            seen.Add(sid);
+            int n = 0;
+            for (int j = 0; j < m.members.Count; j++) if (m.members[j].sourceId == sid) n += m.members[j].Population;
+            Anthill src = null;
+            for (int k = 0; k < anthills.Count; k++) if (anthills[k].id == sid) { src = anthills[k]; break; }
+            if (sb.Length > 0) sb.Append(';');
+            if (src != null) sb.Append((int)src.position.x).Append(':').Append((int)src.position.z).Append(':').Append(n);
+            else sb.Append("?:?:").Append(n);
+        }
+        return sb.ToString();
+    }
+
     // All in place (or the wait ran out): judge the pooled strength against the towers, then storm together.
     void BeginAssault(RaidMuster m, float now)
     {
@@ -360,6 +383,7 @@ public partial class AnthillSystem
         m.outStart = now;
         m.launched = Committed(m);
         m.lastPop = m.launched;
+        SessionLog.Event("muster_assault", "ants", m.launched, "sectors", m.sectors, "staged", (int)(now - m.stageStart));
         if (WeakForBase(m) && m.target < settings.RaidMax - 0.5f)
         {
             // Base judgment (ANT_BASE_JUDGMENT.md): the whole raid is too weak for the guns, it goes home.
