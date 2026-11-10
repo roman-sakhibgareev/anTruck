@@ -118,11 +118,19 @@ public partial class TownSystem
             }
             else if (game.baseController.IsInside(truck.transform.position))
             {
-                var perk = (TownPerk)survivorPerk;
-                perks[survivorPerk]++;
+                // One bonus per survivor: the group's own perk first, the rest rolled; one message each, shown in turn.
+                int count = Mathf.Max(1, survivorsAboard);
+                var lines = new List<string>();
+                for (int i = 0; i < count; i++)
+                {
+                    int idx = i == 0 ? survivorPerk : Random.Range(0, perks.Length);
+                    perks[idx]++;
+                    var perk = (TownPerk)idx;
+                    lines.Add(count == 1 ? $"Выжившие на базе! {PerkName(perk)}: {PerkText(perk)}" : $"Выживший {i + 1}/{count} на базе! {PerkName(perk)}: {PerkText(perk)}");
+                }
                 survivorsAboard = 0;
                 Sfx.Play2D(Sfx.Id.LevelUp, 0.8f);
-                if (game != null && game.ui != null) game.ui.ShowToast($"Выжившие на базе! {PerkName(perk)}: {PerkText(perk)}", 9f);   // long: the player needs time to read the bonus
+                if (game != null && game.ui != null) game.ui.ShowToastQueue(lines, 7f);
                 OnSurvivorsDelivered();
                 game.Save();
             }

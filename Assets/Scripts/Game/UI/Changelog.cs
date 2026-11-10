@@ -14,7 +14,8 @@ public static class Changelog
 
     public static readonly Entry[] All =
     {
-        new Entry(null, null),   // next update: add lines here (empty entry is hidden)
+        new Entry(null, null,
+            "Каждый доставленный на базу выживший даёт свой бонус и своё сообщение (раньше группа давала один бонус)"),   // next update: add lines here (empty entry is hidden)
 
         new Entry("0.4.3", "2026-11-10",
             "Ракеты без наведения и самонаводящиеся больше не целятся сквозь холмы и землю (ПТУР с атакой сверху стреляют как раньше)"),

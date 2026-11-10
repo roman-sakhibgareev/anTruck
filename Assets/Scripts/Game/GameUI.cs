@@ -219,6 +219,7 @@ public class GameUI : MonoBehaviour
         if (levelUpPanel != null && levelUpPanel.activeSelf) levelUpPanel.transform.SetAsLastSibling();
 
         toastTimer -= Time.unscaledDeltaTime;
+        if (toastTimer <= 0f && toastQueue.Count > 0) { var next = toastQueue.Dequeue(); ShowToast(next.Key, next.Value); }
         var toastCol = toastFlash ? SovietUI.Danger : SovietUI.Cream;
         float toastA = Mathf.Clamp01(toastTimer);
         if (toastFlash) toastA *= Mathf.Repeat(Time.unscaledTime, 0.7f) < 0.4f ? 1f : 0.15f;
@@ -404,6 +405,19 @@ public class GameUI : MonoBehaviour
         string head = "ЦЕЛЬ: " + (targetFlash > 0f ? SovietUI.Rich.Hi(name) : name);
         targetModeText.text = head + "  <size=14>Ctrl+1/2/3</size>";
         targetModeText.fontSize = targetFlash > 0f && ((int)(targetFlash * 6f) & 1) == 0 ? 24 : 20;
+    }
+
+    readonly Queue<KeyValuePair<string, float>> toastQueue = new Queue<KeyValuePair<string, float>>();
+
+    // Several messages one after another: the first now, the rest as each one fades.
+    public void ShowToastQueue(IList<string> messages, float secondsEach)
+    {
+        toastQueue.Clear();
+        for (int i = 0; i < messages.Count; i++)
+        {
+            if (i == 0) ShowToast(messages[i], secondsEach);
+            else toastQueue.Enqueue(new KeyValuePair<string, float>(messages[i], secondsEach));
+        }
     }
 
     public void ShowToast(string message, float seconds = 3f)
