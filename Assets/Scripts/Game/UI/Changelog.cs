@@ -14,7 +14,8 @@ public static class Changelog
 
     public static readonly Entry[] All =
     {
-        new Entry(null, null),   // next update: add lines here (empty entry is hidden)
+        new Entry(null, null,
+            "Ракеты без наведения и самонаводящиеся больше не целятся сквозь холмы и землю (ПТУР с атакой сверху стреляют как раньше)"),   // next update: add lines here (empty entry is hidden)
 
         new Entry("0.4.2", "2026-11-10",
             "Бульдозер и БМП-2: меньше здоровья, но -35% и -20% урона от муравьёв; карты и уровни прочности теперь дают процент от текущего здоровья у всех грузовиков",

@@ -592,6 +592,27 @@ public class WeaponController : MonoBehaviour
         return defense != null && defense.LineBlocked(PivotPosition, point);
     }
 
+    // Straight-flying rockets (unguided and homing) hit a hill that stands between the truck and the target, so no targets behind terrain.
+    // Top-attack missiles arc over it. Samples the ground along the line every ~6 m.
+    bool BlockedByTerrain(Vector3 point)
+    {
+        if (!weapon.rocket || weapon.guidance == WeaponDefinition.Guidance.TopAttack) return false;
+        var ants = AntManager.Instance;
+        if (ants == null) return false;
+        Vector3 from = PivotPosition;
+        float dist = Vector3.Distance(from, point);
+        if (dist < 14f) return false;
+        int steps = Mathf.Min(48, Mathf.CeilToInt(dist / 6f));
+        for (int i = 1; i < steps; i++)
+        {
+            float t = (float)i / steps;
+            if (dist * (1f - t) < 4f) break;   // the target stands on the ground
+            Vector3 p = Vector3.Lerp(from, point, t);
+            if (ants.GroundHeight(p) > p.y + 0.3f) return true;
+        }
+        return false;
+    }
+
     // In range and inside the elevation limits (not in the dead zone next to the truck).
     bool CanEngage(Vector3 point, float range)
     {
@@ -599,6 +620,7 @@ public class WeaponController : MonoBehaviour
         if (d.x * d.x + d.z * d.z > range * range) return false;
         if (BlockedByHangar(point)) return false;
         if (BlockedByBaseWall(point)) return false;
+        if (BlockedByTerrain(point)) return false;
         AngleTo(point, out float yaw, out float elevation);
         return elevation >= MinElevation(yaw) - 1f && elevation <= weapon.maxElevation;
     }
