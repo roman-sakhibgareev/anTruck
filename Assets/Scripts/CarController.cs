@@ -387,6 +387,15 @@ public class CarController : MonoBehaviour
     bool rearTandem;           // three axles: the rear colliders stand for a tandem, more rubber on the ground
     // Traction of a rear tandem over a single rear axle (two pairs of tyres share the load and dig in).
     const float TandemForwardGrip = 1.2f;
+    // Tracks: ground contact is probed along the whole belt (the hull's flat track boxes carry the weight on slopes and
+    // bumps while the four road wheel colliders hang in the air), not through the wheel colliders.
+    const int BeltProbesPerSide = 5;
+    readonly RaycastHit[] beltHits = new RaycastHit[8];
+    int beltTouch;             // probes that found ground, 0..2*BeltProbesPerSide
+    Vector3 beltNormal = Vector3.up;
+    float beltGrip = 1f;
+    PhysicsMaterial trackSlick;
+    bool trackSlickOn;
     float trackPivot;          // tracks: 0..1, how much the tracks are counter-rotating (wheel brakes let go)
     float trackSideMul = 1f;   // tracks: sideways grip eased while pivoting
 
@@ -420,6 +429,47 @@ public class CarController : MonoBehaviour
             sideways.stiffness = Mathf.Max(0.05f, sideways.stiffness * gripStat * dmgGrip * t.gripSideways * surfaceGrip[i] * axle * trackSideMul);
             w.forwardFriction = forward;
             w.sidewaysFriction = sideways;
+        }
+    }
+
+    // Tracks: probe the ground under both belts (ray down from above the belt, own colliders skipped).
+    void ProbeBelts(DriveTuning t)
+    {
+        beltTouch = 0;
+        Vector3 nSum = Vector3.zero;
+        float gSum = 0f;
+        float lift = 0.9f, reach = lift + 0.4f;
+        float x = rearLeft.transform.localPosition.x;
+        for (int side = -1; side <= 1; side += 2)
+            for (int k = 0; k < BeltProbesPerSide; k++)
+            {
+                float z = Mathf.Lerp(-3.4f, 3.4f, k / (BeltProbesPerSide - 1f));
+                Vector3 from = transform.TransformPoint(new Vector3(side * Mathf.Abs(x), lift, z));
+                int n = Physics.RaycastNonAlloc(from, -transform.up, beltHits, reach, ~0, QueryTriggerInteraction.Ignore);
+                float best = float.MaxValue;
+                RaycastHit pick = default;
+                for (int i = 0; i < n; i++)
+                {
+                    var h = beltHits[i];
+                    if (h.collider == null || h.collider.transform.IsChildOf(transform) || h.distance >= best) continue;
+                    best = h.distance; pick = h;
+                }
+                if (best == float.MaxValue) continue;
+                beltTouch++;
+                nSum += pick.normal;
+                gSum += t.GripOf(Surfaces.At(pick.point), Tire);
+            }
+        beltNormal = beltTouch > 0 ? nSum.normalized : Vector3.up;
+        beltGrip = beltTouch > 0 ? gSum / beltTouch : 1f;
+        // The belts slide over the ground: the flat hull boxes must not add their own dry friction on top.
+        if (!trackSlickOn)
+        {
+            if (trackSlick == null)
+            {
+                trackSlick = new PhysicsMaterial("TrackSlick") { dynamicFriction = 0f, staticFriction = 0f, frictionCombine = PhysicsMaterialCombine.Minimum };
+            }
+            foreach (var c in GetComponentsInChildren<Collider>(true)) if (!(c is WheelCollider)) c.sharedMaterial = trackSlick;
+            trackSlickOn = true;
         }
     }
 
@@ -539,7 +589,9 @@ public class CarController : MonoBehaviour
         if (Tire.yawRate > 0f)
         {
             frontLeft.steerAngle = frontRight.steerAngle = 0f;
+            ProbeBelts(t);
             int down = (grounded[0] ? 1 : 0) + (grounded[1] ? 1 : 0) + (grounded[2] ? 1 : 0) + (grounded[3] ? 1 : 0);
+            if (beltTouch >= 3) down = 4;
             float fast = Mathf.Clamp01(Mathf.Abs(forwardSpeed) / 10f);
             trackPivot = Mathf.Abs(horizontal) * (1f - fast);
             trackSideMul = Mathf.Lerp(1f, 0.05f, trackPivot);
@@ -554,6 +606,12 @@ public class CarController : MonoBehaviour
             }
         }
 
+        else if (trackSlickOn)
+        {
+            foreach (var c in GetComponentsInChildren<Collider>(true)) if (!(c is WheelCollider)) c.sharedMaterial = null;
+            trackSlickOn = false;
+        }
+
         handbrakeBlend = Mathf.MoveTowards(handbrakeBlend, handbrakeNow ? 1f : 0f, dt * 8f);
         ApplyFriction(t, dt);
 
@@ -566,15 +624,15 @@ public class CarController : MonoBehaviour
             // Tracks: the drive does not go through the four road wheel colliders (they spin in soft ground, on mounds or
             // when the hull is propped on debris). The whole drive torque pushes the hull as a force at the ground contact,
             // limited by a track grip (weight x ground grip, a long belt keeps most of it down on any single contact).
-            int touching = 0;
-            float gripSum = 0f;
-            for (int i = 0; i < 4; i++) if (grounded[i]) { touching++; gripSum += surfaceGrip[i]; }
-            if (touching > 0 && Mathf.Abs(motor) > 0f)
+            if (beltTouch > 0 && Mathf.Abs(motor) > 0f)
             {
-                float mu = Mathf.Max(0.8f, gripSum / touching) * gripStat * DamageGrip;
-                float limit = rb.mass * 9.81f * mu * Mathf.Lerp(0.6f, 1f, touching / 4f);
+                float mu = Mathf.Max(0.8f, beltGrip) * gripStat * DamageGrip;
+                float limit = rb.mass * 9.81f * mu * Mathf.Lerp(0.6f, 1f, beltTouch / (2f * BeltProbesPerSide));
                 float thrust = Mathf.Clamp(motor * 2f / radius, -limit, limit);
-                rb.AddForce(transform.forward * thrust, ForceMode.Force);
+                // Along the ground, not the hull: on a slope the belts push up the slope.
+                Vector3 dir = Vector3.ProjectOnPlane(transform.forward, beltNormal);
+                if (dir.sqrMagnitude < 0.01f) dir = transform.forward;
+                rb.AddForce(dir.normalized * thrust, ForceMode.Force);
             }
             frontMotor = rearMotor = 0f;
         }
