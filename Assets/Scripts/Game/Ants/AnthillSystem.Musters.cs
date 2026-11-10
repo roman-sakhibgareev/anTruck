@@ -78,9 +78,9 @@ public partial class AnthillSystem
             // Standard / Very easy: a new wave only fits into what is left of the director's attack budget.
             if (Difficulty.Directed)
             {
-                if (!Provoked) return true;               // nobody picked a fight yet: no waves gather
+                if (!Provoked) { Skip(10); return true; }               // nobody picked a fight yet: no waves gather
                 float room = BudgetRoom;
-                if (room < baseSize) return true;
+                if (room < baseSize) { Skip(11); return true; }
                 target = Mathf.Min(DirectorWaveTarget(target), room);
             }
             m = new RaidMuster { anchor = h.position, target = target, created = now };
@@ -92,7 +92,7 @@ public partial class AnthillSystem
         int units = Mathf.CeilToInt(need / (float)unit);
         if (unitS > 0) units = Mathf.Min(units, SpareSoldiers(h) / unitS);
         if (unitW > 0) units = Mathf.Min(units, h.Workers / unitW);
-        if (units < 1) return true;                       // nothing to give (do not fall back to a lone raid)
+        if (units < 1) { Skip(12); return true; }                       // nothing to give (do not fall back to a lone raid)
 
         int soldiers = units * unitS, workers = units * unitW;
         var r = CreateRaid(h.position + RandomOffset(h.radius + 10f), soldiers, workers, h.id);
@@ -101,6 +101,7 @@ public partial class AnthillSystem
         MoveExcess(h, r);
         if (soldiers > 0 && ShieldQuota(h) > 0 && Range(0f, 1f) < settings.raidShieldChance)
             r.shields = Mathf.Min(soldiers, rng.Next(1, Mathf.Max(1, settings.raidShieldMax) + 1));
+        Skip(0);
         r.muster = m;
         dirAttackers += soldiers + workers;               // count it now: several hills decide in the same tick, the director only recounts later
         m.members.Add(r);

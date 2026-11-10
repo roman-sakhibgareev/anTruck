@@ -79,6 +79,14 @@ public partial class AnthillSystem
             "speed", dirSpeedAvg, "ram", dirRamShare, "still", dirStill, "stress", Stress, "press", Pressure,
             "budget", dirBudget, "out", dirAttackers, "waveSize", dirWaveSize, "gap", Mathf.Max(0f, dirWaveGapUntil - GameTime),
             "musters", musters.Count, "provoked", dirProvoked ? 1 : 0, "gate", gate);
+        // Why hills did not raid since the last line: counts per gate (SkipNames), only non-zero ones.
+        var skip = new System.Text.StringBuilder();
+        for (int i = 0; i < raidSkip.Length; i++)
+        {
+            if (raidSkip[i] > 0) { if (skip.Length > 0) skip.Append(' '); skip.Append(SkipNames[i]).Append('=').Append(raidSkip[i]); }
+            raidSkip[i] = 0;
+        }
+        if (skip.Length > 0) SessionLog.Event("raid_skip", "why", skip.ToString(), "hills", anthills.Count, "provoked", dirProvoked ? 1 : 0);
     }
 
     public float AttackBudget => dirBudget;

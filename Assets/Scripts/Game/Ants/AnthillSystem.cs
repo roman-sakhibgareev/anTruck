@@ -666,20 +666,25 @@ public partial class AnthillSystem : MonoBehaviour
 
     // ---------- Raids ----------
 
+    // Telemetry: why hills that tried to raid did not (counts since the last "dir" log line, see LogDirector).
+    public static readonly string[] SkipNames = { "ok", "ring", "giant", "range", "band", "spare", "giantcap", "relax", "wavegap", "budget", "unprov", "room", "units" };
+    public readonly int[] raidSkip = new int[13];
+    void Skip(int g) { raidSkip[g]++; }
+
     void TryLaunchRaid(Anthill h)
     {
-        if (!MayRaid(h)) return;
+        if (!MayRaid(h)) { Skip(1); return; }
         // Giants never raid alone: they join ordinary musters as leaders (JoinGiantLeaders in AnthillSystem.Musters.cs).
-        if (!settings.legacyRaids && IsGiantHill(h)) return;
-        if (Difficulty.Directed && !h.abomination && !h.giants && FlatDistance(h.position, BaseCenter) > DirRaidRange) return;
-        if (BandsOn && !BandRaidRoll(h)) return;
+        if (!settings.legacyRaids && IsGiantHill(h)) { Skip(2); return; }
+        if (Difficulty.Directed && !h.abomination && !h.giants && FlatDistance(h.position, BaseCenter) > DirRaidRange) { Skip(3); return; }
+        if (BandsOn && !BandRaidRoll(h)) { Skip(4); return; }
         var level = LevelOf(h);
         int raidSoldiers = NightMods.RaidSoldiers(settings, level.raidSoldiers);   // night: smaller raids, sooner
-        if (SpareSoldiers(h) < raidSoldiers || h.Workers < level.raidWorkers) return;
+        if (SpareSoldiers(h) < raidSoldiers || h.Workers < level.raidWorkers) { Skip(5); return; }
         // Performance: only so many giant raids walk the map at once.
-        if (h.abomination && settings.maxGiantRaids > 0 && GiantRaidCount() >= settings.maxGiantRaids) return;
+        if (h.abomination && settings.maxGiantRaids > 0 && GiantRaidCount() >= settings.maxGiantRaids) { Skip(6); return; }
         // Standard / Very easy: the director decides (relax phase, attack budget; ANT_DIRECTOR.md).
-        if (Difficulty.Directed && !DirectorAllowsRaid(raidSoldiers + level.raidWorkers)) return;
+        if (Difficulty.Directed && !DirectorAllowsRaid(raidSoldiers + level.raidWorkers)) { Skip(dirRelaxing ? 7 : GameTime < dirWaveGapUntil && musters.Count == 0 ? 8 : 9); return; }
         if (!settings.legacyRaids && !IsGiantHill(h) && TryMusterRaid(h, raidSoldiers, level.raidWorkers)) return;
         var r = CreateRaid(h.position + RandomOffset(h.radius + 10f), raidSoldiers, level.raidWorkers, h.id);
         h.counts[(int)AntRoleType.Soldier] -= raidSoldiers;
