@@ -1,0 +1,67 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b27839f12ff687f468f744d2ff1a3917, type: 3}
+  m_Name: rocket_block_16_quad
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
+  id: rocket_block_16_quad
+  displayName: "9\u041C120 \xAB\u0410\u0442\u0430\u043A\u0430\xBB \u0441\u0447\u0435\u0442\u0432\u0435\u0440\u0451\u043D\u043D\u044B\u0439"
+  model: {fileID: 1634086337073948510, guid: 56665e789c50dfd4f87136a4d5c3756a, type: 3}
+  spacerClass: XL
+  barrelAxisHeight: 0.74549997
+  barrelReach: 1.5
+  damage: 100
+  pellets: 1
+  fireRate: 16
+  range: 60
+  opticsBonus: {x: 0, y: 0, z: 0}
+  spread: 2.6
+  turnSpeedMultiplier: 0.48000002
+  baseTurnSpeed: 120
+  pitchSpeedFactor: 0.75
+  falloffStart: 0
+  falloffEnd: 0
+  falloffMinFactor: 1
+  knockback: 0
+  pierceTargets: 0
+  caliberMm: 130
+  splashRadius: 4.2
+  piercingChance: 0
+  rocket: 1
+  guidance: 1
+  guideTurnRate: 42
+  guideCone: 35
+  magazine: 32
+  reloadTime: 7
+  spinSpeed: 0
+  coaxCount: 0
+  salvo: 0
+  coaxDamage: 2.4
+  coaxRate: 11.7
+  coaxMagazine: 250
+  coaxReload: 6
+  minChassisMassKg: 7000
+  weightKg: 0
+  ammoBlockMask: 6
+  projectileSpeed: 95
+  projectileModel: {fileID: 1295797270027079046, guid: aaaa12d95c36bd6408bd98246b37ec61, type: 3}
+  tracerLength: 1.2
+  tracerWidth: 0.16
+  muzzleFlashSize: 1
+  recoil: 0.22500001
+  minElevation: -40
+  maxElevation: 40
+  baseProfile:
+  - {x: -0.000000048456123, y: 0.09999995, z: 0.8408391}
+  - {x: 0.09999995, y: 0.19999996, z: 0.7831796}
+  - {x: 0.59999996, y: 0.7, z: 0.82140505}
+  - {x: 0.79999995, y: 0.9, z: 0.8408391}
+  standRadius: 0.8255

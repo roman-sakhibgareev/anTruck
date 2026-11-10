@@ -12,22 +12,23 @@ public static class GunBaseBuilder
     struct Base
     {
         public string fbx;      // W01_SPAS12 (the Twin variant shares the same cut)
+        public string[] more;   // extra variants without the next-number _Twin name (x4 and the ship cannon twin)
         public float cut;       // everything of the old yaw mesh below this height is dropped: just under the yoke's turntable disc
                                 // (or the pintle post for the small arms); measured from the FBX yaw profile
     }
 
     static readonly Base[] Bases =
     {
-        new Base { fbx = "W01_SPAS12",         cut = 1.05f },
+        new Base { fbx = "W01_SPAS12",         more = new[] { "W21_SPAS12_Quad" }, cut = 1.05f },
         new Base { fbx = "W03_HMG_12_7",       cut = 1.35f },
         new Base { fbx = "W05_Minigun",        cut = 1.23f },
         new Base { fbx = "W07_Cannon_20mm",    cut = 1.33f },
         new Base { fbx = "W09_Cannon_30mm",    cut = 1.33f },
         new Base { fbx = "W11_Gun_50mm",       cut = 1.23f },
-        new Base { fbx = "W13_Naval_Canister", cut = 1.28f },
-        new Base { fbx = "W14_Gun_80mm",       cut = 1.18f },
-        new Base { fbx = "W16_Howitzer_122mm", cut = 1.08f },
-        new Base { fbx = "W18_Howitzer_152mm", cut = 0.98f },
+        new Base { fbx = "W13_Naval_Canister", more = new[] { "W24_Naval_Canister_Twin", "W25_Naval_Canister_Quad" }, cut = 1.28f },
+        new Base { fbx = "W14_Gun_80mm",       more = new[] { "W20_Gun_80mm_Quad" }, cut = 1.18f },
+        new Base { fbx = "W16_Howitzer_122mm", more = new[] { "W22_Howitzer_122mm_Quad" }, cut = 1.08f },
+        new Base { fbx = "W18_Howitzer_152mm", more = new[] { "W23_Howitzer_152mm_Quad" }, cut = 0.98f },
     };
 
     public static string PrefabPath(string model) => $"{RocketWeaponModels.Dir}/{model}.prefab";
@@ -39,6 +40,7 @@ public static class GunBaseBuilder
             Build(b, b.fbx);
             string twinFbx = FindTwin(b.fbx);
             if (twinFbx != null) Build(b, twinFbx);
+            if (b.more != null) foreach (var m in b.more) Build(b, m);
         }
         AssetDatabase.SaveAssets();
         RocketWeaponModels.ReimportPrefabs();

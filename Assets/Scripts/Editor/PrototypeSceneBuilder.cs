@@ -465,7 +465,7 @@ public static class PrototypeSceneBuilder
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);   // prefabs saved above still point at the meshes that were just re-created
         var specs = new[]
         {
-            new WeaponSpec { id = "spas12", mag = 12, reload = 2.5f, name = "SPAS-12", projectile = "P01_Pellet", model = "W01_SPAS12", twinModel = "W02_SPAS12_Twin", spacerClass = "S", reach = 0.87f,
+            new WeaponSpec { id = "spas12", mag = 12, reload = 2.5f, name = "SPAS-12", projectile = "P01_Pellet", model = "W01_SPAS12", twinModel = "W02_SPAS12_Twin", quadModel = "W21_SPAS12_Quad", spacerClass = "S", reach = 0.87f,
                 damage = 2.4f, pellets = 8, rate = 2.5f, range = 40f, spread = 10f, turn = 1.5f, speed = 70f, tracer = 0.5f, width = 0.05f, flash = 0.8f, recoil = 0.15f,
                 falloffStart = 6f, falloffEnd = 35f, falloffMin = 0.3f, knockback = 0.7f },
             // ---- Guns from Docs/Design/NEW_GUNS.md (damage x rate = DPS: minigun 72, 50 mm 108, canister 144 at point blank, 80 mm 144, 122 mm 176, 152 mm 240;
@@ -473,16 +473,16 @@ public static class PrototypeSceneBuilder
             new WeaponSpec { id = "minigun", mag = 500, reload = 4.0f, name = "Миниган", projectile = "P03_Bullet_Minigun", model = "W05_Minigun", twinModel = "W06_Minigun_Twin", spacerClass = "S", reach = 0.62f,
                 damage = 2f, pellets = 1, rate = 50f, range = 30f, spread = 6f, turn = 0.9f, speed = 130f, tracer = 1.4f, width = 0.07f, flash = 0.4f, recoil = 0.04f },
             // Ship cannon (Docs/Design/SHIP_CANNON.md): a slow iron ball that rams through a crowd and throws it back; no splash.
-            new WeaponSpec { id = "shipcannon", mag = 4, reload = 4f, name = "Корабельная пушка", projectile = "P11_Cannonball", model = "W13_Naval_Canister", spacerClass = "L", reach = 1.27f,
+            new WeaponSpec { id = "shipcannon", mag = 4, reload = 4f, name = "Корабельная пушка", projectile = "P11_Cannonball", model = "W13_Naval_Canister", twinModel = "W24_Naval_Canister_Twin", quadModel = "W25_Naval_Canister_Quad", quadClass = "XL", spacerClass = "L", reach = 1.27f,
                 damage = 140f, pellets = 1, rate = 0.7f, range = 40f, spread = 1.5f, turn = 0.6f, speed = 55f, tracer = 0.5f, width = 0.36f, flash = 1.5f, recoil = 0.6f,
                 knockback = 14f, pierceTargets = 8, caliber = 100f, minMass = 6000f },
-            new WeaponSpec { id = "gun80", mag = 12, reload = 3.5f, name = "Орудие 80 мм", projectile = "P08_Shell_80mm", model = "W14_Gun_80mm", twinModel = "W15_Gun_80mm_Twin", spacerClass = "L", reach = 3.3f,
+            new WeaponSpec { id = "gun80", mag = 12, reload = 3.5f, name = "Орудие 80 мм", projectile = "P08_Shell_80mm", model = "W14_Gun_80mm", twinModel = "W15_Gun_80mm_Twin", quadModel = "W20_Gun_80mm_Quad", quadClass = "XL", spacerClass = "L", reach = 3.3f,
                 damage = 90f, pellets = 1, rate = 1.6f, range = 40f, spread = 1.5f, turn = 0.4f, speed = 95f, tracer = 2.6f, width = 0.32f, flash = 1.6f, recoil = 0.6f,
                 splash = 4f, minMass = 6000f, blockAmmo = (1 << (int)AmmoType.Explosive) | (1 << (int)AmmoType.Piercing) },
-            new WeaponSpec { id = "howitzer122", mag = 8, reload = 4.5f, name = "Гаубица 122 мм", projectile = "P09_Shell_122mm", model = "W16_Howitzer_122mm", twinModel = "W17_Howitzer_122mm_Twin", spacerClass = "XL", reach = 4.28f,
+            new WeaponSpec { id = "howitzer122", mag = 8, reload = 4.5f, name = "Гаубица 122 мм", projectile = "P09_Shell_122mm", model = "W16_Howitzer_122mm", twinModel = "W17_Howitzer_122mm_Twin", quadModel = "W22_Howitzer_122mm_Quad", spacerClass = "XL", reach = 4.28f,
                 damage = 220f, pellets = 1, rate = 0.8f, range = 40f, spread = 1.2f, turn = 0.28f, speed = 85f, tracer = 3f, width = 0.4f, flash = 2.2f, recoil = 0.9f,
                 splash = 5f, minMass = 7000f, blockAmmo = (1 << (int)AmmoType.Explosive) | (1 << (int)AmmoType.Piercing) },
-            new WeaponSpec { id = "howitzer152", mag = 5, reload = 5.5f, name = "Гаубица 152 мм", projectile = "P10_Shell_152mm", model = "W18_Howitzer_152mm", twinModel = "W19_Howitzer_152mm_Twin", spacerClass = "XL", reach = 5.17f,
+            new WeaponSpec { id = "howitzer152", mag = 5, reload = 5.5f, name = "Гаубица 152 мм", projectile = "P10_Shell_152mm", model = "W18_Howitzer_152mm", twinModel = "W19_Howitzer_152mm_Twin", quadModel = "W23_Howitzer_152mm_Quad", spacerClass = "XL", reach = 5.17f,
                 damage = 480f, pellets = 1, rate = 0.5f, range = 40f, spread = 1.2f, turn = 0.21f, speed = 80f, tracer = 3.4f, width = 0.5f, flash = 2.8f, recoil = 1.2f,
                 splash = 7f, minMass = 10000f, blockAmmo = (1 << (int)AmmoType.Explosive) | (1 << (int)AmmoType.Piercing) },
             // ---- Rocket pods, launchers, guided missiles and the rotary cannon (Docs/Design/HEAVY_ROCKET_WEAPONS.md).
@@ -562,7 +562,13 @@ public static class PrototypeSceneBuilder
                 quad.recoil = single.recoil * 1.5f;
                 all.Add(quad);
             }
-            if (single.twinModel == null && single.podTwin) { var t = single; t.twinModel = single.model + "_x2"; t.twinClass = UpClass(single.spacerClass); all.Add(PodTwin(t)); continue; }
+            if (single.twinModel == null && single.podTwin)
+            {
+                var t = single; t.twinModel = single.model + "_x2"; t.twinClass = UpClass(single.spacerClass); all.Add(PodTwin(t));
+                var q = single; q.id = single.id + "_quad"; q.name = single.name + " счетверённый"; q.model = single.model + "_x4";
+                q.spacerClass = UpClass(t.twinClass); q.rate = single.rate * 4f; q.mag = single.mag * 4; q.spread = single.spread * 1.3f; q.turn = single.turn * 0.8f; q.recoil = single.recoil * 1.5f;
+                all.Add(q); continue;
+            }
             if (single.twinModel == null) continue;
             var twin = single;
             twin.id = single.id + "_twin";
@@ -773,7 +779,7 @@ public static class PrototypeSceneBuilder
         var ladder = new[]
         {
             ("spas12", 115, 105), ("minigun", 415, 375),
-            ("shipcannon", 2300, 0), ("gun80", 2325, 2100), ("howitzer122", 3700, 3350), ("howitzer152", 6650, 6000),
+            ("shipcannon", 2300, 2000), ("gun80", 2325, 2100), ("howitzer122", 3700, 3350), ("howitzer152", 6650, 6000),
             // Rockets and the rotary (HEAVY_ROCKET_WEAPONS.md): twins only for RPG-7, Fagot and Kornet.
             ("rocket_pod_5", 625, 560), ("rpg_single", 1325, 1200), ("rocket_pod_8", 2100, 1900), ("rocket_pod_13", 2525, 2275),
             ("rocket_block_16", 3350, 3000), ("atgm_topattack", 10700, 9600), ("atgm_fagot", 2000, 1800), ("rail_missiles", 6050, 5450), ("rocket_pod_24", 6300, 5700), ("rocket_block_12", 13600, 0),
@@ -796,8 +802,10 @@ public static class PrototypeSceneBuilder
             twinList.Add(twin);
             twinParts[id] = twin;
         }
-        // x4 launchers: twin -> quad (2x2 tubes fired together).
-        foreach (var (id, quadPrice) in new[] { ("rpg_single", 2150), ("atgm_fagot", 3300), ("rail_missiles", 9800) })
+        // x4 launchers and guns: twin -> quad (2x2 tubes / barrels; pods fire in turn at 4x rate).
+        foreach (var (id, quadPrice) in new[] { ("rpg_single", 2150), ("atgm_fagot", 3300), ("rail_missiles", 9800),
+            ("spas12", 200), ("shipcannon", 3700), ("gun80", 3900), ("howitzer122", 6200), ("howitzer152", 11000),
+            ("rocket_pod_5", 1050), ("rocket_pod_8", 3500), ("rocket_pod_13", 4200), ("rocket_block_16", 5600), ("atgm_topattack", 18000), ("rocket_pod_24", 10500), ("rocket_pod_32", 520) })
         {
             var t4 = WeaponPart("weapon_" + id + "_quad", byId[id + "_quad"], quadPrice, false);
             t4.upgradeOf = twinParts[id]; EditorUtility.SetDirty(t4); twinList.Add(t4);

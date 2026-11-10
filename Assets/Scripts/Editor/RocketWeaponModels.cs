@@ -137,7 +137,8 @@ public static class RocketWeaponModels
         public float protrude = 0.25f;   // pods with rocketLen: how far the nose sticks out of the front (< 0: inside the tube)
         public bool bundle;         // pod: separate tubes clamped by frame bands (Grad, Uragan, Smerch, ATGM blocks), not a solid box
         public bool grenade;        // launcher: RPG-7, a thin tube with the fat PG-7 warhead sticking out of the muzzle
-        public int copies = 1;      // pod: this many identical pods side by side (the "_x2" models)
+        public int copies = 1;      // pod: this many identical pods (the "_x2" / "_x4" models)
+        public int copyRows = 1;    // pods laid out in this many rows (x4 = 2 columns x 2 rows)
         public Spec Clone() => (Spec)MemberwiseClone();
         public float front = 0.6f;  // share of the length in front of the trunnions (long MLRS packages pivot near the rear)
     }
@@ -219,6 +220,13 @@ public static class RocketWeaponModels
             Spec b = null;
             foreach (var x in Specs) if (x.name == n) b = x;
             var c = b.Clone(); c.name = n + "_x2"; c.copies = 2; c.procedural = true; c.baseR = Mathf.Max(b.baseR, 0.6f);
+            yield return c;
+        }
+        foreach (var n in new[] { "R01_Pod_RK5", "R03_Pod_RK8", "R05_Pod_RK13", "R06_Block_UR16", "R07_Launcher_Garpiya", "R10_Pod_RK24", "R12_Pod_UB32" })
+        {
+            Spec b = null;
+            foreach (var x in Specs) if (x.name == n) b = x;
+            var c = b.Clone(); c.name = n + "_x4"; c.copies = 4; c.copyRows = 2; c.procedural = true; c.baseR = Mathf.Max(b.baseR, 0.8f);
             yield return c;
         }
         foreach (var (n, src, dx, dy) in new[] { ("R21_Quad_RPG7", "R20_Twin_RPG7", 0.2f, 0.2f), ("R22_Quad_Fagot", "R19_Twin_Fagot", 0.2f, 0.2f), ("R23_Quad_Kornet", "R18_Twin_Kornet", 0.3f, 0.3f) })
@@ -387,44 +395,54 @@ public static class RocketWeaponModels
                     minX = maxX = cx; minY = maxY = cy;
                 }
                 // Several pods side by side (x2): the same body repeated at these offsets.
-                float step = w + 0.1f;
+                float step = w + 0.1f, stepY = h + 0.1f;
+                int cols = Mathf.Max(1, s.copies / Mathf.Max(1, s.copyRows)), rowsN = Mathf.Max(1, s.copyRows);
                 var offs = new List<Vector2>();
-                for (int k = 0; k < s.copies; k++) offs.Add(new Vector2((k - (s.copies - 1) * 0.5f) * step, 0f));
+                for (int k = 0; k < s.copies; k++) offs.Add(new Vector2((k % cols - (cols - 1) * 0.5f) * step, (k / cols - (rowsN - 1) * 0.5f) * stepY));
                 var allTubes = new List<Vector2>();
                 foreach (var o in offs)
                 {
                     if (s.round)
                     {
-                        mb.Prism(cx + o.x, cy, zB, zF, R, R, 20, 0, true, true);
-                        mb.Prism(cx + o.x, cy, zF - 0.06f, zF, R + 0.02f, R + 0.02f, 20, 1, true, true);
-                        mb.Prism(cx + o.x, cy, zB, zB + 0.08f, R + 0.015f, R + 0.015f, 20, 1, true, true);
+                        mb.Prism(cx + o.x, cy + o.y, zB, zF, R, R, 20, 0, true, true);
+                        mb.Prism(cx + o.x, cy + o.y, zF - 0.06f, zF, R + 0.02f, R + 0.02f, 20, 1, true, true);
+                        mb.Prism(cx + o.x, cy + o.y, zB, zB + 0.08f, R + 0.015f, R + 0.015f, 20, 1, true, true);
                     }
                     else if (s.bundle)
                     {
                         // Separate launch tubes clamped together by frame bands (the real Grad / Uragan / Smerch packages).
-                        foreach (var c in s.tubes) mb.Prism(c.x + o.x, c.y, zB, zF, s.r * 1.08f, s.r * 1.08f, 10, 0, true, false);
+                        foreach (var c in s.tubes) mb.Prism(c.x + o.x, c.y + o.y, zB, zF, s.r * 1.08f, s.r * 1.08f, 10, 0, true, false);
                         int bands = s.len > 2.5f ? 4 : 2;
                         for (int k = 0; k < bands; k++)
                         {
                             float z = Mathf.Lerp(zB + 0.08f, zF - 0.08f, k / (float)(bands - 1));
-                            mb.Box(new Vector3(cx + o.x, cy, z), new Vector3(w + 0.03f, h + 0.03f, 0.08f), 1);
+                            mb.Box(new Vector3(cx + o.x, cy + o.y, z), new Vector3(w + 0.03f, h + 0.03f, 0.08f), 1);
                         }
-                        mb.Box(new Vector3(cx + o.x, minY - margin - 0.02f, (zF + zB) * 0.5f), new Vector3(w * 0.7f, 0.05f, s.len * 0.96f), 1);   // spine under the tubes
+                        mb.Box(new Vector3(cx + o.x, minY - margin - 0.02f + o.y, (zF + zB) * 0.5f), new Vector3(w * 0.7f, 0.05f, s.len * 0.96f), 1);   // spine under the tubes
                     }
                     else
                     {
-                        mb.Box(new Vector3(cx + o.x, cy, (zF + zB) * 0.5f), new Vector3(w, h, s.len), 0);
+                        mb.Box(new Vector3(cx + o.x, cy + o.y, (zF + zB) * 0.5f), new Vector3(w, h, s.len), 0);
                         // end plates: a slightly bigger front frame and rear cap
-                        mb.Box(new Vector3(cx + o.x, cy, zF - 0.03f), new Vector3(w + 0.04f, h + 0.04f, 0.06f), 1);
-                        mb.Box(new Vector3(cx + o.x, cy, zB + 0.04f), new Vector3(w + 0.03f, h + 0.03f, 0.08f), 1);
+                        mb.Box(new Vector3(cx + o.x, cy + o.y, zF - 0.03f), new Vector3(w + 0.04f, h + 0.04f, 0.06f), 1);
+                        mb.Box(new Vector3(cx + o.x, cy + o.y, zB + 0.04f), new Vector3(w + 0.03f, h + 0.03f, 0.08f), 1);
                     }
                     foreach (var c in s.tubes)
                     {
-                        mb.Disc(c.x + o.x, c.y, zF + 0.004f, s.r * 0.9f, s.bundle ? 10 : 8, 1, 1f);
-                        allTubes.Add(new Vector2(c.x + o.x, c.y));
+                        mb.Disc(c.x + o.x, c.y + o.y, zF + 0.004f, s.r * 0.9f, s.bundle ? 10 : 8, 1, 1f);
+                        allTubes.Add(new Vector2(c.x + o.x, c.y + o.y));
                     }
                 }
-                if (s.copies > 1) mb.Box(new Vector3(cx, cy - h * 0.5f + 0.02f, (zF + zB) * 0.5f), new Vector3(step * (s.copies - 1) + 0.1f, 0.05f, s.len * 0.5f), 1);   // cross frame joining the pods
+                if (s.copies > 1)
+                {
+                    float lowY = cy - h * 0.5f - stepY * (rowsN - 1) * 0.5f + 0.02f;
+                    mb.Box(new Vector3(cx, lowY, (zF + zB) * 0.5f), new Vector3(step * (cols - 1) + 0.1f, 0.05f, s.len * 0.5f), 1);   // cross frame joining the pods
+                    if (rowsN > 1)
+                    {
+                        mb.Box(new Vector3(cx, cy, (zF + zB) * 0.5f), new Vector3(step * (cols - 1) + w * 0.8f, 0.07f, s.len * 0.5f), 1);   // frame between the rows
+                        if (cols > 1) mb.Box(new Vector3(cx, cy, (zF + zB) * 0.5f), new Vector3(0.1f, stepY * (rowsN - 1) + h * 0.8f, s.len * 0.5f), 1);   // and between the columns
+                    }
+                }
                 if (s.rocketLen > 0f) WholeRocket(stub, s.rocketLen, s.r * 0.8f);
                 else
                 {
@@ -439,8 +457,8 @@ public static class RocketWeaponModels
                     // Unguided pods: only the nose tip shows at the front (the real S-5 / S-8 / S-13 blocks).
                     stubPos.Add(new Vector3(c.x, c.y, s.rocketLen > 0f ? zF + s.protrude - s.rocketLen * 0.5f : zF - 0.18f - s.r));
                 }
-                halfH = h * 0.5f - cy + (s.bundle ? 0.05f : 0f);
-                width = w + step * (s.copies - 1);
+                halfH = h * 0.5f - cy + (s.bundle ? 0.05f : 0f) + stepY * (rowsN - 1) * 0.5f;
+                width = w + step * (cols - 1);
                 break;
             }
             case Kind.Launcher:
