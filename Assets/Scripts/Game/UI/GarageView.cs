@@ -21,7 +21,7 @@ public class GarageView : MonoBehaviour
     public Action BaseRequested, CloseRequested;
 
     // Equipment = orb magnet + survive-death tiers (GARAGE_EQUIPMENT.md). Cargo = bio carried before overload slows the truck.
-    enum Place { Chassis, Mount, Platform, Wheels, Armor, Cargo, Fuel, Engine, Ammo, Skills, Trailers, Equipment }
+    enum Place { Chassis, Mount, Platform, Wheels, Armor, Cargo, Fuel, Engine, Ammo, Skills, Trailers, Equipment, Optics }
 
     class Option
     {
@@ -123,7 +123,7 @@ public class GarageView : MonoBehaviour
 
     Place place = Place.Mount;
     int mount;
-    int ammoMount;                     // mount whose ammo belt is edited (Place.Ammo)
+    int ammoMount;                     // mount whose ammo belt / optics is edited (Place.Ammo, Place.Optics)
     int hoveredSlot = -1;              // belt slot under the mouse (details show its kind)
     Option previewing;
     TruckPart beforeWeapon;            // weapon on the selected mount before the preview
@@ -210,7 +210,7 @@ public class GarageView : MonoBehaviour
         CancelPreview();
         if (p != place) listScroll = 0;
         place = p;
-        if (p == Place.Ammo) ammoMount = Mathf.Clamp(mountIndex, 0, Mathf.Max(0, Truck.Weapons.MountCount - 1));
+        if (p == Place.Ammo || p == Place.Optics) ammoMount = Mathf.Clamp(mountIndex, 0, Mathf.Max(0, Truck.Weapons.MountCount - 1));
         else mount = mountIndex;
         RebuildOptions();
         Refresh();
@@ -281,9 +281,12 @@ public class GarageView : MonoBehaviour
                 break;
             case Place.Ammo:
                 var beltPart = Loadout.GetWeapon(ammoMount);
-                if (beltPart != null && beltPart.weapon != null) options.Add(new Option { isOptics = true });
                 foreach (var t in AmmoInfo.Special)
                     if (beltPart != null && beltPart.weapon != null && beltPart.weapon.Accepts(t)) options.Add(new Option { isAmmo = true, ammo = t });
+                break;
+            case Place.Optics:
+                var optPart = Loadout.GetWeapon(ammoMount);
+                if (optPart != null && optPart.weapon != null) options.Add(new Option { isOptics = true });
                 break;
             case Place.Skills:
                 for (int s = 0; s < SkillInfo.Count; s++) if ((SkillType)s != SkillType.Unstuck) options.Add(new Option { isSkill = true, skill = (SkillType)s });
@@ -365,12 +368,12 @@ public class GarageView : MonoBehaviour
     static readonly Place[][] Groups =
     {
         new[] { Place.Chassis, Place.Engine, Place.Wheels, Place.Fuel },
-        new[] { Place.Mount, Place.Platform, Place.Ammo, Place.Trailers },
+        new[] { Place.Mount, Place.Platform, Place.Ammo, Place.Optics, Place.Trailers },
         new[] { Place.Armor, Place.Equipment, Place.Skills, Place.Cargo },
     };
     static readonly string[] GroupNames = { "ТЕХНИКА", "ОРУЖИЕ", "ЗАЩИТА И УМЕНИЯ" };
     const float TabRowH = 46f, ChipRowH = 44f, MountRowH = 42f, TitleH = 42f;
-    bool ShowMountRow => place == Place.Mount || place == Place.Ammo;
+    bool ShowMountRow => place == Place.Mount || place == Place.Ammo || place == Place.Optics;
     float TabsBottom => (AmmoOnly ? 6f : 8f + TabRowH + 4f + ChipRowH + 6f) + (ShowMountRow ? MountRowH + 4f : 0f);
     float ListTop => -(TabsBottom + TitleH + 4f);
     static int GroupOf(Place p)
@@ -866,7 +869,7 @@ public class GarageView : MonoBehaviour
     // A mount label: the weapon list in the weapon place, the belt of that gun in the ammo place.
     void HotspotClicked(Place p, int m)
     {
-        if (place == Place.Ammo && p == Place.Mount)
+        if ((place == Place.Ammo || place == Place.Optics) && p == Place.Mount)
         {
             CancelPreview();
             ammoMount = m;
@@ -904,7 +907,7 @@ public class GarageView : MonoBehaviour
         foreach (var h in hotspots)
         {
             Vector3 world = HotspotPoint(h);
-            bool selected = h.place == Place.Mount ? (place == Place.Mount && h.mount == mount) || (place == Place.Ammo && h.mount == ammoMount) : h.place == place;
+            bool selected = h.place == Place.Mount ? (place == Place.Mount && h.mount == mount) || ((place == Place.Ammo || place == Place.Optics) && h.mount == ammoMount) : h.place == place;
             float pulse = 1f + 0.12f * Mathf.Sin(Time.unscaledTime * 4f + h.mount);
             h.marker.transform.position = world;
             h.marker.transform.localScale = Vector3.one * (selected ? 0.42f : 0.3f) * pulse;
@@ -1079,7 +1082,7 @@ public class GarageView : MonoBehaviour
             bool empty = Loadout.GetWeapon(m) == null;
             string name = trailer ? "Пр." + (Truck.Weapons.TrailerOfMount(m) + 1) : "Кр." + (m + 1);
             mountLabels[m].text = empty ? SovietUI.Rich.Mute(name) : name;
-            int current = place == Place.Ammo ? ammoMount : mount;
+            int current = place == Place.Ammo || place == Place.Optics ? ammoMount : mount;
             mountButtons[m].GetComponent<Image>().color = m == current ? Installed : Selected;
         }
         UIFactory.Place(placeTitle.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(14f, -(TabsBottom + TitleH)), new Vector2(-190f, -TabsBottom));
@@ -1121,6 +1124,7 @@ public class GarageView : MonoBehaviour
             case Place.Equipment: return "Оснащение  <size=18>— магнит сфер, «второе дыхание», ночное видение</size>";
             case Place.Engine: return "Двигатель  <size=18>— мощность и скорость, три ступени</size>";
             case Place.Skills: return "Умения  <size=18>— клавиши Z / V / G / B, перезарядка у каждого своя</size>";
+            case Place.Optics: return "Оптика  <size=18>— дальность выбранного орудия, три уровня Mk</size>";
             case Place.Ammo: return "Боеприпасы  <size=18>— лента из 4 слотов на каждое орудие</size>";
             default: return "Грузовик  <size=18>— модели, привезённые на базу; вес решает, какое оружие встанет</size>";
         }
@@ -1336,6 +1340,7 @@ public class GarageView : MonoBehaviour
         if (place == Place.Engine) return EngineDetails();
         if (place == Place.Trailers) return TrailerDetails();
         if (place == Place.Ammo) return AmmoDetails();
+        if (place == Place.Optics) return OpticsDetails();
         if (place == Place.Mount)
         {
             var after = Loadout.GetWeapon(mount);
@@ -1582,15 +1587,6 @@ public class GarageView : MonoBehaviour
         bool have = false;
         if (hoveredSlot >= 0) { shownKind = ammo.Effective(ammoMount, hoveredSlot); have = true; }
         else if (previewing != null && previewing.isAmmo) { shownKind = previewing.ammo; have = true; }
-        else if (previewing != null && previewing.isOptics)
-        {
-            int lvl = OpticsLevel();
-            sb.Append("<size=21><b>Оптика «").Append(part.displayName).Append("»</b></size>\n");
-            sb.Append("<size=18>").Append(OpticsSummary()).Append(". Уровни Mk 1-3 не складываются: действует установленный. ");
-            for (int t = 1; t <= WeaponOptics.Tiers; t++)
-                sb.Append("Mk ").Append(t).Append(" +").Append(Mathf.RoundToInt(WeaponOptics.Bonus(part.weapon, t) * 100f)).Append("% за ").Append(WeaponOptics.Price(part, t)).Append(" био").Append(t < WeaponOptics.Tiers ? "; " : ".");
-            sb.Append(" Уровень уже куплен: ").Append(lvl).Append(".</size>\n");
-        }
         if (have)
         {
             sb.Append("<size=21><b><color=#").Append(SovietUI.Hex(shownKind == AmmoType.Standard ? SovietUI.Muted : AmmoInfo.Tint(shownKind))).Append(">").Append(AmmoInfo.Name(shownKind)).Append("</color></b></size>\n");
@@ -1606,6 +1602,24 @@ public class GarageView : MonoBehaviour
         }
         sb.Append("<size=17><color=#").Append(SovietUI.Hex(SovietUI.Muted)).Append(">Выстрелы идут по ленте 1→4 и по кругу, один слот на выстрел. Патроны не кончаются (счёта нет). ")
           .Append("Купленные слоты принадлежат типу орудия (сдвоенное делит с одинарным) и пропадают вместе с ним. Смена слотов бесплатна.</color></size>");
+        return sb.ToString();
+    }
+
+    // Optics place: range tiers of the weapon on the picked mount.
+    string OpticsDetails()
+    {
+        sb.Clear();
+        var part = Loadout.GetWeapon(ammoMount);
+        if (part == null || part.weapon == null) return "<size=19>На этом креплении нет оружия. Поставь орудие — для него можно купить оптику.</size>";
+        {
+            int lvl = OpticsLevel();
+            sb.Append("<size=21><b>Оптика «").Append(part.displayName).Append("»</b></size>\n");
+            sb.Append("<size=18>").Append(OpticsSummary()).Append(". Уровни Mk 1-3 не складываются: действует установленный. ");
+            for (int t = 1; t <= WeaponOptics.Tiers; t++)
+                sb.Append("Mk ").Append(t).Append(" +").Append(Mathf.RoundToInt(WeaponOptics.Bonus(part.weapon, t) * 100f)).Append("% за ").Append(WeaponOptics.Price(part, t)).Append(" био").Append(t < WeaponOptics.Tiers ? "; " : ".");
+            sb.Append(" Уровень уже куплен: ").Append(lvl).Append(".</size>\n");
+        
+        }
         return sb.ToString();
     }
 
@@ -1764,15 +1778,15 @@ public class GarageView : MonoBehaviour
         foreach (Place p in Enum.GetValues(typeof(Place)))
         {
             var pp = p;
-            var b = SovietUI.FlatButton("Place_" + p, parent, () => Select(pp, pp == Place.Mount ? mount : pp == Place.Ammo ? ammoMount : 0), out var label, SovietUI.Size.Small);
-            label.text = p == Place.Skills ? "Умения" : p == Place.Platform ? "Платформа" : p == Place.Wheels ? "Колёса" : p == Place.Armor ? "Броня" : p == Place.Cargo ? "Кузов" : p == Place.Fuel ? "Бак" : p == Place.Engine ? "Двигатель" : p == Place.Chassis ? "Грузовик" : p == Place.Ammo ? "Патроны" : p == Place.Trailers ? "Прицепы" : p == Place.Equipment ? "Оснащение" : "Оружие";
+            var b = SovietUI.FlatButton("Place_" + p, parent, () => Select(pp, pp == Place.Mount ? mount : pp == Place.Ammo || pp == Place.Optics ? ammoMount : 0), out var label, SovietUI.Size.Small);
+            label.text = p == Place.Skills ? "Умения" : p == Place.Platform ? "Платформа" : p == Place.Wheels ? "Колёса" : p == Place.Armor ? "Броня" : p == Place.Cargo ? "Кузов" : p == Place.Fuel ? "Бак" : p == Place.Engine ? "Двигатель" : p == Place.Chassis ? "Грузовик" : p == Place.Ammo ? "Патроны" : p == Place.Optics ? "Оптика" : p == Place.Trailers ? "Прицепы" : p == Place.Equipment ? "Оснащение" : "Оружие";
             placeButtons.Add(b);
             placeLabels.Add(label);
         }
         for (int m = 0; m < 4 + TruckTrailers.Max; m++)
         {
             int index = m;
-            var mb = SovietUI.FlatButton("Mount" + m, parent, () => Select(place == Place.Ammo ? Place.Ammo : Place.Mount, index), out var ml, SovietUI.Size.Small);
+            var mb = SovietUI.FlatButton("Mount" + m, parent, () => Select(place == Place.Ammo || place == Place.Optics ? place : Place.Mount, index), out var ml, SovietUI.Size.Small);
             mountButtons.Add(mb);
             mountLabels.Add(ml);
         }

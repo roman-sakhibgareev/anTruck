@@ -14,7 +14,8 @@ public static class Changelog
 
     public static readonly Entry[] All =
     {
-        new Entry(null, null),   // next update: add lines here (empty entry is hidden)
+        new Entry(null, null,
+            "Оптика (дальность орудия) вынесена на отдельную вкладку «Оптика» в гараже; на вкладке «Патроны» снова виден весь список боеприпасов"),   // next update: add lines here (empty entry is hidden)
 
         new Entry("0.4.1", "2026-11-10",
             "Оптика теперь покупается для каждого оружия отдельно (Mk1-3, на странице боеприпасов): короткоствольным больше бонуса, ракетам меньше; старая общая оптика возвращена деньгами",
