@@ -701,6 +701,7 @@ public partial class AntManager : MonoBehaviour
         bool storming = a.group is Raid sr && sr.Storming;
         if (defense != null && !storming && !defense.IsInside(a.position) && !TestPolygon.Contains(a.position))
             AvoidCircle(a, ref intent.move, defense.Center, defense.FarHalf * 1.42f + a.Radius);
+        if (a.group != null && a.group.HillRadius > 0f) AvoidCircle(a, ref intent.move, a.group.position, a.group.HillRadius + a.Radius * 0.5f);
 
         Vector3 previous = a.position;
         using (MkSteer.Auto()) Steer(a, intent, dt);
@@ -721,7 +722,9 @@ public partial class AntManager : MonoBehaviour
 
         if (defense != null) BlockAgainstBase(a, previous);
         if (intent.structure != null) BiteStructure(a, intent.structure, dt);
-        // Ants walk over hills, fences, walls and buildings (climbing to their top); only trees (and the base) stop them.
+        // The hill dome is solid: ants (but not its queen) never stand inside it. Fences, walls and buildings are walked over, hills are not.
+        if (a.group != null && a.group.HillRadius > 0f && a.Role != AntRoleType.Queen) KeepOutOfCircle(a, a.group.position, a.group.HillRadius + a.Radius * 0.5f);
+        // Ants walk over fences, walls and buildings (climbing to their top); only trees, hill domes and the base stop them.
         float surfaceTop = float.NegativeInfinity;
         if (!a.inside) surfaceTop = PushOutOfBuildings(a, previous, dt);
         a.position.x = Mathf.Clamp(a.position.x, mapMin.x, mapMax.x);
