@@ -219,7 +219,7 @@ public partial class AnthillSystem
         if (m.phase > 0)
         {
             SessionLog.Event("muster_end", "launched", m.launched, "left", m.lastPop, "breached", m.breached ? 1 : 0, "outcome", outcome, "dur", (int)(now - m.outStart));
-            DirectorWaveEnded(m.launched, outcome);   // a wave that set off ends: the ants relax (Standard / Very easy)
+            DirectorWaveEnded(m.launched, outcome, m.lastPop, m.breached, now - m.outStart);   // a wave that set off ends: the ants relax (Standard / Very easy)
             if (outcome > 0) MusterSuccesses++;
             else if (outcome < 0) MusterFailures++;
         }

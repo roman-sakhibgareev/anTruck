@@ -105,7 +105,11 @@ def main():
     if waves:
         print("\nWAVES")
         for w in waves:
-            print(f"  t={w['t'] / 60:6.1f} min  size {w['size']:4}  {w['outcome']}")
+            extra = ""
+            if "perf" in w:
+                extra = (f"  left {w['left']:4} breached {w['breached']} dur {w['dur']:4}s  killed {w['killedFrac']:.2f} damage {w['damage']:.2f} "
+                         f"ease {w['ease']:.2f} -> perf {w['perf']:.2f}: gap x{w['gapMul']:.2f} = {w['gap'] / 60:.1f} min, growth x{w['growth']:.2f}")
+            print(f"  t={w['t'] / 60:6.1f} min  size {w['size']:4}  {w['outcome']}" + extra)
     musters = [e for e in ev if e["e"].startswith("muster_")]
     if musters:
         print("\nRAIDS (muster events)")

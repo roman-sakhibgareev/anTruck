@@ -78,7 +78,7 @@ public partial class AnthillSystem
             "angerExtra", AngerExtra, "killHeat", dirKillHeat, "hillHeat", dirHillHeat, "hurt", dirTruckHurt, "baseHurt", dirBaseHurt, "deaths", dirDeaths,
             "speed", dirSpeedAvg, "ram", dirRamShare, "still", dirStill, "stress", Stress, "press", Pressure,
             "budget", dirBudget, "out", dirAttackers, "waveSize", dirWaveSize, "gap", Mathf.Max(0f, dirWaveGapUntil - GameTime),
-            "musters", musters.Count, "provoked", dirProvoked ? 1 : 0, "gate", gate);
+            "perf", dirPerf, "musters", musters.Count, "provoked", dirProvoked ? 1 : 0, "gate", gate);
         // Why hills did not raid since the last line: counts per gate (SkipNames), only non-zero ones.
         var skip = new System.Text.StringBuilder();
         for (int i = 0; i < raidSkip.Length; i++)
@@ -105,7 +105,7 @@ public partial class AnthillSystem
     {
         dirTruckHurt = dirBaseHurt = dirDeaths = dirKillHeat = dirHillHeat = 0f;
         dirLastKills = dirLastHills = -1;
-        dirWasDead = dirRelaxing = dirProvoked = false; dirWaveSize = 0f; dirWaveGapUntil = -1f;
+        dirWasDead = dirRelaxing = dirProvoked = false; dirWaveSize = 0f; dirWaveGapUntil = -1f; dirPerf = dirWaveStress = dirWaveBaseHurt = 0f;
         dirRelaxUntil = -1f; dirRelaxPeak = 0f;
         dirPeakRating = dirRating = 0f; dirRatingTimer = 0f;
         dirAttackers = 0; dirBudget = DirBudgetMin;
@@ -180,6 +180,9 @@ public partial class AnthillSystem
             if (GameTime >= dirRelaxUntil && stress < DirRelaxExit) dirRelaxing = false;
         }
 
+        // Damage the player takes while a wave is out (for the performance signal).
+        if (musters.Count > 0) { dirWaveStress = Mathf.Max(dirWaveStress, Stress); dirWaveBaseHurt = Mathf.Max(dirWaveBaseHurt, dirBaseHurt); }
+
         // Budget and who is out.
         dirBudget = Mathf.Lerp(DirBudgetMin, Mathf.Max(DirBudgetMin, settings.RaidMax) * (1f + AngerRaidBonus * AngerExtra), Pressure);
         int out_ = 0;
@@ -247,15 +250,36 @@ public partial class AnthillSystem
     float dirWaveSize, dirWaveGapUntil = -1f;
     const float DirWaveGrowth = 1.2f, DirWaveGapMin = 300f, DirWaveGapMax = 600f;
 
-    void DirectorWaveEnded(int launched, int outcome)
+    // Player performance (0 = struggling, 1 = crushing the waves), learned from how the last waves went (ANT_DIRECTOR.md,
+    // "Skill scaling"). A strong player gets the next wave sooner (gap x1 -> x0.5) and bigger (growth x1.1 -> x1.5 after a
+    // failed wave); the attack budget, the relax phase and "stress pauses everything" still cap it. Not saved.
+    public static bool SkillScaling = true;
+    float dirPerf, dirWaveStress, dirWaveBaseHurt;
+    public float Performance => dirPerf;
+    const float PerfGapMulBest = 0.5f, PerfGapMulHurt = 1.3f, PerfGrowthMin = 1.1f, PerfGrowthMax = 1.5f, PerfSmooth = 0.6f;
+
+    void DirectorWaveEnded(int launched, int outcome, int left = -1, bool breached = false, float seconds = 0f)
     {
-        SessionLog.Event("wave", "size", launched, "outcome", outcome < 0 ? "failed" : outcome > 0 ? "won" : "other");
+        // How easily the wave went: share of the wave killed, less the damage taken meanwhile (truck stress, base damage); a breach spoils it.
+        float killedFrac = launched > 0 && left >= 0 ? Mathf.Clamp01(1f - left / (float)launched) : (outcome < 0 ? 1f : 0f);
+        float damage = Mathf.Clamp01(Mathf.Max(dirWaveStress, dirWaveBaseHurt));
+        float ease = killedFrac * (1f - damage) * (breached ? 0.3f : 1f);
+        if (launched > 0) dirPerf = Mathf.Lerp(dirPerf, ease, PerfSmooth);
+        float perf = SkillScaling ? Mathf.Clamp01(dirPerf + 0.2f * Mathf.Clamp01(dirHillHeat)) : 0f;
+        float sizeFrac = Mathf.Clamp01(launched / Mathf.Max(1f, (float)settings.RaidMax));
+        float gapMul = SkillScaling ? Mathf.Lerp(1f, PerfGapMulBest, perf) * (1f + (PerfGapMulHurt - 1f) * damage * (1f - perf)) : 1f;
+        float growth = SkillScaling ? Mathf.Lerp(PerfGrowthMin, PerfGrowthMax, perf) : DirWaveGrowth;
+        float gap = Mathf.Lerp(DirWaveGapMin, DirWaveGapMax, sizeFrac) * gapMul;
+        SessionLog.Event("wave", "size", launched, "outcome", outcome < 0 ? "failed" : outcome > 0 ? "won" : "other",
+            "left", left, "breached", breached ? 1 : 0, "dur", (int)seconds, "killedFrac", killedFrac, "damage", damage, "ease", ease,
+            "perf", perf, "gapMul", gapMul, "growth", growth, "gap", (int)gap);
+        dirWaveStress = dirWaveBaseHurt = 0f;
         if (!Difficulty.Directed) return;
-        EnterRelax(Mathf.Clamp01(launched / Mathf.Max(1f, (float)settings.RaidMax)));
+        EnterRelax(sizeFrac);
         float cap = Mathf.Max(settings.RaidBase, settings.RaidMax);
-        if (outcome < 0) dirWaveSize = Mathf.Min(cap, Mathf.Max(launched, dirWaveSize) * DirWaveGrowth);
+        if (outcome < 0) dirWaveSize = Mathf.Min(cap, Mathf.Max(launched, dirWaveSize) * growth);
         else if (outcome > 0) dirWaveSize = Mathf.Max(settings.RaidBase, launched * settings.RaidDecay);
-        dirWaveGapUntil = GameTime + Mathf.Lerp(DirWaveGapMin, DirWaveGapMax, Mathf.Clamp01(launched / Mathf.Max(1f, (float)settings.RaidMax)));
+        dirWaveGapUntil = GameTime + gap;
     }
 
     // Size of the next wave: the grown size after failures, never below what the hill itself would send.
