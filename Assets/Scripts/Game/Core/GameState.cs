@@ -46,6 +46,8 @@ public class TruckState
     public int[] ammoBelt = new int[0];     // AmmoType per belt slot: mount * 4 + slot (see TruckAmmo)
     public string[] ammoOwnKeys;            // weapon type key (TruckAmmo.Key): belt slots bought for it ...
     public int[] ammoOwnPacked;             // ... 3 bits per AmmoType = how many belt slots of that kind may be used (0..4)
+    public string[] opticsKeys;             // weapon type key (WeaponOptics.Key): per-weapon optics Mk level ...
+    public int[] opticsLevels;              // ... 0..3 (WEAPON_RANGES.md); null in old saves = none
     public int skillsOwned;                 // bit mask of bought SkillType (TruckSkills); old saves: 0
     public float[] skillCooldowns = new float[0];// seconds left per SkillType
     public int repairLevel;                 // Repair skill level 1..4 (always available); 0 = old save = level 1

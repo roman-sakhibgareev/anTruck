@@ -61,10 +61,11 @@ public class TruckWeapons : MonoBehaviour
     {
         readonly TruckStats stats;
         readonly WeaponDefinition weapon;
-        public SlotStats(TruckStats stats, WeaponDefinition weapon) { this.stats = stats; this.weapon = weapon; }
+        readonly System.Func<float> optics;   // per-weapon Optics Mk bonus (WeaponOptics), read live so a purchase applies at once
+        public SlotStats(TruckStats stats, WeaponDefinition weapon, System.Func<float> optics = null) { this.stats = stats; this.weapon = weapon; this.optics = optics; }
         public float Damage => stats.GetWeapon(weapon, StatType.Damage);
         public float FireRate => stats.GetWeapon(weapon, StatType.FireRate);
-        public float Range => stats.GetWeapon(weapon, StatType.Range);
+        public float Range => stats.GetWeapon(weapon, StatType.Range) * (1f + (optics != null ? optics() : 0f));
         public float Spread => stats.GetWeapon(weapon, StatType.Spread);
         public float TurnSpeed => stats.GetWeapon(weapon, StatType.TurnSpeed);
         public float ReloadSpeed => stats.ReloadSpeed;
@@ -557,7 +558,13 @@ public class TruckWeapons : MonoBehaviour
         controller.truckWeapon = true;
         controller.ownerWeapons = this;
         controller.mountIndex = slot.mountIndex;
-        controller.Stats = new SlotStats(stats, slot.weapon);
+        int optMount = slot.mountIndex;
+        controller.Stats = new SlotStats(stats, slot.weapon, () =>
+        {
+            var e = entity != null ? entity : GetComponent<TruckEntity>();
+            var part = e != null && e.Loadout != null ? e.Loadout.GetWeapon(optMount) : null;
+            return part != null && e.State != null ? WeaponOptics.InstalledBonus(e.State, part) : 0f;
+        });
         // No geometric aim limit: truck guns turn and fire freely in every direction (projectiles do not hit
         // the own truck or other guns). The clearance result only picks the pedestal height and feeds the reports.
         controller.MinElevationAt = null;

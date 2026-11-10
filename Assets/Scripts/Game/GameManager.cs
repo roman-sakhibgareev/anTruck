@@ -552,6 +552,14 @@ public class GameManager : MonoBehaviour
         // Selecting the chassis refits the mounts and syncs the (still empty, right after a scene
         // load) loadout into the state: take what was saved first.
         var parts = state.parts;
+        // Old global Optics slot (before per-weapon optics): refund the bought tier into the base storage and drop it.
+        int opticsAt = (int)PartSlot.Optics;
+        if (parts != null && opticsAt < parts.Length && !string.IsNullOrEmpty(parts[opticsAt]))
+        {
+            int refund = WeaponOptics.LegacyRefund(parts[opticsAt]);
+            if (refund > 0) baseController.Storage += refund;
+            parts[opticsAt] = null;
+        }
         var weaponIds = state.weapons;
         int mountSet = state.mountSet, ownedSets = state.ownedMountSets;
         var stockIds = state.weaponStockIds;
@@ -650,6 +658,7 @@ public class GameManager : MonoBehaviour
         // Installed weapons go with it; weapons in storage stay owned (GARAGE_WEAPONS.md).
         truck.Loadout.LoseInstalledWeapons(report.weaponsLost, report.weaponsKept);
         if (truck.Ammo != null) truck.Ammo.OnDeath();   // bought belt slots stay only for weapon types still in storage
+        WeaponOptics.OnDeath(truck.State, truck.Loadout);
         ResetTruck(truck);
         report.storage = baseController.Storage;
         Save();

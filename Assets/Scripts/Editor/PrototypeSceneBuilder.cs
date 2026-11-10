@@ -887,11 +887,7 @@ public static class PrototypeSceneBuilder
             NvgPart("nvg_none", "Без ночного видения", 0, true, 0),
             NvgPart("nvg_t1", "Ночное видение I", 375, false, 1),
             NvgPart("nvg_t2", "Ночное видение II", 1125, false, 2),
-            // Optics: the only way to raise weapon range (cards are gone). Tiers do not stack: +5% / +10% / +15% in total.
-            OpticsPart("optics_none", "Без оптики", 0, true, 0f),
-            OpticsPart("optics_t1", "Оптика I", 450, false, 0.05f),
-            OpticsPart("optics_t2", "Оптика II", 1500, false, 0.10f),
-            OpticsPart("optics_t3", "Оптика III", 3750, false, 0.15f),
+            // Optics is per weapon now (WeaponOptics, not a garage part); PartSlot.Optics stays only as an enum value.
             // Skill amplifier: radius of frost / thunder / fire nova. One tier installed (no stacking).
             SkillAmpPart("skillamp_none", "Без усилителя", 0, true, 0f),
             SkillAmpPart("skillamp_t1", "Усилитель умений I", 400, false, 0.15f),
@@ -944,17 +940,6 @@ public static class PrototypeSceneBuilder
     {
         var part = EquipmentPart(id, PartSlot.NightVision, displayName, price, isDefault, 0f, 0);
         part.nvgLevel = level;
-        EditorUtility.SetDirty(part);
-        return part;
-    }
-
-    // Optics parts are re-seeded on every rebuild: weapon range bonus as a Percent modifier on every mounted weapon.
-    static TruckPart OpticsPart(string id, string displayName, int price, bool isDefault, float rangeBonus)
-    {
-        var part = EquipmentPart(id, PartSlot.Optics, displayName, price, isDefault, 0f, 0);
-        part.modifiers = rangeBonus > 0f
-            ? new[] { new StatModifier(StatType.Range, ModifierKind.Percent, rangeBonus) }
-            : new StatModifier[0];
         EditorUtility.SetDirty(part);
         return part;
     }

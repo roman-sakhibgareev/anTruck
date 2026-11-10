@@ -899,6 +899,12 @@ public class GameUI : MonoBehaviour
             choiceTiers.Add(tier);
             cBody.rectTransform.offsetMax = new Vector2(-22f, -98f);
             cBody.rectTransform.offsetMin = new Vector2(22f, 100f);
+            // Long hand-written texts (super cards) shrink to fit the body area instead of overflowing.
+            cBody.resizeTextForBestFit = true;
+            cBody.resizeTextMinSize = 12;
+            cBody.resizeTextMaxSize = cBody.fontSize;
+            cBody.horizontalOverflow = HorizontalWrapMode.Wrap;
+            cBody.verticalOverflow = VerticalWrapMode.Truncate;
             choiceButtons.Add(button.gameObject);
             choiceTitles.Add(cTitle);
             choiceTexts.Add(cBody);

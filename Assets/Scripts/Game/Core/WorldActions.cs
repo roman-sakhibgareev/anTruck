@@ -308,6 +308,22 @@ public static class WorldActions
     }
 
     // Buys a truck skill (SKILLS.md) with base biomass. Once per skill; cards for it join the level-up pool.
+    // Buys the next optics tier (Mk1..Mk3, WEAPON_RANGES.md) for the weapon type on a mount: WeaponOptics.Price, tiers in order.
+    public static bool TryBuyOptics(int playerId, int mountIndex)
+    {
+        var game = GameManager.Instance;
+        var truck = game != null ? game.TruckOfPlayer(playerId) : null;
+        if (truck == null || truck.Health.IsDead) return false;
+        var part = truck.Loadout.GetWeapon(mountIndex);
+        if (part == null || part.weapon == null) return false;
+        int next = WeaponOptics.Level(truck.State, part) + 1;
+        if (next > WeaponOptics.Tiers) return false;
+        if (!game.baseController.TrySpend(WeaponOptics.Price(part, next))) return false;
+        WeaponOptics.SetLevel(truck.State, part, next);
+        game.Save();
+        return true;
+    }
+
     public static bool TryBuySkill(int playerId, SkillType skill)
     {
         var game = GameManager.Instance;

@@ -27,8 +27,10 @@ public class WeaponDefinition : ScriptableObject
     [Tooltip("Projectiles per shot (shotgun pellets). Damage is per projectile.")]
     public int pellets = 1;
     public float fireRate = 3f;
-    [Tooltip("Base targeting / fire radius in metres. Range cards are gone; only the garage Optics tiers raise it.")]
+    [Tooltip("Base targeting / fire radius in metres. Range cards are gone; only the per-weapon Optics Mk1-3 (garage Ammo page) raise it.")]
     public float range = 30f;
+    [Tooltip("Optics Mk1/Mk2/Mk3 range bonus (0.15 = +15%). All zero = derived from the base range (WeaponOptics.AutoBonus).")]
+    public Vector3 opticsBonus;
     [Tooltip("Full angle of the spread cone, degrees.")]
     public float spread = 3f;
     [Tooltip("Turret turn speed = baseTurnSpeed × this.")]

@@ -33,7 +33,8 @@ public class GarageView : MonoBehaviour
         public string headerNote;       // second line of the heading: where this group mounts
         public bool isAmmo;             // ammo kind to buy belt slots of, for the weapon on the selected mount (AMMO_BELT.md)
         public AmmoType ammo;
-        public bool isSkill;            // truck skill (SKILLS.md)
+        public bool isOptics;           // next optics Mk tier of the weapon on the selected mount (WEAPON_RANGES.md)
+        public bool isSkill;           // truck skill (SKILLS.md)
         public SkillType skill;
         public bool isTrailer;          // gun trailer (TRAILERS.md)
         public int trailer;             // 0 = first (hangs on the truck), 1 = second (behind the first), HeavyTrailer = heavy; armor: trailer index
@@ -273,7 +274,6 @@ public class GarageView : MonoBehaviour
                 AddEquipment(PartSlot.Magnet, "Магнит сфер", "радиус сбора биомассы и опыта");
                 AddEquipment(PartSlot.Revive, "Второе дыхание", "переживает смертельный удар; заряды обновляются в ангаре");
                 AddEquipment(PartSlot.NightVision, "Ночное видение", "видно в темноте");
-                AddEquipment(PartSlot.Optics, "Оптика", "дальность всех орудий");
                 AddEquipment(PartSlot.SkillAmp, "Усилитель умений", "радиус льда, грома и огня");
                 break;
             case Place.Chassis:
@@ -281,6 +281,7 @@ public class GarageView : MonoBehaviour
                 break;
             case Place.Ammo:
                 var beltPart = Loadout.GetWeapon(ammoMount);
+                if (beltPart != null && beltPart.weapon != null) options.Add(new Option { isOptics = true });
                 foreach (var t in AmmoInfo.Special)
                     if (beltPart != null && beltPart.weapon != null && beltPart.weapon.Accepts(t)) options.Add(new Option { isAmmo = true, ammo = t });
                 break;
@@ -465,6 +466,7 @@ public class GarageView : MonoBehaviour
         if (o.isSkill && o.skill == SkillType.Repair) return $"{SkillInfo.Name(o.skill)}  [{SkillInfo.KeyName(o.skill)}]  ур. {Truck.Skills.RepairLevel}";
         if (o.isSkill) return $"{SkillInfo.Name(o.skill)}  [{SkillInfo.KeyName(o.skill)}]";
         if (o.isAmmo) return AmmoInfo.Name(o.ammo);
+        if (o.isOptics) return $"Оптика  <size=15>(Mk {OpticsLevel()} из {WeaponOptics.Tiers})</size>";
         string owned = "";
         if (o.part.slot == PartSlot.Weapon && Loadout.WeaponOwned(o.part) > 0)
         {
@@ -491,12 +493,13 @@ public class GarageView : MonoBehaviour
         if (o.isSkill && o.skill == SkillType.Repair) return Truck.Skills.RepairLevel >= SkillInfo.RepairMaxLevel;
         if (o.isSkill) return Truck.Skills.Owns(o.skill);
         if (o.isAmmo) return false;   // repeatable: a slot can be bought up to 4 times, see DealFor
+        if (o.isOptics) return OpticsLevel() >= WeaponOptics.Tiers;
         if (o.part.slot == PartSlot.Weapon) return Loadout.CommittedWeapon(mount) == o.part;
         return Loadout.CommittedPart(o.part.slot) == o.part;
     }
 
     bool SameOption(Option a, Option b) => a != null && b != null && a.part == b.part && a.set == b.set && a.chassis == b.chassis
-                                           && a.isAmmo == b.isAmmo && a.ammo == b.ammo && a.isSkill == b.isSkill && a.skill == b.skill
+                                           && a.isAmmo == b.isAmmo && a.ammo == b.ammo && a.isOptics == b.isOptics && a.isSkill == b.isSkill && a.skill == b.skill
                                            && a.isTrailer == b.isTrailer && a.isTrailerArmor == b.isTrailerArmor && a.trailer == b.trailer
                                            && a.isEngine == b.isEngine && a.engineStage == b.engineStage;
 
@@ -578,6 +581,16 @@ public class GarageView : MonoBehaviour
             if (!game.baseController.IsTruckUnlocked(id)) return new Deal { label = "Не найден — притащи его на базу", enabled = false };
             return new Deal { label = "Пересесть — бесплатно", enabled = true, run = () => WorldActions.TrySelectChassis(pid, id) };
         }
+        if (o.isOptics)
+        {
+            int at = ammoMount;
+            var gun = Loadout.GetWeapon(at);
+            if (gun == null) return new Deal { label = "На креплении нет оружия", enabled = false };
+            int lvl = OpticsLevel();
+            if (lvl >= WeaponOptics.Tiers) return new Deal { label = "Оптика Mk 3 уже стоит", enabled = false };
+            int cost = WeaponOptics.Price(gun, lvl + 1);
+            return new Deal { label = $"Купить оптику Mk {lvl + 1} — {cost} био", enabled = Storage >= cost, run = () => WorldActions.TryBuyOptics(pid, at) };
+        }
         if (o.isAmmo)
         {
             var type = o.ammo;
@@ -649,7 +662,7 @@ public class GarageView : MonoBehaviour
         return "-";
     }
 
-    static bool IsEquipment(PartSlot slot) => slot == PartSlot.Magnet || slot == PartSlot.Revive || slot == PartSlot.NightVision || slot == PartSlot.Optics || slot == PartSlot.SkillAmp;
+    static bool IsEquipment(PartSlot slot) => slot == PartSlot.Magnet || slot == PartSlot.Revive || slot == PartSlot.NightVision || slot == PartSlot.SkillAmp;
 
     // Position of the part in its slot's catalog order (the default part is 0).
     int TierIndex(TruckPart part) => part != null ? catalog.ForSlot(part.slot).IndexOf(part) : 0;
@@ -660,7 +673,7 @@ public class GarageView : MonoBehaviour
     {
         if (o.header != null || SameOption(o, previewing)) return;
         CancelPreview();
-        if (o.isSkill || o.isAmmo || o.isEngine || o.isTrailerArmor)
+        if (o.isSkill || o.isAmmo || o.isOptics || o.isEngine || o.isTrailerArmor)
         {
             // Nothing goes on the truck; the option is only selected so the details and the buy button show.
             previewing = o;
@@ -716,7 +729,7 @@ public class GarageView : MonoBehaviour
         CancelPreview();
         if (deal.enabled && deal.run != null && deal.run()) Sfx.Play2D(Sfx.Id.Unload);
         RebuildOptions();
-        if (bought.isAmmo) previewing = rows.Find(r => r.option != null && SameOption(r.option, bought))?.option;   // the next slot of the kind can be bought without picking it again
+        if (bought.isAmmo || bought.isOptics) previewing = rows.Find(r => r.option != null && SameOption(r.option, bought))?.option;   // the next slot of the kind can be bought without picking it again
         Refresh();
     }
 
@@ -998,7 +1011,7 @@ public class GarageView : MonoBehaviour
             var deal = DealFor(o, false);
             row.name.text = (o.chassis != null && !game.baseController.IsTruckUnlocked(o.chassis.id) ? "<color=#" + SovietUI.Hex(SovietUI.Muted) + ">" + OptionName(o) + "</color>" : "" + OptionName(o) + "")
                             + "\n<size=16>" + Summary(o) + "</size>";
-            row.tag.text = committed ? (o.isTrailerArmor ? "максимум" : o.isSkill || o.isEngine ? "куплено" : "установлено") : shown && !o.isAmmo ? "<color=#" + SovietUI.Hex(SovietUI.Amber) + ">просмотр</color>" : PriceTag(o, deal);
+            row.tag.text = committed ? (o.isTrailerArmor ? "максимум" : o.isSkill || o.isEngine ? "куплено" : "установлено") : shown && !o.isAmmo && !o.isOptics ? "<color=#" + SovietUI.Hex(SovietUI.Amber) + ">просмотр</color>" : PriceTag(o, deal);
             bool unfit = o.set < 0 && !committed && WeaponUnfit(o.part);
             row.bg.color = committed ? Installed : shown ? Previewed : ownedAmmo ? Installed : unfit ? new Color(0.72f, 0.72f, 0.72f, 1f) : Color.white;
         }
@@ -1139,6 +1152,13 @@ public class GarageView : MonoBehaviour
             int skillPrice = o.skill == SkillType.Repair ? SkillInfo.RepairPrice(Truck.Skills.RepairLevel + 1) : SkillInfo.Price(o.skill);
             return (Storage >= skillPrice ? "" : "<color=#" + SovietUI.Hex(SovietUI.Danger) + ">") + skillPrice + " био" + (Storage >= skillPrice ? "" : "</color>");
         }
+        if (o.isOptics)
+        {
+            int lvl = OpticsLevel();
+            if (lvl >= WeaponOptics.Tiers) return "Mk 3";
+            int oc = WeaponOptics.Price(Loadout.GetWeapon(ammoMount), lvl + 1);
+            return (Storage >= oc ? "" : "<color=#" + SovietUI.Hex(SovietUI.Danger) + ">") + oc + " био" + (Storage >= oc ? "" : "</color>");
+        }
         if (o.isAmmo)
         {
             int cost = AmmoInfo.Price(o.ammo, Loadout.GetWeapon(ammoMount));
@@ -1162,6 +1182,22 @@ public class GarageView : MonoBehaviour
         return (Storage >= price ? "" : "<color=#" + SovietUI.Hex(SovietUI.Danger) + ">") + price + " био" + (Storage >= price ? "" : "</color>");
     }
 
+    // Installed optics Mk (0..3) of the weapon type on the Ammo page's mount.
+    int OpticsLevel() => WeaponOptics.Level(Truck.State, Loadout.GetWeapon(ammoMount));
+
+    // "Range now -> after the next tier" for the weapon on the Ammo page's mount.
+    string OpticsSummary()
+    {
+        var gun = Loadout.GetWeapon(ammoMount);
+        if (gun == null || gun.weapon == null) return "";
+        int lvl = OpticsLevel();
+        float baseRange = Truck.Stats.GetWeapon(gun.weapon, StatType.Range);
+        string now = $"{baseRange * (1f + WeaponOptics.Bonus(gun.weapon, lvl)):0.#} м";
+        if (lvl >= WeaponOptics.Tiers) return $"дальность {now} (+{Mathf.RoundToInt(WeaponOptics.Bonus(gun.weapon, lvl) * 100f)}%), максимум";
+        float nb = WeaponOptics.Bonus(gun.weapon, lvl + 1);
+        return $"дальность {now} → {baseRange * (1f + nb):0.#} м (+{Mathf.RoundToInt(nb * 100f)}%)";
+    }
+
     string Summary(Option o)
     {
         if (o.chassis != null) return ChassisBonus(o.chassis);
@@ -1183,6 +1219,7 @@ public class GarageView : MonoBehaviour
         if (o.isSkill && o.skill == SkillType.Repair)
             return $"всегда доступно, клавиша {SkillInfo.KeyName(o.skill)}, {SkillInfo.RepairUseSeconds(Truck.Skills.RepairLevel):0} с работы, перезарядка {SkillInfo.RepairCooldown(Truck.Skills.RepairLevel):0} с";
         if (o.isSkill) return $"клавиша {SkillInfo.KeyName(o.skill)}, перезарядка {SkillInfo.BaseCooldown(o.skill) / 60f:0} мин";
+        if (o.isOptics) return OpticsSummary();
         if (o.isAmmo) return $"куплено слотов: {Truck.Ammo.OwnedSlots(Loadout.GetWeapon(ammoMount), o.ammo)} из {AmmoInfo.BeltSlots}";
         var p = o.part;
         if (p.weapon != null)
@@ -1205,7 +1242,6 @@ public class GarageView : MonoBehaviour
         if (p.slot == PartSlot.Revive) return $"переживает смертельный удар: {p.reviveCharges} {Charges(p.reviveCharges)} (разово)";
         if (p.slot == PartSlot.NightVision) return p.nvgLevel >= 2 ? "зелёно-синее изображение, 4 трубки, клавиша X" : "зелёное изображение, 1 трубка, клавиша X";
         if (p.slot == PartSlot.SkillAmp) return $"радиус льда, грома и огня +{Mathf.RoundToInt(p.skillRadiusBonus * 100f)}%";
-        if (p.slot == PartSlot.Optics) return $"дальность всех орудий +{Mathf.RoundToInt(p.modifiers[0].value * 100f)}%";
         if (p.slot == PartSlot.Dozer)
         {
             // DOZER.md: front rams only.
@@ -1546,6 +1582,15 @@ public class GarageView : MonoBehaviour
         bool have = false;
         if (hoveredSlot >= 0) { shownKind = ammo.Effective(ammoMount, hoveredSlot); have = true; }
         else if (previewing != null && previewing.isAmmo) { shownKind = previewing.ammo; have = true; }
+        else if (previewing != null && previewing.isOptics)
+        {
+            int lvl = OpticsLevel();
+            sb.Append("<size=21><b>Оптика «").Append(part.displayName).Append("»</b></size>\n");
+            sb.Append("<size=18>").Append(OpticsSummary()).Append(". Уровни Mk 1-3 не складываются: действует установленный. ");
+            for (int t = 1; t <= WeaponOptics.Tiers; t++)
+                sb.Append("Mk ").Append(t).Append(" +").Append(Mathf.RoundToInt(WeaponOptics.Bonus(part.weapon, t) * 100f)).Append("% за ").Append(WeaponOptics.Price(part, t)).Append(" био").Append(t < WeaponOptics.Tiers ? "; " : ".");
+            sb.Append(" Уровень уже куплен: ").Append(lvl).Append(".</size>\n");
+        }
         if (have)
         {
             sb.Append("<size=21><b><color=#").Append(SovietUI.Hex(shownKind == AmmoType.Standard ? SovietUI.Muted : AmmoInfo.Tint(shownKind))).Append(">").Append(AmmoInfo.Name(shownKind)).Append("</color></b></size>\n");
