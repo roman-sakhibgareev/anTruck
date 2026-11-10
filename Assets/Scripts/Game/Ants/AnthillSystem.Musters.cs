@@ -102,6 +102,7 @@ public partial class AnthillSystem
         if (soldiers > 0 && ShieldQuota(h) > 0 && Range(0f, 1f) < settings.raidShieldChance)
             r.shields = Mathf.Min(soldiers, rng.Next(1, Mathf.Max(1, settings.raidShieldMax) + 1));
         r.muster = m;
+        dirAttackers += soldiers + workers;               // count it now: several hills decide in the same tick, the director only recounts later
         m.members.Add(r);
         m.contributors.Add(h);
         h.raidMuster = m;

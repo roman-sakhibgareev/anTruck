@@ -122,7 +122,6 @@ def main():
             last = e["t"]
             print(f"  {e['t'] / 60:4.0f} {e['press']:6.2f} {e['dom']:5.2f} {e['rate']:5.2f} {e['camp']:4.2f} {e['style']:5.2f} {e['poi']:4.2f} "
                   f"{e['night']:5.2f} {e['killHeat']:5.0f} {e['hurt']:4.2f} {e['stress']:6.2f} {e['budget']:6.0f} {e['out']:4} {e['gate']}")
-        from collections import Counter
         print("  gate time share: " + ", ".join(f"{k} {v * 100 // len(dirs)}%" for k, v in Counter(e['gate'] for e in dirs).most_common()))
     if deaths:
         print("\nDEATHS")
