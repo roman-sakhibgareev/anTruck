@@ -733,8 +733,9 @@ public partial class AntManager : MonoBehaviour
         {
             float gy = GroundHeight(a.position);
             a.lifted = surfaceTop > gy + 0.05f || previous.y > gy + 0.05f;
-            if (surfaceTop > gy) a.position.y = Mathf.MoveTowards(Mathf.Max(previous.y, gy), surfaceTop, ClimbSpeed * dt);   // up onto it
-            else a.position.y = previous.y > gy + 0.05f ? Mathf.MoveTowards(previous.y, gy, ClimbSpeed * 1.4f * dt) : gy;      // down again
+            float climb = Mathf.Max(0.5f, a.role.RunSpeed * ClimbSpeedShare);   // vertical speed follows the ant's own run speed
+            if (surfaceTop > gy) a.position.y = Mathf.MoveTowards(Mathf.Max(previous.y, gy), surfaceTop, climb * dt);   // up onto it
+            else a.position.y = previous.y > gy + 0.05f ? Mathf.MoveTowards(previous.y, gy, climb * dt) : gy;      // down again
         }
 
         a.velocity = (a.position - previous) / dt;
@@ -751,7 +752,7 @@ public partial class AntManager : MonoBehaviour
     // Only trees stop an ant; fences, walls, houses, rocks, cars and POI buildings are walked over. Returns the height of the
     // surface under the ant (-infinity when it stands on plain ground). Trees are pushed out of in sub-steps of under one body
     // radius so a long step (fast queen, game speed x20) cannot jump through a trunk, and the ant slips round it.
-    const float ClimbSpeed = 9f;
+    const float ClimbSpeedShare = 0.75f;   // climbing / descending speed as a share of the ant's run speed (was a flat 9 m/s up, 12.6 down)
     float PushOutOfBuildings(Ant a, Vector3 from, float dt)
     {
         Vector3 d = a.position - from;
