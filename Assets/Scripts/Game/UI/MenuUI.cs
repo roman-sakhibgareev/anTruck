@@ -13,6 +13,7 @@ public class MenuUI : MonoBehaviour
 
     GameObject mainMenu, pauseMenu, settingsMenu, graphicsMenu, helpMenu, confirmDialog, slotMenu, statsMenu;
     BestiaryScreen bestiary;
+    ChangelogScreen changelog;
     Button continueButton, loadButton, statsButton;
     Text continueLabel, saveNote, confirmText, confirmYesLabel, slotTitle;
     Action confirmAction;
@@ -40,6 +41,7 @@ public class MenuUI : MonoBehaviour
         BuildHelp(root);
         BuildStatsScreen(root);
         bestiary = new BestiaryScreen(root, r => { var ar = game != null && game.ants != null ? game.ants.Role(r) : null; return ar != null && !string.IsNullOrEmpty(ar.displayName) ? ar.displayName : r.ToString(); }, () => game != null && game.anthills != null ? game.anthills.settings : null);
+        changelog = new ChangelogScreen(root);
         gameObject.AddComponent<BestiaryTracker>();
         BuildSlots(root);
         BuildConfirm(root);
@@ -87,17 +89,18 @@ public class MenuUI : MonoBehaviour
 
         continueButton = Menu("Continue", frame.transform, "", () => game.ContinueLatest(), 70f, 104f);
         continueLabel = continueButton.GetComponentInChildren<Text>();
-        Menu("NewGame", frame.transform, "Новая игра", () => ShowSlots(SlotMode.New), -20f, 72f);
-        loadButton = Menu("Load", frame.transform, "Загрузить игру", () => ShowSlots(SlotMode.Load), -100f, 72f);
-        statsButton = Menu("Stats", frame.transform, "Статистика", ShowStatsFromSave, -180f, 72f);
-        Menu("Bestiary", frame.transform, "Бестиарий", () => bestiary.Show(), -260f, 72f);
-        Menu("Settings", frame.transform, "Настройки", () => ShowSettings(true), -340f, 72f);
-        Menu("Quit", frame.transform, "Выйти из игры", () => game.QuitGame(), -420f, 72f);
+        Menu("NewGame", frame.transform, "Новая игра", () => ShowSlots(SlotMode.New), -16f, 66f);
+        loadButton = Menu("Load", frame.transform, "Загрузить игру", () => ShowSlots(SlotMode.Load), -88f, 66f);
+        statsButton = Menu("Stats", frame.transform, "Статистика", ShowStatsFromSave, -160f, 66f);
+        Menu("Bestiary", frame.transform, "Бестиарий", () => bestiary.Show(), -232f, 66f);
+        Menu("Changelog", frame.transform, "Список изменений", () => changelog.Show(), -304f, 66f);
+        Menu("Settings", frame.transform, "Настройки", () => ShowSettings(true), -376f, 66f);
+        Menu("Quit", frame.transform, "Выйти из игры", () => game.QuitGame(), -448f, 66f);
 
         VersionLabel(frame.transform);
 
         saveNote = SovietUI.Label("Note", frame.transform, 20, TextAnchor.MiddleLeft, false);
-        UIFactory.PlaceCentered(saveNote.rectTransform, new Vector2(0f, 0.5f), new Vector2(PanelX, -500f), new Vector2(ButtonW, 70f));
+        UIFactory.PlaceCentered(saveNote.rectTransform, new Vector2(0f, 0.5f), new Vector2(PanelX, -508f), new Vector2(ButtonW, 70f));
 
         // Ants walk over the plate and its buttons (a layer above them, same rect as the plate).
         var antArea = new GameObject("AntArea", typeof(RectTransform)).GetComponent<RectTransform>();
@@ -766,6 +769,7 @@ public class MenuUI : MonoBehaviour
         else if (slotMenu.activeSelf) slotMenu.SetActive(false);
         else if (helpMenu.activeSelf) helpMenu.SetActive(false);
         else if (bestiary != null && bestiary.IsOpen) bestiary.Hide();
+        else if (changelog != null && changelog.IsOpen) changelog.Hide();
         else if (statsMenu.activeSelf) statsMenu.SetActive(false);
         else if (graphicsMenu.activeSelf) graphicsMenu.SetActive(false);
         else if (settingsMenu.activeSelf) settingsMenu.SetActive(false);
@@ -823,6 +827,7 @@ public class MenuUI : MonoBehaviour
         if (!visible && helpMenu != null) helpMenu.SetActive(false);
         if (!visible && statsMenu != null) statsMenu.SetActive(false);
         if (!visible && bestiary != null) bestiary.Hide();
+        if (!visible && changelog != null) changelog.Hide();
         if (!visible && slotMenu != null) slotMenu.SetActive(false);
         if (!visible && confirmDialog != null) confirmDialog.SetActive(false);
     }
