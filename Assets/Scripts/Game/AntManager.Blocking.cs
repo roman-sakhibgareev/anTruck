@@ -33,6 +33,10 @@ public partial class AntManager
     public float blockGiveUp = 3f;
     public float blockProgress = 1.5f;
     public float blockBan = 10f;
+    [Tooltip("A sitting blocker keeps its job until it is this far (m) behind the truck's front line.")]
+    public float blockBehindSlack = 12f;
+    [Tooltip("The blocking arc follows the truck's heading at most this fast (deg/s), so a swerve does not swing it.")]
+    public float blockArcTurnRate = 35f;
     [Header("Futile chase")]
     [Tooltip("A chaser further than 3 attack ranges that closes in by less than chaseProgress m/s for chaseGiveUp s gives up for chaseGiveUpPause s.")]
     public float chaseProgress = 0.3f;
@@ -109,9 +113,13 @@ public partial class AntManager
     {
         if (NoGiveUp) return false;
         if (now < a.blockBanUntil || now < a.giveUpUntil) return false;
-        if (truck.Speed < a.role.RunSpeed * blockSprint * blockCatchMargin) return true;
         Vector3 rel = Flat(a.position - tp);
-        return Vector3.Dot(rel, f) > 0f && rel.sqrMagnitude < 625f;
+        float along = Vector3.Dot(rel, f);
+        // Only an ant that is already ahead of the truck (or beside it) runs to the arc; one behind or to the side keeps
+        // charging (no turning round and running past the hull when the truck turns). A sitting blocker is given slack.
+        if (along < (a.blockSlot >= 0 ? -blockBehindSlack : 0f)) return false;
+        if (truck.Speed < a.role.RunSpeed * blockSprint * blockCatchMargin) return true;
+        return along > 0f && rel.sqrMagnitude < 625f;
     }
 
     void UpdateBlocking()
@@ -138,12 +146,14 @@ public partial class AntManager
     {
         for (int i = 0; i < alive.Count; i++) { alive[i].blockSlot = -1; alive[i].chaseTruck = null; }
         blockPlans.Clear();
+        blockFwd.Clear();
     }
 
     void PlanBlocking(TruckEntity truck, BlockPlan plan)
     {
         Vector3 tp = truck.transform.position;
         float now = Time.time;
+        UpdateBlockForward(truck);
         float r = blockSearchRadius;
         float rSq = r * r;
         blockCand.Clear();
@@ -256,11 +266,28 @@ public partial class AntManager
     }
 
     // Flat direction the truck is heading (hull forward when it is hardly moving).
-    static Vector3 BlockForward(TruckEntity truck)
+    static Vector3 RawBlockForward(TruckEntity truck)
     {
         Vector3 v = Flat(truck.Velocity);
         if (v.sqrMagnitude < 4f) v = Flat(truck.transform.forward);
         return v.sqrMagnitude > 0.0001f ? v.normalized : Vector3.forward;
+    }
+
+    // Smoothed heading used for the arc (updated by the planner, turn-rate limited).
+    readonly Dictionary<TruckEntity, Vector3> blockFwd = new Dictionary<TruckEntity, Vector3>();
+
+    Vector3 BlockForward(TruckEntity truck)
+    {
+        return blockFwd.TryGetValue(truck, out Vector3 f) ? f : RawBlockForward(truck);
+    }
+
+    void UpdateBlockForward(TruckEntity truck)
+    {
+        Vector3 raw = RawBlockForward(truck);
+        if (!blockFwd.TryGetValue(truck, out Vector3 old)) { blockFwd[truck] = raw; return; }
+        Vector3 next = Vector3.RotateTowards(old, raw, blockArcTurnRate * Mathf.Deg2Rad * blockPlanInterval, 0f);
+        next.y = 0f;
+        blockFwd[truck] = next.sqrMagnitude > 1e-6f ? next.normalized : raw;
     }
 
     // Slot s of the arc in front of the truck: 0 straight ahead, then alternating right / left in

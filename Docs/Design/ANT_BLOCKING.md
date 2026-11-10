@@ -44,3 +44,4 @@ A share of the ants chasing a truck run round to an arc in front of it and stand
 - 2026-10-10: built planner, slots, effect, F1 line; recompiled with 0 errors.
 - 2026-10-10: anti-abuse fix (feasibility gate, blocker futility, futile-chase give-up, no fan-out when outpaced); recompiled with 0 errors, not play-tested.
 - 2026-10-11: min 10 chargers, only the surplus blocks; recompiled, not play-tested.
+- 2026-11-10: turn-away fix. Cause: the arc follows the truck heading, so a turn flipped the slots and chasers behind/beside the truck ran round the hull ("turn and leave"). Now only ants ahead of the truck (slack 12 m for sitting blockers) may block, and the arc heading is turn-rate limited (35 deg/s). Also `groupSpacing` (x3 body size) in `AntManager.OverlapPush` for ants of one aggroed/travelling group. Not play-tested.

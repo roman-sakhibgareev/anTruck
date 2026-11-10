@@ -196,6 +196,8 @@ public partial class AntManager : MonoBehaviour
     public float acceleration = 12f;
     [Tooltip("How hard overlapping ants push each other apart (1/s).")]
     public float separationStrength = 4f;
+    [Tooltip("Ants of one marching / fighting group keep this many times their body size apart (1 = only no overlap).")]
+    public float groupSpacing = 3f;
     [Tooltip("How fast an ant is pushed out of a truck hull (1/s).")]
     public float truckPushStrength = 10f;
     public float wanderSpeedFactor = 0.8f;
@@ -1777,6 +1779,10 @@ public partial class AntManager : MonoBehaviour
     Vector3 OverlapPush(Ant a, Ant o, float share)
     {
         float minDist = a.Radius + o.Radius;
+        // Ants of one marching / fighting group keep their distance so one rocket does not take the whole pack.
+        AntGroup ag = a.group;
+        if (ag != null && ag == o.group && (ag.aggro || ag.IsTraveling) && a.Radius <= CellSize && o.Radius <= CellSize)
+            minDist *= groupSpacing;
         Vector3 d = Flat(a.position - o.position);
         float sq = d.sqrMagnitude;
         if (sq >= minDist * minDist) return Vector3.zero;
