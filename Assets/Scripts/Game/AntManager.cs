@@ -1032,12 +1032,24 @@ public partial class AntManager : MonoBehaviour
     // to the group's tactic), otherwise keep formation (traveling groups) or guard the anchor,
     // running back home when too far from it. A truck that one of the group's ants sees (and
     // that is inside the group's leash) aggroes the whole group; a fleeing group sees nothing.
+    // Sight is not all-round: a truck far behind the observer goes unnoticed unless it is close, loud (fast) or has just
+    // shot at the group. Cone = everything but a ~110 deg wedge straight behind.
+    public static bool InFieldOfView(Vector3 fwd, Vector3 from, Vector3 to, float distSq, float sight, float truckSpeed)
+    {
+        if (truckSpeed > 6f || distSq < sight * sight * 0.2f) return true;
+        fwd.y = 0f;
+        Vector3 d = Flat(to - from);
+        if (fwd.sqrMagnitude < 1e-4f || d.sqrMagnitude < 1e-4f) return true;
+        return Vector3.Dot(fwd.normalized, d.normalized) > -0.35f;
+    }
+
     Intent GroupIntent(Ant a, float dt, TruckEntity nearest, float nearestDistSq)
     {
         AntGroup g = a.group;
         float aggro = NightMods.Sight(settings, false);
         if (!g.aggro && g.tactic != AntTactic.Retreat && nearest != null && nearestDistSq < aggro * aggro
             && g.system.InLeash(g, nearest.transform.position)
+            && (Time.time - g.lastHurt < 4f || InFieldOfView(a.heading, a.position, nearest.transform.position, nearestDistSq, aggro, nearest.Speed))
             && TownSystem.Sees(g, a.position, nearest))   // POI buildings block sight (TOWNS.md)
         {
             g.aggro = true;
@@ -1077,6 +1089,17 @@ public partial class AntManager : MonoBehaviour
             // A truck behind intact walls can't be reached.
             if (target != null && Fights(a, g, target) && TryChase(a, target, out Intent chase))
                 return chase;
+        }
+
+        // The truck slipped out of the leash: the fighters go and look where it was, then spread out and sniff around.
+        if (!g.aggro && g.tactic != AntTactic.Retreat && Time.time < g.searchUntil
+            && (a.Role == AntRoleType.Soldier || a.Role == AntRoleType.Light) && !(g is Raid sr && sr.Storming))
+        {
+            Vector3 spot = g.lastSeenPos + Vector3.ClampMagnitude(a.offset, 8f);
+            Vector3 toSpot = Flat(spot - a.position);
+            if (toSpot.sqrMagnitude > 9f)
+                return new Intent { move = toSpot.normalized * Mathf.Min(a.role.RunSpeed, a.role.WalkSpeed * 1.8f) };
+            return new Intent { move = Wander(a, dt, g.lastSeenPos, 10f) };
         }
 
         var role = a.role;
@@ -1467,7 +1490,10 @@ public partial class AntManager : MonoBehaviour
     {
         uint h = (uint)a.id * 2654435761u;
         h ^= h >> 13;
-        return (h % 1001u) / 500f - 1f;
+        float r = (h % 1001u) / 500f - 1f;
+        // Roles of a pack: about a third hold the front (hardly turned off the line), the rest circle to the flanks.
+        float ar = Mathf.Abs(r);
+        return ar < 0.33f ? r * 0.3f : Mathf.Sign(r) * (0.55f + 0.45f * ar);
     }
 
     // Slow walk to random points within 'radius' of 'center' with pauses.

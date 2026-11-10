@@ -73,6 +73,8 @@ public abstract class AntGroup
     public int engageStrength;
     public float lastHurt = -100f;
     public float retreatUntil;         // a retreat with no anthill to run to: until this time
+    public float searchUntil;          // lost the truck at the leash edge: the fighters search its last position until this time
+    public Vector3 lastSeenPos;
     public float lastAlert = -100f;    // Time.time its ants last sounded the alarm (Alert clip)
     public bool alertPending;          // …and will as soon as some of them are on the map
 
@@ -332,6 +334,7 @@ public class Expedition : AntGroup
     public ExpeditionState state;
     public Vector3 target;
     public int parentId;
+    public string reason;              // why it left (SessionLog only, not saved): young-queen, timeline, queen-escape, debug
     public int colonyId;               // town the new hill joins (a new town is created at launch)
     public bool abomination;           // builds the colony's abomination hive
     public float progress;             // 0..1 building

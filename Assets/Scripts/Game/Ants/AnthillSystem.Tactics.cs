@@ -28,6 +28,7 @@ public partial class AnthillSystem
     const float HillHitMemory = 6f;       // s: the dome was hit — everybody out
     const float LoneRetreatTime = 15f;    // s: running away with no anthill to run to
     const float AlertCooldown = 15f;      // s between two alarms of one group
+    const float SearchTime = 9f;          // s the soldiers of a group that lost the truck search its last position
 
     float planTimer;
 
@@ -86,6 +87,12 @@ public partial class AnthillSystem
             }
             Disengage(g);
             bool truckGone = target == null || target.IgnoredByAnts;
+            // The truck got out of the leash alive: the fighters go and look where it was (AntManager.GroupIntent).
+            if (!truckGone)
+            {
+                g.lastSeenPos = target.transform.position;
+                g.searchUntil = Time.time + SearchTime;
+            }
             // A live truck that sits in the base's kill zone is a lure: raids break off (the hill
             // groups just go home), they do not storm after it.
             if (!truckGone && g is Raid lured && !LureExempt(lured) && InBaseDanger(target.transform.position))
@@ -103,7 +110,10 @@ public partial class AnthillSystem
         }
         float sight = NightMods.Sight(settings, Hunting(g));
         var nearest = TruckEntity.Nearest(g.position, t => !t.IgnoredByAnts, out float d);
-        if (nearest != null && d < sight && InLeash(g, nearest.transform.position))
+        if (nearest != null && g.IsTraveling) g.UpdateTravelDir();
+        if (nearest != null && d < sight && InLeash(g, nearest.transform.position)
+            && (!g.IsTraveling || Time.time - g.lastHurt < HurtMemory
+                || AntManager.InFieldOfView(g.travelDir, g.position, nearest.transform.position, d * d, sight, nearest.Speed)))
         {
             g.aggro = true;
             g.targetTruckId = nearest.Id;
