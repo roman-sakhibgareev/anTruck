@@ -5,7 +5,7 @@ using System.Text;
 using UnityEngine;
 
 // Play-session telemetry for balance work (Docs/Design/SESSION_LOG.md). Writes one JSON object per line to
-// <folder of the .exe>/SessionLogs/session_<date>_<time>.jsonl in every build (a friend can send the file), analysed by
+// <folder of the .exe>/SessionLogs/session_v<version>_<date>_<time>.jsonl in every build (a friend can send the file), analysed by
 // Tools/analyze_session.py. Events: kill, pickup, hill, unload, death, wave, hurt (truck damage per second by kind), buy (purchase: method name, price, bio left), snap (every SnapInterval s (5)).
 // Everything is cheap string appends; the file is flushed every few seconds and on quit.
 public static class SessionLog
@@ -68,7 +68,7 @@ public static class SessionLog
                 dir = System.IO.Path.Combine(Application.persistentDataPath, "sessions");
                 Directory.CreateDirectory(dir);
             }
-            Path = System.IO.Path.Combine(dir, "session_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".jsonl");
+            Path = System.IO.Path.Combine(dir, "session_v" + Application.version + "_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".jsonl");
             writer = new StreamWriter(Path, false, new UTF8Encoding(false));
             lastFlush = Time.realtimeSinceStartup;
             // seed = the world seed saved with the game: the same seed + slot across files means the same save, different sessions.
