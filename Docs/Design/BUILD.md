@@ -133,3 +133,5 @@ Known gaps: migration and menu title not run yet; Quest/other UI texts mentionin
 **v0.4.0 (2026-11-10):** `make_build.ps1` build, `Builds\anTruck_v0.4.0.zip` (345.8 MB). Not smoke-tested. Built from the working tree.
 
 **v0.4.1 (2026-11-10):** `make_build.ps1` build, `Builds\anTruck_v0.4.1.zip` (345.8 MB). Not smoke-tested. Built from the working tree.
+
+**v0.4.2 (2026-11-10):** `make_build.ps1` build, `Builds\anTruck_v0.4.2.zip` (345.8 MB). Not smoke-tested. Built from the working tree.
