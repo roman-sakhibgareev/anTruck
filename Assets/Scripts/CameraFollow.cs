@@ -22,6 +22,7 @@ public class CameraFollow : MonoBehaviour
     public float minHeightAboveGround = 0.6f;
     public float manualMinPitch = -35f;
     public float manualPivotHeight = 0.7f;   // above the turret mount centre
+    public float scopeExtraHeight = 0.9f;    // extra lift while scoped so the weapon does not block the view
     TruckWeapons manualWeapons;
     // Degrees per pixel of mouse movement, times GameSettings.MouseSensitivity.
     public float degreesPerPixel = 0.4f;
@@ -161,7 +162,7 @@ public class CameraFollow : MonoBehaviour
             }
         }
         if (n == 0) return target.position + Vector3.up * 2.4f;
-        return sum / n + Vector3.up * manualPivotHeight;
+        return sum / n + Vector3.up * (manualPivotHeight + (Scoped ? scopeExtraHeight : 0f));
     }
 
     void Awake()
