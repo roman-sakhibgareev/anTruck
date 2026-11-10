@@ -122,7 +122,7 @@ public partial class TownSystem
                 perks[survivorPerk]++;
                 survivorsAboard = 0;
                 Sfx.Play2D(Sfx.Id.LevelUp, 0.8f);
-                Toast($"Выжившие на базе! {PerkName(perk)}: {PerkText(perk)}");
+                if (game != null && game.ui != null) game.ui.ShowToast($"Выжившие на базе! {PerkName(perk)}: {PerkText(perk)}", 9f);   // long: the player needs time to read the bonus
                 OnSurvivorsDelivered();
                 game.Save();
             }
