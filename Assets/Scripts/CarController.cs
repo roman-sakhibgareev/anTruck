@@ -391,6 +391,7 @@ public class CarController : MonoBehaviour
     // bumps while the four road wheel colliders hang in the air), not through the wheel colliders.
     const int BeltProbesPerSide = 5;
     readonly RaycastHit[] beltHits = new RaycastHit[8];
+    float lastThrust;
     int beltTouch;             // probes that found ground, 0..2*BeltProbesPerSide
     Vector3 beltNormal = Vector3.up;
     float beltGrip = 1f;
@@ -624,6 +625,7 @@ public class CarController : MonoBehaviour
             // Tracks: the drive does not go through the four road wheel colliders (they spin in soft ground, on mounds or
             // when the hull is propped on debris). The whole drive torque pushes the hull as a force at the ground contact,
             // limited by a track grip (weight x ground grip, a long belt keeps most of it down on any single contact).
+            lastThrust = 0f;
             if (beltTouch > 0 && Mathf.Abs(motor) > 0f)
             {
                 float mu = Mathf.Max(0.8f, beltGrip) * gripStat * DamageGrip;
@@ -633,8 +635,11 @@ public class CarController : MonoBehaviour
                 Vector3 dir = Vector3.ProjectOnPlane(transform.forward, beltNormal);
                 if (dir.sqrMagnitude < 0.01f) dir = transform.forward;
                 rb.AddForce(dir.normalized * thrust, ForceMode.Force);
+                lastThrust = thrust;
             }
-            frontMotor = rearMotor = 0f;
+            // A wheel collider that gets no drive torque at a standstill locks the hull in place (PhysX "sticky" tyre friction).
+            // The drive is the hull force above; this token torque (negligible, 1 Nm) only keeps the wheels out of that lock.
+            frontMotor = rearMotor = motor != 0f ? Mathf.Sign(motor) : 0f;
         }
         rearLeft.motorTorque = rearMotor;
         rearRight.motorTorque = rearMotor;
@@ -898,6 +903,6 @@ public class CarController : MonoBehaviour
     public string Report()
     {
         return $"{ModelName} {SpeedKmh:0}/{TopSpeedKmh:0} km/h gear {GearLabel} rpm {Rpm:0} thr {throttleNow:0.0} brk {brakeNow:0.0}{(handbrakeNow ? " HB" : "")}{(Shifting ? " shift" : "")}{(RevLimiter ? " LIM" : "")}"
-             + $" surf {surfaces[2]}/{surfaces[3]} slipF {slipForward[2]:0.00}/{slipForward[3]:0.00} slipS {slipSide[0]:0.00}/{slipSide[2]:0.00} mass {rb.mass:0} tire T{Tire.tier} grip {surfaceGrip[0]:0.00}/{surfaceGrip[2]:0.00} yaw {Vector3.Dot(rb.angularVelocity, transform.up):0.00} esc {stabilityActive:0.00}";
+             + $" surf {surfaces[2]}/{surfaces[3]} slipF {slipForward[2]:0.00}/{slipForward[3]:0.00} slipS {slipSide[0]:0.00}/{slipSide[2]:0.00} mass {rb.mass:0} tire T{Tire.tier} grip {surfaceGrip[0]:0.00}/{surfaceGrip[2]:0.00} yaw {Vector3.Dot(rb.angularVelocity, transform.up):0.00} esc {stabilityActive:0.00}" + (Tire.yawRate > 0f ? $" belt {beltTouch} thrust {lastThrust:0} wheels {(grounded[0]?1:0)}{(grounded[1]?1:0)}{(grounded[2]?1:0)}{(grounded[3]?1:0)} wbrake {rearLeft.brakeTorque:0}/{frontLeft.brakeTorque:0}" : "");
     }
 }
