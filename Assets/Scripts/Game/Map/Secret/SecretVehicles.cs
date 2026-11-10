@@ -36,7 +36,7 @@ public static partial class SecretVehicles
         {
             t.gameObject.layer = car.gameObject.layer;
             // The procedural tracks (TireVisuals) replace the flat track meshes of the model.
-            if (t.name.Contains("_Track_")) foreach (var rend in t.GetComponentsInChildren<Renderer>(true)) rend.enabled = false;
+            if (t.name.Contains("_Track_")) foreach (var rend in t.GetComponentsInChildren<Renderer>(true)) KeepHidden.Hide(rend);
         }
         if (spec.id == "BMP2") model.AddComponent<BmpTurret>();
         model.SetActive(false);

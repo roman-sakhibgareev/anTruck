@@ -706,7 +706,7 @@ public class GameManager : MonoBehaviour
     void SetTruckActive(TruckEntity truck, bool active)
     {
         // Weapon models are rebuilt on every install, so collect the renderers each time.
-        foreach (var r in truck.GetComponentsInChildren<Renderer>(true)) r.enabled = active;
+        foreach (var r in truck.GetComponentsInChildren<Renderer>(true)) r.enabled = active && r.GetComponent<KeepHidden>() == null;
         truck.Body.isKinematic = !active;
         truck.Car.inputEnabled = active;
         truck.Weapons.SetFiring(active);

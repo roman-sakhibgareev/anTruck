@@ -561,6 +561,23 @@ public class CarController : MonoBehaviour
         // sends a third to the front and two thirds to the rear pair (the tandem). Rear-drive trucks keep it all at the back.
         float frontMotor = motor * frontDriveShare;
         float rearMotor = motor * (1f - frontDriveShare);
+        if (Tire.yawRate > 0f)
+        {
+            // Tracks: the drive does not go through the four road wheel colliders (they spin in soft ground, on mounds or
+            // when the hull is propped on debris). The whole drive torque pushes the hull as a force at the ground contact,
+            // limited by a track grip (weight x ground grip, a long belt keeps most of it down on any single contact).
+            int touching = 0;
+            float gripSum = 0f;
+            for (int i = 0; i < 4; i++) if (grounded[i]) { touching++; gripSum += surfaceGrip[i]; }
+            if (touching > 0 && Mathf.Abs(motor) > 0f)
+            {
+                float mu = Mathf.Max(0.8f, gripSum / touching) * gripStat * DamageGrip;
+                float limit = rb.mass * 9.81f * mu * Mathf.Lerp(0.6f, 1f, touching / 4f);
+                float thrust = Mathf.Clamp(motor * 2f / radius, -limit, limit);
+                rb.AddForce(transform.forward * thrust, ForceMode.Force);
+            }
+            frontMotor = rearMotor = 0f;
+        }
         rearLeft.motorTorque = rearMotor;
         rearRight.motorTorque = rearMotor;
         frontLeft.motorTorque = frontMotor;
@@ -572,7 +589,7 @@ public class CarController : MonoBehaviour
         float hold = throttle <= 0.01f && service <= 0.01f && !handbrakeNow ? t.holdBrakeTorque * Mathf.Clamp01(1.5f - Mathf.Abs(forwardSpeed)) * (1f - trackPivot) : 0f;
         // Space also bites with the front axle a little, so it still stops the truck, not only slides it.
         float front = brakeAll + hold + (handbrakeNow ? t.brakeTorque * 0.5f : 0f);
-        float rear = brakeAll + hold + (handbrakeNow ? t.handbrakeTorque : 0f) + drive.engineBrake * Mathf.Clamp(power * cardTorque, 1f, 3f) * (1f - trackPivot);
+        float rear = brakeAll + hold + (handbrakeNow ? t.handbrakeTorque : 0f) + drive.engineBrake * Mathf.Clamp(power * cardTorque, 1f, 3f) * (1f - trackPivot) * (Tire.yawRate > 0f && throttle > 0.01f ? 0f : 1f);   // tracks: the wheels carry no motor torque now, so engine braking must not lock them under the pedal
         frontLeft.brakeTorque = front;
         frontRight.brakeTorque = front;
         rearLeft.brakeTorque = rear;
