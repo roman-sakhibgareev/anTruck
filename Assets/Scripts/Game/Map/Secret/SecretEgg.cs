@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// An ant egg in a secret site (SecretSites). Pops when a truck touches it or when it is shot / blasted to zero HP,
+// An ant egg in a secret site (SecretSites). Pops when a truck touches it or on any damage (shot / blast),
 // then hatches a brood (AnthillSystem.SpawnEggBrood): small = a few elites, big = elite squad, giga = a giant,
 // mega = a horror giant with an elite escort.
 public class SecretEgg : MonoBehaviour
@@ -146,11 +146,7 @@ public class SecretEgg : MonoBehaviour
     public void Hurt(float damage)
     {
         if (Popped || damage <= 0f) return;
-        if (wild) { Pop(); return; }   // a wild larva bursts on any damage
-        hp -= damage;
-        punch = 1f;
-        Sfx.Play(Sfx.Id.Squash, transform.position, 0.6f, 1f + (int)kind * -0.15f);
-        if (hp <= 0f) Pop();
+        Pop();   // every larva (wild or in a secret site) bursts on any damage at all; HP no longer matters
     }
 
     public void Pop()
