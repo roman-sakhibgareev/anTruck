@@ -449,7 +449,11 @@ public static class RocketWeaponModels
                     stub.Prism(0f, 0f, -0.12f, 0.04f, s.r * 0.7f, s.r * 0.7f, 8, 2, true, false);
                     stub.Prism(0f, 0f, 0.04f, 0.2f + s.r, s.r * 0.7f, 0f, 8, 0, false, false);
                 }
-                var order = FireOrder(allTubes.Count);
+                // Muzzles are numbered pod after pod (the game fires pods independently, one tube at a time inside each).
+                int perPod = s.tubes.Length;
+                var order = new List<int>();
+                for (int u = 0; u < s.copies; u++)
+                    foreach (int j in FireOrder(perPod)) order.Add(u * perPod + j);
                 foreach (int idx in order)
                 {
                     var c = allTubes[idx];

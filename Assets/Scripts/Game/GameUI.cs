@@ -316,7 +316,7 @@ public class GameUI : MonoBehaviour
                         beltLines++;
                         if (sb.Length > 0) sb.Append("\n");
                         sb.Append(num).Append("<size=18>").Append(k + 1).Append("</size> ");
-                        AppendBar(sb, ctrl.ReloadProgress, ctrl.BarrelLeft(k), ctrl.BarrelSize, true);
+                        AppendBar(sb, ctrl.BarrelReload(k), ctrl.BarrelLeft(k), ctrl.BarrelSize, true);
                     }
             }
             // Coaxial PKTs (ZU-23): their own belt and reload.

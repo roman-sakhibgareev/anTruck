@@ -207,6 +207,8 @@ public class WeaponDefinition : ScriptableObject
     // slew 1.5x faster, yaw and pitch alike (pitch is a fraction of the yaw speed).
     public bool MultiBarrel => id != null && (id.EndsWith("_twin") || id.EndsWith("_quad") || id.EndsWith("maxim"));
     public const float MultiBarrelTurnBonus = 1.5f;
+    // Rocket x2 / x4: independent pods / launchers, each with its own magazine and reload, firing one after another.
+    public int RocketUnits => !rocket || id == null ? 1 : id.EndsWith("_twin") ? 2 : id.EndsWith("_quad") ? 4 : 1;
     public float TurnSpeed => baseTurnSpeed * turnSpeedMultiplier * (MultiBarrel ? MultiBarrelTurnBonus : 1f);
 
     // Every weapon but the shotgun (spas12) has its spread cone cut by 25% (the shotgun's wide cone is the point).

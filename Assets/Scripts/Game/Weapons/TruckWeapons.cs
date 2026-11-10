@@ -540,7 +540,7 @@ public class TruckWeapons : MonoBehaviour
         Transform pitch = FindDeep(model.transform, prefix + "_Pitch");
         var muzzles = new List<Transform>();
         var stubs = new List<Transform>();
-        for (int i = 1; i <= 24; i++)    // rocket pods have up to 20 tubes
+        for (int i = 1; i <= 160; i++)    // rocket pods: up to 32 tubes per pod, x4 = 128
         {
             var m = FindDeep(model.transform, $"{prefix}_Muzzle_{i}");
             if (m != null) muzzles.Add(m);
