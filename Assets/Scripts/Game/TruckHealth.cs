@@ -61,11 +61,22 @@ public class TruckHealth : MonoBehaviour, IDamageable
         State.health = Mathf.Min(State.health, Max);
     }
 
+    float AntResist
+    {
+        get
+        {
+            var ch = GetComponent<TruckChassis>();
+            var spec = ch != null ? TruckSpecs.Get(ch.Current) : null;
+            return spec != null ? spec.antResist : 0f;
+        }
+    }
+
     public void TakeDamage(float amount, int sourceId)
     {
         if (IsDead || DebugOptions.Invulnerable || ReviveShielded) return;
         if (Entity.Armor != null) amount = Entity.Armor.Absorb(amount, sourceId);   // bolt-on plates (ARMOR_PLATES.md)
         amount *= stats.DamageTakenMultiplier; // plating cards
+        if (sourceId != 0) amount *= 1f - AntResist;   // secret vehicles take less damage from ants
         State.health -= amount;
         Damaged?.Invoke(amount, sourceId);
         if (State.health <= 0f && !TrySurvive()) Kill(sourceId);

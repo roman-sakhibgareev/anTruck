@@ -1320,6 +1320,7 @@ public class GarageView : MonoBehaviour
             b.Append(name).Append(' ').Append(v > 0f ? "+" : "").Append(Mathf.RoundToInt(v * 100f)).Append('%');
         }
         Add("прочность", s.healthBonus);
+        Add("урон от муравьёв", -s.antResist);
         Add("скорость", s.speedBonus);
         Add("кузов", s.capacityBonus);
         Add("сцепление", s.gripBonus);

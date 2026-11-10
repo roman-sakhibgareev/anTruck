@@ -38,3 +38,4 @@ The two finds at the secret sites (`SECRET_SITES.md`) are drivable. Walk/drive u
 - 2026-11-05: Killdozer x3 health and ram from 2.5 m/s; BMP-2 built-in armament and rotating turret; the truck being left stays at its spot (E to swap back); tracks never dent (TruckDent).
 - 2026-11-05: corrected: no weapon turrets on top of the BMP-2 any more (weapon models hidden, original turret rotates); real `BMP2_PKT` mesh added to BMP2.fbx in Blender.
 - 2026-11-06: shots and flashes come from the model barrels (muzzle markers rotate with the turret); floating turret bits removed; BMP-2 end road wheels hidden (no z-fight).
+- 2026-11-10: chassis health is now a Multiply modifier for every truck (cards/levels add a share of current HP); Killdozer health x7.5 (was x15, halved) with -35% ant damage, BMP-2 x1.75 (was x3.5, halved) with -20% (`TruckSpec.antResist`, applied in `TruckHealth.TakeDamage` for sourced hits).
