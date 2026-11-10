@@ -226,7 +226,7 @@ public class GameUI : MonoBehaviour
         toastText.color = new Color(toastCol.r, toastCol.g, toastCol.b, 1f);
         toastGroup.alpha = toastA;
 
-        if (health.Current < lastHealth) flashAlpha = 0.35f;
+        // no red screen flash when the truck is hit (removed on request); the DamageFlash image stays at alpha 0
         lastHealth = health.Current;
         flashAlpha = Mathf.MoveTowards(flashAlpha, 0f, Time.unscaledDeltaTime * 1.2f);
         damageFlash.color = new Color(0.8f, 0f, 0f, flashAlpha);
