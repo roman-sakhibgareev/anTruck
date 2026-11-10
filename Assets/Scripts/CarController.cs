@@ -613,7 +613,7 @@ public class CarController : MonoBehaviour
             trackSlickOn = false;
         }
 
-        handbrakeBlend = Mathf.MoveTowards(handbrakeBlend, handbrakeNow ? 1f : 0f, dt * 8f);
+        handbrakeBlend = Mathf.MoveTowards(handbrakeBlend, handbrakeNow && Tire.yawRate <= 0f ? 1f : 0f, dt * 8f);   // tracks do not drift: Space brakes
         ApplyFriction(t, dt);
 
         // 4x4 / 6x6 (and tracks) drive the front colliders too: the four colliders stand for every axle, so a 6x6
@@ -640,6 +640,22 @@ public class CarController : MonoBehaviour
             // A wheel collider that gets no drive torque at a standstill locks the hull in place (PhysX "sticky" tyre friction).
             // The drive is the hull force above; this token torque (negligible, 1 Nm) only keeps the wheels out of that lock.
             frontMotor = rearMotor = motor != 0f ? Mathf.Sign(motor) : 0f;
+        }
+        if (Tire.yawRate > 0f && beltTouch > 0)
+        {
+            // Tracks brake as a hull force along the ground against the travel (the wheel brakes alone barely bite on the
+            // frictionless hull boxes): pedal / Space up to weight x grip, a gentle drag when the pedal is released.
+            Vector3 alongGround = Vector3.ProjectOnPlane(transform.forward, beltNormal).normalized;
+            float vAlong = Vector3.Dot(rb.linearVelocity, alongGround);
+            float want = Mathf.Max(service, handbrakeNow ? 1f : 0f);
+            if (!inputEnabled) want = 1f;
+            else if (want <= 0.01f && throttle <= 0.01f) want = 0.25f;   // coasting: engine drag + belt friction
+            if (want > 0.01f && Mathf.Abs(vAlong) > 0.02f)
+            {
+                float mu = Mathf.Max(0.8f, beltGrip) * gripStat * DamageGrip;
+                float f = Mathf.Min(rb.mass * 9.81f * mu * want, rb.mass * Mathf.Abs(vAlong) / dt);
+                rb.AddForce(-Mathf.Sign(vAlong) * alongGround * f, ForceMode.Force);
+            }
         }
         rearLeft.motorTorque = rearMotor;
         rearRight.motorTorque = rearMotor;

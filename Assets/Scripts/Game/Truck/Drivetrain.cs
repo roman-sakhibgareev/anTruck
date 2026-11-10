@@ -23,6 +23,7 @@ public class Drivetrain
     const float ShiftRecovery = 0.5f;
 
     // 1..N forward, -1 reverse. Neutral is only a display state (see IsNeutral).
+    public static int DebugLockGear;   // tests: > 0 keeps the forward gear fixed (0 = automatic)
     public int Gear { get; private set; } = 1;
     public float Rpm { get; private set; }
     public bool Shifting => shiftTimer > 0f;
@@ -252,6 +253,7 @@ public class Drivetrain
         // and launch a standing start (a ramp foot, a stop after braking) in 3rd or 4th.
         if (Gear > 1 && !reverse && speedAlong < 0.6f) { Gear = 1; shiftTimer = 0f; sinceShift = 10f; }
         if (Gear > 0 && !reverse) AutoShift(t, p, power, wheelRadius, throttle, shiftRpm);
+        if (DebugLockGear > 0 && Gear > 0 && !reverse) Gear = Mathf.Min(DebugLockGear, GearCount);
 
         IsNeutral = throttle < 0.02f && Mathf.Abs(speedAlong) < 0.3f;
 
@@ -278,43 +280,42 @@ public class Drivetrain
         return o;
     }
 
+    // The driver: looks at speed (revs), slope and throttle, decides which gear he wants, and only acts when he has wanted
+    // it for a moment (reaction time) - so a gear change is deliberate, never 1-2-1-2 hunting.
+    int wantedGear; float wantedSince;
     void AutoShift(DriveTuning t, Profile p, float power, float wheelRadius, float throttle, float mechRpm)
     {
-        if (shiftTimer > 0f || sinceShift < shiftDuration + ShiftRecovery) return;
-        // The pedal moves both thresholds: a floored pedal holds a gear longer and drops one sooner (kickdown).
+        if (shiftTimer > 0f || sinceShift < shiftDuration + ShiftRecovery) { wantedGear = 0; return; }
         float k = p.rpmScale > 0f ? p.rpmScale : 1f;
         float upRpm = Mathf.Lerp(t.upshiftRpmLight, t.upshiftRpmFull, Mathf.Clamp01(throttle * 1.2f)) * k;
         float downRpm = (t.downshiftRpm + 300f * throttle) * k;
         float cur = Mathf.Abs(RatioOf(t, p, Gear, wheelRadius, power));
-        // Climbing: with the pedal down and the truck not gaining speed, a taller gear would stall it. Hold the gear
-        // until the revs reach the redline (limiter) instead of upshifting into a gear that cannot pull the slope.
-        bool lugging = throttle > 0.7f && accel < 0.15f && mechRpm < p.redline * 0.97f;
-        // On a grade the redline is no reason to shift: 1st gear tops out at ~11 km/h, and the limiter holds it there
-        // better than a taller gear that cannot climb. Shift only when the next gear really pulls and the truck is gaining speed.
-        if (Gear < GearCount && mechRpm > upRpm && !lugging && curSlope >= 0.03f
-            && (Time.time < noUpshiftUntil || !CanPullNext(t, p, power, wheelRadius, throttle, mechRpm, cur) || (throttle > 0.7f && accel < 0.3f)))
-            lugging = true;
-        if (Gear < GearCount && mechRpm > upRpm && !lugging)
+        bool grade = curSlope >= 0.03f;
+        int want = Gear;
+        if (Gear < GearCount)
         {
             float next = Mathf.Abs(RatioOf(t, p, Gear + 1, wheelRadius, power));
-            // Only if the next gear can still pull: its revs must stay clear of the downshift point (no hunting).
-            // Splitter boxes (more than 6 speeds): with the pedal floored the driver skips a gear when that one still pulls.
-            if (GearCount > 6 && throttle > 0.7f && Gear + 2 <= GearCount)
-            {
-                float skip = Mathf.Abs(RatioOf(t, p, Gear + 2, wheelRadius, power));
-                if (mechRpm * skip / cur > downRpm + 300f * k) { Shift(Gear + 2); return; }
-            }
-            if (mechRpm * next / cur > downRpm + 150f * k) Shift(Gear + 1);
+            bool revsHigh = mechRpm > upRpm;
+            bool nextRevsOk = mechRpm * next / cur > downRpm + 150f * k;                  // the next gear must not fall into downshift range
+            bool nextPulls = !grade || (Time.time >= noUpshiftUntil && CanPullNext(t, p, power, wheelRadius, throttle, mechRpm, cur));
+            if (revsHigh && nextRevsOk && nextPulls) want = Gear + 1;
         }
-        else if (Gear > 1 && (mechRpm < downRpm || (throttle > 0.7f && accel < -0.2f && mechRpm < p.redline * 0.6f)))
+        if (want == Gear && Gear > 1)
         {
             float lower = Mathf.Abs(RatioOf(t, p, Gear - 1, wheelRadius, power));
-            if (mechRpm * lower / cur < p.redline * 0.85f)
-            {
-                Shift(Gear - 1);
-                if (curSlope >= 0.03f) noUpshiftUntil = Time.time + 6f;   // a downshift on a grade means the taller gear failed: no 1-2-1-2 hunting
-            }
+            bool lowerFits = mechRpm * lower / cur < p.redline * 0.85f;
+            bool revsLow = mechRpm < downRpm;
+            bool losingSpeed = grade && throttle > 0.5f && accel < -0.1f && mechRpm < p.redline * 0.55f;   // slowing on a climb: drop a gear
+            if (lowerFits && (revsLow || losingSpeed)) want = Gear - 1;
         }
+        if (want == Gear) { wantedGear = 0; return; }
+        if (want != wantedGear) { wantedGear = want; wantedSince = Time.time; return; }
+        float reaction = want > Gear ? 0.7f : 0.35f;                                      // upshifts are unhurried, a stalling engine gets help sooner
+        if (Time.time - wantedSince < reaction) return;
+        bool down = want < Gear;
+        Shift(want);
+        wantedGear = 0;
+        if (down && grade) noUpshiftUntil = Time.time + 6f;   // the taller gear failed here: stay low
     }
 
 
