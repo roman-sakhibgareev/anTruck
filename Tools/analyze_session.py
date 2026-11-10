@@ -103,6 +103,24 @@ def main():
         print("\nWAVES")
         for w in waves:
             print(f"  t={w['t'] / 60:6.1f} min  size {w['size']:4}  {w['outcome']}")
+    musters = [e for e in ev if e["e"].startswith("muster_")]
+    if musters:
+        print("\nRAIDS (muster events)")
+        for e in musters:
+            extra = " ".join(f"{k}={v}" for k, v in e.items() if k not in ("e", "t"))
+            print(f"  t={e['t'] / 60:6.1f} min  {e['e']:15} {extra}")
+    dirs = [e for e in ev if e["e"] == "dir"]
+    if dirs:
+        print("\nDIRECTOR (every ~60 s: pressure terms, gate)")
+        print("   min  press   dom  rate camp style  poi night kHeat hurt stress budget  out gate")
+        last = -999
+        for e in dirs:
+            if e["t"] - last < 60: continue
+            last = e["t"]
+            print(f"  {e['t'] / 60:4.0f} {e['press']:6.2f} {e['dom']:5.2f} {e['rate']:5.2f} {e['camp']:4.2f} {e['style']:5.2f} {e['poi']:4.2f} "
+                  f"{e['night']:5.2f} {e['killHeat']:5.0f} {e['hurt']:4.2f} {e['stress']:6.2f} {e['budget']:6.0f} {e['out']:4} {e['gate']}")
+        from collections import Counter
+        print("  gate time share: " + ", ".join(f"{k} {v * 100 // len(dirs)}%" for k, v in Counter(e['gate'] for e in dirs).most_common()))
     if deaths:
         print("\nDEATHS")
         for d in deaths:
