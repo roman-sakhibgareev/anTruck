@@ -8,6 +8,14 @@ public class AntEyeGlow : MonoBehaviour
     Material[] eyes = new Material[0];
     float nextScan, applied = -1f;
 
+    // Also matches runtime copies ("A_Eye_ps1", "A_Eye (Instance)", "A_Eye (2-sided)"): they would otherwise keep the emission they were cloned with.
+    static bool IsEye(string n)
+    {
+        if (n.StartsWith("A_Eye") || n.StartsWith("A_MutEye")) return true;
+        if (!n.StartsWith("G_")) return false;
+        return n.EndsWith("Eye") || n.Contains("Eye_ps1") || n.Contains("Eye (");
+    }
+
     void Update()
     {
         var dn = DayNightCycle.Instance;
@@ -17,7 +25,7 @@ public class AntEyeGlow : MonoBehaviour
             nextScan = Time.unscaledTime + 5f;    // models and their materials appear as ants of a new kind spawn
             var list = new System.Collections.Generic.List<Material>();
             foreach (var m in Resources.FindObjectsOfTypeAll<Material>())
-                if (m != null && (m.name == "A_Eye" || m.name == "A_MutEye" || (m.name.StartsWith("G_") && m.name.EndsWith("Eye"))) && m.HasProperty("_EmissionColor")) list.Add(m);
+                if (m != null && IsEye(m.name) && m.HasProperty("_EmissionColor")) list.Add(m);
             eyes = list.ToArray();
             applied = -1f;
         }
