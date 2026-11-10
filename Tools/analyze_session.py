@@ -41,6 +41,9 @@ def main():
     waves = [e for e in ev if e["e"] == "wave"]
     deaths = [e for e in ev if e["e"] == "death"]
     unloads = [e for e in ev if e["e"] == "unload"]
+    st = next((e for e in ev if e["e"] == "start"), {})
+    if "save" in st:
+        print(f"save {st['save']} (seed {st['seed']}, slot {st['slot']}), session starts at game time {st['gameTime'] / 60:.1f} min, v{st['version']}, {st['wall']}")
     dur = max([e.get("t", 0) for e in ev] + [1])
     mins = dur / 60.0
     print(f"== {args[0]}\nlength {dur / 60:.1f} min of game time, {len(snaps)} snapshots, {len(kills)} kills, "

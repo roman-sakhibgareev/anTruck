@@ -71,7 +71,11 @@ public static class SessionLog
             Path = System.IO.Path.Combine(dir, "session_" + DateTime.Now.ToString("yyyyMMdd_HHmmss") + ".jsonl");
             writer = new StreamWriter(Path, false, new UTF8Encoding(false));
             lastFlush = Time.realtimeSinceStartup;
-            Raw("{\"e\":\"start\",\"version\":\"" + Application.version + "\",\"wall\":\"" + DateTime.Now.ToString("s") + "\"}");
+            // seed = the world seed saved with the game: the same seed + slot across files means the same save, different sessions.
+            var gm = GameManager.Instance;
+            Raw("{\"e\":\"start\",\"version\":\"" + Application.version + "\",\"wall\":\"" + DateTime.Now.ToString("s")
+                + "\",\"slot\":" + SaveSystem.CurrentSlot + ",\"seed\":" + (gm != null ? gm.Seed : 0)
+                + ",\"gameTime\":" + F(gm != null ? gm.GameTime : 0f) + ",\"save\":\"" + (gm != null ? gm.Seed : 0) + "_s" + SaveSystem.CurrentSlot + "\"}");
             return true;
         }
         catch (Exception) { Enabled = false; writer = null; return false; }
