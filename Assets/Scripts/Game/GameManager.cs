@@ -290,6 +290,7 @@ public class GameManager : MonoBehaviour
             "rating", anthills.TruckRating, "att", anthills.Attackers, "budget", anthills.AttackBudget, "relax", anthills.Relaxing,
             "hills", anthills.Anthills.Count, "ants", ants != null ? ants.AliveCount : 0, "camp", anthills.Camping,
             "kills", Stats.antsKilled, "bioTot", Stats.bioCollected, "xpTot", Stats.xpCollected));
+        anthills.LogDirector();
     }
 
     void OnApplicationQuit()

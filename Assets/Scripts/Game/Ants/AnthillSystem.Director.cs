@@ -66,6 +66,21 @@ public partial class AnthillSystem
     const float DirPoiWeight = 0.35f;
     public float Pressure => Mathf.Clamp01((0.15f + 0.45f * Dominance + DirRatingWeight * dirRating + 0.3f * dirCamp + 0.15f * StyleFast + DirPoiWeight * TownSystem.InfestedShare) * NightMul * DirAnger * Balance.Anger)
                              * (1f - Stress) * Difficulty.PressureMul;
+    // Telemetry: every term of Pressure and the gates that stop or allow raids (SessionLog "dir" event, each snap).
+    // Term values are the contributions before the NightMul / anger / (1 - stress) factors.
+    public void LogDirector()
+    {
+        float poi = DirPoiWeight * TownSystem.InfestedShare;
+        string gate = dirRelaxing ? "relax" : (GameTime < dirWaveGapUntil && musters.Count == 0) ? "wavegap" : !dirProvoked ? "unprovoked" : dirAttackers >= dirBudget ? "budget" : "open";
+        SessionLog.Event("dir",
+            "base", 0.15f, "dom", 0.45f * Dominance, "rate", DirRatingWeight * dirRating, "camp", 0.3f * dirCamp,
+            "style", 0.15f * StyleFast, "poi", poi, "night", NightMul, "anger", DirAnger * Balance.Anger, "diffMul", Difficulty.PressureMul,
+            "angerExtra", AngerExtra, "killHeat", dirKillHeat, "hillHeat", dirHillHeat, "hurt", dirTruckHurt, "baseHurt", dirBaseHurt, "deaths", dirDeaths,
+            "speed", dirSpeedAvg, "ram", dirRamShare, "still", dirStill, "stress", Stress, "press", Pressure,
+            "budget", dirBudget, "out", dirAttackers, "waveSize", dirWaveSize, "gap", Mathf.Max(0f, dirWaveGapUntil - GameTime),
+            "musters", musters.Count, "provoked", dirProvoked ? 1 : 0, "gate", gate);
+    }
+
     public float AttackBudget => dirBudget;
     public int Attackers => dirAttackers;
     public bool Relaxing => dirRelaxing;
