@@ -106,7 +106,7 @@ public partial class AnthillSystem
         m.contributors.Add(h);
         h.raidMuster = m;
         h.raidLastTime = now;
-        if (!musters.Contains(m)) musters.Add(m);
+        if (!musters.Contains(m)) { musters.Add(m); SessionLog.Event("muster_start", "target", (int)m.target, "x", (int)h.position.x, "z", (int)h.position.z); }
         return true;
     }
 
@@ -151,9 +151,9 @@ public partial class AnthillSystem
                 // Leaves only when (nearly) full. After a long wait with at least 60% it goes anyway; below that the
                 // gathered ants are sent back to their hills instead of marching out as a small wave.
                 bool late = el >= settings.MusterGather && pop >= settings.MusterFill * m.target;
-                bool patient = el >= settings.MusterGather * 5f && pop >= 0.6f * m.target;
+                bool patient = el >= settings.MusterGather * 3f && pop >= 0.5f * m.target;
                 if (full || late || patient) BeginStage(m, pop, now);
-                else if (el >= settings.MusterGather * 5f) DisbandMuster(m, i);
+                else if (el >= settings.MusterGather * 3f) DisbandMuster(m, i);
             }
             else if (m.phase == 1)
             {
@@ -177,6 +177,7 @@ public partial class AnthillSystem
     // A muster that never filled up: everybody walks back into a hill, nothing attacks.
     void DisbandMuster(RaidMuster m, int index)
     {
+        SessionLog.Event("muster_disband", "ants", Committed(m), "target", (int)m.target, "hills", m.contributors.Count);
         for (int j = 0; j < m.members.Count; j++)
         {
             var r = m.members[j];
@@ -239,6 +240,7 @@ public partial class AnthillSystem
     // The gathered ants leave their hills: split into 2-4 sub-raids, one per bearing around the base.
     void BeginStage(RaidMuster m, int total, float now)
     {
+        SessionLog.Event("muster_go", "ants", total, "target", (int)m.target, "hills", m.contributors.Count, "wait", (int)(now - m.created));
         for (int k = 0; k < m.contributors.Count; k++)
             if (m.contributors[k] != null && m.contributors[k].raidMuster == m) m.contributors[k].raidMuster = null;
         RaidsLaunched += m.members.Count;

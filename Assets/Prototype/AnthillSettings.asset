@@ -662,7 +662,7 @@ MonoBehaviour:
   raidCalmReset: 1500
   musterRadius: 450
   musterGatherTime: 60
-  musterMinFill: 0.9
+  musterMinFill: 0.7
   musterAntsPerGroup: 40
   musterStageMargin: 25
   musterStageWait: 45
@@ -920,6 +920,8 @@ MonoBehaviour:
   hiveHorrorProgress: 0.5
   maxGiantRaids: 3
   giantRaidMax: 2
+  hiveKindMax: 0c0000000500000002000000i
+  giantKindWaveMax: 060000000200000001000000i
   giantWaveBase: 1
   giantWaveMax: 6
   giantLeadEvery: 20

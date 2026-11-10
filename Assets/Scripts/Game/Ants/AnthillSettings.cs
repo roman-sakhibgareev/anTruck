@@ -271,7 +271,7 @@ public class AnthillSettings : ScriptableObject
     public float musterRadius = 450f;
     [Tooltip("Seconds a muster waits for more hills before it leaves (if at least musterMinFill full; else up to 3x).")]
     public float musterGatherTime = 60f;
-    [Range(0f, 1f)] public float musterMinFill = 0.9f;
+    [Range(0f, 1f)] public float musterMinFill = 0.7f;
     [Tooltip("Ants per sub-raid: sub-raids = total / this, 2..4, each on its own bearing around the base.")]
     public int musterAntsPerGroup = 40;
     [Tooltip("Staging points are siegeRadius + this from the base centre, m.")]

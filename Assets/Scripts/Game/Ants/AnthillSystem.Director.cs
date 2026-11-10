@@ -25,7 +25,7 @@ public partial class AnthillSystem
     // How much the truck's own strength raises the pressure (was 0.4: buying guns turned the game into tower defence).
     const float DirRatingWeight = 0.1f;
     // Hills farther than this from the base never send raids on Standard / Very easy: they spend their ants spreading.
-    const float DirRaidRange = 1200f;
+    const float DirRaidRange = 2800f;
     const float DirDpsLow = 30f, DirDpsHigh = 2200f;   // effective DPS (splash, ammo, reloads counted)
 
     float dirTruckHurt, dirBaseHurt, dirDeaths, dirKillHeat, dirHillHeat;
