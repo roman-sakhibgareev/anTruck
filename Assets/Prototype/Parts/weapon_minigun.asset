@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_minigun
   slot: 1
   displayName: "\u041C\u0438\u043D\u0438\u0433\u0430\u043D"
-  basePrice: 415
+  basePrice: 600
   isDefault: 0
   secretOnly: 0
   visual: 0
@@ -40,5 +40,6 @@ MonoBehaviour:
     bodyMass: 0
     markWidthMul: 1
   orbRadiusBonus: 0
+  skillRadiusBonus: 0
   reviveCharges: 0
   nvgLevel: 0

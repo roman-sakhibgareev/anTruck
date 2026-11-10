@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_atgm_topattack
   slot: 1
   displayName: "9\u041A127 \xAB\u0412\u0438\u0445\u0440\u044C\xBB"
-  basePrice: 10700
+  basePrice: 6500
   isDefault: 0
   secretOnly: 0
   visual: 0
@@ -40,5 +40,6 @@ MonoBehaviour:
     bodyMass: 0
     markWidthMul: 1
   orbRadiusBonus: 0
+  skillRadiusBonus: 0
   reviveCharges: 0
   nvgLevel: 0

@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_kpvt
   slot: 1
   displayName: "\u041A\u041F\u0412\u0422 14,5 \u043C\u043C"
-  basePrice: 345
+  basePrice: 520
   isDefault: 0
   secretOnly: 0
   visual: 0
@@ -40,5 +40,6 @@ MonoBehaviour:
     bodyMass: 0
     markWidthMul: 1
   orbRadiusBonus: 0
+  skillRadiusBonus: 0
   reviveCharges: 0
   nvgLevel: 0

@@ -271,7 +271,10 @@ public class WeaponDefinition : ScriptableObject
         float start = explicitCurve ? falloffStart : range * CaliberFalloffStart;
         float end = explicitCurve ? falloffEnd : range;
         if (end <= start) return 1f;
-        return Mathf.Lerp(1f, min, Mathf.InverseLerp(start, end, distance));
+        if (distance <= end) return Mathf.Lerp(1f, min, Mathf.InverseLerp(start, end, distance));
+        // Beyond the range (manual shots fly up to 700 m) the bullet keeps losing punch: floor -> 10% at 3x range -> 0 at 5x range.
+        if (distance <= end * 3f) return Mathf.Lerp(min, 0.1f, Mathf.InverseLerp(end, end * 3f, distance));
+        return Mathf.Lerp(0.1f, 0f, Mathf.InverseLerp(end * 3f, end * 5f, distance));
     }
 
     // Name prefix of the model's objects: "W03_HMG_12_7".

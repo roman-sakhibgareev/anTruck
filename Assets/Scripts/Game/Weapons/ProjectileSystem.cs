@@ -417,6 +417,7 @@ public class ProjectileSystem : MonoBehaviour
                 }
                 else if (hitHill != null)
                 {
+                    if (!p.weapon.rocket && distance > p.weapon.range) damage *= 0.5f;   // bullets from beyond the weapon range hurt anthills half as much (no sniping hills)
                     DamageNumbersFx.Show(hitHill.id, impact + Vector3.up * 1.5f, damage, DamageNumbersFx.Kind.Normal, p.crit);
                     WorldActions.ApplyDamage(hitHill.id, damage, p.ownerId);
                     if (p.ammo == AmmoType.Fire) anthills.IgniteHill(hitHill, AmmoInfo.HillBurnSeconds, p.ownerId);
@@ -603,7 +604,9 @@ public class ProjectileSystem : MonoBehaviour
     // 'damage' goes to the ants in the radius; 'structureDamage' (default = damage) to anthill heaps.
     // Blast damage share by distance from the centre: 1 at the centre, 0.75 half-way, 0.5 at the radius (linear).
     public const float BlastEdgeFactor = 0.5f;
-    public static float BlastFactor(float distance, float radius) => radius <= 0f ? 1f : 1f - (1f - BlastEdgeFactor) * Mathf.Clamp01(distance / radius);
+    // Big blasts fall off harder: the edge share drops from 0.5 (radius <= 3 m) to 0.25 (radius >= 12 m), so a wide blast hurts the centre most.
+    public static float BlastEdge(float radius) => Mathf.Lerp(BlastEdgeFactor, 0.25f, Mathf.Clamp01((radius - 3f) / 9f));
+    public static float BlastFactor(float distance, float radius) => radius <= 0f ? 1f : 1f - (1f - BlastEdge(radius)) * Mathf.Clamp01(distance / radius);
 
     void Explode(Projectile p, Vector3 point, float damage, float structureDamage = -1f)
     {

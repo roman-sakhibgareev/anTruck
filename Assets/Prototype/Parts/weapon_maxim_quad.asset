@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_maxim_quad
   slot: 1
   displayName: "\u041F\u0443\u043B\u0435\u043C\u0451\u0442 \xAB\u041C\u0430\u043A\u0441\u0438\u043C\xBB 7,62 \u043C\u043C \xD74"
-  basePrice: 240
+  basePrice: 500
   isDefault: 0
   secretOnly: 0
   visual: 0

@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_dshk_quad
   slot: 1
   displayName: "\u0414\u0428\u041A 12,7 \u043C\u043C \xD74"
-  basePrice: 325
+  basePrice: 820
   isDefault: 0
   secretOnly: 0
   visual: 0
