@@ -349,7 +349,12 @@ public class AnthillView : MonoBehaviour
             if (n.Contains("_Hole_")) { holes[id] = c; continue; }
             if (n.Contains("_Ground_")) { grounds[id] = c; continue; }
             if (n.EndsWith("_QueenSeat")) queenSeat = c;
-            else if (n.Contains("_Intact_LOD")) intactLods.Add(c);
+            else if (n.Contains("_Intact_LOD"))
+            {
+                // Hive LOD2 has no soil body (loose triangles and spikes hanging in the air, parts under the ground): never shown.
+                if (n.StartsWith("Abomination") && n.EndsWith("_LOD2")) c.gameObject.SetActive(false);
+                else intactLods.Add(c);
+            }
             else if (n.EndsWith("_Intact")) intact = c;
             else if (n.EndsWith("_Damaged")) damaged = c;
             else if (n.EndsWith("_Collider_Ruins")) colliderRuins = c;
@@ -357,6 +362,7 @@ public class AnthillView : MonoBehaviour
             else if (n.EndsWith("_Ruins")) ruins = c;
             else if (n.Contains("_Spawn_")) { entrances.Add(c); entranceIds.Add(id); }
         }
+        DropHiveLod2();
         AddExtraEntrances();
         entranceReady = new float[entrances.Count];
         DoubleSideHoles();
@@ -367,6 +373,19 @@ public class AnthillView : MonoBehaviour
         ApplyState();
         ApplyRise();
         ApplyTint();
+    }
+
+    // Abomination hive prefabs have a 3-level LODGroup; level 2 is broken, so keep two levels (LOD1 down to the cull height).
+    void DropHiveLod2()
+    {
+        if (!OwnHiveModel) return;
+        var lg = model.GetComponent<LODGroup>();
+        if (lg == null) return;
+        var lods = lg.GetLODs();
+        if (lods.Length < 3) return;
+        lods[1].screenRelativeTransitionHeight = lods[2].screenRelativeTransitionHeight;
+        lg.SetLODs(new[] { lods[0], lods[1] });
+        lg.RecalculateBounds();
     }
 
     // The L5+ placeholder models have almost no solid soil (only sticks and a little rubble), so the hill looked

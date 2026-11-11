@@ -38,3 +38,5 @@ Status: implemented; compiles (checked 2026-11-01 release audit), not verified i
 - 2026-11-10: ants climb and descend props at 0.75 x their run speed (`ClimbSpeedShare`), was a flat 9 m/s up / 12.6 down. Not play-tested.
 
 - 2026-11-12: Evolution tiers 3 yellow (between blue and red) and 6 white (last); MaxTier 6, kill/hill thresholds lowered ~20% (faster build-up).
+
+- 2026-11-12: hive LOD2 (all of Abomination A/B/C) has no soil body (loose triangles, spikes hanging in air, parts to -52 m underground), so far away hives looked broken: `AnthillView.DropHiveLod2` keeps LOD0 + LOD1 only. LOD0/LOD1 look fine. Known: B Collider is ~25 m taller than the model (130 vs 106 m), A/C colliders much lower; a proper LOD2 needs a Blender pass. Not play-tested.

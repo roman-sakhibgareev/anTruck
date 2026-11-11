@@ -134,7 +134,7 @@ public class DestructibleChunk : MonoBehaviour
             if (Kind(i) != DestructKind.Tree)
             {
                 if (Mathf.Abs(lx) <= data.halfX[i] + 0.2f && Mathf.Abs(lz) <= data.halfZ[i] + 0.2f && pos.y >= r.y - 1.5f)
-                    top = Mathf.Max(top, r.y + data.height[i]);
+                    top = Mathf.Max(top, SurfaceTop(i, lx, lz));
                 continue;
             }
             if (pos.y > r.y + data.height[i] || pos.y < r.y - 1.5f) continue;
@@ -161,6 +161,115 @@ public class DestructibleChunk : MonoBehaviour
             }
         }
         return moved;
+    }
+
+    // ---- Walkable surface: an ant stands on the object's real top (roof slope, car cabin, rock), not on its bounding box ----
+    // A coarse height grid per object, rasterised once from its render triangles when the first ant steps on it. Cells are in the
+    // object's own axes (same lx/lz as the footprint box); a cell no triangle covers stays -infinity (the ant drops off there).
+    class HeightGrid { public int nx, nz; public float cell, hx, hz; public float[] h; }
+    Dictionary<int, HeightGrid> heightGrids;
+    Vector3[] heightVerts;      // chunk mesh vertices in world space
+    int[][] heightSub;          // original (uncut) triangle lists per submesh
+    const int MaxGridCells = 32;
+
+    float SurfaceTop(int i, float lx, float lz)
+    {
+        var r = data.posR[i];
+        float box = r.y + data.height[i];
+        if (heightGrids == null) heightGrids = new Dictionary<int, HeightGrid>();
+        if (!heightGrids.TryGetValue(i, out var g)) heightGrids[i] = g = BuildHeightGrid(i);
+        if (g == null) return box;   // no readable triangles: the old flat top
+        int gx = Mathf.Clamp(Mathf.FloorToInt((lx + g.hx) / g.cell), 0, g.nx - 1);
+        int gz = Mathf.Clamp(Mathf.FloorToInt((lz + g.hz) / g.cell), 0, g.nz - 1);
+        return Mathf.Min(g.h[gz * g.nx + gx], box);
+    }
+
+    HeightGrid BuildHeightGrid(int i)
+    {
+        if (filter == null || data.segStart == null || data.segStart[i + 1] <= data.segStart[i]) return null;
+        var mesh = filter.sharedMesh;
+        if (mesh == null || !mesh.isReadable) return null;
+        if (heightVerts == null)
+        {
+            var local = mesh.vertices;
+            heightVerts = new Vector3[local.Length];
+            var tf = filter.transform;
+            for (int v = 0; v < local.Length; v++) heightVerts[v] = tf.TransformPoint(local[v]);
+        }
+        if (heightSub == null)
+        {
+            if (origSub != null) heightSub = origSub;   // the cut copy keeps the original lists
+            else
+            {
+                heightSub = new int[mesh.subMeshCount][];
+                for (int si = 0; si < heightSub.Length; si++) heightSub[si] = mesh.GetTriangles(si);
+            }
+        }
+        var r = data.posR[i];
+        float hx = data.halfX[i] + 0.2f, hz = data.halfZ[i] + 0.2f;
+        float cell = Mathf.Max(0.3f, 2f * Mathf.Max(hx, hz) / MaxGridCells);
+        var grid = new HeightGrid { hx = hx, hz = hz, cell = cell, nx = Mathf.Max(1, Mathf.CeilToInt(2f * hx / cell)), nz = Mathf.Max(1, Mathf.CeilToInt(2f * hz / cell)) };
+        grid.h = new float[grid.nx * grid.nz];
+        for (int k = 0; k < grid.h.Length; k++) grid.h[k] = float.NegativeInfinity;
+
+        float a = data.yaw[i] * Mathf.Deg2Rad, c = Mathf.Cos(a), s = Mathf.Sin(a);
+        bool any = false;
+        for (int sg = data.segStart[i]; sg < data.segStart[i + 1]; sg++)
+        {
+            int sub = data.segSub[sg];
+            if (sub >= heightSub.Length) continue;
+            var tris = heightSub[sub];
+            int end = Mathf.Min(tris.Length, data.segFrom[sg] + data.segCount[sg]);
+            for (int t = data.segFrom[sg]; t + 2 < end; t += 3)
+            {
+                Vector3 p0 = heightVerts[tris[t]], p1 = heightVerts[tris[t + 1]], p2 = heightVerts[tris[t + 2]];
+                if (RasterTri(grid, r, c, s, p0, p1, p2)) any = true;
+            }
+        }
+        return any ? grid : null;
+    }
+
+    // Writes the max height of one triangle into the cells it covers (and the cells of its corners, for slivers smaller than a cell).
+    static bool RasterTri(HeightGrid g, Vector4 r, float c, float s, Vector3 p0, Vector3 p1, Vector3 p2)
+    {
+        Vector2 a = Loc(r, c, s, p0), b = Loc(r, c, s, p1), d = Loc(r, c, s, p2);
+        bool wrote = false;
+        wrote |= Put(g, a.x, a.y, p0.y); wrote |= Put(g, b.x, b.y, p1.y); wrote |= Put(g, d.x, d.y, p2.y);
+        float minX = Mathf.Min(a.x, Mathf.Min(b.x, d.x)), maxX = Mathf.Max(a.x, Mathf.Max(b.x, d.x));
+        float minZ = Mathf.Min(a.y, Mathf.Min(b.y, d.y)), maxZ = Mathf.Max(a.y, Mathf.Max(b.y, d.y));
+        int x0 = Mathf.Max(0, Mathf.FloorToInt((minX + g.hx) / g.cell)), x1 = Mathf.Min(g.nx - 1, Mathf.FloorToInt((maxX + g.hx) / g.cell));
+        int z0 = Mathf.Max(0, Mathf.FloorToInt((minZ + g.hz) / g.cell)), z1 = Mathf.Min(g.nz - 1, Mathf.FloorToInt((maxZ + g.hz) / g.cell));
+        float den = (b.y - d.y) * (a.x - d.x) + (d.x - b.x) * (a.y - d.y);
+        if (Mathf.Abs(den) < 1e-8f) return wrote;   // vertical wall seen from above
+        for (int gz = z0; gz <= z1; gz++)
+            for (int gx = x0; gx <= x1; gx++)
+            {
+                float px = -g.hx + (gx + 0.5f) * g.cell, pz = -g.hz + (gz + 0.5f) * g.cell;
+                float w0 = ((b.y - d.y) * (px - d.x) + (d.x - b.x) * (pz - d.y)) / den;
+                float w1 = ((d.y - a.y) * (px - d.x) + (a.x - d.x) * (pz - d.y)) / den;
+                float w2 = 1f - w0 - w1;
+                if (w0 < 0f || w1 < 0f || w2 < 0f) continue;
+                float y = w0 * p0.y + w1 * p1.y + w2 * p2.y;
+                int idx = gz * g.nx + gx;
+                if (y > g.h[idx]) g.h[idx] = y;
+                wrote = true;
+            }
+        return wrote;
+    }
+
+    static Vector2 Loc(Vector4 r, float c, float s, Vector3 p)
+    {
+        float dx = p.x - r.x, dz = p.z - r.z;
+        return new Vector2(dx * c - dz * s, dx * s + dz * c);
+    }
+
+    static bool Put(HeightGrid g, float lx, float lz, float y)
+    {
+        int gx = Mathf.FloorToInt((lx + g.hx) / g.cell), gz = Mathf.FloorToInt((lz + g.hz) / g.cell);
+        if (gx < 0 || gz < 0 || gx >= g.nx || gz >= g.nz) return false;
+        int idx = gz * g.nx + gx;
+        if (y > g.h[idx]) g.h[idx] = y;
+        return true;
     }
 
     // Distance of a world point from object i's footprint box (negative = inside); infinity when far above / below it.

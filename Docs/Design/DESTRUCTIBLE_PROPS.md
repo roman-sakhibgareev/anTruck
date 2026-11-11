@@ -53,3 +53,5 @@ Counts at build: 49874 objects (fence 12782, tree 18875, barrel 125, crate 113, 
 - 2026-11-09: houses/barns/sheds floated on slopes (the prop was anchored at the ground height under its origin, the downhill side hung in the air; fromUser/88.png). `CountrysideProps.Place` now anchors House/Shed kinds on the lowest ground of a 3x3 footprint sample (at most 2.5 m below the centre), the uphill side sinks into the slope. Needs a scene rebuild (Build Scene) to show.
 
 - 2026-11-12: Small kinds (fence, barrel, crate, haystack, bush, gate, junk, prop, pole) need 1.5x less hp/momentum (Ease); SmashSpeed 30->20 km/h. Barrels near (-225.8, 604) not individually inspected.
+
+- 2026-11-12: ants climbing props stood on the full-height footprint box (floating over pitched roofs, cabins, rocks). `DestructibleChunk.SurfaceTop` now uses a lazily built per-object height grid (<=32x32 cells) rasterised from the object render triangles; uncovered cells give no lift. POI buildings (`PoiBuilding.TopAt`, box colliders) still use boxes. Not play-tested.
