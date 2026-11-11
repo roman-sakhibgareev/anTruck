@@ -21,6 +21,19 @@ public static class PlayerBuild
     public static void Build() => Run();
 
     // Development build for measuring (profiler-capable, runs RocketStressAuto with -rocketstress): Builds/perf/anTruck.exe, never zipped.
+    // Same with the IL2CPP scripting backend (project setting is restored afterwards): Builds/perf_il2cpp/anTruck.exe.
+    public static string RunPerfIl2cpp()
+    {
+        var target = UnityEditor.Build.NamedBuildTarget.Standalone;
+        var old = PlayerSettings.GetScriptingBackend(target);
+        try
+        {
+            PlayerSettings.SetScriptingBackend(target, ScriptingImplementation.IL2CPP);
+            return Run("Builds/perf_il2cpp/anTruck.exe", BuildOptions.Development);
+        }
+        finally { PlayerSettings.SetScriptingBackend(target, old); }
+    }
+
     public static string RunPerf() => Run("Builds/perf/anTruck.exe", BuildOptions.Development);
 
     public static string Run(string path = "Builds/anTruck/anTruck.exe", BuildOptions buildOptions = BuildOptions.None)
