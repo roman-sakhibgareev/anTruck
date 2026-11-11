@@ -3960,7 +3960,13 @@ public partial class AntManager : MonoBehaviour
         ApplyLodTransitions(go.GetComponent<LODGroup>());
         // The PS1 sweep runs once a second: a fresh model would show its raw glossy FBX materials ("glowing ant") until then.
         foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+        {
             if (r is SkinnedMeshRenderer || r is MeshRenderer) r.sharedMaterials = Ps1WorldApplier.ToPs1(r.sharedMaterials);
+            // The scene has no light probe groups, so per-object probes are just the ambient probe; the GPU resident drawer still
+            // spends a job per instance interpolating them (~4 ms with 600 ants and the firing effects).
+            r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+            r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
+        }
         return go;
     }
 
