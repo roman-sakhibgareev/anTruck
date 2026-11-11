@@ -19,7 +19,7 @@ public class SlotMachine : MonoBehaviour
     [Header("Rules")]
     [Tooltip("Biomass from the base storage for the first spin; every spin made this session adds +1.")]
     public int basePrice = 50;
-    public int price => basePrice + totalRolls;
+    public int price { get { int p = basePrice + totalRolls; var gm = GameManager.Instance; var t = gm != null ? gm.LocalTruck : null; return t != null && t.State != null && t.State.slotDiscount ? Mathf.Max(1, Mathf.RoundToInt(p * 0.75f)) : p; } }
     [Tooltip("Every tier above Common is this many times less likely than in a level-up roll.")]
     public float rigDivisor = 2f;
 
@@ -69,14 +69,30 @@ public class SlotMachine : MonoBehaviour
 
     public bool IsOpen => panel != null && panel.activeSelf;
 
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    static void Bootstrap()
+    // The machine lives in the garage menu (a shiny button in GarageView), not in the world: created on demand, no model.
+    static void TrySpawn()
     {
+        if (Instance != null) return;
         var bc = FindFirstObjectByType<BaseController>();
-        if (bc == null || FindFirstObjectByType<SlotMachine>() != null) return;
+        if (bc == null) return;
         var go = new GameObject("SlotMachine");
-        go.transform.SetParent(bc.hangar != null ? bc.hangar.transform : bc.transform, false);
         go.AddComponent<SlotMachine>().baseController = bc;
+    }
+
+    // Garage button: opens the spin screen (the garage is closed first by the caller).
+    public static bool OpenFromGarage()
+    {
+        TrySpawn();
+        if (Instance == null) return false;
+        Instance.Open();
+        return true;
+    }
+
+    // Text of the garage button: current price.
+    public static string ButtonLabel()
+    {
+        TrySpawn();
+        return Instance != null ? $"★ ИГРОВОЙ АВТОМАТ ★\nкрутить за {Instance.price} био" : "★ ИГРОВОЙ АВТОМАТ ★";
     }
 
     // Esc handler hook (CardsPanel.Close): true when the spin screen was open.
@@ -88,7 +104,6 @@ public class SlotMachine : MonoBehaviour
         if (baseController == null) baseController = GetComponentInParent<BaseController>();
         transform.localPosition = localPosition;
         transform.localRotation = Quaternion.Euler(0f, localYaw, 0f);
-        BuildModel();
         BuildPanel(UIFactory.Canvas("SlotMachineCanvas", transform, 24));
         panel.SetActive(false);
     }
@@ -421,11 +436,6 @@ public class SlotMachine : MonoBehaviour
             return;
         }
 
-        if (g.IsPaused || truck == null || !truck.IsAlive) return;
-        if (!string.IsNullOrEmpty(HiddenTruckSystem.Hint) || (g.garage != null && g.garage.IsOpen)) return;
-        if (!InReach(truck)) return;
-        Hint = SovietUI.Rich.Hi("E") + $" — игровой автомат ({price} био)";
-        if (kb != null && kb.eKey.wasPressedThisFrame) Open();
     }
 
     bool InReach(TruckEntity truck)

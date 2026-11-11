@@ -194,6 +194,7 @@ public class CameraFollow : MonoBehaviour
                 if (Scoped && cam != null && baseFov > 0f) k *= cam.fieldOfView / baseFov;   // slower when zoomed in
                 float dir = (aiming ? GameSettings.InvertVerticalManual : GameSettings.InvertVertical) ? 1f : -1f;
                 if (NukeCam.Active) NukeCam.Input(delta.x * k, dir * delta.y * k, 0f);   // missile camera owns the mouse
+                else if (BaseCameras.Active) BaseCameras.Input(delta.x * k, dir * delta.y * k, 0f);   // so do the base cameras
                 else
                 {
                     yaw = Mathf.Repeat(yaw + delta.x * k, 360f);
@@ -227,6 +228,10 @@ public class CameraFollow : MonoBehaviour
             if (NukeCam.Active)
             {
                 if (Mathf.Abs(scroll) > 0.01f) NukeCam.Input(0f, 0f, scroll * zoomPerScroll * ZoomBoost * GameSettings.ZoomSpeed);
+            }
+            else if (BaseCameras.Active)
+            {
+                if (Mathf.Abs(scroll) > 0.01f) BaseCameras.Input(0f, 0f, scroll * zoomPerScroll * ZoomBoost * GameSettings.ZoomSpeed);
             }
             else if (Mathf.Abs(scroll) > 0.01f)
             {
@@ -268,6 +273,13 @@ public class CameraFollow : MonoBehaviour
         if (NukeCam.Step(transform, Time.deltaTime))
         {
             if (cam != null && baseFov > 0f) cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, baseFov, 1f - Mathf.Exp(-fovSmooth * Time.unscaledDeltaTime));
+            snapNext = true;
+            return;
+        }
+
+        if (!GarageOrbit && BaseCameras.Step(transform))
+        {
+            if (cam != null) cam.fieldOfView = Mathf.Lerp(cam.fieldOfView, BaseCameras.Fov, 1f - Mathf.Exp(-fovSmooth * Time.unscaledDeltaTime));
             snapNext = true;
             return;
         }

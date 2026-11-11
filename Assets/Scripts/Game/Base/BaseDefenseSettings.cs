@@ -57,6 +57,16 @@ public class BaseDefenseSettings : ScriptableObject
     [Tooltip("Destroyed = the base is lost. Formerly the HQ building's health (8000; field hqHealth is gone).")]
     public float garageHealth = 8000f;
 
+    [Header("Garage tiers (BASE_UPGRADES.md)")]
+    [Tooltip("Biomass for the Mk2 garage (new wall texture, health x garageMk2HealthMultiplier).")]
+    public int garageMk2BasePrice = 4500;
+    public int garageMk2Price => Balance.Price(garageMk2BasePrice);
+    public float garageMk2HealthMultiplier = 2f;
+
+    [Header("Health scaling with the player's level")]
+    [Tooltip("Every building's max health also grows by this per player level above 1, on top of the truck's level bonus (+0.7 % per level).")]
+    public float levelHpPerLevel = 0.02f;
+
     [Header("Towers")]
     public float towerHealth = 2500f;
     public float towerHeight = 7f;

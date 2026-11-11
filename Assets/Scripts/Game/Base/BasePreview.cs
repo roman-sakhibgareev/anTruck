@@ -8,7 +8,7 @@ using UnityEngine;
 // saved or paid: the window always calls End before a purchase and before every save (GarageUI.CancelPreview).
 public class BasePreview
 {
-    public enum Kind { Tower, Walls, Lamps, Paint, Mines }
+    public enum Kind { Tower, Walls, Lamps, Paint, Mines, Garage }
 
     public struct View
     {
@@ -19,7 +19,7 @@ public class BasePreview
 
     readonly BaseDefense d;
     readonly List<View> views = new List<View>();
-    int wallTier, wallLayers, thorns, lamps, paint;
+    int wallTier, garageTier, wallLayers, thorns, lamps, paint;
     TruckPart[] towerParts;
     AmmoType[] towerAmmo;
 
@@ -50,6 +50,7 @@ public class BasePreview
     void Snapshot()
     {
         wallTier = d.WallTier;
+        garageTier = d.GarageTier;
         wallLayers = d.WallLayers;
         thorns = d.ThornTier;
         lamps = d.LampTier;
@@ -68,6 +69,7 @@ public class BasePreview
         if (d.LampTier != lamps) d.SetLamps(lamps);
         if (d.Paint != paint) d.SetPaint(paint);
         if (d.WallTier != wallTier) d.SetWallTier(wallTier);
+        if (d.GarageTier != garageTier) d.SetGarageTier(garageTier);
         if (d.Mines != null) d.Mines.Preview(false);
         var towers = d.Towers;
         if (towers == null) return;
@@ -113,6 +115,11 @@ public class BasePreview
                     Add("Сбоку", f, inward + 90f, 16f, 17f);
                     Add("Сверху", f, inward, 70f, 34f);
                 }
+                break;
+            case Kind.Garage:
+                Add("Ангар", c, 35f, 24f, 46f);
+                Add("С другой стороны", c, 215f, 24f, 46f);
+                Add("Сверху", c, 0f, 70f, 60f);
                 break;
             case Kind.Walls:
                 Add("Угол снаружи", corner, Heading(corner, c), 20f, 34f);

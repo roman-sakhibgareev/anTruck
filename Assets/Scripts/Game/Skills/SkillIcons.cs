@@ -11,7 +11,7 @@ public static class SkillIcons
     public static Sprite Get(SkillType t)
     {
         int i = (int)t;
-        if (cache[i] == null) cache[i] = Build(Shape(t));
+        if (cache[i] == null || cache[i].texture == null) cache[i] = Build(Shape(t));
         return cache[i];
     }
 
@@ -46,6 +46,7 @@ public static class SkillIcons
             case SkillType.FireNova: return Flame;
             case SkillType.Repair: return Wrench;
             case SkillType.Unstuck: return Arrow;
+            case SkillType.Magnet: return Horseshoe;
             default: return Chevrons;
         }
     }
@@ -113,6 +114,14 @@ public static class SkillIcons
         if (Poly(p, ArrowHead)) return true;
         if (Mathf.Abs(p.x) < 0.2f && p.y > -0.45f && p.y < 0.15f) return true;
         return Mathf.Abs(p.x) < 0.65f && p.y > -0.9f && p.y < -0.65f;
+    }
+
+    // Horseshoe magnet: a ring open at the top with two pole tips.
+    static bool Horseshoe(Vector2 p)
+    {
+        float d = (p - new Vector2(0f, -0.1f)).magnitude;
+        if (d > 0.35f && d < 0.7f && p.y < 0.35f) return true;
+        return (Mathf.Abs(p.x) > 0.35f && Mathf.Abs(p.x) < 0.7f && p.y >= 0.2f && p.y < 0.85f);
     }
 
     static bool Chevrons(Vector2 p)

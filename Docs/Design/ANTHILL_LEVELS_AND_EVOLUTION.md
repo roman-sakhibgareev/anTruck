@@ -36,3 +36,5 @@ Status: implemented; compiles (checked 2026-11-01 release audit), not verified i
 - 2026-11-09: giant ants (A/B/C) get a third of the normal evolution stripe coverage (`AntManager.TierBlock`, `GiantStripeShare`), they were fully covered. Elite giants with their own stripe block are unchanged. Not play-tested.
 - 2026-11-10: ants walked straight through hills: commit 90b5458 (filed as a stripe tweak) had dropped the hill-dome avoidance and `KeepOutOfCircle` when ants were made to walk over props, and hills have no climb surface. Restored both for all hill sizes (queen still exempt). Not play-tested.
 - 2026-11-10: ants climb and descend props at 0.75 x their run speed (`ClimbSpeedShare`), was a flat 9 m/s up / 12.6 down. Not play-tested.
+
+- 2026-11-12: Evolution tiers 3 yellow (between blue and red) and 6 white (last); MaxTier 6, kill/hill thresholds lowered ~20% (faster build-up).

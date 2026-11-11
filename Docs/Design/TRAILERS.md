@@ -89,3 +89,5 @@ Force on the truck (`UpdateHitchForce`, applied at the hook every physics step):
 - 2026-10-31: trailer payload 1.5 t by `WeaponDefinition.WeightKg` (was the curb-weight gate), real gun weight in trailer mass, prices 1500 / 4000. See WEAPON_PLATFORMS.md.
 - 2026-11-08: trailer max health = own base (120 small / 260 heavy) + 50% of the towing truck's max health (`TruckTrailers.MaxOf`, `TruckHealthShare`); upgrading truck health toughens trailers (current health is kept, repair fills the new max). Saved trailer health is no longer clamped on load. Garage shop text mentions the bonus. Director rating already reads `MaxHealthOf`. Not play-tested.
 - 2026-11-09: garage preview showed every trailer inside the truck: the garage runs at timeScale 0 (`GameManager.GarageTimeFactor = 0`) and `TruckTrailers.LateUpdate` returned on `dt <= 0` before the snap, so a new trailer stayed at the world origin. A pending snap now runs with frozen time too. Not seen in Play Mode.
+
+- 2026-11-12: Bug fix: trailers now follow the player across chassis changes (Park no longer stores them; Unpark carries current trailers, guns, condition). Old saves with parked trailers still restore.

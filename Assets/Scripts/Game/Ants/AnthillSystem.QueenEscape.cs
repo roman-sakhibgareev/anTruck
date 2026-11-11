@@ -107,7 +107,7 @@ public partial class AnthillSystem
         if (!found) return false;
 
         float health = Mathf.Min(h.queenHealth, settings.GetLevel(1).health);
-        var e = CreateExpedition(pos, spot, h.id, 0, settings.queenEscapeRetinue, health);
+        var e = CreateExpedition(pos, spot, h.id, 0, settings.queenEscapeRetinue, health, 0, 0, false, "queen-escape");
         // The live queen walks on as the expedition's queen (no vanishing in front of the player),
         // and the guards she laid that are still alive go with her as its soldiers.
         if (h.queenAnt != null)

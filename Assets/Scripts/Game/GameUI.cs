@@ -488,7 +488,11 @@ public class GameUI : MonoBehaviour
     // Bottom line of a level-up card: what this card type gives the truck right now (not after this pick).
     string OnTruckStamp(UpgradeSystem.Option o)
     {
-        if (o.super > 0) return "Супер-карта (уровень 25)\nодин раз за игру";
+        if (o.super > 0)
+        {
+            var lv = GameManager.Instance != null && GameManager.Instance.LocalTruck != null ? GameManager.Instance.LocalTruck.State : null;
+            return lv != null && lv.super2Offered ? "Супер-карта (уровень 55)\nодин раз за игру" : "Супер-карта (уровень 25)\nодин раз за игру";
+        }
         int n = 0;
         float sum = 0f;
         foreach (var p in stats.Picks)
@@ -860,6 +864,7 @@ public class GameUI : MonoBehaviour
         streakHud = new KillStreakHud(h);
         questHud = new StartQuestHud(h);
         if (h.gameObject.GetComponent<StructureHpBars>() == null) h.gameObject.AddComponent<StructureHpBars>();
+        if (h.gameObject.GetComponent<GiantHpPlates>() == null) h.gameObject.AddComponent<GiantHpPlates>();
         taskHud = new TaskTrackerHud(h);
         gauges = new DriveGauges(h);
         BuildLevelUpPanel(h);

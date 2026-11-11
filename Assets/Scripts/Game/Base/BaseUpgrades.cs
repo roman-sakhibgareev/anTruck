@@ -86,6 +86,10 @@ public static class BaseUpgrades
     public static float RadarScanInterval(int tier) => tier >= 2 ? 3f : 6f;                         // seconds per sector
     public static string RadarName(int n) => n <= 0 ? "Нет" : n == 1 ? "Радар П-12" : "Радар П-18";
 
+    // ---------- Security cameras (Docs/Design/BASE_CAMERAS.md) ----------
+    public const int MaxCameras = 2;
+    public static readonly PriceList CameraPrice = new PriceList(300, 525);   // tier 1 (4 corners), tier 2 (+ gates and long sides)
+
     public static string LayerName(int n) => n <= 0 ? "Одна стена" : n == 1 ? "Две стены" : "Три стены";
     public static string ThornName(int n) => n <= 0 ? "Нет" : n == 1 ? "Шипы" : "Шипы и колючая проволока";
     public static string LampName(int n) => n <= 0 ? "Нет" : n == 1 ? "Тёплый свет" : "Яркий белый свет";
@@ -93,23 +97,51 @@ public static class BaseUpgrades
 
 
 // Missile warheads of the command center (COMMAND_CENTER_NUKE.md, "Warhead kinds").
-public enum WarheadKind { Nuke = 0, Iskander = 1, Cluster = 2 }
+public enum WarheadKind { Nuke = 0, Iskander = 1, Cluster = 2, NukeMk2 = 3, IskanderMk2 = 4, ClusterMk2 = 5 }
 
 public static class WarheadInfo
 {
-    public const int Count = 3;
-    public static string Name(WarheadKind k) => k == WarheadKind.Nuke ? "Мини-ядерная" : k == WarheadKind.Iskander ? "Искандер" : "Кассетная";
-    public static string Blurb(WarheadKind k) => k == WarheadKind.Nuke ? "огромный взрыв, гриб, выжженная земля"
-        : k == WarheadKind.Iskander ? "тяжёлый фугасный взрыв, быстрая ракета" : "раскрывается в воздухе и засыпает зону мелкими бомбами";
-    public static int Price(WarheadKind k) => Balance.Price(k == WarheadKind.Nuke ? 1350 : k == WarheadKind.Iskander ? 600 : 850);
-    public static int MaxStock(WarheadKind k) => k == WarheadKind.Nuke ? 2 : 3;
+    public const int Count = 6;
+    // Mk2 kinds reuse the behaviour of their base kind (flight, model, siren); only numbers and effects differ.
+    public static bool IsMk2(WarheadKind k) => (int)k >= 3;
+    public static WarheadKind Base(WarheadKind k) => (int)k >= 3 ? (WarheadKind)((int)k - 3) : k;
+    public const float Mk2NukeRadius = BaseUpgrades.NukeRadius * 1.5f;
+    public static string Name(WarheadKind k)
+    {
+        switch (k)
+        {
+            case WarheadKind.Nuke: return "Мини-ядерная";
+            case WarheadKind.Iskander: return "Искандер";
+            case WarheadKind.Cluster: return "Кассетная";
+            case WarheadKind.NukeMk2: return "Мини-ядерная Mk2";
+            case WarheadKind.IskanderMk2: return "Искандер Mk2";
+            default: return "Кассетная Mk2";
+        }
+    }
+    public static string Blurb(WarheadKind k)
+    {
+        switch (k)
+        {
+            case WarheadKind.Nuke: return "огромный взрыв, гриб, выжженная земля";
+            case WarheadKind.Iskander: return "тяжёлый фугасный взрыв, быстрая ракета";
+            case WarheadKind.Cluster: return "раскрывается в воздухе и засыпает зону мелкими бомбами";
+            case WarheadKind.NukeMk2: return "радиус поражения в 1,5 раза больше";
+            case WarheadKind.IskanderMk2: return "объёмный (термобарический) взрыв: шире и мощнее";
+            default: return "делится надвое в воздухе, затем каждая часть раскрывается; больше урон и площадь";
+        }
+    }
+    static int Pick(WarheadKind k, int a, int b, int c, int d, int e, int f) { switch (k) { case WarheadKind.Nuke: return a; case WarheadKind.Iskander: return b; case WarheadKind.Cluster: return c; case WarheadKind.NukeMk2: return d; case WarheadKind.IskanderMk2: return e; default: return f; } }
+    static float PickF(WarheadKind k, float a, float b, float c, float d, float e, float f) => (k == WarheadKind.Nuke ? a : k == WarheadKind.Iskander ? b : k == WarheadKind.Cluster ? c : k == WarheadKind.NukeMk2 ? d : k == WarheadKind.IskanderMk2 ? e : f);
+    public static int Price(WarheadKind k) => Balance.Price(Pick(k, 1350, 600, 850, 2400, 1000, 1350));
+    public static int MaxStock(WarheadKind k) => Pick(k, 2, 3, 3, 1, 2, 2);
     // Minimum distance of a target from the base centre and from every truck (each rocket has its own).
-    public static float MinRange(WarheadKind k) => k == WarheadKind.Nuke ? BaseUpgrades.NukeMinDistance : k == WarheadKind.Iskander ? 150f : 260f;
-    public static float RushFactor(WarheadKind k) => k == WarheadKind.Nuke ? 1f : k == WarheadKind.Iskander ? 0.6f : 0.75f;
-    public static float Cooldown(WarheadKind k) => k == WarheadKind.Nuke ? 600f : k == WarheadKind.Iskander ? 240f : 360f;
+    public static float MinRange(WarheadKind k) => PickF(k, BaseUpgrades.NukeMinDistance, 150f, 260f, 450f, 200f, 340f);
+    public static float RushFactor(WarheadKind k) => PickF(k, 1f, 0.6f, 0.75f, 1.2f, 0.7f, 0.85f);
+    public static float Cooldown(WarheadKind k) => PickF(k, 600f, 240f, 360f, 840f, 300f, 450f);
     // Danger zone shown on the map: blast radius, or the scatter radius of the bomblets.
-    public static float Radius(WarheadKind k) => k == WarheadKind.Nuke ? BaseUpgrades.NukeRadius : k == WarheadKind.Iskander ? 75f : 190f;
-    public static float Speed(WarheadKind k) => k == WarheadKind.Nuke ? BaseUpgrades.NukeMissileSpeed : k == WarheadKind.Iskander ? 380f : 300f;
-    public static float ApexShare(WarheadKind k) => k == WarheadKind.Nuke ? 0.3f : k == WarheadKind.Iskander ? 0.14f : 0.22f;
-    public static Vector2 ApexRange(WarheadKind k) => k == WarheadKind.Nuke ? new Vector2(250f, 1200f) : k == WarheadKind.Iskander ? new Vector2(140f, 600f) : new Vector2(200f, 900f);
+    public static float Radius(WarheadKind k) => PickF(k, BaseUpgrades.NukeRadius, 75f, 190f, Mk2NukeRadius, 105f, 260f);
+    public static float Speed(WarheadKind k) => Base(k) == WarheadKind.Nuke ? BaseUpgrades.NukeMissileSpeed : Base(k) == WarheadKind.Iskander ? 380f : 300f;
+    public static float ApexShare(WarheadKind k) => Base(k) == WarheadKind.Nuke ? 0.3f : Base(k) == WarheadKind.Iskander ? 0.14f : 0.22f;
+    public static Vector2 ApexRange(WarheadKind k) => Base(k) == WarheadKind.Nuke ? new Vector2(250f, 1200f) : Base(k) == WarheadKind.Iskander ? new Vector2(140f, 600f) : new Vector2(200f, 900f);
 }
+

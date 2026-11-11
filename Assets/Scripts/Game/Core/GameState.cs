@@ -55,6 +55,11 @@ public class TruckState
     public int[] engineStages;              // stages bought per engine (TruckEngine); null in old saves = none
     public int superCard;                   // level-25 super card taken: 0 none, 1 extra breath, 2 extra card pick per level-up, 3 bullets pierce +1 (SPECIAL_CARDS.md)
     public bool superOffered;               // the level-25 choice was shown already
+    public bool super2Offered;              // the level-55 repeat of the choice was shown already
+    public int superMore, superPierce;      // extra picks of super cards 2 / 3 taken at level 55 (the level-25 pick is superCard)
+    public bool slotDiscount;               // level-55 fourth card: slot machine spins cost 25% less
+    public int MoreCards => (superCard == 2 ? 1 : 0) + superMore;
+    public int ExtraPierce => (superCard == 3 ? 1 : 0) + superPierce;
     public int superBreath;                 // one-time extra survive-death charge of super card 1, used after the bought charges
     public int reviveCharges;               // survive-death charges left (GARAGE_EQUIPMENT.md), refilled in the hangar; old saves: 0
     public ParkedTruck[] parkedTrucks;      // upgrades bought for the other trucks, kept while parked (WEAPON_PLATFORMS.md); null in old saves
@@ -94,6 +99,7 @@ public class BaseState
     public int baseUpgradesVersion;
     public int towerTier = 1;        // legacy since baseUpgradesVersion 2 (per-tower guns below); read once to migrate
     public int wallTier = 1;
+    public int garageTier = 1;       // 1 = Mk1, 2 = Mk2 (x2 health, panel texture)
     // BASE_REWORK.md (baseUpgradesVersion 2): gun and single ammo per tower (index = tower), extra wall rings, spikes / wire, paint, lamps, mines.
     public string[] towerWeapon = new string[0];
     public int[] towerAmmo = new int[0];
@@ -112,8 +118,13 @@ public class BaseState
     public int clusterWarheads;      // WarheadKind.Cluster stock (old saves: 0)
     public float nukeCooldown;          // nuke reload left (old saves: the only reload)
     public float iskanderCooldown, clusterCooldown;
+    public int[] mk2Warheads = new int[3];       // stock of NukeMk2 / IskanderMk2 / ClusterMk2 (old saves: none)
+    public float[] mk2Cooldowns = new float[3];
     // MAP_INTEL.md: base radar tier (0 = not built; old saves lack it).
     public int radarTier;
+    public float radarSurveyCooldown;   // tier 2 whole-map survey reload left (old saves: 0)
+    // BASE_CAMERAS.md: security camera tier (0 = none; old saves lack it).
+    public int cameraTier;
     // ROADMAP_2026_11 item 7: giga magnet (old saves: not built).
     public bool magnetBuilt;
     public float magnetCooldown;

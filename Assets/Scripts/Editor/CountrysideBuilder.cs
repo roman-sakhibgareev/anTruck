@@ -1325,10 +1325,16 @@ public static partial class CountrysideBuilder
             int style = rng.Next(3);
             float spacing = style == 1 ? 13.4f : 15.5f;   // x2 radius, half the density
             float phase = R() * 100f;
-            for (float dx = -radius; dx <= radius; dx += spacing)
-            for (float dz = -radius; dz <= radius; dz += spacing)
+            // Rotated grid with heavy jitter and a thin-out so no rows/columns show.
+            float ga = R() * Mathf.PI, gc = Mathf.Cos(ga), gs = Mathf.Sin(ga);
+            float jit = spacing * 0.5f;
+            for (float gx = -radius * 1.2f; gx <= radius * 1.2f; gx += spacing)
+            for (float gz = -radius * 1.2f; gz <= radius * 1.2f; gz += spacing)
             {
-                float x = cx + dx + R(-2.5f, 2.5f), z = cz + dz + R(-2.5f, 2.5f);
+                if (R() < 0.12f) continue;
+                float ux = gx + R(-jit, jit), uz = gz + R(-jit, jit);
+                float dx = ux * gc - uz * gs, dz = ux * gs + uz * gc;
+                float x = cx + dx, z = cz + dz;
                 float edge = radius * (0.8f + 0.35f * Mathf.PerlinNoise(x * 0.04f + phase, z * 0.04f));
                 if (Mathf.Sqrt(dx * dx + dz * dz) > edge || lay.Occupied(x, z)) continue;
                 Tree(x, z, RandomForestKind(style));

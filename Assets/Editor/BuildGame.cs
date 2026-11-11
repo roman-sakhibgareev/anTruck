@@ -5,8 +5,8 @@ using UnityEngine;
 
 public static class BuildGame
 {
-    // Menu + batchmode entry: Unity.exe -batchmode -quit -executeMethod BuildGame.Build -logFile build.log
-    [MenuItem("Tools/Truck Prototype/Build Windows Player")]
+    // Batchmode entry only (no menu item: the menu "Build Windows Player" belongs to PlayerBuild, which also bakes foliage and adds shaders).
+    // Unity.exe -batchmode -quit -executeMethod BuildGame.Build -logFile build.log
     public static void Build()
     {
         PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.Mono2x);

@@ -39,11 +39,11 @@ public partial class TownSystem
             if (!m.accepted && !rescueLive) continue;
             Vector3 to = sites[m.site].center;
             string where = survivorsAboard > 0 && m.kind == (int)TownMissionKind.Rescue
-                ? "довезите выживших на базу"
+                ? $"НА БОРТУ ВЫЖИВШИХ: {survivorsAboard} · довезите на базу"
                 : $"{Mathf.RoundToInt(Flat(to - from) / 10f) * 10} м {Compass[Mathf.RoundToInt((Mathf.Atan2(to.x - from.x, to.z - from.z) * Mathf.Rad2Deg + 360f) % 360f / 45f) % 8]}";
             string detail = where + (m.kind == (int)TownMissionKind.Hold && m.accepted ? $" · {m.progress / 60}/{HoldGoal / 60} мин" : "")
                 + (m.accepted ? "" : " · не принято");
-            list.Add(new TaskLine { mission = i, title = MissionTitle(m), detail = detail, hidden = m.hidden, timeLeft = MissionTimeLeft(m) });
+            list.Add(new TaskLine { mission = i, title = MissionTitle(m), detail = detail, hidden = m.hidden && !(survivorsAboard > 0 && m.kind == (int)TownMissionKind.Rescue), timeLeft = MissionTimeLeft(m) });
         }
     }
 

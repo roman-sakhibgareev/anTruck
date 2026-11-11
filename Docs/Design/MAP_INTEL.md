@@ -56,3 +56,5 @@ Supersedes the fog part of [MAP_FOG_AND_ZOOM.md](MAP_FOG_AND_ZOOM.md) (zoom/pan 
 - 2026-11-03: radar raid early warning (tier 2 at gathering, tier 1 when moving), toasts + map marker; `GameUI.ShowToast` got an optional duration. Checked in Play Mode with an injected muster (slot 3, cleaned up); not seen with a real director-driven raid yet.
 - 2026-11-04: the swarm icon (foragers / raids) is one dot instead of three (size still shows headcount).
 - 2026-11-09: map wheel zoom keeps the point under the cursor fixed (`MinimapUI.ZoomAt`).
+- 2026-11-09: legend rework: ant-town outlines removed from the map and key; giant hives and giant raids split by class A/B/C (hive kind 0/1/2): colour green/amber/pink, size 16/22/28 px, icons Hive / HiveB (centre dot) / HiveC (solid, small hole); MapIcon HiveB=23, HiveC=24 appended. Not compiled or play-tested.
+- 2026-11-11: radar tier 2 survey: L reveals the whole map live for 10 s (memory snapshot), 300 s reload (`BaseRadar.TrySurvey`, saved as `BaseState.radarSurveyCooldown`). Not compiled or play-tested.

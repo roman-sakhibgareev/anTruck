@@ -187,6 +187,19 @@ public static class WorldActions
         return true;
     }
 
+    // ---------- Security cameras (BASE_CAMERAS.md) ----------
+
+    public static bool TryUpgradeCameras(int playerId)
+    {
+        var defense = DefenseFor(playerId, out var game);
+        var cams = defense != null ? defense.Cameras : null;
+        if (cams == null || cams.Tier >= BaseUpgrades.MaxCameras) return false;
+        if (!game.baseController.TrySpend(BaseUpgrades.CameraPrice[cams.Tier])) return false;
+        cams.SetTier(cams.Tier + 1);
+        game.Save();
+        return true;
+    }
+
     // ---------- Giga magnet (ROADMAP_2026_11 item 7) ----------
 
     public static bool TryBuildMagnet(int playerId)
@@ -269,6 +282,18 @@ public static class WorldActions
         return true;
     }
 
+    // Mk2 garage: x2 health and the panel texture.
+    public static bool TryUpgradeGarage(int playerId)
+    {
+        var game = GameManager.Instance;
+        var defense = game != null ? game.baseController.defense : null;
+        if (defense == null || defense.GarageTier >= BaseDefense.MaxGarageTier || game.TruckOfPlayer(playerId) == null) return false;
+        if (!game.baseController.TrySpend(defense.settings.garageMk2Price)) return false;
+        defense.SetGarageTier(defense.GarageTier + 1);
+        game.Save();
+        return true;
+    }
+
     // Takes the weapon off a mount (nothing is refunded).
     public static bool TryRemoveWeapon(int playerId, int mountIndex)
     {
@@ -296,18 +321,6 @@ public static class WorldActions
         return true;
     }
 
-    // Puts a kind on a belt slot of a mount (free; the kind must be bought for the weapon with a free slot left).
-    public static bool TrySetBeltSlot(int playerId, int mountIndex, int slot, AmmoType type)
-    {
-        var game = GameManager.Instance;
-        var truck = game != null ? game.TruckOfPlayer(playerId) : null;
-        if (truck == null || truck.Ammo == null || truck.Health.IsDead) return false;
-        if (!truck.Ammo.SetSlot(mountIndex, slot, type)) return false;
-        game.Save();
-        return true;
-    }
-
-    // Buys a truck skill (SKILLS.md) with base biomass. Once per skill; cards for it join the level-up pool.
     // Buys the next optics tier (Mk1..Mk3, WEAPON_RANGES.md) for the weapon type on a mount: WeaponOptics.Price, tiers in order.
     public static bool TryBuyOptics(int playerId, int mountIndex)
     {
@@ -324,6 +337,18 @@ public static class WorldActions
         return true;
     }
 
+    // Puts a kind on a belt slot of a mount (free; the kind must be bought for the weapon with a free slot left).
+    public static bool TrySetBeltSlot(int playerId, int mountIndex, int slot, AmmoType type)
+    {
+        var game = GameManager.Instance;
+        var truck = game != null ? game.TruckOfPlayer(playerId) : null;
+        if (truck == null || truck.Ammo == null || truck.Health.IsDead) return false;
+        if (!truck.Ammo.SetSlot(mountIndex, slot, type)) return false;
+        game.Save();
+        return true;
+    }
+
+    // Buys a truck skill (SKILLS.md) with base biomass. Once per skill; cards for it join the level-up pool.
     public static bool TryBuySkill(int playerId, SkillType skill)
     {
         var game = GameManager.Instance;

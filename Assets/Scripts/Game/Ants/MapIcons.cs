@@ -23,6 +23,8 @@ public enum MapIcon : byte
     Flare = 20,         // survivors' signal flare
     ThinRing = 21,      // big rings (ant towns, nuke radius, radar range): thin, no outline
     Truck = 22,         // a parked truck (side view: bed, cab, wheels)
+    HiveB = 23,         // class B giant hive: hexagon with a centre dot
+    HiveC = 24,         // class C giant hive: solid hexagon with a small hole
     Count
 }
 
@@ -95,6 +97,10 @@ public static class MapIcons
                 });
             case MapIcon.Hive:
                 return Make((x, y) => Hex(x, y, 0.8f) && !Hex(x, y, 0.3f));
+            case MapIcon.HiveB:
+                return Make((x, y) => Hex(x, y, 0.8f) && (!Hex(x, y, 0.55f) || Len(x, y) < 0.22f));
+            case MapIcon.HiveC:
+                return Make((x, y) => Hex(x, y, 0.8f) && !Hex(x, y, 0.2f));
             case MapIcon.Queen:
                 return Make((x, y) =>
                     Box(x, y, 0f, -0.42f, 0.7f, 0.24f)

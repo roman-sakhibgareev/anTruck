@@ -120,3 +120,5 @@ Tiers (since 2026-10-28; value range, real drop chance, odds). The bonus is unif
 - 2026-11-07: the max-speed card (`UpgradeType.Speed`) is no longer offered (added to `Cards.Disabled`: not in level-up offers or the slot machine); cards already owned still count.
 - 2026-11-08: card rebrand. Big headline number + caption (`GameUI.CardBody`); bottom line shows the *current* total ("Сейчас: +X% / Взято: n"), no more "НА ГРУЗОВИКЕ/СТАНЕТ" projection; stamp is plain dark text, no red/rotation. Crit chance card text is just "+X% к шансу крита" (no x2/x2.5 explanation). Compiled only, not seen in game.
 - 2026-11-09: UiAudit pass: card body/key/stamp/banner/auto-pick sizes snapped to SovietUI.Size steps; open: card titles best-fit unevenness and one long title at UI size 0.6.
+
+- 2026-11-12: Guaranteed tier floor by level (15 uncommon, 30 rare, 50 epic, 100 legendary) in UpgradeSystem.GuaranteedTier; new card PlateDurability (armor plate hits, needs armor upgrade).

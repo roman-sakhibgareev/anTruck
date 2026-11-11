@@ -20,6 +20,8 @@ public enum UpgradeType
     ReloadSpeed,
     // Magazine size of every truck weapon with a magazine (all of them; base tower guns have none).
     AmmoCapacity,
+    // Armor plate durability (hits) of the garage armor tiers; only offered while plates are fitted.
+    PlateDurability,
 }
 
 // Final truck characteristics. Each stat is
@@ -311,6 +313,7 @@ public class TruckStats : MonoBehaviour
     public float XpGainMultiplier => 1f + CardSum(UpgradeType.XpGain);
     public float Luck => CardSum(UpgradeType.Luck);
     public float ReloadSpeed => 1f + CardSum(UpgradeType.ReloadSpeed);
+    public float PlateDurabilityFactor => 1f + CardSum(UpgradeType.PlateDurability);
     public float MagazineFactor => 1f + CardSum(UpgradeType.AmmoCapacity);
     public float RamMultiplier => 1f + CardSum(UpgradeType.Ram);
     // Diminishing returns: linear up to 'knee', then an exponential approach to knee + room (DRIVING_FIXES.md).

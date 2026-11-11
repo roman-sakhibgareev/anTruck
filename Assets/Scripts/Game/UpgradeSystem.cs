@@ -30,11 +30,21 @@ public class UpgradeSystem : MonoBehaviour
     System.Random rng = new System.Random(5);
 
     TruckEntity Truck => game.LocalTruck;
-    public const int SuperLevel = 25;
+    public const int SuperLevel = 25, SuperLevel2 = 55;
+    bool super2Pending;
 
     static Option SuperOption(int k, string title, string text) => new Option { super = k, category = CardCategory.Firepower, tier = CardTier.Legendary, title = title, description = text };
 
-    static List<Option> SuperOffer() => new List<Option>
+    // Level 55: the same three choices again (they stack); with 'Больше выбора' taken earlier a fourth card joins them.
+    List<Option> SuperOffer()
+    {
+        var list = SuperOfferBase();
+        if (Truck.State.super2Offered && Truck.State.MoreCards > 0)
+            list.Add(SuperOption(4, "Скидка на автомат", "Прокрутка игрового автомата на базе дешевле на 25% до конца игры."));
+        return list;
+    }
+
+    static List<Option> SuperOfferBase() => new List<Option>
     {
         SuperOption(1, "Ещё один вдох", "Ещё одно спасение от смерти за забег. Копится с купленным перком, сохраняется при смене грузовика."),
         SuperOption(2, "Больше выбора", "Каждое повышение уровня до конца игры предлагает четвёртую карточку на выбор."),
@@ -56,6 +66,7 @@ public class UpgradeSystem : MonoBehaviour
         if (DebugOptions.NoLevelUps || GameManager.Instance.IsTruckDead) return;
         pending++;
         if (Truck.Experience.Level >= SuperLevel && !Truck.State.superOffered) { Truck.State.superOffered = true; superPending = true; }
+        else if (Truck.Experience.Level >= SuperLevel2 && !Truck.State.super2Offered) { Truck.State.super2Offered = true; superPending = true; }
         if (!showing) ShowNext();
     }
 
@@ -91,6 +102,7 @@ public class UpgradeSystem : MonoBehaviour
         if (ammo != null && ammo.OwnsAny(AmmoType.Explosive)) pool.Add(UpgradeType.BlastRadius);
         if (ammo != null && (ammo.OwnsAny(AmmoType.Poison) || ammo.OwnsAny(AmmoType.Fire))) pool.Add(UpgradeType.DotDuration);
         if (truck != null && truck.Weapons != null && truck.Weapons.HasMagazineWeapon) pool.Add(UpgradeType.AmmoCapacity);
+        if (truck != null && truck.Armor != null && truck.Armor.CommittedTier > 0) pool.Add(UpgradeType.PlateDurability);
         var skills = truck != null ? truck.Skills : null;
         if (skills == null) return pool;
         for (int s = 0; s < SkillInfo.Count; s++)
@@ -100,14 +112,22 @@ public class UpgradeSystem : MonoBehaviour
 
     // A level-up offer: 'count' different kinds drawn freely from every category (so 3 of one
     // category, 2+1 or 1+1+1 are all possible), each rolled for tier and value. 'forced' fixes the tier (debug).
+    // Milestone levels guarantee the tier of every offered card: 15 uncommon, 30 rare, 50 epic, 100 legendary
+    // (the highest milestone reached; ordinary rolls can still beat the floor).
+    public static CardTier? GuaranteedTier(int level) =>
+        level >= 100 ? CardTier.Legendary : level >= 50 ? CardTier.Epic : level >= 30 ? CardTier.Rare : level >= 15 ? CardTier.Uncommon : (CardTier?)null;
+
     public List<Option> RollOffer(int count = 3, CardTier? forced = null)
     {
         var pool = Pool(Truck);
+        var floor = forced == null ? GuaranteedTier(Truck.Experience != null ? Truck.Experience.Level : 1) : null;
         var result = new List<Option>(count);
         for (int i = 0; i < count && pool.Count > 0; i++)
         {
             int k = rng.Next(0, pool.Count);
-            result.Add(Describe(Cards.Roll(rng, pool[k], forced, Truck.Stats != null ? Truck.Stats.Luck : 0f), Truck.Stats));
+            var pick = Cards.Roll(rng, pool[k], forced, Truck.Stats != null ? Truck.Stats.Luck : 0f);
+            if (floor.HasValue && pick.Tier < floor.Value) pick = Cards.Roll(rng, pool[k], floor.Value, 0f);
+            result.Add(Describe(pick, Truck.Stats));
             pool.RemoveAt(k);
         }
         return result;
@@ -164,7 +184,7 @@ public class UpgradeSystem : MonoBehaviour
         while (pending > 0)
         {
             choices.Clear();
-            choices.AddRange(RollOffer(Truck.State.superCard == 2 ? 4 : 3));   // super card 2: a fourth card at every level-up
+            choices.AddRange(RollOffer(3 + Truck.State.MoreCards));   // super card 2: a fourth card at every level-up
             int auto = AutoPickIndex(choices, GameSettings.CardAutoPickMask);
             if (auto < 0) break;
             var o = choices[auto];
@@ -190,8 +210,13 @@ public class UpgradeSystem : MonoBehaviour
         var picked = choices[index];
         if (picked.super > 0)
         {
-            Truck.State.superCard = picked.super;
-            if (picked.super == 1) Truck.State.superBreath = 1;
+            // Level 25 sets superCard (old saves keep working); the level-55 repeat adds on top.
+            bool second = Truck.State.super2Offered;
+            if (picked.super == 4) Truck.State.slotDiscount = true;
+            else if (!second) Truck.State.superCard = picked.super;
+            else if (picked.super == 2) Truck.State.superMore++;
+            else if (picked.super == 3) Truck.State.superPierce++;
+            if (picked.super == 1) Truck.State.superBreath++;
             superPending = false;
             ShowNext();
             return;

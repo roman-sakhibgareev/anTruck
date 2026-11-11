@@ -11,7 +11,7 @@ public class MusicManager : MonoBehaviour
     const float FightRadius = 45f;      // living ants this close to the truck = a fight
     const float FightHold = 8f;         // stay in fight music this long after the last ant is gone
 
-    static readonly string[] CalmNames = { "calmMusic1", "calm4", "calm5" };
+    static readonly string[] CalmNames = { "calmMusic1", "calm4", "calm5", "calm12" };
     static readonly string[] FightNames = { "fightMusic1", "fightMusic2", "fightMusic3", "fightWithBeat" };
 
     public static float Volume = GameSettings.DefaultMusicVolume;  // set from GameSettings by the menu
@@ -125,6 +125,7 @@ public class MusicManager : MonoBehaviour
                 if (mood == Mood.Calm && System.Array.IndexOf(CalmNames, curName) >= 0) { pausedName = curName; pausedTime = src[cur].time; }
                 // Pair with the playing calm track when it has a matching fight track (same tempo: keep the position).
                 if (curName == "calmMusic1") { name = "fightMusic1"; startTime = src[cur].time; }
+                else if (curName == "calm12") { name = "dark12"; startTime = src[cur].time; }
                 else name = Pick(FightNames, curName);
                 break;
             default:

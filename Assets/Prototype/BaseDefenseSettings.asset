@@ -25,6 +25,9 @@ MonoBehaviour:
   gateSegmentHealth: 4000
   gatePassableOpen: 0.7
   garageHealth: 8000
+  garageMk2BasePrice: 4500
+  garageMk2HealthMultiplier: 2
+  levelHpPerLevel: 0.02
   towerHealth: 2500
   towerHeight: 7
   towerSize: 4
@@ -50,6 +53,12 @@ MonoBehaviour:
   - basePrice: 1050
     healthMultiplier: 2
     tint: {r: 0.62, g: 0.66, b: 0.72, a: 1}
+  - basePrice: 3200
+    healthMultiplier: 4
+    tint: {r: 0.5, g: 0.56, b: 0.5, a: 1}
+  - basePrice: 8500
+    healthMultiplier: 8
+    tint: {r: 0.3, g: 0.33, b: 0.38, a: 1}
   repairCostPerHp: 0.015
   rebuildCostFactor: 2.5
   breachMargin: 0.5

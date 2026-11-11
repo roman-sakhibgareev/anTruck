@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: "SPAS-12 \u0441\u0447\u0435\u0442\u0432\u0435\u0440\u0451\u043D\u043D\u044B\u0439"
   model: {fileID: 2629252488070892230, guid: 8820403fc2ffdee4d9e0c2735d479381, type: 3}
   spacerClass: M
-  barrelAxisHeight: 0.5999993
+  barrelAxisHeight: 0.5999999
   barrelReach: 0.87
   damage: 2.4
   pellets: 8
@@ -59,5 +59,12 @@ MonoBehaviour:
   recoil: 0.22500001
   minElevation: -40
   maxElevation: 40
-  baseProfile: []
-  standRadius: 0.08
+  baseProfile:
+  - {x: -0.34999996, y: -0.24999997, z: 0.09}
+  - {x: 0.05000004, y: 0.15000004, z: 0.25775182}
+  - {x: 0.15000004, y: 0.25000006, z: 0.09219545}
+  - {x: 0.25000006, y: 0.35000005, z: 0.25775182}
+  - {x: 0.35000005, y: 0.45000005, z: 0.21189621}
+  - {x: 0.45000005, y: 0.5500001, z: 0.21189621}
+  - {x: 0.5500001, y: 0.65000004, z: 0.20796634}
+  standRadius: 0.09

@@ -79,3 +79,5 @@ User: are trees, bushes and flowers Soviet-like? Make it so; everything stays de
 - Needs a scene rebuild (Countryside builders) to show up; not rebuilt in this session.
 - Missing species are in `Docs/Blender/REQUESTS.md` row 45 (rowan, aspen, linden, elder, rosehip, fireweed, cornflower, lupin, nettle, hogweed). New props must be added to the `DestructKind` mapping in `CountrysideProps` (prefix rules `Tree_`, `Bush_`, `Flowers_`, `Weeds_`).
 - 2026-11-09: Soviet colour grade for props and villages (`CountrysideProps.SovietGrade`/`SovietOverride`, muted `CountrysideBuilder.Palette`): red/orange maples, purple lilac, pink cherry, bright blue walls were candy colours. Scenery materials also double sided (single-sided FBX houses read as holes). Rebuilt and checked in Play Mode.
+
+- 2026-11-09: roads were in the terrain data and connected (audit: 61 of 63 villages reach the gate road network, Васильевка included) but the PS1 gravel tile read as grass/dirt at play time; Ps1WorldApplier.CloneLayers now brightens the Road layer (diffuseRemapMax 1.7/1.6/1.25) so roads show. Audit of Выселки and Белый Колодезь (roads nearby, not joined to the gate network) is open.

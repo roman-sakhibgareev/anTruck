@@ -34,6 +34,21 @@ public class BaseRadar : MonoBehaviour
     float scanShownUntil = -1f;
     public int ScansDone { get; private set; }
 
+    // Tier 2 "survey": the whole map is live for SurveyHold seconds (memory takes a full snapshot), then reloads.
+    public const float SurveyCooldown = 300f, SurveyHold = 10f;
+    public float SurveyReload { get; private set; }
+    public float SurveyLeft { get; private set; }
+    public bool SurveyReady => Tier >= 2 && SurveyReload <= 0f && SurveyLeft <= 0f;
+
+    public bool TrySurvey()
+    {
+        if (!SurveyReady) return false;
+        SurveyLeft = SurveyHold;
+        SurveyReload = SurveyCooldown;
+        GameManager.Instance?.ui?.ShowToast("РАДАР: обзор всей карты", 4f);
+        return true;
+    }
+
     // Raid early warning: base raids gather at the hills (muster phase 0), then move out to stage around the base
     // (phase 1) before storming. Tier 2 reports a gathering raid within its scan reach; tier 1 only reports it once
     // it is on the move and inside its reach. Reported raids get a pulsing marker on the maps (MapIntel.Gather).
@@ -79,6 +94,8 @@ public class BaseRadar : MonoBehaviour
         ScansDone = 0;
         Alerts.Clear();
         alertTimer = 0f;
+        SurveyReload = 0f;
+        SurveyLeft = 0f;
     }
 
     void CheckRaids()
@@ -129,12 +146,13 @@ public class BaseRadar : MonoBehaviour
         return Dirs[k];
     }
 
-    public void Capture(BaseState state) => state.radarTier = Tier;
+    public void Capture(BaseState state) { state.radarTier = Tier; state.radarSurveyCooldown = SurveyReload; }
 
     public void Restore(BaseState state)
     {
         ResetScan();
         SetTier(state.radarTier);
+        SurveyReload = Mathf.Clamp(state.radarSurveyCooldown, 0f, SurveyCooldown);
     }
 
     // ---------- Vision (MapIntel.RebuildVision calls this between FogOfWar.BeginVision and EndVision) ----------
@@ -143,6 +161,7 @@ public class BaseRadar : MonoBehaviour
     {
         if (Tier <= 0) return;
         FogOfWar.Stamp(Position, LiveRadius);
+        if (SurveyLeft > 0f) FogOfWar.StampCells(0, 0, FogOfWar.N - 1, FogOfWar.N - 1);
         if (scanSector >= 0 && Time.time < scanShownUntil)
         {
             int sx = scanSector % sectorsX, sz = scanSector / sectorsX;
@@ -169,6 +188,10 @@ public class BaseRadar : MonoBehaviour
         if (Tier <= 0 || gm == null || !gm.IsStarted) return;
         if (dish != null) dish.Rotate(0f, (Tier >= 2 ? 60f : 36f) * Time.deltaTime, 0f, Space.Self);
         if (beacon != null) beacon.enabled = Mathf.Repeat(Time.time, 1.2f) < 0.6f;
+        if (SurveyReload > 0f) SurveyReload = Mathf.Max(0f, SurveyReload - Time.deltaTime);
+        if (SurveyLeft > 0f) SurveyLeft = Mathf.Max(0f, SurveyLeft - Time.deltaTime);
+        var kb = UnityEngine.InputSystem.Keyboard.current;
+        if (kb != null && kb.lKey.wasPressedThisFrame && !gm.IsPaused) TrySurvey();
         alertTimer -= Time.deltaTime;
         if (alertTimer <= 0f) { alertTimer = 1f; CheckRaids(); }
         scanTimer -= Time.deltaTime;

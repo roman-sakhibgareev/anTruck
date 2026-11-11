@@ -17,9 +17,9 @@ MonoBehaviour:
   idleRpm: 900
   redlineRpm: 3800
   launchRpm: 1800
-  upshiftRpmLight: 2200
+  upshiftRpmLight: 2600
   upshiftRpmFull: 3400
-  downshiftRpm: 1200
+  downshiftRpm: 1100
   shiftTime: 0.6
   reverseSpeedFraction: 0.3
   engineBrake: 160

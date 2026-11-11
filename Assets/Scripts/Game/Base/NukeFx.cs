@@ -14,7 +14,7 @@ public class NukeFx : MonoBehaviour
         return instance;
     }
 
-    public enum Style { Nuke, Heavy, Bomblet }
+    public enum Style { Nuke, Heavy, Bomblet, Thermo }   // Thermo: thermobaric (fuel-air) Iskander Mk2, Heavy-like with a big pale fireball and a pressure ring
 
     const int MaxPuffs = 5200;
     const float Slow = 1.6f;                // the tactical nuke plays in slow motion relative to the other warheads
@@ -93,7 +93,7 @@ public class NukeFx : MonoBehaviour
         float len = d.magnitude;
         if (len < 0.01f) return;
         Vector3 dir = d / len;
-        float size = kind == WarheadKind.Iskander ? 0.75f : 1f;
+        float size = WarheadInfo.Base(kind) == WarheadKind.Iskander ? 0.75f : 1f;
         int n = Mathf.Clamp(Mathf.CeilToInt(len / 3.2f), 1, 24);
         for (int i = 0; i < n; i++)
         {
@@ -199,15 +199,15 @@ public class NukeFx : MonoBehaviour
         var fx = Get();
         var b = new Blast { center = center, radius = radius, style = style };
         fx.blasts.Add(b);
-        fx.MakeScorch(center, style == Style.Bomblet ? radius * 0.8f : radius * (style == Style.Heavy ? 1.2f : 1f), style == Style.Bomblet);
-        float power = style == Style.Nuke ? 1f : style == Style.Heavy ? 0.45f : 0.12f;
+        fx.MakeScorch(center, style == Style.Bomblet ? radius * 0.8f : radius * (style == Style.Heavy || style == Style.Thermo ? 1.2f : 1f), style == Style.Bomblet);
+        float power = style == Style.Nuke ? 1f : style == Style.Heavy ? 0.45f : style == Style.Thermo ? 0.6f : 0.12f;
 
         // Camera: flash and shake by distance to the viewer.
         var cam = Camera.main;
         if (cam != null)
         {
             float d = Vector3.Distance(cam.transform.position, center);
-            float k = Mathf.Clamp01(1.4f - d / (style == Style.Nuke ? 1800f : style == Style.Heavy ? 900f : 350f)) * power;
+            float k = Mathf.Clamp01(1.4f - d / (style == Style.Nuke ? 1800f : style == Style.Heavy ? 900f : style == Style.Thermo ? 1100f : 350f)) * power;
             Vector3 dir = (center - cam.transform.position).normalized;
             float facing = Vector3.Dot(cam.transform.forward, dir);
             if (d < 450f) facing = 1f;
@@ -223,7 +223,9 @@ public class NukeFx : MonoBehaviour
             else if (!b.arrived && style == Style.Nuke && game != null && game.cameraFollow != null && k > 0f) game.cameraFollow.Shake(Mathf.Clamp01(k * 0.3f));
         }
         else b.arrived = true;
-        Sfx.Play(Sfx.Id.Explosion, center, style == Style.Bomblet ? 0.8f : 1f, style == Style.Nuke ? 0.5f : style == Style.Heavy ? 0.7f : 1.1f);
+        bool bomblet = style == Style.Bomblet;   // bomblets: random pitch and volume so 28 blasts do not stack into one tone
+        Sfx.Play(Sfx.Id.Explosion, center, bomblet ? Random.Range(0.55f, 0.9f) : 1f,
+            bomblet ? Random.Range(0.85f, 1.45f) : style == Style.Nuke ? 0.5f : style == Style.Heavy ? 0.7f : 1.1f);
         if (style != Style.Bomblet && b.arrived) Sfx.Play2D(Sfx.Id.Explosion, style == Style.Nuke ? 0.8f : 0.5f, style == Style.Nuke ? 0.4f : 0.6f);
     }
 
@@ -379,9 +381,25 @@ public class NukeFx : MonoBehaviour
         if (!b.fireball)
         {
             b.fireball = true;
-            bool nuke = b.style == Style.Nuke, heavy = b.style == Style.Heavy;
+            bool nuke = b.style == Style.Nuke, heavy = (b.style == Style.Heavy || b.style == Style.Thermo);
             // Flash sprite and fireball.
             Spawn(b.center + Vector3.up * 40f * s, Vector3.zero, 60f * s, (nuke ? 520f : 420f) * s, nuke ? 1.5f : 0.7f, new Color(1f, 0.97f, 0.8f, 1f), new Color(1f, 0.85f, 0.4f, 0f), 0f, 0f, false);
+            if (b.style == Style.Thermo)
+            {
+                // Thermobaric: a huge pale-orange dome that swells and cools, a white flash and a flat ground-hugging pressure ring.
+                for (int i = 0; i < 26; i++)
+                {
+                    Vector3 v = Random.onUnitSphere; v.y = Mathf.Abs(v.y) * 0.6f;
+                    Spawn(b.center + Vector3.up * 30f * s, v * Random.Range(30f, 85f) * s, 50f * s, 230f * s, Random.Range(2.2f, 3.6f),
+                        new Color(1f, 0.9f, 0.6f, 0.9f), new Color(0.75f, 0.3f, 0.08f, 0f), 0.8f, 2f, false);
+                }
+                for (int i = 0; i < 36; i++)
+                {
+                    float ang = i / 36f * Mathf.PI * 2f;
+                    Vector3 radial = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
+                    Spawn(b.center + radial * 6f + Vector3.up * 2f, radial * 120f * s, 26f * s, 70f * s, 1.6f, new Color(1f, 0.95f, 0.85f, 0.55f), new Color(0.9f, 0.7f, 0.5f, 0f), 0.3f, 0f, true);
+                }
+            }
             int balls = nuke ? 44 : heavy ? 30 : 8;
             for (int i = 0; i < balls; i++)
             {
@@ -580,7 +598,7 @@ public class NukeFx : MonoBehaviour
                     Spawn(b.center + Vector3.up * Random.value * head * 0.6f, Vector3.up * 10f * s, 30f * s, 70f * s, 1.2f * Slow, new Color(1f, 0.7f, 0.25f, 0.8f), new Color(1f, 0.25f, 0.05f, 0f), 0.5f, 2f, false);
             }
         }
-        else if (b.style == Style.Heavy)
+        else if ((b.style == Style.Heavy || b.style == Style.Thermo))
         {
             // A dark smoke column, lower and narrower than the mushroom, with a fiery base.
             const float heavyTime = 4.5f;

@@ -28,6 +28,7 @@ public class GarageUI : MonoBehaviour
         view.catalog = catalog;
         view.BaseRequested = () => { if (view.AmmoOnly) return; view.CancelPreview(); if (baseWindow.IsOpen) baseWindow.Close(); else baseWindow.Open(); };
         view.CloseRequested = Close;
+        view.SlotRequested = () => { if (view.AmmoOnly) return; Close(); SlotMachine.OpenFromGarage(); };
         BuildBaseWindow();
         baseWindow.Close();
     }

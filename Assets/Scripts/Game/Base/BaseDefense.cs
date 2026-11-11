@@ -100,6 +100,8 @@ public class BaseDefense : MonoBehaviour
     readonly bool[] sidePassable = new bool[(BaseUpgrades.MaxLayers + 1) * 4];   // an open gate lets ants through: index = ring * 4 + side
     readonly List<GateUnit> gates = new List<GateUnit>();
     int wallTier = 1;
+    int garageTier = 1;
+    int scaledLevels = -1;             // player levels above 1 the max health was last scaled for
     int wallLayers;                    // built extra rings (0..BaseUpgrades.MaxLayers)
     int paint;                         // BaseUpgrades.Paints index, 0 = factory
     int buildLayer;                    // layer the AddWallRun calls belong to while building
@@ -124,6 +126,10 @@ public class BaseDefense : MonoBehaviour
     public BaseStructure Garage => Headquarters;
     public IReadOnlyList<BaseStructure> Structures => structures;
     public int WallTier => wallTier;
+    public const int MaxGarageTier = 2;
+    public int GarageTier => garageTier;
+    public static readonly string[] WallTierNames = { "обычные", "усиленный бетон", "армированные плиты", "бронеплиты" };
+    public static string WallTierName(int t) => WallTierNames[Mathf.Clamp(t, 1, WallTierNames.Length) - 1];
     public int MaxWallTier => Mathf.Max(1, settings.wallTiers.Length);
     public int WallLayers => wallLayers;
     public int Paint => paint;
@@ -153,6 +159,7 @@ public class BaseDefense : MonoBehaviour
     public BaseMines Mines { get; private set; }
     public CommandCenter Command { get; private set; }
     public BaseRadar Radar { get; private set; }
+    public BaseCameras Cameras { get; private set; }
     public bool Previewing { get; set; }      // BasePreview shows an unbought upgrade: lamps glow by day, mines show
 
     public void SetThorns(int n) { ThornTier = Mathf.Clamp(n, 0, BaseUpgrades.MaxThorns); LayoutChanged?.Invoke(); }
@@ -177,6 +184,50 @@ public class BaseDefense : MonoBehaviour
 
     float BaseWallHealth(BaseStructure s) => s.kind == StructureKind.Gate ? settings.gateSegmentHealth : settings.segmentHealth;
 
+    // Levels above 1 of the local player's truck (0 without a truck).
+    static int PlayerLevelsAbove1()
+    {
+        var game = GameManager.Instance;
+        var stats = game != null && game.LocalTruck != null ? game.LocalTruck.Stats : null;
+        return stats == null ? 0 : Mathf.RoundToInt(stats.LevelBonus / TruckStats.LevelBonusPerLevel);
+    }
+
+    // Every building's health factor from the player's level: the truck's level bonus (+0.7 %/level) plus the base's own growth.
+    public float LevelHpScale(int levels) => 1f + levels * (TruckStats.LevelBonusPerLevel + settings.levelHpPerLevel);
+
+    // Max health before the level scale: kind, wall tier, garage tier.
+    float RawMaxHealth(BaseStructure s)
+    {
+        switch (s.kind)
+        {
+            case StructureKind.Garage: return settings.garageHealth * (garageTier >= 2 ? settings.garageMk2HealthMultiplier : 1f);
+            case StructureKind.Tower: return settings.towerHealth;
+            default: return BaseWallHealth(s) * WallTierDef(wallTier).healthMultiplier;
+        }
+    }
+
+    // Max health of every structure to the current tiers and player level; the damage share stays (destroyed stay destroyed).
+    public void RefreshMaxHealth()
+    {
+        scaledLevels = PlayerLevelsAbove1();
+        float scale = LevelHpScale(scaledLevels);
+        foreach (var s in structures)
+        {
+            float share = s.Fraction;
+            s.maxHealth = RawMaxHealth(s) * scale;
+            s.health = s.maxHealth * share;
+            ApplyVisual(s);
+        }
+    }
+
+    public void SetGarageTier(int t)
+    {
+        garageTier = Mathf.Clamp(t, 1, MaxGarageTier);
+        RefreshMaxHealth();
+        if (baseController != null && baseController.hangar != null) baseController.hangar.SetTier(garageTier);
+        LayoutChanged?.Invoke();
+    }
+
     // Walls and gate to a tier: max health scales (damage share kept, destroyed stay destroyed), look tinted.
     public void SetWallTier(int t)
     {
@@ -184,15 +235,12 @@ public class BaseDefense : MonoBehaviour
         var def = WallTierDef(wallTier);
         foreach (var s in walls)
         {
-            float share = s.Fraction;
-            s.maxHealth = BaseWallHealth(s) * def.healthMultiplier;
             var mat = s.kind == StructureKind.Gate ? gateMaterial : wallMaterial;
             Color baseColor = mat != null ? mat.GetColor(BaseColorId) : Color.gray;
             s.color = new Color(baseColor.r * def.tint.r, baseColor.g * def.tint.g, baseColor.b * def.tint.b, baseColor.a);
-            s.health = s.maxHealth * share;
             TintModels(s, def.tint);
-            ApplyVisual(s);
         }
+        RefreshMaxHealth();
         WallTierChanged?.Invoke();
     }
 
@@ -286,6 +334,8 @@ public class BaseDefense : MonoBehaviour
         Command.Init(this);
         Radar = gameObject.AddComponent<BaseRadar>();
         Radar.Init(this);
+        Cameras = gameObject.AddComponent<BaseCameras>();
+        Cameras.Init(this);
     }
 
     // ---------- Building ----------
@@ -530,7 +580,9 @@ public class BaseDefense : MonoBehaviour
         AbstractAntsInside = 0;
         LastAttackTime = -999f;
         paint = 0;
+        garageTier = 1;
         SetWallTier(1);
+        SetGarageTier(1);
         SetWallLayers(0);
         ThornTier = 0;
         LampTier = 0;
@@ -538,6 +590,7 @@ public class BaseDefense : MonoBehaviour
         if (Mines != null) Mines.ResetAll();
         if (Command != null) Command.ResetAll();
         if (Radar != null) Radar.ResetAll();
+        if (Cameras != null) Cameras.ResetAll();
         GigaMagnet.Reset();
         LayoutChanged?.Invoke();
     }
@@ -549,6 +602,7 @@ public class BaseDefense : MonoBehaviour
         state.baseUpgradesVersion = 2;
         state.towerTier = 1;
         state.wallTier = wallTier;
+        state.garageTier = garageTier;
         state.wallLayers = wallLayers;
         state.thornTier = ThornTier;
         state.paint = paint;
@@ -557,6 +611,7 @@ public class BaseDefense : MonoBehaviour
         if (Mines != null) Mines.Capture(state);
         if (Command != null) Command.Capture(state);
         if (Radar != null) Radar.Capture(state);
+        if (Cameras != null) Cameras.Capture(state);
         state.magnetBuilt = GigaMagnet.Built;
         state.magnetCooldown = GigaMagnet.Cooldown;
     }
@@ -577,6 +632,7 @@ public class BaseDefense : MonoBehaviour
         // Version 2 (BASE_REWORK.md): guns per tower; a version 1 save keeps its shared tier as the gun of every tower (BaseTowers.Restore).
         paint = Mathf.Clamp(state.paint, 0, BaseUpgrades.PaintCount - 1);
         SetWallTier(Mathf.Max(1, state.wallTier));
+        SetGarageTier(Mathf.Max(1, state.garageTier));
         SetWallLayers(state.wallLayers);
         ThornTier = Mathf.Clamp(state.thornTier, 0, BaseUpgrades.MaxThorns);
         LampTier = Mathf.Clamp(state.lampTier, 0, BaseUpgrades.MaxLamps);
@@ -584,6 +640,7 @@ public class BaseDefense : MonoBehaviour
         if (Mines != null) Mines.Restore(state);
         if (Command != null) Command.Restore(state);
         if (Radar != null) Radar.Restore(state);
+        if (Cameras != null) Cameras.Restore(state);
         GigaMagnet.Restore(state.magnetBuilt, state.magnetCooldown);
         LayoutChanged?.Invoke();
         if (state.structureHealth == null || state.structureHealth.Length != structures.Count) return;
@@ -659,6 +716,8 @@ public class BaseDefense : MonoBehaviour
 
     void Update()
     {
+        // The player gained a level: the whole base gets sturdier.
+        if (Time.frameCount % 30 == 0 && PlayerLevelsAbove1() != scaledLevels) RefreshMaxHealth();
         for (int i = 0; i < gates.Count; i++)
         {
             int slot = gates[i].layer * 4 + gates[i].side;

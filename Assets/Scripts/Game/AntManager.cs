@@ -1408,7 +1408,7 @@ public partial class AntManager : MonoBehaviour
         a.biteTimer -= dt;
         if (a.biteTimer <= 0f && a.actionTimer <= 0f)
         {
-            a.biteTimer = a.role.biteInterval;
+            a.biteTimer = BiteInterval(a);
             PlayAttack(a);
             WorldActions.ApplyDamage(s.id, a.role.damageToStructures * Evolution.DamageMult(a.tier) * EliteDamageMult(a), a.id);
             Sfx.Play(Sfx.Id.Bite, a.position, 0.6f);
@@ -1631,11 +1631,11 @@ public partial class AntManager : MonoBehaviour
         {
             if (IsThief(a) && a.stolen == 0 && TrySteal(a, truck))
             {
-                a.biteTimer = a.role.biteInterval;
+                a.biteTimer = BiteInterval(a);
                 PlayAttack(a);
                 return false;
             }
-            a.biteTimer = a.role.biteInterval;
+            a.biteTimer = BiteInterval(a);
             PlayAttack(a);
             float biteDmg = a.role.damageToUnits * Evolution.DamageMult(a.tier) * EliteDamageMult(a);
             if (truck.Damage != null) truck.Damage.RegisterHit(closest, biteDmg);
@@ -1666,7 +1666,7 @@ public partial class AntManager : MonoBehaviour
         a.biteTimer -= dt;
         if (a.biteTimer <= 0f && a.actionTimer <= 0f)
         {
-            a.biteTimer = a.role.biteInterval;
+            a.biteTimer = BiteInterval(a);
             PlayAttack(a);
             float biteDmg = a.role.damageToUnits * Evolution.DamageMult(a.tier) * EliteDamageMult(a);
             truck.Trailers.Damage(index, biteDmg, a.id);
@@ -2017,8 +2017,14 @@ public partial class AntManager : MonoBehaviour
             case StateShieldBreak: hash = ShieldBreakHash; break;
             default: hash = kind == 0 ? LocomotionHash : kind == 1 ? HurtHash : kind == 2 ? DyingHash : kind == 3 ? CarryHash : CrippleHashes[kind - 4]; break;
         }
+        a.animator.speed = state == StateAttack ? 1f / GiantAttackAnimSlow(a.role) : 1f;   // giants swing slower the bigger they are
         a.animator.CrossFadeInFixedTime(hash, crossFade, 0);
     }
+
+    // Giants: Brute / Titan / Horror wait longer between bites and play the attack clip slower (bigger = slower).
+    static float GiantAttackAnimSlow(AntRole r) => r.type == AntRoleType.Giant ? 1.4f : r.type == AntRoleType.GiantTitan ? 1.9f : r.type == AntRoleType.GiantHorror ? 2.5f : 1f;
+    static float GiantBiteSlow(AntRole r) => r.type == AntRoleType.Giant ? 1.6f : r.type == AntRoleType.GiantTitan ? 2.3f : r.type == AntRoleType.GiantHorror ? 3.2f : 1f;
+    static float BiteInterval(Ant a) => a.role.biteInterval * GiantBiteSlow(a.role);
 
     void PlayAttack(Ant a)
     {
@@ -2028,7 +2034,7 @@ public partial class AntManager : MonoBehaviour
             DropLootNow(a);
             a.carryLock = 6f;
         }
-        a.actionTimer = a.condition == 0 ? AttackClipLength : HurtAttackClipLength;
+        a.actionTimer = (a.condition == 0 ? AttackClipLength : HurtAttackClipLength) * GiantAttackAnimSlow(a.role);
         a.moveSpeed = 0f;
         a.animState = -1;
         SetState(a, StateAttack);
@@ -3140,14 +3146,14 @@ public partial class AntManager : MonoBehaviour
     public Ant FindNearest(Vector3 from, float range, Func<Ant, bool> filter)
     {
         Ant best = null;
-        float bestSq = range * range;
+        float bestEdge = range;
         for (int i = 0; i < alive.Count; i++)
         {
-            Vector3 d = Flat(alive[i].position - from);
-            float sq = d.sqrMagnitude;
-            if (sq < bestSq && !alive[i].Hidden && (filter == null || filter(alive[i])))
+            // Giants count to the body edge (their centre can be far off while the body is already in range).
+            float edge = Flat(alive[i].position - from).magnitude - (alive[i].role.IsGiant ? alive[i].Radius : 0f);
+            if (edge < bestEdge && !alive[i].Hidden && (filter == null || filter(alive[i])))
             {
-                bestSq = sq;
+                bestEdge = edge;
                 best = alive[i];
             }
         }
@@ -3164,7 +3170,8 @@ public partial class AntManager : MonoBehaviour
         {
             var a = alive[i];
             float sq = Flat(a.position - from).sqrMagnitude;
-            if (sq >= rangeSq || a.Hidden || (filter != null && !filter(a))) continue;
+            float reachR = range + (a.role.IsGiant ? a.Radius : 0f);
+            if (sq >= reachR * reachR || a.Hidden || (filter != null && !filter(a))) continue;
             bool better = best == null
                 || (highest ? a.health > best.health : a.health < best.health)
                 || (a.health == best.health && sq < bestSq);
@@ -3181,7 +3188,8 @@ public partial class AntManager : MonoBehaviour
         for (int i = 0; i < alive.Count; i++)
         {
             var a = alive[i];
-            if (a.Hidden || Flat(a.position - from).sqrMagnitude > rangeSq || (filter != null && !filter(a))) continue;
+            float reachR = range + (a.role.IsGiant ? a.Radius : 0f);
+            if (a.Hidden || Flat(a.position - from).sqrMagnitude > reachR * reachR || (filter != null && !filter(a))) continue;
             results.Add(a);
         }
         results.Sort((p, q) => Flat(p.position - from).sqrMagnitude.CompareTo(Flat(q.position - from).sqrMagnitude));

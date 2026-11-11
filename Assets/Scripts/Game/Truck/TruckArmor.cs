@@ -49,7 +49,7 @@ public class TruckArmor : MonoBehaviour
     }
 
     public int CommittedTier => Loadout != null ? TierOf(Loadout.CommittedPart(PartSlot.Armor)) : 0;
-    public int MaxHits => MaxHitsOfTier(CommittedTier);
+    public int MaxHits => Mathf.RoundToInt(MaxHitsOfTier(CommittedTier) * (entity != null && entity.Stats != null ? entity.Stats.PlateDurabilityFactor : 1f));
     // Hits left (a negative saved value = old save / unset = full).
     public float Hits
     {

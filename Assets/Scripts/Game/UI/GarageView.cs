@@ -18,7 +18,7 @@ public class GarageView : MonoBehaviour
     public GameManager game;
     public PartCatalog catalog;
     public CameraFollow cameraFollow;
-    public Action BaseRequested, CloseRequested;
+    public Action BaseRequested, CloseRequested, SlotRequested;
 
     // Equipment = orb magnet + survive-death tiers (GARAGE_EQUIPMENT.md). Cargo = bio carried before overload slows the truck.
     enum Place { Chassis, Mount, Platform, Wheels, Armor, Cargo, Fuel, Engine, Ammo, Skills, Trailers, Equipment, Optics }
@@ -109,6 +109,7 @@ public class GarageView : MonoBehaviour
     GameObject root;
     RectTransform hotspotLayer;
     Text header, placeTitle, details, hint;
+    GameObject slotButtonGo;
     GameObject baseButtonGo;   // hidden in the outpost ammo shop
     Button buyButton, cancelButton, removeButton;
     Text buyLabel;
@@ -992,6 +993,7 @@ public class GarageView : MonoBehaviour
     {
         header.text = AmmoOnly ? $"ЗАСТАВА: БОЕПРИПАСЫ     Склад: {Storage} био" : $"ГАРАЖ     Склад: {Storage} био";
         if (baseButtonGo != null) baseButtonGo.SetActive(!AmmoOnly);
+        if (slotButtonGo != null) slotButtonGo.SetActive(!AmmoOnly);
         if (hotspotLayer != null) hotspotLayer.gameObject.SetActive(!AmmoOnly);
         UpdateLives();
         UpdateTabs();
@@ -1822,6 +1824,13 @@ public class GarageView : MonoBehaviour
         baseButton.GetComponent<Image>().color = new Color(1f, 0.82f, 0.45f, 1f);
         baseButtonGo = baseButton.gameObject;
         UIFactory.Place((RectTransform)baseButton.transform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(20f, 20f), new Vector2(360f, 100f));
+
+        // The slot machine lives here now: a shiny button above the base button to lure the player in.
+        var slotButton = SovietUI.FlatButton("Slot", rootRt, () => SlotRequested?.Invoke(), out var slotLabel, SovietUI.Size.Sub);
+        slotButton.GetComponent<Image>().color = new Color(1f, 0.78f, 0.15f, 1f);
+        UIFactory.Place((RectTransform)slotButton.transform, new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(20f, 112f), new Vector2(360f, 212f));
+        slotButton.gameObject.AddComponent<ShinyButton>().Init(slotLabel, SlotMachine.ButtonLabel);
+        slotButtonGo = slotButton.gameObject;
 
         hint = SovietUI.Body("Hint", rootRt, 20, TextAnchor.LowerCenter);
         hint.text = "Мышь с зажатой кнопкой — вращать, колесо — масштаб. Метки на грузовике — что можно поменять. Клик по варианту — примерить, покупка — отдельной кнопкой";

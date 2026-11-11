@@ -351,6 +351,8 @@ public partial class AnthillSystem
     }
 
     // Timeline: one new hill per tick in the outermost zone that still needs hills, growing from the existing front, out of the player's sight.
+    // Hills are only ever built by ants: the nearest hill with spare ants sends a young queen with an escort to the spot
+    // (a normal expedition, logged as exp_start why=timeline / hill_built). No parent in reach = no new hill this tick.
     void UpdateBandSpawns(float t)
     {
         bandSpawnTimer += t;
@@ -363,12 +365,33 @@ public partial class AnthillSystem
         for (int i = 0; i < n; i++)
         {
             if (!FindPoiSpot(BaseCenter, order[i], float.MaxValue, out Vector3 spot) && !FindZoneSpot(BaseCenter, order[i], float.MaxValue, out spot)) { MarkZoneSaturated(order[i]); continue; }
-            int level = ZoneLevel(order[i], rng2);
-            var nh = CreateAnthill(spot, level);
-            nh.colonyId = CreateSoloColony(spot).id;
-            SeedMature(nh, level, rng2);
+            var parent = FindFoundingParent(spot, settings.ringMaxTravel);
+            if (parent == null) continue;
+            var e = CreateExpedition(parent.position + RandomOffset(parent.radius + 6f), spot, parent.id, settings.EscortSoldiers, settings.escortWorkers,
+                settings.GetLevel(1).health, 0, CreateSoloColony(spot).id, false, "timeline");
+            parent.counts[(int)AntRoleType.Soldier] -= settings.EscortSoldiers;
+            parent.counts[(int)AntRoleType.Worker] -= settings.escortWorkers;
+            MoveExcess(parent, e);
             return;
         }
+    }
+
+    // Nearest living ordinary hill with a queen that can spare an escort and is within maxDistance of the spot.
+    Anthill FindFoundingParent(Vector3 spot, float maxDistance)
+    {
+        Anthill best = null;
+        float bestDist = maxDistance;
+        for (int i = 0; i < anthills.Count; i++)
+        {
+            var h = anthills[i];
+            if (h.IsRuins || h.removed || h.abomination || !h.hasQueen || h.level < settings.expeditionMinLevel) continue;
+            if (SpareSoldiers(h) < settings.EscortSoldiers || h.Workers < settings.escortWorkers) continue;
+            float d = FlatDistance(spot, h.position);
+            if (d >= bestDist) continue;
+            bestDist = d;
+            best = h;
+        }
+        return best;
     }
 
     // ---------- Debug ----------

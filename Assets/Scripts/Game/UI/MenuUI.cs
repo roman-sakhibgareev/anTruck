@@ -23,7 +23,7 @@ public class MenuUI : MonoBehaviour
     readonly Text[] slotLabels = new Text[SaveSystem.SlotCount];
     readonly Button[] slotDeletes = new Button[SaveSystem.SlotCount];
     Text followLabel, fullscreenLabel, invertLabel, invertManualLabel;
-    Text gfxMasterLabel, gfxStpLabel, gfxSsaoLabel, gfxBloomLabel, gfxBlurLabel, gfxVignetteLabel, gfxDamageNumbersLabel, gfxStreakLabel;
+    Text gfxMasterLabel, gfxStpLabel, gfxSsaoLabel, gfxBloomLabel, gfxBlurLabel, gfxVignetteLabel, gfxDamageNumbersLabel, gfxStreakLabel, gfxGiantHpLabel;
     MenuBackdrop backdrop;
 
     const float PanelX = 340f;          // centre of the left column
@@ -433,10 +433,10 @@ public class MenuUI : MonoBehaviour
         "H — фары\nX — ночное видение (куплено в гараже)\nE — действие (гараж, буксир, отцепить)\nQ — сесть за руль найденного грузовика (подъехать вплотную)\nВорота базы и ангара открываются сами издалека, если рядом нет врагов\nМышь — камера (Alt — курсор)\nКолесо — зум\n0 — скорость игры x2 (вкл / выкл)\nИгровой автомат на базе: подъехать, E — открыть, Enter — крутить, Enter снова — пропустить анимацию (50 био)\n";
     static readonly string HelpCombat =
         SovietUI.Rich.Hi("Бой") + "\n" +
-        "R — досрочная перезарядка магазинов (ракетные установки)\nT — ручной огонь (ЛКМ — выстрел из всех орудий; 1–9 — выстрел из одного орудия сразу)\nЛента патронов (4 слота на орудие) настраивается в гараже\nTab — сменить цель (ближайшая → следующая)\nCtrl+1 / Ctrl+2 / Ctrl+3 — режим автоприцела: ближайший / самый жирный / слабый\n1 / 2 / 3 — выбор карты на экранах улучшений\n(красная — огонь, зелёная — мобильность, синяя — защита)\nУмения (покупка в гараже): Z — шипы, V — ледяная волна, G — гром, B — нитро, N — огненная волна\nВсегда доступны: Y — ремонт дефектов кузова (только стоя; улучшается в гараже), U — вытащить застрявший грузовик (5 с)";
+        "R — досрочная перезарядка магазинов (ракетные установки)\nT — ручной огонь (ЛКМ — выстрел из всех орудий; 1–9 — выстрел из одного орудия сразу)\nЛента патронов (4 слота на орудие) настраивается в гараже\nTab — сменить цель (ближайшая → следующая)\nCtrl+1 / Ctrl+2 / Ctrl+3 — режим автоприцела: ближайший / самый жирный / слабый\n1 / 2 / 3 — выбор карты на экранах улучшений\n(красная — огонь, зелёная — мобильность, синяя — защита)\nУмения (покупка в гараже): Z — шипы, V — ледяная волна, G — гром, B — нитро, N — огненная волна, Ё — магнит-притяжка (сферы в радиусе 80 м, 10 с)\nВсегда доступны: Y — ремонт дефектов кузова (только стоя; улучшается в гараже), U — вытащить застрявший грузовик (5 с)";
     static readonly string HelpInterface =
         SovietUI.Rich.Hi("Интерфейс") + "\n" +
-        "M — карта (колесо / + − — масштаб, ЛКМ-перетаскивание — сдвиг, Home — к грузовику)\nI — панель статистики\nC — мои карточки\nJ — показать / скрыть задание\nO — полоски прочности повреждённых стен и башен базы\nK — пуск ракеты с базы (с узлом полевой связи — из любой точки): выбор цели на карте (нужны штаб и боеголовка; ЛКМ — цель, кнопка ПУСК); во время полёта K — камера ракеты (мышь — поворот, колесо — дальность)\nГараж: колесо над списком — прокрутка\nEsc — пауза";
+        "M — карта (колесо / + − — масштаб, ЛКМ-перетаскивание — сдвиг, Home — к грузовику)\nI — панель статистики\nC — мои карточки\nJ — показать / скрыть задание\nL — обзор всей карты радаром П-18 (перезарядка 5 минут)\nO — полоски прочности повреждённых стен и башен базы\nP — камеры базы (если установлены): переключение по кругу, после последней — к грузовику; мышь — осмотр, колесо — зум\nK — пуск ракеты с базы (с узлом полевой связи — из любой точки): выбор цели на карте (нужны штаб и боеголовка; ЛКМ — цель, кнопка ПУСК); во время полёта K — камера ракеты (мышь — поворот, колесо — дальность)\nГараж: колесо над списком — прокрутка\nEsc — пауза";
     // Shown only when the developer tools are on (DevMode: Editor, Development build or -dev).
     static readonly string HelpDebug =
         "\n" + SovietUI.Rich.Hi("Отладка") + "\n" +
@@ -570,7 +570,7 @@ public class MenuUI : MonoBehaviour
         UIFactory.Stretch(title.rectTransform);
         var t = plate.transform;
 
-        const float pitch = 41f;
+        const float pitch = 38f;
         float y = 316f;
         ToggleRow(t, "Улучшенная графика (общий выключатель)", y, () => GameSettings.GfxEnhanced = !GameSettings.GfxEnhanced, out gfxMasterLabel);
         ChoiceSliderRow(t, "Ограничение FPS", y -= pitch, GameSettings.MaxFpsLimit + 1,
@@ -593,6 +593,7 @@ public class MenuUI : MonoBehaviour
             v => v == 5 ? "гига x3.6" : v == 6 ? "супаШмупа x4.3" : $"x{(v + 2) * 0.5f:0.#}");
         ToggleRow(t, "Цифры урона", y -= pitch, () => GameSettings.DamageNumbers = !GameSettings.DamageNumbers, out gfxDamageNumbersLabel);
         ToggleRow(t, "Серия убийств", y -= pitch, () => GameSettings.KillStreakHud = !GameSettings.KillStreakHud, out gfxStreakLabel);
+        ToggleRow(t, "Полоски здоровья великанов", y -= pitch, () => GameSettings.GiantHpPlates = !GameSettings.GiantHpPlates, out gfxGiantHpLabel);
         SliderRow(t, "Дальность видимости врагов", y -= pitch, GameSettings.MinAntView, GameSettings.MaxAntView, 1f,
             () => GameSettings.AntViewRaw, v => GameSettings.AntViewRaw = Mathf.RoundToInt(v), v => $"x{Mathf.RoundToInt(v)}");
 
@@ -750,6 +751,7 @@ public class MenuUI : MonoBehaviour
         gfxVignetteLabel.text = OnOff(GameSettings.Vignette);
         gfxDamageNumbersLabel.text = OnOff(GameSettings.DamageNumbers);
         gfxStreakLabel.text = OnOff(GameSettings.KillStreakHud);
+        gfxGiantHpLabel.text = OnOff(GameSettings.GiantHpPlates);
     }
 
     void ShowSettings(bool show)

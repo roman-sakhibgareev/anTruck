@@ -21,4 +21,5 @@ Known gaps: only calmMusic1/fightMusic1 are verified as a matched pair by name; 
 
 ## Ant voices (2026-10-31)
 Recordings from `FromUser/*` copied to `Resources/Sfx` as banks: `death_small_` (worker/hopper/light/other), `death_mid_` (soldier/shield), `death_giga_` (giants), `death_queen_`, `splash_small_`/`splash_big_` (played on top of the death cry when the kill was a ram or an explosive hit, via `ramKill` / `AntManager.ExplosiveDamage` in `Kill`), `chat_` (idle/attack chatter, `AntManager.Chatter.cs`; giants use `ChatterGiga` = same clips at 0.55 pitch, louder, as the bass boost). Not yet tested in the editor.
+- 2026-11-09: added `calm12` (FromUser/calm1.2.wav, in the calm pool) and `dark12` (dark1.2.wav): fight track paired with calm12, started at the same playback position when a fight begins; resumes calm12 after.
 - 2026-11-04: night music removed: `MusicManager.Wanted` never returns `Mood.Night`, calm tracks play at night (dark5 clip left in Resources).

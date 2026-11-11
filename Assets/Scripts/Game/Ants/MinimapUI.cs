@@ -233,7 +233,7 @@ public class MinimapUI : MonoBehaviour
         nukeRushLabel.text = $"УСКОРИТЬ {price} био";
     }
 
-    static string ShortName(WarheadKind k) => k == WarheadKind.Nuke ? "ЯДЕРНАЯ" : k == WarheadKind.Iskander ? "ИСКАНДЕР" : "КАССЕТНАЯ";
+    static string ShortName(WarheadKind k) { var b = WarheadInfo.Base(k); string n = b == WarheadKind.Nuke ? "ЯДЕРНАЯ" : b == WarheadKind.Iskander ? "ИСКАНДЕР" : "КАССЕТНАЯ"; return WarheadInfo.IsMk2(k) ? n + " Mk2" : n; }
 
     void LateUpdate()
     {
@@ -589,12 +589,12 @@ public class MinimapUI : MonoBehaviour
         var nukeBg = SovietUI.SidePanel("NukeBg", nukePanel.transform);
         UIFactory.Place(nukeBg.rectTransform, Vector2.zero, Vector2.one, new Vector2(-8f, -8f), new Vector2(8f, 8f));
         nukeLabel = SovietUI.Label("NukeText", nukePanel.transform, 19, TextAnchor.UpperLeft, false);
-        UIFactory.Place(nukeLabel.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0f, 130f), new Vector2(0f, -70f));
+        UIFactory.Place(nukeLabel.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(0f, 130f), new Vector2(0f, -136f));
         for (int i = 0; i < WarheadInfo.Count; i++)
         {
             var kind = (WarheadKind)i;
             var kb = SovietUI.Button("Kind" + i, nukePanel.transform, () => { if (CommandCenter.Instance != null) CommandCenter.Instance.Selected = kind; }, out var kl, 17);
-            UIFactory.Place((RectTransform)kb.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(i * 118f, -64f), new Vector2(i * 118f + 114f, 0f));
+            UIFactory.Place((RectTransform)kb.transform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2((i % 3) * 118f, -64f - (i / 3) * 66f), new Vector2((i % 3) * 118f + 114f, -(i / 3) * 66f));
             kindButtons[i] = kb;
             kindLabels[i] = kl;
         }
@@ -629,21 +629,23 @@ public class MinimapUI : MonoBehaviour
     const float LegendTop = -100f;
     float legendY = LegendTop;
     static float LegendHeight => -LegendTop + LegendRows * LegendStep + 8f;
-    const int LegendRows = 26;
+    const int LegendRows = 28;
 
     // Every symbol the maps draw, in the colours they use.
     (Sprite sprite, Color color, string text)[] LegendEntries(Color hill) => new (Sprite, Color, string)[]
     {
         (MapIcons.Get(MapIcon.Mound), hill, "муравейник (цвет — уровень)"),
         (MapIcons.Get(MapIcon.Ruins), MapIntel.RuinsColor, "мёртвый муравейник"),
-        (MapIcons.Get(MapIcon.Hive), MapIntel.HiveColor, "улей-мерзость"),
+        (MapIcons.Get(MapIcon.Hive), MapIntel.GiantColor(0), "улей великанов, класс A"),
+        (MapIcons.Get(MapIcon.HiveB), MapIntel.GiantColor(1), "улей великанов, класс B"),
+        (MapIcons.Get(MapIcon.HiveC), MapIntel.GiantColor(2), "улей великанов, класс C"),
         (MapIcons.Get(MapIcon.Queen), MapIntel.QueenColor, "молодая королева"),
         (MapIcons.Get(MapIcon.Site), MapIntel.SiteColor, "стройка муравейника"),
         (MapIcons.Get(MapIcon.Swarm), MapIntel.ForagerColor, "сборщики"),
         (MapIcons.Get(MapIcon.Swarm), MapIntel.RaidColor, "рейд (размер — число)"),
         (MapIcons.Get(MapIcon.Swarm), MapIntel.SiegeColor, "штурм базы"),
+        (MapIcons.Get(MapIcon.Swarm), MapIntel.GiantColor(0), "великаны: A зелёные, B жёлтые, C розовые"),
         (MapIcons.Get(MapIcon.Dot), AntDotColor, "муравей в поле зрения"),
-        (MapIcons.Get(MapIcon.ThinRing), new Color(1f, 0.8f, 0.2f), "город муравьёв (контур)"),
         (MapIcons.Get(MapIcon.House), MapIntel.VillageColor, "деревня"),
         (MapIcons.Get(MapIcon.Town), TownSystem.ColNeutral, "посёлок"),
         (MapIcons.Get(MapIcon.Factory), TownSystem.ColNeutral, "завод"),

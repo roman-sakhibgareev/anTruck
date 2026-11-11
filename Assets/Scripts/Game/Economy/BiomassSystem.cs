@@ -95,6 +95,7 @@ public class BiomassSystem : MonoBehaviour
             var t = all[i];
             if (!CanCollect(t, xp)) continue;
             float radius = magnet && t.PlayerId != 0 ? 100000f : manual ? ManualPickupRadius : economy.pickupRadius * (t.Stats != null ? t.Stats.OrbPickupRadiusMultiplier : 1f);
+            if (t.Skills != null && t.Skills.MagnetActive) radius = Mathf.Max(radius, SkillInfo.MagnetRadius);   // magnet pull skill
             Vector3 d = t.transform.position - pos;
             float sq = d.x * d.x + d.z * d.z;
             if (sq < radius * radius && sq < bestSq)
@@ -306,7 +307,7 @@ public class BiomassSystem : MonoBehaviour
                     if (trail != null) { trail.Clear(); trail.emitting = true; }
                 }
                 p.attractTime += dt;
-                float step = economy.attractSpeed * (1f + p.attractTime * 3f) * (pulling ? 4f : 1f) * dt;
+                float step = economy.attractSpeed * (1f + p.attractTime * 3f) * (pulling ? 4f : 1f) * (p.collector.Skills != null && p.collector.Skills.MagnetActive ? SkillInfo.MagnetPullSpeed : 1f) * dt;
                 if (toTruck.magnitude <= step + 1f)
                 {
                     if (!pulling || fxBudget-- > 0)

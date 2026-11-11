@@ -116,8 +116,9 @@ public class DestructibleChunk : MonoBehaviour
         }
     }
 
-    // Moves a ground point (an ant of the given radius) out of the standing solid objects of this chunk, sliding along them.
-    public bool PushOut(ref Vector3 pos, float radius)
+    // Only trees stop an ant (it also slips round the trunk by 'side' metres, the way it was heading); every other solid object
+    // (fences, walls, houses, rocks, cars ...) is walked over: 'top' is raised to its upper surface under the ant.
+    public bool PushOut(ref Vector3 pos, float radius, ref float top, Vector3 move, float side)
     {
         if (grid == null) BuildGrid();
         if (grid.Count == 0 || !grid.TryGetValue(CellKey(Mathf.FloorToInt(pos.x / GridCell), Mathf.FloorToInt(pos.z / GridCell)), out var cell)) return false;
@@ -127,16 +128,37 @@ public class DestructibleChunk : MonoBehaviour
             int i = cell[k];
             if (destroyed != null && destroyed[i]) continue;
             var r = data.posR[i];
-            if (pos.y > r.y + data.height[i] || pos.y < r.y - 1.5f) continue;
             float a = data.yaw[i] * Mathf.Deg2Rad, c = Mathf.Cos(a), s = Mathf.Sin(a);
             float dx = pos.x - r.x, dz = pos.z - r.z;
             float lx = dx * c - dz * s, lz = dx * s + dz * c;
+            if (Kind(i) != DestructKind.Tree)
+            {
+                if (Mathf.Abs(lx) <= data.halfX[i] + 0.2f && Mathf.Abs(lz) <= data.halfZ[i] + 0.2f && pos.y >= r.y - 1.5f)
+                    top = Mathf.Max(top, r.y + data.height[i]);
+                continue;
+            }
+            if (pos.y > r.y + data.height[i] || pos.y < r.y - 1.5f) continue;
             float ox = data.halfX[i] + radius - Mathf.Abs(lx), oz = data.halfZ[i] + radius - Mathf.Abs(lz);
             if (ox <= 0f || oz <= 0f) continue;
+            float bx = pos.x, bz = pos.z;
             if (ox < oz) lx += lx >= 0f ? ox : -ox; else lz += lz >= 0f ? oz : -oz;
             pos.x = r.x + lx * c + lz * s;
             pos.z = r.z - lx * s + lz * c;
             moved = true;
+            if (side > 0f)
+            {
+                // Head-on into a trunk the push alone pins the ant: slide it along the trunk, the way it was already heading.
+                float nx = pos.x - bx, nz = pos.z - bz, nl = Mathf.Sqrt(nx * nx + nz * nz);
+                if (nl > 1e-4f)
+                {
+                    nx /= nl; nz /= nl;
+                    float tx = -nz, tz = nx;
+                    float along = tx * move.x + tz * move.z;
+                    if (Mathf.Abs(along) < 1e-3f) along = (i & 1) == 0 ? 1f : -1f;
+                    float sg = along >= 0f ? side : -side;
+                    pos.x += tx * sg; pos.z += tz * sg;
+                }
+            }
         }
         return moved;
     }

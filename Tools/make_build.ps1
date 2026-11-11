@@ -97,7 +97,7 @@ try {
 # --- zip (tar: Compress-Archive writes backslash entries) ---
 Push-Location Builds
 try {
-    & "$env:SystemRootSystem32	ar.exe" -a -cf "..\$zip" --exclude "*_DoNotShip" --exclude "*BackUpThisFolder*" --exclude SessionLogs anTruck
+    & (Join-Path $env:SystemRoot 'System32\tar.exe') -a -cf "..\$zip" --exclude "*_DoNotShip" --exclude "*BackUpThisFolder*" --exclude SessionLogs anTruck
     if ($LASTEXITCODE -ne 0) { throw 'tar failed' }
 } finally { Pop-Location }
 $mb = [math]::Round((Get-Item $zip).Length / 1MB, 1)

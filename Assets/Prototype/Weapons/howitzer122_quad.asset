@@ -16,7 +16,7 @@ MonoBehaviour:
   displayName: "\u0413\u0430\u0443\u0431\u0438\u0446\u0430 122 \u043C\u043C \u0441\u0447\u0435\u0442\u0432\u0435\u0440\u0451\u043D\u043D\u044B\u0439"
   model: {fileID: 3592771270709085781, guid: 497f5f6b97d9e8e45be1d2179736bf8a, type: 3}
   spacerClass: XL
-  barrelAxisHeight: 0.5699992
+  barrelAxisHeight: 0.5699998
   barrelReach: 4.28
   damage: 220
   pellets: 1
@@ -59,5 +59,10 @@ MonoBehaviour:
   recoil: 1.3499999
   minElevation: -40
   maxElevation: 40
-  baseProfile: []
-  standRadius: 0.08
+  baseProfile:
+  - {x: 0.037500024, y: 0.13750002, z: 0.99864906}
+  - {x: 0.43750003, y: 0.5375, z: 0.86956763}
+  - {x: 0.5375, y: 0.63750005, z: 0.87113965}
+  - {x: 0.63750005, y: 0.7375, z: 0.86716413}
+  - {x: 0.7375, y: 0.83750004, z: 0.89398044}
+  standRadius: 0.8120373

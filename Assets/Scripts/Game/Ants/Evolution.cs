@@ -2,31 +2,33 @@ using System;
 using UnityEngine;
 
 // Global ant evolution: the more ants the players kill, the stronger the new ones are.
-// Tier 0 = standard, 1 = green, 2 = blue, 3 = red, 4 = black. Every ant group (anthill and what it
+// Tier 0 = standard, 1 = green, 2 = blue, 3 = yellow, 4 = red, 5 = black, 6 = white. Every ant group (anthill and what it
 // sends out) has a tier it was born with; an anthill moves up to the current global tier when it lays
 // its next ant, new anthills start at the current one. The tier scales health and damage and
 // tints the models.
 public static class Evolution
 {
-    public const int MaxTier = 4;
+    public const int MaxTier = 6;
 
     // A tier is reached by EITHER path: killsForTier ant kills, OR mixedKills ant kills plus
     // mixedHills anthills destroyed (Docs/Design/ANTHILL_LEVELS_AND_EVOLUTION.md).
-    public static int[] killsForTier = { 0, 1000, 3000, 8000, 16000 };
-    public static int[] mixedKills   = { 0,  500, 1500, 3000,  6000 };
-    public static int[] mixedHills   = { 0,   10,   20,   30,    40 };
-    public static float[] hpMultiplier = { 1f, 1.6f, 2.5f, 4f, 6f };
-    public static float[] damageMultiplier = { 1f, 1.4f, 2f, 3f, 4f };
-    public static float[] speedMultiplier = { 1f, 1.1f, 1.2f, 1.3f, 1.5f };    // walking speed by tier
-    public static float[] rewardMultiplier = { 1f, 1.1f, 1.2f, 1.3f, 1.5f };   // bio and XP per kill by tier
-    public static readonly string[] names = { "обычные", "зелёные", "синие", "красные", "чёрные" };
+    public static int[] killsForTier = { 0,  800, 2400, 4800,  7000, 12500, 22000 };
+    public static int[] mixedKills   = { 0,  400, 1200, 2400,  3500,  5000,  8500 };
+    public static int[] mixedHills   = { 0,    8,   16,   24,    32,    40,    50 };
+    public static float[] hpMultiplier = { 1f, 1.6f, 2.5f, 3.2f, 4f, 6f, 9f };
+    public static float[] damageMultiplier = { 1f, 1.4f, 2f, 2.5f, 3f, 4f, 5.5f };
+    public static float[] speedMultiplier = { 1f, 1.1f, 1.2f, 1.25f, 1.3f, 1.5f, 1.65f };    // walking speed by tier
+    public static float[] rewardMultiplier = { 1f, 1.1f, 1.2f, 1.25f, 1.3f, 1.5f, 1.8f };   // bio and XP per kill by tier
+    public static readonly string[] names = { "обычные", "зелёные", "синие", "жёлтые", "красные", "чёрные", "белые" };
     public static readonly Color[] tints =
     {
         Color.white,
         new Color(0.55f, 1f, 0.5f),
         new Color(0.5f, 0.65f, 1f),
+        new Color(1f, 0.92f, 0.35f),
         new Color(1f, 0.4f, 0.35f),
         new Color(0.3f, 0.3f, 0.35f),
+        new Color(1f, 1f, 1f),
     };
 
     // Debug: fixed global tier (-1 = from kills).
@@ -99,15 +101,17 @@ public static class Evolution
     public static float RewardMult(int tier) => rewardMultiplier[Mathf.Clamp(tier, 0, MaxTier)];
     public static Color Tint(int tier) => tints[Mathf.Clamp(tier, 0, MaxTier)];
 
-    // Stripe paint of an evolved ant (zebra / tiger look over the natural colour); tier 4+ = black.
+    // Stripe paint of an evolved ant (zebra / tiger look over the natural colour); tier 5 = black, 6 = white.
     public static Color StripeColor(int tier)
     {
         switch (tier)
         {
             case 1: return new Color(0.2f, 0.9f, 0.15f);
             case 2: return new Color(0.15f, 0.35f, 1f);
-            case 3: return new Color(0.95f, 0.1f, 0.08f);
-            default: return tier >= 4 ? new Color(0.03f, 0.03f, 0.04f) : Color.white;
+            case 3: return new Color(1f, 0.85f, 0.05f);
+            case 4: return new Color(0.95f, 0.1f, 0.08f);
+            case 5: return new Color(0.03f, 0.03f, 0.04f);
+            default: return Color.white;
         }
     }
     // Share of the body covered by stripes: grows with the tier.

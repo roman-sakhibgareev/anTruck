@@ -40,5 +40,6 @@ MonoBehaviour:
     bodyMass: 0
     markWidthMul: 1
   orbRadiusBonus: 0.15
+  skillRadiusBonus: 0
   reviveCharges: 0
   nvgLevel: 0

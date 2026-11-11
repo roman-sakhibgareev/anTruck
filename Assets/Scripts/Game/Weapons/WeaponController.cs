@@ -292,7 +292,7 @@ public class WeaponController : MonoBehaviour
             if (truckWeapon && !Ignoring)
             {
                 var forced = TargetSwitch.Current;
-                if (forced != null && forced != antTarget && CanEngage(forced.AimPoint, range))
+                if (forced != null && forced != antTarget && CanEngage(forced.AimPoint, range, BodyReach(forced)))
                 {
                     SetTarget(forced);
                 }
@@ -401,7 +401,7 @@ public class WeaponController : MonoBehaviour
         if (preAimTimer > 0f) return preAim;
         preAimTimer = 0.25f;
         float wide = range + Mathf.Max(range * PreAimMargin, PreAimMinExtra);
-        preAim = ants.FindNearest(PivotPosition, wide, b => CanEngage(b.AimPoint, wide));
+        preAim = ants.FindNearest(PivotPosition, wide, b => CanEngage(b.AimPoint, wide, BodyReach(b)));
         if (preAim != null) preAimId = preAim.id;
         return preAim;
     }
@@ -522,11 +522,15 @@ public class WeaponController : MonoBehaviour
 
     bool Ignoring => truckWeapon && DebugOptions.TurretIgnoresAnts;
 
+    public static bool TestManualSeeker;   // dev perf test: manual shots keep the free seeker
+    public static bool TestTrigger;   // dev perf test (RocketStressTest): holds the manual trigger
+
     // Left mouse button, only while the mouse steers the camera (no menu / garage / pause under the cursor).
     static bool TriggerHeld
     {
         get
         {
+            if (TestTrigger) return true;
             var mouse = Mouse.current;
             return mouse != null && mouse.leftButton.isPressed && Cursor.lockState == CursorLockMode.Locked;
         }
@@ -581,7 +585,7 @@ public class WeaponController : MonoBehaviour
 
     void ValidateTargets(float range)
     {
-        if (antTarget != null && (Ignoring || !antTarget.alive || antTarget.id != antTargetId || !CanEngage(antTarget.AimPoint, range)))
+        if (antTarget != null && (Ignoring || !antTarget.alive || antTarget.id != antTargetId || !CanEngage(antTarget.AimPoint, range, BodyReach(antTarget))))
         {
             antTarget = null;
             targetLost = true;
@@ -592,7 +596,7 @@ public class WeaponController : MonoBehaviour
 
     AntManager.Ant PickCandidate(AntManager ants, float range)
     {
-        Func<AntManager.Ant, bool> reachable = b => CanEngage(b.AimPoint, range);
+        Func<AntManager.Ant, bool> reachable = b => CanEngage(b.AimPoint, range, BodyReach(b));
         if (TargetSelector != null) return TargetSelector(PivotPosition, range, reachable);
         if (truckWeapon && TargetModes.Current != TargetMode.Closest)
             return ants.FindByHealth(PivotPosition, range, reachable, TargetModes.Current == TargetMode.Fattest);
@@ -628,7 +632,7 @@ public class WeaponController : MonoBehaviour
             Vector3 d = a.AimPoint - from;
             if (d.x * d.x + d.z * d.z > limit * limit) continue;
             float angle = Vector3.Angle(forward, d);
-            if (angle < bestAngle && CanEngage(a.AimPoint, range)) { best = a; bestAngle = angle; }
+            if (angle < bestAngle && CanEngage(a.AimPoint, range, BodyReach(a))) { best = a; bestAngle = angle; }
         }
         return best;
     }
@@ -715,7 +719,7 @@ public class WeaponController : MonoBehaviour
     }
 
     // Target switch: could this weapon engage the ant right now (range, elevation limits, hangar)?
-    public bool CanTarget(AntManager.Ant ant, float rangeScale = 1f) => weapon != null && Stats != null && !Ignoring && CanEngage(ant.AimPoint, Stats.Range * rangeScale);
+    public bool CanTarget(AntManager.Ant ant, float rangeScale = 1f) => weapon != null && Stats != null && !Ignoring && CanEngage(ant.AimPoint, Stats.Range * rangeScale, BodyReach(ant));
 
     // Truck weapons cannot see through the base walls / a closed gate: no targets behind them unless
     // the line passes over the wall top (towers shoot from above, so they are not checked).
@@ -748,10 +752,14 @@ public class WeaponController : MonoBehaviour
     }
 
     // In range and inside the elevation limits (not in the dead zone next to the truck).
-    bool CanEngage(Vector3 point, float range)
+    // Giants are huge: the range counts to their body edge, not their centre (the gun used to wake only when the truck was under them).
+    static float BodyReach(AntManager.Ant a) => a.role.IsGiant ? a.Radius : 0f;
+
+    bool CanEngage(Vector3 point, float range, float bodyReach = 0f)
     {
         Vector3 d = point - PivotPosition;
-        if (d.x * d.x + d.z * d.z > range * range) return false;
+        float reach = range + bodyReach;
+        if (d.x * d.x + d.z * d.z > reach * reach) return false;
         if (BlockedByHangar(point)) return false;
         if (BlockedByBaseWall(point)) return false;
         if (BlockedByTerrain(point)) return false;
@@ -863,7 +871,7 @@ public class WeaponController : MonoBehaviour
                 bool crit = critMul > 1f;
                 float shotDamage = damage * critMul;
                 bool freePierce = weapon.piercingChance > 0f && rng.NextDouble() < weapon.piercingChance;
-                projectiles.Fire(weapon, ownerId, muzzle.position, SpreadDirection(forward, Stats.Spread), shotDamage, range, ammo, crit, freePierce, antTarget);
+                projectiles.Fire(weapon, ownerId, muzzle.position, SpreadDirection(forward, Stats.Spread), shotDamage, range, ammo, crit, freePierce, antTarget, truckWeapon && TruckWeapons.ManualAim && !TestManualSeeker);
             }
             if (truckWeapon) EjectCasing(muzzle);   // one stream of brass per barrel
             if (k < barrels - 1) projectiles.MuzzleFlash(muzzle.position, forward, weapon.muzzleFlashSize * flashScale);
@@ -979,7 +987,7 @@ public class WeaponController : MonoBehaviour
             float along = Vector3.Dot(d, forward);
             if (along <= 0f) continue;
             float off = (d - forward * along).magnitude;
-            if (off <= a.Radius * slewHitRadii + along * spreadTan && CanEngage(a.AimPoint, range)) return true;
+            if (off <= a.Radius * slewHitRadii + along * spreadTan && CanEngage(a.AimPoint, range, BodyReach(a))) return true;
         }
         return false;
     }

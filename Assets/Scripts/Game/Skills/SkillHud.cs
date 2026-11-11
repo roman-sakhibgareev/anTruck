@@ -107,6 +107,8 @@ public class SkillHud : MonoBehaviour
             bool owned = skills.Owns(t);
             if (c.root.activeSelf != owned) c.root.SetActive(owned);
             if (!owned) continue;
+            // The procedural glyph texture can be unloaded (scene change / asset cleanup): rebuild it instead of a blank cell.
+            if (c.icon.sprite == null) c.icon.sprite = SkillIcons.Get(t);
             c.plate.rectTransform.anchoredPosition = new Vector2(x, 22f);
             x += CellSize + Gap;
 

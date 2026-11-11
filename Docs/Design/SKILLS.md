@@ -86,3 +86,5 @@
 - 2026-10-28: two always-available skills appended to `SkillType` (`Repair` key Y, `Unstuck` key U; `SkillInfo.AlwaysOwned`, not in the card pool, not bought). Repair: clears `TruckDamage` zones/dents (not HP), only while the truck stands (< 0.6 m/s, moving cancels it with no cooldown); level 1..4 (use 20/15/10/5 s, cooldown 60/45/30/15 s) bought in the garage Skills page for 600/1500/3500 bio, level in `TruckState.repairLevel` (0 = 1), cooldown starts when the repair finishes. Unstuck: 5 s channel, no cooldown, then moves the truck 3.2 m right (left if blocked) onto the ground + 1.2 m, upright, at rest. Compiled/tested: NO (editor was shared and busy).
 - 2026-10-28: skill icons: `SkillIcons.cs` draws 7 procedural white glyphs (64 px, supersampled, tinted by `SkillInfo.Color`) shown on the HUD plates under the cooldown sweep. Not compiled/looked at yet; garage list has no icons.
 - 2026-11-08: level bonus (+0.7% damage / skill damage / max HP per level) and caltrops buff (dps 2->8, bleed 2->5): see LEVEL_BONUS.md.
+
+- 2026-11-12: AoE of every skill x1.5. New skill Magnet (key Ё, 450 bio, 90 s cd): BiomassSystem pulls all orbs within 80 m for 10 s.

@@ -195,7 +195,8 @@ public class Ps1WorldApplier : MonoBehaviour
             var tile = Ps1Style.Tile(GroundTile(name));
             if (tile != null) { copy.diffuseTexture = tile; copy.tileSize = new Vector2(6.25f, 6.25f); copy.tileOffset = Vector2.zero; }
             // Wheat stubble: warm straw tint over the dry-hill tile (Docs/Design/FOLIAGE.md).
-            copy.diffuseRemapMax = name == "Wheat" ? new Vector4(1.35f, 1.18f, 0.6f, 1f) : Vector4.one;
+            // Roads: lighter, sandier gravel so they read against the grass and the brown dirt patches.
+            copy.diffuseRemapMax = name == "Wheat" ? new Vector4(1.35f, 1.18f, 0.6f, 1f) : name == "Road" ? new Vector4(1.7f, 1.6f, 1.25f, 1f) : Vector4.one;
             copy.diffuseRemapMin = Vector4.zero;
             copy.normalMapTexture = null;
             copy.maskMapTexture = null;

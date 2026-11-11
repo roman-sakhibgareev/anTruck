@@ -66,7 +66,7 @@ public static class Cards
         UpgradeType.AmmoCapacity,
     };
     public static readonly UpgradeType[] SkillMobility = { UpgradeType.NitroCooldown, UpgradeType.NitroDuration };
-    public static readonly UpgradeType[] SkillDefence = { UpgradeType.FrostCooldown, UpgradeType.FrostRadius, UpgradeType.FrostDuration };
+    public static readonly UpgradeType[] SkillDefence = { UpgradeType.FrostCooldown, UpgradeType.FrostRadius, UpgradeType.FrostDuration, UpgradeType.PlateDurability };
 
     public static UpgradeType[] SkillsOf(CardCategory c) => c == CardCategory.Firepower ? SkillFirepower : c == CardCategory.Mobility ? SkillMobility : SkillDefence;
 
@@ -213,6 +213,7 @@ public static class Cards
             case UpgradeType.BlastRadius: return "Радиус взрыва";
             case UpgradeType.DotDuration: return "Яд и огонь: длительность";
             case UpgradeType.AmmoCapacity: return "Ёмкость боекомплекта";
+            case UpgradeType.PlateDurability: return "Прочность плит";
             default: return t.ToString();
         }
     }
@@ -266,6 +267,7 @@ public static class Cards
             case UpgradeType.BlastRadius: return $"+{p}% к радиусу взрыва фугасных патронов";
             case UpgradeType.DotDuration: return $"+{p}% ко времени действия яда и огня патронов";
             case UpgradeType.AmmoCapacity: return $"+{p}% к ёмкости магазина оружия";
+            case UpgradeType.PlateDurability: return $"+{p}% к числу ударов, которые держат плиты брони (из улучшений брони)";
             default: return $"+{p}%";
         }
     }

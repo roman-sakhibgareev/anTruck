@@ -2,11 +2,11 @@ using UnityEngine;
 
 // The four truck skills bought in the garage ("Умения") and used with a hotkey. All numbers live here
 // (first guesses, see Docs/Design/SKILLS.md). TruckSkills runs them.
-public enum SkillType { Caltrops, FrostNova, Thunder, Nitro, FireNova, Repair, Unstuck }
+public enum SkillType { Caltrops, FrostNova, Thunder, Nitro, FireNova, Repair, Unstuck, Magnet }
 
 public static class SkillInfo
 {
-    public const int Count = 7;
+    public const int Count = 8;
 
     // Repair and Unstuck are always available (never bought, never in the level-up card pool). Docs/Design/SKILLS.md.
     public static bool AlwaysOwned(SkillType t) => t == SkillType.Repair || t == SkillType.Unstuck;
@@ -19,24 +19,24 @@ public static class SkillInfo
     // ---------- Caltrops ----------
     public const float CaltropsDropSeconds = 5f;    // the truck drops caltrops for this long
     public const float CaltropsPatchLife = 10f;     // each patch stays this long
-    public const float CaltropsPatchRadius = 1.6f;
+    public const float CaltropsPatchRadius = 2.4f;     // x1.5 (2026-11-12)
     public const float CaltropsSpacing = 1.8f;      // metres of travel between two patches
     public const float CaltropsDps = 8f;            // damage per second to an ant standing on a patch
     public const float CaltropsTick = 0.5f;
 
     // ---------- Frost nova ----------
-    public const float FrostRadius = 5.2f;          // about one truck length (diameter = 2 lengths)
+    public const float FrostRadius = 7.8f;          // x1.5 (2026-11-12), was 5.2
     public const float FrostStun = 2f;
     public const float FrostSlow = 5f;              // after the stun
 
     // ---------- Fire nova ----------
-    public const float FireNovaRadius = 5.2f;       // same circle as the frost nova
+    public const float FireNovaRadius = 7.8f;       // same circle as the frost nova
     public const float FireNovaSeconds = 5f;        // burn time (fire ammo burns 3 s); damage per second = AmmoInfo.FireDps (1 stack)
     public const float FireNovaCooldownFactor = 1.25f;   // x the frost nova cooldown
     public const float FireNovaPriceFactor = 1.25f;      // x the frost nova price
 
     // ---------- Truck thunder ----------
-    public const float ThunderRadius = 15.6f;       // about three truck lengths
+    public const float ThunderRadius = 23.4f;       // x1.5 (2026-11-12), was 15.6
     public const float ThunderDamage = 100f;
     public const float ThunderStun = 1f;
     public const float ThunderDaze = 2f;
@@ -60,6 +60,11 @@ public static class SkillInfo
     public const float NitroSeconds = 5f;
     public const float NitroPower = 1.3f;           // engine power factor (gearing top speed and torque curve, see CarController); limiters are off meanwhile
 
+    // ---------- Magnet pull ----------
+    public const float MagnetRadius = 80f;          // every orb inside this radius flies to the truck
+    public const float MagnetSeconds = 10f;
+    public const float MagnetPullSpeed = 3f;        // x the normal orb attract speed while it is active
+
     public static string Name(SkillType t)
     {
         switch (t)
@@ -70,6 +75,7 @@ public static class SkillInfo
             case SkillType.FireNova: return "Огненная волна";
             case SkillType.Repair: return "Ремонт дефектов";
             case SkillType.Unstuck: return "Вытащить грузовик";
+            case SkillType.Magnet: return "Магнит-притяжка";
             default: return "Нитро";
         }
     }
@@ -85,6 +91,7 @@ public static class SkillInfo
             case SkillType.FireNova: return "ОГОНЬ";
             case SkillType.Repair: return "РЕМОНТ";
             case SkillType.Unstuck: return "ЗАСТРЯЛ";
+            case SkillType.Magnet: return "МАГНИТ";
             default: return "НИТРО";
         }
     }
@@ -99,6 +106,7 @@ public static class SkillInfo
             case SkillType.FireNova: return "N";
             case SkillType.Repair: return "Y";
             case SkillType.Unstuck: return "U";
+            case SkillType.Magnet: return "Ё";
             default: return "B";
         }
     }
@@ -114,12 +122,13 @@ public static class SkillInfo
             case SkillType.Thunder: return 1200;
             case SkillType.Repair: return RepairPrices[1];   // price of the first upgrade; see WorldActions.TryUpgradeRepair
             case SkillType.Unstuck: return 0;
+            case SkillType.Magnet: return 450;
             case SkillType.FireNova: return Mathf.RoundToInt(BasePrice(SkillType.FrostNova) * FireNovaPriceFactor);
             default: return 265;
         }
     }
 
-    public static float BaseCooldown(SkillType t) => t == SkillType.Repair ? RepairCooldown(1) : t == SkillType.Unstuck ? 0f : t == SkillType.Thunder ? 240f : t == SkillType.FireNova ? 120f * FireNovaCooldownFactor : 120f;
+    public static float BaseCooldown(SkillType t) => t == SkillType.Repair ? RepairCooldown(1) : t == SkillType.Unstuck ? 0f : t == SkillType.Thunder ? 240f : t == SkillType.Magnet ? 90f : t == SkillType.FireNova ? 120f * FireNovaCooldownFactor : 120f;
 
     public static Color Color(SkillType t)
     {
@@ -131,6 +140,7 @@ public static class SkillInfo
             case SkillType.FireNova: return new Color(1f, 0.4f, 0.1f);
             case SkillType.Repair: return new Color(0.45f, 0.9f, 0.5f);
             case SkillType.Unstuck: return new Color(0.9f, 0.9f, 0.45f);
+            case SkillType.Magnet: return new Color(0.4f, 0.95f, 0.75f);
             default: return new Color(1f, 0.6f, 0.15f);
         }
     }
@@ -155,6 +165,8 @@ public static class SkillInfo
                        $"Уровень 1: {RepairUseSeconds(1):0} с, перезарядка {RepairCooldown(1):0} с; уровень 4: {RepairUseSeconds(4):0} с и {RepairCooldown(4):0} с. Улучшается в гараже.";
             case SkillType.Unstuck:
                 return $"{UnstuckSeconds:0} с, затем грузовик переносится на {UnstuckSide:0.#} м вправо (или влево) и чуть приподнимается над землёй. Без перезарядки и улучшений.";
+            case SkillType.Magnet:
+                return $"{MagnetSeconds:0} с все сферы биомассы и опыта в радиусе {MagnetRadius:0} м сами летят к грузовику (быстрее обычного ×{MagnetPullSpeed:0}). Перезарядка {BaseCooldown(t) / 60f:0.#} мин.";
             default:
                 return $"{NitroSeconds:0} с: мощность двигателя +{(NitroPower - 1f) * 100f:0}%, ограничители скорости и оборотов сняты. Перезарядка {BaseCooldown(t) / 60f:0} мин.";
         }
@@ -171,7 +183,8 @@ public static class SkillInfo
             case SkillType.Thunder: return new[] { UpgradeType.ThunderCooldown, UpgradeType.ThunderRadius };
             case SkillType.FireNova: return new[] { UpgradeType.FireCooldown, UpgradeType.FireRadius, UpgradeType.FireDuration };
             case SkillType.Repair:
-            case SkillType.Unstuck: return new UpgradeType[0];
+            case SkillType.Unstuck:
+            case SkillType.Magnet: return new UpgradeType[0];
             default: return new[] { UpgradeType.NitroCooldown, UpgradeType.NitroDuration };
         }
     }

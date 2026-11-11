@@ -24,13 +24,16 @@ public class TruckSkills : MonoBehaviour
     readonly List<AntManager.Ant> hits = new List<AntManager.Ant>();
     readonly HashSet<AntManager.Ant> unique = new HashSet<AntManager.Ant>();
     float caltropsLeft, nitroLeft, caltropsTick;
-    float repairLeft, repairTotal, unstuckLeft;
+    float repairLeft, repairTotal, unstuckLeft, magnetLeft;
     Vector3 lastDrop;
     bool dropped;
     float nitroTotal, caltropsTotal;
     GameObject nitroFx;
 
     public event Action Changed;
+
+    // Magnet pull (SkillInfo.Magnet*): BiomassSystem asks while it picks a collector for an orb.
+    public bool MagnetActive => magnetLeft > 0f;
 
     // ---------- State ----------
 
@@ -75,7 +78,7 @@ public class TruckSkills : MonoBehaviour
         State.skillsOwned = 0;
         State.repairLevel = 0;
         State.skillCooldowns = new float[SkillInfo.Count];
-        caltropsLeft = nitroLeft = repairLeft = unstuckLeft = 0f;
+        caltropsLeft = nitroLeft = repairLeft = unstuckLeft = magnetLeft = 0f;
         EndNitro();
         ClearPatches();
         Changed?.Invoke();
@@ -104,9 +107,9 @@ public class TruckSkills : MonoBehaviour
 
     // Seconds the effect has left (0 = not running).
     public float ActiveLeft(SkillType t) => t == SkillType.Caltrops ? caltropsLeft : t == SkillType.Nitro ? nitroLeft
-                                          : t == SkillType.Repair ? repairLeft : t == SkillType.Unstuck ? unstuckLeft : 0f;
+                                          : t == SkillType.Repair ? repairLeft : t == SkillType.Unstuck ? unstuckLeft : t == SkillType.Magnet ? magnetLeft : 0f;
     public float ActiveTotal(SkillType t) => t == SkillType.Caltrops ? caltropsTotal : t == SkillType.Nitro ? nitroTotal
-                                           : t == SkillType.Repair ? repairTotal : t == SkillType.Unstuck ? SkillInfo.UnstuckSeconds : 0f;
+                                           : t == SkillType.Repair ? repairTotal : t == SkillType.Unstuck ? SkillInfo.UnstuckSeconds : t == SkillType.Magnet ? SkillInfo.MagnetSeconds : 0f;
     public bool Ready(SkillType t) => Owns(t) && Cooldown(t) <= 0f;
 
     // ---------- Card factors ----------
@@ -150,7 +153,7 @@ public class TruckSkills : MonoBehaviour
 
         if (!Entity.IsAlive)
         {
-            repairLeft = unstuckLeft = 0f;
+            repairLeft = unstuckLeft = magnetLeft = 0f;
             if (caltropsLeft > 0f || nitroLeft > 0f) { caltropsLeft = nitroLeft = 0f; EndNitro(); }
         }
         else
@@ -160,6 +163,7 @@ public class TruckSkills : MonoBehaviour
             UpdateNitro(dt);
             UpdateRepair(dt);
             UpdateUnstuck(dt);
+            if (magnetLeft > 0f) magnetLeft = Mathf.Max(0f, magnetLeft - dt);
         }
         UpdatePatches(dt);
     }
@@ -177,6 +181,7 @@ public class TruckSkills : MonoBehaviour
         if (kb.nKey.wasPressedThisFrame) Activate(SkillType.FireNova);
         if (kb.yKey.wasPressedThisFrame) Activate(SkillType.Repair);
         if (kb.uKey.wasPressedThisFrame) Activate(SkillType.Unstuck);
+        if (kb.backquoteKey.wasPressedThisFrame) Activate(SkillType.Magnet);
     }
 
     // Uses the skill if it is bought, off cooldown and the truck is free to act. Returns true when it fired.
@@ -204,6 +209,11 @@ public class TruckSkills : MonoBehaviour
                 repairLeft = repairTotal = SkillInfo.RepairUseSeconds(RepairLevel);
                 Changed?.Invoke();
                 return true;
+            case SkillType.Magnet:
+                if (magnetLeft > 0f) return false;
+                magnetLeft = SkillInfo.MagnetSeconds;
+                SkillFx.Nova(transform.position, SkillInfo.MagnetRadius, new Color(0.4f, 0.95f, 0.75f, 0.3f), 0.8f);
+                break;
             case SkillType.Unstuck:
                 if (unstuckLeft > 0f) return false;
                 unstuckLeft = SkillInfo.UnstuckSeconds;

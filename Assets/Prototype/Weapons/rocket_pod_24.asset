@@ -22,8 +22,9 @@ MonoBehaviour:
   pellets: 1
   fireRate: 0.8
   range: 78
+  opticsBonus: {x: 0, y: 0, z: 0}
   spread: 2.5
-  turnSpeedMultiplier: 0.3
+  turnSpeedMultiplier: 0.42
   baseTurnSpeed: 120
   pitchSpeedFactor: 0.75
   falloffStart: 0
@@ -39,7 +40,7 @@ MonoBehaviour:
   guideTurnRate: 90
   guideCone: 35
   magazine: 2
-  reloadTime: 5
+  reloadTime: 4.5
   spinSpeed: 0
   coaxCount: 0
   salvo: 0

@@ -11,7 +11,7 @@ public class Sfx : MonoBehaviour
         Explosion, Pickup, LevelUp, Click, Evolve, AnthillDestroyed, Unload,
         // Recorded banks (Resources/Sfx, CC0, see SFX_AND_LICENSES.md); synthesized fallback when the files are missing.
         ShotRifle, ShotAuto, ShotCannon, ShotBig, ShotRocket, ExplosionSmall, ExplosionBig,
-        DeathMid, DeathGiga, SplashSmall, SplashBig, Chatter, ChatterGiga, Count,
+        DeathMid, DeathGiga, SplashSmall, SplashBig, Chatter, ChatterGiga, LaunchWhoosh, Count,
     }
 
     const int SampleRate = 22050;
@@ -135,6 +135,7 @@ public class Sfx : MonoBehaviour
         Make(Id.ShotCannon, 0.4f, 0.7f, 0.08f, ShotSample(0.7f), maxDist: 340f);
         Make(Id.ShotBig, 0.6f, 0.9f, 0.1f, ShotSample(0.4f), maxDist: 420f);
         Make(Id.ShotRocket, 1.1f, 0.7f, 0.06f, RocketSample(), maxDist: 380f);
+        Make(Id.LaunchWhoosh, 3.6f, 0.9f, 0.5f, LaunchWhooshSample(), maxDist: 900f);
         Make(Id.ExplosionSmall, 0.4f, 0.8f, 0.05f, ExplosionSample(0.4f, 90f), maxDist: 300f);
         Make(Id.ExplosionBig, 1.4f, 1f, 0.15f, ExplosionSample(1.4f, 50f), maxDist: 520f);
 
@@ -369,6 +370,21 @@ public class Sfx : MonoBehaviour
             band += (low - band) * 0.5f;
             float thump = Mathf.Sin(2f * Mathf.PI * 70f * t * Mathf.Exp(-t * 3f)) * Mathf.Exp(-t * 12f);
             return (band * 1.5f * swell + thump * 0.9f) * 0.8f;
+        };
+    }
+
+    // Missile leaving the silo: rumbling roar that swells, then a hissing fade as it climbs away.
+    Wave LaunchWhooshSample()
+    {
+        float low = 0f, band = 0f;
+        return (t, d) =>
+        {
+            float swell = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01(t / 0.9f)) * Mathf.Exp(-Mathf.Max(0f, t - 1.2f) * 0.9f);
+            low += (Noise() - low) * Mathf.Lerp(0.12f, 0.45f, Mathf.Clamp01(t / 2.5f));   // darker roar that brightens into a hiss
+            band += (low - band) * 0.4f;
+            float rumble = Mathf.Sin(2f * Mathf.PI * 48f * t) * 0.35f * Mathf.Exp(-Mathf.Max(0f, t - 0.8f) * 1.2f);
+            float edge = Mathf.Clamp01((d - t) / 0.4f);
+            return (band * 2.2f + rumble) * swell * edge * 0.8f;
         };
     }
 

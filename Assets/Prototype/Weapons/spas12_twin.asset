@@ -22,6 +22,7 @@ MonoBehaviour:
   pellets: 8
   fireRate: 2.5
   range: 28
+  opticsBonus: {x: 0, y: 0, z: 0}
   spread: 11.5
   turnSpeedMultiplier: 1.3499999
   baseTurnSpeed: 120

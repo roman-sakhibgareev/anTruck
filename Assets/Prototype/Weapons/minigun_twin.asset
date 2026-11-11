@@ -16,12 +16,13 @@ MonoBehaviour:
   displayName: "\u041C\u0438\u043D\u0438\u0433\u0430\u043D \u0441\u0434\u0432\u043E\u0435\u043D\u043D\u044B\u0439"
   model: {fileID: 8767792977977109247, guid: ce4ddfb7714594b4b8c94e4b161f891f, type: 3}
   spacerClass: S
-  barrelAxisHeight: 0.41999984
+  barrelAxisHeight: 0.41999948
   barrelReach: 0.62
   damage: 2
   pellets: 1
   fireRate: 50
   range: 25
+  opticsBonus: {x: 0, y: 0, z: 0}
   spread: 6.8999996
   turnSpeedMultiplier: 0.80999994
   baseTurnSpeed: 120
@@ -59,10 +60,9 @@ MonoBehaviour:
   minElevation: -40
   maxElevation: 40
   baseProfile:
-  - {x: -0.57999045, y: -0.47999045, z: 0.092755914}
-  - {x: -0.07999044, y: 0.020009562, z: 0.4234653}
-  - {x: 0.120009564, y: 0.22000957, z: 0.30805844}
-  - {x: 0.22000957, y: 0.32000956, z: 0.30805844}
-  - {x: 0.32000956, y: 0.42000955, z: 0.30701822}
-  - {x: 0.42000955, y: 0.5200096, z: 0.30930156}
-  standRadius: 0.092755914
+  - {x: 0.004999995, y: 0.105, z: 0.085000016}
+  - {x: 0.205, y: 0.305, z: 0.11}
+  - {x: 0.305, y: 0.405, z: 0.4669047}
+  - {x: 0.405, y: 0.505, z: 0.43185645}
+  - {x: 0.505, y: 0.605, z: 0.46444187}
+  standRadius: 0.085000016

@@ -12,6 +12,24 @@ public partial class AnthillSystem
         if (si < 0) return pos;
         var site = sites[si];
         if (site.kind == PoiKind.Village) return pos;
+        // Buildings come first: a spot already on a live building stays (FindPoiSpot checked the spacing); otherwise the
+        // live building nearest the centre that has room. IsFreeSite below rejects scenery, so it only finds ground
+        // NEXT to buildings.
+        var onB = PoiSystem.Nearest(pos);
+        if (onB != null && !onB.Ruined && FlatDistance(onB.transform.position, pos) < 6f) return pos;
+        Vector3 cen = new Vector3(site.center.x, 0f, site.center.y);
+        PoiBuilding best = null;
+        float bestD = float.MaxValue;
+        foreach (var pb in PoiSystem.Buildings)
+        {
+            if (pb == null || pb.Ruined) continue;
+            Vector3 bp = pb.transform.position; bp.y = 0f;
+            if (FlatDistance(bp, cen) > Mathf.Max(30f, site.radius)) continue;
+            float d = FlatDistance(bp, cen);
+            if (d >= bestD || TownSystem.BlocksSettle(bp) || !PoiSpotFree(bp)) continue;
+            best = pb; bestD = d;
+        }
+        if (best != null) { Vector3 bp = best.transform.position; bp.y = 0f; return bp; }
         Vector3 c = new Vector3(site.center.x, 0f, site.center.y);
         float reach = Mathf.Max(30f, site.radius);
         float hillR = settings.MaxDiameter * 0.5f;

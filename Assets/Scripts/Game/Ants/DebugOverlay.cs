@@ -147,7 +147,11 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Штаб: ядерный удар на 400 м впереди (6 с)", () => CommandCenter.DebugStrikeAhead(WarheadKind.Nuke));
         AddButton(() => "Штаб: Искандер на 400 м впереди (6 с)", () => CommandCenter.DebugStrikeAhead(WarheadKind.Iskander));
         AddButton(() => "Штаб: кассетная на 400 м впереди (6 с)", () => CommandCenter.DebugStrikeAhead(WarheadKind.Cluster));
+        AddButton(() => "Штаб: ядерная Mk2 на 400 м впереди (6 с)", () => CommandCenter.DebugStrikeAhead(WarheadKind.NukeMk2));
+        AddButton(() => "Штаб: Искандер Mk2 на 400 м впереди (6 с)", () => CommandCenter.DebugStrikeAhead(WarheadKind.IskanderMk2));
+        AddButton(() => "Штаб: кассетная Mk2 на 400 м впереди (8 с)", () => CommandCenter.DebugStrikeAhead(WarheadKind.ClusterMk2));
         AddButton(() => "Штаб: сбросить перезарядку", CommandCenter.DebugResetCooldown);
+        AddButton(() => BaseCameras.Instance != null ? $"Камеры: ур. {BaseCameras.Instance.Tier} (след.)" : "Камеры: нет базы", BaseCameras.DebugCycle);
         AddButton(() => BaseRadar.Instance != null ? $"Радар: ур. {BaseRadar.Instance.Tier} (след.)" : "Радар: нет базы", BaseRadar.DebugCycle);
         AddToggle(() => BiomassSystem.MergeEnabled, v => BiomassSystem.MergeEnabled = v, "Слияние сфер");
         AddButton(() => { var b = GameManager.Instance?.biomass; return b == null ? "Сфер: -" : $"Сфер: {b.ActiveCount} (слито {b.MergedCount}); +300 тест"; }, () => GameManager.Instance?.biomass?.DebugStress(GameManager.Instance.LocalTruck, 300));
@@ -300,7 +304,7 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Повредить стены (−40%)", options.DamageWalls);
         AddButton(() => "Починить базу", options.RepairBase);
         AddButton(() => $"Башни: {(BaseDefense.Instance != null && BaseDefense.Instance.Towers != null && BaseDefense.Instance.Towers.Towers.Count > 0 ? BaseDefense.Instance.Towers.Towers[0].WeaponName : "-")} → след.", options.TowersLevelUp);
-        AddButton(() => $"Стены: ур. {(BaseDefense.Instance != null ? BaseDefense.Instance.WallTier : 0)} → +1", options.WallsTierUp);
+        AddButton(() => $"Стены: Mk{(BaseDefense.Instance != null ? BaseDefense.Instance.WallTier : 0)} → +1", options.WallsTierUp);
 
         Group("Баланс");
         AddSlider(() => $"Злость муравьёв x{Balance.Anger:0.00}", () => Balance.Anger, v => Balance.Anger = v, Balance.AngerMin, Balance.AngerMax);

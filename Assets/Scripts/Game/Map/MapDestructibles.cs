@@ -36,7 +36,7 @@ public static class MapDestructibles
             pieceImpulse = impulse, pieceMass = pmass, fxStrength = fx, bursts = bursts, density = density, metal = metal, soft = soft, ruin = ruin };
 
     // Truck momentum references: GAZ-53 (3.2 t) at 9 m/s = 29k, ZIL-131 (6.1 t) at 12 m/s = 74k, KrAZ (11 t) at 18 m/s = 200k.
-    static readonly KindParams[] table =
+    static readonly KindParams[] table = Ease(new KindParams[]
     {
         /* Fence    */ K(25f,   5f,  0f,     8000f,   0.1f, 0.92f, 4,  new Vector3(0.7f, 0.1f, 0.08f),   3f, 0.6f, 0.4f),
         /* Tree     */ K(100f,  10f, 0f,     40000f,  0.8f, 0.55f, 6,  new Vector3(0.35f, 0.35f, 1.1f),  4f, 2f,   0.7f),
@@ -54,7 +54,22 @@ public static class MapDestructibles
         /* Prop     */ K(40f,   5f,  0f,     4000f,   0.2f, 0.93f, 4,  new Vector3(0.3f, 0.08f, 0.2f),   3f, 0.6f, 0.4f),
         /* ConcreteWall */ K(300f, 12f, 0f,  55000f,  0.7f, 0.55f, 6,  new Vector3(0.6f, 0.4f, 0.15f),   4f, 2f,   0.9f, 2),
         /* DirtMound    */ K(400f, 8f,  0f,  45000f,  0.5f, 0.6f,  6,  new Vector3(0.5f, 0.4f, 0.5f),    3f, 1.5f, 0.8f, 2),
-    };
+    });
+
+    // Small props (fence, barrel, crate, haystack, bush, gate, junk, prop, pole) break 1.5x easier: less hp, lower
+    // shove / smash momentum (2026-11-12).
+    const float SmallEase = 1.5f;
+    static KindParams[] Ease(KindParams[] t)
+    {
+        foreach (var k in new[] { DestructKind.Fence, DestructKind.Barrel, DestructKind.Crate, DestructKind.Haystack, DestructKind.Bush,
+                                  DestructKind.Gate, DestructKind.Junk, DestructKind.Prop, DestructKind.Pole })
+        {
+            var p = t[(int)k];
+            p.hp /= SmallEase; p.pushMomentum /= SmallEase; p.breakMomentum /= SmallEase;
+            t[(int)k] = p;
+        }
+        return t;
+    }
 
     public static KindParams Params(DestructKind k) => table[(int)k];
 
@@ -270,8 +285,8 @@ public static class MapDestructibles
         return broke;
     }
 
-    const float SmashSpeed = 30f / 3.6f;      // m/s along the contact normal
-    const float SmallLength = 6f, SmallHeight = 2.5f;   // footprint side / height below which a prop counts as smaller than a truck
+    const float SmashSpeed = 20f / 3.6f;      // m/s along the contact normal
+    const float SmallLength = 7f, SmallHeight = 3f;   // footprint side / height below which a prop counts as smaller than a truck
 
     static bool IsSmall(DestructibleChunk c, int i)
     {

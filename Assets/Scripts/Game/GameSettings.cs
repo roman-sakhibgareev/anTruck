@@ -172,6 +172,13 @@ public static class GameSettings
         set { PlayerPrefs.SetInt("ui.damageNumbers", value ? 1 : 0); PlayerPrefs.Save(); DamageNumbersFx.Enabled = value; }
     }
 
+    // Health plates over giant ants (GiantHpPlates).
+    public static bool GiantHpPlates
+    {
+        get => PlayerPrefs.GetInt("ui.giantHp", 1) != 0;
+        set { PlayerPrefs.SetInt("ui.giantHp", value ? 1 : 0); PlayerPrefs.Save(); }
+    }
+
     // Kill streak block on the HUD (Docs/Design/KILL_STREAKS.md); the XP bonus works either way.
     public static bool KillStreakHud
     {

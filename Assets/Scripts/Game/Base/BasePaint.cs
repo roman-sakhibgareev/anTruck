@@ -32,12 +32,41 @@ public static class BasePaint
         return tex;
     }
 
+    // Mk2 garage walls: grey reinforced panels with dark seams and rivets (world-mapped like the camo).
+    static Texture2D panels;
+    public static Texture2D GaragePanels()
+    {
+        if (panels != null) return panels;
+        var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false) { name = "GaragePanels", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Repeat };
+        var px = new Color[Size * Size];
+        for (int y = 0; y < Size; y++)
+            for (int x = 0; x < Size; x++)
+            {
+                int lx = x % 32, ly = y % 16;                          // 2 m x 1 m panels at tiling 0.12
+                float shade = 0.82f + Noise(x, y, 8, 301) * 0.14f;
+                bool seam = lx == 0 || ly == 0;
+                bool rivet = (lx == 3 || lx == 29) && (ly == 3 || ly == 13);
+                float v = seam ? 0.36f : rivet ? 1.05f : shade;
+                px[y * Size + x] = new Color(v * 0.95f, v * 0.98f, v, 1f);
+            }
+        tex.SetPixels(px);
+        tex.Apply(false, true);
+        return panels = tex;
+    }
+
     // Applies the paint to a property block (paint 0 leaves it untouched: the material's own look).
     public static void Fill(MaterialPropertyBlock b, int paint)
     {
         var tex = Texture(paint);
         if (tex == null) return;
         b.SetTexture(BaseMapId, tex);
+        b.SetFloat(WorldMapId, 1f);
+        b.SetFloat(TilingId, 0.12f);
+    }
+
+    public static void FillGaragePanels(MaterialPropertyBlock b)
+    {
+        b.SetTexture(BaseMapId, GaragePanels());
         b.SetFloat(WorldMapId, 1f);
         b.SetFloat(TilingId, 0.12f);
     }

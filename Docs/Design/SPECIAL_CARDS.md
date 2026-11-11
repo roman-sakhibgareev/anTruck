@@ -22,3 +22,5 @@ Open ideas (not agreed): explosive radius is already the `BlastRadius` card; fro
 - 2026-11-08: doc created (cards requested by the player, nothing built yet).
 - 2026-11-08: Level-25 super card (ROADMAP_2026_11 item 30) is implemented: UpgradeSystem.SuperOffer; superCard 1 = extra breath (TruckState.superBreath, spent after bought charges), 2 = one more pick per level-up, 3 = bullets pierce +1 (ProjectileSystem.Fire; explosive bursts on the last target).
 - 2026-11-09: dummy test of the +1 pierce super card: every ammo hits one more target (hit counts +1). Poison/fire stack up to 3 per ant and the DoT ticks (real 100k-HP soldier: 3 poison stacks ~20 HP/s, 3 fire stacks ~60 HP/s, expire ~5 s after the last hit); no application bug found, poison is just weak.
+
+- 2026-11-12: Level 55 repeats the level-25 special choice (TruckState.super2Offered); with the +1 card taken a 4th option gives -25% slot machine price (slotDiscount).

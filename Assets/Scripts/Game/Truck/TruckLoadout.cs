@@ -337,10 +337,8 @@ public class TruckLoadout : MonoBehaviour
             parts = new string[TruckBoundSlots.Length],
             mountSet = weapons != null ? Mathf.Max(0, weapons.PreviousSet) : 0,
             ownedMountSets = OwnedMountSets,
-            trailers = TrailerLayout,
-            trailerHealth = Trailers != null ? Trailers.HealthArray() : null,
-            trailerArmor = Trailers != null ? Trailers.ArmorArray() : null,
-            trailerArmorHits = Trailers != null ? Trailers.ArmorHitsArray() : null,
+            // Trailers (and their guns) belong to the player and tow behind whichever truck is driven; nothing is parked.
+            trailers = 0,
             armorHits = state.armorHits,
             engineIndex = state.engineIndex,
             engineStages = state.engineStages != null ? (int[])state.engineStages.Clone() : null,
@@ -352,8 +350,6 @@ public class TruckLoadout : MonoBehaviour
         }
         // The guns stay on the truck (WEAPON_PLATFORMS.md): still owned, free to move to another truck from the garage.
         p.weapons = Ids(guns ?? new TruckPart[0]);
-        p.trailerWeapons = new string[TrailerCount];
-        for (int t = 0; t < TrailerCount; t++) p.trailerWeapons[t] = trailerParts[t] != null ? trailerParts[t].id : null;
         var list = new System.Collections.Generic.List<ParkedTruck>();
         if (state.parkedTrucks != null) foreach (var q in state.parkedTrucks) if (q != null && q.chassis != chassis) list.Add(q);
         list.Add(p);
@@ -388,7 +384,11 @@ public class TruckLoadout : MonoBehaviour
         if (Previewing && chassis == committed.chassis) { OwnedMountSets = committed.ownedSets; set = committed.mountSet; }
         else { OwnedMountSets = p != null ? Mathf.Max(1, p.ownedMountSets) : 1; set = p != null ? p.mountSet : 0; }
         int trailers = back ? committed.trailerLayout : p != null ? p.trailers : 0;
-        if (Trailers != null)
+        // Trailers follow the player to the new truck (user report: the bought trailer vanished on a truck change). Old saves
+        // may still hold parked trailers: they are taken only while no trailer is attached.
+        bool follow = !back && !noPark && Trailers != null && (Trailers.Count > 0 || p == null || p.trailers <= 0);
+        if (follow) { }
+        else if (Trailers != null)
         {
             // The trailer guns stay with their truck too (the parked ones come back; RefitMounts puts them on).
             Array.Clear(trailerParts, 0, trailerParts.Length);

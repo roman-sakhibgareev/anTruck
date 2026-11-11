@@ -125,6 +125,25 @@ public class Hangar : MonoBehaviour
         TyreTracks.RegisterNoTrackZone(InteriorBounds);
     }
 
+    // Garage tier 2 (BASE_UPGRADES.md): the wall parts get the reinforced panel texture; tier 1 clears it again.
+    public void SetTier(int tier)
+    {
+        var block = new MaterialPropertyBlock();
+        if (tier >= 2)
+        {
+            BasePaint.FillGaragePanels(block);
+            block.SetColor(Shader.PropertyToID("_BaseColor"), new Color(0.78f, 0.84f, 0.92f, 1f));
+        }
+        foreach (var r in GetComponentsInChildren<Renderer>(true))
+        {
+            bool wall = false;
+            for (var t = r.transform; t != null && t != transform; t = t.parent)
+                if (t.name.StartsWith("Hangar_Wall")) { wall = true; break; }
+            if (!wall) continue;
+            if (tier >= 2) r.SetPropertyBlock(block); else r.SetPropertyBlock(null);
+        }
+    }
+
     // ---------- Building ----------
 
     void Build()

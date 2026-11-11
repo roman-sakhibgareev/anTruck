@@ -669,6 +669,7 @@ public class BaseWindow
         if (cc == null) { hint.text = "Штаб недоступен"; return; }
         hint.text = "Радар показывает карту вокруг базы. Ракетный удар: цель не ближе " + WarheadInfo.MinRange(WarheadKind.Iskander).ToString("0") + "-" + WarheadInfo.MinRange(WarheadKind.Nuke).ToString("0") + " м от базы и грузовика (у каждой ракеты своё)";
         RadarCard(d);
+        CamerasCard(d);
         MagnetCard();
         var card = Card(186f);
         Info(card, "Командный центр\n" + SovietUI.Rich.Small(cc.Built ? SovietUI.Rich.Ok("построен") + "\nРадар, антенна и ракетная шахта на территории базы" : "Не построен\n" + SovietUI.Rich.Mute("Нужен для запуска ракет"), 21));
@@ -729,12 +730,27 @@ public class BaseWindow
         var card = Card(196f);
         string now = t <= 0 ? "Не построен" : SovietUI.Rich.Ok(BaseUpgrades.RadarName(t)) +
             $"\nВидно вживую: {BaseUpgrades.RadarLiveRadius(t):0} м, разведка до {BaseUpgrades.RadarScanRadius(t) / 1000f:0.#} км ({BaseUpgrades.RadarScanInterval(t):0} с на сектор)" +
-            (t >= 2 ? "\nПредупреждает о налётах ещё на сборе" : "\nПредупреждает о налётах при выдвижении");
+            (t >= 2 ? "\nПредупреждает о налётах ещё на сборе\nОбзор всей карты (L) на 10 с, перезарядка 5 мин" :"\nПредупреждает о налётах при выдвижении");
         string next = t >= BaseUpgrades.MaxRadar ? "" : "\n" + SovietUI.Rich.Mute($"Далее: {BaseUpgrades.RadarName(t + 1)} — вживую {BaseUpgrades.RadarLiveRadius(t + 1):0} м, разведка до {BaseUpgrades.RadarScanRadius(t + 1) / 1000f:0.#} км{(t + 1 >= 2 ? ", налёты ещё на сборе" : ", предупреждение о налётах")}");
         Info(card, "Радар\n" + SovietUI.Rich.Small(now + next + "\n" + SovietUI.Rich.Mute("Вдали от радара и грузовика карта показывает то, что видели последним"), 21));
         bool max = t >= BaseUpgrades.MaxRadar;
         int price = max ? 0 : BaseUpgrades.RadarPrice[t];
         Buy(card, max ? "Лучший радар" : $"{(t == 0 ? "Построить" : "Улучшить")}\n{price} био", !max && Storage >= price, () => WorldActions.TryUpgradeRadar(PlayerId));
+    }
+
+    // Security cameras (BASE_CAMERAS.md): P switches the game camera to the base cameras.
+    void CamerasCard(BaseDefense d)
+    {
+        var cams = d.Cameras;
+        if (cams == null) return;
+        int t = cams.Tier;
+        var card = Card(176f);
+        string now = t <= 0 ? "Не установлены" : SovietUI.Rich.Ok(BaseCameras.Name(t)) + $"\nКамер: {cams.Count}. P — смотреть с камер базы";
+        string next = t >= BaseUpgrades.MaxCameras ? "" : "\n" + SovietUI.Rich.Mute(t == 0 ? "Далее: 4 камеры по углам стен" : "Далее: ещё 4 камеры — у ворот и на длинных сторонах");
+        Info(card, "Камеры наблюдения\n" + SovietUI.Rich.Small(now + next, 21));
+        bool max = t >= BaseUpgrades.MaxCameras;
+        int price = max ? 0 : BaseUpgrades.CameraPrice[t];
+        Buy(card, max ? "Все камеры" : $"{(t == 0 ? "Установить" : "Добавить")}\n{price} био", !max && Storage >= price, () => WorldActions.TryUpgradeCameras(PlayerId));
     }
 
     // ---------- POIs (TOWNS.md) ----------

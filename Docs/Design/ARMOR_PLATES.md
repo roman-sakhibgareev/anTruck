@@ -69,3 +69,5 @@ User request: "improve the models of armor upgrades, think how it will look on e
 - 2026-11-01: user: front wheel skirts floated beside the wheels ("why cover the front wheels?") -> removed; rear skirts are one bed-hung piece per side with arms. Trailer skirts got hanger arms to the deck, trailer glacis struts to the deck.
 - 2026-11-06: truck plate durability x2.5: totals 40/80/140/220 -> 100/200/350/550 hits (`TruckArmor.HitsInc`). Reduction, wear per hit and trailer armor unchanged. Saves keep the absolute hits left, so a worn old set shows as a smaller share of the bigger total.
 - 2026-11-07: HUD bar "БРОНЯ hits/max" under the fuel gauge (`DriveGauges.UpdateArmor`, from `TruckArmor.Hits/MaxHits`; hidden with no plates, red under 25%). Not compiled or seen in play; UiAudit not run.
+
+- 2026-11-12: PlateDurability card multiplies plate hit durability (TruckStats.PlateDurabilityFactor).

@@ -63,9 +63,12 @@ public static class MapIntel
     public static readonly Color SiegeColor = new Color(1f, 0.1f, 0.1f);
     public static readonly Color RuinsColor = new Color(0.5f, 0.5f, 0.5f);
     public static readonly Color HiveColor = new Color(0.3f, 1f, 0.35f);
+    // Giant classes A / B / C (hive kind 0 / 1 / 2): green, amber, magenta-red; size, icon and colour all differ.
+    public static readonly Color[] GiantColors = { new Color(0.3f, 1f, 0.35f), new Color(1f, 0.78f, 0.1f), new Color(1f, 0.25f, 0.55f) };
+    public static Color GiantColor(int kind) => GiantColors[Mathf.Clamp(kind, 0, 2)];
+    public static MapIcon HiveIcon(int kind) => kind <= 0 ? MapIcon.Hive : kind == 1 ? MapIcon.HiveB : MapIcon.HiveC;
+    public static float HivePx(int kind) => 16f + 6f * Mathf.Clamp(kind, 0, 2);
     public static readonly Color VillageColor = new Color(0.82f, 0.78f, 0.68f, 0.9f);
-    // Ant town outlines by how covered they are: 0, 1, 2+ shields.
-    public static readonly Color[] TownColors = { new Color(1f, 1f, 1f, 0.3f), new Color(1f, 0.8f, 0.2f, 0.45f), new Color(1f, 0.2f, 0.15f, 0.6f) };
 
     public static Sprite FogSprite
     {
@@ -175,12 +178,10 @@ public static class MapIntel
         float pulse = 0.55f + 0.45f * Mathf.Sin(Time.unscaledTime * 7f);
         if (anthills != null && anthills.Active && settings != null)
         {
-            foreach (var c in anthills.Colonies)
-                Add(Live, c.center, 10f, TownColors[Mathf.Min(c.shields, TownColors.Length - 1)], MapIcon.ThinRing, 0, settings.townRadius * 2.2f);
             foreach (var h in anthills.Anthills)
             {
                 if (h.IsRuins) { Add(Live, h.position, 12f, RuinsColor, MapIcon.Ruins); continue; }
-                if (h.abomination) { Add(Live, h.position, 18f, HiveColor, MapIcon.Hive); continue; }
+                if (h.abomination) { Add(Live, h.position, HivePx(h.giantKind), GiantColor(h.giantKind), HiveIcon(h.giantKind)); continue; }
                 Color lc = settings.GetLevel(h.level).color * 1.3f;
                 lc.a = 1f;
                 Add(Live, h.position, 11f + 2.5f * h.level, lc, MapIcon.Mound);
@@ -195,9 +196,9 @@ public static class MapIntel
                 Add(Live, f.position, 10f, f.carrying ? ForagerLoadedColor : ForagerColor, MapIcon.Swarm);
             foreach (var r in anthills.Raids)
             {
-                float px = 10f + Mathf.Sqrt(r.Population * (r.giants ? 10f : 1f)) * 1.2f;
+                float px = 10f + Mathf.Sqrt(r.Population * (r.giants ? 10f : 1f)) * 1.2f + (r.giants ? 3f * Mathf.Clamp(r.giantKind, 0, 2) : 0f);
                 if (r.Storming) Add(Live, r.position, px * 1.7f, new Color(1f, 0.1f, 0.1f, 0.35f * pulse), MapIcon.Dot, 0);
-                Add(Live, r.position, px, r.giants ? HiveColor : r.Storming ? SiegeColor : RaidColor, MapIcon.Swarm, 2);
+                Add(Live, r.position, px, r.giants ? GiantColor(r.giantKind) : r.Storming ? SiegeColor : RaidColor, MapIcon.Swarm, 2);
             }
         }
 

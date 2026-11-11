@@ -38,7 +38,17 @@ public class BaseTowers : MonoBehaviour
     {
         readonly WeaponDefinition def;
         public GunStats(WeaponDefinition def) => this.def = def;
-        public float Damage => def.BaseStat(StatType.Damage);
+        // The player's damage cards and level bonus apply to the tower guns too.
+        public float Damage => def.BaseStat(StatType.Damage) * PlayerDamageFactor;
+        static float PlayerDamageFactor
+        {
+            get
+            {
+                var game = GameManager.Instance;
+                var stats = game != null && game.LocalTruck != null ? game.LocalTruck.Stats : null;
+                return stats != null ? Mathf.Max(0.1f, stats.AmmoDamageFactor) : 1f;
+            }
+        }
         public float FireRate => def.BaseStat(StatType.FireRate) * BaseUpgrades.TowerRateFactor * TownSystem.TowerRateMul;   // survivor tower crews (TOWNS.md)
         public float Range => Mathf.Max(MinCoverRange, def.BaseStat(StatType.Range));
         public float Spread => def.BaseStat(StatType.Spread);
