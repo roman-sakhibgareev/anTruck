@@ -88,8 +88,6 @@ public class ProjectileSystem : MonoBehaviour
         public float life;
         public float size;
         public bool grows;      // explosion: grows then shrinks; flash: shrinks
-        public bool smoke;      // rocket exhaust puff: flame, smoke, then thin white smoke
-        public int tintStep;    // last colour step pushed to the renderer (smoke tint is quantised, not set every frame)
         public Renderer renderer;
     }
 
@@ -98,10 +96,7 @@ public class ProjectileSystem : MonoBehaviour
     readonly List<Effect> effects = new List<Effect>();
     readonly Stack<Transform> flashPool = new Stack<Transform>();
     readonly Stack<Transform> explosionPool = new Stack<Transform>();
-    readonly Stack<Effect> smokePool = new Stack<Effect>();
-    Material smokeMaterial;
-    int smokeCount;
-    const int SmokeCap = 450;   // live exhaust puffs; past this new ones are skipped (see HEAVY_ROCKET_WEAPONS.md, known gaps)
+    const int SmokeCap = 1200;   // live exhaust puffs; past this new ones are skipped (see HEAVY_ROCKET_WEAPONS.md, known gaps)
     readonly List<AntManager.Ant> splashHits = new List<AntManager.Ant>();
     Transform root;
     readonly RaycastHit[] rayBuffer = new RaycastHit[16];
@@ -558,7 +553,7 @@ public class ProjectileSystem : MonoBehaviour
             float caliber = w.CaliberMm;
             Vector3 tail = p.position - dir * (0.5f + caliber * 0.003f);
             if (p.trail <= 0f) { p.trail = 1f; p.trailPos = tail; }
-            float step = Mathf.Max(0.6f, speed * 0.012f);
+            float step = Mathf.Max(0.45f, speed * 0.009f);
             Vector3 seg = tail - p.trailPos;
             float len = seg.magnitude;
             if (len >= step)
@@ -576,54 +571,84 @@ public class ProjectileSystem : MonoBehaviour
         }
     }
 
+    // Exhaust smoke is drawn in instanced batches: no GameObject per puff. Puffs are plain structs; every frame they are grouped by
+    // colour step (one shared pre-tinted material per step) and drawn with Graphics.RenderMeshInstanced.
+    struct SmokePuff { public Vector3 pos; public Quaternion rot; public float age, life, size; }
+    const int SmokeSteps = 24;
+    readonly List<SmokePuff> smokePuffs = new List<SmokePuff>();
+    Mesh smokeMesh;
+    Material[] smokeMats;
+    Matrix4x4[][] smokeBatch;
+    int[] smokeBatchCount;
+
     void SpawnSmoke(Vector3 position, Vector3 forward, float size, float life)
     {
-        if (smokeCount >= SmokeCap) return;
-        Effect e;
-        if (smokePool.Count > 0) e = smokePool.Pop();
-        else
-        {
-            if (smokeMaterial == null) smokeMaterial = new Material(flashMaterial) { name = "RocketSmoke" };
-            var t = CreateSphere("RocketSmoke", smokeMaterial);
-            e = new Effect { transform = t, renderer = t.GetComponent<Renderer>(), smoke = true };
-        }
-        e.age = 0f;
-        e.tintStep = -1;
-        e.life = life;
-        e.size = size;
-        e.transform.SetPositionAndRotation(position, Quaternion.LookRotation(forward));
-        e.transform.localScale = Vector3.one * (size * 0.4f);
-        e.transform.gameObject.SetActive(true);
-        effects.Add(e);
-        smokeCount++;
+        if (smokePuffs.Count >= SmokeCap) return;
+        smokePuffs.Add(new SmokePuff { pos = position, rot = Quaternion.LookRotation(forward), age = 0f, life = life, size = size });
     }
 
     static readonly Color FlameHot = new Color(1f, 0.95f, 0.6f), FlameOrange = new Color(1f, 0.45f, 0.1f),
         SmokeDark = new Color(0.25f, 0.24f, 0.23f), SmokeWhite = new Color(0.93f, 0.93f, 0.93f);
 
     // t = 0..1 of the puff's life: hot flame, orange, dark smoke, then white smoke that thins out.
-    void UpdateSmoke(Effect e, float t)
+    static Color SmokeColor(float t)
     {
-        int step = (int)(t * 12f);
-        if (step != e.tintStep)
-        {
-        e.tintStep = step;
-        Color c;
-        float glow;
-        if (t < 0.12f) { c = Color.Lerp(FlameHot, FlameOrange, t / 0.12f); glow = 2.5f; }
-        else if (t < 0.35f) { float k = (t - 0.12f) / 0.23f; c = Color.Lerp(FlameOrange, SmokeDark, k); glow = 2.5f * (1f - k); }
-        else { c = Color.Lerp(SmokeDark, SmokeWhite, Mathf.Clamp01((t - 0.35f) / 0.35f)); glow = 0f; }
-        if (tintBlock == null) tintBlock = new MaterialPropertyBlock();
-        tintBlock.Clear();
-        tintBlock.SetColor(BaseColorId, c);
-        tintBlock.SetColor(ColorId, c);
-        tintBlock.SetColor(EmissionId, c * glow);
-        e.renderer.SetPropertyBlock(tintBlock);
-        }
+        if (t < 0.12f) return Color.Lerp(FlameHot, FlameOrange, t / 0.12f);
+        if (t < 0.35f) return Color.Lerp(FlameOrange, SmokeDark, (t - 0.12f) / 0.23f);
+        return Color.Lerp(SmokeDark, SmokeWhite, Mathf.Clamp01((t - 0.35f) / 0.35f));
+    }
 
-        float s = e.size * (0.4f + 2.6f * Mathf.Sqrt(t)) * (t > 0.7f ? (1f - t) / 0.3f : 1f);
-        float stretch = Mathf.Lerp(2.4f, 1f, Mathf.Clamp01(t / 0.2f));   // young puffs are stretched along the flight: the burner cone
-        e.transform.localScale = new Vector3(s * 0.6f, s * 0.6f, s * 0.6f * stretch);
+    void EnsureSmokeBatches()
+    {
+        if (smokeMats != null && smokeBatchCount != null && smokeBatchCount.Length == SmokeSteps && smokeBatch != null && smokeBatch.Length == SmokeSteps) return;
+        var tmp = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        smokeMesh = tmp.GetComponent<MeshFilter>().sharedMesh;
+        Destroy(tmp);
+        smokeMats = new Material[SmokeSteps];
+        smokeBatch = new Matrix4x4[SmokeSteps][];
+        smokeBatchCount = new int[SmokeSteps];
+        for (int k = 0; k < SmokeSteps; k++)
+        {
+            var m = new Material(flashMaterial) { name = "RocketSmoke" + k, enableInstancing = true };
+            Color c = SmokeColor((k + 0.5f) / SmokeSteps);
+            m.SetColor(BaseColorId, c);
+            m.SetColor(ColorId, c);
+            smokeMats[k] = m;
+            smokeBatch[k] = new Matrix4x4[1023];
+        }
+    }
+
+    void UpdateSmoke(float dt)
+    {
+        if (smokePuffs.Count == 0) return;
+        EnsureSmokeBatches();
+        for (int k = 0; k < SmokeSteps; k++) smokeBatchCount[k] = 0;
+        for (int i = smokePuffs.Count - 1; i >= 0; i--)
+        {
+            SmokePuff p = smokePuffs[i];
+            p.age += dt;
+            float t = p.age / p.life;
+            if (t >= 1f)
+            {
+                smokePuffs[i] = smokePuffs[smokePuffs.Count - 1];
+                smokePuffs.RemoveAt(smokePuffs.Count - 1);
+                continue;
+            }
+            smokePuffs[i] = p;
+            float s = p.size * (0.4f + 2.6f * Mathf.Sqrt(t)) * (t > 0.7f ? (1f - t) / 0.3f : 1f);
+            float stretch = Mathf.Lerp(2.4f, 1f, Mathf.Clamp01(t / 0.2f));   // young puffs are stretched along the flight: the burner cone
+            int step = Mathf.Min(SmokeSteps - 1, (int)(t * SmokeSteps));
+            if (smokeBatchCount[step] >= 1023) continue;
+            smokeBatch[step][smokeBatchCount[step]++] = Matrix4x4.TRS(p.pos, p.rot, new Vector3(s * 0.6f, s * 0.6f, s * 0.6f * stretch));
+        }
+        var rp = new RenderParams { shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off, receiveShadows = false,
+            lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off, reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off, layer = 0 };
+        for (int k = 0; k < SmokeSteps; k++)
+        {
+            if (smokeBatchCount[k] == 0) continue;
+            rp.material = smokeMats[k];
+            Graphics.RenderMeshInstanced(rp, smokeMesh, 0, smokeBatch[k], smokeBatchCount[k]);
+        }
     }
 
     // Shell burst: full damage to every ant within the splash radius.
@@ -728,6 +753,7 @@ public class ProjectileSystem : MonoBehaviour
 
     void UpdateEffects(float dt)
     {
+        UpdateSmoke(dt);
         for (int i = effects.Count - 1; i >= 0; i--)
         {
             Effect e = effects[i];
@@ -736,13 +762,11 @@ public class ProjectileSystem : MonoBehaviour
             if (t >= 1f)
             {
                 e.transform.gameObject.SetActive(false);
-                if (e.smoke) { smokePool.Push(e); smokeCount--; }
-                else (e.grows ? explosionPool : flashPool).Push(e.transform);
+                (e.grows ? explosionPool : flashPool).Push(e.transform);
                 effects[i] = effects[effects.Count - 1];
                 effects.RemoveAt(effects.Count - 1);
                 continue;
             }
-            if (e.smoke) { UpdateSmoke(e, t); continue; }
             float scale = e.grows ? e.size * Mathf.Sin(Mathf.Min(1f, t * 1.4f) * Mathf.PI * 0.5f) * (1f - t * t) + 0.01f : e.size * (1f - t);
             e.transform.localScale = e.grows ? Vector3.one * scale : new Vector3(scale * 0.7f, scale * 0.7f, scale * 1.6f);
         }
