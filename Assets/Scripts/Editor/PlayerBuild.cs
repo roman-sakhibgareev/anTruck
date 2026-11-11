@@ -20,7 +20,10 @@ public static class PlayerBuild
     [MenuItem("Tools/Truck Prototype/Build Windows Player")]
     public static void Build() => Run();
 
-    public static string Run()
+    // Development build for measuring (profiler-capable, runs RocketStressAuto with -rocketstress): Builds/perf/anTruck.exe, never zipped.
+    public static string RunPerf() => Run("Builds/perf/anTruck.exe", BuildOptions.Development);
+
+    public static string Run(string path = "Builds/anTruck/anTruck.exe", BuildOptions buildOptions = BuildOptions.None)
     {
         EnsureAlwaysIncludedShaders();
         // Grass needs prefab-asset detail prototypes on the terrain (runtime ones draw nothing in a player).
@@ -39,9 +42,9 @@ public static class PlayerBuild
         var opts = new BuildPlayerOptions
         {
             scenes = scenes.ToArray(),
-            locationPathName = "Builds/anTruck/anTruck.exe",
+            locationPathName = path,
             target = BuildTarget.StandaloneWindows64,
-            options = BuildOptions.None,
+            options = buildOptions,
         };
         var report = BuildPipeline.BuildPlayer(opts);
         string res = report.summary.result + " size=" + (report.summary.totalSize / (1024 * 1024)) + "MB errors=" + report.summary.totalErrors + " time=" + report.summary.totalTime;
