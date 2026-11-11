@@ -68,19 +68,32 @@ public class PoiBuilding : MonoBehaviour
     struct BroadEntry { public float x, z, rrSq; public PoiBuilding b; }
     static readonly List<BroadEntry> broad = new List<BroadEntry>();
     static int broadFrame = -1000, broadCount = -1;
+    const float BroadCell = 48f;
+    static readonly Dictionary<long, List<int>> broadCells = new Dictionary<long, List<int>>();   // coarse grid: buildings whose reach touches the cell
     // Buildings never move once placed, so their centre / reach are cached and refreshed every couple of seconds (or when the set changes).
     static void RefreshBroad()
     {
         if (broadCount == all.Count && Time.frameCount - broadFrame < 120) return;
         broadFrame = Time.frameCount; broadCount = all.Count;
         broad.Clear();
+        foreach (var l in broadCells.Values) l.Clear();
         for (int i = 0; i < all.Count; i++)
         {
             var b = all[i];
             if (b == null) continue;
             Vector3 bp = b.transform.position;
             float rr = b.reach + 0.5f;
+            int idx = broad.Count;
             broad.Add(new BroadEntry { x = bp.x, z = bp.z, rrSq = rr * rr, b = b });
+            int x0 = Mathf.FloorToInt((bp.x - rr) / BroadCell), x1 = Mathf.FloorToInt((bp.x + rr) / BroadCell);
+            int z0 = Mathf.FloorToInt((bp.z - rr) / BroadCell), z1 = Mathf.FloorToInt((bp.z + rr) / BroadCell);
+            for (int cx = x0; cx <= x1; cx++)
+                for (int cz = z0; cz <= z1; cz++)
+                {
+                    long key = ((long)cx << 32) | (uint)cz;
+                    if (!broadCells.TryGetValue(key, out var list)) broadCells[key] = list = new List<int>();
+                    list.Add(idx);
+                }
         }
     }
 
@@ -89,10 +102,11 @@ public class PoiBuilding : MonoBehaviour
     {
         float top = float.NegativeInfinity;
         RefreshBroad();
-        for (int i = 0; i < broad.Count; i++)
+        if (!broadCells.TryGetValue(((long)Mathf.FloorToInt(pos.x / BroadCell) << 32) | (uint)Mathf.FloorToInt(pos.z / BroadCell), out var near) || near.Count == 0) return top;
+        for (int n = 0; n < near.Count; n++)
         {
             // Broad phase on cached floats: this runs for every ant every frame, and transform reads are native calls.
-            var e = broad[i];
+            var e = broad[near[n]];
             float dx = pos.x - e.x, dz = pos.z - e.z;
             if (dx * dx + dz * dz > e.rrSq) continue;
             var b = e.b;

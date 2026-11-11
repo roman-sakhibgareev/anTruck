@@ -1892,12 +1892,19 @@ public partial class AntManager : MonoBehaviour
     // Near ants: the Animator updates itself (and skips itself off screen, CullCompletely).
     // Far ants (LOD2 range): the Animator is disabled and advanced by hand every few frames
     // with the accumulated time, staggered by id; not at all while off screen.
+    int animCamFrame = -1;
+    Vector3 animCamPos;
+
     void UpdateAnimatorRate(Ant a, float dt)
     {
         bool far = false;
+        Vector3 camPos = default;
+        float dist = 0f;
         if (viewCamera != null && farAnimationInterval > 1)
         {
-            float dist = Vector3.Distance(viewCamera.transform.position, a.position);
+            if (animCamFrame != Time.frameCount) { animCamFrame = Time.frameCount; animCamPos = viewCamera.transform.position; }   // one native read per frame, not per ant
+            camPos = animCamPos;
+            dist = Vector3.Distance(camPos, a.position);
             far = a.role.Length * screenHeightFactor / Mathf.Max(dist, 0.1f) < farAnimationScreenHeight;
         }
         if (far != a.animFar)
@@ -1913,7 +1920,7 @@ public partial class AntManager : MonoBehaviour
         if (!far) return;
         a.animPending += dt;
         // The farther the ant, the rarer its manual animation step (a few pixels tall at 150 m+).
-        int interval = Mathf.Min(farAnimationMaxInterval, farAnimationInterval + (int)(Vector3.Distance(viewCamera.transform.position, a.position) * farAnimationDistanceStep));
+        int interval = Mathf.Min(farAnimationMaxInterval, farAnimationInterval + (int)(dist * farAnimationDistanceStep));
         if ((frame + a.id) % interval != 0) return;
         bool visible = false;
         for (int i = 0; i < a.renderers.Length && !visible; i++) visible = a.renderers[i].isVisible;
