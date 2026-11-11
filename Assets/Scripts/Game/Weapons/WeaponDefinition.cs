@@ -171,7 +171,7 @@ public class WeaponDefinition : ScriptableObject
             float w;
             switch (b)
             {
-                case "spas12": w = 100f; break;
+                case "spas12": case "pump12": w = 100f; break;
                 case "maxim": return quad ? 420f : 240f;   // the base tier is already doubled
                 case "dshk": case "tower_dshk": case "rpg_single": case "atgm_fagot": w = 200f; break;
                 case "kpvt": w = 280f; break;
@@ -213,7 +213,7 @@ public class WeaponDefinition : ScriptableObject
 
     // Every weapon but the shotgun (spas12) has its spread cone cut by 25% (the shotgun's wide cone is the point).
     public const float SpreadScale = 0.75f;
-    public float EffectiveSpread => id != null && id.EndsWith("spas12") ? spread : spread * SpreadScale;
+    public float EffectiveSpread => id != null && (id.Contains("spas12") || id.Contains("pump12")) ? spread : spread * SpreadScale;
 
     public float BaseStat(StatType stat)
     {

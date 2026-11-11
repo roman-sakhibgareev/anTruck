@@ -8,8 +8,9 @@ import bpy, math
 OUT = r"F:\unity\My project\Assets\Models\Weapons" + "\\"
 EXPORT = True
 
+ONLY = globals().get("ONLY")   # set before exec to rebuild just some families, e.g. ["G11_Pump"]
 for o in list(bpy.data.objects):
-    if o.name.startswith("G0") or o.name.startswith("G1"):
+    if (o.name.startswith("G0") or o.name.startswith("G1")) and (not ONLY or any(o.name.startswith(q) for q in ONLY)):
         bpy.data.objects.remove(o, do_unlink=True)
 
 def mat(name, color):
@@ -65,6 +66,7 @@ FAMILIES = {
     "G07_ZK453":  dict(r=0.034, reach=2.00, jacket=None,          brake='flash', rec=(0.20, 0.22, 0.56), box=(0.20, 0.24, 0.34), counts=(1, 2, 4), extra='recoil'),
     "G08_S68":    dict(r=0.048, reach=3.40, jacket=None,          brake='box',   rec=(0.28, 0.28, 0.70), box=(0.26, 0.12, 0.42), counts=(1, 2, 4), extra='clip', recoilSleeve=True),
     "G09_AZP23":  dict(r=0.030, reach=1.60, jacket=(0.040, 0.36), brake='flash', rec=(0.18, 0.20, 0.50), box=(0.22, 0.28, 0.34), counts=(1, 2, 4)),
+    "G11_Pump":   dict(r=0.022, reach=1.05, jacket=None,          brake=None,    rec=(0.10, 0.14, 0.34), box=(0.10, 0.14, 0.20), counts=(1, 2, 4), extra='pump'),
     "G10_2A11":   dict(r=0.036, reach=2.10, jacket=None,          brake='flash', rec=(0.20, 0.22, 0.56), box=(0.22, 0.28, 0.36), counts=(1, 2, 4), extra='clip'),
 }
 
@@ -88,6 +90,13 @@ def barrel(mb, x, z, p):
         mb.cyl(x, z, reach - 0.12, reach + 0.04, r * 1.7, r * 1.5, 8, 1)
     elif p["brake"] == "box":
         mb.box(x, z, reach - 0.08, r * 4.2, r * 3.2, 0.2, 1)
+    if p.get("extra") == "pump":
+        # pump-action: tube magazine under the barrel, wooden forend sliding on it, bead sight, loading-port plate
+        mb.cyl(x, z - r * 2.7, f0 + 0.02, reach * 0.72, r * 0.85, r * 0.85, 8, 1)                  # tube magazine
+        mb.cyl(x, z - r * 2.7, reach * 0.72 - 0.02, reach * 0.72 + 0.03, r * 1.05, r * 1.05, 8, 1)   # tube cap
+        mb.box(x, z - r * 2.1, f0 + reach * 0.34, r * 3.6, r * 3.4, reach * 0.30, 2)               # wooden forend
+        mb.box(x, z + r + 0.012, reach - 0.02, 0.014, 0.024, 0.03, 1)                              # bead sight
+        mb.box(x, z - rh * 0.55, f0 - rl * 0.45, rw * 0.9, 0.03, rl * 0.45, 1)                     # loading port plate
     if p.get("extra") == "clip":
         mb.box(x, z + rh / 2 + 0.07, f0 - rl * 0.45, rw * 0.7, 0.13, rl * 0.7, 2)   # loading clip on top
 
@@ -168,4 +177,4 @@ def run(only=None):
             done.append(name)
     print(done)
 
-run()
+run(ONLY)

@@ -175,6 +175,7 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Колёса: базовые", () => options.GiveWheels("wheels_basic"));
         AddButton(() => "Оружие: Максим x2", () => options.GiveWeapon("weapon_maxim"));
         AddButton(() => "Оружие: ДШК", () => options.GiveWeapon("weapon_dshk"));
+        AddButton(() => "Оружие: Помпа", () => options.GiveWeapon("weapon_pump12"));
         AddButton(() => "Оружие: SPAS-12", () => options.GiveWeapon("weapon_spas12"));
         AddStepper(() => "Любое оружие: " + options.WeaponName(debugWeapon), () => debugWeapon = options.StepWeapon(debugWeapon, -1), () => debugWeapon = options.StepWeapon(debugWeapon, 1));
         AddButton(() => "Поставить это оружие (на крепление 0)", () => options.GiveWeaponIndex(debugWeapon));

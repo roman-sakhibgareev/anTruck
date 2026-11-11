@@ -32,3 +32,4 @@
 - 2026-10-28: ant blood spray/decal recoloured olive (crushed-bug look).
 - 2026-11-06: a merged cell keeps one stain that only grows (no new small splats beside it, no re-rolled rotation); before, every merge re-rolled the stain and small splats kept reappearing. Checked: 120 hits on one spot gave 1 -> 3 -> 5 splats, then 1 stain.
 - 2026-11-09: the queen spills her own trail-coloured blood (spray, drops, ground splats) when hit; `Blood.Hit(..., queen)`. Impact splashes are skipped beyond 400 m and become one tiny puff beyond 120 m.
+- 2026-11-12: pools. A capped 5 m stain (3 m cell) flows into a 12 m-cell pool (`Blood.pools`, up to 14 m, fuller `MakePool` texture, lift 0.025) and the cell restarts, so lasting fights merge into puddles/lakes instead of repeating identical stains. Pools are appended to the save after the stains (old saves still load). Not play-tested.

@@ -53,7 +53,11 @@ public class UpgradeSystem : MonoBehaviour
 
     // Start, not OnEnable: TruckEntity finds its Experience in its own Awake, which may run
     // after this component's OnEnable.
-    void Start() => Truck.Experience.LeveledUp += OnLeveledUp;
+    void Start()
+    {
+        Truck.Experience.LeveledUp += OnLeveledUp;
+        grantedMilestone = MilestoneIndex(Truck.Experience.Level);   // a loaded game does not repeat old milestones
+    }
     void OnDestroy()
     {
         if (Truck != null && Truck.Experience != null) Truck.Experience.LeveledUp -= OnLeveledUp;
@@ -114,13 +118,36 @@ public class UpgradeSystem : MonoBehaviour
     // category, 2+1 or 1+1+1 are all possible), each rolled for tier and value. 'forced' fixes the tier (debug).
     // Milestone levels guarantee the tier of every offered card: 15 uncommon, 30 rare, 50 epic, 100 legendary
     // (the highest milestone reached; ordinary rolls can still beat the floor).
-    public static CardTier? GuaranteedTier(int level) =>
-        level >= 100 ? CardTier.Legendary : level >= 50 ? CardTier.Epic : level >= 30 ? CardTier.Rare : level >= 15 ? CardTier.Uncommon : (CardTier?)null;
+    // Only ONE offer per milestone gets the guarantee (the first offer rolled once the level is reached).
+    static readonly int[] MilestoneLevels = { 15, 30, 50, 100 };
+    static readonly CardTier[] MilestoneTiers = { CardTier.Uncommon, CardTier.Rare, CardTier.Epic, CardTier.Legendary };
+    int grantedMilestone = -1;   // index of the highest milestone already used; set from the level in Start
+
+    static int MilestoneIndex(int level)
+    {
+        int r = -1;
+        for (int i = 0; i < MilestoneLevels.Length; i++) if (level >= MilestoneLevels[i]) r = i;
+        return r;
+    }
+
+    public static CardTier? GuaranteedTier(int level)
+    {
+        int i = MilestoneIndex(level);
+        return i < 0 ? (CardTier?)null : MilestoneTiers[i];
+    }
+
+    CardTier? TakeMilestoneFloor()
+    {
+        int i = MilestoneIndex(Truck.Experience != null ? Truck.Experience.Level : 1);
+        if (i <= grantedMilestone) return null;
+        grantedMilestone = i;
+        return MilestoneTiers[i];
+    }
 
     public List<Option> RollOffer(int count = 3, CardTier? forced = null)
     {
         var pool = Pool(Truck);
-        var floor = forced == null ? GuaranteedTier(Truck.Experience != null ? Truck.Experience.Level : 1) : null;
+        var floor = forced == null ? TakeMilestoneFloor() : null;
         var result = new List<Option>(count);
         for (int i = 0; i < count && pool.Count > 0; i++)
         {

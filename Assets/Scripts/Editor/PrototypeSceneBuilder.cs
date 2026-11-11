@@ -400,6 +400,8 @@ public static class PrototypeSceneBuilder
         public int mag;              // magazine of the base tier
         public float reload, rate, damage, range, spread, speed, tracer, width, flash, recoil, reach, caliber, splash, piercing, yaw, pitch;
         public bool coax;
+        public int pellets;   // 0 = 1 (shotgun families)
+        public float falloffStart, falloffEnd, falloffMin, knockback;
     }
 
     // Second pod beside the first: both fire in turn, so the rate and the magazine double (no salvo of 2 x 16 rockets).
@@ -425,6 +427,8 @@ public static class PrototypeSceneBuilder
         int blk = (1 << (int)AmmoType.Explosive) | (1 << (int)AmmoType.Piercing);
         var fams = new[]
         {
+            // Pump shotgun: cheap tier (the old SPAS price). Slower than the SPAS (pump delay), tighter cone, longer range and later damage cut-off (longer barrel).
+            new Fam { id = "pump12", name = "Помповое ружьё 12 к.", prefix = "G11_Pump", projectile = "P01_Pellet", cls = "S", baseBarrels = 1, mag = 8, reload = 2.8f, rate = 1.25f, damage = 3.6f, pellets = 8, range = 46f, spread = 7f, speed = 70f, tracer = 0.5f, width = 0.05f, flash = 0.8f, recoil = 0.2f, reach = 1.05f, caliber = 8f, yaw = 60f, pitch = 45f, falloffStart = 8f, falloffEnd = 40f, falloffMin = 0.3f, knockback = 0.8f },
             new Fam { id = "maxim", name = "Пулемёт «Максим» 7,62 мм", prefix = "G01_Maxim", projectile = "P03_Bullet_Minigun", cls = "S", baseBarrels = 2, mag = 250, reload = 5f, rate = 10f, damage = 2f, range = 30f, spread = 4f, speed = 120f, tracer = 1.2f, width = 0.06f, flash = 0.35f, recoil = 0.04f, reach = 0.95f, caliber = 7.62f, yaw = 60f, pitch = 45f },
             new Fam { id = "dshk", name = "ДШК 12,7 мм", prefix = "G02_DShK", projectile = "P02_Bullet_HMG", cls = "S", baseBarrels = 1, mag = 50, reload = 4f, rate = 10f, damage = 6f, range = 30f, spread = 4.5f, speed = 120f, tracer = 1.6f, width = 0.08f, flash = 0.45f, recoil = 0.06f, reach = 1.3f, caliber = 12.7f, yaw = 60f, pitch = 45f },
             new Fam { id = "gun72k", name = "Пушка 72-К 25 мм", prefix = "G03_72K", projectile = "P04_Shell_20mm", cls = "M", baseBarrels = 1, mag = 15, reload = 3f, rate = 4f, damage = 18f, range = 35f, spread = 3f, speed = 110f, tracer = 1.8f, width = 0.16f, flash = 0.7f, recoil = 0.18f, reach = 1.8f, caliber = 25f, piercing = 0.2f, yaw = 45f, pitch = 34f },
@@ -446,7 +450,7 @@ public static class PrototypeSceneBuilder
                 var w = new WeaponSpec
                 {
                     id = f.id + suffix, name = f.name + (n == 2 && f.baseBarrels == 1 ? " ×2" : n == 4 ? " ×4" : ""), model = $"{f.prefix}_x{n}", generated = true, projectile = f.projectile,
-                    spacerClass = n == 4 ? UpClass(f.cls) : f.cls, reach = f.reach, damage = f.damage, pellets = 1, rate = f.rate, salvo = n > 1, range = f.range, spread = f.spread * (n == 1 ? 1f : 1.1f),
+                    spacerClass = n == 4 ? UpClass(f.cls) : f.cls, reach = f.reach, damage = f.damage, pellets = Mathf.Max(1, f.pellets), falloffStart = f.falloffStart, falloffEnd = f.falloffEnd, falloffMin = f.falloffMin, knockback = f.knockback, rate = f.rate, salvo = n > 1, range = f.range, spread = f.spread * (n == 1 ? 1f : 1.1f),
                     turn = 1f, yawDeg = f.yaw, pitchDeg = f.pitch, speed = f.speed, tracer = f.tracer, width = f.width, flash = f.flash, recoil = f.recoil * (n == 1 ? 1f : 1.2f),
                     splash = f.splash, piercing = f.piercing, caliber = f.caliber, mag = Mathf.RoundToInt(f.mag * tier), reload = f.reload * (n == 4 ? 1.3f : n == 2 && f.baseBarrels == 1 ? 1.15f : 1f),
                     blockAmmo = f.splash > 0f ? blk : 0,
@@ -465,7 +469,7 @@ public static class PrototypeSceneBuilder
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);   // prefabs saved above still point at the meshes that were just re-created
         var specs = new[]
         {
-            new WeaponSpec { id = "spas12", mag = 12, reload = 2.5f, name = "SPAS-12", projectile = "P01_Pellet", model = "W01_SPAS12", twinModel = "W02_SPAS12_Twin", quadModel = "W21_SPAS12_Quad", spacerClass = "S", reach = 0.87f,
+            new WeaponSpec { id = "spas12", mag = 12, reload = 2.5f, name = "SPAS-12", projectile = "P01_Pellet", model = "W01_SPAS12", spacerClass = "S", reach = 0.87f,
                 damage = 2.4f, pellets = 8, rate = 2.5f, range = 40f, spread = 10f, turn = 1.5f, speed = 70f, tracer = 0.5f, width = 0.05f, flash = 0.8f, recoil = 0.15f,
                 falloffStart = 6f, falloffEnd = 35f, falloffMin = 0.3f, knockback = 0.7f },
             // ---- Guns from Docs/Design/NEW_GUNS.md (damage x rate = DPS: minigun 72, 50 mm 108, canister 144 at point blank, 80 mm 144, 122 mm 176, 152 mm 240;
@@ -778,7 +782,7 @@ public static class PrototypeSceneBuilder
         // table (rebalance 2026-10-31, Docs/Design/WEAPON_PLATFORMS.md).
         var ladder = new[]
         {
-            ("spas12", 115, 105), ("minigun", 600, 550),
+            ("spas12", 450, 0), ("minigun", 600, 550),
             ("shipcannon", 2300, 2000), ("gun80", 2325, 2100), ("howitzer122", 3700, 3350), ("howitzer152", 6650, 6000),
             // Rockets and the rotary (HEAVY_ROCKET_WEAPONS.md): twins only for RPG-7, Fagot and Kornet.
             ("rocket_pod_5", 625, 560), ("rpg_single", 1325, 1200), ("rocket_pod_8", 2100, 1900), ("rocket_pod_13", 2525, 2275),
@@ -804,7 +808,7 @@ public static class PrototypeSceneBuilder
         }
         // x4 launchers and guns: twin -> quad (2x2 tubes / barrels; pods fire in turn at 4x rate).
         foreach (var (id, quadPrice) in new[] { ("rpg_single", 2150), ("atgm_fagot", 3300), ("rail_missiles", 9800),
-            ("spas12", 200), ("shipcannon", 3700), ("gun80", 3900), ("howitzer122", 6200), ("howitzer152", 11000),
+            ("shipcannon", 3700), ("gun80", 3900), ("howitzer122", 6200), ("howitzer152", 11000),
             ("rocket_pod_5", 1050), ("rocket_pod_8", 3500), ("rocket_pod_13", 4200), ("rocket_block_16", 5600), ("atgm_topattack", 11000), ("rocket_pod_24", 10500), ("rocket_pod_32", 520) })
         {
             var t4 = WeaponPart("weapon_" + id + "_quad", byId[id + "_quad"], quadPrice, false);
@@ -814,7 +818,7 @@ public static class PrototypeSceneBuilder
         // (id, single price, x2 upgrade price (0 = none), x4 upgrade price)
         foreach (var (id, price, twinPrice, quadPrice) in new[]
         {
-            ("maxim", 0, 0, 500), ("dshk", 280, 310, 820), ("kpvt", 520, 570, 1500), ("gun72k", 470, 425, 900), ("zu23", 600, 650, 1700),
+            ("maxim", 0, 0, 500), ("pump12", 115, 105, 200), ("dshk", 280, 310, 820), ("kpvt", 520, 570, 1500), ("gun72k", 470, 425, 900), ("zu23", 600, 650, 1700),
             ("zk453", 900, 900, 2300), ("gun61k", 1000, 900, 1625), ("azp23", 1500, 1500, 3800), ("gun2a11", 2600, 2600, 6000), ("s68", 2250, 2000, 3550),
         })
         {

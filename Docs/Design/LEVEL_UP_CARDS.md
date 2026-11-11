@@ -122,3 +122,4 @@ Tiers (since 2026-10-28; value range, real drop chance, odds). The bonus is unif
 - 2026-11-09: UiAudit pass: card body/key/stamp/banner/auto-pick sizes snapped to SovietUI.Size steps; open: card titles best-fit unevenness and one long title at UI size 0.6.
 
 - 2026-11-12: Guaranteed tier floor by level (15 uncommon, 30 rare, 50 epic, 100 legendary) in UpgradeSystem.GuaranteedTier; new card PlateDurability (armor plate hits, needs armor upgrade).
+- 2026-11-12: the tier floor is a one-time guarantee: the first offer after reaching level 15/30/50/100 gets that tier (`UpgradeSystem.TakeMilestoneFloor`), later offers roll normally. Was wrongly applied to every offer from that level on.

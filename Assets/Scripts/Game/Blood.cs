@@ -73,6 +73,12 @@ public class Blood : MonoBehaviour
     const float BigSplat = 2.4f;     // a splat this wide opens its cell as a stain at once (kill puddles, loaded saves)
     const float GrowShare = 0.6f;    // share of a drop's area added to the stain
     const int MergeAt = 8;
+    // Pools: a capped 5 m stain is absorbed into a coarse 12 m cell whose pool keeps growing (up to 14 m, a fuller
+    // blob than a stain), so a lasting fight turns the ground into one puddle/lake instead of repeated stains.
+    const float PoolCell = 12f, MaxPool = 14f, PoolCover = 0.35f, PoolFill = 0.5f, PoolLift = 0.025f;
+    class PoolBlob { public Vector3 position, normal; public float cover; public Decal decal; }
+    readonly Dictionary<long, PoolBlob> pools = new Dictionary<long, PoolBlob>();
+    Material poolMaterial;
     readonly Dictionary<long, Cell> cells = new Dictionary<long, Cell>();
     int decalTotal;
     readonly Matrix4x4[] batch = new Matrix4x4[BatchSize];
@@ -143,6 +149,7 @@ public class Blood : MonoBehaviour
         instance.particleCount = 0;
         instance.puffCount = 0;
         instance.cells.Clear();
+        instance.pools.Clear();
         instance.decalTotal = 0;
     }
 
@@ -159,6 +166,7 @@ public class Blood : MonoBehaviour
         if (shader == null) shader = Shader.Find("Unlit/Transparent Cutout");
         material = MakeMaterial(Resources.Load<Material>("Blood/BloodSpray"), shader, new Color(0.38f, 0.42f, 0.14f), MakeSplat(1));
         decalMaterial = MakeMaterial(Resources.Load<Material>("Blood/BloodDecal"), shader, new Color(0.22f, 0.26f, 0.08f), MakeSplat(2));
+        poolMaterial = MakeMaterial(Resources.Load<Material>("Blood/BloodDecal"), shader, new Color(0.19f, 0.23f, 0.07f), MakePool());
         queenMaterial = MakeMaterial(Resources.Load<Material>("Blood/BloodDecal"), shader, new Color(0.04f, 0.055f, 0.2f) + new Color(0.07f, 0.035f, 0.01f), MakeSplat(3));
         queenSprayMaterial = MakeMaterial(Resources.Load<Material>("Blood/BloodSpray"), shader, new Color(0.04f, 0.055f, 0.2f) + new Color(0.07f, 0.035f, 0.01f), MakeSplat(1));
         cloudMaterial = MakeCloudMaterial();
@@ -357,6 +365,39 @@ public class Blood : MonoBehaviour
         return tex;
     }
 
+    // A fat irregular puddle (fills ~80% of the quad) with a few drops at the rim.
+    static Texture2D MakePool()
+    {
+        const int n = 32;
+        var rnd = new System.Random(4242);
+        var pixels = new Color[n * n];
+        float[] amp = new float[6], phase = new float[6];
+        for (int i = 0; i < amp.Length; i++) { amp[i] = 0.03f + (float)rnd.NextDouble() * 0.06f; phase[i] = (float)rnd.NextDouble() * 6.28f; }
+        var drops = new Vector3[6];
+        for (int i = 0; i < drops.Length; i++)
+        {
+            float a = (float)rnd.NextDouble() * 6.28f, r = 0.82f + (float)rnd.NextDouble() * 0.1f;
+            drops[i] = new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, 0.04f + (float)rnd.NextDouble() * 0.04f);
+        }
+        for (int y = 0; y < n; y++)
+        for (int x = 0; x < n; x++)
+        {
+            float u = (x + 0.5f) / n * 2f - 1f, v = (y + 0.5f) / n * 2f - 1f;
+            float r = Mathf.Sqrt(u * u + v * v), a = Mathf.Atan2(v, u);
+            float edge = 0.76f;
+            for (int i = 0; i < amp.Length; i++) edge += amp[i] * Mathf.Sin(a * (i + 2) + phase[i]);
+            bool inside = r < edge;
+            for (int i = 0; i < drops.Length && !inside; i++)
+                inside = Mathf.Sqrt((u - drops[i].x) * (u - drops[i].x) + (v - drops[i].y) * (v - drops[i].y)) < drops[i].z;
+            float shade = 0.88f + 0.12f * Mathf.Sin(u * 5f + v * 4f);
+            pixels[y * n + x] = new Color(shade, shade, shade, inside ? 1f : 0f);
+        }
+        var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Point };
+        tex.SetPixels(pixels);
+        tex.Apply();
+        return tex;
+    }
+
     float Rand() => (float)rng.NextDouble();
     float Range(float a, float b) => a + (float)rng.NextDouble() * (b - a);
 
@@ -483,6 +524,16 @@ public class Blood : MonoBehaviour
                 w.Write((ushort)Mathf.Min(65535, Mathf.RoundToInt(d.size * 100f)));
                 w.Write((ushort)Mathf.RoundToInt(Mathf.Repeat(d.roll, 360f) / 360f * 65535f));
             }
+        // Pools follow the stains (older saves end before this block).
+        w.Write(self.pools.Count);
+        foreach (var pb in self.pools.Values)
+        {
+            w.Write(pb.position.x); w.Write(pb.position.y); w.Write(pb.position.z);
+            w.Write((sbyte)Mathf.RoundToInt(pb.normal.x * 127f));
+            w.Write((sbyte)Mathf.RoundToInt(pb.normal.z * 127f));
+            w.Write(pb.cover);
+            w.Write((ushort)Mathf.RoundToInt(Mathf.Repeat(pb.decal.roll, 360f) / 360f * 65535f));
+        }
     }
 
     public static void ReadAll(BinaryReader r)
@@ -497,6 +548,53 @@ public class Blood : MonoBehaviour
             var normal = new Vector3(nx, Mathf.Sqrt(Mathf.Max(0.0001f, 1f - nx * nx - nz * nz)), nz).normalized;
             instance.AddDecal(MakeDecal(p, normal, size, roll));
         }
+        if (instance == null) return;
+        try
+        {
+            int pc = r.ReadInt32();
+            for (int i = 0; i < pc; i++)
+            {
+                var p = new Vector3(r.ReadSingle(), r.ReadSingle(), r.ReadSingle());
+                float nx = r.ReadSByte() / 127f, nz = r.ReadSByte() / 127f, cover = r.ReadSingle(), roll = r.ReadUInt16() / 65535f * 360f;
+                var normal = new Vector3(nx, Mathf.Sqrt(Mathf.Max(0.0001f, 1f - nx * nx - nz * nz)), nz).normalized;
+                var pb = new PoolBlob { position = p, normal = normal, cover = cover };
+                pb.decal = MakePoolDecal(pb, roll);
+                instance.pools[PoolKey(p)] = pb;
+            }
+        }
+        catch (EndOfStreamException) { }
+    }
+
+    static long PoolKey(Vector3 p) => ((long)Mathf.FloorToInt(p.x / PoolCell) << 32) ^ (uint)Mathf.FloorToInt(p.z / PoolCell);
+
+    static float PoolSize(float cover) => Mathf.Min(MaxPool, Mathf.Sqrt(cover / PoolFill));
+
+    static Decal MakePoolDecal(PoolBlob pb, float roll)
+    {
+        float size = PoolSize(pb.cover);
+        Quaternion rot = Quaternion.FromToRotation(Vector3.back, pb.normal) * Quaternion.Euler(0f, 0f, roll);
+        Vector3 at = pb.position + pb.normal * PoolLift;
+        return new Decal { matrix = Matrix4x4.TRS(at, rot, new Vector3(size, size, 1f)), position = pb.position, normal = pb.normal, size = size, roll = roll };
+    }
+
+    // A capped stain flows into the pool of its 12 m cell (centre drifts toward the stain, weighted by area).
+    void AbsorbIntoPool(Decal stain)
+    {
+        long key = PoolKey(stain.position);
+        float add = stain.size * stain.size * PoolCover;
+        if (!pools.TryGetValue(key, out var pb))
+        {
+            pb = new PoolBlob { position = stain.position, normal = stain.normal, cover = add };
+            pb.decal = MakePoolDecal(pb, Range(0f, 360f));
+            pools[key] = pb;
+            return;
+        }
+        float k = add / (pb.cover + add);
+        pb.position += Vector3.ProjectOnPlane(stain.position - pb.position, pb.normal) * k;
+        var ants = AntManager.Instance;
+        if (ants != null) pb.position.y = ants.GroundHeight(pb.position);
+        pb.cover += add;
+        pb.decal = MakePoolDecal(pb, pb.decal.roll);
     }
 
     static long Key(Vector3 p) => ((long)Mathf.FloorToInt(p.x / CellSize) << 32) ^ (uint)Mathf.FloorToInt(p.z / CellSize);
@@ -513,7 +611,19 @@ public class Blood : MonoBehaviour
         }
         // One big stain per cell: once small drops have merged into it (or a large splat opened the cell), every
         // further drop only makes that stain grow. Its position and rotation stay put, so nothing flickers.
-        if (cell.merged && cell.decals.Count > 0) { Grow(cell, d); return; }
+        if (cell.merged && cell.decals.Count > 0)
+        {
+            if (cell.capped)
+            {
+                // The stain is full: it flows into the pool and the cell starts over with this drop.
+                AbsorbIntoPool(cell.decals[0]);
+                decalTotal -= cell.decals.Count;
+                cell.decals.Clear();
+                cell.merged = false;
+                cell.capped = false;
+            }
+            else { Grow(cell, d); return; }
+        }
         cell.decals.Add(d);
         decalTotal++;
         if (cell.decals.Count == 1 && d.size >= BigSplat) cell.merged = true;
@@ -668,6 +778,21 @@ public class Blood : MonoBehaviour
             }
         }
         if (n > 0) Graphics.DrawMeshInstanced(quad, 0, decalMaterial, batch, n, null, UnityEngine.Rendering.ShadowCastingMode.Off, false);
+
+        if (pools.Count > 0 && poolMaterial != null)
+        {
+            n = 0;
+            foreach (var pb in pools.Values)
+            {
+                Vector3 off = pb.position - camPos;
+                off.y = 0f;
+                float reach = DrawRadius + pb.decal.size;
+                if (off.sqrMagnitude > reach * reach) continue;
+                batch[n++] = pb.decal.matrix;
+                if (n == BatchSize) { Graphics.DrawMeshInstanced(quad, 0, poolMaterial, batch, n, null, UnityEngine.Rendering.ShadowCastingMode.Off, false); n = 0; }
+            }
+            if (n > 0) Graphics.DrawMeshInstanced(quad, 0, poolMaterial, batch, n, null, UnityEngine.Rendering.ShadowCastingMode.Off, false);
+        }
 
         if (queenCount > 0 && queenMaterial != null)
             Graphics.DrawMeshInstanced(quad, 0, queenMaterial, queenDrops, queenCount, null, UnityEngine.Rendering.ShadowCastingMode.Off, false);
