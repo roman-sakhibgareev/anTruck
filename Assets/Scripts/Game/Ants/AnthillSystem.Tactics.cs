@@ -91,6 +91,7 @@ public partial class AnthillSystem
             if (!truckGone)
             {
                 g.lastSeenPos = target.transform.position;
+                g.lastSeenVel = Vector3.ClampMagnitude(new Vector3(target.Velocity.x, 0f, target.Velocity.z), 30f);
                 g.searchUntil = Time.time + SearchTime;
             }
             // A live truck that sits in the base's kill zone is a lure: raids break off (the hill
@@ -231,7 +232,7 @@ public partial class AnthillSystem
     }
 
     // Fighting strength: soldiers count fully (a giant like a whole squad), workers a little.
-    float Strength(AntGroup g) => g.Soldiers * (g.giants ? Mathf.Lerp(settings.SoldierStrength, 10f, ants.HiveGiantChance(g)) : g.hunter ? 6f : settings.SoldierStrength) + g.Workers * settings.workerStrength;
+    float Strength(AntGroup g) => g.Soldiers * (g.giants ? Mathf.Lerp(settings.SoldierStrength, 10f, ants.HiveGiantChance(g)) : g.hunter ? 6f : settings.SoldierStrength) + g.Workers * settings.WorkerStrength;
 
     // Is there a safe place (an anthill, or a group with soldiers) the group reaches before the
     // truck catches it? Workers only run when it is; a cornered group fights instead.

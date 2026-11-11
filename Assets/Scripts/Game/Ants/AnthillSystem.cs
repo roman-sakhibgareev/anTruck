@@ -241,17 +241,17 @@ public partial class AnthillSystem : MonoBehaviour
         }
         h.expeditionTimer -= t;
         if (h.expeditionTimer > 0f) return false;
-        if (SpareSoldiers(h) < settings.EscortSoldiers || h.Workers < settings.escortWorkers) return false;
+        if (SpareSoldiers(h) < settings.EscortSoldiers || h.Workers < settings.EscortWorkers) return false;
         if (!PlanExpedition(h, out Vector3 spot, out int colonyId, out bool hive))
         {
             h.expeditionTimer = settings.expeditionRetry;
             return false;
         }
 
-        var e = CreateExpedition(h.position + RandomOffset(h.radius + 6f), spot, h.id, settings.EscortSoldiers, settings.escortWorkers,
+        var e = CreateExpedition(h.position + RandomOffset(h.radius + 6f), spot, h.id, settings.EscortSoldiers, settings.EscortWorkers,
             settings.GetLevel(1).health, 0, colonyId, hive, hive ? "young-queen-hive" : "young-queen");
         h.counts[(int)AntRoleType.Soldier] -= settings.EscortSoldiers;
-        h.counts[(int)AntRoleType.Worker] -= settings.escortWorkers;
+        h.counts[(int)AntRoleType.Worker] -= settings.EscortWorkers;
         MoveExcess(h, e);
         h.queenReady = false;
         h.queenProgress = 0f;
@@ -340,7 +340,7 @@ public partial class AnthillSystem : MonoBehaviour
     {
         var parent = anthills.Find(h => h.id == e.parentId);
         if (parent == null || parent.IsRuins || parent.Workers <= 0) return false;
-        int n = Mathf.Min(settings.escortWorkers, parent.Workers);
+        int n = Mathf.Min(settings.EscortWorkers, parent.Workers);
         var r = CreateRaid(parent.position + RandomOffset(parent.radius + 6f), 0, n, parent.id);
         r.destination = e;
         parent.counts[(int)AntRoleType.Worker] -= n;
@@ -426,7 +426,7 @@ public partial class AnthillSystem : MonoBehaviour
             toBase.y = 0f;
             spot = pos + toBase.normalized * Mathf.Min(120f, toBase.magnitude * 0.5f);
         }
-        return CreateExpedition(pos, spot, 0, settings.EscortSoldiers, settings.escortWorkers, settings.GetLevel(1).health, 0,
+        return CreateExpedition(pos, spot, 0, settings.EscortSoldiers, settings.EscortWorkers, settings.GetLevel(1).health, 0,
             CreateColony(spot).id, false, "debug");
     }
 
@@ -472,7 +472,7 @@ public partial class AnthillSystem : MonoBehaviour
         if (h.forageTimer > 0f || h.queenReady) return;
         if (!NightMods.ForagingAllowed(settings)) return;   // night: the columns stay home (those already out come back)
         float split = Mathf.Max(1f, ForageSplit);
-        int workers = Mathf.Min(h.Workers, Mathf.Max(2, Mathf.RoundToInt(settings.squadWorkers / split)));
+        int workers = Mathf.Min(h.Workers, Mathf.Max(2, Mathf.RoundToInt(settings.ScaleWorkers(settings.squadWorkers) / split)));
         int spare = SpareSoldiers(h);
         if (workers < Mathf.Max(2, Mathf.RoundToInt(settings.squadMinWorkers / split)) || spare < 1) return;
         int escorts = Mathf.Min(spare, Mathf.Max(1, Mathf.CeilToInt(workers / (float)Mathf.Max(1, settings.workersPerEscort))));

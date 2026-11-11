@@ -24,7 +24,9 @@ public class SkillHud : MonoBehaviour
     static void Bootstrap()
     {
         if (FindAnyObjectByType<SkillHud>() != null) return;
-        new GameObject("SkillHud").AddComponent<SkillHud>();
+        var go = new GameObject("SkillHud");
+        go.AddComponent<SkillHud>();
+        DontDestroyOnLoad(go);   // GameManager reloads the scene on load/new game; this bootstrap runs only once per launch
     }
 
     void Awake()
@@ -108,7 +110,8 @@ public class SkillHud : MonoBehaviour
             if (c.root.activeSelf != owned) c.root.SetActive(owned);
             if (!owned) continue;
             // The procedural glyph texture can be unloaded (scene change / asset cleanup): rebuild it instead of a blank cell.
-            if (c.icon.sprite == null) c.icon.sprite = SkillIcons.Get(t);
+            // Sprite can be alive with its texture gone, so test the texture too; Get() rebuilds when needed.
+            if (c.icon.sprite == null || c.icon.sprite.texture == null) c.icon.sprite = SkillIcons.Get(t);
             c.plate.rectTransform.anchoredPosition = new Vector2(x, 22f);
             x += CellSize + Gap;
 

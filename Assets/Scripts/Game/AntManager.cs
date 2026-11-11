@@ -105,6 +105,8 @@ public partial class AntManager : MonoBehaviour
         public int blockSlot = -1;         // truck blocking: slot in the arc ahead of blockTruck (-1 none)
         public TruckEntity blockTruck, chaseTruck;
         public float blockUntil, lastChase;
+        public float workerCommitUntil;   // a worker that decided to fight keeps fighting until then (Fights)
+        public float chaseDist = 999f;   // hull distance at the last Chase call (fades the group spacing push near the truck)
         public float nextDodgeCheck;
         public float dodgeUntil;           // dodging a round until this time, towards…
         public Vector3 dodgeDir;           // …this flat direction
@@ -1149,11 +1151,14 @@ public partial class AntManager : MonoBehaviour
         if (!g.aggro && g.tactic != AntTactic.Retreat && Time.time < g.searchUntil
             && (a.Role == AntRoleType.Soldier || a.Role == AntRoleType.Light) && !(g is Raid sr && sr.Storming))
         {
-            Vector3 spot = g.lastSeenPos + Vector3.ClampMagnitude(a.offset, 8f);
+            // Not blind: the guess is where the truck was heading (its last velocity x ~4 s, up to 40 m), and the sniffing
+            // around happens there, not at the spot it was lost.
+            Vector3 guess = g.lastSeenPos + g.lastSeenVel * 4f;
+            Vector3 spot = guess + Vector3.ClampMagnitude(a.offset, 8f);
             Vector3 toSpot = Flat(spot - a.position);
             if (toSpot.sqrMagnitude > 9f)
                 return new Intent { move = toSpot.normalized * Mathf.Min(a.role.RunSpeed, a.role.WalkSpeed * 1.8f) };
-            return new Intent { move = Wander(a, dt, g.lastSeenPos, 10f) };
+            return new Intent { move = Wander(a, dt, guess, 12f) };
         }
 
         var role = a.role;
@@ -1174,7 +1179,9 @@ public partial class AntManager : MonoBehaviour
             return new Intent { move = toSlot / dist * speed };
         }
 
-        float guard = g.Kind == GroupKind.Anthill ? settings.guardRadius : g.radius + 8f;
+        // Anthill: guardRadius counts from the dome's edge (as its tooltip says). Counted from the centre it was smaller than a big
+        // hill, so the guards kept running into the solid dome and slid left and right at its edge.
+        float guard = g.Kind == GroupKind.Anthill ? g.HillRadius + settings.guardRadius : g.radius + 8f;
         if (toAnchor.sqrMagnitude > guard * guard * 1.3f)
         {
             a.wanderTimer = 0f;
@@ -1190,6 +1197,18 @@ public partial class AntManager : MonoBehaviour
     bool Fights(Ant a, AntGroup g, TruckEntity target)
     {
         if (a.Role == AntRoleType.Soldier || g.Enraged) return true;
+        // Committed: a worker that went for the truck keeps going for a few seconds even if the reason lapses (soldier contact
+        // timed out, truck left the hill's door), so it no longer turns round half-way and walks off.
+        if (Time.time < a.workerCommitUntil) return true;
+        bool fight = FightsDecision(a, g, target);
+        if (fight) a.workerCommitUntil = Time.time + WorkerCommitTime;
+        return fight;
+    }
+
+    const float WorkerCommitTime = 6f;
+
+    bool FightsDecision(Ant a, AntGroup g, TruckEntity target)
+    {
         float distSq = FlatDistanceSq(a.position, target.transform.position);
         switch (g.tactic)
         {
@@ -1481,6 +1500,7 @@ public partial class AntManager : MonoBehaviour
         var intent = new Intent { attack = truck };
         float reach = a.role.AttackRange;
         NoteChase(a, truck);
+        a.chaseDist = dist;
         if (a.blockSlot < 0) CheckChaseProgress(a, dist, reach);
         if (a.blockSlot >= 0 && BlockIntent(a, truck, closest, out Vector3 blockMove))
         {
@@ -1558,6 +1578,17 @@ public partial class AntManager : MonoBehaviour
         {
             Vector2 r = InsideUnitCircle() * radius;
             a.wanderTarget = center + new Vector3(r.x, 0f, r.y);
+            // The hill dome is solid: a wander point inside it can't be reached (the ant stands at the edge and slides left and right).
+            if (a.group != null && a.Role != AntRoleType.Queen && a.group.HillRadius > 0f)
+            {
+                Vector3 fromHill = Flat(a.wanderTarget - a.group.position);
+                float minR = a.group.HillRadius + a.Radius * 2f + 2f;
+                if (fromHill.sqrMagnitude < minR * minR)
+                {
+                    if (fromHill.sqrMagnitude < 0.01f) fromHill = new Vector3(r.x, 0f, r.y + 0.01f);
+                    a.wanderTarget = a.group.position + fromHill.normalized * minR;
+                }
+            }
             a.wanderTimer = Range(4f, 9f);
         }
         Vector3 toTarget = Flat(a.wanderTarget - a.position);
@@ -1862,7 +1893,13 @@ public partial class AntManager : MonoBehaviour
         // Ants of one marching / fighting group keep their distance so one rocket does not take the whole pack.
         AntGroup ag = a.group;
         if (ag != null && ag == o.group && (ag.aggro || ag.IsTraveling) && a.Radius <= CellSize && o.Radius <= CellSize)
-            minDist *= groupSpacing;
+        {
+            // Wide spacing only while the ant is still on its way. Near the truck it fades to normal body spacing: the wide push
+            // shoved the ants out of bite range, they walked back in, got pushed out again (stumbling, turning on the spot).
+            float k = 1f;
+            if (Time.time - a.lastChase < 0.5f) k = Mathf.Clamp01((a.chaseDist - 8f) / 14f);
+            minDist *= Mathf.Lerp(1f, groupSpacing, k);
+        }
         Vector3 d = Flat(a.position - o.position);
         float sq = d.sqrMagnitude;
         if (sq >= minDist * minDist) return Vector3.zero;
@@ -3778,6 +3815,8 @@ public partial class AntManager : MonoBehaviour
         a.blockSlot = -1;
         a.blockTruck = a.chaseTruck = null;
         a.blockBanUntil = a.giveUpUntil = 0f;
+        a.workerCommitUntil = 0f;
+        a.chaseDist = 999f;
         a.chaseSampleTime = a.futileTime = 0f;
         a.regenTick = 0f;
         a.regenPool = -1f;

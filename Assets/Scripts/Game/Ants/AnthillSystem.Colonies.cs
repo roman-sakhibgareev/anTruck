@@ -173,7 +173,7 @@ public partial class AnthillSystem
     void SeedStartingHill(Anthill h, System.Random rng)
     {
         var level = settings.GetLevel(1);
-        h.counts[(int)AntRoleType.Worker] = rng.Next(settings.startWorkers.x, settings.startWorkers.y + 1);
+        h.counts[(int)AntRoleType.Worker] = settings.ScaleWorkers(rng.Next(settings.startWorkers.x, settings.startWorkers.y + 1));
         h.counts[(int)AntRoleType.Soldier] = settings.StartSoldiers(rng);
         h.guardSoldiers = Mathf.Min(h.Soldiers, level.guardLimit);
         // Hills start at different stages so they don't all level up / give birth together.
@@ -625,7 +625,7 @@ public partial class AnthillSystem
             back.y = 0f;
             spot = c.center + back.normalized * settings.townRadius;
         }
-        var e = CreateExpedition(spot, spot, 0, settings.EscortSoldiers, settings.escortWorkers, settings.GetLevel(1).health, 0, c.id, true);
+        var e = CreateExpedition(spot, spot, 0, settings.EscortSoldiers, settings.EscortWorkers, settings.GetLevel(1).health, 0, c.id, true);
         StartBuilding(e);
         CompleteHive(e);
         UpdateColonies();

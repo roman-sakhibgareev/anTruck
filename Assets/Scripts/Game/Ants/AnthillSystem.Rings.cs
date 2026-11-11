@@ -367,10 +367,10 @@ public partial class AnthillSystem
             if (!FindPoiSpot(BaseCenter, order[i], float.MaxValue, out Vector3 spot) && !FindZoneSpot(BaseCenter, order[i], float.MaxValue, out spot)) { MarkZoneSaturated(order[i]); continue; }
             var parent = FindFoundingParent(spot, settings.ringMaxTravel);
             if (parent == null) continue;
-            var e = CreateExpedition(parent.position + RandomOffset(parent.radius + 6f), spot, parent.id, settings.EscortSoldiers, settings.escortWorkers,
+            var e = CreateExpedition(parent.position + RandomOffset(parent.radius + 6f), spot, parent.id, settings.EscortSoldiers, settings.EscortWorkers,
                 settings.GetLevel(1).health, 0, CreateSoloColony(spot).id, false, "timeline");
             parent.counts[(int)AntRoleType.Soldier] -= settings.EscortSoldiers;
-            parent.counts[(int)AntRoleType.Worker] -= settings.escortWorkers;
+            parent.counts[(int)AntRoleType.Worker] -= settings.EscortWorkers;
             MoveExcess(parent, e);
             return;
         }
@@ -385,7 +385,7 @@ public partial class AnthillSystem
         {
             var h = anthills[i];
             if (h.IsRuins || h.removed || h.abomination || !h.hasQueen || h.level < settings.expeditionMinLevel) continue;
-            if (SpareSoldiers(h) < settings.EscortSoldiers || h.Workers < settings.escortWorkers) continue;
+            if (SpareSoldiers(h) < settings.EscortSoldiers || h.Workers < settings.EscortWorkers) continue;
             float d = FlatDistance(spot, h.position);
             if (d >= bestDist) continue;
             bestDist = d;

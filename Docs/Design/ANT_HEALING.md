@@ -38,3 +38,4 @@
 ## Implementation log
 - 2026-10-10: first version (rules above).
 - 2026-11-09: ants piled up at a hill door and could not go in. A retreating raid (`r.destination` = refuge hill) walked its anchor to the hill's exact centre, but ants are kept out of the dome (`KeepOutOfCircle`), so the column stood at the edge until the anchor arrived. `MoveRaid` now joins the hill when within `HillRadius + 4` (same distance foragers already use). Suspected cause from code reading, not reproduced in Play Mode.
+- 2026-11-12: stuck-at-the-dome fix: hill guards' `guard` radius now counts from the dome edge (`HillRadius + guardRadius`, was from the centre: smaller than big hills, ants ran into the solid dome and slid left/right), and `Wander` never picks a point inside a hill dome.

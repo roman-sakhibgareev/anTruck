@@ -33,7 +33,10 @@ public static class SkillIcons
             }
         tex.SetPixels32(px);
         tex.Apply(false, true);
-        return Sprite.Create(tex, new Rect(0, 0, Size, Size), new Vector2(0.5f, 0.5f), Size);
+        tex.hideFlags = HideFlags.HideAndDontSave;   // survive scene loads / Resources.UnloadUnusedAssets
+        var sp = Sprite.Create(tex, new Rect(0, 0, Size, Size), new Vector2(0.5f, 0.5f), Size);
+        sp.hideFlags = HideFlags.HideAndDontSave;
+        return sp;
     }
 
     static Func<Vector2, bool> Shape(SkillType t)

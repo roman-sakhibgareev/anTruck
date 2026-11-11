@@ -75,6 +75,7 @@ public abstract class AntGroup
     public float retreatUntil;         // a retreat with no anthill to run to: until this time
     public float searchUntil;          // lost the truck at the leash edge: the fighters search its last position until this time
     public Vector3 lastSeenPos;
+    public Vector3 lastSeenVel;        // truck velocity when it was lost: the search goes where it was heading
     public float lastAlert = -100f;    // Time.time its ants last sounded the alarm (Alert clip)
     public bool alertPending;          // …and will as soon as some of them are on the map
 

@@ -362,9 +362,16 @@ public class AnthillSettings : ScriptableObject
     [Range(0f, 1f)] public float lightSoldierShare = 0.8f;
     [Tooltip("Soldier counts (caps, guard, raids, start garrisons, escorts, surround size) are multiplied by this: the light soldier is weaker, so there are more of them.")]
     public float lightSoldierCountMult = 2f;
-    [Tooltip("What a group's soldier is worth in fighting strength: 1 / lightSoldierCountMult keeps every strength threshold as it was.")]
-    public float SoldierStrength => 1f / Mathf.Max(0.1f, lightSoldierCountMult);
-    public int ScaleSoldiers(int n) => n <= 0 ? n : Mathf.Max(1, Mathf.RoundToInt(n * lightSoldierCountMult));
+    [Tooltip("Extra swarm size (2026-11-12): ordinary soldiers (not shields, not giants) are this many times more numerous everywhere; per-ant strength and food cost shrink to match, so thresholds stay as tuned.")]
+    public float soldierCountBoost = 1.5f;
+    [Tooltip("Same for workers (caps, start garrisons, escorts, squads).")]
+    public float workerCountBoost = 1.5f;
+    // What a group's soldier is worth in fighting strength: 1 / (count mult x boost) keeps every strength threshold as tuned.
+    public float SoldierStrength => 1f / Mathf.Max(0.1f, lightSoldierCountMult * Mathf.Max(0.1f, soldierCountBoost));
+    public float WorkerStrength => workerStrength / Mathf.Max(0.1f, workerCountBoost);
+    public int ScaleSoldiers(int n) => n <= 0 ? n : Mathf.Max(1, Mathf.RoundToInt(n * lightSoldierCountMult * Mathf.Max(0.1f, soldierCountBoost)));
+    public int ScaleWorkers(int n) => n <= 0 ? n : Mathf.Max(1, Mathf.RoundToInt(n * Mathf.Max(0.1f, workerCountBoost)));
+    public int EscortWorkers => ScaleWorkers(escortWorkers);
     public int EscortSoldiers => ScaleSoldiers(escortSoldiers);
     public int SurroundSoldiers => ScaleSoldiers(surroundSoldiers);
     public int StartSoldiers(System.Random rng) => ScaleSoldiers(rng.Next(startSoldiers.x, startSoldiers.y + 1));
@@ -855,6 +862,7 @@ public class AnthillSettings : ScriptableObject
     public AnthillLevel GetLevel(int level)
     {
         var l = levels[Mathf.Clamp(level, 1, levels.Length) - 1];
+        l.workerCap = ScaleWorkers(l.workerCap);
         l.soldierCap = ScaleSoldiers(l.soldierCap);
         l.guardLimit = ScaleSoldiers(l.guardLimit);
         l.raidSoldiers = ScaleSoldiers(l.raidSoldiers);

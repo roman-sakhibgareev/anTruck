@@ -286,7 +286,8 @@ public class GameUI : MonoBehaviour
             var ctrl = slot.controller;
             bool belt = ammo.SpecialCount(m) > 0;
             bool mag = ctrl != null && ctrl.HasMagazine;
-            string num = mounts > 1 ? "<size=20>" + (m + 1) + "</size>  " : "";
+            string num = "";   // each gun gets a name heading instead of a number prefix
+            int groupStart = sb.Length;
             if (belt)
             {
                 beltLines++;
@@ -331,11 +332,24 @@ public class GameUI : MonoBehaviour
                     AppendBar(sb, ctrl.CoaxReloadProgress, ctrl.CoaxLeftOf(k), ctrl.CoaxSizeOf, guns > 1);
                 }
             }
+            if (sb.Length > groupStart)
+            {
+                string title = slot.weapon.displayName;
+                sb.Insert(groupStart + (groupStart > 0 ? 1 : 0), "<size=18><color=#E8B040>" + (title ?? "").ToUpper() + "</color></size>\n");
+            }
         }
         ammoText.text = sb.ToString();
         ammoText.transform.parent.gameObject.SetActive(sb.Length > 0);
         if (sb.Length > 0 && ammoRect != null)
-            ammoRect.offsetMin = new Vector2(ammoRect.offsetMin.x, ammoRect.offsetMax.y - (14f + 38f * beltLines));
+        {
+            // Fit the plate to the text (no empty strip right or below).
+            var gen = ammoText.cachedTextGeneratorForLayout;
+            var settings = ammoText.GetGenerationSettings(new Vector2(10000f, 10000f));
+            float scale = ammoText.pixelsPerUnit;
+            float w = gen.GetPreferredWidth(ammoText.text, settings) / scale + 34f;
+            float h = gen.GetPreferredHeight(ammoText.text, settings) / scale + 24f;
+            ammoRect.offsetMin = new Vector2(ammoRect.offsetMax.x - w, ammoRect.offsetMax.y - h);
+        }
     }
 
     // Magazine readout: a ten-cell bar and "left / size"; while reloading the bar fills amber with the percentage.

@@ -29,3 +29,4 @@
 
 ## Implementation log
 - 2026-10-10: added `TryEscape`, gated retreats, raised worker strength.
+- 2026-11-12: workers commit to a fight for 6 s (`Ant.workerCommitUntil` in `AntManager.Fights`): the join condition (soldier contact < 2 s, hill door) lapsed mid-run and workers turned round. Not play-tested.
