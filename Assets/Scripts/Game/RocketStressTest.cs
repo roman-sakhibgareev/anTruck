@@ -10,7 +10,7 @@ using UnityEngine;
 // when done. Result: persistentDataPath/rocket_stress.txt. Start with RocketStressTest.Run() (eval) in a running game.
 public class RocketStressTest : MonoBehaviour
 {
-    public const int AntCount = 600;
+    public static int AntCount = 600;
     const float PhaseSeconds = 14f, Skip = 2f;
     static readonly string[] PhaseNames = { "idle", "manual, seeker on", "manual, seeker off", "manual, seeker on, NO gibs/blood", "auto (assigned targets)" };
     static readonly string[] MarkerNames = { "Rocket.Fly", "Rocket.Seek", "Rocket.Explode", "Ant.Kill", "Fx.BloodHit", "Fx.GibThrow" };
@@ -31,8 +31,9 @@ public class RocketStressTest : MonoBehaviour
     public static string ResultPath => Path.Combine(Application.persistentDataPath, $"rocket_stress_x{DistScale:0}.txt");
 
     public static float DistScale = 1f;
-    public static string Run(float distScale = 1f)
+    public static string Run(float distScale = 1f, int antCount = 600)
     {
+        AntCount = antCount;
         if (Running) return "already running";
         var game = GameManager.Instance;
         if (game == null || !game.IsStarted) return "game not started";
