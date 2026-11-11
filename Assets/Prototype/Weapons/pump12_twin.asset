@@ -1,0 +1,67 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b27839f12ff687f468f744d2ff1a3917, type: 3}
+  m_Name: pump12_twin
+  m_EditorClassIdentifier: Assembly-CSharp::WeaponDefinition
+  id: pump12_twin
+  displayName: "\u041F\u043E\u043C\u043F\u043E\u0432\u043E\u0435 \u0440\u0443\u0436\u044C\u0451 12 \u043A. \xD72"
+  model: {fileID: 1650237443367893337, guid: 8655e0e6db181b34aba154986be0efc3, type: 3}
+  spacerClass: S
+  barrelAxisHeight: 0.43049994
+  barrelReach: 1.05
+  damage: 3.6
+  pellets: 8
+  fireRate: 1.25
+  range: 46
+  opticsBonus: {x: 0, y: 0, z: 0}
+  spread: 7.7000003
+  turnSpeedMultiplier: 1
+  baseTurnSpeed: 60
+  pitchSpeedFactor: 0.75
+  falloffStart: 8
+  falloffEnd: 40
+  falloffMinFactor: 0.3
+  knockback: 0.8
+  pierceTargets: 0
+  caliberMm: 8
+  splashRadius: 0
+  piercingChance: 0
+  rocket: 0
+  guidance: 0
+  guideTurnRate: 90
+  guideCone: 35
+  magazine: 16
+  reloadTime: 3.2199998
+  spinSpeed: 0
+  coaxCount: 0
+  salvo: 1
+  coaxDamage: 0
+  coaxRate: 0
+  coaxMagazine: 0
+  coaxReload: 0
+  minChassisMassKg: 0
+  weightKg: 0
+  ammoBlockMask: 0
+  projectileSpeed: 70
+  projectileModel: {fileID: 919132149155446097, guid: deda52794ff625c47894f9dec0146b3d, type: 3}
+  tracerLength: 0.5
+  tracerWidth: 0.05
+  muzzleFlashSize: 0.8
+  recoil: 0.24000001
+  minElevation: -25
+  maxElevation: 85
+  baseProfile:
+  - {x: -0.000000017727134, y: 0.09999999, z: 0.30866477}
+  - {x: 0.09999999, y: 0.19999999, z: 0.2867807}
+  - {x: 0.29999998, y: 0.39999998, z: 0.3066705}
+  - {x: 0.39999998, y: 0.5, z: 0.30866477}
+  standRadius: 0.302
