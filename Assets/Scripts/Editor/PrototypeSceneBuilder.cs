@@ -469,7 +469,7 @@ public static class PrototypeSceneBuilder
         AssetDatabase.Refresh(ImportAssetOptions.ForceSynchronousImport);   // prefabs saved above still point at the meshes that were just re-created
         var specs = new[]
         {
-            new WeaponSpec { id = "spas12", mag = 12, reload = 2.5f, name = "SPAS-12", projectile = "P01_Pellet", model = "W01_SPAS12", spacerClass = "S", reach = 0.87f,
+            new WeaponSpec { id = "spas12", mag = 12, reload = 2.5f, name = "SPAS-12", projectile = "P01_Pellet", model = "W01_SPAS12", twinModel = "W02_SPAS12_Twin", quadModel = "W21_SPAS12_Quad", spacerClass = "S", reach = 0.87f,
                 damage = 2.4f, pellets = 8, rate = 2.5f, range = 40f, spread = 10f, turn = 1.5f, speed = 70f, tracer = 0.5f, width = 0.05f, flash = 0.8f, recoil = 0.15f,
                 falloffStart = 6f, falloffEnd = 35f, falloffMin = 0.3f, knockback = 0.7f },
             // ---- Guns from Docs/Design/NEW_GUNS.md (damage x rate = DPS: minigun 72, 50 mm 108, canister 144 at point blank, 80 mm 144, 122 mm 176, 152 mm 240;
@@ -782,7 +782,7 @@ public static class PrototypeSceneBuilder
         // table (rebalance 2026-10-31, Docs/Design/WEAPON_PLATFORMS.md).
         var ladder = new[]
         {
-            ("spas12", 450, 0), ("minigun", 600, 550),
+            ("spas12", 450, 410), ("minigun", 600, 550),
             ("shipcannon", 2300, 2000), ("gun80", 2325, 2100), ("howitzer122", 3700, 3350), ("howitzer152", 6650, 6000),
             // Rockets and the rotary (HEAVY_ROCKET_WEAPONS.md): twins only for RPG-7, Fagot and Kornet.
             ("rocket_pod_5", 625, 560), ("rpg_single", 1325, 1200), ("rocket_pod_8", 2100, 1900), ("rocket_pod_13", 2525, 2275),
@@ -808,7 +808,7 @@ public static class PrototypeSceneBuilder
         }
         // x4 launchers and guns: twin -> quad (2x2 tubes / barrels; pods fire in turn at 4x rate).
         foreach (var (id, quadPrice) in new[] { ("rpg_single", 2150), ("atgm_fagot", 3300), ("rail_missiles", 9800),
-            ("shipcannon", 3700), ("gun80", 3900), ("howitzer122", 6200), ("howitzer152", 11000),
+            ("spas12", 780), ("shipcannon", 3700), ("gun80", 3900), ("howitzer122", 6200), ("howitzer152", 11000),
             ("rocket_pod_5", 1050), ("rocket_pod_8", 3500), ("rocket_pod_13", 4200), ("rocket_block_16", 5600), ("atgm_topattack", 11000), ("rocket_pod_24", 10500), ("rocket_pod_32", 520) })
         {
             var t4 = WeaponPart("weapon_" + id + "_quad", byId[id + "_quad"], quadPrice, false);
