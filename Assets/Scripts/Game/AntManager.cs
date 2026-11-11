@@ -47,6 +47,7 @@ public partial class AntManager : MonoBehaviour
         public float queenSpawnTimer;   // queen: until she next lays defenders
         public float actionTimer;       // attack animation playing: the ant stands still
         public float flashTimer;
+        public float pendingDt;         // time of the think frames this ant skipped (far-ant think throttle)
         public float rammedTimer;
         public Vector3 shove;           // thrown aside by a dozer blade (DOZER.md), m/s, decays
         public float emergeTimer;      // coming out of an anthill entrance
@@ -513,9 +514,16 @@ public partial class AntManager : MonoBehaviour
         for (int i = 0; i < alive.Count; i++)
             if ((alive[i].affixes & EliteAffix.Commander) != 0) commanders.Add(alive[i]);
         // Iterate backwards: an ant removed here is swap-removed with the last (already updated) one.
+        PrepareThinkThrottle();
         using (MkAnts.Auto())
             for (int i = alive.Count - 1; i >= 0; i--)
-                UpdateAnt(alive[i], dt);
+            {
+                var ant = alive[i];
+                if (SkipThink(ant)) { ant.pendingDt += dt; Coast(ant, dt); continue; }
+                float step = dt + ant.pendingDt;
+                ant.pendingDt = 0f;
+                UpdateAnt(ant, step);
+            }
         using (MkRest.Auto())
         {
             ProcessSplits();
@@ -524,6 +532,42 @@ public partial class AntManager : MonoBehaviour
             UpdateCorpses(dt);
             UpdateLootPiles();
         }
+    }
+
+    // ---------- Far-ant think throttle ----------
+    // Calm ants far from every truck and from the base think every second frame (alternating by id) with the time of both frames;
+    // on the skipped frame they just keep drifting along their last velocity. Anything busy (fighting, hurt, jumping, elite,
+    // giant, queen, status effects) always thinks every frame.
+    public static bool ThinkThrottle = true;
+    const float ThrottleTruckDist = 60f, ThrottleBaseDist = 100f;
+    readonly List<Vector3> throttleTrucks = new List<Vector3>();
+
+    void PrepareThinkThrottle()
+    {
+        throttleTrucks.Clear();
+        if (!ThinkThrottle) return;
+        for (int i = 0; i < contacts.Count; i++) if (contacts[i] != null) throttleTrucks.Add(contacts[i].transform.position);
+        for (int i = 0; i < targets.Count; i++) if (targets[i] != null) throttleTrucks.Add(targets[i].transform.position);
+    }
+
+    bool SkipThink(Ant a)
+    {
+        if (throttleTrucks.Count == 0 || ((frame + a.id) & 1) == 0) return false;
+        if (a.affixes != EliteAffix.None || a.condition != 0 || a.emergeTimer > 0f || a.jumpPhase != 0 || a.shieldPhase != 0 || a.inside
+            || a.stolen != 0 || a.burrow != 0 || a.actionTimer > 0f || a.rammedTimer > 0f || a.poisonStacks > 0 || a.fireStacks > 0 || a.bleedUntil > 0f
+            || a.role.IsGiant || a.Radius > CellSize || a.Role == AntRoleType.Queen || a.role.type == AntRoleType.Exploder || a.role.type == AntRoleType.Spitter) return false;
+        float limit = ThrottleTruckDist * ThrottleTruckDist;
+        for (int i = 0; i < throttleTrucks.Count; i++) if (FlatDistanceSq(a.position, throttleTrucks[i]) < limit) return false;
+        if (defense != null && FlatDistanceSq(a.position, defense.Center) < ThrottleBaseDist * ThrottleBaseDist) return false;
+        return true;
+    }
+
+    // A skipped think frame: slide the visual on along the last velocity so far ants do not stutter.
+    void Coast(Ant a, float dt)
+    {
+        Vector3 step = new Vector3(a.velocity.x * dt, 0f, a.velocity.z * dt);
+        a.position += step;
+        if (a.transform != null) a.transform.position += step;
     }
 
     static readonly Unity.Profiling.ProfilerMarker MkIntent = new Unity.Profiling.ProfilerMarker("Ant.U.Intent"), MkNearest = new Unity.Profiling.ProfilerMarker("Ant.U.Nearest"),
