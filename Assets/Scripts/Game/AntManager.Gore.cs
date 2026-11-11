@@ -18,6 +18,10 @@ public partial class AntManager
     const float GoreRange = 110f, GiantGoreRange = 70f;
     const int GoreAntsPerFrame = 10;
     static int goreFrame, goreCount, goreGiants;
+    // Merged blast gore: the first BlastFullGore bodies of one blast get the full burst, the rest throw one limb and no
+    // per-body blood; ProjectileSystem adds one big cloud for the whole blast (fixed effect budget per blast).
+    public const int BlastFullGore = 5;
+    public static int BlastGoreCount;
 
     bool ExplosionGore(Ant a)
     {
@@ -38,7 +42,8 @@ public partial class AntManager
 
         EnsureRigged(a);
         if (a.limbs == null) return false;
-        int maxLimbs = GibPool.Crowded ? 2 : 11;
+        bool merged = BlastGoreCount++ >= BlastFullGore;
+        int maxLimbs = merged ? 1 : GibPool.Crowded ? 2 : 11;
         float power = Mathf.Clamp01(BlastPower);
         a.limbs.Explode(away, maxLimbs, power);
 
@@ -48,8 +53,11 @@ public partial class AntManager
             a.limbs.BodyParts.DetachUpTo(GiantBodyParts.PartCount, away);
         }
         float size = a.role.IsGiant ? 3f : a.role.type == AntRoleType.Soldier ? 1.4f : 1f;
-        Blood.Burst(a.AimPoint, away * power, size);
-        Blood.Cloud(a.AimPoint, size, power);
+        if (!merged)
+        {
+            Blood.Burst(a.AimPoint, away * power, size);
+            Blood.Cloud(a.AimPoint, size, power);
+        }
         a.severCooldown = limbCooldown;
         UpdateCondition(a);
         return true;

@@ -241,8 +241,12 @@ public class GibPool : MonoBehaviour
         while (instance.active.Count > 0) instance.Recycle(instance.active.Dequeue());
     }
 
+    static readonly Unity.Profiling.ProfilerMarker MkThrow = new Unity.Profiling.ProfilerMarker("Fx.GibThrow");
+    public static int ActiveCount => instance != null ? instance.active.Count : 0;
     internal static void Throw(AntLimbRig rig, Transform gibSource, Transform bone, Matrix4x4 restInv, Vector3 dir, float impulse, float torque, float upward, bool trail = false)
-        => Instance.Spawn(rig, gibSource, bone, restInv, dir, impulse, torque, upward, trail);
+    {
+        using (MkThrow.Auto()) Instance.Spawn(rig, gibSource, bone, restInv, dir, impulse, torque, upward, trail);
+    }
 
     void Spawn(AntLimbRig rig, Transform src, Transform bone, Matrix4x4 restInv, Vector3 dir, float impulse, float torque, float upward, bool trail)
     {
@@ -342,7 +346,10 @@ public class GibPool : MonoBehaviour
         var g = new Gib { go = go, tf = go.transform };
         g.filter = go.AddComponent<MeshFilter>();
         g.renderer = go.AddComponent<MeshRenderer>();
-        g.renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+        // Up to 160 tumbling limbs: no shadow casting and no light-probe sampling (both are per-object, per-frame work).
+        g.renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        g.renderer.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off;
+        g.renderer.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
         g.body = go.AddComponent<Rigidbody>();
         g.body.mass = 0.05f;
         g.body.linearDamping = 0.1f;

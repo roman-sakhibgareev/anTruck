@@ -34,3 +34,6 @@ Tested with Play Mode on a temporary save slot 2 (deleted afterwards). Unity loc
 ## Implementation log
 - 2026-10-17 (later): user: no invincibility, ants must get close. Removed invulnerability; found and fixed invisible base walls on the slab; added NoGiveUp.
 - 2026-10-17: created; ground-height fix for ants on the polygon; verified spawn/chase/stop-cleanup in Play Mode.
+
+- 2026-11-11: `RocketStressTest.Run()` (eval in a running game): 400 feral light ants, quad Fagot, phases idle / manual fire / auto fire, writes persistentDataPath/rocket_stress.txt, restores flags itself (`WeaponController.TestTrigger` holds the manual trigger). Editor result: 400 ants alone ~28 ms/frame; firing added nothing measurable, but the quad Fagot only keeps 1-3 rockets in flight.
+- 2026-11-11: perf pass at 600 ants. `PoiBuilding.TopAt` broad-phase cache (idle 22->16 ms, the real win). Smoke puffs: cap 450, wider spacing, tint set per 1/12 of life (no measurable gain). Merged blast gore: after 5 bodies per blast (`AntManager.BlastFullGore`) the rest throw 1 limb and no per-body blood; one big cloud/burst per blast. Gib shadows/probes off (no gain). `RocketStressTest` now mutes audio and disables the mouse device while running. Editor result: manual fire 22-25 ms vs idle 16 ms; remaining cost is mostly rendering and rocket count (editor numbers, +3-6 ms editor UI).

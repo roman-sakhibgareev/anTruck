@@ -42,6 +42,8 @@ public class ProjectileSystem : MonoBehaviour
         public float age;                          // rockets: seconds in flight
         public AntManager.Ant target;              // guided rockets: the ant they steer at
         public int targetId;
+        public bool assigned;                      // guided rockets: launched at a chosen target (else a free, short-range seeker)
+        public bool lost;                          // guided rockets: lock broken by a too-hard turn, flies ballistic from now on
         public float seek;                         // guided rockets: time to the next search for a target
         public float trail;                        // rockets: 0 until the exhaust trail has started
         public Vector3 trailPos;                   // rockets: where the last exhaust puff was left
@@ -87,6 +89,7 @@ public class ProjectileSystem : MonoBehaviour
         public float size;
         public bool grows;      // explosion: grows then shrinks; flash: shrinks
         public bool smoke;      // rocket exhaust puff: flame, smoke, then thin white smoke
+        public int tintStep;    // last colour step pushed to the renderer (smoke tint is quantised, not set every frame)
         public Renderer renderer;
     }
 
@@ -98,7 +101,7 @@ public class ProjectileSystem : MonoBehaviour
     readonly Stack<Effect> smokePool = new Stack<Effect>();
     Material smokeMaterial;
     int smokeCount;
-    const int SmokeCap = 700;   // live exhaust puffs; past this new ones are skipped (see HEAVY_ROCKET_WEAPONS.md, known gaps)
+    const int SmokeCap = 450;   // live exhaust puffs; past this new ones are skipped (see HEAVY_ROCKET_WEAPONS.md, known gaps)
     readonly List<AntManager.Ant> splashHits = new List<AntManager.Ant>();
     Transform root;
     readonly RaycastHit[] rayBuffer = new RaycastHit[16];
@@ -126,7 +129,7 @@ public class ProjectileSystem : MonoBehaviour
         return truck != null && truck.Ammo != null ? truck.Ammo.ExplosionRadiusMultiplier : 1f;
     }
 
-    public int Fire(WeaponDefinition weapon, int ownerId, Vector3 origin, Vector3 direction, float damage, float range, AmmoType ammo = AmmoType.Standard, bool crit = false, bool freePierce = false, AntManager.Ant target = null)
+    public int Fire(WeaponDefinition weapon, int ownerId, Vector3 origin, Vector3 direction, float damage, float range, AmmoType ammo = AmmoType.Standard, bool crit = false, bool freePierce = false, AntManager.Ant target = null, bool noGuidance = false)
     {
         GameObject model = weapon.projectileModel;
         Projectile p = null;
@@ -157,7 +160,9 @@ public class ProjectileSystem : MonoBehaviour
         p.age = 0f;
         p.seek = 0f;
         p.trail = 0f;
+        p.lost = noGuidance;     // manual aim: the seeker is off, the rocket flies ballistic
         p.target = weapon.guidance != WeaponDefinition.Guidance.None ? target : null;
+        p.assigned = p.target != null;
         p.targetId = p.target != null ? p.target.id : 0;
         // Guided flights are longer than the straight line (climb and dive).
         if (weapon.guidance == WeaponDefinition.Guidance.TopAttack) p.maxDistance *= 1.8f;
@@ -236,12 +241,14 @@ public class ProjectileSystem : MonoBehaviour
         UpdateEffects(dt);
     }
 
+    static readonly Unity.Profiling.ProfilerMarker MkFly = new Unity.Profiling.ProfilerMarker("Rocket.Fly"), MkSeek = new Unity.Profiling.ProfilerMarker("Rocket.Seek"), MkExplode = new Unity.Profiling.ProfilerMarker("Rocket.Explode");
+
     void UpdateProjectiles(float dt)
     {
         for (int i = flying.Count - 1; i >= 0; i--)
         {
             Projectile p = flying[i];
-            if (p.weapon.rocket) FlyRocket(p, dt);
+            if (p.weapon.rocket) { using (MkFly.Auto()) FlyRocket(p, dt); }
             // Cannonball: every ant it has hit is carried along at the ball's speed (shove is re-set each frame; it decays
             // once the ball is gone). Heavy ants (giants, shields) lag behind through Knock's scale.
             for (int d = p.dragged.Count - 1; d >= 0; d--)
@@ -467,6 +474,10 @@ public class ProjectileSystem : MonoBehaviour
     // losing speed to drag and sinking under gravity. Guided rockets steer with a limited turn rate; top-attack
     // missiles loft over the target, then dive at three times the turn rate. Each live rocket leaves ~100 exhaust spheres.
     const float GuideSearchRange = 70f;
+    // Free seeker (rocket fired without a chosen target, e.g. manual aim): narrow cone, short range, short window.
+    const float FreeSeekRange = 35f, FreeSeekCone = 0.45f, FreeSeekEnd = 1.5f;
+    // A homing rocket that would need a bigger turn than this to reach its target loses the lock (flies ballistic).
+    const float LockBreakAngle = 80f;
     const float DiveTurnBoost = 1.5f;
 
     void FlyRocket(Projectile p, float dt)
@@ -484,12 +495,16 @@ public class ProjectileSystem : MonoBehaviour
         {
             if (p.target != null && (!p.target.alive || p.target.id != p.targetId)) p.target = null;
             p.seek -= dt;
-            if (p.target == null && p.seek <= 0f)
+            bool canSearch = !p.lost && (p.assigned || p.age < FreeSeekEnd);
+            if (p.target == null && p.seek <= 0f && canSearch)
             {
                 p.seek = 0.2f;
-                float cos = Mathf.Cos(w.guideCone * Mathf.Deg2Rad);
-                float bestSq = GuideSearchRange * GuideSearchRange;
+                float coneDeg = p.assigned ? w.guideCone : w.guideCone * FreeSeekCone;
+                float range = p.assigned ? GuideSearchRange : FreeSeekRange;
+                float cos = Mathf.Cos(coneDeg * Mathf.Deg2Rad);
+                float bestSq = range * range;
                 var list = ants.Alive;
+                using (MkSeek.Auto())
                 for (int k = 0; k < list.Count; k++)
                 {
                     var a = list[k];
@@ -523,6 +538,11 @@ public class ProjectileSystem : MonoBehaviour
                     else aim.y += p.loft;
                 }
                 Vector3 want = aim - p.position;
+                if (w.guidance == WeaponDefinition.Guidance.Homing && want.sqrMagnitude > 4f && Vector3.Angle(dir, want) > LockBreakAngle)
+                {
+                    p.target = null; p.lost = true;     // too hard a turn: the seeker loses the target
+                    want = Vector3.zero;
+                }
                 if (want.sqrMagnitude > 1e-4f) dir = Vector3.RotateTowards(dir, want.normalized, turn * Mathf.Deg2Rad * dt, 0f);
             }
         }
@@ -538,7 +558,7 @@ public class ProjectileSystem : MonoBehaviour
             float caliber = w.CaliberMm;
             Vector3 tail = p.position - dir * (0.5f + caliber * 0.003f);
             if (p.trail <= 0f) { p.trail = 1f; p.trailPos = tail; }
-            float step = Mathf.Max(0.4f, speed * 0.008f);
+            float step = Mathf.Max(0.6f, speed * 0.012f);
             Vector3 seg = tail - p.trailPos;
             float len = seg.magnitude;
             if (len >= step)
@@ -568,6 +588,7 @@ public class ProjectileSystem : MonoBehaviour
             e = new Effect { transform = t, renderer = t.GetComponent<Renderer>(), smoke = true };
         }
         e.age = 0f;
+        e.tintStep = -1;
         e.life = life;
         e.size = size;
         e.transform.SetPositionAndRotation(position, Quaternion.LookRotation(forward));
@@ -583,6 +604,10 @@ public class ProjectileSystem : MonoBehaviour
     // t = 0..1 of the puff's life: hot flame, orange, dark smoke, then white smoke that thins out.
     void UpdateSmoke(Effect e, float t)
     {
+        int step = (int)(t * 12f);
+        if (step != e.tintStep)
+        {
+        e.tintStep = step;
         Color c;
         float glow;
         if (t < 0.12f) { c = Color.Lerp(FlameHot, FlameOrange, t / 0.12f); glow = 2.5f; }
@@ -594,6 +619,7 @@ public class ProjectileSystem : MonoBehaviour
         tintBlock.SetColor(ColorId, c);
         tintBlock.SetColor(EmissionId, c * glow);
         e.renderer.SetPropertyBlock(tintBlock);
+        }
 
         float s = e.size * (0.4f + 2.6f * Mathf.Sqrt(t)) * (t > 0.7f ? (1f - t) / 0.3f : 1f);
         float stretch = Mathf.Lerp(2.4f, 1f, Mathf.Clamp01(t / 0.2f));   // young puffs are stretched along the flight: the burner cone
@@ -610,6 +636,11 @@ public class ProjectileSystem : MonoBehaviour
 
     void Explode(Projectile p, Vector3 point, float damage, float structureDamage = -1f)
     {
+        using (MkExplode.Auto()) ExplodeImpl(p, point, damage, structureDamage);
+    }
+
+    void ExplodeImpl(Projectile p, Vector3 point, float damage, float structureDamage)
+    {
         if (structureDamage < 0f) structureDamage = damage;
         float radius = p.splash;
         splashHits.Clear();
@@ -618,6 +649,7 @@ public class ProjectileSystem : MonoBehaviour
         AntManager.ExplosiveDiscHits = p.weapon.rocket ? AntManager.RocketDiscHits : AntManager.BlastDiscHits;
         AntManager.BlastOrigin = point;
         AntManager.BlastPower = AntManager.BlastPowerFromRadius(radius);
+        AntManager.BlastGoreCount = 0;
         DamageNumbersFx.Context = DamageNumbersFx.Kind.Explosion;
         foreach (var b in splashHits)
         {
@@ -633,6 +665,13 @@ public class ProjectileSystem : MonoBehaviour
         AntManager.ExplosiveDamage = false;
         AntManager.ExplosiveDiscHits = AntManager.BlastDiscHits;
         DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;
+        if (AntManager.BlastGoreCount > AntManager.BlastFullGore)
+        {
+            // Many bodies blown apart at once: one big cloud and burst for the blast instead of one per body.
+            Vector3 mid = point + Vector3.up * 0.8f;
+            Blood.Burst(mid, Vector3.up * 0.5f, 3f);
+            Blood.Cloud(mid, 3f, Mathf.Clamp01(AntManager.BlastPower));
+        }
         Sfx.Play(radius < 2.5f ? Sfx.Id.ExplosionSmall : radius < 6f ? Sfx.Id.Explosion : Sfx.Id.ExplosionBig, point, Mathf.Clamp(0.6f + radius * 0.08f, 0.6f, 1.2f));
         if (anthills != null)
         {
@@ -718,7 +757,7 @@ public class ProjectileSystem : MonoBehaviour
         var go = Instantiate(prefab, root);
         go.name = prefab.name;
         foreach (var c in go.GetComponentsInChildren<Collider>()) Destroy(c);
-        foreach (var r in go.GetComponentsInChildren<Renderer>()) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        foreach (var r in go.GetComponentsInChildren<Renderer>()) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off; }   // fast movers: no per-object probe sampling
         return go.transform;
     }
 
@@ -731,6 +770,7 @@ public class ProjectileSystem : MonoBehaviour
         var r = go.GetComponent<Renderer>();
         r.sharedMaterial = tracerMaterial;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
         return go.transform;
     }
 
@@ -743,6 +783,7 @@ public class ProjectileSystem : MonoBehaviour
         var r = go.GetComponent<Renderer>();
         r.sharedMaterial = material;
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        r.lightProbeUsage = UnityEngine.Rendering.LightProbeUsage.Off; r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Off;
         return go.transform;
     }
 

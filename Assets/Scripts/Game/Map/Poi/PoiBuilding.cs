@@ -65,6 +65,51 @@ public class PoiBuilding : MonoBehaviour
         return moved;
     }
 
+    struct BroadEntry { public float x, z, rrSq; public PoiBuilding b; }
+    static readonly List<BroadEntry> broad = new List<BroadEntry>();
+    static int broadFrame = -1000, broadCount = -1;
+    // Buildings never move once placed, so their centre / reach are cached and refreshed every couple of seconds (or when the set changes).
+    static void RefreshBroad()
+    {
+        if (broadCount == all.Count && Time.frameCount - broadFrame < 120) return;
+        broadFrame = Time.frameCount; broadCount = all.Count;
+        broad.Clear();
+        for (int i = 0; i < all.Count; i++)
+        {
+            var b = all[i];
+            if (b == null) continue;
+            Vector3 bp = b.transform.position;
+            float rr = b.reach + 0.5f;
+            broad.Add(new BroadEntry { x = bp.x, z = bp.z, rrSq = rr * rr, b = b });
+        }
+    }
+
+    // Ants climb over buildings: top of the highest standing tall box whose footprint covers the point (-infinity when none).
+    public static float TopAt(Vector3 pos)
+    {
+        float top = float.NegativeInfinity;
+        RefreshBroad();
+        for (int i = 0; i < broad.Count; i++)
+        {
+            // Broad phase on cached floats: this runs for every ant every frame, and transform reads are native calls.
+            var e = broad[i];
+            float dx = pos.x - e.x, dz = pos.z - e.z;
+            if (dx * dx + dz * dz > e.rrSq) continue;
+            var b = e.b;
+            if (b == null || b.Ruined) continue;
+            var t = b.transform;
+            for (int k = 0; k < b.colliders.Count; k++)
+            {
+                var c = b.colliders[k];
+                if (c == null || c.size.y < 1.5f) continue;
+                Vector3 local = t.InverseTransformPoint(pos) - c.center;
+                if (Mathf.Abs(local.x) > c.size.x * 0.5f + 0.2f || Mathf.Abs(local.z) > c.size.z * 0.5f + 0.2f) continue;
+                top = Mathf.Max(top, t.TransformPoint(c.center + new Vector3(0f, c.size.y * 0.5f, 0f)).y);
+            }
+        }
+        return top;
+    }
+
     void UpdateReach()
     {
         reach = 0f;

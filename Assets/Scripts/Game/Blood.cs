@@ -90,9 +90,10 @@ public class Blood : MonoBehaviour
     }
 
     // A bullet (or ram) hits at 'point' flying along 'direction'.
+    static readonly Unity.Profiling.ProfilerMarker MkHit = new Unity.Profiling.ProfilerMarker("Fx.BloodHit");
     public static void Hit(Vector3 point, Vector3 direction, float damage, bool kill, bool queen = false)
     {
-        if (instance != null && Enabled) instance.Spray(point, direction, damage, kill, queen);
+        if (instance != null && Enabled) { using (MkHit.Auto()) instance.Spray(point, direction, damage, kill, queen); }
     }
 
     // Gore burst of a body blown apart: blood sprays in every direction (mostly outward and up), plus

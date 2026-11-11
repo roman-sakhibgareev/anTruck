@@ -531,7 +531,10 @@ public partial class AntManager : MonoBehaviour
         MkGround = new Unity.Profiling.ProfilerMarker("Ant.U.Ground"), MkPlace = new Unity.Profiling.ProfilerMarker("Ant.U.Place"), MkAnim = new Unity.Profiling.ProfilerMarker("Ant.U.Animate");
     static readonly Unity.Profiling.ProfilerMarker MkGrid = new Unity.Profiling.ProfilerMarker("Ant.Mgr.Grid"),
         MkBlocking = new Unity.Profiling.ProfilerMarker("Ant.Mgr.Blocking"), MkAnts = new Unity.Profiling.ProfilerMarker("Ant.Mgr.UpdateAnts"),
-        MkRest = new Unity.Profiling.ProfilerMarker("Ant.Mgr.Rest");
+        MkRest = new Unity.Profiling.ProfilerMarker("Ant.Mgr.Rest"),
+        MkWander = new Unity.Profiling.ProfilerMarker("Ant.U.Wander"), MkAvoid = new Unity.Profiling.ProfilerMarker("Ant.U.Avoid"), MkContact = new Unity.Profiling.ProfilerMarker("Ant.U.Contact"),
+        MkBlock = new Unity.Profiling.ProfilerMarker("Ant.U.BaseBlock"), MkPush = new Unity.Profiling.ProfilerMarker("Ant.U.PushOut"), MkFlash = new Unity.Profiling.ProfilerMarker("Ant.U.Flash"),
+        MkHead = new Unity.Profiling.ProfilerMarker("Ant.U.Head"), MkElite = new Unity.Profiling.ProfilerMarker("Ant.U.Elite");
 
     // Nearest truck in 'list' (flat), or null.
     static TruckEntity Nearest(List<TruckEntity> list, Vector3 from, out float distSq)
@@ -624,7 +627,7 @@ public partial class AntManager : MonoBehaviour
             return;
         }
         a.buff = commanders.Count == 0 ? 1f : CommanderBuff(a);
-        if (a.affixes != EliteAffix.None) UpdateElite(a, dt);
+        if (a.affixes != EliteAffix.None) { using (MkElite.Auto()) UpdateElite(a, dt); }
         if (a.poisonStacks > 0 || a.fireStacks > 0 || a.bleedUntil > 0f)
         {
             UpdateStatus(a, dt);
@@ -677,11 +680,11 @@ public partial class AntManager : MonoBehaviour
                 Kill(a, false, 0);
                 return;
             }
-            intent = target == null || Time.time < a.giveUpUntil ? new Intent { move = Wander(a, dt, a.position, 15f) } : Chase(a, target);
+            using (MkWander.Auto()) intent = target == null || Time.time < a.giveUpUntil ? new Intent { move = Wander(a, dt, a.position, 15f) } : Chase(a, target);
         }
         else
         {
-            intent = a.dummy ? default : new Intent { move = Wander(a, dt, a.position, 15f) };
+            using (MkWander.Auto()) intent = a.dummy ? default : new Intent { move = Wander(a, dt, a.position, 15f) };
         }
 
         if ((a.affixes != EliteAffix.None || a.role.type == AntRoleType.Exploder || a.role.type == AntRoleType.Spitter || a.stolen > 0) && EliteBehaviour(a, ref intent, target, targetDistSq, dt)) return;
@@ -701,14 +704,18 @@ public partial class AntManager : MonoBehaviour
         // Walk around the round obstacles instead of pushing into them (not an ant storming the
         // base or already inside it).
         bool storming = a.group is Raid sr && sr.Storming;
+        using (MkAvoid.Auto())
+        {
         if (defense != null && !storming && !defense.IsInside(a.position) && !TestPolygon.Contains(a.position))
             AvoidCircle(a, ref intent.move, defense.Center, defense.FarHalf * 1.42f + a.Radius);
         if (a.group != null && a.group.HillRadius > 0f) AvoidCircle(a, ref intent.move, a.group.position, a.group.HillRadius + a.Radius * 0.5f);
+        }
 
         Vector3 previous = a.position;
         using (MkSteer.Auto()) Steer(a, intent, dt);
 
-        Nearest(contacts, a.position, out float contactDistSq);
+        float contactDistSq;
+        using (MkContact.Auto()) Nearest(contacts, a.position, out contactDistSq);
         // Giants always keep apart (also far from any truck, e.g. under the strike camera) and faster: they are huge and slow to turn.
         bool bigAnt = a.Radius > CellSize;
         if ((contactDistSq < 100f * 100f || bigAnt) && !Legless(a))
@@ -722,13 +729,13 @@ public partial class AntManager : MonoBehaviour
             }
         }
 
-        if (defense != null) BlockAgainstBase(a, previous);
+        if (defense != null) { using (MkBlock.Auto()) BlockAgainstBase(a, previous); }
         if (intent.structure != null) BiteStructure(a, intent.structure, dt);
         // The hill dome is solid: ants (but not its queen) never stand inside it. Fences, walls and buildings are walked over, hills are not.
         if (a.group != null && a.group.HillRadius > 0f && a.Role != AntRoleType.Queen) KeepOutOfCircle(a, a.group.position, a.group.HillRadius + a.Radius * 0.5f);
         // Ants walk over fences, walls and buildings (climbing to their top); only trees, hill domes and the base stop them.
         float surfaceTop = float.NegativeInfinity;
-        if (!a.inside) surfaceTop = PushOutOfBuildings(a, previous, dt);
+        if (!a.inside) { using (MkPush.Auto()) surfaceTop = PushOutOfBuildings(a, previous, dt); }
         a.position.x = Mathf.Clamp(a.position.x, mapMin.x, mapMax.x);
         a.position.z = Mathf.Clamp(a.position.z, mapMin.y, mapMax.y);
         using (MkGround.Auto())
@@ -748,7 +755,7 @@ public partial class AntManager : MonoBehaviour
         using (MkPlace.Auto()) PlaceVisual(a, dt);
         using (MkAnim.Auto()) Animate(a, dt);
         a.rammedTimer -= dt;
-        UpdateFlash(a, dt);
+        using (MkFlash.Auto()) UpdateFlash(a, dt);
     }
 
     // Only trees stop an ant; fences, walls, houses, rocks, cars and POI buildings are walked over. Returns the height of the
@@ -3780,9 +3787,15 @@ public partial class AntManager : MonoBehaviour
 
     // killed: really died (population loss, AntKilled with the killer's id, corpse). Otherwise
     // the ant is only despawned back into its group's numbers.
+    static readonly Unity.Profiling.ProfilerMarker MkKill = new Unity.Profiling.ProfilerMarker("Ant.Kill");
     void Kill(Ant a, bool killed, int sourceId)
     {
         if (!a.alive) return;
+        using (MkKill.Auto()) KillImpl(a, killed, sourceId);
+    }
+
+    void KillImpl(Ant a, bool killed, int sourceId)
+    {
         a.alive = false;
         Sfx.Stop(a.chatterSound);
         a.chatterSound = -1;
