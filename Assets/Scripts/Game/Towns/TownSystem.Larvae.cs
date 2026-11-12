@@ -119,8 +119,9 @@ public partial class TownSystem
             {
                 var truck = trucks[t];
                 if (truck == null || !truck.IsAlive || truck.PlayerId == 0) continue;
-                Vector3 d = truck.transform.position - e.transform.position; d.y = 0f;
-                float touch = e.Radius * e.transform.localScale.x + 2.6f;   // any contact with the truck body, at any speed
+                // Distance from the larva to the nearest point of the hull box (not the truck pivot), so front/side hits count.
+                Vector3 d = truck.ClosestHullPoint(e.transform.position) - e.transform.position; d.y = 0f;
+                float touch = e.Radius * e.transform.localScale.x + 0.8f;   // any contact with the truck body, at any speed
                 if (d.sqrMagnitude < touch * touch) { e.Pop(); break; }
             }
         }

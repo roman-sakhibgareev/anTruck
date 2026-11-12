@@ -654,8 +654,9 @@ public class SecretSites : MonoBehaviour
                 {
                     var e = s.eggs[k];
                     if (e == null || e.Popped) continue;
-                    float ex = tp.x - e.transform.position.x, ez = tp.z - e.transform.position.z;
-                    float r = e.Radius + 2.4f;
+                    Vector3 hp = truck.ClosestHullPoint(e.transform.position);   // nearest hull point, not the pivot
+                    float ex = hp.x - e.transform.position.x, ez = hp.z - e.transform.position.z;
+                    float r = e.Radius + 0.8f;
                     if (ex * ex + ez * ez < r * r) e.Pop();
                 }
             }
