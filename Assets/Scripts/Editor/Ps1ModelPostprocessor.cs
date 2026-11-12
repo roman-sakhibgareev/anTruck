@@ -1,30 +1,34 @@
 using UnityEditor;
 using UnityEngine;
 
-// PS1 from the origin: materials embedded in model files (FBX / OBJ ...) are converted to Ps1/Lit while the model is
-// imported, so a weapon, truck part, ant or prop is PS1 the first time it is ever drawn. No runtime swap exists any more.
-// Changing Version reimports every model once (Unity re-runs the postprocessor when GetVersion changes).
+// PS1 look baked into the models (no shader at runtime): every FBX under Assets/Models and Assets/Resources gets hard
+// (flat-lit) normals, the 64 px style tile projected into its UVs by the dominant axis of each face (submeshes whose
+// material has no texture of its own), and plain Lit materials without gloss (ModelBake, mapped by material remaps).
+// Changing Version reimports every model once.
 public class Ps1ModelPostprocessor : AssetPostprocessor
 {
-    const uint Version = 4;   // 3: ants are baked (no shader)
+    const uint Version = 6;   // 6: all models baked
     public override uint GetVersion() => Version;
 
-    // ---- Ants: the look is in the model files, no shader. Hard (flat-lit) normals, the 64 px chitin tile projected into the
-    // UVs by the dominant axis of each face (what Ps1/Lit did at runtime), a plain Lit material with no gloss. ----
-    const float AntTiling = 0.8f;
-    bool IsAntFile
+    public static bool IsBakedPath(string path)
     {
-        get
-        {
-            if (!assetPath.StartsWith("Assets/Models/Ants/")) return false;
-            string f = System.IO.Path.GetFileName(assetPath);
-            return f.StartsWith("A0") || f.StartsWith("A1");
-        }
+        if (!path.EndsWith(".fbx", System.StringComparison.OrdinalIgnoreCase)) return false;
+        return path.StartsWith("Assets/Models/") || path.StartsWith("Assets/Resources/");
+    }
+    bool IsBaked => IsBakedPath(assetPath);
+
+    // The style tiles and baked stripe tiles are pixel art: point filtered, no mips, uncompressed.
+    void OnPreprocessTexture()
+    {
+        if (!assetPath.StartsWith("Assets/Resources/Style/")) return;
+        var ti = (TextureImporter)assetImporter;
+        ti.filterMode = FilterMode.Point; ti.mipmapEnabled = false; ti.npotScale = TextureImporterNPOTScale.None;
+        ti.textureCompression = TextureImporterCompression.Uncompressed; ti.wrapMode = TextureWrapMode.Repeat;
     }
 
     void OnPreprocessModel()
     {
-        if (!IsAntFile) return;
+        if (!IsBaked) return;
         var mi = (ModelImporter)assetImporter;
         mi.importNormals = ModelImporterNormals.Calculate;
         mi.normalSmoothingAngle = 0f;
@@ -32,31 +36,41 @@ public class Ps1ModelPostprocessor : AssetPostprocessor
 
     void OnPostprocessModel(GameObject root)
     {
-        if (!IsAntFile) return;
-        foreach (var smr in root.GetComponentsInChildren<SkinnedMeshRenderer>(true)) ProjectUvs(smr.sharedMesh);
-        foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true)) ProjectUvs(mf.sharedMesh);
+        if (!IsBaked) return;
+        foreach (var smr in root.GetComponentsInChildren<SkinnedMeshRenderer>(true)) ProjectUvs(smr.sharedMesh, smr.sharedMaterials);
+        foreach (var mr in root.GetComponentsInChildren<MeshRenderer>(true))
+        {
+            var mf = mr.GetComponent<MeshFilter>();
+            if (mf != null) ProjectUvs(mf.sharedMesh, mr.sharedMaterials);
+        }
     }
 
-    static void ProjectUvs(Mesh m)
+    // Per submesh: the tile of its material name (Ps1Style.PickTile), projected by the dominant axis of the vertex normal.
+    // Top faces map u = z (the body axis), so baked stripes run across the body. Textured / glow materials keep their UVs.
+    static void ProjectUvs(Mesh m, Material[] mats)
     {
-        if (m == null) return;
+        if (m == null || mats == null) return;
         var v = m.vertices; var n = m.normals;
         if (n == null || n.Length != v.Length) { m.RecalculateNormals(); n = m.normals; }
-        var uv = new Vector2[v.Length];
-        for (int i = 0; i < v.Length; i++)
+        var uv = m.uv;
+        if (uv == null || uv.Length != v.Length) uv = new Vector2[v.Length];
+        bool any = false;
+        for (int s = 0; s < m.subMeshCount; s++)
         {
-            float ax = Mathf.Abs(n[i].x), ay = Mathf.Abs(n[i].y), az = Mathf.Abs(n[i].z);
-            Vector3 p = v[i] * AntTiling;
-            uv[i] = ax >= ay && ax >= az ? new Vector2(p.z, p.y) : ay >= az ? new Vector2(p.x, p.z) : new Vector2(p.x, p.y);
+            var mat = s < mats.Length ? mats[s] : null;
+            if (mat == null) continue;
+            if (mat.HasProperty("_BaseMap") && mat.GetTexture("_BaseMap") != null) continue;
+            Ps1Style.PickTile(mat.name, out var tile, out float tiling, out _);
+            if (tile == null) continue;
+            foreach (int i in m.GetIndices(s))
+            {
+                float ax = Mathf.Abs(n[i].x), ay = Mathf.Abs(n[i].y), az = Mathf.Abs(n[i].z);
+                Vector3 p = v[i] * tiling;
+                uv[i] = ax >= ay && ax >= az ? new Vector2(p.z, p.y) : ay >= az ? new Vector2(p.z, p.x) : new Vector2(p.x, p.y);
+            }
+            any = true;
         }
-        m.uv = uv;
-    }
-
-    void OnPostprocessMaterial(Material material)
-    {
-        if (!assetPath.StartsWith("Assets/")) return;
-        if (IsAntFile) return;   // ants use baked .mat files (AntBake), mapped by material remaps
-        Ps1Style.Convert(material);
+        if (any) m.uv = uv;
     }
 }
 
@@ -82,11 +96,12 @@ static class Ps1BornOnce
     }
 }
 
-// Ants carry their look in the model files: one plain Lit .mat per ant material (chitin tile, no gloss), mapped onto every
-// ant FBX through the importer's material remap. Run by Tools/PS1/Bake Ant Materials (and once automatically).
-static class AntBake
+// Every model carries its look: one plain Lit .mat per distinct source material (same colour / texture / surface settings,
+// style tile when it has no texture, Smoothness 0, no specular), mapped onto the FBX through the importer's material remap.
+// Run by Tools/PS1/Bake Model Materials (and once automatically).
+static class ModelBake
 {
-    const string Folder = "Assets/Models/Ants/", MatFolder = "Assets/Models/Ants/Materials/", Key = "Ps1.AntBake.v1";
+    const string MatFolder = "Assets/Models/Baked/", Key = "Ps1.ModelBake.v1";
 
     [InitializeOnLoadMethod]
     static void Auto()
@@ -100,51 +115,121 @@ static class AntBake
         };
     }
 
-    [MenuItem("Tools/PS1/Bake Ant Materials")]
+    static string Safe(string s)
+    {
+        foreach (char c in System.IO.Path.GetInvalidFileNameChars()) s = s.Replace(c, '_');
+        return s;
+    }
+
+    [MenuItem("Tools/PS1/Bake Model Materials")]
     public static void Run()
     {
         var lit = Shader.Find("Universal Render Pipeline/Lit");
-        var tex = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/Style/chitin.png");
-        if (lit == null || tex == null) { Debug.LogError("[PS1] AntBake: Lit shader or chitin.png missing"); return; }
-        if (!AssetDatabase.IsValidFolder(MatFolder.TrimEnd('/'))) AssetDatabase.CreateFolder("Assets/Models/Ants", "Materials");
+        if (lit == null) { Debug.LogError("[PS1] ModelBake: URP Lit shader not found"); return; }
+        GenStripes();
+        if (!AssetDatabase.IsValidFolder("Assets/Models/Baked")) AssetDatabase.CreateFolder("Assets/Models", "Baked");
         int mats = 0, models = 0;
         var made = new System.Collections.Generic.Dictionary<string, Material>();
-        foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { Folder.TrimEnd('/') }))
+        var paths = new System.Collections.Generic.List<string>();
+        foreach (var guid in AssetDatabase.FindAssets("t:Model", new[] { "Assets/Models", "Assets/Resources" }))
         {
             string path = AssetDatabase.GUIDToAssetPath(guid);
-            string f = System.IO.Path.GetFileName(path);
-            if (!(f.StartsWith("A0") || f.StartsWith("A1"))) continue;
-            var imp = AssetImporter.GetAtPath(path) as ModelImporter;
-            if (imp == null) continue;
-            bool changed = false;
-            foreach (var o in AssetDatabase.LoadAllAssetsAtPath(path))
-            {
-                var src = o as Material;
-                if (src == null) continue;
-                string name = src.name;
-                if (!made.TryGetValue(name, out var mat))
-                {
-                    string mp = MatFolder + name + ".mat";
-                    mat = AssetDatabase.LoadAssetAtPath<Material>(mp);
-                    if (mat == null) { mat = new Material(lit) { name = name }; AssetDatabase.CreateAsset(mat, mp); }
-                    Ps1Style.PickTile(name, out var tile, out _, out _);
-                    mat.shader = lit;
-                    Color col = src.HasProperty("_BaseColor") ? src.GetColor("_BaseColor") : src.HasProperty("_Color") ? src.GetColor("_Color") : Color.white;
-                    mat.SetColor("_BaseColor", col);
-                    mat.SetTexture("_BaseMap", tile == "chitin" ? tex : null);
-                    mat.SetFloat("_Smoothness", 0f); mat.SetFloat("_Metallic", 0f);
-                    mat.SetFloat("_SpecularHighlights", 0f); mat.SetFloat("_EnvironmentReflections", 0f);
-                    mat.EnableKeyword("_SPECULARHIGHLIGHTS_OFF"); mat.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
-                    if (src.HasProperty("_EmissionColor") && src.IsKeywordEnabled("_EMISSION")) { mat.EnableKeyword("_EMISSION"); mat.SetColor("_EmissionColor", src.GetColor("_EmissionColor")); }
-                    EditorUtility.SetDirty(mat);
-                    made[name] = mat; mats++;
-                }
-                imp.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), name), mat);
-                changed = true;
-            }
-            if (changed) { imp.SaveAndReimport(); models++; }
+            if (Ps1ModelPostprocessor.IsBakedPath(path)) paths.Add(path);
         }
+        try
+        {
+            AssetDatabase.StartAssetEditing();
+            for (int pi = 0; pi < paths.Count; pi++)
+            {
+                string path = paths[pi];
+                if (EditorUtility.DisplayCancelableProgressBar("PS1 bake", path, (float)pi / paths.Count)) break;
+                var imp = AssetImporter.GetAtPath(path) as ModelImporter;
+                if (imp == null) continue;
+                bool changed = false;
+                foreach (var o in AssetDatabase.LoadAllAssetsAtPath(path))
+                {
+                    var src = o as Material;
+                    if (src == null) continue;
+                    var bm = Bake(src, lit, made, ref mats);
+                    if (bm == null) continue;
+                    imp.AddRemap(new AssetImporter.SourceAssetIdentifier(typeof(Material), src.name), bm);
+                    changed = true;
+                }
+                if (changed) { imp.SaveAndReimport(); models++; }
+            }
+        }
+        finally { AssetDatabase.StopAssetEditing(); EditorUtility.ClearProgressBar(); }
         AssetDatabase.SaveAssets();
-        Debug.Log($"[PS1] AntBake: {mats} ant materials, {models} models remapped");
+        Debug.Log($"[PS1] ModelBake: {mats} baked materials, {models} models remapped");
+    }
+
+    static Material Bake(Material src, Shader lit, System.Collections.Generic.Dictionary<string, Material> made, ref int count)
+    {
+        // a project .mat (already external or baked) is left alone
+        if (AssetDatabase.GetAssetPath(src).EndsWith(".mat")) return null;
+        Texture own = src.HasProperty("_BaseMap") ? src.GetTexture("_BaseMap") : src.HasProperty("_MainTex") ? src.GetTexture("_MainTex") : null;
+        Color col = src.HasProperty("_BaseColor") ? src.GetColor("_BaseColor") : src.HasProperty("_Color") ? src.GetColor("_Color") : Color.white;
+        Ps1Style.PickTile(src.name, out var tile, out _, out _);
+        var tileTex = own == null && tile != null ? AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/Style/" + tile + ".png") : null;
+        bool emis = src.HasProperty("_EmissionColor") && src.IsKeywordEnabled("_EMISSION");
+        Color ec = emis ? src.GetColor("_EmissionColor") : Color.black;
+        float surf = src.HasProperty("_Surface") ? src.GetFloat("_Surface") : 0f;
+        string key = Safe(src.name) + "_" + ColorUtility.ToHtmlStringRGBA(col) + (own != null ? "_T" + Safe(own.name) : "") + (emis ? "_E" + ColorUtility.ToHtmlStringRGB(ec) : "") + (surf > 0.5f ? "_A" : "");
+        if (made.TryGetValue(key, out var m)) return m;
+        string mp = MatFolder + key + ".mat";
+        m = AssetDatabase.LoadAssetAtPath<Material>(mp);
+        if (m == null) { m = new Material(src); m.name = key; AssetDatabase.CreateAsset(m, mp); }
+        m.CopyPropertiesFromMaterial(src);
+        m.shader = lit;
+        m.SetColor("_BaseColor", col);
+        m.SetTexture("_BaseMap", own != null ? own : tileTex);
+        m.SetTextureScale("_BaseMap", Vector2.one);
+        m.SetTextureOffset("_BaseMap", Vector2.zero);
+        m.SetFloat("_Smoothness", 0f);
+        m.SetFloat("_Metallic", 0f);
+        m.SetFloat("_SpecularHighlights", 0f);
+        m.SetFloat("_EnvironmentReflections", 0f);
+        m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+        m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+        EditorUtility.SetDirty(m);
+        made[key] = m;
+        count++;
+        return m;
+    }
+
+    // Striped copies of the chitin tile: one per evolution tier and phase variant (what the shader painted at runtime).
+    static void GenStripes()
+    {
+        const string Dir = "Assets/Resources/Style/Stripes";
+        if (!AssetDatabase.IsValidFolder(Dir)) AssetDatabase.CreateFolder("Assets/Resources/Style", "Stripes");
+        var src = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+        ImageConversion.LoadImage(src, System.IO.File.ReadAllBytes("Assets/Resources/Style/chitin.png"));
+        int w = src.width, h = src.height;
+        var px = src.GetPixels();
+        for (int tier = 1; tier <= Evolution.MaxTier; tier++)
+            for (int v = 0; v < AntStripes.Variants; v++)
+            {
+                Color sc = Evolution.StripeColor(tier);
+                float cov = Evolution.StripeCoverage(tier), phase = (v * 0.37f) % 1f;
+                var o = new Texture2D(w, h, TextureFormat.RGBA32, false);
+                var op = new Color[px.Length];
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++)
+                    {
+                        Color c = px[y * w + x];
+                        float u = (float)x / w + phase;
+                        if (u - Mathf.Floor(u) < cov)
+                        {
+                            c = Color.Lerp(c, new Color(sc.r, sc.g, sc.b) * (0.3f + c.grayscale * 1.2f), 0.85f);
+                            c.a = 1f;
+                        }
+                        op[y * w + x] = c;
+                    }
+                o.SetPixels(op);
+                System.IO.File.WriteAllBytes($"{Dir}/chitin_t{tier}_v{v}.png", o.EncodeToPNG());
+                Object.DestroyImmediate(o);
+            }
+        Object.DestroyImmediate(src);
+        AssetDatabase.Refresh();
     }
 }

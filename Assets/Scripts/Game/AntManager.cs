@@ -2155,7 +2155,9 @@ public partial class AntManager : MonoBehaviour
             else a.renderers[0].SetPropertyBlock(null);
             return;
         }
-        var block = flash ? flashBlock : a.eliteBlock != null ? RoleStripeBlock(a) : a.tier > 0 ? TierBlock(a) : null;
+        // Stripes are baked into per-tier textures (AntStripes): a material swap, the block only carries colour tints.
+        if (!flash) AntStripes.Apply(a.renderers, a.tier, (a.GetHashCode() & 0x7fffffff) % StripeVariants);
+        var block = flash ? flashBlock : a.eliteBlock;
         foreach (var r in a.renderers) r.SetPropertyBlock(block);
     }
 
