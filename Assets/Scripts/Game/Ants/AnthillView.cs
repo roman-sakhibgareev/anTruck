@@ -163,7 +163,7 @@ public class AnthillView : MonoBehaviour
         if (spikes != null) Destroy(spikes.gameObject);
         spikes = null;
         if (!abomination || model == null || OwnHiveModel) return;
-        var source = model.GetComponentInChildren<Renderer>(true);
+        var source = VisualRenderer(model);
         spikes = new GameObject("HiveSpikes").transform;
         spikes.SetParent(model.transform, false);
         // The model is scaled: spikes are placed in its unscaled space.
@@ -206,7 +206,7 @@ public class AnthillView : MonoBehaviour
         float r = diameter * 0.5f / sc, h = height / sc;
         var rng = new System.Random(Mathf.RoundToInt(transform.position.x * 17f + transform.position.z * 5f));
         var col = collider != null ? collider.GetComponentInChildren<Collider>(true) : null;
-        var source = model.GetComponentInChildren<Renderer>(true);
+        var source = VisualRenderer(model);
         var pitBlock = new MaterialPropertyBlock(); pitBlock.SetColor("_BaseColor", new Color(0.05f, 0.035f, 0.025f));
         var rimBlock = new MaterialPropertyBlock(); rimBlock.SetColor("_BaseColor", new Color(0.3f, 0.21f, 0.13f));
         var placed = new List<Vector3>();
@@ -270,6 +270,14 @@ public class AnthillView : MonoBehaviour
     // The pit surfaces of the hill models are single sided and their inner faces can point the wrong way: the hole looks
     // see-through. Hole materials get a shared double sided clone. Same for the thin card meshes (needles, twigs) and, on the
     // giants' hive models (ABx_Maw / Sac / Larva ... are open shells), every material.
+    // First renderer that is not a collider-only mesh (those keep the importer's default glossy material).
+    static Renderer VisualRenderer(GameObject model)
+    {
+        foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+            if (!r.name.Contains("_Collider")) return r;
+        return model.GetComponentInChildren<Renderer>(true);
+    }
+
     static readonly Dictionary<Material, Material> holeFix = new Dictionary<Material, Material>();
 
     static bool ThinSurface(string n) => n.Contains("Hole") || n.Contains("Needles") || n.Contains("Twig") || n.Contains("Maw") || n.Contains("Sac") || n.Contains("Larva");
