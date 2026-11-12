@@ -99,7 +99,7 @@ public static partial class CountrysideBuilder
             for (int s = 0; s < mesh.subMeshCount; s++)
             {
                 var mat = s < mr.sharedMaterials.Length ? mr.sharedMaterials[s] : null;
-                string key = mat != null ? mat.name : "P_Wood";
+                string key = mat != null ? BakedName.Replace(mat.name, "") : "P_Wood";
                 if (mat != null) RegisterColor(key, mat);
                 if (!data.parts.TryGetValue(key, out var part)) data.parts[key] = part = new PropPart();
                 var tris = mesh.GetTriangles(s);
@@ -152,10 +152,15 @@ public static partial class CountrysideBuilder
         return Color.HSVToRGB(h, s, v);
     }
 
+    static readonly System.Text.RegularExpressions.Regex BakedName = new System.Text.RegularExpressions.Regex("_([0-9A-F]{8})(?:_[TEA].*)?$");
+
     static void RegisterColor(string name, Material mat)
     {
         if (Palette.ContainsKey(name)) return;
+        // Baked model materials are named <source>_<RRGGBBAA>[..]: the source colour is in the name (the material colour is graded).
         Color c = mat.HasProperty("_BaseColor") ? mat.GetColor("_BaseColor") : mat.color;
+        var bm = BakedName.Match(mat.name);
+        if (bm.Success && ColorUtility.TryParseHtmlString("#" + bm.Groups[1].Value, out var src)) c = src;
         Palette[name] = SovietGrade(name, c);
         Smoothness[name] =mat.HasProperty("_Smoothness") ? mat.GetFloat("_Smoothness") : 0.08f;
     }

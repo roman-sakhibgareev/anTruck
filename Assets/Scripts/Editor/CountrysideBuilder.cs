@@ -1368,18 +1368,33 @@ public static partial class CountrysideBuilder
 
     static int villageIndex;
 
+    // PS1 look baked into the scenery: plain Lit material without gloss, the 64 px style tile of its name (ToMesh
+    // projects the UVs), colour graded like the baked model materials. No runtime shader involved.
     static Material Mat(string name)
     {
         string path = $"{Dir}/Mat_{name}.mat";
+        var lit = Shader.Find("Universal Render Pipeline/Lit");
         var m = AssetDatabase.LoadAssetAtPath<Material>(path);
         if (m == null)
         {
-            m = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            m = new Material(lit);
             AssetDatabase.CreateAsset(m, path);
         }
-        m.SetColor("_BaseColor", Palette[name]);
-        if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", Smoothness.TryGetValue(name, out float sm) ? sm : 0.08f);
-        if (m.HasProperty("_Cull")) m.SetFloat("_Cull", 0f);   // double sided: single-sided FBX walls/roofs read as holes from outside
+        m.shader = lit;
+        Ps1Style.PickTile(name, out var tile, out _, out _);
+        m.SetTexture("_BaseMap", tile == null ? null : AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/Style/" + tile + "_g.png"));
+        m.SetTextureScale("_BaseMap", Vector2.one);
+        m.SetTextureOffset("_BaseMap", Vector2.zero);
+        m.SetColor("_BaseColor", ModelBake.Grade(Palette[name]));
+        m.SetFloat("_Smoothness", 0f);
+        m.SetFloat("_Metallic", 0f);
+        m.SetFloat("_SpecularHighlights", 0f);
+        m.SetFloat("_EnvironmentReflections", 0f);
+        m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF");
+        m.EnableKeyword("_ENVIRONMENTREFLECTIONS_OFF");
+        m.SetFloat("_Cull", 0f);   // double sided: single-sided FBX walls/roofs read as holes from outside
+        m.doubleSidedGI = true;
+        m.renderQueue = -1;
         EditorUtility.SetDirty(m);
         return m;
     }
@@ -1389,13 +1404,24 @@ public static partial class CountrysideBuilder
         var mesh = new Mesh { name = name, indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
         var verts = new List<Vector3>();
         var norms = new List<Vector3>();
-        foreach (var (_, buf) in parts)
+        var uvs = new List<Vector2>();
+        foreach (var (key, buf) in parts)
         {
             verts.AddRange(buf.v);
             norms.AddRange(buf.n);
+            // style tile projected by the dominant axis of the normal (the baked tile texture covers 2x2 tile periods)
+            Ps1Style.PickTile(key, out var tile, out float tiling, out _);
+            float k = tile == null ? 0f : tiling * 0.5f;
+            for (int i = 0; i < buf.v.Count; i++)
+            {
+                Vector3 p = buf.v[i] * k, n = buf.n[i];
+                float ax = Mathf.Abs(n.x), ay = Mathf.Abs(n.y), az = Mathf.Abs(n.z);
+                uvs.Add(ax >= ay && ax >= az ? new Vector2(p.z, p.y) : ay >= az ? new Vector2(p.x, p.z) : new Vector2(p.x, p.y));
+            }
         }
         mesh.SetVertices(verts);
         mesh.SetNormals(norms);
+        mesh.SetUVs(0, uvs);
         mesh.subMeshCount = parts.Count;
         int offset = 0;
         for (int i = 0; i < parts.Count; i++)

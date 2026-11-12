@@ -282,7 +282,8 @@ public static partial class CountrysideBuilder
         // Take the colours from the road tiles (Road_Asphalt_Straight / _Worn) so it matches the showcase pieces.
         Prop("Road_Asphalt_Straight");
         Prop("Road_Asphalt_Worn");
-        Palette[AsphaltMat] = new Color(0.12f, 0.12f, 0.135f);   // fixed dark neutral: the tile colours read brown next to the dirt
+        Palette[AsphaltMat] = new Color(0.30f, 0.30f, 0.31f);   // worn grey asphalt (was near black: read as a pitch-black strip in the fields)
+        Palette[AsphaltOldMat] = new Color(0.38f, 0.37f, 0.35f);
         if (!Palette.ContainsKey(AsphaltOldMat)) Palette[AsphaltOldMat] = new Color(0.33f, 0.32f, 0.31f);
         if (!Palette.ContainsKey(LineMat)) Palette[LineMat] = new Color(0.86f, 0.86f, 0.8f);
 
