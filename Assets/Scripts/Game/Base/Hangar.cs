@@ -214,7 +214,7 @@ public class Hangar : MonoBehaviour
             if (part != null) part.position += Vector3.up * 0.02f;
             // The base Pad material carries a depth offset (Ps1Style overlay rule) that pulls it in front of anything
             // a few cm above it at a distance, so the pad bled through the slab. Give the slab a stronger offset.
-            // The materials are only converted to Ps1/Lit later (Ps1WorldApplier, which also resets the offset),
+            // The materials are only swapped for runtime Ps1/Lit ones later (which also reset the offset),
             // so the offset is applied from Update once they are converted.
             if (part != null) floorRenderers.AddRange(part.GetComponentsInChildren<Renderer>());
             var mf = part != null ? part.GetComponent<MeshFilter>() : null;

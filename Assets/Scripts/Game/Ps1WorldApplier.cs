@@ -9,10 +9,8 @@ public class Ps1WorldApplier : MonoBehaviour
 
 
     static Ps1WorldApplier inst;
-    readonly HashSet<Renderer> tracked = new HashSet<Renderer>();
     readonly Dictionary<Material, Material> cache = new Dictionary<Material, Material>();   // source -> PS1 copy
     readonly Dictionary<Material, Material> cacheMoving = new Dictionary<Material, Material>();
-    readonly List<Renderer> dead = new List<Renderer>();
     readonly HashSet<Terrain> terrains = new HashSet<Terrain>();
     // TerrainData is a shared project asset: the layers we replace must be put back on exit, otherwise the editor keeps
     // references to destroyed clones (all layers null = pale grey checker ground in the next Play Mode).
@@ -102,14 +100,6 @@ public class Ps1WorldApplier : MonoBehaviour
             capped[t] = small = tex;
         }
         if (small != t) m.SetTexture("_BaseMap", small);
-    }
-
-    void Prune()
-    {
-        if (tracked.Count < 256) return;
-        dead.Clear();
-        foreach (var k in tracked) if (k == null) dead.Add(k);
-        foreach (var k in dead) tracked.Remove(k);
     }
 
     void OnDestroy()
