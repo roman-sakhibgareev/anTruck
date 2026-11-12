@@ -264,7 +264,7 @@ public class GibPool : MonoBehaviour
         g.scale = rig.transform.lossyScale;
         g.tf.localScale = g.scale;
         g.filter.sharedMesh = srcFilter.sharedMesh;
-        g.renderer.sharedMaterials = Ps1WorldApplier.ToPs1(srcRenderer.sharedMaterials);
+        g.renderer.sharedMaterials = srcRenderer.sharedMaterials;
         var b = srcFilter.sharedMesh.bounds;
         g.box.center = b.center;
         g.box.size = Vector3.Max(b.size, Vector3.one * 0.04f);
@@ -299,7 +299,7 @@ public class GibPool : MonoBehaviour
         g.scale = scale;
         g.tf.localScale = scale;
         g.filter.sharedMesh = mesh;
-        g.renderer.sharedMaterials = Ps1WorldApplier.ToPs1(mats);
+        g.renderer.sharedMaterials = mats;
         var b = mesh.bounds;
         g.box.center = b.center;
         g.box.size = Vector3.Max(b.size, Vector3.one * 0.04f);

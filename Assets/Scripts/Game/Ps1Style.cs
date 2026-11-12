@@ -39,7 +39,15 @@ public class Ps1Style : MonoBehaviour
 
     public static Shader Shader
     {
-        get { if (shader == null) shader = Shader.Find(ShaderName); return shader; }
+        get
+        {
+            if (shader == null) shader = Shader.Find(ShaderName);
+#if UNITY_EDITOR
+            // During model import Shader.Find can miss a project shader that is not loaded yet: load it by path.
+            if (shader == null) shader = UnityEditor.AssetDatabase.LoadAssetAtPath<Shader>("Assets/Shaders/Ps1/Ps1Lit.shader");
+#endif
+            return shader;
+        }
     }
 
     [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
