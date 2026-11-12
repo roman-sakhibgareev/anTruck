@@ -119,6 +119,7 @@ public partial class AnthillSystem : MonoBehaviour
     {
         float dt = Time.deltaTime;
         if (dt <= 0f) return;
+        if (BossSystem.FightActive) return;   // boss fight: raids, evolution, hill work and spawning stand still (BOSSES.md)
 
         using (MkTactics.Auto()) UpdateTactics(dt);
         using (MkWalls.Auto()) UpdateWalls(dt);

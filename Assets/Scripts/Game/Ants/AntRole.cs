@@ -83,6 +83,7 @@ public class AntRole : ScriptableObject
     public float jumpSpeed = 16f;
     [HideInInspector] public bool modelV2;
     [HideInInspector] public bool giantModel;      // giants: moved to their own models (A06..A08, scale 1)
+    [System.NonSerialized] public bool isBoss;     // runtime role of a boss puppet (BOSSES.md)
 
     [Header("Rewards")]
     public int xp = 1;

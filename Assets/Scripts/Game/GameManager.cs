@@ -90,6 +90,7 @@ public class GameManager : MonoBehaviour
     void Awake()
     {
         Instance = this;
+        if (GetComponent<BossSystem>() == null) gameObject.AddComponent<BossSystem>();
         SetPause(PauseReason.Menu, true);
         // Points of interest (MAP_POI.md): built before the ants pick hill sites, so their colliders keep hills out.
         PoiSystem.Build(anthillSettings);
@@ -488,6 +489,7 @@ public class GameManager : MonoBehaviour
             difficulty = (int)Difficulty.Current,
             nextEntityId = EntityIds.Peek,
             playerBase = CaptureBase(),
+            bosses = BossSystem.Instance != null ? BossSystem.Instance.Capture() : null,
             stats = Stats,
             world = anthills.CaptureState(),
             fog = FogOfWar.Encode(),
@@ -528,6 +530,7 @@ public class GameManager : MonoBehaviour
             WeatherSystem.Instance.Snap();
         }
         EntityIds.Restore(data.nextEntityId);
+        if (BossSystem.Instance != null) BossSystem.Instance.Restore(data.bosses);
         baseController.SetState(data.playerBase);
         Defense.Restore(baseController.State);
         Stats = data.stats ?? new WorldStats();

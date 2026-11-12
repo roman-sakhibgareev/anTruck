@@ -1,0 +1,21 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e821841beee2c814f9bbdec2c0cf23a7, type: 3}
+  m_Name: BossModels
+  m_EditorClassIdentifier: Assembly-CSharp::BossModels
+  prefabs:
+  - {fileID: 919132149155446097, guid: 0c53f48b0b8539645a749cd03c8717c6, type: 3}
+  - {fileID: 919132149155446097, guid: fefb8d344ca5563478736cddc24c80b4, type: 3}
+  - {fileID: 919132149155446097, guid: fd1fe7bd7c3d76148bdc6e778ef6675f, type: 3}
+  - {fileID: 919132149155446097, guid: 4d90ff79e3e47f54e9f5f2468be83335, type: 3}
+  - {fileID: 919132149155446097, guid: 699aff8dbcd7c784483186ad439e3e45, type: 3}
+  - {fileID: 919132149155446097, guid: e9170dd1e70410145a6a2664f80c333a, type: 3}

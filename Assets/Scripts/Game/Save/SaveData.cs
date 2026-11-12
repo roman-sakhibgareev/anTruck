@@ -31,6 +31,8 @@ public class SaveData
     public HiddenTruckSave[] hiddenTrucks;
     // Opening quest (StartQuest). null = none: old saves never get it, only a new game does.
     public StartQuestSave quest;
+    // Ant bosses defeated (BOSSES.md); null in old saves.
+    public BossSave bosses;
     // Scenery objects the player smashed (packed cx<<48|cz<<32|index, MapDestructibles). null in older saves: nothing destroyed.
     public long[] destroyedProps;
     // Burnt-out trucks left where the player died (TruckWreck, TRUCK_WRECKS.md). null in older saves: none.

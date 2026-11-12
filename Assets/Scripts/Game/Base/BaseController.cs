@@ -264,8 +264,12 @@ public class BaseController : MonoBehaviour
     }
 
     // Spending goes through WorldActions.
+    // Boss rewards (BossRewards): while set, upgrades cost nothing.
+    public static bool FreeUpgrade;
+
     public bool TrySpend(int amount, [System.Runtime.CompilerServices.CallerMemberName] string what = "")
     {
+        if (FreeUpgrade) return true;
         if (Storage < amount) return false;
         Storage -= amount;
         if (amount > 0) SessionLog.Event("buy", "what", what, "price", amount, "left", Storage);

@@ -57,6 +57,9 @@ public partial class AntManager : MonoBehaviour
         public bool queenGuard;         // laid by the queen on the field: guards her to the death (QueenGuardIntent)
         public bool alive;
         public bool dummy;   // test dummy: stands still, takes hits (numbers, status effects) but never loses health
+        public BossActor boss;   // set on a boss puppet (BOSSES.md): driven by BossActor, not by the ant AI
+        public bool escort;      // boss escort: keeps fighting while the rest of the world is frozen
+        public bool frozen;      // frozen by a boss fight (skips its update)
         public int index;
         public AntGroup group;
         // Animation
@@ -523,6 +526,7 @@ public partial class AntManager : MonoBehaviour
             for (int i = alive.Count - 1; i >= 0; i--)
             {
                 var ant = alive[i];
+                if (ant.boss != null || (ant.frozen && BossFreeze)) continue;
                 if (SkipThink(ant)) { ant.pendingDt += dt; Coast(ant, dt); continue; }
                 float step = dt + ant.pendingDt;
                 ant.pendingDt = 0f;
@@ -3490,6 +3494,7 @@ public partial class AntManager : MonoBehaviour
         if (!a.alive) return;
         if ((a.burrow >= 1 && a.burrow <= 3) || a.inside) return;
         amount *= Difficulty.PlayerDamage(sourceId);
+        if (a.boss != null) { amount = a.boss.FilterDamage(amount, sourceId); if (amount <= 0f) return; }
         // Driving style input for the Ant Director (DrivingStyle).
         if (sourceId != 0 && amount > 0f && TruckEntity.Find(sourceId) != null) DrivingStyle.Record(ramKill, amount);
         if (a.role.type == AntRoleType.Leafcutter) amount *= settings.leafcutterArmor;
@@ -3803,6 +3808,9 @@ public partial class AntManager : MonoBehaviour
         a.feral = false;
         a.queenGuard = false;
         a.dummy = false;
+        a.boss = null;
+        a.escort = false;
+        a.frozen = false;
         a.group = null;
         a.alive = true;
         a.affixes = EliteAffix.None;
@@ -3956,7 +3964,7 @@ public partial class AntManager : MonoBehaviour
             // Run over or blown up: a wet splash on top of the death cry.
             if (ExplosiveDamage || ramKill) Sfx.Play(big ? Sfx.Id.SplashBig : Sfx.Id.SplashSmall, a.position);
         }
-        if (killed && maxCorpses > 0)
+        if (killed && maxCorpses > 0 && !a.role.isBoss)
         {
             AddCorpse(a);
         }
@@ -3972,6 +3980,7 @@ public partial class AntManager : MonoBehaviour
 
     void AttachVisual(Ant a)
     {
+        if (a.role.isBoss) { AttachBossVisual(a); return; }
         bool cube = cubesMode || a.role.prefab == null;
         int key = VisualKey(a.role, cube);
         GameObject go = null;
@@ -3993,6 +4002,7 @@ public partial class AntManager : MonoBehaviour
     void ReleaseVisual(Ant a)
     {
         if (a.visual == null) return;
+        if (a.role.isBoss) { Destroy(a.visual); a.visual = null; a.transform = null; a.renderers = null; return; }
         if (a.carrying) DropLootNow(a);
         if (a.thiefLoot != null)
         {

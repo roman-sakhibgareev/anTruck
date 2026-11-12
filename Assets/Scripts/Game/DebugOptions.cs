@@ -153,6 +153,12 @@ public class DebugOptions : MonoBehaviour
         return true;
     }
 
+    // ---------- Bosses (BOSSES.md) ----------
+    public static BossActor SpawnBoss(int index, float distance = 120f) => BossSystem.Instance != null ? BossSystem.Instance.DebugSpawn(index, distance) : null;
+    public static void KillBoss() { var b = BossSystem.Instance != null ? BossSystem.Instance.Active : null; if (b != null) b.DebugKill(); }
+    public static void ClearBosses() { if (BossSystem.Instance != null) BossSystem.Instance.DebugClear(); }
+    public static void SetBossHp(float fraction) { var b = BossSystem.Instance != null ? BossSystem.Instance.Active : null; if (b != null && b.puppet != null) b.puppet.health = b.puppet.maxHealth * Mathf.Clamp01(fraction); }
+
     public void TeleportTruck(Vector3 position, bool exactHeight = false)
     {
         if (truckBody == null) return;

@@ -61,7 +61,7 @@ public static class Evolution
     // Kills as the tier tables see them (scaled by the truck rating).
     public static int EffectiveKills => Mathf.RoundToInt(Kills * (KillScale != null ? Mathf.Max(1f, KillScale()) : 1f));
 
-    public static bool Held => Hold != null && Hold();
+    public static bool Held => (Hold != null && Hold()) || BossSystem.FightActive;
 
     public static int RawTier
     {
