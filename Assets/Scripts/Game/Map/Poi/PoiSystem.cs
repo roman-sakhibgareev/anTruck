@@ -47,6 +47,7 @@ public class PoiSystem : MonoBehaviour
                 var b = PoiBuilding.Create(siteRoot, si, bi, spec, seed, pos, plan.WorldYaw(spec.yaw), floor - lo + 0.6f);
                 Buildings.Add(b);
             }
+            PoiGroundDetail.Build(siteRoot, plan, site);   // pavements, markings, street furniture (MAP_POI_DETAILS.md)
         }
         Physics.SyncTransforms();
     }
@@ -86,9 +87,9 @@ public class PoiSystem : MonoBehaviour
             if (b == null || b.Ruined) continue;
             Vector3 d = b.transform.position - eye; d.y = 0f;
             float dist = d.magnitude - Mathf.Max(b.Spec.width, b.Spec.depth) * 0.5f;
-            bool damaged = b.Stage > 0;   // the shell shows no damage: damaged buildings keep the full mesh much further out
+            bool damaged = b.Stage > 0, keep = b.NeedsDetail;   // the shell shows no damage: damaged buildings keep the full mesh much further out
             if (!b.DetailBuilt && dist < (damaged ? DamagedRange : DetailRange) && !built) { b.SetDetail(true); built = true; }   // one build per frame
-            else if (b.DetailBuilt && dist > (damaged ? DamagedRange + 140f : FreeRange)) b.SetDetail(false);
+            else if (b.DetailBuilt && !keep && dist > (damaged ? DamagedRange + 140f : FreeRange)) b.SetDetail(false);
         }
     }
 
@@ -149,24 +150,28 @@ public class PoiSystem : MonoBehaviour
         var list = new List<PoiBuildingSave>();
         foreach (var b in Buildings)
             if (b != null && b.Hp < b.MaxHp - 0.01f)
-                list.Add(new PoiBuildingSave { site = b.SiteIndex, index = b.Index, hp = b.Hp });
+                list.Add(new PoiBuildingSave { site = b.SiteIndex, index = b.Index, hp = b.Hp, sec = b.SectionHp() });
         return list.ToArray();
     }
 
     // Repairs every building, then applies the saved damage (null = all intact).
     public static void ResetWorld(PoiBuildingSave[] saved)
     {
-        Dictionary<long, float> hp = null;
+        Dictionary<long, PoiBuildingSave> hp = null;
         if (saved != null)
         {
-            hp = new Dictionary<long, float>();
-            foreach (var s in saved) if (s != null) hp[((long)s.site << 32) | (uint)s.index] = s.hp;
+            hp = new Dictionary<long, PoiBuildingSave>();
+            foreach (var s in saved) if (s != null) hp[((long)s.site << 32) | (uint)s.index] = s;
         }
         foreach (var b in Buildings)
         {
             if (b == null) continue;
             float h = b.MaxHp;
-            if (hp != null && hp.TryGetValue(((long)b.SiteIndex << 32) | (uint)b.Index, out float v)) h = v;
+            if (hp != null && hp.TryGetValue(((long)b.SiteIndex << 32) | (uint)b.Index, out var v))
+            {
+                if (v.sec != null && v.sec.Length > 1 && b.ResetSections(v.sec)) continue;
+                h = v.hp;
+            }
             b.ResetTo(h);
         }
     }

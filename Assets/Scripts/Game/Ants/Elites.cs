@@ -188,14 +188,13 @@ public class AcidPools : MonoBehaviour
     class Pool
     {
         public Vector3 position;
-        public float radius, life, maxLife, tick, dpsScale;
-        public Transform view;
+        public float radius, life, maxLife, tick, dpsScale, bubble, seed;
+        public GroundDecals.Decal decal;
     }
 
     static AcidPools instance;
-    static Material material;
+    static readonly Color Acid = new Color(0.45f, 0.95f, 0.1f);
     readonly List<Pool> pools = new List<Pool>();
-    readonly Stack<Transform> viewPool = new Stack<Transform>();
 
     public int Count => pools.Count;
     public static int Active => instance != null ? instance.pools.Count : 0;
@@ -208,50 +207,55 @@ public class AcidPools : MonoBehaviour
 
     void Add(Vector3 position, float radius, float seconds, float dpsScale)
     {
-        var p = new Pool { position = position, radius = radius, life = seconds, maxLife = seconds, dpsScale = dpsScale, view = TakeView() };
-        p.view.position = position + Vector3.up * 0.08f;
-        p.view.localScale = new Vector3(radius * 2f, 0.04f, radius * 2f);
-        p.view.gameObject.SetActive(true);
+        // Terrain-conforming blob with an irregular edge (GroundDecals), instead of a flat cylinder.
+        var p = new Pool { position = position, radius = radius, life = seconds, maxLife = seconds, dpsScale = dpsScale, seed = UnityEngine.Random.value * 6.28f };
+        p.decal = GroundDecals.Take(position, radius, GroundDecals.Style.Disc, Acid, 0.16f);
         pools.Add(p);
     }
 
-    Transform TakeView()
+    void OnDestroy()
     {
-        if (viewPool.Count > 0) return viewPool.Pop();
-        var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        go.name = "AcidPool";
-        Destroy(go.GetComponent<Collider>());
-        go.transform.SetParent(transform, false);
-        var r = go.GetComponent<Renderer>();
-        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        r.receiveShadows = false;
-        if (material == null && AntManager.Instance != null && AntManager.Instance.cubeMaterial != null)
-        {
-            material = new Material(AntManager.Instance.cubeMaterial) { name = "AcidPool" };
-            material.SetColor("_BaseColor", new Color(0.45f, 0.95f, 0.1f));
-        }
-        if (material != null) r.sharedMaterial = material;
-        return go.transform;
+        foreach (var p in pools) if (p.decal != null) p.decal.Release();
+        pools.Clear();
+        if (instance == this) instance = null;
     }
 
     void Update()
     {
         var settings = AnthillSystem.Instance != null ? AnthillSystem.Instance.settings : null;
         float dt = Time.deltaTime;
+        bool high = GameSettings.FxQuality > 0;
+        var cam = Camera.main;
         for (int i = pools.Count - 1; i >= 0; i--)
         {
             var p = pools[i];
             p.life -= dt;
             if (p.life <= 0f)
             {
-                p.view.gameObject.SetActive(false);
-                viewPool.Push(p.view);
+                p.decal.Release();
                 pools.RemoveAt(i);
                 continue;
             }
-            // Shrinks away over its last third.
+            // Shrinks away over its last third; the colour slowly pulses like a bubbling liquid.
             float fade = Mathf.Clamp01(p.life / (p.maxLife * 0.33f));
-            p.view.localScale = new Vector3(p.radius * 2f * Mathf.Lerp(0.7f, 1f, fade), 0.04f, p.radius * 2f * Mathf.Lerp(0.7f, 1f, fade));
+            p.decal.SetScale(Mathf.Lerp(0.7f, 1f, fade));
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 3f + p.seed);
+            var c = Color.Lerp(new Color(0.3f, 0.7f, 0.08f), new Color(0.6f, 1f, 0.2f), pulse);
+            c.a = 0.85f * Mathf.Min(1f, fade * 1.5f);
+            p.decal.SetColor(c);
+            // Bubbles and steam (high tier only, only near the camera).
+            if (high && cam != null)
+            {
+                p.bubble -= dt;
+                if (p.bubble <= 0f && (cam.transform.position - p.position).sqrMagnitude < 3600f)
+                {
+                    p.bubble = UnityEngine.Random.Range(0.25f, 0.5f);
+                    Vector2 q = UnityEngine.Random.insideUnitCircle * p.radius * 0.7f;
+                    Vector3 at = p.position + new Vector3(q.x, 0.2f, q.y);
+                    ImpactFx.Spray(at, Vector3.up * 1.8f, 0.4f, new Color(0.6f, 1f, 0.25f), 2, 0.18f);
+                    if (UnityEngine.Random.value < 0.5f) ImpactFx.Puff(at + Vector3.up * 0.2f, 0.6f, new Color(0.7f, 0.9f, 0.6f), 1, 0.7f, 1f, 1.6f);
+                }
+            }
             p.tick -= dt;
             if (p.tick > 0f || settings == null) continue;
             p.tick = 0.5f;
@@ -488,12 +492,12 @@ public class AcidShots : MonoBehaviour
         public Vector3 position, velocity, prev;
         public float damage, life, markerAge;
         public int owner;
-        public Transform marker;
+        public GroundDecals.Decal marker, inner;
+        public float flight;
     }
 
     const float Gravity = 16f, MinFlight = 0.7f;
-    static Material markerMaterial;
-    readonly Stack<Transform> markerPool = new Stack<Transform>();
+    static readonly Color MarkerColor = new Color(1f, 0.55f, 0.1f);
     static AcidShots instance;
     static Material material;
     static MaterialPropertyBlock block;
@@ -532,36 +536,19 @@ public class AcidShots : MonoBehaviour
             owner = ownerId,
             life = t + 2f,
             view = instance.TakeView(),
-            marker = instance.TakeMarker(),
+            flight = t,
         };
         // Ground marker where the glob will land, so the player can see it coming and drive out of it.
         var ants = AntManager.Instance;
         float gy = ants != null ? ants.GroundHeight(predicted) : 0f;
-        shot.marker.position = new Vector3(predicted.x, gy + 0.1f, predicted.z);
+        // Terrain-conforming warning ring; the high tier adds an inner fill that closes in as the glob lands.
+        Vector3 spot = new Vector3(predicted.x, gy, predicted.z);
+        shot.marker = GroundDecals.Take(spot, settings.spitRadius, GroundDecals.Style.Ring, MarkerColor, 0.04f);
+        if (GameSettings.FxQuality > 0) shot.inner = GroundDecals.Take(spot, settings.spitRadius, GroundDecals.Style.Soft, MarkerColor, 0.04f);
         shot.markerAge = 0f;
-        shot.marker.gameObject.SetActive(true);
         shot.view.position = from;
         shot.view.gameObject.SetActive(true);
         instance.shots.Add(shot);
-    }
-
-    Transform TakeMarker()
-    {
-        if (markerPool.Count > 0) return markerPool.Pop();
-        var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        go.name = "AcidMarker";
-        Destroy(go.GetComponent<Collider>());
-        go.transform.SetParent(transform, false);
-        var r = go.GetComponent<Renderer>();
-        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-        r.receiveShadows = false;
-        if (markerMaterial == null && AntManager.Instance != null && AntManager.Instance.cubeMaterial != null)
-        {
-            markerMaterial = new Material(AntManager.Instance.cubeMaterial) { name = "AcidMarker" };
-            markerMaterial.SetColor("_BaseColor", new Color(1f, 0.55f, 0.1f));
-        }
-        if (markerMaterial != null) r.sharedMaterial = markerMaterial;
-        return go.transform;
     }
 
     Transform TakeView()
@@ -583,6 +570,17 @@ public class AcidShots : MonoBehaviour
         return go.transform;
     }
 
+    void OnDestroy()
+    {
+        foreach (var sh in shots)
+        {
+            if (sh.marker != null) sh.marker.Release();
+            if (sh.inner != null) sh.inner.Release();
+        }
+        shots.Clear();
+        if (instance == this) instance = null;
+    }
+
     void Update()
     {
         var ants = AntManager.Instance;
@@ -600,8 +598,17 @@ public class AcidShots : MonoBehaviour
             // Marker pulses (a thin disc the size of the burst radius) until the glob lands.
             s.markerAge += dt;
             float pulse = 0.85f + 0.15f * Mathf.Sin(s.markerAge * 14f);
-            float md = settings.spitRadius * 2f * pulse;
-            s.marker.localScale = new Vector3(md, 0.03f, md);
+            s.marker.SetScale(pulse);
+            float urgency = Mathf.Clamp01(s.markerAge / Mathf.Max(0.2f, s.flight));
+            var mc = MarkerColor;
+            mc.a = 0.55f + 0.45f * Mathf.Abs(Mathf.Sin(s.markerAge * (6f + 10f * urgency)));
+            s.marker.SetColor(mc);
+            if (s.inner != null)
+            {
+                s.inner.SetScale(Mathf.Max(0.05f, 1f - urgency));
+                var ic = MarkerColor; ic.a = 0.15f + 0.4f * urgency;
+                s.inner.SetColor(ic);
+            }
             s.view.localScale = Vector3.one * (0.9f + 0.15f * Mathf.Sin(s.markerAge * 18f));
             float ground = ants.GroundHeight(s.position);
             bool hit = s.position.y <= ground + 0.1f || s.life <= 0f;
@@ -624,8 +631,8 @@ public class AcidShots : MonoBehaviour
             Burst(s, ground, settings);
             s.view.gameObject.SetActive(false);
             viewPool.Push(s.view);
-            s.marker.gameObject.SetActive(false);
-            markerPool.Push(s.marker);
+            s.marker.Release();
+            if (s.inner != null) s.inner.Release();
             shots.RemoveAt(i);
         }
     }
@@ -649,6 +656,15 @@ public class AcidShots : MonoBehaviour
         }
         AcidPools.Spawn(at, settings.spitPuddle, settings.spitPuddleSeconds, settings.spitPuddleDamage);
         BlastFx.Spawn(s.position, 2f, new Color(0.55f, 1f, 0.1f));
+        // Splash: droplets thrown out of the burst, a bigger fan and a green mist on the high tier.
+        bool high = GameSettings.FxQuality > 0;
+        int drops = high ? 16 : 5;
+        for (int k = 0; k < drops; k++)
+        {
+            float ang = UnityEngine.Random.value * 6.28f, sp = UnityEngine.Random.Range(2f, 6f);
+            ImpactFx.Spray(at + Vector3.up * 0.2f, new Vector3(Mathf.Cos(ang) * sp, UnityEngine.Random.Range(3f, 6f), Mathf.Sin(ang) * sp), 0.5f, new Color(0.55f, 1f, 0.15f), 1, 0.22f);
+        }
+        if (high) ImpactFx.Puff(at + Vector3.up * 0.4f, 1.2f, new Color(0.6f, 0.95f, 0.4f), 3, 0.8f, 0.6f, 1.1f);
         Sfx.Play(Sfx.Id.Squash, s.position, 0.7f, 1.3f);
     }
 }

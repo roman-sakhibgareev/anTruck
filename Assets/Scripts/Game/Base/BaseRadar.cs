@@ -35,7 +35,7 @@ public class BaseRadar : MonoBehaviour
     public int ScansDone { get; private set; }
 
     // Tier 2 "survey": the whole map is live for SurveyHold seconds (memory takes a full snapshot), then reloads.
-    public const float SurveyCooldown = 300f, SurveyHold = 10f;
+    public const float SurveyCooldown = 600f, SurveyHold = 10f;
     public float SurveyReload { get; private set; }
     public float SurveyLeft { get; private set; }
     public bool SurveyReady => Tier >= 2 && SurveyReload <= 0f && SurveyLeft <= 0f;
@@ -191,7 +191,8 @@ public class BaseRadar : MonoBehaviour
         if (SurveyReload > 0f) SurveyReload = Mathf.Max(0f, SurveyReload - Time.deltaTime);
         if (SurveyLeft > 0f) SurveyLeft = Mathf.Max(0f, SurveyLeft - Time.deltaTime);
         var kb = UnityEngine.InputSystem.Keyboard.current;
-        if (kb != null && kb.lKey.wasPressedThisFrame && !gm.IsPaused) TrySurvey();
+        // Tier 2 surveys the whole map by itself every SurveyCooldown seconds (no key press).
+        if (SurveyReady) TrySurvey();
         alertTimer -= Time.deltaTime;
         if (alertTimer <= 0f) { alertTimer = 1f; CheckRaids(); }
         scanTimer -= Time.deltaTime;

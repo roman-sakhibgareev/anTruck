@@ -182,12 +182,15 @@ public partial class AnthillSystem : MonoBehaviour
 
     void SimTick(float t)
     {
-        UpdateDirector(t);
         UpdateColonies();
-        UpdateRing(t);
-        UpdateBands(t);
-        UpdateMega(t);
-        UpdateHunters(t);
+        if (!Extermination)   // "Kill them" quest: the colony no longer renews itself
+        {
+            UpdateDirector(t);
+            UpdateRing(t);
+            UpdateBands(t);
+            UpdateMega(t);
+            UpdateHunters(t);
+        }
         UpdateTotals();
         UpdateRaids();
         UpdateMusters(t);
@@ -231,7 +234,7 @@ public partial class AnthillSystem : MonoBehaviour
     // (workers beyond none, soldiers beyond the guard). Returns true on the tick she leaves.
     bool TryExpedition(Anthill h, float t)
     {
-        if (!h.hasQueen || !h.queenReady || h.abomination || h.level < settings.expeditionMinLevel) return false;
+        if (Extermination || !h.hasQueen || !h.queenReady || h.abomination || h.level < settings.expeditionMinLevel) return false;
         // The map is full — but a hive is always worth a young queen.
         if (anthills.Count + expeditions.Count >= settings.maxAnthills && !CanBuildHive(FindColony(h.colonyId)))
         {

@@ -343,18 +343,31 @@ public class BmpTurret : MonoBehaviour
         weapons = GetComponentInParent<TruckWeapons>();
     }
 
+    // Which built-in mount (0 main gun, 1 PKT, 2 Fagot) holds a player's own weapon instead: its model node is removed.
+    static readonly int[][] MountNodes = { new[] { 0, 1, 3 }, new[] { 2, 4 }, new[] { 5 } };   // Rotating indices hidden per replaced mount
+    readonly bool[] replaced = new bool[3];
+    TruckLoadout loadout;
+
+    static bool IsBmpGun(TruckPart p) => p != null && (p.id == SecretVehicles.BmpCannonId || p.id == SecretVehicles.BmpMgId || p.id == SecretVehicles.BmpAtgmId);
+
     void LateUpdate()
     {
         if (weapons == null || weapons.ActiveSet != 2) return;
+        if (loadout == null) loadout = GetComponentInParent<TruckLoadout>();
         for (int m = 0; m < hidden.Length && m < weapons.TruckMountCount; m++)
         {
             var root = weapons.GetSlot(m).root;
-            if (root == null || root == hidden[m]) continue;
+            if (root == null) continue;
+            bool own = loadout != null && loadout.GetWeapon(m) != null && !IsBmpGun(loadout.GetWeapon(m));
+            if (root == hidden[m] && own == replaced[m]) continue;
             hidden[m] = root;
-            foreach (var r in root.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
+            if (own != replaced[m]) { replaced[m] = own; ShowMountNodes(m, !own); }
+            // The built-in gun is fire control only (its model stays hidden); a player's own weapon shows and the model's gun goes away.
+            if (!own) foreach (var r in root.GetComponentsInChildren<Renderer>(true)) r.enabled = false;
+            else foreach (var r in root.GetComponentsInChildren<Renderer>(true)) r.enabled = true;
             // Shots and muzzle flashes come out of the model's own barrels, not the hidden weapon's.
             var ctrl = weapons.GetSlot(m).controller;
-            if (ctrl != null && nodes[MuzzleNode[m]] != null) ctrl.muzzles = new[] { nodes[MuzzleNode[m]] };
+            if (!own && ctrl != null && nodes[MuzzleNode[m]] != null) ctrl.muzzles = new[] { nodes[MuzzleNode[m]] };
         }
         var c = weapons.Primary;
         if (c == null) return;
@@ -364,6 +377,22 @@ public class BmpTurret : MonoBehaviour
             if (nodes[i] == null) continue;
             nodes[i].localRotation = rot * restRot[i];
             nodes[i].localPosition = pivot + rot * (restPos[i] - pivot);
+        }
+    }
+
+    // Hides / shows the model's renderers of one built-in mount (the turret body goes with the main gun; nodes of mounts that are still built-in stay).
+    void ShowMountNodes(int mount, bool show)
+    {
+        foreach (int i in MountNodes[mount])
+        {
+            if (nodes[i] == null) continue;
+            foreach (var r in nodes[i].GetComponentsInChildren<Renderer>(true))
+            {
+                bool underOther = false;
+                for (int j = 0; j < nodes.Length && !underOther; j++)
+                    if (nodes[j] != null && nodes[j] != nodes[i] && System.Array.IndexOf(MountNodes[mount], j) < 0 && r.transform.IsChildOf(nodes[j])) underOther = true;
+                if (!underOther) r.enabled = show;
+            }
         }
     }
 }

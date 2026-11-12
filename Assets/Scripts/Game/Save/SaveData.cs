@@ -50,6 +50,7 @@ public class PoiBuildingSave
     public int site;            // index in AnthillSettings.pois
     public int index;           // building index in the site's plan
     public float hp;
+    public float[] sec;         // per-section HP of long buildings (null / empty in older saves: hp is spread evenly)
 }
 
 [Serializable]

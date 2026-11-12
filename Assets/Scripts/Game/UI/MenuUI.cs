@@ -554,6 +554,7 @@ public class MenuUI : MonoBehaviour
 
     static readonly string[] ShadowNames = { "Низкие", "Средние", "Высокие" };
     static readonly string[] GrassNames = { "Выкл", "Низкая", "Средняя", "Высокая", "Ультра" };
+    static readonly string[] FxNames = { "Простые", "Богатые" };
     static readonly string[] AaNames = { "Выкл", "SMAA", "TAA" };
 
     void BuildGraphics(Transform root)
@@ -570,7 +571,7 @@ public class MenuUI : MonoBehaviour
         UIFactory.Stretch(title.rectTransform);
         var t = plate.transform;
 
-        const float pitch = 38f;
+        const float pitch = 36f;
         float y = 316f;
         ToggleRow(t, "Улучшенная графика (общий выключатель)", y, () => GameSettings.GfxEnhanced = !GameSettings.GfxEnhanced, out gfxMasterLabel);
         ChoiceSliderRow(t, "Ограничение FPS", y -= pitch, GameSettings.MaxFpsLimit + 1,
@@ -579,6 +580,8 @@ public class MenuUI : MonoBehaviour
             () => GameSettings.ShadowQuality, v => GameSettings.ShadowQuality = v, v => ShadowNames[v]);
         ChoiceSliderRow(t, "Трава (дальность и густота)", y -= pitch, GameSettings.MaxGrassQuality + 1,
             () => GameSettings.GrassQuality, v => GameSettings.GrassQuality = v, v => GrassNames[v]);
+        ChoiceSliderRow(t, "Эффекты умений и кислоты", y -= pitch, GameSettings.MaxFxQuality + 1,
+            () => GameSettings.FxQuality, v => GameSettings.FxQuality = v, v => FxNames[v]);
         ChoiceSliderRow(t, "Сглаживание", y -= pitch, GameSettings.MaxAntiAliasing + 1,
             () => GameSettings.AntiAliasing, v => GameSettings.AntiAliasing = v, v => AaNames[v]);
         ToggleRow(t, "Апскейлер STP", y -= pitch, () => GameSettings.UpscalerStp = !GameSettings.UpscalerStp, out gfxStpLabel);

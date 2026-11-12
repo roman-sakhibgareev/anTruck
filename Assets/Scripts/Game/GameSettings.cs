@@ -150,6 +150,10 @@ public static class GameSettings
     public const int MaxGrassQuality = 4;
     public static int GrassQuality { get => GfxInt("gfx.grass", 3, 0, MaxGrassQuality); set => SetGfxInt("gfx.grass", value, 0, MaxGrassQuality); }
 
+    // Effects quality (skills, acid spit/puddles): 0 low (few particles, no lights/trails/steam), 1 high (default).
+    public const int MaxFxQuality = 1;
+    public static int FxQuality { get => GfxInt("gfx.fx", 1, 0, MaxFxQuality); set => SetGfxInt("gfx.fx", value, 0, MaxFxQuality); }
+
     // Anti-aliasing: 0 off, 1 SMAA, 2 TAA.
     public const int MaxAntiAliasing = 2;
     public static int AntiAliasing { get => GfxInt("gfx.aa", 0, 0, MaxAntiAliasing); set => SetGfxInt("gfx.aa", value, 0, MaxAntiAliasing); }

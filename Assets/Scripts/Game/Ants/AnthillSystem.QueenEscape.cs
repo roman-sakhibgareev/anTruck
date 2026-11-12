@@ -95,6 +95,7 @@ public partial class AnthillSystem
     // Saved: she walks to open ground with a few workers and builds a level-1 hill there.
     bool TryFoundFromFlight(Anthill h, Vector3 pos)
     {
+        if (Extermination) return false;
         float r = settings.GetLevel(1).Diameter * 0.5f;
         Vector3 spot = default;
         bool found = false;

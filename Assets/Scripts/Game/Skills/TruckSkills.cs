@@ -24,7 +24,7 @@ public class TruckSkills : MonoBehaviour
     readonly List<AntManager.Ant> hits = new List<AntManager.Ant>();
     readonly HashSet<AntManager.Ant> unique = new HashSet<AntManager.Ant>();
     float caltropsLeft, nitroLeft, caltropsTick;
-    float repairLeft, repairTotal, unstuckLeft, magnetLeft;
+    float repairLeft, repairTotal, unstuckLeft, magnetLeft, magnetPulse;
     Vector3 lastDrop;
     bool dropped;
     float nitroTotal, caltropsTotal;
@@ -163,7 +163,18 @@ public class TruckSkills : MonoBehaviour
             UpdateNitro(dt);
             UpdateRepair(dt);
             UpdateUnstuck(dt);
-            if (magnetLeft > 0f) magnetLeft = Mathf.Max(0f, magnetLeft - dt);
+            if (magnetLeft > 0f)
+            {
+                magnetLeft = Mathf.Max(0f, magnetLeft - dt);
+                // The pull keeps working the whole time (BiomassSystem asks MagnetActive every frame, so orbs dropped later fly in too);
+                // a ring pulse every second shows that the field is still on.
+                magnetPulse -= dt;
+                if (magnetPulse <= 0f && magnetLeft > 0f)
+                {
+                    magnetPulse = 1f;
+                    SkillFx.Nova(transform.position, SkillInfo.MagnetRadius * 0.5f, new Color(0.4f, 0.95f, 0.75f, 0.18f), 0.6f);
+                }
+            }
         }
         UpdatePatches(dt);
     }

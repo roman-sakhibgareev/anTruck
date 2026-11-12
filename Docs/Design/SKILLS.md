@@ -88,3 +88,4 @@
 - 2026-11-08: level bonus (+0.7% damage / skill damage / max HP per level) and caltrops buff (dps 2->8, bleed 2->5): see LEVEL_BONUS.md.
 
 - 2026-11-12: AoE of every skill x1.5. New skill Magnet (key Ё, 450 bio, 90 s cd): BiomassSystem pulls all orbs within 80 m for 10 s.
+- 2026-11-12: skill FX reworked with two tiers (GameSettings.FxQuality, graphics menu "Эффекты умений и кислоты", pref gfx.fx, default high). Novas are terrain-conforming ring/fill decals (Game/Ants/GroundDecals.cs) + ImpactFx particle bursts by flavour (guessed from colour); bolts pooled with glow line; nitro = flame particles, high adds trail + light. Low: no fill, no light/trail, few particles. Not play-tested (offline compile only).

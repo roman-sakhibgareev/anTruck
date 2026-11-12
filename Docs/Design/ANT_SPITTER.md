@@ -31,3 +31,5 @@ Example: truck at 20 m/s, spitter 40 m away: flight ~1.7 s, shot lands ~12 m ahe
 
 ## Implementation log
 - 2026-10-17: partial lead + spread + landing marker; doc created.
+
+- 2026-11-12: spit marker, splash and acid/toxic puddles (AcidShots/AcidPools in Elites.cs) now use pooled terrain-conforming GroundDecals (blobby edge, pulse via property block). High tier: closing inner ring, splash fan + mist, bubbling puddle with steam. Not play-tested.

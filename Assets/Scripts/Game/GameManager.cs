@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
 
 [Flags]
-public enum PauseReason { None = 0, LevelUp = 1, Menu = 2, Escape = 4, Defeat = 8, Cards = 16 }
+public enum PauseReason { None = 0, LevelUp = 1, Menu = 2, Escape = 4, Defeat = 8, Cards = 16, Victory = 32 }
 
 // Game flow: main menu → start (new or loaded) → play → truck death → new truck at the base.
 // The world (anthills, base storage, game time) is shared and keeps going across truck deaths;
@@ -810,6 +810,20 @@ public class GameManager : MonoBehaviour
                       $"Разрушено муравейников: {anthills.AnthillsDestroyed}   сорвано экспедиций: {anthills.ExpansionsCancelled}\n" +
                       $"Муравейников на карте: {anthills.Anthills.Count}   рейдов вышло: {anthills.RaidsLaunched}");
     }
+
+    // "Kill them" quest done: the colony is wiped out. The game is saved first; the player may keep playing.
+    public void ShowVictory()
+    {
+        if (IsDefeated) return;
+        Save();
+        SetPause(PauseReason.Victory, true);
+        var t = TimeSpan.FromSeconds(GameTime);
+        ui.ShowVictory($"Время: {(int)t.TotalHours:0}:{t.Minutes:00}:{t.Seconds:00}\n" +
+                       $"Убито муравьёв: {Stats.antsKilled}   королев: {Stats.queensKilled}\n" +
+                       $"Разрушено муравейников: {anthills.AnthillsDestroyed}");
+    }
+
+    public void ContinueAfterVictory() => SetPause(PauseReason.Victory, false);
 
     // After a defeat: fresh world in a fresh scene.
     public void RestartAfterDefeat()

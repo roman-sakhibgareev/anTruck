@@ -13,6 +13,9 @@ public class PoiBuilding : MonoBehaviour
     public int Index { get; private set; }
     public PoiBuildingSpec Spec { get; private set; }
     public float Hp { get; private set; }
+    public bool Sectioned => secCount > 1;
+    public int SectionCount => secCount;
+    public bool NeedsDetail { get; private set; }   // sectioned and partly collapsed: the far shell would show the lost sections
     public float MaxHp { get; private set; }
     public int Stage { get; private set; }
     public bool Ruined => Stage >= 4;
@@ -20,6 +23,12 @@ public class PoiBuilding : MonoBehaviour
     public Vector3 Center => transform.TransformPoint(new Vector3(0f, PoiGeometry.Y0 + height * 0.5f, 0f));
 
     int seed;
+    int secCount = 1;
+    float secW, secHw;
+    float[] secHp, secMax;
+    byte[] secStage;
+    GameObject[] secRubble;
+    Mesh[] secRubbleMesh;
     float plinth, height;
     Material[] mats;
     readonly List<BoxCollider> colliders = new List<BoxCollider>();
@@ -152,6 +161,7 @@ public class PoiBuilding : MonoBehaviour
         b.MaxHp = MaxHpOf(spec, b.height);
         b.Hp = b.MaxHp;
         b.Stage = 0;
+        b.SetupSections();
         b.MakeColliders();
         b.MakeShell();
         return b;
@@ -200,7 +210,16 @@ public class PoiBuilding : MonoBehaviour
                 AddBox(new Vector3(0f, 2.4f, s.width * 0.5f + 1.5f), new Vector3(8f, 4.8f, 5f));
                 break;
             default:
-                AddBox(new Vector3(0f, h * 0.5f, 0f), new Vector3(s.width, h, s.depth));
+                if (secCount > 1)
+                {
+                    for (int sk = 0; sk < secCount; sk++)
+                    {
+                        if (secStage[sk] >= 4) continue;
+                        float hk = height * (secStage[sk] >= 3 ? 0.55f : 1f);
+                        AddBox(new Vector3(SecX(sk), hk * 0.5f, 0f), new Vector3(secW, hk, s.depth));
+                    }
+                }
+                else AddBox(new Vector3(0f, h * 0.5f, 0f), new Vector3(s.width, h, s.depth));
                 if (s.portico) AddBox(new Vector3(0f, PoiGeometry.Y0 + 0.2f, s.depth * 0.5f + 2.4f), new Vector3(Mathf.Min(s.width * 0.45f, 20f) + 1.2f, 0.4f, 4.8f));
                 break;
         }
@@ -234,8 +253,8 @@ public class PoiBuilding : MonoBehaviour
         var data = PoiGeometry.Shell(Spec);
         shellMesh = data.ToMesh("PoiShell", -1);
         shell = Child("Shell", shellMesh);
-        shell.transform.localScale = new Vector3(1f, Stage >= 3 ? 0.55f : 1f, 1f);
-        shell.SetActive(detail == null && !Ruined);
+        shell.transform.localScale = new Vector3(1f, Stage >= 3 && !Sectioned ? 0.55f : 1f, 1f);
+        shell.SetActive(detail == null && !Ruined && !NeedsDetail);
     }
 
     // Builds (or frees) the full mesh. PoiSystem streams it by distance.
@@ -246,8 +265,9 @@ public class PoiBuilding : MonoBehaviour
         if (on)
         {
             detailData = PoiGeometry.Build(Spec, seed, plinth);
-            detailMesh = detailData.ToMesh("PoiBuilding", Stage);
+            detailMesh = detailData.ToMesh("PoiBuilding", Sectioned ? 0 : Stage);
             detail = Child("Detail", detailMesh);
+            if (Sectioned) ApplySectionMesh();
         }
         else
         {
@@ -257,7 +277,7 @@ public class PoiBuilding : MonoBehaviour
             detailMesh = null;
             detailData = null;
         }
-        if (shell != null) shell.SetActive(detail == null && !Ruined);
+        if (shell != null) shell.SetActive(detail == null && !Ruined && !NeedsDetail);
     }
 
     // ---- damage ----
@@ -293,6 +313,7 @@ public class PoiBuilding : MonoBehaviour
     public bool Hurt(float dmg, Vector3 point, Vector3 dir)
     {
         if (dmg <= 0f || Ruined) return false;
+        if (Sectioned) return HurtSections(dmg, point, dir);
         Hp = Mathf.Max(0f, Hp - dmg);
         int s = StageOf(Hp, MaxHp);
         if (s == Stage) return false;
@@ -303,6 +324,7 @@ public class PoiBuilding : MonoBehaviour
     // Puts it at an HP (save restore / debug), without effects.
     public void ResetTo(float hp)
     {
+        if (Sectioned) { var f = new float[secCount]; for (int k = 0; k < secCount; k++) f[k] = secMax[k] * Mathf.Clamp01(hp / MaxHp); ResetSections(f); return; }
         hp = Mathf.Clamp(hp, 0f, MaxHp);
         if (Ruined && hp > 0f)
         {
@@ -345,7 +367,7 @@ public class PoiBuilding : MonoBehaviour
     }
 
     // Throws some of the pieces this stage drops as tumbling chunks (the rest just vanish in the dust).
-    void ThrowDropped(int from, int to, Vector3 point, Vector3 dir)
+    void ThrowDropped(int from, int to, Vector3 point, Vector3 dir, int sec = -1)
     {
         if (GibPool.Crowded) return;
         var cands = new List<int>();
@@ -353,6 +375,7 @@ public class PoiBuilding : MonoBehaviour
         {
             var p = detailData.pieces[i];
             if (p.drop <= from || p.drop > to || p.part == PoiPart.Glass) continue;
+            if (sec >= 0 && p.sec != sec) continue;
             Vector3 sz = p.Size;
             if (Mathf.Max(sz.x, Mathf.Max(sz.y, sz.z)) > 9f) continue;
             cands.Add(i);
@@ -379,7 +402,7 @@ public class PoiBuilding : MonoBehaviour
         }
     }
 
-    void Collapse(bool fx, Vector3 point, Vector3 dir)
+    void Collapse(bool fx, Vector3 point, Vector3 dir, bool burst = true)
     {
         foreach (var c in colliders) if (c != null) Destroy(c);
         colliders.Clear();
@@ -391,7 +414,7 @@ public class PoiBuilding : MonoBehaviour
         var data = PoiGeometry.Rubble(Spec, seed, plinth, fall);
         rubbleMesh = data.ToMesh("PoiRubble", -1);
         rubble = Child("Rubble", rubbleMesh);
-        if (!fx) return;
+        if (!fx || !burst) return;
         var s = Spec;
         Vector3 basePos = transform.position + Vector3.up * PoiGeometry.Y0;
         DebrisSystem.Burst(DestructKind.House, basePos, Mathf.Min(s.width * 0.5f, 12f), Mathf.Min(s.depth * 0.5f, 12f), transform.eulerAngles.y,
@@ -403,8 +426,167 @@ public class PoiBuilding : MonoBehaviour
         Sfx.Play(Sfx.Id.Hit, basePos, 1f, 0.5f);
     }
 
+    // ---- sections (long buildings fall apart piece by piece, see MAP_POI_DETAILS.md) ----
+
+    float SecX(int k) => -secHw + (k + 0.5f) * secW;
+
+    void SetupSections()
+    {
+        secCount = PoiGeometry.SectionCount(Spec);
+        if (secCount <= 1) { secCount = 1; return; }
+        secW = Spec.width / secCount;
+        secHw = Spec.width * 0.5f;
+        secHp = new float[secCount]; secMax = new float[secCount]; secStage = new byte[secCount];
+        secRubble = new GameObject[secCount]; secRubbleMesh = new Mesh[secCount];
+        for (int k = 0; k < secCount; k++) { secMax[k] = MaxHp / secCount; secHp[k] = secMax[k]; }
+    }
+
+    public float[] SectionHp() => Sectioned ? (float[])secHp.Clone() : null;
+
+    int SectionAt(float lx) => Mathf.Clamp(Mathf.FloorToInt((lx + secHw) / secW), 0, secCount - 1);
+
+    void Aggregate()
+    {
+        float sum = 0f; int mx = 0; bool all = true, any = false;
+        for (int k = 0; k < secCount; k++)
+        {
+            sum += secHp[k];
+            if (secStage[k] >= 4) any = true; else { all = false; mx = Mathf.Max(mx, secStage[k]); }
+        }
+        Hp = sum;
+        Stage = all ? 4 : mx;
+        NeedsDetail = any && !all;
+    }
+
+    void ApplySectionMesh()
+    {
+        if (detail != null) detailData.SetStages(detailMesh, secStage, -secHw, secW, PoiGeometry.Y0);
+    }
+
+    // Damage lands on the section under the hit; a nearby neighbour gets a share (shells and blasts near a boundary).
+    bool HurtSections(float dmg, Vector3 point, Vector3 dir)
+    {
+        float lx = transform.InverseTransformPoint(point).x;
+        int near = SectionAt(lx);
+        while (near > 0 && secStage[near] >= 4 && lx < -secHw + near * secW) near--;
+        int nc = 0;
+        int[] changed = null;
+        for (int k = 0; k < secCount; k++)
+        {
+            if (secStage[k] >= 4) continue;
+            float x0 = -secHw + k * secW, x1 = x0 + secW;
+            float d = lx < x0 ? x0 - lx : lx > x1 ? lx - x1 : 0f;
+            float w = k == near ? 1f : Mathf.Clamp01(1f - d / 5f) * 0.5f;
+            if (w <= 0f) continue;
+            secHp[k] = Mathf.Max(0f, secHp[k] - dmg * w);
+            if (StageOf(secHp[k], secMax[k]) != secStage[k]) { if (changed == null) changed = new int[secCount]; changed[nc++] = k; }
+        }
+        bool whole = false;
+        for (int i = 0; i < nc; i++)
+        {
+            int k = changed[i];
+            int st = StageOf(secHp[k], secMax[k]);
+            int old = secStage[k];
+            secStage[k] = (byte)st;
+            Aggregate();
+            if (st >= 4) { if (CollapseSection(k, point, dir)) whole = true; }
+            else
+            {
+                if (detail == null) SetDetail(true);
+                if (detail != null && st > old) ThrowDropped(old, st, point, dir, k);
+                if ((old >= 3) != (st >= 3)) MakeColliders();
+                SectionPuff(k, st, point);
+            }
+        }
+        Aggregate();
+        if (nc > 0 && !whole) ApplySectionMesh();
+        return whole;
+    }
+
+    void SectionPuff(int k, int stage, Vector3 point)
+    {
+        Vector3 c = transform.TransformPoint(new Vector3(SecX(k), PoiGeometry.Y0 + height * 0.5f, 0f));
+        float size = Mathf.Clamp(secW * 0.3f, 2f, 8f);
+        ImpactFx.Puff(Vector3.Lerp(c, point, 0.5f), size, new Color(0.62f, 0.58f, 0.52f), 4 + stage * 2, 1.5f, 2f, 4f);
+        Sfx.Play(Sfx.Id.Hit, point, 1f, 0.45f);
+    }
+
+    // Returns true when this was the last standing section (the whole building is rubble).
+    bool CollapseSection(int k, Vector3 point, Vector3 dir, bool fx = true)
+    {
+        if (fx && detail != null) ThrowDropped(2, 4, point, dir, k);
+        bool all = Stage >= 4;
+        if (all)
+        {
+            DestroySectionRubble();
+            NeedsDetail = false;
+            Collapse(false, point, dir, false);
+        }
+        else
+        {
+            MakeColliders();
+            MakeSectionRubble(k, dir);
+            if (shell != null) shell.SetActive(false);
+            if (detail == null) SetDetail(true);
+            ApplySectionMesh();
+        }
+        if (fx)
+        {
+            Vector3 basePos = transform.TransformPoint(new Vector3(SecX(k), PoiGeometry.Y0, 0f));
+            DebrisSystem.Burst(DestructKind.House, basePos, Mathf.Min(secW * 0.5f, 12f), Mathf.Min(Spec.depth * 0.5f, 12f), transform.eulerAngles.y,
+                Mathf.Min(height, 14f), dir, new[] { mats[PoiMesh.MatWall], mats[PoiMesh.MatTrim] }, MapDestructibles.AnyMaterial());
+            float size = Mathf.Clamp(secW * 0.45f, 3f, 12f);
+            ImpactFx.Puff(basePos + Vector3.up * height * 0.3f, size, new Color(0.6f, 0.56f, 0.5f), 10, 2f, 3f, 6f);
+            ImpactFx.Puff(basePos + Vector3.up * height * 0.5f, size * 0.7f, new Color(0.15f, 0.14f, 0.13f), 5, 3f, 4f, 7f);
+            Sfx.Play(Sfx.Id.Hit, basePos, 1f, 0.35f);
+        }
+        return all;
+    }
+
+    void MakeSectionRubble(int k, Vector3 dir)
+    {
+        if (secRubble[k] != null) return;
+        float xa = -secHw + k * secW;
+        var data = PoiGeometry.RubbleSection(Spec, seed + k * 7919, xa, xa + secW, dir);
+        secRubbleMesh[k] = data.ToMesh("PoiRubbleSec", -1);
+        secRubble[k] = Child("Rubble" + k, secRubbleMesh[k]);
+    }
+
+    void DestroySectionRubble()
+    {
+        if (secRubble == null) return;
+        for (int k = 0; k < secCount; k++)
+        {
+            if (secRubble[k] != null) Destroy(secRubble[k]);
+            if (secRubbleMesh[k] != null) Destroy(secRubbleMesh[k]);
+            secRubble[k] = null; secRubbleMesh[k] = null;
+        }
+    }
+
+    // Save restore / debug: sets every section's HP without effects. False when the section count does not match.
+    public bool ResetSections(float[] hps)
+    {
+        if (!Sectioned || hps == null || hps.Length != secCount) return false;
+        if (rubble != null) { Destroy(rubble); Destroy(rubbleMesh); rubble = null; rubbleMesh = null; }
+        DestroySectionRubble();
+        for (int k = 0; k < secCount; k++)
+        {
+            secHp[k] = Mathf.Clamp(hps[k], 0f, secMax[k]);
+            secStage[k] = (byte)StageOf(secHp[k], secMax[k]);
+        }
+        Aggregate();
+        MakeColliders();
+        if (Stage >= 4) { Collapse(false, Center, Vector3.zero, false); return true; }
+        for (int k = 0; k < secCount; k++) if (secStage[k] >= 4) MakeSectionRubble(k, Vector3.zero);
+        if ((Stage > 0 || NeedsDetail) && detail == null) SetDetail(true);
+        ApplySectionMesh();
+        if (shell != null) shell.SetActive(detail == null && !NeedsDetail);
+        return true;
+    }
+
     void OnDestroy()
     {
+        DestroySectionRubble();
         if (detailMesh != null) Destroy(detailMesh);
         if (shellMesh != null) Destroy(shellMesh);
         if (rubbleMesh != null) Destroy(rubbleMesh);

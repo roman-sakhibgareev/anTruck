@@ -22,6 +22,9 @@ public class StartQuestSave
     public bool hq;               // "Сделаем базу снова великой": the Штаб is built
     public bool warheadHave;      // "Ракетный удар": a warhead found / bought
     public bool warheadFired;     // "Ракетный удар": a warhead launched
+    public bool killHills;        // "Добить их": no living anthill is left
+    public bool killAnts;         // "Добить их": no ant is left (victory)
+    public bool victoryShown;     // the victory screen was shown once
 }
 
 // The opening quest (Docs/Design/START_QUEST.md): at the start of every NEW game the player is told to
@@ -45,12 +48,12 @@ public static class StartQuest
     public const int QueensGoal = 3;
     public const float DefendRadius = 350f;
     public const float AngryRewardMul = 1.5f;
-    public const int StageDefend = 3, StageAngry = 4, StageRadar = 5, StageWalls = 6, StagePrepared = 7, StageHq = 8, StageHave = 9, StageFired = 10;
+    public const int StageDefend = 3, StageAngry = 4, StageRadar = 5, StageWalls = 6, StagePrepared = 7, StageHq = 8, StageHave = 9, StageFired = 10, StageKillHills = 11, StageKillAnts = 12;
     // Reward of each later stage as a share of the opening quest's full reward (Full* at the level at that moment).
     static float RewardShare(int stage) => stage switch
     {
         StageDefend => 1f, StageAngry => AngryRewardMul, StageRadar => 0.5f, StageWalls => 0.5f, StagePrepared => 1f,
-        StageHq => 2f, StageHave => 0.5f, _ => 2f,
+        StageHq => 2f, StageHave => 0.5f, StageKillHills => 3f, StageKillAnts => 4f, _ => 2f,
     };
 
     static bool active;
@@ -82,7 +85,17 @@ public static class StartQuest
     public static bool PreparedOpen => AngryOpen && DefendDone && AngryDone;
     public static bool HqOpen => PreparedOpen && PreparedDone;
     public static bool RocketOpen => HqOpen && HqDone;
-    public static bool AllDone => Completed && DefendDone && AngryDone && PreparedDone && HqDone && FiredDone;
+    public static bool ChainDone => Completed && DefendDone && AngryDone && PreparedDone && HqDone && FiredDone;
+    // Quest 5 "Добить их": after the rocket strike, destroy every anthill, then every ant that is left (victory).
+    public static bool KillOpen => ChainDone;
+    public static bool KillHillsDone => state.killHills;
+    public static bool KillAntsDone => state.killAnts;
+    public static bool AllDone => ChainDone && KillHillsDone && KillAntsDone;
+    public static int HillsLeft => hillsLeft;
+    public static int AntsLeft => antsLeft;
+    static int hillsLeft, antsLeft;
+    static Vector3 killTarget;
+    static bool killTargetValid;
     // Follow-ups are open (the opening quest done) and at least one is unfinished.
     public static bool FollowUpsOpen => Completed && !AllDone;
     public static float FollowUpsDoneAt => followUpsDoneAt;
@@ -91,6 +104,7 @@ public static class StartQuest
     // The map marker: shown until the hill is down.
     public static bool MarkerPosition(out Vector3 pos)
     {
+        if (active && KillOpen && !state.killAnts && killTargetValid) { pos = killTarget; return true; }
         pos = state.targetPos;
         return active && !state.hillDone;
     }
@@ -101,6 +115,10 @@ public static class StartQuest
         state = new StartQuestSave();
         completedAt = -1f;
         followUpsDoneAt = -1f;
+        hillsLeft = antsLeft = 0;
+        killTargetValid = false;
+        var hs = AnthillSystem.Instance;
+        if (hs != null) hs.Extermination = false;
     }
 
     // New game (after the ants and the fog were reset): pick the nearest living hill, reveal it.
@@ -190,6 +208,7 @@ public static class StartQuest
     {
         if (!active || !state.completed || defense == null) return;
         bool changed = false;
+        if (KillOpen) changed |= TickKill();
         if (PreparedOpen)
         {
             if (!state.radar && defense.Radar != null && defense.Radar.Tier >= 1) { state.radar = true; changed = true; }
@@ -198,6 +217,32 @@ public static class StartQuest
         if (HqOpen && !state.hq && defense.Command != null && defense.Command.Built) { state.hq = true; changed = true; }
         if (RocketOpen && !state.warheadHave && defense.Command != null && defense.Command.Warheads > 0) { state.warheadHave = true; changed = true; }
         if (changed) Check();
+    }
+
+    // Quest 5: switches the colony's renewal off, counts what is left, marks the nearest target on the map.
+    static bool TickKill()
+    {
+        var hs = AnthillSystem.Instance;
+        if (hs == null || !hs.Active) return false;
+        hs.Extermination = !state.killAnts;
+        if (state.killAnts) { killTargetValid = false; return false; }
+        var gm = GameManager.Instance;
+        Vector3 from = gm != null && gm.localTruck != null ? gm.localTruck.transform.position : hs.BaseCenter;
+        bool changed = false;
+        hillsLeft = hs.LiveHillCount;
+        if (!state.killHills)
+        {
+            if (hillsLeft == 0) { state.killHills = true; changed = true; Announce("Задание «Добить их»: все муравейники уничтожены! Осталось выследить уцелевших"); }
+            else killTargetValid = hs.NearestLiveHill(from, out killTarget);
+        }
+        if (state.killHills)
+        {
+            antsLeft = hs.AntsLeft;
+            if (antsLeft == 0) { state.killAnts = true; changed = true; killTargetValid = false; }
+            else killTargetValid = hs.NearestAnts(from, out killTarget);
+        }
+        if (killTargetValid) FogOfWar.RevealDisc(killTarget, 60f);
+        return changed;
     }
 
     public static void OnGroupWiped(AntGroup group)
@@ -239,6 +284,11 @@ public static class StartQuest
         if (state.completed)
         {
             if (AllDone && followUpsDoneAt < 0f) followUpsDoneAt = Time.unscaledTime;
+            if (state.killAnts && !state.victoryShown)
+            {
+                state.victoryShown = true;
+                if (gm != null) gm.ShowVictory();
+            }
             return;
         }
         if (!state.hillDone || state.capture < CaptureGoal || state.gather < GatherGoal) return;
@@ -282,7 +332,9 @@ public static class StartQuest
         StagePrepared => PreparedDone,
         StageHq => state.hq,
         StageHave => state.warheadHave,
-        _ => state.warheadFired,
+        StageFired => state.warheadFired,
+        StageKillHills => state.killHills,
+        _ => state.killAnts,
     };
 
     static string StageName(int stage) => stage switch
@@ -295,6 +347,8 @@ public static class StartQuest
         StageHq => "«Сделаем базу снова великой» выполнено",
         StageHave => "боеголовка есть",
         StageFired => "«Ракетный удар» выполнен",
+        StageKillHills => "все муравейники уничтожены",
+        StageKillAnts => "«Добить их» выполнено — победа",
         _ => "этап выполнен",
     };
     public static bool StagePaid(int stage) => (state.paid & (1 << stage)) != 0;
@@ -304,7 +358,7 @@ public static class StartQuest
     {
         var gm = GameManager.Instance;
         if (gm == null) return;
-        for (int stage = 0; stage <= StageFired; stage++)
+        for (int stage = 0; stage <= StageKillAnts; stage++)
         {
             if (!StageDone(stage) || StagePaid(stage)) continue;
             state.paid |= 1 << stage;
@@ -327,12 +381,13 @@ public static class StartQuest
         else if (step == 2) state.gather = Mathf.Min(GatherGoal, state.gather + 1);
         else if (step == 3 && state.completed) state.defend = Mathf.Min(DefendGoal, state.defend + 1);
         else if (step == 4 && state.completed) { state.hills = Mathf.Min(HillsGoal, state.hills + 1); state.queens = Mathf.Min(QueensGoal, state.queens + 1); }
+        else if (step == 6 && state.completed) { state.defend = DefendGoal; state.hills = HillsGoal; state.queens = QueensGoal; state.radar = state.walls = state.hq = state.warheadHave = state.warheadFired = true; }
         else if (step == 5 && state.completed) { state.defend = DefendGoal; state.hills = HillsGoal; state.queens = QueensGoal; }
         Check();
     }
 
     public static string Report() => active
-        ? $"hill {(state.hillDone ? "done" : "open")} id={state.targetId} capture {state.capture}/{CaptureGoal} gather {state.gather}/{GatherGoal} completed={state.completed} defend {state.defend}/{DefendGoal} hills {state.hills}/{HillsGoal} queens {state.queens}/{QueensGoal} radar {state.radar} walls {state.walls} hq {state.hq} warhead {state.warheadHave}/{state.warheadFired}"
+        ? $"hill {(state.hillDone ? "done" : "open")} id={state.targetId} capture {state.capture}/{CaptureGoal} gather {state.gather}/{GatherGoal} completed={state.completed} defend {state.defend}/{DefendGoal} hills {state.hills}/{HillsGoal} queens {state.queens}/{QueensGoal} radar {state.radar} walls {state.walls} hq {state.hq} warhead {state.warheadHave}/{state.warheadFired} kill {state.killHills}/{state.killAnts} left {hillsLeft}/{antsLeft}"
         : "no quest";
 
     static float Flat(Vector3 a, Vector3 b)

@@ -62,7 +62,7 @@ public static class SkillInfo
 
     // ---------- Magnet pull ----------
     public const float MagnetRadius = 80f;          // every orb inside this radius flies to the truck
-    public const float MagnetSeconds = 10f;
+    public const float MagnetSeconds = 15f;
     public const float MagnetPullSpeed = 3f;        // x the normal orb attract speed while it is active
 
     public static string Name(SkillType t)

@@ -33,7 +33,8 @@ public class GameUI : MonoBehaviour
     readonly System.Text.StringBuilder ammoBuilder = new System.Text.StringBuilder();
     Image damageFlash;
     Text crosshair, aimModeText;
-    GameObject levelUpPanel, deathPanel, defeatPanel;
+    GameObject levelUpPanel, deathPanel, defeatPanel, victoryPanel;
+    Text victoryText;
     Text levelUpHint, levelUpTitle;
     RectTransform hqFill;
     Text hqText, defeatText, defeatTitle, alertText;
@@ -737,6 +738,38 @@ public class GameUI : MonoBehaviour
         defeatPanel.SetActive(true);
     }
 
+    public void ShowVictory(string stats)
+    {
+        victoryText.text = "<size=26>Колония уничтожена. Ни одного муравья не осталось.</size>\n\n" + stats;
+        levelUpPanel.SetActive(false);
+        deathPanel.SetActive(false);
+        victoryPanel.SetActive(true);
+    }
+
+    void BuildVictoryPanel(Transform root)
+    {
+        var dim = UIFactory.Image("VictoryPanel", root, new Color(0.02f, 0.08f, 0.03f, 0.88f));
+        UIFactory.Stretch(dim.rectTransform);
+        victoryPanel = dim.gameObject;
+        var plate = SovietUI.LargePanel("Plate", dim.transform);
+        UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1240f, 760f));
+        var banner = SovietUI.RedPlate("Banner", plate.transform);
+        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 290f), new Vector2(980f, 120f));
+        var title = SovietUI.Label("Title", banner.transform, 72, TextAnchor.MiddleCenter);
+        title.text = "ПОБЕДА";
+        UIFactory.Stretch(title.rectTransform);
+        victoryText = SovietUI.Label("Text", plate.transform, 30, TextAnchor.MiddleCenter, false);
+        UIFactory.Place(victoryText.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-560f, -130f), new Vector2(560f, 210f));
+        var cont = SovietUI.Button("Continue", plate.transform, () => { victoryPanel.SetActive(false); game.ContinueAfterVictory(); }, out var l1, 34);
+        l1.text = "Продолжить игру";
+        UIFactory.PlaceCentered((RectTransform)cont.transform, new Vector2(0.5f, 0.5f), new Vector2(-250f, -230f), new Vector2(460f, 84f));
+        var menuBtn = SovietUI.Button("ToMenu", plate.transform, () => game.QuitToMenu(), out var l2, 34);
+        l2.text = "В главное меню";
+        UIFactory.PlaceCentered((RectTransform)menuBtn.transform, new Vector2(0.5f, 0.5f), new Vector2(250f, -230f), new Vector2(460f, 84f));
+        SovietUI.Ants(plate.transform, 6);
+        victoryPanel.SetActive(false);
+    }
+
     void Choose(int index)
     {
         if (options == null || index >= options.Count) return;
@@ -885,6 +918,7 @@ public class GameUI : MonoBehaviour
         BuildDeathPanel(h);
         BuildBaseHud(h);
         BuildDefeatPanel(h);
+        BuildVictoryPanel(h);
     }
 
     void BuildLevelUpPanel(Transform root)

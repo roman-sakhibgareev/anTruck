@@ -17,6 +17,7 @@ public class PoiMesh
         public byte mat;
         public PoiPart part;
         public byte drop;               // stage at which it is gone (1..3), 4 = stays until the building is rubble
+        public byte sec;                // section of a long building (255 = none / whole building)
         public Vector3 min, max;
         public Vector3 Center => (min + max) * 0.5f;
         public Vector3 Size => max - min;
@@ -46,7 +47,7 @@ public class PoiMesh
         {
             Vector3 mn = verts[open], mx = mn;
             for (int i = open + 1; i < verts.Count; i++) { mn = Vector3.Min(mn, verts[i]); mx = Vector3.Max(mx, verts[i]); }
-            pieces.Add(new Piece { start = open, count = count, mat = curMat, part = curPart, drop = 4, min = mn, max = mx });
+            pieces.Add(new Piece { start = open, count = count, mat = curMat, part = curPart, drop = 4, sec = 255, min = mn, max = mx });
         }
         open = -1;
     }
@@ -162,6 +163,42 @@ public class PoiMesh
             }
         }
         for (int m = 0; m < MatCount; m++) mesh.SetTriangles(tris[m], m, false);
+    }
+
+    static readonly List<int>[] secTris = { new List<int>(), new List<int>(), new List<int>(), new List<int>(), new List<int>() };
+
+    // Section version of SetStage: each piece uses its section's stage (4 = section collapsed, only the plinth stays). The side of
+    // a section next to a collapsed one gets a jagged cut: upper pieces within a random strip of the boundary vanish too.
+    public void SetStages(Mesh mesh, byte[] secStage, float x0, float secW, float y0)
+    {
+        foreach (var t in secTris) t.Clear();
+        int n = secStage.Length;
+        for (int i = 0; i < pieces.Count; i++)
+        {
+            var p = pieces[i];
+            int st = 0;
+            if (p.sec != 255)
+            {
+                st = secStage[p.sec];
+                if (st >= 4) continue;
+                if (p.part != PoiPart.Plinth && p.drop < 4 + 0 && p.Center.y > y0 + 2.5f)
+                {
+                    float h = ((uint)(i * 2654435761u) >> 8 & 255) / 255f;
+                    float lx = p.Center.x - (x0 + p.sec * secW);
+                    bool cutL = p.sec > 0 && secStage[p.sec - 1] >= 4 && lx < 0.6f + 3.2f * h;
+                    bool cutR = p.sec < n - 1 && secStage[p.sec + 1] >= 4 && secW - lx < 0.6f + 3.2f * h;
+                    if (cutL || cutR) continue;
+                }
+            }
+            if (p.drop <= st) continue;
+            var t = secTris[p.mat];
+            for (int q = p.start; q < p.start + p.count; q += 4)
+            {
+                t.Add(q); t.Add(q + 1); t.Add(q + 2);
+                t.Add(q); t.Add(q + 2); t.Add(q + 3);
+            }
+        }
+        for (int m = 0; m < MatCount; m++) mesh.SetTriangles(secTris[m], m, false);
     }
 
     // A piece as its own mesh, centred on its bounds (for a thrown chunk). 'center' = where it was, local.

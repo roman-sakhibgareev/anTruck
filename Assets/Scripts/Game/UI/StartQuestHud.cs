@@ -119,6 +119,16 @@ public class StartQuestHud
                 where.text = "Нужен командный центр.";
                 lines.text = FollowLine(false, "Построить Штаб", StartQuest.XpOf(StartQuest.StageHq), StartQuest.BioOf(StartQuest.StageHq));
             }
+            else if (StartQuest.FiredDone)
+            {
+                title.text = "ЗАДАНИЕ: ДОБИТЬ ИХ";
+                where.text = StartQuest.KillHillsDone
+                    ? "Гнёзд больше нет. Выследите и уничтожьте всех уцелевших муравьёв (ближайшие отмечены на карте)."
+                    : "Уничтожьте все муравейники до единого. Колония больше не растёт. Ближайший отмечен на карте.";
+                lines.text =
+                    FollowLine(StartQuest.KillHillsDone, StartQuest.KillHillsDone ? "Муравейники уничтожены" : $"Муравейники: осталось {StartQuest.HillsLeft}", StartQuest.XpOf(StartQuest.StageKillHills), StartQuest.BioOf(StartQuest.StageKillHills)) + "\n" +
+                    FollowLine(StartQuest.KillAntsDone, StartQuest.KillHillsDone ? $"Муравьёв осталось: {StartQuest.AntsLeft}" : "Добить всех муравьёв", StartQuest.XpOf(StartQuest.StageKillAnts), StartQuest.BioOf(StartQuest.StageKillAnts));
+            }
             else
             {
                 title.text = "ЗАДАНИЕ: РАКЕТНЫЙ УДАР";

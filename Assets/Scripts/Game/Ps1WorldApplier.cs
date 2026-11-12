@@ -34,11 +34,33 @@ public class Ps1WorldApplier : MonoBehaviour
     // Force a sweep now (e.g. right after spawning a big prop group).
     public static void SweepNow() { if (inst != null) inst.Sweep(); }
 
-    void Update()
+    // Sweep right before the frame is rendered (after every Update/LateUpdate that spawned something), so a new model
+    // never reaches the screen with its source material. Previously a 1 s timer let it show unstyled for up to a second.
+    void OnEnable()
     {
+        UnityEngine.Rendering.RenderPipelineManager.beginContextRendering += OnBeginContext;
+    }
+
+    void OnDisable()
+    {
+        UnityEngine.Rendering.RenderPipelineManager.beginContextRendering -= OnBeginContext;
+    }
+
+    void OnBeginContext(UnityEngine.Rendering.ScriptableRenderContext ctx, List<Camera> cams)
+    {
+        if (Time.frameCount == lastSweepFrame) return;
+        lastSweepFrame = Time.frameCount;
+        Sweep();
+    }
+
+    int lastSweepFrame = -1;
+
+    void LateUpdate()
+    {
+        // Fallback when no scriptable pipeline is active (and for frames with no rendering context).
         if (Time.unscaledTime < nextSweep) return;
         nextSweep = Time.unscaledTime + SweepInterval;
-        Sweep();
+        if (Time.frameCount != lastSweepFrame) { lastSweepFrame = Time.frameCount; Sweep(); }
     }
 
     void Sweep()

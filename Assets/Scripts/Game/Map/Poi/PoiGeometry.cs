@@ -23,6 +23,55 @@ public static class PoiGeometry
     static bool IsTower(PoiRole r) => r == PoiRole.Chimney || r == PoiRole.WaterTower || r == PoiRole.Watchtower;
     static bool IsHall(PoiRole r) => r == PoiRole.Workshop || r == PoiRole.Warehouse;
 
+    // Long buildings are split along their width into independently destructible sections (1 = a single piece).
+    public const float SectionTarget = 15f;
+    public static int SectionCount(PoiBuildingSpec s)
+    {
+        switch (s.role)
+        {
+            case PoiRole.Chimney: case PoiRole.WaterTower: case PoiRole.Watchtower: case PoiRole.Fountain: case PoiRole.Dome: case PoiRole.Bunker: return 1;
+        }
+        if (s.width < 26f) return 1;
+        return Mathf.Clamp(Mathf.RoundToInt(s.width / SectionTarget), 2, 6);
+    }
+
+    // Rubble heap of one section (x range, local) without the plinth: wall stubs along its front and back.
+    public static PoiMesh RubbleSection(PoiBuildingSpec s, int seed, float xa, float xb, Vector3 fallDir)
+    {
+        var m = new PoiMesh();
+        var rng = new System.Random(seed ^ 0x5bd1e995 ^ (int)(xa * 131f));
+        float R() => (float)rng.NextDouble();
+        float hd = s.depth * 0.5f, H = TopOf(s);
+        float xc = (xa + xb) * 0.5f, hl = Mathf.Max(1f, (xb - xa) * 0.5f);
+        int count = Mathf.Clamp(Mathf.RoundToInt((xb - xa) * s.depth / 7f), 14, 130);
+        float peak = Mathf.Clamp(H * 0.16f, 1f, 4.5f);
+        float sizeK = IsHall(s.role) ? 1.4f : 1f;
+        for (int i = 0; i < count; i++)
+        {
+            float x = xc + (R() * 2f - 1f) * hl * 0.97f, z = (R() * 2f - 1f) * hd * 0.95f;
+            float d = Mathf.Max(Mathf.Abs(x - xc) / hl, Mathf.Abs(z) / Mathf.Max(1f, hd));
+            float y = Y0 + R() * peak * (1f - d * d);
+            float sx = (0.5f + R() * 1.8f) * sizeK, sy = 0.25f + R() * 0.7f, sz = (0.5f + R() * 1.6f) * sizeK;
+            float rr = R();
+            int mat = rr < 0.6f ? PoiMesh.MatWall : rr < 0.9f ? PoiMesh.MatTrim : PoiMesh.MatDark;
+            m.Begin(mat, PoiPart.Detail);
+            m.Box(new Vector3(x, y, z), new Vector3(sx, sy, sz) * 0.5f, Quaternion.Euler((R() - 0.5f) * 50f, R() * 360f, (R() - 0.5f) * 50f));
+            m.End();
+        }
+        int stubs = Mathf.Clamp(Mathf.RoundToInt((xb - xa) / 5f), 2, 8);
+        float stubH = Mathf.Clamp(H * 0.3f, 1f, 5f);
+        for (int i = 0; i < stubs; i++)
+        {
+            float x = xa + 0.5f + R() * (xb - xa - 1f);
+            float z = (R() < 0.5f ? 1f : -1f) * (hd - T * 0.5f);
+            float w = 0.8f + R() * 2.2f, h = 0.6f + R() * stubH;
+            m.Begin(PoiMesh.MatWall, PoiPart.Wall);
+            m.Box(new Vector3(x, Y0 + h * 0.5f, z), new Vector3(w * 0.5f, h * 0.5f, T * 0.5f), Quaternion.identity);
+            m.End();
+        }
+        return m;
+    }
+
     // Total height above the floor level (for HP, colliders, rubble).
     public static float TopOf(PoiBuildingSpec s)
     {
@@ -65,6 +114,18 @@ public static class PoiGeometry
         }
         m.End();
         AssignDrops(m, s, seed);
+        int secs = SectionCount(s);
+        if (secs > 1)
+        {
+            float sw = s.width / secs;
+            for (int i = 0; i < m.pieces.Count; i++)
+            {
+                var p = m.pieces[i];
+                if (p.part == PoiPart.Plinth) continue;
+                p.sec = (byte)Mathf.Clamp(Mathf.FloorToInt((p.Center.x + s.width * 0.5f) / sw), 0, secs - 1);
+                m.pieces[i] = p;
+            }
+        }
         return m;
     }
 
