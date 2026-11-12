@@ -307,7 +307,7 @@ def export(root, path):
     for ob in bpy.data.objects: ob.select_set(True)
     bpy.context.view_layer.objects.active = root
     bpy.ops.export_scene.fbx(filepath=path, use_selection=True, object_types={"EMPTY", "MESH"}, axis_forward="-Z", axis_up="Y",
-                             bake_space_transform=True, apply_unit_scale=True, apply_scale_options="FBX_SCALE_ALL",
+                             bake_space_transform=False, apply_unit_scale=True, apply_scale_options="FBX_SCALE_ALL",
                              mesh_smooth_type="FACE", add_leaf_bones=False, bake_anim=False, path_mode="COPY", use_mesh_modifiers=True)
 
 def setup_render(res=700):
@@ -742,16 +742,19 @@ def build_B3():
         br.ellipsoid(c, 0.3, m="Glow_Eye", segs=6, rings=3)
         br.ellipsoid(c + V((0, 0.12, 0)), (0.42, 0.18, 0.42), m="Dark", segs=6, rings=3)
     br.spike((0, 9.1, 2.0), (0, 9.8, 1.6), 0.22, sides=6)
-    # ---- vestigial wings ----
+    # ---- vestigial wings: thin veined membrane on a bone spar (left one full, right one stunted) ----
     for sx, nm, sc in ((1, "Wing_L", 1.0), (-1, "Wing_R", 0.45)):
         r0 = V((sx * 0.9, 0.9, 4.0))
         w = Part(nm, r0, body)
-        tip = r0 + V((sx * 1.8, 2.6, 0.3 if sx > 0 else -0.2)) * sc
-        mid = r0 + V((sx * 1.2, 1.0, 0.9)) * sc
-        w.loft([r0, mid, tip], [(0.5 * sc, 0.06), (0.9 * sc, 0.05), (0.4 * sc, 0.04)], sides=6, m="Flesh", n=6, sq=4.0, smooth=False, sidehint=(0, 0, 1))
-        w.loft([r0 + V((0, 0, 0.05)), mid + V((0, 0, 0.1)), tip + V((0, 0, 0.05))], [0.07 * sc + 0.02] * 3, sides=4, m="Bone", n=5, caps=("round", "round"))
-        if sx > 0:  # crumpled, shorter second lobe
-            w.loft([r0 + V((0.1, 0.2, 0)), r0 + V((1.4, 0.5, -0.6)), r0 + V((1.9, 1.3, -1.0))], [(0.35, 0.05), (0.5, 0.05), (0.2, 0.04)], sides=6, m="Flesh", n=5, sq=4.0, smooth=False, sidehint=(0, 0, 1))
+        tip = r0 + V((sx * 2.6, 3.4, 0.5 if sx > 0 else -0.2)) * sc
+        mid = r0 + V((sx * 1.5, 1.4, 1.1)) * sc
+        w.loft([r0, mid, tip], [(0.35 * sc, 0.035), (0.8 * sc, 0.03), (0.25 * sc, 0.025)], sides=6, m="Dark", n=6, sq=4.0, smooth=False, sidehint=(0, 0, 1))
+        w.loft([r0 + V((0, 0, 0.04)), mid + V((0, 0, 0.06)), tip + V((0, 0, 0.04))], [0.09 * sc + 0.02] * 3, sides=4, m="Bone", n=5, caps=("round", "round"))
+        for k in (0.35, 0.65):   # ribs
+            a0 = r0 + (mid - r0) * k * 1.4
+            w.spike(a0 + V((0, 0, 0.05)), a0 + V((-sx * 0.2 * sc, 0.9 * sc, 0.08)), 0.05 * sc + 0.02, "Bone", 4)
+        if sx > 0:  # torn second lobe
+            w.loft([r0 + V((0.1, 0.2, 0)), r0 + V((1.4, 0.5, -0.6)), r0 + V((1.9, 1.3, -1.0))], [(0.3, 0.03), (0.45, 0.03), (0.15, 0.025)], sides=6, m="Dark", n=5, sq=4.0, smooth=False, sidehint=(0, 0, 1))
     # ---- arms: L long thin, R stunted ----
     for sx, nm in ((1, "Arm_L"), (-1, "Arm_R")):
         sh = V((sx * 1.2, -1.5, 3.5))

@@ -28,6 +28,14 @@ public class BossSystem : MonoBehaviour
     public event System.Action<BossActor> BossSpawned, BossKilled;
 
     void Awake() { Instance = this; zones.Clear(); }
+    void CancelGestation()
+    {
+        if (gest == null) return;
+        if (gest.hill != null && AnthillSystem.Instance != null) AnthillSystem.Instance.AnthillDestroyed -= OnHillDestroyed;
+        if (gest.cocoon != null) Destroy(gest.cocoon.gameObject);
+        gest = null;
+    }
+
     void OnDestroy() { if (Instance == this) { Instance = null; AntManager.BossFreeze = false; } }
 
     public BossSave Capture() => new BossSave { defeatedMask = defeatedMask };
@@ -36,6 +44,7 @@ public class BossSystem : MonoBehaviour
     {
         defeatedMask = s != null ? s.defeatedMask : 0;
         spawnedMask = defeatedMask;
+        CancelGestation();
     }
 
     public bool Defeated(BossKind k) => (defeatedMask & (1 << (int)k)) != 0;
@@ -45,17 +54,19 @@ public class BossSystem : MonoBehaviour
         var game = GameManager.Instance;
         if (game == null || !game.IsStarted || game.IsDefeated || game.ants == null) return;
         if (!subscribed) { game.ants.AntKilled += OnAntKilled; subscribed = true; }
+        if (gest != null) TickGestation();
         if (Disabled || TestPolygon.Contains(game.localTruck.transform.position)) return;
         checkTimer -= Time.deltaTime;
         if (checkTimer > 0f) return;
         checkTimer = 1.5f;
         if (Active != null && !Active.Dead) return;
+        if (gest != null) return;
         int tier = Evolution.Tier;
         for (int t = 1; t <= BossDefs.Count && t <= tier; t++)
         {
             int bit = 1 << (t - 1);
             if ((spawnedMask & bit) != 0) continue;
-            Spawn(BossDefs.ForTier(t));
+            BeginGestation(BossDefs.ForTier(t));
             break;
         }
     }
@@ -78,6 +89,107 @@ public class BossSystem : MonoBehaviour
             best = p; break;
         }
         return best;
+    }
+
+    // ---------- gestation: the boss grows in a far hill inside a cocoon, then hatches ----------
+
+    class Gestation
+    {
+        public BossDef def;
+        public Anthill hill;          // null when the map has no suitable hill
+        public Vector3 pos;
+        public float t, duration;
+        public Transform cocoon;
+        public Material mat;
+        public bool warned;
+    }
+    Gestation gest;
+
+    void BeginGestation(BossDef def)
+    {
+        var game = GameManager.Instance;
+        spawnedMask |= 1 << (int)def.kind;
+        var g = new Gestation { def = def, duration = Random.Range(60f, 120f) };
+        var sys = AnthillSystem.Instance;
+        if (sys != null)
+        {
+            Vector3 bc = sys.BaseCenter;
+            float bestScore = -1f;
+            foreach (var h in sys.Anthills)
+            {
+                if (h.IsRuins || h.abomination) continue;
+                float d = (h.position - bc).magnitude;
+                float dt = (h.position - game.localTruck.transform.position).magnitude;
+                if (d < 350f || dt < 200f) continue;
+                float score = Random.value * 400f + d;
+                if (score > bestScore) { bestScore = score; g.hill = h; }
+            }
+            if (g.hill != null) sys.AnthillDestroyed += OnHillDestroyed;
+        }
+        g.pos = g.hill != null ? g.hill.position : SpawnPoint();
+        BuildCocoon(g);
+        gest = g;
+        if (game.ui != null) game.ui.ShowToast("Где-то далеко в муравейнике зреет что-то огромное...", 6f);
+        SessionLog.Event("boss_gestation", SessionLog.At(g.pos, "kind", def.kind.ToString(), "seconds", g.duration));
+    }
+
+    void BuildCocoon(Gestation g)
+    {
+        var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        go.name = "BossCocoon";
+        Destroy(go.GetComponent<Collider>());
+        go.transform.position = g.pos + Vector3.up * 3f;
+        go.transform.localScale = new Vector3(7f, 10f, 7f);
+        g.mat = go.GetComponent<Renderer>().material;
+        g.mat.color = new Color(0.45f, 0.55f, 0.3f, 1f);
+        g.cocoon = go.transform;
+    }
+
+    void OnHillDestroyed(Anthill h, int killer)
+    {
+        if (gest != null && gest.hill == h) Hatch(0.5f);   // cut short: born early and wounded
+    }
+
+    void TickGestation()
+    {
+        var g = gest;
+        g.t += Time.deltaTime;
+        float k = g.t / g.duration;
+        if (g.cocoon != null)
+        {
+            float pulse = 1f + 0.06f * Mathf.Sin(Time.time * (2f + 6f * k));
+            g.cocoon.localScale = new Vector3(7f, 10f, 7f) * (0.6f + 0.6f * k) * pulse;
+            g.cocoon.position = g.pos + Vector3.up * (g.cocoon.localScale.y * 0.3f);
+        }
+        if (!g.warned && k > 0.8f)
+        {
+            g.warned = true;
+            var ui = GameManager.Instance.ui;
+            if (ui != null) ui.ShowToast("Кокон трескается! Скоро вылупится " + g.def.nameRu + ".", 5f);
+        }
+        if (g.t >= g.duration) Hatch(1f);
+    }
+
+    void Hatch(float hpShare)
+    {
+        var g = gest;
+        gest = null;
+        if (g == null) return;
+        if (g.hill != null && AnthillSystem.Instance != null) AnthillSystem.Instance.AnthillDestroyed -= OnHillDestroyed;
+        if (g.cocoon != null) Destroy(g.cocoon.gameObject);
+        if (g.mat != null) Destroy(g.mat);
+        var b = Spawn(g.def, g.pos);
+        if (hpShare < 1f && b != null && b.puppet != null) b.puppet.health *= hpShare;
+    }
+
+    // Map symbols: the cocoon (pulsing) and the roaming boss.
+    public static void CollectMapMarks(System.Action<Vector3, float, Color, MapIcon> add)
+    {
+        var s = Instance;
+        if (s == null) return;
+        float pulse = 0.6f + 0.4f * Mathf.Sin(Time.unscaledTime * 5f);
+        if (s.gest != null) add(s.gest.pos, 18f + 8f * s.gest.t / s.gest.duration, new Color(1f, 0.3f, 0.2f, pulse), MapIcon.Boss);
+        if (s.Active != null && !s.Active.Dead) add(s.Active.Pos, 22f, new Color(1f, 0.15f, 0.1f, 1f), MapIcon.Boss);
     }
 
     public BossActor Spawn(BossDef def, Vector3? at = null, bool announce = true)
@@ -153,6 +265,7 @@ public class BossSystem : MonoBehaviour
 
     public void DebugClear()
     {
+        CancelGestation();
         if (Active != null) { Destroy(Active.gameObject); Active = null; }
         if (fightActors > 0) { fightActors = 0; GameManager.Instance.ants.FreezeWorld(false); }
         spawnedMask = 0; defeatedMask = 0;

@@ -192,6 +192,7 @@ public static class MapIntel
                 else Add(Live, e.target, 10f, new Color(QueenColor.r, QueenColor.g, QueenColor.b, 0.55f), MapIcon.Site, 0);
                 Add(Live, e.position, 15f, QueenColor, MapIcon.Queen, 2);
             }
+            BossSystem.CollectMapMarks((pos, px, col, icon) => Add(Always, pos, px, col, icon, 2));
             foreach (var f in anthills.Foragers)
                 Add(Live, f.position, 10f, f.carrying ? ForagerLoadedColor : ForagerColor, MapIcon.Swarm);
             foreach (var r in anthills.Raids)

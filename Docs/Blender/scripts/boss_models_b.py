@@ -242,7 +242,7 @@ def export(name):
     for o in OBJS: o.select_set(True)
     bpy.context.view_layer.objects.active = OBJS[0]
     bpy.ops.export_scene.fbx(filepath=OUT + name + ".fbx", use_selection=True, object_types={'EMPTY', 'MESH'},
-                             axis_forward='-Z', axis_up='Y', bake_space_transform=True, apply_unit_scale=True,
+                             axis_forward='-Z', axis_up='Y', bake_space_transform=False, apply_unit_scale=True,
                              apply_scale_options='FBX_SCALE_ALL', mesh_smooth_type='FACE', use_mesh_modifiers=True,
                              path_mode='COPY', embed_textures=False, add_leaf_bones=False, bake_anim=False)
 

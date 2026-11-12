@@ -640,6 +640,7 @@ public class MinimapUI : MonoBehaviour
         (MapIcons.Get(MapIcon.HiveB), MapIntel.GiantColor(1), "улей великанов, класс B"),
         (MapIcons.Get(MapIcon.HiveC), MapIntel.GiantColor(2), "улей великанов, класс C"),
         (MapIcons.Get(MapIcon.Queen), MapIntel.QueenColor, "молодая королева"),
+        (MapIcons.Get(MapIcon.Boss), new Color(1f, 0.25f, 0.2f), "босс / кокон босса"),
         (MapIcons.Get(MapIcon.Site), MapIntel.SiteColor, "стройка муравейника"),
         (MapIcons.Get(MapIcon.Swarm), MapIntel.ForagerColor, "сборщики"),
         (MapIcons.Get(MapIcon.Swarm), MapIntel.RaidColor, "рейд (размер — число)"),

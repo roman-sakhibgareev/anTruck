@@ -87,6 +87,7 @@ public partial class BossActor : MonoBehaviour
         heading = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f) * Vector3.forward;
 
         model = modelPrefab != null ? Instantiate(modelPrefab) : BossPlaceholder.Build(d);
+        if (modelPrefab != null) BossModelFix.Normalize(model);
         model.name = "BossModel";
         model.transform.SetParent(transform, false);
         model.transform.localScale = Vector3.one * d.bodyScale;
@@ -131,6 +132,7 @@ public partial class BossActor : MonoBehaviour
     // ---------- damage routing ----------
 
     // True when the boss cannot be hurt: nobody is fighting it yet (far away), a phase roar, or it is dead.
+    float nextImmuneText;
     public bool Immune => Dead || !ArenaActive || transitionT > 0f;
 
     // Called by AntManager.Damage for every hit on the puppet. Returns the damage that reaches the core.
@@ -139,8 +141,11 @@ public partial class BossActor : MonoBehaviour
         if (Dead || amount <= 0f) return 0f;
         if (Immune)
         {
-            Vector3 p = puppet.AimPoint;
-            FxText("НЕУЯЗВИМ", p);
+            if (Time.time >= nextImmuneText)
+            {
+                nextImmuneText = Time.time + 1.5f;
+                FxText("НЕУЯЗВИМ", puppet.AimPoint);
+            }
             return 0f;
         }
         // Which sector was hit: the direction to whatever shot (a truck; turrets use the nearest truck).

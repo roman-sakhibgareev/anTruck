@@ -16,11 +16,12 @@ Status: implemented, compiles, partly play-tested (arena, escorts, attacks, modu
 | Rewards | choose 1 of 3: trophy weapon, free base upgrade/optics, cards, bio |
 
 ## Deviations / known gaps
-- No far-hill gestation: the boss spawns 520-760 m from base and marches to it.
-- Active boss is not saved; an undefeated reached tier respawns (only `defeatedMask` is saved).
-- No map icon; music relies on the existing fight mood.
-- "НЕУЯЗВИМ" float text not throttled; `ApplyPose` stub.
-- Model look under the PS1 style, module centerAngles, bosses 2-6 and the reward flow are not play-tested.
+- Gestation is simplified: a cocoon swells on a far hill (60-120 s, map icon pulsing); destroying that hill hatches the boss early at half HP. The cocoon itself has no HP.
+- Active boss and gestation are not saved; an undefeated reached tier restarts gestation on load.
+- Escorts are never frozen; only ordinary ants/hills are.
+- Music relies on the existing fight mood.
+- Bosses 2-6 and the reward flow are only lightly play-tested.
 
 ## Implementation log
 - 2026-11-12: first full implementation, 6 FBX models, first Play test on the test polygon.
+- 2026-11-12 (2): FBX export used bake_space_transform=True, which left rotated/mis-positioned child nodes (parts floated apart in Unity). Scripts now export with bake False and `BossModelFix.Normalize` bakes node rotation into meshes at spawn (identity hierarchy). Meshes are readable via `BossModelPostprocessor`. Added gestation + cocoon, map icon `MapIcon.Boss`, immune-text throttle, B3 wing redo. Models are original low-poly (5-8k tris), shaded by the global PS1 shader like every other model.

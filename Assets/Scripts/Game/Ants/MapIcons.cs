@@ -24,7 +24,9 @@ public enum MapIcon : byte
     ThinRing = 21,      // big rings (ant towns, nuke radius, radar range): thin, no outline
     Truck = 22,         // a parked truck (side view: bed, cab, wheels)
     HiveB = 23,         // class B giant hive: hexagon with a centre dot
-    HiveC = 24,         // class C giant hive: solid hexagon with a small hole
+    HiveC = 24,
+    Boss = 25,          // ant boss / its gestating cocoon (skull-like star)
+         // class C giant hive: solid hexagon with a small hole
     Count
 }
 
@@ -101,6 +103,8 @@ public static class MapIcons
                 return Make((x, y) => Hex(x, y, 0.8f) && (!Hex(x, y, 0.55f) || Len(x, y) < 0.22f));
             case MapIcon.HiveC:
                 return Make((x, y) => Hex(x, y, 0.8f) && !Hex(x, y, 0.2f));
+            case MapIcon.Boss:
+                return Make((x, y) => (StarShape(x, y, 0.92f, 0.5f) && Len(x, y) > 0.16f));
             case MapIcon.Queen:
                 return Make((x, y) =>
                     Box(x, y, 0f, -0.42f, 0.7f, 0.24f)
