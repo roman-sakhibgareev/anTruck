@@ -7,7 +7,7 @@ using UnityEngine;
 // Changing Version reimports every model once.
 public class Ps1ModelPostprocessor : AssetPostprocessor
 {
-    const uint Version = 6;   // 6: all models baked
+    const uint Version = 7;   // 7: grunge baked into 64 px tiles (2x2 tile periods)
     public override uint GetVersion() => Version;
 
     public static bool IsBakedPath(string path)
@@ -65,7 +65,7 @@ public class Ps1ModelPostprocessor : AssetPostprocessor
             foreach (int i in m.GetIndices(s))
             {
                 float ax = Mathf.Abs(n[i].x), ay = Mathf.Abs(n[i].y), az = Mathf.Abs(n[i].z);
-                Vector3 p = v[i] * tiling;
+                Vector3 p = v[i] * (tiling * 0.5f);   // the baked tile texture covers 2x2 tile periods
                 uv[i] = ax >= ay && ax >= az ? new Vector2(p.z, p.y) : ay >= az ? new Vector2(p.z, p.x) : new Vector2(p.x, p.y);
             }
             any = true;
@@ -126,6 +126,7 @@ static class ModelBake
     {
         var lit = Shader.Find("Universal Render Pipeline/Lit");
         if (lit == null) { Debug.LogError("[PS1] ModelBake: URP Lit shader not found"); return; }
+        GenGrunge();
         GenStripes();
         if (!AssetDatabase.IsValidFolder("Assets/Models/Baked")) AssetDatabase.CreateFolder("Assets/Models", "Baked");
         int mats = 0, models = 0;
@@ -170,7 +171,7 @@ static class ModelBake
         Texture own = src.HasProperty("_BaseMap") ? src.GetTexture("_BaseMap") : src.HasProperty("_MainTex") ? src.GetTexture("_MainTex") : null;
         Color col = src.HasProperty("_BaseColor") ? src.GetColor("_BaseColor") : src.HasProperty("_Color") ? src.GetColor("_Color") : Color.white;
         Ps1Style.PickTile(src.name, out var tile, out _, out _);
-        var tileTex = own == null && tile != null ? AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/Style/" + tile + ".png") : null;
+        var tileTex = own == null && tile != null ? AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Resources/Style/" + tile + "_g.png") : null;
         bool emis = src.HasProperty("_EmissionColor") && src.IsKeywordEnabled("_EMISSION");
         Color ec = emis ? src.GetColor("_EmissionColor") : Color.black;
         float surf = src.HasProperty("_Surface") ? src.GetFloat("_Surface") : 0f;
@@ -197,13 +198,65 @@ static class ModelBake
         return m;
     }
 
+
+    // 64 px version of each 32 px tile: 2x2 tile periods with the chunky per-cell brightness grunge baked in
+    // (what Ps1/Lit did at runtime: +-35 % per 4 px cell, 4 px = 0.6 m at 0.2 tiles/m).
+    public static void GenGrunge()
+    {
+        foreach (var name in new[] { "chitin", "dirt", "ground", "paint", "siding" })
+        {
+            string sp = $"Assets/Resources/Style/{name}.png";
+            if (!System.IO.File.Exists(sp)) continue;
+            var src = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            ImageConversion.LoadImage(src, System.IO.File.ReadAllBytes(sp));
+            int w = src.width, h = src.height;
+            var px = src.GetPixels();
+            var o = new Texture2D(w * 2, h * 2, TextureFormat.RGBA32, false);
+            var rng = new System.Random(name.GetHashCode() & 0x7fffffff);
+            var cell = new float[(w * 2 / 4) * (h * 2 / 4)];
+            for (int i = 0; i < cell.Length; i++) cell[i] = 1f + ((float)rng.NextDouble() - 0.5f) * 2f * 0.35f;
+            for (int y = 0; y < h * 2; y++)
+                for (int x = 0; x < w * 2; x++)
+                {
+                    Color c = px[(y % h) * w + (x % w)];
+                    float g = cell[(y / 4) * (w * 2 / 4) + (x / 4)];
+                    o.SetPixel(x, y, new Color(Mathf.Clamp01(c.r * g), Mathf.Clamp01(c.g * g), Mathf.Clamp01(c.b * g), 1f));
+                }
+            o.Apply();
+            System.IO.File.WriteAllBytes($"Assets/Resources/Style/{name}_g.png", o.EncodeToPNG());
+            Object.DestroyImmediate(o); Object.DestroyImmediate(src);
+        }
+        AssetDatabase.Refresh();
+    }
+
+    // Baked materials made before grunge existed still point at the plain 32 px tiles: switch them to the _g versions.
+    [MenuItem("Tools/PS1/Apply Baked Grunge Tiles")]
+    public static void ApplyGrunge()
+    {
+        GenGrunge();
+        int n = 0;
+        foreach (var name in new[] { "chitin", "dirt", "ground", "paint", "siding" })
+        {
+            var plain = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Resources/Style/{name}.png");
+            var g = AssetDatabase.LoadAssetAtPath<Texture2D>($"Assets/Resources/Style/{name}_g.png");
+            if (plain == null || g == null) continue;
+            foreach (var guid in AssetDatabase.FindAssets("t:Material", new[] { MatFolder.TrimEnd('/') }))
+            {
+                var m = AssetDatabase.LoadAssetAtPath<Material>(AssetDatabase.GUIDToAssetPath(guid));
+                if (m != null && m.HasProperty("_BaseMap") && m.GetTexture("_BaseMap") == plain) { m.SetTexture("_BaseMap", g); EditorUtility.SetDirty(m); n++; }
+            }
+        }
+        AssetDatabase.SaveAssets();
+        Debug.Log($"[PS1] ApplyGrunge: {n} baked materials switched to grunge tiles");
+    }
+
     // Striped copies of the chitin tile: one per evolution tier and phase variant (what the shader painted at runtime).
     static void GenStripes()
     {
         const string Dir = "Assets/Resources/Style/Stripes";
         if (!AssetDatabase.IsValidFolder(Dir)) AssetDatabase.CreateFolder("Assets/Resources/Style", "Stripes");
         var src = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-        ImageConversion.LoadImage(src, System.IO.File.ReadAllBytes("Assets/Resources/Style/chitin.png"));
+        ImageConversion.LoadImage(src, System.IO.File.ReadAllBytes("Assets/Resources/Style/chitin_g.png"));
         int w = src.width, h = src.height;
         var px = src.GetPixels();
         for (int tier = 1; tier <= Evolution.MaxTier; tier++)
