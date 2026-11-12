@@ -387,12 +387,13 @@ public class CommandCenter : MonoBehaviour
     {
         var mat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
         mat.SetColor("_BaseColor", new Color(0.18f, 0.2f, 0.16f));
+        Ps1Style.Born(mat);
         for (int i = 0; i < BombletCount; i++)
         {
             Vector2 o = Random.insideUnitCircle;
             Vector3 dest = centre + new Vector3(o.x, 0f, o.y) * radius * Mathf.Sqrt(Random.value);
             dest.y = GroundY(dest);
-            var body = GameObject.CreatePrimitive(PrimitiveType.Sphere).transform;
+            var body = Ps1Style.Primitive(PrimitiveType.Sphere).transform;
             Destroy(body.GetComponent<Collider>());
             body.localScale = new Vector3(0.7f, 0.7f, 1.1f);
             body.GetComponent<Renderer>().sharedMaterial = mat;
@@ -413,11 +414,12 @@ public class CommandCenter : MonoBehaviour
         Vector3 side = Vector3.Cross(Vector3.up, axis);
         var mat = new Material(Shader.Find("Universal Render Pipeline/Lit"));
         mat.SetColor("_BaseColor", new Color(0.62f, 0.64f, 0.62f));
+        Ps1Style.Born(mat);
         for (int i = 0; i < 2; i++)
         {
             Vector3 aim = to + side * (i == 0 ? -1f : 1f) * r * 0.42f;
             aim.y = GroundY(aim);
-            var body = GameObject.CreatePrimitive(PrimitiveType.Capsule).transform;
+            var body = Ps1Style.Primitive(PrimitiveType.Capsule).transform;
             Destroy(body.GetComponent<Collider>());
             body.localScale = new Vector3(1.1f, 2.2f, 1.1f);
             body.GetComponent<Renderer>().sharedMaterial = mat;
@@ -623,7 +625,7 @@ public class CommandCenter : MonoBehaviour
         {
             var m = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = name };
             m.SetColor("_BaseColor", c);
-            return m;
+            return Ps1Style.Born(m);
         }
         concrete = Make("CCConcrete", new Color(0.52f, 0.52f, 0.5f));
         dark = Make("CCDark", new Color(0.12f, 0.13f, 0.15f));
@@ -633,7 +635,7 @@ public class CommandCenter : MonoBehaviour
 
     GameObject Prim(PrimitiveType type, string name, Transform parent, Vector3 localPos, Vector3 scale, Material m, bool collider)
     {
-        var go = GameObject.CreatePrimitive(type);
+        var go = Ps1Style.Primitive(type);
         go.name = name;
         go.transform.SetParent(parent, false);
         go.transform.localPosition = localPos;
@@ -864,7 +866,7 @@ public class CommandCenter : MonoBehaviour
     void AddFloorStrip(Renderer src, float x0, float x1, float z0, float z1, float y0, float y1)
     {
         if (x1 - x0 < 0.01f || z1 - z0 < 0.01f) return;
-        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        var go = Ps1Style.Primitive(PrimitiveType.Cube);
         go.name = "BaseFloorStrip";
         var col = go.GetComponent<Collider>(); if (col != null) Destroy(col);
         go.transform.SetParent(src.transform.parent, true);
@@ -952,7 +954,7 @@ public class CommandCenter : MonoBehaviour
         var m = new Material(Shader.Find(unlit ? "Universal Render Pipeline/Unlit" : "Universal Render Pipeline/Lit")) { name = name };
         m.SetColor("_BaseColor", c);
         if (!unlit) m.SetFloat("_Smoothness", 0.35f);
-        return m;
+        return Ps1Style.Born(m);
     }
 
     // A thin flat-shaded plate from a convex (z, y) outline, thickness along x. Used for swept fins and canards.

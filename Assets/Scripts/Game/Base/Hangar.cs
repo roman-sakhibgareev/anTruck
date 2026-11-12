@@ -411,7 +411,7 @@ public class Hangar : MonoBehaviour
             Box(roof, "GableB" + i, new Vector3(0f, y - rise / 8f, -hz + t * 0.5f), new Vector3(w, rise / 4f, t), wall);
         }
 
-        var table = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        var table = Ps1Style.Primitive(PrimitiveType.Cylinder);
         table.name = "Hangar_Turntable";
         Destroy(table.GetComponent<Collider>());
         table.transform.SetParent(root, false);
@@ -440,7 +440,7 @@ public class Hangar : MonoBehaviour
 
     static GameObject Box(Transform parent, string name, Vector3 localPos, Vector3 size, Material mat)
     {
-        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        var go = Ps1Style.Primitive(PrimitiveType.Cube);
         go.name = name;
         Destroy(go.GetComponent<Collider>());
         go.transform.SetParent(parent, false);

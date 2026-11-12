@@ -8,7 +8,7 @@ public static class TownProps
 
     static GameObject Prim(PrimitiveType type, Transform parent, Vector3 localPos, Vector3 scale, Material mat, bool keepCollider = false, string name = null)
     {
-        var go = GameObject.CreatePrimitive(type);
+        var go = Ps1Style.Primitive(type);
         if (name != null) go.name = name;
         if (!keepCollider) Object.Destroy(go.GetComponent<Collider>());
         go.transform.SetParent(parent, false);
@@ -573,7 +573,7 @@ public class SurvivorRescueFx : MonoBehaviour
             float off = (i - (figures.Count - 1) * 0.5f) * 0.55f;
             figures[i].wait = roof + edgeDir * (edgeDist - 0.9f - (i % 2) * 0.35f) + side * off;
         }
-        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        var go = Ps1Style.Primitive(PrimitiveType.Cube);
         Destroy(go.GetComponent<Collider>());
         go.name = "SurvivorRope";
         go.transform.SetParent(transform, true);

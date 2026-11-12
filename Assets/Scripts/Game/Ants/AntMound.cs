@@ -38,7 +38,7 @@ public class AntMound : MonoBehaviour
     {
         if (sphere == null)
         {
-            var tmp = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            var tmp = Ps1Style.Primitive(PrimitiveType.Sphere);
             sphere = tmp.GetComponent<MeshFilter>().sharedMesh;
             Destroy(tmp);
         }

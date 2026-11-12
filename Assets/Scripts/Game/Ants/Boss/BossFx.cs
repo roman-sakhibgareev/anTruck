@@ -286,7 +286,7 @@ public static class BossFx
         Renderer r;
         void Start()
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            var go = Ps1Style.Primitive(PrimitiveType.Cylinder);
             Destroy(go.GetComponent<Collider>());
             go.transform.SetParent(transform, false);
             go.transform.localPosition = new Vector3(0f, height * 0.5f, 0f);

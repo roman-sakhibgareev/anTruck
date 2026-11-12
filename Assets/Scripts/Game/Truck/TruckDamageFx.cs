@@ -303,7 +303,7 @@ public class TruckDamageFx : MonoBehaviour
     {
         if (scrapMesh == null)
         {
-            var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var tmp = Ps1Style.Primitive(PrimitiveType.Cube);
             scrapMesh = tmp.GetComponent<MeshFilter>().sharedMesh;
             Destroy(tmp);
         }

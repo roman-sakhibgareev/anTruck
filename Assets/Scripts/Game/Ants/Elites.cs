@@ -445,7 +445,7 @@ public class BlastFx : MonoBehaviour
 
     Fx Create()
     {
-        var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        var go = Ps1Style.Primitive(PrimitiveType.Sphere);
         go.name = "Blast";
         Destroy(go.GetComponent<Collider>());
         go.transform.SetParent(transform, false);
@@ -554,7 +554,7 @@ public class AcidShots : MonoBehaviour
     Transform TakeView()
     {
         if (viewPool.Count > 0) return viewPool.Pop();
-        var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        var go = Ps1Style.Primitive(PrimitiveType.Sphere);
         go.name = "AcidGlob";
         Destroy(go.GetComponent<Collider>());
         go.transform.SetParent(transform, false);

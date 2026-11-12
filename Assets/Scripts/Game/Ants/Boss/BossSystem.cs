@@ -135,7 +135,7 @@ public class BossSystem : MonoBehaviour
 
     void BuildCocoon(Gestation g)
     {
-        var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        var go = Ps1Style.Primitive(PrimitiveType.Sphere);
         go.name = "BossCocoon";
         Destroy(go.GetComponent<Collider>());
         go.transform.position = g.pos + Vector3.up * 3f;

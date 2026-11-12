@@ -29,7 +29,7 @@ public class RampTest : MonoBehaviour
             float x = -150f + i * 30f;
             float a = grades[i] * Mathf.Deg2Rad;
             // The ramp surface starts at z = 0 on the polygon and rises along +z; a 40 m plateau follows.
-            var ramp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var ramp = Ps1Style.Primitive(PrimitiveType.Cube);
             ramp.transform.SetParent(root.transform, false);
             float len = rampLength / Mathf.Cos(a);
             ramp.transform.localScale = new Vector3(10f, 1f, len);
@@ -37,7 +37,7 @@ public class RampTest : MonoBehaviour
             ramp.transform.rotation = Quaternion.Euler(-grades[i], 0f, 0f);
             // Top face of the box through the surface line: shift the centre down by half the thickness along the normal.
             ramp.transform.position = mid - ramp.transform.up * 0.5f;
-            var plate = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var plate = Ps1Style.Primitive(PrimitiveType.Cube);
             plate.transform.SetParent(root.transform, false);
             float top = y0 + Mathf.Tan(a) * rampLength;
             plate.transform.localScale = new Vector3(10f, 1f, 40f);

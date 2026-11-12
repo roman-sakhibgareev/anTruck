@@ -62,7 +62,7 @@ public class EngineVisuals : MonoBehaviour
 
     void Piece(PrimitiveType type, Material material, Vector3 position, Vector3 scale, Vector3 euler)
     {
-        var go = GameObject.CreatePrimitive(type);
+        var go = Ps1Style.Primitive(type);
         go.name = "EnginePlaceholder";
         Destroy(go.GetComponent<Collider>());
         go.transform.SetParent(transform, false);
@@ -88,6 +88,6 @@ public class EngineVisuals : MonoBehaviour
         m.SetColor("_BaseColor", color);
         m.SetFloat("_Smoothness", smooth);
         m.SetFloat("_Metallic", metal);
-        return m;
+        return Ps1Style.Born(m, true);
     }
 }

@@ -200,7 +200,7 @@ public class DebrisSystem : MonoBehaviour
 
     static Mesh MakeBox()
     {
-        var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        var tmp = Ps1Style.Primitive(PrimitiveType.Cube);
         var m = tmp.GetComponent<MeshFilter>().sharedMesh;
         Destroy(tmp);
         return m;

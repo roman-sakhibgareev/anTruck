@@ -38,7 +38,7 @@ public static class StructureViews
 {
     public static GameObject Part(PrimitiveType type, string name, Transform parent, Vector3 localPos, Vector3 scale, Material mat, bool keepCollider)
     {
-        var go = GameObject.CreatePrimitive(type);
+        var go = Ps1Style.Primitive(type);
         go.name = name;
         if (!keepCollider) Object.Destroy(go.GetComponent<Collider>());
         go.transform.SetParent(parent, false);
@@ -54,7 +54,7 @@ public static class StructureViews
         for (int i = 0; i < count; i++)
         {
             Vector3 offset = new Vector3(Random.Range(-1f, 1f), Random.Range(0.2f, 1f), Random.Range(-1f, 1f));
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var go = Ps1Style.Primitive(PrimitiveType.Cube);
             go.name = "Debris";
             go.transform.position = center + Vector3.Scale(offset, new Vector3(radius, radius * 0.4f, radius));
             go.transform.rotation = Random.rotation;

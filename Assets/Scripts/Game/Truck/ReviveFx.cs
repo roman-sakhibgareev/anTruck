@@ -36,7 +36,7 @@ public class ReviveFx : MonoBehaviour
         if (bubble == null)
         {
             if (bubbleMat == null) bubbleMat = new Material(Shader.Find("Sprites/Default"));
-            var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            var go = Ps1Style.Primitive(PrimitiveType.Sphere);
             go.name = "ReviveBubble";
             Destroy(go.GetComponent<Collider>());
             var r = go.GetComponent<Renderer>();

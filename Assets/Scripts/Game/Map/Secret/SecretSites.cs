@@ -284,7 +284,7 @@ public class SecretSites : MonoBehaviour
             // ground may fall away along the panel: sink the base a little
             float lo = Mathf.Min(PoiSystem.Height(wa), PoiSystem.Height(wb), g.y);
             float baseY = lo - 0.4f;
-            var seg = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var seg = Ps1Style.Primitive(PrimitiveType.Cube);
             seg.name = "Wall";
             seg.layer = MapLayers.Scenery;
             seg.transform.SetParent(parent, false);
@@ -293,14 +293,14 @@ public class SecretSites : MonoBehaviour
             seg.GetComponent<MeshRenderer>().sharedMaterial = wall;
             site.walls.Add(SecretWall.Add(seg, hp));
             // post at the start of the panel + a cap strip on top
-            var post = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var post = Ps1Style.Primitive(PrimitiveType.Cube);
             post.layer = MapLayers.Scenery;
             post.transform.SetParent(seg.transform, false);
             post.transform.localPosition = new Vector3(-0.5f, 0.02f, 0f);
             post.transform.localScale = new Vector3(0.7f / step, 1.02f, 1.7f);
             post.GetComponent<MeshRenderer>().sharedMaterial = cap;
             Object.Destroy(post.GetComponent<BoxCollider>());
-            var top = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var top = Ps1Style.Primitive(PrimitiveType.Cube);
             top.layer = MapLayers.Scenery;
             top.transform.SetParent(seg.transform, false);
             top.transform.localPosition = new Vector3(0f, 0.5f + 0.1f / (height + 0.4f), 0f);
@@ -316,7 +316,7 @@ public class SecretSites : MonoBehaviour
     static void Block(Site site, Transform parent, Vector2 local, float yawLocal, Vector3 size, float baseY, Material mat, float hp)
     {
         var plan = site.plan;
-        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        var go = Ps1Style.Primitive(PrimitiveType.Cube);
         go.name = "Gate_Block";
         go.layer = MapLayers.Scenery;
         go.transform.SetParent(parent, false);

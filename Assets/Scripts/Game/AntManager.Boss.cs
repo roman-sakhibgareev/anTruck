@@ -68,7 +68,7 @@ public partial class AntManager
     // Visual of a boss puppet: one hidden cube (never pooled, the real model belongs to BossActor).
     void AttachBossVisual(Ant a)
     {
-        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        var go = Ps1Style.Primitive(PrimitiveType.Cube);
         go.name = "BossPuppet";
         Destroy(go.GetComponent<Collider>());
         go.transform.SetParent(antRoot, false);

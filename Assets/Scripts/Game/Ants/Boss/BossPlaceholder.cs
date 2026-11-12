@@ -14,7 +14,7 @@ public static class BossPlaceholder
 
     static GameObject Prim(PrimitiveType t, string name, Transform parent, Vector3 pos, Vector3 scale, Color c)
     {
-        var g = GameObject.CreatePrimitive(t);
+        var g = Ps1Style.Primitive(t);
         g.name = name;
         Object.Destroy(g.GetComponent<Collider>());
         g.transform.SetParent(parent, false);

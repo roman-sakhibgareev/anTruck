@@ -371,7 +371,7 @@ public class TruckSuspensionVisuals : MonoBehaviour
 
     static Mesh PrimitiveMesh(PrimitiveType type)
     {
-        var prim = GameObject.CreatePrimitive(type);
+        var prim = Ps1Style.Primitive(type);
         var mesh = prim.GetComponent<MeshFilter>().sharedMesh;
         Destroy(prim);
         return mesh;
@@ -383,6 +383,6 @@ public class TruckSuspensionVisuals : MonoBehaviour
         m.SetColor("_BaseColor", color);
         m.SetFloat("_Smoothness", smooth);
         m.SetFloat("_Metallic", metal);
-        return m;
+        return Ps1Style.Born(m, true);
     }
 }

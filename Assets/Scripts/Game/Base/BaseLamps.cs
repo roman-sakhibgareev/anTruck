@@ -132,11 +132,11 @@ public class BaseLamps : MonoBehaviour
     void Lamp(Vector3 foot, bool realLight)
     {
         foot.y = GroundY(foot);
-        var housing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        var housing = Ps1Style.Primitive(PrimitiveType.Cylinder);
         Prim(housing, "LampHousing", foot + Vector3.up * 0.3f, new Vector3(0.55f, 0.3f, 0.55f), housingMat);
-        var bulb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        var bulb = Ps1Style.Primitive(PrimitiveType.Sphere);
         Prim(bulb, "LampBulb", foot + Vector3.up * 0.75f, new Vector3(0.45f, 0.38f, 0.45f), bulbMat);
-        var pool = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        var pool = Ps1Style.Primitive(PrimitiveType.Quad);
         Prim(pool, "LightPool", foot + Vector3.up * 0.07f, new Vector3(16f, 16f, 1f), poolMat);
         pool.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
         var pr = pool.GetComponent<Renderer>();

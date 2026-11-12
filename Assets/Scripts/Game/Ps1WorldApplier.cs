@@ -1,10 +1,8 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-// Applies the PS1 shader to everything the editor converter could not handle: FBX-embedded materials and
-// materials created at runtime (truck upgrades, tires, ammo packs, base walls...).
-// Sweeps new Mesh/SkinnedMesh renderers about once a second, swaps their Lit materials for converted copies
-// (one copy per source material, so batching is kept). Also makes the terrain ground textures chunky. Plan: Docs/Design/PS1_STYLE.md
+// PS1 helpers that need a scene object: converted copies for pooled renderers (ToPs1), texture capping, and the terrain
+// ground layers (chunky point tiles). Models themselves are PS1 from their origin (see below). Plan: Docs/Design/PS1_STYLE.md
 public class Ps1WorldApplier : MonoBehaviour
 {
     public static float SweepInterval = 1f;
@@ -31,60 +29,14 @@ public class Ps1WorldApplier : MonoBehaviour
         inst = go.AddComponent<Ps1WorldApplier>();
     }
 
-    // Force a sweep now (e.g. right after spawning a big prop group).
-    public static void SweepNow() { if (inst != null) inst.Sweep(); }
-
-    // Sweep right before the frame is rendered (after every Update/LateUpdate that spawned something), so a new model
-    // never reaches the screen with its source material. Previously a 1 s timer let it show unstyled for up to a second.
-    void OnEnable()
-    {
-        UnityEngine.Rendering.RenderPipelineManager.beginContextRendering += OnBeginContext;
-    }
-
-    void OnDisable()
-    {
-        UnityEngine.Rendering.RenderPipelineManager.beginContextRendering -= OnBeginContext;
-    }
-
-    void OnBeginContext(UnityEngine.Rendering.ScriptableRenderContext ctx, List<Camera> cams)
-    {
-        if (Time.frameCount == lastSweepFrame) return;
-        lastSweepFrame = Time.frameCount;
-        Sweep();
-    }
-
-    int lastSweepFrame = -1;
-
+    // Models are PS1 from their origin now: FBX materials are converted on import (Editor/Ps1ModelPostprocessor), project
+    // .mat assets once by the editor converter, runtime-built materials by Ps1Style.Born / Ps1Style.Primitive when they
+    // are created. There is NO per-renderer sweep any more (it showed the source material for a moment before the swap).
+    // Only the terrain ground layers still get their chunky tiles here (a shared asset, not a model).
     void LateUpdate()
     {
-        // Fallback when no scriptable pipeline is active (and for frames with no rendering context).
         if (Time.unscaledTime < nextSweep) return;
         nextSweep = Time.unscaledTime + SweepInterval;
-        if (Time.frameCount != lastSweepFrame) { lastSweepFrame = Time.frameCount; Sweep(); }
-    }
-
-    void Sweep()
-    {
-        if (Ps1Style.Shader == null) return;
-        var all = FindObjectsByType<Renderer>(FindObjectsInactive.Exclude, FindObjectsSortMode.None);
-        foreach (var r in all)
-        {
-            if (!(r is MeshRenderer) && !(r is SkinnedMeshRenderer)) continue;
-            if (!tracked.Add(r)) continue;
-            var mats = r.sharedMaterials;
-            var ps1 = new Material[mats.Length];
-            bool changed = false;
-            for (int i = 0; i < mats.Length; i++)
-            {
-                ps1[i] = mats[i];
-                if (mats[i] == null) continue;
-                if (Ps1Style.IsPs1(mats[i]) && !Ps1Style.NeedsStyle(mats[i])) { CapTexture(mats[i]); continue; }
-                var c = Converted(mats[i], r is SkinnedMeshRenderer || r.GetComponentInParent<Rigidbody>() != null);
-                if (c != null) { ps1[i] = c; changed = true; }
-            }
-            if (changed) r.sharedMaterials = ps1;   // unchanged (already PS1, or Unlit/particle): never revisited
-        }
-        Prune();
         SweepTerrain();
     }
 
@@ -126,7 +78,7 @@ public class Ps1WorldApplier : MonoBehaviour
     // Runtime textures that are already pixel-exact bakes of PS1 tiles (menu ground): never shrunk.
     public static void KeepFullSize(Texture t) { if (t != null) keepFull.Add(t); }
 
-    static void CapTexture(Material m)
+    public static void CapTexture(Material m)
     {
         if (!m.HasProperty("_BaseMap")) return;
         if (m.HasProperty("_WorldMap") && m.GetFloat("_WorldMap") > 0.5f) return;   // world tiles are already tiny

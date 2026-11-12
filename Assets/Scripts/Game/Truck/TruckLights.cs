@@ -397,7 +397,7 @@ public class TruckLights : MonoBehaviour
 
     static Renderer Box(Transform parent, string name, Vector3 localPos, Vector3 localSize, Material mat)
     {
-        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        var go = Ps1Style.Primitive(PrimitiveType.Cube);
         Destroy(go.GetComponent<Collider>());
         go.name = name;
         go.layer = parent.gameObject.layer;

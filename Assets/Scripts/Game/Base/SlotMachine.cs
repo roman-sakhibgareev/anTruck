@@ -148,7 +148,7 @@ public class SlotMachine : MonoBehaviour
 
     GameObject Prim(string name, PrimitiveType type, Vector3 pos, Vector3 scale, Color color, bool collide, bool emissive = false)
     {
-        var go = GameObject.CreatePrimitive(type);
+        var go = Ps1Style.Primitive(type);
         go.name = name;
         go.transform.SetParent(transform, false);
         go.transform.localPosition = pos;

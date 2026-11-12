@@ -287,7 +287,7 @@ public class TruckParts : MonoBehaviour
     {
         if (cubeMesh == null)
         {
-            var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var tmp = Ps1Style.Primitive(PrimitiveType.Cube);
             cubeMesh = tmp.GetComponent<MeshFilter>().sharedMesh;
             Destroy(tmp);
         }

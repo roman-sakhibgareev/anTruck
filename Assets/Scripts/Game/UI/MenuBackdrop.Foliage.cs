@@ -128,7 +128,7 @@ public partial class MenuBackdrop
     {
         var tile = Ps1Style.Tile(tileName);
         if (tile == null) return;
-        var plane = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        var plane = Ps1Style.Primitive(PrimitiveType.Plane);
         plane.name = "Field_" + tileName;
         Destroy(plane.GetComponent<Collider>());
         plane.transform.SetParent(root, false);

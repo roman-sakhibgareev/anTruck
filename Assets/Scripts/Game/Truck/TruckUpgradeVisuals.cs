@@ -859,7 +859,7 @@ public class TruckUpgradeVisuals : MonoBehaviour
     void EnsureResources()
     {
         if (block == null) block = new MaterialPropertyBlock();
-        if (material == null) material = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "UpgradePlaceholder" };
+        if (material == null) material = Ps1Style.Born(new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "UpgradePlaceholder" }, true);
         if (glowMaterial == null)
         {
             glowMaterial = new Material(material) { name = "UpgradePlaceholderGlow" };
@@ -872,7 +872,7 @@ public class TruckUpgradeVisuals : MonoBehaviour
 
     static Mesh PrimitiveMesh(PrimitiveType type)
     {
-        var go = GameObject.CreatePrimitive(type);
+        var go = Ps1Style.Primitive(type);
         var mesh = go.GetComponent<MeshFilter>().sharedMesh;
         Destroy(go);
         return mesh;

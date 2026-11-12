@@ -60,7 +60,7 @@ public class TurretHeadlight : MonoBehaviour
         }
         else
         {
-            lamp = GameObject.CreatePrimitive(PrimitiveType.Cylinder).transform;
+            lamp = Ps1Style.Primitive(PrimitiveType.Cylinder).transform;
             Destroy(lamp.GetComponent<Collider>());
             lamp.SetParent(yaw, false);
             lamp.name = "TurretLamp";

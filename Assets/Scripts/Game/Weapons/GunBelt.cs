@@ -155,7 +155,7 @@ public static class GunBelt
 
     static Transform Piece(Transform parent, PrimitiveType type, Vector3 pos, Vector3 scale, Material mat)
     {
-        var go = GameObject.CreatePrimitive(type);
+        var go = Ps1Style.Primitive(type);
         Object.Destroy(go.GetComponent<Collider>());
         go.transform.SetParent(parent, false);
         go.transform.localPosition = pos;

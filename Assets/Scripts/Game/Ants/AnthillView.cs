@@ -181,7 +181,7 @@ public class AnthillView : MonoBehaviour
             float tilt = 20f + 45f * f;
             float length = h * (0.35f + 0.6f * (float)rng.NextDouble());
             float thick = length * 0.09f;
-            var spike = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            var spike = Ps1Style.Primitive(PrimitiveType.Capsule);
             Destroy(spike.GetComponent<Collider>());
             spike.name = "Spike";
             spike.transform.SetParent(spikes, false);
@@ -252,7 +252,7 @@ public class AnthillView : MonoBehaviour
             entranceIds.Add(id);
             for (int k = 0; k < 2; k++)
             {
-                var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                var disc = Ps1Style.Primitive(PrimitiveType.Cylinder);
                 Destroy(disc.GetComponent<Collider>());
                 disc.name = k == 0 ? "ExitRim" : "ExitPit";
                 disc.transform.SetParent(root, false);
@@ -400,7 +400,7 @@ public class AnthillView : MonoBehaviour
         foreach (var r in rends)
             foreach (var m in r.sharedMaterials) if (soil == null && m != null && m.name.Contains("Soil")) soil = m;
         if (soil == null) soil = rends[0].sharedMaterial;
-        var dome = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        var dome = Ps1Style.Primitive(PrimitiveType.Sphere);
         Destroy(dome.GetComponent<Collider>());
         dome.name = "SoilDome";
         dome.transform.SetParent(state, false);

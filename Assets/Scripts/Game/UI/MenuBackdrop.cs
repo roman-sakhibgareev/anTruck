@@ -228,7 +228,7 @@ public partial class MenuBackdrop : MonoBehaviour
 
     void BuildGround()
     {
-        var ground = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        var ground = Ps1Style.Primitive(PrimitiveType.Plane);
         ground.name = "Ground";
         Destroy(ground.GetComponent<Collider>());
         ground.transform.SetParent(root, false);
@@ -239,7 +239,7 @@ public partial class MenuBackdrop : MonoBehaviour
         {
             // The old flat plane stays as the far ground, sunk 0.15 m so it never z-fights the detailed patch.
             ground.transform.localPosition = new Vector3(0f, -0.15f, 0f);
-            var near = GameObject.CreatePrimitive(PrimitiveType.Plane);
+            var near = Ps1Style.Primitive(PrimitiveType.Plane);
             near.name = "GroundNear";
             Destroy(near.GetComponent<Collider>());
             near.transform.SetParent(root, false);

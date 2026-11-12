@@ -51,7 +51,7 @@ public class TownCrate : MonoBehaviour
 
     static void Part(Transform parent, Material mat, Vector3 pos, Vector3 scale, Vector3 euler)
     {
-        var p = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        var p = Ps1Style.Primitive(PrimitiveType.Cube);
         Destroy(p.GetComponent<Collider>());
         p.layer = MapLayers.Scenery;
         p.transform.SetParent(parent, false);
@@ -139,7 +139,7 @@ public class TownCrate : MonoBehaviour
     {
         if (cubeMesh == null)
         {
-            var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var tmp = Ps1Style.Primitive(PrimitiveType.Cube);
             cubeMesh = tmp.GetComponent<MeshFilter>().sharedMesh;
             Destroy(tmp);
         }

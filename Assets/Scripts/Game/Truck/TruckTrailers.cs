@@ -531,7 +531,7 @@ public class TruckTrailers : MonoBehaviour
         t.body = Point("Body", t.hitch.localPosition, go.transform);
         Transform Box(string n, Vector3 pos, Vector3 size, Transform parent)
         {
-            var b = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var b = Ps1Style.Primitive(PrimitiveType.Cube);
             Destroy(b.GetComponent<Collider>());
             b.name = n;
             b.transform.SetParent(parent, false);

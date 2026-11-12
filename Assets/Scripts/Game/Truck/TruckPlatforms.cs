@@ -450,7 +450,7 @@ public class TruckPlatforms : MonoBehaviour
             }
             else
             {
-                go = GameObject.CreatePrimitive(fallback);
+                go = Ps1Style.Primitive(fallback);
                 var col = go.GetComponent<Collider>();
                 if (col != null) Destroy(col);
                 var r = go.GetComponent<Renderer>();
@@ -496,6 +496,7 @@ public class TruckPlatforms : MonoBehaviour
             if (steel.HasProperty("_BaseColor")) steel.SetColor("_BaseColor", c);
             if (steel.HasProperty("_Color")) steel.SetColor("_Color", c);
             if (steel.HasProperty("_Smoothness")) steel.SetFloat("_Smoothness", 0.2f);
+            Ps1Style.Born(steel, true);
             return steel;
         }
     }

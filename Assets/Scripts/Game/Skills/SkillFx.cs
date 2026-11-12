@@ -216,7 +216,7 @@ public class SkillFx : MonoBehaviour
         go.transform.localScale = new Vector3(antHeight * 1.2f, antHeight * 0.8f, antHeight * 1.6f);
         if (KitModel.SpawnWith("SKILL_Ice_Slab", go.transform, Vector3.zero, Quaternion.identity, Vector3.one, iceMat) == null)
         {
-            var cube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var cube = Ps1Style.Primitive(PrimitiveType.Cube);
             Destroy(cube.GetComponent<Collider>());
             cube.transform.SetParent(go.transform, false);
             var r = cube.GetComponent<Renderer>();

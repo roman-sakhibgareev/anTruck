@@ -63,6 +63,7 @@ public class TruckMudflaps : MonoBehaviour
         {
             rubber = new Material(Shader.Find("Universal Render Pipeline/Lit")) { color = new Color(0.07f, 0.07f, 0.07f) };
             rubber.SetFloat("_Smoothness", 0.1f);
+            Ps1Style.Born(rubber, true);
         }
         // Placed from the real rear wheels (rest pose of the colliders plus extra-wheel offsets): behind the rearmost tyre,
         // centred on it, hanging from just below the fender line. Falls back to the spec box if the car has no colliders.
@@ -87,7 +88,7 @@ public class TruckMudflaps : MonoBehaviour
             var hinge = new GameObject("MudflapHinge").transform;
             hinge.SetParent(transform, false);
             hinge.localPosition = new Vector3(side * wheelX, top, z);
-            var flap = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var flap = Ps1Style.Primitive(PrimitiveType.Cube);
             flap.name = "Mudflap";
             Destroy(flap.GetComponent<Collider>());
             flap.transform.SetParent(hinge, false);

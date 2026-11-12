@@ -186,7 +186,7 @@ public class BaseCameras : MonoBehaviour
         {
             var m = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = name };
             m.SetColor("_BaseColor", c);
-            return m;
+            return Ps1Style.Born(m);
         }
         steel = Make("CamSteel", new Color(0.42f, 0.46f, 0.42f));
         dark = Make("CamDark", new Color(0.12f, 0.13f, 0.14f));
@@ -195,7 +195,7 @@ public class BaseCameras : MonoBehaviour
 
     static GameObject Prim(PrimitiveType type, string name, Transform parent, Vector3 localPos, Vector3 scale, Material m)
     {
-        var go = GameObject.CreatePrimitive(type);
+        var go = Ps1Style.Primitive(type);
         go.name = name;
         go.transform.SetParent(parent, false);
         go.transform.localPosition = localPos;

@@ -33,7 +33,7 @@ public static class ArmorKit
     {
         if (cube == null)
         {
-            var g = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var g = Ps1Style.Primitive(PrimitiveType.Cube);
             cube = g.GetComponent<MeshFilter>().sharedMesh;
             Object.DestroyImmediate(g);
         }
@@ -43,6 +43,7 @@ public static class ArmorKit
             material = new Material(shader != null ? shader : Shader.Find("Standard")) { name = "ArmorPlate" };
             if (material.HasProperty("_Smoothness")) material.SetFloat("_Smoothness", 0.25f);
             if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", 0.35f);
+            Ps1Style.Born(material, true);
         }
         if (block == null) block = new MaterialPropertyBlock();
     }

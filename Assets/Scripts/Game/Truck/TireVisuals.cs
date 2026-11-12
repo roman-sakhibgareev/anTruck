@@ -449,13 +449,13 @@ public class TireVisuals : MonoBehaviour
     {
         if (cube == null)
         {
-            var prim = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var prim = Ps1Style.Primitive(PrimitiveType.Cube);
             cube = prim.GetComponent<MeshFilter>().sharedMesh;
             Destroy(prim);
         }
         if (cylinder == null)
         {
-            var prim = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            var prim = Ps1Style.Primitive(PrimitiveType.Cylinder);
             cylinder = prim.GetComponent<MeshFilter>().sharedMesh;
             Destroy(prim);
         }
@@ -473,6 +473,6 @@ public class TireVisuals : MonoBehaviour
         m.SetColor("_BaseColor", color);
         m.SetFloat("_Smoothness", smooth);
         m.SetFloat("_Metallic", metal);
-        return m;
+        return Ps1Style.Born(m, true);
     }
 }

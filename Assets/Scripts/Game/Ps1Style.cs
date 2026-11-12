@@ -198,6 +198,35 @@ public class Ps1Style : MonoBehaviour
         if (m.HasProperty(floatProp)) m.SetFloat(floatProp, on ? 1f : 0f);
     }
 
+    // A material made at runtime is PS1 from the moment it is built: call this when its colour / textures are set
+    // (replaces the old once-a-second renderer sweep). moving = rides on a truck / skinned body (tile in object space).
+    public static Material Born(Material m, bool moving = false)
+    {
+        if (m == null) return m;
+        Convert(m);
+        if (moving && m.HasProperty("_WorldMap") && m.GetFloat("_WorldMap") > 0.5f) m.SetFloat("_ObjectSpace", 1f);
+        Ps1WorldApplier.CapTexture(m);
+        return m;
+    }
+
+    static Material primitiveMat;
+    // GameObject.CreatePrimitive with the PS1 material from the start (the built-in default would be plain URP Lit).
+    public static GameObject Primitive(PrimitiveType type)
+    {
+        var go = GameObject.CreatePrimitive(type);
+        var r = go.GetComponent<Renderer>();
+        if (r == null) return go;
+        if (primitiveMat == null)
+        {
+            var src = r.sharedMaterial;
+            primitiveMat = src != null ? new Material(src) : new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            primitiveMat.name = "PrimitiveDefault";
+            Born(primitiveMat, false);
+        }
+        r.sharedMaterial = primitiveMat;
+        return go;
+    }
+
     // Convert every material instance of a renderer (instantiates materials like Renderer.materials does).
     public static int ConvertRenderer(Renderer r)
     {

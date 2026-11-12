@@ -93,7 +93,7 @@ public static class MapDestructibles
         {
             if (cube == null)
             {
-                var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                var tmp = Ps1Style.Primitive(PrimitiveType.Cube);
                 cube = tmp.GetComponent<MeshFilter>().sharedMesh;
                 Object.Destroy(tmp);
             }

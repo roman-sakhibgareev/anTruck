@@ -142,7 +142,7 @@ public class BaseTowers : MonoBehaviour
             : Mathf.Abs(local.x) > defense.InnerHalfX ? new Vector3(Mathf.Sign(local.x), 0f, 0f) : new Vector3(0f, 0f, Mathf.Sign(local.z));
         root.localRotation = Quaternion.LookRotation(outward);
 
-        var column = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        var column = Ps1Style.Primitive(PrimitiveType.Cube);
         column.name = "Column";
         column.transform.SetParent(root, false);
         column.transform.localPosition = Vector3.up * h * 0.5f;

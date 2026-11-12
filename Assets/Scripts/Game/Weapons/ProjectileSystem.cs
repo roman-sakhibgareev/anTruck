@@ -601,7 +601,7 @@ public class ProjectileSystem : MonoBehaviour
     void EnsureSmokeBatches()
     {
         if (smokeMats != null && smokeBatchCount != null && smokeBatchCount.Length == SmokeSteps && smokeBatch != null && smokeBatch.Length == SmokeSteps) return;
-        var tmp = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        var tmp = Ps1Style.Primitive(PrimitiveType.Sphere);
         smokeMesh = tmp.GetComponent<MeshFilter>().sharedMesh;
         Destroy(tmp);
         smokeMats = new Material[SmokeSteps];
@@ -787,7 +787,7 @@ public class ProjectileSystem : MonoBehaviour
 
     Transform CreateTracer()
     {
-        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        var go = Ps1Style.Primitive(PrimitiveType.Cube);
         go.name = "Tracer";
         Destroy(go.GetComponent<Collider>());
         go.transform.SetParent(root, false);
@@ -800,7 +800,7 @@ public class ProjectileSystem : MonoBehaviour
 
     Transform CreateSphere(string name, Material material)
     {
-        var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        var go = Ps1Style.Primitive(PrimitiveType.Sphere);
         go.name = name;
         Destroy(go.GetComponent<Collider>());
         go.transform.SetParent(root, false);

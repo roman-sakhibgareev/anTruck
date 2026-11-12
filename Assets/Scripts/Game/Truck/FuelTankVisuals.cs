@@ -119,7 +119,7 @@ public class FuelTankVisuals : MonoBehaviour
 
     Transform Part(Transform parent, PrimitiveType type, string name, Vector3 pos, Vector3 size, Color color)
     {
-        var go = GameObject.CreatePrimitive(type);
+        var go = Ps1Style.Primitive(type);
         go.name = name;
         Destroy(go.GetComponent<Collider>());
         go.transform.SetParent(parent, false);
@@ -136,6 +136,7 @@ public class FuelTankVisuals : MonoBehaviour
         if (materials.TryGetValue(color, out var m)) return m;
         m = material != null ? new Material(material) : new Material(Shader.Find("Universal Render Pipeline/Lit"));
         m.color = color;
+        Ps1Style.Born(m, true);
         materials[color] = m;
         return m;
     }

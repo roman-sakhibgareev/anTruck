@@ -461,7 +461,7 @@ public class BiomassSystem : MonoBehaviour
 
     static void Part(PrimitiveType type, Transform parent, Material mat, Vector3 pos, Vector3 euler, Vector3 scale)
     {
-        var g = GameObject.CreatePrimitive(type);
+        var g = Ps1Style.Primitive(type);
         Destroy(g.GetComponent<Collider>());
         g.transform.SetParent(parent, false);
         g.transform.localPosition = pos;

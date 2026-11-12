@@ -555,7 +555,7 @@ public class BaseDefense : MonoBehaviour
 
     static GameObject Box(string name, Transform parent, Vector3 localPos, Vector3 size, Material mat, bool collider)
     {
-        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        var go = Ps1Style.Primitive(PrimitiveType.Cube);
         go.name = name;
         if (!collider) Destroy(go.GetComponent<Collider>());
         go.transform.SetParent(parent, false);

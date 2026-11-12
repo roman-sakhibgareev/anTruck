@@ -136,7 +136,7 @@ public partial class MenuBackdrop
             tex.SetPixel(0, y, Color.Lerp(FogColor, SkyTop, t));
         }
         tex.Apply();
-        var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        var quad = Ps1Style.Primitive(PrimitiveType.Quad);
         quad.name = "Sky";
         Destroy(quad.GetComponent<Collider>());
         quad.transform.SetParent(root, false);
@@ -249,7 +249,7 @@ public partial class MenuBackdrop
         var mat = Mat(new Color(0.18f, 0.06f, 0.09f), 0.2f);
         for (int i = 0; i < 4; i++)
         {
-            var spike = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            var spike = Ps1Style.Primitive(PrimitiveType.Capsule);
             Destroy(spike.GetComponent<Collider>());
             spike.transform.SetParent(root, false);
             float len = Rand(8f, 22f), thick = len * 0.07f;
@@ -280,7 +280,7 @@ public partial class MenuBackdrop
         var patch = Mat(new Color(0.22f, 0.13f, 0.14f), 0f);
         foreach (var d in new[] { new Vector4(215f, 185f, 260f, 150f), new Vector4(250f, 200f, 150f, 90f) })
         {
-            var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            var disc = Ps1Style.Primitive(PrimitiveType.Cylinder);
             Destroy(disc.GetComponent<Collider>());
             disc.transform.SetParent(root, false);
             // Raised well above the ground: at this distance a thin disc would z-fight with it.

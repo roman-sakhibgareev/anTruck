@@ -16,7 +16,7 @@ public static class TestPolygon
     public static void Ensure()
     {
         if (slab != null) return;
-        slab = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        slab = Ps1Style.Primitive(PrimitiveType.Cube);
         slab.name = "TestPolygon";
         slab.transform.position = new Vector3(0f, Height - 1f, 0f);
         slab.transform.localScale = new Vector3(Size, 2f, Size);

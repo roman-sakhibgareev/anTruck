@@ -857,7 +857,7 @@ public class GarageView : MonoBehaviour
         h.rect.pivot = new Vector2(0.5f, 0f);
         h.rect.sizeDelta = new Vector2(170f, 34f);
         if (markerMaterial == null) markerMaterial = new Material(Shader.Find("Sprites/Default"));
-        h.marker = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        h.marker = Ps1Style.Primitive(PrimitiveType.Sphere);
         h.marker.name = "GarageMarker";
         Destroy(h.marker.GetComponent<Collider>());
         var r = h.marker.GetComponent<Renderer>();

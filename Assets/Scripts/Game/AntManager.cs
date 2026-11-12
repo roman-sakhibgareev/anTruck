@@ -4106,7 +4106,7 @@ public partial class AntManager : MonoBehaviour
     {
         var root = new GameObject("AntCube_" + role.type).transform;
         root.SetParent(antRoot, false);
-        var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        var go = Ps1Style.Primitive(PrimitiveType.Cube);
         go.name = "Body";
         Destroy(go.GetComponent<Collider>());
         go.transform.SetParent(root, false);
