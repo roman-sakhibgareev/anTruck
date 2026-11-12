@@ -3,7 +3,32 @@ guid: e514e138b4c7c2149b1e7dbce570df84
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_BulletBrass
+    second: {fileID: 2100000, guid: 8c2ac9275379e314b86b7ee82b5c38f6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_FuseRed
+    second: {fileID: 2100000, guid: f6d402b2229f78f46987be7e53755078, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_ShellOlive
+    second: {fileID: 2100000, guid: 3b50c20f5312b51429231b2cd71c7223, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_ShellSteel
+    second: {fileID: 2100000, guid: e08adcdb4102c1e499e9d01beb81174c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_TracerGlow
+    second: {fileID: 2100000, guid: 71ad5cf329c9f3947a772750c42c8448, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +101,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

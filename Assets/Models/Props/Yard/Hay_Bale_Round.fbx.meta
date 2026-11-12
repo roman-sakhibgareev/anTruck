@@ -3,7 +3,17 @@ guid: 9958c191370926444aa16a3c3ae20e97
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Hay
+    second: {fileID: 2100000, guid: da52c6a435685954baea9d1ca5730f33, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_HayDark
+    second: {fileID: 2100000, guid: ca88894ffb43a7b4f9ba92239193d97c, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +86,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

@@ -3,7 +3,22 @@ guid: 67a1dbecc65f6ff43a9f5da247b3cced
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: RocketAccent.011
+    second: {fileID: 2100000, guid: 917c2c98f448e8d46b2cbc338b4a837b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: RocketBody.011
+    second: {fileID: 2100000, guid: bcad98c7011524849a0ee2ab7db1d50f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: RocketDark.011
+    second: {fileID: 2100000, guid: b7bb5bfbe0ddbea43a2a8d806405f96e, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +91,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

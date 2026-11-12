@@ -3,7 +3,37 @@ guid: fa1ef8a547e5aa54ca2af8d6a2e24ce3
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Black
+    second: {fileID: 2100000, guid: bed29acd6c1e8f4409d37911d3cca88e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Fur_Black
+    second: {fileID: 2100000, guid: e4dd70853d192bc4aa7b4f4b83044d07, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Fur_Brown
+    second: {fileID: 2100000, guid: 58882dfcc866c024faa552eaaaeebe60, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Fur_White
+    second: {fileID: 2100000, guid: 900240a4a0ba2304b9bc8c88469c1fea, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Horn
+    second: {fileID: 2100000, guid: 8942659ca61064345a7d1e51ff43e244, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Pink
+    second: {fileID: 2100000, guid: d20af0c99619908479adafea5fc872f7, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +106,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

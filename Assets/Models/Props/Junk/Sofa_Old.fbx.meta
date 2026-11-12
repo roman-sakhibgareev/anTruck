@@ -3,7 +3,22 @@ guid: 5a946fef13c91c04b8a2f079f7d96e3f
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Fabric
+    second: {fileID: 2100000, guid: c8435590c20191f4d8bb2a8605340de5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_FabricGrey
+    second: {fileID: 2100000, guid: e487215f7a30e96489e6eab85b868c57, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_WoodDark
+    second: {fileID: 2100000, guid: 0d19c76ddac34264e9c05cd8bc631480, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +91,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

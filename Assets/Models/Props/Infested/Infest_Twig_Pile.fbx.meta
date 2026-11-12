@@ -3,7 +3,17 @@ guid: ed71fd25a42acda4d98220e4f38ae5eb
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H_Needles
+    second: {fileID: 2100000, guid: 2afd6ef2485ff8b42b30e2e48f6bf672, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H_Twig
+    second: {fileID: 2100000, guid: b5790e0e7e8a3314081e991907223231, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +86,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

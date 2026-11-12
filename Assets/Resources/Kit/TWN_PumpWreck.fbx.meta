@@ -3,7 +3,22 @@ guid: f0a6060920de57640a5d26c93404bac3
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: K_Burnt
+    second: {fileID: 2100000, guid: 4aead1724f2f33048bdd45e325aeb47f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: K_Dark
+    second: {fileID: 2100000, guid: c06a360da96fa4f45bfe770617c1ab59, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: K_Rust
+    second: {fileID: 2100000, guid: e90bb14f7c38b9841ad15b4f4b4566d5, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +91,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

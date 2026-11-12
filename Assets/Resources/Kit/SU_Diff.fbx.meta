@@ -3,7 +3,17 @@ guid: 6cdfe6ac391d1ff4ea5ebe67afefdcd7
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: K_Spring
+    second: {fileID: 2100000, guid: cc5b0f56078693f4a8bb9f0760e3bc03, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: K_Steel
+    second: {fileID: 2100000, guid: 8ffd8930c4337b34a93e37f6d79cee77, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +86,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

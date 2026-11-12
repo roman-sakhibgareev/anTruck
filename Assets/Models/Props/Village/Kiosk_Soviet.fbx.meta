@@ -3,7 +3,47 @@ guid: 7fbbcfc02fe45e342822e366a4f8078c
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_ConcreteDark
+    second: {fileID: 2100000, guid: 906d374b633cffd4eb3106121a966cf0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Glass
+    second: {fileID: 2100000, guid: 83323e10c4ebe0f4282439b1eea9a5ef, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_SignRed
+    second: {fileID: 2100000, guid: 4ccfc6b442b978e43bc64325cd3f52b3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_SignYellow
+    second: {fileID: 2100000, guid: 729c95160afcb3e49bc2033ce543d6b2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_TinGreen
+    second: {fileID: 2100000, guid: 83c39b45f4dd7704d94020b58cc7279a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_TinRust
+    second: {fileID: 2100000, guid: 619e2ba2183f91541816b1747d461c27, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_WallBlue
+    second: {fileID: 2100000, guid: f61d06fff119b434885bac41a57288bd, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_WoodLight
+    second: {fileID: 2100000, guid: b5327abc4cab67c43a9a36ab3869762d, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +116,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

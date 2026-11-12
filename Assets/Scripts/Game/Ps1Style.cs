@@ -21,8 +21,11 @@ public class Ps1Style : MonoBehaviour
     public static Color FogColor = new Color(0.45f, 0.5f, 0.55f, 1f);
 
     // Vertex-light grade (stage 3)
-    public static float MainGain = 1.35f;          // main light multiplier
-    public static float AmbientGain = 0.7f;        // SH/ambient multiplier
+    // The old shader scaled sun x1.35 / ambient x0.7; the light rig does that now (DayNightCycle, MenuBackdrop) so plain Lit
+    // baked models and the remaining Ps1/Lit objects get the same light.
+    public const float SunMul = 1.35f, AmbMul = 0.7f;
+    public static float MainGain = 1f;             // main light multiplier
+    public static float AmbientGain = 1f;          // SH/ambient multiplier
     public static float LightSaturation = 1.4f;    // 1 = unchanged
     public static float DarkCrush = 1.15f;         // >1 darkens the lows
     public static float AmbientFloor = 0.075f;     // minimum light so night is not pure black

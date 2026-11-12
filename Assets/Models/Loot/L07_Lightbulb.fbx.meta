@@ -3,7 +3,27 @@ guid: f127ed6dcc2954045960e5ede3b7b896
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Brass
+    second: {fileID: 2100000, guid: f0ec3dd4d8f1fde4ebde3a2d28cfed81, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_BulbGlass
+    second: {fileID: 2100000, guid: b40de1e2c061334429cfd4df63169cdc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Rust
+    second: {fileID: 2100000, guid: 621a25436f7058346bc668059c4ae56d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_SteelDark
+    second: {fileID: 2100000, guid: 788a9727a6d72f64997312b83c08d6ba, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +96,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

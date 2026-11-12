@@ -3,7 +3,42 @@ guid: 73dc510798db6a14c87478d87427d1ac
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_BottleGlass
+    second: {fileID: 2100000, guid: fd288868e8deaae4cb9ef51c2638a459, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_CanSteel
+    second: {fileID: 2100000, guid: d910a15b08c93414d801960eb627984c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_SignBlue
+    second: {fileID: 2100000, guid: f1725ed47dcefa14ea3da5c0ad808235, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_SignRed
+    second: {fileID: 2100000, guid: 4ccfc6b442b978e43bc64325cd3f52b3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_SignWhite
+    second: {fileID: 2100000, guid: a1cd1068bfea589468073473d7c84c41, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Steel
+    second: {fileID: 2100000, guid: f6fa4f585ba49c34fae5bac80ce06087, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Vodka
+    second: {fileID: 2100000, guid: c87dca2ceddb57340bc7949641240ae8, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +111,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

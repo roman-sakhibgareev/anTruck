@@ -3,7 +3,27 @@ guid: 7eb314d10973a044a8eaa2b49aa384ed
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Bark
+    second: {fileID: 2100000, guid: 5f30d5cce37a0dd489d2b64be7ff1b8f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_LeafBirch
+    second: {fileID: 2100000, guid: bd09ef726db9a5b4ca9a98b8c0cb7b6a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_LeafLight
+    second: {fileID: 2100000, guid: 8dbe418ee38562047afde8a6bb50ee33, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_LeafYellow
+    second: {fileID: 2100000, guid: 7aedaa32aaebf4748a3f921cedf07446, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +96,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

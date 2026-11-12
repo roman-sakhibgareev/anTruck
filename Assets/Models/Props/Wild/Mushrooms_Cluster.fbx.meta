@@ -3,7 +3,27 @@ guid: ca4c313452ffc7945b69dab483e6efb2
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_FlowerWhite
+    second: {fileID: 2100000, guid: 3205b6fa8d9963c4ea3fa118c20ff280, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_MushroomCap
+    second: {fileID: 2100000, guid: 6661dcedaec61b849a31530ba9786218, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_MushroomRed
+    second: {fileID: 2100000, guid: 9cc47fc7afdc8464e8c4f5386c8c25cc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_MushroomStem
+    second: {fileID: 2100000, guid: 8f93a9d9ae3162041a813e660a992675, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +96,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

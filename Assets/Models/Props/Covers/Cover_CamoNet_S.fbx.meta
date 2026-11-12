@@ -3,7 +3,52 @@ guid: 1e1c161b0af119b4a9708e4256c2b636
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_LeafDry
+    second: {fileID: 2100000, guid: 5439d8427420c6c49bb9818f6b01d835, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_LeafGreen
+    second: {fileID: 2100000, guid: a94154a258f018348a3f84376fe1f4e0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_LeafYellow
+    second: {fileID: 2100000, guid: 7aedaa32aaebf4748a3f921cedf07446, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_NetBrown
+    second: {fileID: 2100000, guid: 0a202dc8ca48e704db01b3130bab57ae, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_NetGreen
+    second: {fileID: 2100000, guid: d82a72f46a3994d489d86adbda9ad740, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_NetOlive
+    second: {fileID: 2100000, guid: f75bee8e7d5cb8e44ad64298dfbd3f33, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Rope
+    second: {fileID: 2100000, guid: 181a0139eb04eaa47957fdff560a5d5f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_WoodDark
+    second: {fileID: 2100000, guid: 0d19c76ddac34264e9c05cd8bc631480, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_WoodGrey
+    second: {fileID: 2100000, guid: 1fadc8b4abff3784c8cfc728671bdd4d, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +121,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

@@ -3,7 +3,42 @@ guid: bfda7e98bff0aca419673545825de1f4
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Black
+    second: {fileID: 2100000, guid: bed29acd6c1e8f4409d37911d3cca88e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_TinGrey
+    second: {fileID: 2100000, guid: 0eeab97105a134b429f677d28806904b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Wood
+    second: {fileID: 2100000, guid: 37763b8c5fd2958489eab5461e626338, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_WoodBlue
+    second: {fileID: 2100000, guid: ff3ee42d1da9c144c9c1cc92f9bf0cb8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_WoodGreen
+    second: {fileID: 2100000, guid: 32b2bdef174f5c84eb44e1bfa23953a3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_WoodRed
+    second: {fileID: 2100000, guid: 363a9c80b1666da48acd33d00efdca0b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_WoodWhite
+    second: {fileID: 2100000, guid: a541adc58c3655d42a5b3b3cf802f0e8, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +111,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

@@ -3,7 +3,32 @@ guid: b932be1c622e2b54f92357f39781b4b5
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_BandRed
+    second: {fileID: 2100000, guid: 90c2130cbbb029d4c91b3e74525d489c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_BandYellow
+    second: {fileID: 2100000, guid: 80a1d7243f9c63b42adf977fc7e81461, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_FuseRed
+    second: {fileID: 2100000, guid: f6d402b2229f78f46987be7e53755078, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_ShellOlive
+    second: {fileID: 2100000, guid: 3b50c20f5312b51429231b2cd71c7223, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_TracerGlow
+    second: {fileID: 2100000, guid: 71ad5cf329c9f3947a772750c42c8448, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +101,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

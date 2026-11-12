@@ -3,7 +3,12 @@ guid: b8c5b372fb85f3f41adebf613bbaacc4
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AP_Explosive
+    second: {fileID: 2100000, guid: b5c5a12e8323ccf4ba195fb7eaf702ea, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +81,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

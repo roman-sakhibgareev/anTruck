@@ -3,7 +3,42 @@ guid: f6da0cc540f106e49a9a70d46092379c
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Black
+    second: {fileID: 2100000, guid: bed29acd6c1e8f4409d37911d3cca88e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Brick
+    second: {fileID: 2100000, guid: ae49d10307921e848a774ea429663de8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Glass
+    second: {fileID: 2100000, guid: 83323e10c4ebe0f4282439b1eea9a5ef, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Slate
+    second: {fileID: 2100000, guid: 96c1557f22cb1cf4493784c743366a9c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Wood
+    second: {fileID: 2100000, guid: 37763b8c5fd2958489eab5461e626338, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_WoodDark
+    second: {fileID: 2100000, guid: 0d19c76ddac34264e9c05cd8bc631480, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_WoodLight
+    second: {fileID: 2100000, guid: b5327abc4cab67c43a9a36ab3869762d, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +111,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

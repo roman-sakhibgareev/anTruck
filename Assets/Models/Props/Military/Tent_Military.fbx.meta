@@ -3,7 +3,32 @@ guid: ae32e085fe05b704588f79348acfc57a
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Cable
+    second: {fileID: 2100000, guid: 1d8b2aba7ec6b1a46910944d57a67604, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Canvas
+    second: {fileID: 2100000, guid: 53827df85a76b1e4db890b15fa7bd59e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_DirtDark
+    second: {fileID: 2100000, guid: 8c2f45a88dc25414185b061e8b63eb66, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Olive
+    second: {fileID: 2100000, guid: d3b06e1cd689cb64499afab0317245a3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_WoodGrey
+    second: {fileID: 2100000, guid: 1fadc8b4abff3784c8cfc728671bdd4d, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +101,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

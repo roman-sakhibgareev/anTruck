@@ -3,7 +3,47 @@ guid: 04c9a13544ca2d74ca253d531b250a42
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Cable
+    second: {fileID: 2100000, guid: 1d8b2aba7ec6b1a46910944d57a67604, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Concrete
+    second: {fileID: 2100000, guid: af8b8b6215d39f348ae2847108625b5e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Insulator
+    second: {fileID: 2100000, guid: 79726b13a99674a4e9d4e226a80e9491, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_SignYellow
+    second: {fileID: 2100000, guid: 729c95160afcb3e49bc2033ce543d6b2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Silicate
+    second: {fileID: 2100000, guid: 32abb9a617abf6a4a9d38ee73b6cd788, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_TinGreen
+    second: {fileID: 2100000, guid: 83c39b45f4dd7704d94020b58cc7279a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_TinGrey
+    second: {fileID: 2100000, guid: 0eeab97105a134b429f677d28806904b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_WoodDark
+    second: {fileID: 2100000, guid: 0d19c76ddac34264e9c05cd8bc631480, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +116,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

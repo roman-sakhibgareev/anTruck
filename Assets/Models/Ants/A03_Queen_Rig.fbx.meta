@@ -3,7 +3,32 @@ guid: 14a151d55d3efad4bbe00832057560f1
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: A_ChitinDark
+    second: {fileID: 2100000, guid: 845d3e569f1d23b48adf497c2cb84bab, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: A_ChitinLeg
+    second: {fileID: 2100000, guid: d3134ac9b63ebca4987881ab61bfd99b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: A_ChitinRed
+    second: {fileID: 2100000, guid: ebf3728b238d1684d82a811380a6d537, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: A_Eye
+    second: {fileID: 2100000, guid: 7e4b389866c8b24408fbe111321fc052, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: A_QueenMembrane
+    second: {fileID: 2100000, guid: d1d10930cc4eb6b4eb7816e8c102ea7e, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -630,8 +655,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

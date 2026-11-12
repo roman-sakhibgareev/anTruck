@@ -3,7 +3,47 @@ guid: fd1fe7bd7c3d76148bdc6e778ef6675f
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Accent
+    second: {fileID: 2100000, guid: de395f31e2b182842b28034c14b417e1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Bone
+    second: {fileID: 2100000, guid: 7b43ffe7fefdf1c44913b209798b14c7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Chitin_A
+    second: {fileID: 2100000, guid: 058ab700dc7d24146b74e56c0d8c19e8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Chitin_B
+    second: {fileID: 2100000, guid: 45af3a12da86aee4e99562e9b38a0a91, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Dark
+    second: {fileID: 2100000, guid: aee7765867ea36a47a0380ff7dd3a7ac, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Flesh
+    second: {fileID: 2100000, guid: 927b34e11b8bac948988ded1ea17a733, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Glow_Core
+    second: {fileID: 2100000, guid: e0275085e624d7945a0bfa871779b61c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Glow_Eye
+    second: {fileID: 2100000, guid: dae8eb2b1cf6a55428874e661ed04fea, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +116,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

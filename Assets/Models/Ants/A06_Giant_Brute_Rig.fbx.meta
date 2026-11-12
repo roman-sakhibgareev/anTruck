@@ -3,7 +3,42 @@ guid: 69d246eb0d8171e418a65f637561b8ca
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: G_BruteArmor
+    second: {fileID: 2100000, guid: fbac7caf0aa87384898450a734748025, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: G_BruteBody
+    second: {fileID: 2100000, guid: fd48667c45ddd0b4bb0d398f9081f290, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: G_BruteBone
+    second: {fileID: 2100000, guid: 8ae5fa7023db7264bb17a3d67e89ef9e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: G_BruteEye
+    second: {fileID: 2100000, guid: e4f26ff077bc027409ecf514f5ca4a4a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: G_BruteGlow
+    second: {fileID: 2100000, guid: 56b97f9c916347d4a8c9ab03bb544f10, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: G_BruteLeg
+    second: {fileID: 2100000, guid: 3ccc07c01beb4cb4f91a3f91c1ae5abd, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: G_BruteRed
+    second: {fileID: 2100000, guid: 686da51b0ed11cc4db0cc7027620788c, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -688,8 +723,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

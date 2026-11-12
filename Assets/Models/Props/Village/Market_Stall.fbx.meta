@@ -3,7 +3,47 @@ guid: 2ab7b2e6d243d2c4cbc80d9f3e2c6409
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_AppleRed
+    second: {fileID: 2100000, guid: 82de2f9d19efb154fae9bfb2cf8dfc4e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Cabbage
+    second: {fileID: 2100000, guid: 3958987c40cd68c408f4f3fc7ee768c2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Pumpkin
+    second: {fileID: 2100000, guid: d5a55f1a5b01dc547864638e03fef1fd, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_SignRed
+    second: {fileID: 2100000, guid: 4ccfc6b442b978e43bc64325cd3f52b3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_WallWhite
+    second: {fileID: 2100000, guid: db85d134544d233439640f5ee3b4828a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Wood
+    second: {fileID: 2100000, guid: 37763b8c5fd2958489eab5461e626338, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_WoodGrey
+    second: {fileID: 2100000, guid: 1fadc8b4abff3784c8cfc728671bdd4d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_WoodLight
+    second: {fileID: 2100000, guid: b5327abc4cab67c43a9a36ab3869762d, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +116,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

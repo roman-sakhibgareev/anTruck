@@ -3,7 +3,62 @@ guid: 1181dd53b6834c746b3ac3b696b11805
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Black
+    second: {fileID: 2100000, guid: bed29acd6c1e8f4409d37911d3cca88e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_CarRed
+    second: {fileID: 2100000, guid: ecf4ca0cca1605f45b1ea1b9ee6f9448, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_CarYellow
+    second: {fileID: 2100000, guid: 8167d3960aec81347ba6cb91dc539ea7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Chrome
+    second: {fileID: 2100000, guid: d72624fd152beb0498f8d3a696f179d7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_ConcreteDark
+    second: {fileID: 2100000, guid: 906d374b633cffd4eb3106121a966cf0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Rust
+    second: {fileID: 2100000, guid: 621a25436f7058346bc668059c4ae56d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_RustLight
+    second: {fileID: 2100000, guid: 8e34c37ebe6497b4a872f2b09f126f62, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Seat
+    second: {fileID: 2100000, guid: db04a333e05ff24439ee91319fff5def, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_SignWhite
+    second: {fileID: 2100000, guid: a1cd1068bfea589468073473d7c84c41, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Steel
+    second: {fileID: 2100000, guid: f6fa4f585ba49c34fae5bac80ce06087, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Tyre
+    second: {fileID: 2100000, guid: 4df44aa6f41f1cf4caa2d6f3b5c93fba, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +131,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

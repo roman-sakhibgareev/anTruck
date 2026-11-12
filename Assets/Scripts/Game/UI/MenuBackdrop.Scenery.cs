@@ -177,9 +177,11 @@ public partial class MenuBackdrop
                 string key = (m != null ? m.name : "none") + tint;
                 if (!propMats.TryGetValue(key, out var mat))
                 {
-                    Color c = Color.gray;
-                    if (m != null) c = m.HasProperty(BaseColorId) ? m.GetColor(BaseColorId) : m.HasProperty("_Color") ? m.GetColor("_Color") : Color.gray;
-                    propMats[key] = mat = Mat(c * tint, 0.08f);
+                    // Models carry their baked look (tile texture, no gloss): keep the material, tint a copy only when asked.
+                    if (m != null && tint == Color.white) mat = m;
+                    else if (m != null) { mat = new Material(m); mat.SetColor(BaseColorId, m.GetColor(BaseColorId) * tint); }
+                    else mat = Mat(Color.gray * tint, 0f);
+                    propMats[key] = mat;
                 }
                 dst[i] = mat;
             }

@@ -3,7 +3,12 @@ guid: 682510b0bd8fb0847a7b2eab79f0aa36
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AP_Fire
+    second: {fileID: 2100000, guid: 846b449a45d2cc94da0ca2a011e685e6, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +81,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

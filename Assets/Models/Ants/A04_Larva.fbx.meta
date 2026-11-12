@@ -3,7 +3,22 @@ guid: 4603d8cafeff16c44b79ea84eac298ee
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: A_LarvaGut
+    second: {fileID: 2100000, guid: 567c28ecd7e580849aff9f22ff79ff35, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: A_LarvaHead
+    second: {fileID: 2100000, guid: 2ea3b9ceff84c5a4ebb62ee954388ebb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: A_LarvaSkin
+    second: {fileID: 2100000, guid: e4857a000ce762140a23c80daeba6014, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -137,8 +152,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

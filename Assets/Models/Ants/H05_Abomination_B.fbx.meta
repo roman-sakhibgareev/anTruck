@@ -3,7 +3,57 @@ guid: 001f723d34f7d1a4b9fd64b4a647df1f
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: ABB_Ash
+    second: {fileID: 2100000, guid: 93867577b955f794b8ee8f1e311d7c27, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: ABB_Chitin
+    second: {fileID: 2100000, guid: 81ecae20138e6314497e648a43841cb2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: ABB_Dead
+    second: {fileID: 2100000, guid: a7e008aeb90728e4d9c42edd44c3ddcd, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: ABB_Flesh
+    second: {fileID: 2100000, guid: 2ffd33eed80259c4ab8fa30b3a95137f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: ABB_Flesh2
+    second: {fileID: 2100000, guid: 514470956f461e040b02b8577f6e0a73, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: ABB_Glow
+    second: {fileID: 2100000, guid: 6184fab3a3a81674ab767866827d4cf5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: ABB_Larva
+    second: {fileID: 2100000, guid: 90570a657c9dcf04c82a2c23cd184c22, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: ABB_Maw
+    second: {fileID: 2100000, guid: 4534bef1ffcfcd344ba03d5df5dd6f87, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: ABB_Sac
+    second: {fileID: 2100000, guid: b7e4d1ac71a5c6242995037f1dd2d3aa, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: ABB_Soil
+    second: {fileID: 2100000, guid: b3a2c0d94270c7c41bb4727d41f89ab5, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +126,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

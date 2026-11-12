@@ -3,7 +3,27 @@ guid: 79b1e8c98cd7a434ebfed231dbfe99d9
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: K_Dark
+    second: {fileID: 2100000, guid: c06a360da96fa4f45bfe770617c1ab59, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: K_Red
+    second: {fileID: 2100000, guid: ab528e9408e0eff4ba70f3c10bf7f5bd, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: K_Tank
+    second: {fileID: 2100000, guid: b8d73e2c898aeda4da35ef1078707827, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: K_White
+    second: {fileID: 2100000, guid: 0cddf328c3e9d22418cdb9cda9cc77ef, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +96,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

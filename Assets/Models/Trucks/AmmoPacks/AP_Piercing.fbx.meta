@@ -3,7 +3,12 @@ guid: ce91398c44e8ec84ea2f94e4146abb70
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: AP_Piercing
+    second: {fileID: 2100000, guid: 8335d859e1249c04ab6c0c47dcf674dc, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +81,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

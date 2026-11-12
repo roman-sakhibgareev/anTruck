@@ -3,7 +3,72 @@ guid: e60c8839f91c93746a1f4f803b34b6ce
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H_Hole
+    second: {fileID: 2100000, guid: b4866634c9bd2b646a5e6e38f76da0b2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H_Needles
+    second: {fileID: 2100000, guid: 2afd6ef2485ff8b42b30e2e48f6bf672, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H_Soil
+    second: {fileID: 2100000, guid: 2e3a61df371a9d24eb2867c38b6ece7a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H_SoilFresh
+    second: {fileID: 2100000, guid: 78d0c7a7daff1f44f965d61190e23ee0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H_Stone
+    second: {fileID: 2100000, guid: 956d87032b0003f459091a7c16f8c23e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H_Twig
+    second: {fileID: 2100000, guid: b5790e0e7e8a3314081e991907223231, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Black
+    second: {fileID: 2100000, guid: bed29acd6c1e8f4409d37911d3cca88e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_CarBlue
+    second: {fileID: 2100000, guid: ffaec09b4444aac4fa2a5dfbded4b99a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Glass
+    second: {fileID: 2100000, guid: 83323e10c4ebe0f4282439b1eea9a5ef, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Rust
+    second: {fileID: 2100000, guid: 621a25436f7058346bc668059c4ae56d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Steel
+    second: {fileID: 2100000, guid: f6fa4f585ba49c34fae5bac80ce06087, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_SteelDark
+    second: {fileID: 2100000, guid: 788a9727a6d72f64997312b83c08d6ba, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Tyre
+    second: {fileID: 2100000, guid: 4df44aa6f41f1cf4caa2d6f3b5c93fba, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +141,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

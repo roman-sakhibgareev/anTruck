@@ -3,7 +3,37 @@ guid: 1ba6929f33a08d34bac7a0bfc579be99
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_GrassDry
+    second: {fileID: 2100000, guid: 51598bdb68e4037468b1252bec12da67, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_LilyPad
+    second: {fileID: 2100000, guid: 9bc1f296a82393c40a1a33aa0726d4ff, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Mud
+    second: {fileID: 2100000, guid: 3814b754ce0aefc4993c480c41d65ed8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Rock
+    second: {fileID: 2100000, guid: cbf1e29b9f770b54bbfc35e819b82237, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Water
+    second: {fileID: 2100000, guid: b63de26f81eb9d24a92671cdc6e1fb01, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_WaterMurky
+    second: {fileID: 2100000, guid: 8c05f1e8a9afe2f40ba081354b09e6c6, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +106,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

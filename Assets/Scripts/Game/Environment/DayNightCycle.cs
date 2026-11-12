@@ -168,13 +168,13 @@ public class DayNightCycle : MonoBehaviour
         if (sunUp)
         {
             sun.color = sunCol;
-            sun.intensity = sunIntensityDay * day * dim * indoor;
+            sun.intensity = sunIntensityDay * day * dim * indoor * Ps1Style.SunMul;
         }
         else
         {
             sun.color = moonColor;
             float moonUp = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.30f, 0.60f, -toSun.y));
-            sun.intensity = moonIntensity * moonUp * (1f - 0.5f * cloud) * indoor;
+            sun.intensity = moonIntensity * moonUp * (1f - 0.5f * cloud) * indoor * Ps1Style.SunMul;
         }
         sun.intensity += flash * 1.5f * indoor;
         // no moon shadows: a faint light through a 1024 shadow map over 150 m only gives acne and banding
@@ -189,6 +189,7 @@ public class DayNightCycle : MonoBehaviour
         amb = Color.Lerp(amb, amb * new Color(1.15f, 0.85f, 0.7f), horizon * day * 0.5f);
         amb *= 1f - 0.12f * cloud;
         amb += new Color(0.6f, 0.65f, 0.8f) * flash;
+        amb *= Ps1Style.AmbMul;
         RenderSettings.ambientMode = AmbientMode.Flat;
         RenderSettings.ambientLight = amb;
 

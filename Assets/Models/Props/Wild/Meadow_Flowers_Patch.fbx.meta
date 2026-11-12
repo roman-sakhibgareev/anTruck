@@ -3,7 +3,37 @@ guid: 20ba1eb82e8e2d440842e69757269e83
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_FlowerPink
+    second: {fileID: 2100000, guid: 77bc34fb12fb9bd43bbec953f7ad3dbf, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_FlowerPurple
+    second: {fileID: 2100000, guid: 4600c7826be3530459dd540c2bb7837a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_FlowerRed
+    second: {fileID: 2100000, guid: a5cec4f9a760b8f4c893e7b27ad93885, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_FlowerWhite
+    second: {fileID: 2100000, guid: 3205b6fa8d9963c4ea3fa118c20ff280, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Grass
+    second: {fileID: 2100000, guid: 6dc3b7a149a34834183233edeb0894f9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_SunPetal
+    second: {fileID: 2100000, guid: 3a94e003ba3f8b443bfc73043468d12e, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +106,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

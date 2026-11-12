@@ -3,7 +3,42 @@ guid: bd34e1c6c2b59bb41a692e4cf4487b9b
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_BunBottom
+    second: {fileID: 2100000, guid: 3b1224b8c4c4d3e46b066e2308c29a95, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_BunTop
+    second: {fileID: 2100000, guid: e1857958502aaf84bb1798e68a812fca, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Cheese
+    second: {fileID: 2100000, guid: 9329b0bf8a547194ebc6e592f88b7ff8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Lettuce
+    second: {fileID: 2100000, guid: 42f18a1d76cd37e4d8ee88bed686c65e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Patty
+    second: {fileID: 2100000, guid: f1bfa526c855bd44abd7c3a957e070ff, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Sesame
+    second: {fileID: 2100000, guid: 4d07945e68f339347b50f987758edc80, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Tomato
+    second: {fileID: 2100000, guid: 4e39df05f02ff574698274c82e77219a, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +111,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

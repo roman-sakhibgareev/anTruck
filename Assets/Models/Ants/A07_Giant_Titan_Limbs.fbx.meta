@@ -3,7 +3,37 @@ guid: 5b65c010ca4dd174581347143d0e4269
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: A_Wound
+    second: {fileID: 2100000, guid: 1f101e449bc5c224288ddd09c4655844, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: G_TitanArmor.001
+    second: {fileID: 2100000, guid: 1e6043405bfab9743b3264eb654ad44c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: G_TitanBody.001
+    second: {fileID: 2100000, guid: 1253b831319d587479f260ad4e9d8aa3, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: G_TitanBone.001
+    second: {fileID: 2100000, guid: 4ff1de91eb631994cb1cf8221e5265eb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: G_TitanGlow.001
+    second: {fileID: 2100000, guid: 15b93afd3f218384b856a42ce83af535, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: G_TitanLeg.001
+    second: {fileID: 2100000, guid: a4e24c85d28c34d4f99bfea098936a9d, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +106,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

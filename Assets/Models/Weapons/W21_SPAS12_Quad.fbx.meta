@@ -3,7 +3,27 @@ guid: 54106ef1647891844b50275fceeedb26
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: T_BlackPaint.004
+    second: {fileID: 2100000, guid: 8e27d91cf60d10a42be594090b20af38, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: W_Gunmetal.008
+    second: {fileID: 2100000, guid: eebfc679b6be08349a38ce89247c0c77, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: W_Olive.008
+    second: {fileID: 2100000, guid: d6809584f9318024495e3451e5d5db34, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: W_Polymer.006
+    second: {fileID: 2100000, guid: 482dd5f01e2586b44988ebe3b71f5971, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +96,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

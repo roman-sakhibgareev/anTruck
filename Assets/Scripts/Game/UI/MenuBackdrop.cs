@@ -147,7 +147,7 @@ public partial class MenuBackdrop : MonoBehaviour
         RenderSettings.fogColor = FogColor;
         RenderSettings.fogDensity = FogDensity;
         RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-        RenderSettings.ambientLight = new Color(0.50f, 0.50f, 0.56f);
+        RenderSettings.ambientLight = new Color(0.50f, 0.50f, 0.56f) * Ps1Style.AmbMul;
 
         sun = RenderSettings.sun;
         if (sun == null)
@@ -160,7 +160,7 @@ public partial class MenuBackdrop : MonoBehaviour
             oldSunIntensity = sun.intensity;
             oldSunRotation = sun.transform.rotation;
             sun.color = new Color(1f, 0.88f, 0.72f);
-            sun.intensity = 1.3f;
+            sun.intensity = 1.3f * Ps1Style.SunMul;
             sun.transform.rotation = Quaternion.Euler(34f, 150f, 0f);
         }
     }

@@ -3,7 +3,42 @@ guid: 8994b389e619e244ba7867b1e06be622
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: A_Wound
+    second: {fileID: 2100000, guid: 1f101e449bc5c224288ddd09c4655844, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: G_HorrorArmor.001
+    second: {fileID: 2100000, guid: 498d9ee4d899c104b91abff75a78c913, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: G_HorrorBody.001
+    second: {fileID: 2100000, guid: 369312966338dd646bff6dac81dc0d84, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: G_HorrorBone.001
+    second: {fileID: 2100000, guid: f3ac482733323294fb5ab29a070412c1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: G_HorrorGlow.001
+    second: {fileID: 2100000, guid: 56c7cd5dec0137d499a69a7f5459c46c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: G_HorrorLeg.001
+    second: {fileID: 2100000, guid: ac144bc9c5b52ec479f54f866d06c316, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: G_HorrorRed.001
+    second: {fileID: 2100000, guid: 509289f43b685ab40a880d9da68c7448, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +111,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

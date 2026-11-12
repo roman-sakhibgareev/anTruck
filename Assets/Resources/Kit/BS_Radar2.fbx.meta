@@ -3,7 +3,32 @@ guid: f884bae9bb33955449e654c6511187c4
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: K_Beacon
+    second: {fileID: 2100000, guid: 4b4e41850c43af34ea61144cacbf9d4f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: K_Concrete
+    second: {fileID: 2100000, guid: dcd190c147ff6d64d8868cbec723a5db, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: K_Dark
+    second: {fileID: 2100000, guid: c06a360da96fa4f45bfe770617c1ab59, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: K_Hut
+    second: {fileID: 2100000, guid: 03cee458afb6f4e439b143cf62f33fe1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: K_Steel
+    second: {fileID: 2100000, guid: ea4bbf7c1da7ebb49aad148034ad0cf2, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +101,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

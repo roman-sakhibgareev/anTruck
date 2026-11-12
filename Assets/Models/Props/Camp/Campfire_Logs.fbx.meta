@@ -3,7 +3,32 @@ guid: 335420d57d217924c896ab5344683674
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Ash
+    second: {fileID: 2100000, guid: bf12346338a61414fa1cf46e087399f6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Bark
+    second: {fileID: 2100000, guid: 5f30d5cce37a0dd489d2b64be7ff1b8f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Burnt
+    second: {fileID: 2100000, guid: dc6c1e056298b2b42bd9f3000c96ae4f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Ember
+    second: {fileID: 2100000, guid: 3d55e784581249d4695bb730de0da03e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Rock
+    second: {fileID: 2100000, guid: cbf1e29b9f770b54bbfc35e819b82237, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +101,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

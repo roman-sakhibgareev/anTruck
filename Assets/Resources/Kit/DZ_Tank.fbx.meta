@@ -3,7 +3,27 @@ guid: 128db76659e02ac47b37badde850a624
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: DZ_Bolt
+    second: {fileID: 2100000, guid: 341a90f9db4b6e843aee156f76d861c0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: DZ_Dark
+    second: {fileID: 2100000, guid: 9569b7d6e8aba394096a3428fd19bb5d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: DZ_Edge
+    second: {fileID: 2100000, guid: 4a044ac3725b5b34ab75992a0e3f63f6, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: DZ_Paint
+    second: {fileID: 2100000, guid: a9170bc430046de4c932cf68b8b3b8d4, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +96,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

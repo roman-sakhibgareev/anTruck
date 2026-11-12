@@ -7,7 +7,7 @@ using UnityEngine;
 // Changing Version reimports every model once.
 public class Ps1ModelPostprocessor : AssetPostprocessor
 {
-    const uint Version = 7;   // 7: grunge baked into 64 px tiles (2x2 tile periods)
+    const uint Version = 8;   // 8: project UVs also when the remapped baked material already carries the style tile
     public override uint GetVersion() => Version;
 
     public static bool IsBakedPath(string path)
@@ -59,7 +59,9 @@ public class Ps1ModelPostprocessor : AssetPostprocessor
         {
             var mat = s < mats.Length ? mats[s] : null;
             if (mat == null) continue;
-            if (mat.HasProperty("_BaseMap") && mat.GetTexture("_BaseMap") != null) continue;
+            // A texture of its own keeps its UVs; the baked style tile (remapped material) does not count as one.
+            var own = mat.HasProperty("_BaseMap") ? mat.GetTexture("_BaseMap") : null;
+            if (own != null && !AssetDatabase.GetAssetPath(own).StartsWith("Assets/Resources/Style/")) continue;
             Ps1Style.PickTile(mat.name, out var tile, out float tiling, out _);
             if (tile == null) continue;
             foreach (int i in m.GetIndices(s))
@@ -182,7 +184,7 @@ static class ModelBake
         if (m == null) { m = new Material(src); m.name = key; AssetDatabase.CreateAsset(m, mp); }
         m.CopyPropertiesFromMaterial(src);
         m.shader = lit;
-        m.SetColor("_BaseColor", col);
+        m.SetColor("_BaseColor", Grade(col));
         m.SetTexture("_BaseMap", own != null ? own : tileTex);
         m.SetTextureScale("_BaseMap", Vector2.one);
         m.SetTextureOffset("_BaseMap", Vector2.zero);
@@ -198,6 +200,37 @@ static class ModelBake
         return m;
     }
 
+
+
+    // The old runtime shader graded its light (saturation 1.4, crushed darks, flat lambert); the baked look carries
+    // the same grade in the material colour: more saturated, slightly darker.
+    public static Color Grade(Color c)
+    {
+        float l = c.r * 0.299f + c.g * 0.587f + c.b * 0.114f;
+        const float sat = 1.3f, dark = 1.12f;
+        float R(float v) => Mathf.Pow(Mathf.Clamp01(l + (v - l) * sat), dark);
+        return new Color(R(c.r), R(c.g), R(c.b), c.a);
+    }
+
+    // Baked materials keep their source colour in the file name (..._RRGGBBAA[_T..][_E..][_A]): regrade them from it.
+    [MenuItem("Tools/PS1/Regrade Baked Materials")]
+    public static void Regrade()
+    {
+        int n = 0;
+        var rx = new System.Text.RegularExpressions.Regex(@"_([0-9A-F]{8})(?:_[TEA].*)?$");
+        foreach (var guid in AssetDatabase.FindAssets("t:Material", new[] { MatFolder.TrimEnd('/') }))
+        {
+            string path = AssetDatabase.GUIDToAssetPath(guid);
+            var mt = rx.Match(System.IO.Path.GetFileNameWithoutExtension(path));
+            if (!mt.Success) continue;
+            var m = AssetDatabase.LoadAssetAtPath<Material>(path);
+            if (m == null || !ColorUtility.TryParseHtmlString("#" + mt.Groups[1].Value, out var col)) continue;
+            m.SetColor("_BaseColor", Grade(col));
+            EditorUtility.SetDirty(m); n++;
+        }
+        AssetDatabase.SaveAssets();
+        Debug.Log($"[PS1] Regrade: {n} baked materials");
+    }
 
     // 64 px version of each 32 px tile: 2x2 tile periods with the chunky per-cell brightness grunge baked in
     // (what Ps1/Lit did at runtime: +-35 % per 4 px cell, 4 px = 0.6 m at 0.2 tiles/m).

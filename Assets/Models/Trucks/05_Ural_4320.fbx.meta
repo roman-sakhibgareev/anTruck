@@ -3,7 +3,62 @@ guid: 261f74939e9657b49976f03e1aa01385
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Body_Ural_4320
+    second: {fileID: 2100000, guid: 0ab5c8aa51c9657408e94f2955997490, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: T_BlackPaint
+    second: {fileID: 2100000, guid: cba11d1bafe48434bad852c84f330ab8, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: T_Chrome
+    second: {fileID: 2100000, guid: 2ef4aceb81c44f94ebe7450f7ac982b0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: T_Dark
+    second: {fileID: 2100000, guid: 1f8b923419a90de4491f070ca7c78969, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: T_Glass
+    second: {fileID: 2100000, guid: 989fea8e094aa324abbeca8d1cb94f76, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: T_Lamp
+    second: {fileID: 2100000, guid: f19bd1c601a8dc943b09a9e6df1562c1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: T_Lens
+    second: {fileID: 2100000, guid: 216f334776765344483226bfbd911c4c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: T_Metal
+    second: {fileID: 2100000, guid: cd547bb5b70c22c40a826afb6a1c408c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: T_RackSteel
+    second: {fileID: 2100000, guid: 35b720b49680c984588f8dd7058434c4, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: T_Red
+    second: {fileID: 2100000, guid: fb31b44fda0e78042833fb0ac30896f9, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: T_Tire
+    second: {fileID: 2100000, guid: 19918a8a455885941bc3b3a45899423c, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +131,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

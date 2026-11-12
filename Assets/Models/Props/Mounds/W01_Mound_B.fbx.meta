@@ -3,7 +3,32 @@ guid: 2d7b1a174edd4984f9ba850dbd91679b
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_MoundDark
+    second: {fileID: 2100000, guid: 6307564d9e2a2de4aac1f44cd0e536a1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_MoundDry
+    second: {fileID: 2100000, guid: 46e076e9dd210714fb9d254b51651aa5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_MoundPebble
+    second: {fileID: 2100000, guid: 9fc02f56e78c8d042a9e817715a0d1de, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_MoundSoil
+    second: {fileID: 2100000, guid: c73f1386d84039d4a9adc9505d0156e5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_MoundStick
+    second: {fileID: 2100000, guid: 35372ee4bac404e41af97735d15102aa, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +101,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

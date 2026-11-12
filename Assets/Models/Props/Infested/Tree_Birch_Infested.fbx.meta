@@ -3,7 +3,57 @@ guid: 0868c8c44ab98db468660218dbc37129
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H_Hole
+    second: {fileID: 2100000, guid: b4866634c9bd2b646a5e6e38f76da0b2, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H_Needles
+    second: {fileID: 2100000, guid: 2afd6ef2485ff8b42b30e2e48f6bf672, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H_Soil
+    second: {fileID: 2100000, guid: 2e3a61df371a9d24eb2867c38b6ece7a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H_SoilFresh
+    second: {fileID: 2100000, guid: 78d0c7a7daff1f44f965d61190e23ee0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H_Stone
+    second: {fileID: 2100000, guid: 956d87032b0003f459091a7c16f8c23e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: H_Twig
+    second: {fileID: 2100000, guid: b5790e0e7e8a3314081e991907223231, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_BirchBark
+    second: {fileID: 2100000, guid: bdf6afb832bdbc04eb806c5ac6bb9596, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_BirchDark
+    second: {fileID: 2100000, guid: e38d05fc6e688014cae15d71df317b07, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_LeafBirch
+    second: {fileID: 2100000, guid: bd09ef726db9a5b4ca9a98b8c0cb7b6a, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_LeafLight
+    second: {fileID: 2100000, guid: 8dbe418ee38562047afde8a6bb50ee33, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +126,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

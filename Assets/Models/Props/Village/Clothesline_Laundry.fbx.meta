@@ -3,7 +3,42 @@ guid: c9982df78739f504bb306b1efd14c543
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Cable
+    second: {fileID: 2100000, guid: 1d8b2aba7ec6b1a46910944d57a67604, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Linen_Blue
+    second: {fileID: 2100000, guid: 8e7453c6fecfbae449052a64556ef279, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Linen_Green
+    second: {fileID: 2100000, guid: 665e35462dca55e4ba69cf61ace6898c, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Linen_Red
+    second: {fileID: 2100000, guid: 17aeed59f10fd9f41a7d10f2c72d2bef, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Linen_White
+    second: {fileID: 2100000, guid: dd932eb2fe9a92e4290e134b57768ddd, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Linen_Yellow
+    second: {fileID: 2100000, guid: 6a04d48c275dadf4c82677edbcef7853, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_WoodDark
+    second: {fileID: 2100000, guid: 0d19c76ddac34264e9c05cd8bc631480, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +111,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

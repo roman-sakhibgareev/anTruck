@@ -3,7 +3,27 @@ guid: 0a3f38ad433cddd4bb6f5ccc182230c5
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: A_Eye_L
+    second: {fileID: 2100000, guid: c9ab22a8d7493a249b13a57c0c54c557, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: A_LChitinDark
+    second: {fileID: 2100000, guid: ed227f5ed4c97144396b14fd05331462, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: A_LChitinLeg
+    second: {fileID: 2100000, guid: 2b3147bbd9551624188fcefd1d748fc5, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: A_LSoldierArmor
+    second: {fileID: 2100000, guid: 89074d7843fc74b47a31449e9a9ec5f0, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -630,8 +650,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

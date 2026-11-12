@@ -3,7 +3,27 @@ guid: 5444638ffa576894096bced018fc2b74
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: A_ChitinDark.001
+    second: {fileID: 2100000, guid: ed8320b88f8d3064a99fc6348ef4d4c0, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: A_ChitinLeg.001
+    second: {fileID: 2100000, guid: 1a7db357e3304cf48944c3e29339120e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: A_SoldierArmor.001
+    second: {fileID: 2100000, guid: a2414e2ba4db6fb4fb88dfb905e34b78, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: A_Wound
+    second: {fileID: 2100000, guid: 1f101e449bc5c224288ddd09c4655844, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +96,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

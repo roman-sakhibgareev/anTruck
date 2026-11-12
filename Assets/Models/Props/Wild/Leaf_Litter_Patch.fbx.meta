@@ -3,7 +3,32 @@ guid: 9338b677f668ac640ae3cb53f07e8321
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_Bark
+    second: {fileID: 2100000, guid: 5f30d5cce37a0dd489d2b64be7ff1b8f, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_LeafDry
+    second: {fileID: 2100000, guid: 5439d8427420c6c49bb9818f6b01d835, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_LeafOrange
+    second: {fileID: 2100000, guid: 7c9121b641bdc3a4aa37f939bebfb3da, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_LeafRed
+    second: {fileID: 2100000, guid: 7de2d2c4c8db6584d9f61152830ded7e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: P_LeafYellow
+    second: {fileID: 2100000, guid: 7aedaa32aaebf4748a3f921cedf07446, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +101,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0

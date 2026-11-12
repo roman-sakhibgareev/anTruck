@@ -3,7 +3,72 @@ guid: b9e9cce224392af4883a4e2d48e9a55e
 ModelImporter:
   serializedVersion: 24600
   internalIDToNameTable: []
-  externalObjects: {}
+  externalObjects:
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Trailer_Amber
+    second: {fileID: 2100000, guid: b9c88d3d3815fa44ea2c06f6c0c0a4e7, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Trailer_Armor
+    second: {fileID: 2100000, guid: 54be20bffac86a945b8821fe19b5528b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Trailer_Black
+    second: {fileID: 2100000, guid: 152970777c43f234ab1ee10ea95b82ee, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Trailer_Canvas
+    second: {fileID: 2100000, guid: af94c28f89ba3db408b5e98d0b267d06, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Trailer_Hub
+    second: {fileID: 2100000, guid: 0974255308124e046b7693a8fbcbe3b1, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Trailer_Olive
+    second: {fileID: 2100000, guid: 51e0966319792eb4ea5ad59c4fa3cc49, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Trailer_OliveDark
+    second: {fileID: 2100000, guid: 61b79772c5af54942866fec98bf8c0cb, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Trailer_Plate
+    second: {fileID: 2100000, guid: 3a6ae0943efa50d4a92c4a4e3f3ef1fe, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Trailer_RedLamp
+    second: {fileID: 2100000, guid: 618447177958eda43adf7f37a1089b30, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Trailer_Steel
+    second: {fileID: 2100000, guid: 84671e798f6283e4ab93abdc8383cc0d, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Trailer_Stripe
+    second: {fileID: 2100000, guid: 5539f4d81fa98ff4085f245941f4906e, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Trailer_Tyre
+    second: {fileID: 2100000, guid: bad6bf91dc8839744a2acaa91ad6331b, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: Trailer_Wood
+    second: {fileID: 2100000, guid: c81f14fb5947d904d9da729581d6b2fd, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0
@@ -76,8 +141,8 @@ ModelImporter:
     useFileScale: 1
     strictVertexDataChecks: 0
   tangentSpace:
-    normalSmoothAngle: 60
-    normalImportMode: 0
+    normalSmoothAngle: 0
+    normalImportMode: 1
     tangentImportMode: 3
     normalCalculationMode: 4
     legacyComputeAllNormalsFromSmoothingGroupsWhenMeshHasBlendShapes: 0
