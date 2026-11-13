@@ -48,4 +48,17 @@ public partial class AnthillSystem
         }
         return pos;
     }
+
+    // A hill dug into a POI wrecks every building (or building section) under its dome, so it never sits inside a
+    // half-standing house. Called when the hill is founded and again when it grows.
+    void WreckBuildingsUnder(Vector3 pos, float radius)
+    {
+        var list = PoiSystem.Buildings;
+        for (int i = list.Count - 1; i >= 0; i--)
+        {
+            var pb = list[i];
+            if (pb == null || pb.Ruined) continue;
+            pb.DemolishWithin(pos, radius);
+        }
+    }
 }

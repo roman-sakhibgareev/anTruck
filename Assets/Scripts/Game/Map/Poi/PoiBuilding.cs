@@ -321,6 +321,32 @@ public class PoiBuilding : MonoBehaviour
         return s >= 4;
     }
 
+    // An anthill dug into the ground wrecks everything under its dome: sections (or the whole building) whose footprint
+    // reaches within 'radius' of the world point collapse completely. Returns true when anything was wrecked.
+    public bool DemolishWithin(Vector3 center, float radius)
+    {
+        if (Ruined) return false;
+        bool any = false;
+        if (!Sectioned)
+        {
+            Vector3 d = transform.position - center; d.y = 0f;
+            if (d.magnitude > radius + Mathf.Min(Spec.width, Spec.depth) * 0.5f) return false;
+            return Hurt(MaxHp * 2f, Center, Vector3.up);
+        }
+        for (int k = 0; k < secCount; k++)
+        {
+            if (secStage[k] >= 4) continue;
+            Vector3 sc = transform.TransformPoint(new Vector3(SecX(k), 0f, 0f));
+            Vector3 d = sc - center; d.y = 0f;
+            if (d.magnitude > radius + secW * 0.5f + Spec.depth * 0.25f) continue;
+            Vector3 wp = transform.TransformPoint(new Vector3(SecX(k), PoiGeometry.Y0 + height * 0.5f, 0f));
+            if (Ruined) break;
+            Hurt(MaxHp * 2f, wp, Vector3.up);
+            any = true;
+        }
+        return any;
+    }
+
     // Puts it at an HP (save restore / debug), without effects.
     public void ResetTo(float hp)
     {

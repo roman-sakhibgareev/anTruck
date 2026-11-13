@@ -1148,8 +1148,7 @@ public partial class AnthillSystem : MonoBehaviour
         // A new hill founded inside a POI building wrecks it (the hill is dug into and through it).
         if (id == 0 && !hive)
         {
-            var pb = PoiSystem.Nearest(pos);
-            if (pb != null && FlatDistance(pb.transform.position, pos) < 6f) pb.Hurt(pb.MaxHp * 0.6f, pb.Center, Vector3.up);
+            WreckBuildingsUnder(pos, Mathf.Max(h.radius, 5f));
         }
         if (queenHealth > 0f) h.queenHealth = Mathf.Min(queenHealth, h.queenMaxHealth);
         UpdateAnthillState(h);
@@ -1191,6 +1190,7 @@ public partial class AnthillSystem : MonoBehaviour
         var stats = LevelOf(h, level);
         if (!h.abomination && h.level != level) RemapMounds(h, h.level, level);
         float oldMax = h.maxHealth, oldQueenMax = h.queenMaxHealth;
+        bool grew = h.level != level && h.level > 0;
         h.level = level;
         // A level-up adds the extra health on top of what is left.
         h.maxHealth = stats.health * Evolution.HpMult(h.tier);
@@ -1199,6 +1199,7 @@ public partial class AnthillSystem : MonoBehaviour
         h.queenHealth = oldQueenMax > 0f ? h.queenHealth + (h.queenMaxHealth - oldQueenMax) : h.queenMaxHealth;
         if (h.queenAnt != null) SyncQueenAnt(h);
         h.radius = stats.Diameter * 0.5f;
+        if (grew && !h.abomination) WreckBuildingsUnder(h.position, h.radius);   // a growing dome swallows what stands under it
         h.view.SetLevel(stats);
         UpdateAnthillState(h);
     }
