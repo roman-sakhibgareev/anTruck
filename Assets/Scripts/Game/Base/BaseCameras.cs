@@ -27,6 +27,7 @@ public class BaseCameras : MonoBehaviour
     BaseDefense defense;
     GameObject root;
     Renderer[] lamps = new Renderer[0];
+    Transform[] heads = new Transform[0];       // same order as Installed(i); the active one is hidden so it does not block the view
     Material steel, dark, redLamp;
 
     public int Tier { get; private set; }
@@ -129,6 +130,8 @@ public class BaseCameras : MonoBehaviour
         var gm = GameManager.Instance;
         bool usable = Tier > 0 && gm != null && gm.IsStarted && !gm.IsDefeated;
         if (Active && !usable) Active = false;
+        for (int i = 0; i < heads.Length; i++)
+            if (heads[i] != null) heads[i].gameObject.SetActive(!(Active && i == index));
         if (!usable) return;
         for (int i = 0; i < lamps.Length; i++)
             if (lamps[i] != null) lamps[i].enabled = Mathf.Repeat(Time.time + i * 0.37f, 2f) < 0.25f;
@@ -212,6 +215,7 @@ public class BaseCameras : MonoBehaviour
         root = new GameObject("BaseCameras");
         root.transform.SetParent(defense.transform, false);
         var lampList = new System.Collections.Generic.List<Renderer>();
+        var headList = new System.Collections.Generic.List<Transform>();
         for (int i = 0; i < mounts.Length; i++)
         {
             var m = mounts[i];
@@ -227,12 +231,14 @@ public class BaseCameras : MonoBehaviour
             head.SetParent(post, false);
             head.localPosition = new Vector3(0f, PoleHeight + 0.4f, 0f);
             head.localRotation = Quaternion.Euler(14f, 0f, 0f);
+            headList.Add(head);
             Prim(PrimitiveType.Cube, "Body", head, new Vector3(0f, 0f, 0.1f), new Vector3(0.55f, 0.5f, 1.1f), steel);
             Prim(PrimitiveType.Cylinder, "Lens", head, new Vector3(0f, 0f, 0.72f), new Vector3(0.36f, 0.08f, 0.36f), dark).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
             Prim(PrimitiveType.Cube, "Visor", head, new Vector3(0f, 0.32f, 0.2f), new Vector3(0.62f, 0.05f, 1.3f), dark);
             lampList.Add(Prim(PrimitiveType.Sphere, "RecLamp", head, new Vector3(0.18f, 0.2f, 0.62f), Vector3.one * 0.12f, redLamp).GetComponent<Renderer>());
         }
         lamps = lampList.ToArray();
+        heads = headList.ToArray();
         Count = lamps.Length;
     }
 
@@ -241,6 +247,7 @@ public class BaseCameras : MonoBehaviour
         if (root != null) Destroy(root);
         root = null;
         lamps = new Renderer[0];
+        heads = new Transform[0];
         Count = 0;
     }
 
