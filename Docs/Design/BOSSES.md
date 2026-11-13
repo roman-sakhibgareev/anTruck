@@ -25,3 +25,4 @@ Status: implemented, compiles, partly play-tested (arena, escorts, attacks, modu
 ## Implementation log
 - 2026-11-12: first full implementation, 6 FBX models, first Play test on the test polygon.
 - 2026-11-12 (2): FBX export used bake_space_transform=True, which left rotated/mis-positioned child nodes (parts floated apart in Unity). Scripts now export with bake False and `BossModelFix.Normalize` bakes node rotation into meshes at spawn (identity hierarchy). Meshes are readable via `BossModelPostprocessor`. Added gestation + cocoon, map icon `MapIcon.Boss`, immune-text throttle, B3 wing redo. Models are original low-poly (5-8k tris), shaded by the global PS1 shader like every other model.
+- 2026-11-13: F1 overlay tab "Боссы" (pick boss 1-6, spawn 60/120 m ahead, kill, set HP, clear, polygon teleport).

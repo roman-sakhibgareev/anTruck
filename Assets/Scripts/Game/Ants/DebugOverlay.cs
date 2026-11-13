@@ -34,7 +34,7 @@ public class DebugOverlay : MonoBehaviour
     CardTier? DebugTier => debugTier < 0 ? (CardTier?)null : (CardTier)debugTier;
     int debugAffix;
     int debugDebris;
-    int debugPoi; int debugSecret;
+    int debugPoi; int debugSecret; int debugBoss;
     int debugPerk;
     int debugWeapon;
     int debugHidden;
@@ -250,6 +250,17 @@ public class DebugOverlay : MonoBehaviour
         AddButton(() => "Убрать всех выживших", () => TownSystem.Instance?.DebugClearPerks());
         AddButton(() => "Открыть все ракетные тайники", () => TownSystem.Instance?.DebugUnlockAllWeapons());
 
+        Group("Боссы");
+        AddStepper(() => $"Босс {debugBoss + 1}: {BossDefs.All[debugBoss].nameRu}",
+            () => debugBoss = Mathf.Max(0, debugBoss - 1), () => debugBoss = Mathf.Min(BossDefs.Count - 1, debugBoss + 1));
+        AddButton(() => "Призвать босса (120 м впереди)", () => DebugOptions.SpawnBoss(debugBoss, 120f));
+        AddButton(() => "Призвать босса (60 м впереди)", () => DebugOptions.SpawnBoss(debugBoss, 60f));
+        AddButton(() => "Убить босса", DebugOptions.KillBoss);
+        AddButton(() => "HP босса: 10%", () => DebugOptions.SetBossHp(0.1f));
+        AddButton(() => "HP босса: 50%", () => DebugOptions.SetBossHp(0.5f));
+        AddButton(() => "HP босса: 100%", () => DebugOptions.SetBossHp(1f));
+        AddButton(() => "Убрать всех боссов", DebugOptions.ClearBosses);
+        AddButton(() => "→ полигон (плоская сетка)", () => TestPolygon.TeleportTruck(options));
         Group("Муравьи");
         AddStepper(() => $"Аффикс: {Elites.Title(Elites.All[debugAffix])}", () => debugAffix = (debugAffix + Elites.All.Length - 1) % Elites.All.Length, () => debugAffix = (debugAffix + 1) % Elites.All.Length);
         AddButton(() => "+ элита с этим аффиксом", () => options.SpawnElite(1, Elites.All[debugAffix]));
