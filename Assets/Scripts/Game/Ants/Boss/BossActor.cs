@@ -327,17 +327,19 @@ public partial class BossActor : MonoBehaviour
         return n;
     }
 
+    int guardCycle;   // walks the boss's guard list so every kind shows up
+
     public void SpawnEscorts(int count)
     {
         var ants = GameManager.Instance.ants;
         int tier = Mathf.Max(0, def.tier);
-        var pool = BossDefs.EscortPool(def.kind);
+        var pool = BossDefs.Guards(def.kind);
         count = Mathf.Min(count, Mathf.Max(0, 26 - EscortCount()));
         for (int i = 0; i < count; i++)
         {
             float a = Random.Range(0f, 360f) * Mathf.Deg2Rad;
             Vector3 p = Pos + new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)) * Random.Range(def.collisionRadius + 4f, def.collisionRadius + 16f);
-            var ant = ants.SpawnLoose(pool[i % pool.Length], p, tier, true);
+            var ant = ants.SpawnGuard(pool[guardCycle++ % pool.Length], p, tier);
             if (ant != null) escorts.Add((ant, ant.id));
             BossFx.Puff(p, new Color(0.5f, 0.4f, 0.3f), 8, 3f, 0.6f, 0.7f);
         }

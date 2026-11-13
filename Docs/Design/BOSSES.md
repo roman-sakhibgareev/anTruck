@@ -23,6 +23,21 @@ Status: implemented, compiles, partly play-tested (arena, escorts, attacks, modu
 - Music relies on the existing fight mood.
 - Bosses 2-6 and the reward flow are only lightly play-tested.
 
+## Guards
+Each boss brings its own brood: `BossDefs.Guards(kind)` lists `BossGuardDef`s (Russian name, existing ant role as the body, tint, accent, scale, `GuardPart` flags); `BossActor.SpawnEscorts` cycles the list for hatch escorts, phase roars and Summon attacks. `AntManager.SpawnGuard` = `SpawnLoose` + name (shown on the elite marker), scale (multiplies `eliteScale`) and body colour; same AI as normal ants.
+- Body colour: the ant skin is `_BaseColor` x green chitin texture, so a tint alone cannot make blue/bone guards. `BossGuardLook.BodyBlock` puts a greyscale, brightened copy of the chitin texture (read back through a RenderTexture) plus the tint into per-material blocks on chitin slots only (eyes keep theirs). `ApplyTint` routes guards to `BossGuardLook.ApplyBody`.
+- Parts: primitives in the model's own units (`AntRole.modelSize`), one inactive template per guard kind, instanced under the visual. Shield bodies get no parts (their modelSize includes the disc, parts floated).
+- Pool safety: `ReleaseVisual` and the limb-rig swap call `BossGuardLook.Detach` (clears per-material blocks, unparents parts at once); rig swap re-attaches.
+
+| Boss | Guards |
+|---|---|
+| Бронежук | Бронежучок (soldier, back plates + horn), Щитоносец Бронежука (shield) |
+| Плеватель | Пузырник (spitter, acid sac) |
+| Королева-мать | Яйценос (soldier, egg pod + crown), Личинка (pale worker) |
+| Ткач | Паучок (hopper, extra legs + eyes) |
+| Жнец | Серпень (black leafcutter, red mantis scythes) |
+| Левиафан | Костяной (bone soldier, spikes), Костяной щитоносец, Костяной взрывник |
+
 ## Implementation log
 - 2026-11-12: first full implementation, 6 FBX models, first Play test on the test polygon.
 - 2026-11-12 (2): FBX export used bake_space_transform=True, which left rotated/mis-positioned child nodes (parts floated apart in Unity). Scripts now export with bake False and `BossModelFix.Normalize` bakes node rotation into meshes at spawn (identity hierarchy). Meshes are readable via `BossModelPostprocessor`. Added gestation + cocoon, map icon `MapIcon.Boss`, immune-text throttle, B3 wing redo. Models are original low-poly (5-8k tris), shaded by the global PS1 shader like every other model.
@@ -30,3 +45,4 @@ Status: implemented, compiles, partly play-tested (arena, escorts, attacks, modu
 - 2026-11-13 (2): random boss per reached tier from the unused pool, saved (`usedMask`, `handledTier`, `pendingKind`; old saves migrate), stats adapt to the spawn tier. Not compiled in editor / not play-tested.
 - 2026-11-14: fixes. BossHud now DontDestroyOnLoad (scene reload killed the bar). Boss puppet is skipped by the ant update loop, so fire/poison/bleed never ticked: loop now runs UpdateStatus for it. Ironback Топот: OnBoss circle (r8, maxRange 22) instead of a leading circle on the truck up to 45 m; Дрожь земли: length 55->26, speed 13, telegraph shows full range. Not compiled / not play-tested.
 - 2026-11-14 (2): modules are now parts of the HP pool: a hit on an intact module damages the module and the core by amount*armor (was: module soaks, 8% leaks). Fire/poison/bleed (AntManager.BypassDisc) hit the core at full strength. Effective total HP dropped from ~core*1.45 to core*1.0 (fights shorter, coreHp not retuned). GameTime (time of day, HUD timer, director timers) stops while AntManager.BossFreeze. BossHud clears on sceneLoaded and hides when the boss is destroyed. Escorts per boss from BossDefs.EscortPool (Summon too; summonRole unused). Offline compile OK, not play-tested.
+- 2026-11-14 (3): boss-themed guards (see Guards). Play-tested on the polygon: colours, parts, pool reuse (no leftover parts/colour/scale), limb-rig swap. Fixed: Attach cleared the body colour; guard scale overwrote the leafcutter 1.15 (now multiplies). Not tested in a full boss fight.

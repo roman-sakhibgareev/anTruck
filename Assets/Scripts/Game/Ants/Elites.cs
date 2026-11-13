@@ -310,7 +310,7 @@ public class EliteMarkers
             for (int i = 0; i < alive.Count; i++)
             {
                 var a = alive[i];
-                if ((a.affixes == EliteAffix.None && a.stolen == 0) || !a.alive || a.Hidden) continue;
+                if ((a.affixes == EliteAffix.None && a.stolen == 0 && a.guard == null) || !a.alive || a.Hidden) continue;
                 if ((a.position - from).sqrMagnitude > range * range) continue;
                 Vector3 screen = cam.WorldToScreenPoint(a.position + Vector3.up * (a.role.Height * a.eliteScale + 1.5f + Mathf.Max(0f, a.yOffset)));
                 if (screen.z <= 0f) continue;

@@ -65,6 +65,20 @@ public class BossModuleDef
     public Color burstColor = new Color(0.4f, 1f, 0.2f);
 }
 
+[System.Flags]
+public enum GuardPart { None = 0, Plates = 1, Plate = 2, Horn = 4, Sac = 8, EggPod = 16, Crown = 32, SpiderLegs = 64, Eyes = 128, Scythes = 256, BoneSpikes = 512 }
+
+// A boss guard kind: an existing ant body re-coloured, with boss parts attached (BossGuardLook).
+public class BossGuardDef
+{
+    public string nameRu;
+    public AntRoleType role;
+    public Color tint;          // body colour
+    public Color accent;        // colour of the attached parts
+    public float scale = 1f;
+    public GuardPart parts;
+}
+
 public class BossDef
 {
     public BossKind kind;
@@ -99,19 +113,32 @@ public static class BossDefs
     public const int Count = 6;
     public static BossDef Get(BossKind k) => All[(int)k];
 
-    // Guard ants per boss: each boss brings its own mix of ant kinds (escorts, phase roars and summon calls draw from it).
-    public static AntRoleType[] EscortPool(BossKind k)
+    // Boss guards: each boss brings its own brood (escorts, phase roars and summon calls draw from it, cycling the list).
+    // An existing ant body in the boss tint with procedural boss parts on it (BossGuardLook); same AI as a normal ant.
+    static BossGuardDef[][] guards;
+    public static BossGuardDef[] Guards(BossKind k)
     {
-        switch (k)
-        {
-            case BossKind.Ironback: return new[] { AntRoleType.Shield, AntRoleType.Soldier, AntRoleType.Soldier };
-            case BossKind.Spitter: return new[] { AntRoleType.Spitter, AntRoleType.Spitter, AntRoleType.Light };
-            case BossKind.Matron: return new[] { AntRoleType.Soldier, AntRoleType.Light, AntRoleType.Worker };
-            case BossKind.Weaver: return new[] { AntRoleType.Hopper, AntRoleType.Burrower, AntRoleType.Light };
-            case BossKind.Reaper: return new[] { AntRoleType.Leafcutter, AntRoleType.Exploder, AntRoleType.Leafcutter };
-            case BossKind.Leviathan: return new[] { AntRoleType.Soldier, AntRoleType.Shield, AntRoleType.Spitter, AntRoleType.Exploder };
-            default: return new[] { AntRoleType.Soldier };
-        }
+        if (guards == null) BuildGuards();
+        return guards[(int)k];
+    }
+
+    static BossGuardDef G(string name, AntRoleType role, Color tint, float scale, GuardPart parts, Color accent)
+        => new BossGuardDef { nameRu = name, role = role, tint = tint, scale = scale, parts = parts, accent = accent };
+
+    static void BuildGuards()
+    {
+        guards = new BossGuardDef[Count][];
+        Color green = new Color(0.32f, 0.55f, 0.22f), greenPlate = new Color(0.22f, 0.4f, 0.16f);
+        var beetle = G("Бронежучок", AntRoleType.Soldier, green, 1.15f, GuardPart.Plates | GuardPart.Horn, greenPlate);
+        guards[(int)BossKind.Ironback] = new[] { beetle, beetle, G("Щитоносец Бронежука", AntRoleType.Shield, green, 1f, GuardPart.None, greenPlate) };
+        guards[(int)BossKind.Spitter] = new[] { G("Пузырник", AntRoleType.Spitter, new Color(0.3f, 0.45f, 0.85f), 1f, GuardPart.Sac, new Color(0.55f, 0.8f, 1f)) };
+        var eggs = G("Яйценос", AntRoleType.Soldier, new Color(0.85f, 0.62f, 0.2f), 1.1f, GuardPart.EggPod | GuardPart.Crown, new Color(1f, 0.95f, 0.8f));
+        guards[(int)BossKind.Matron] = new[] { eggs, eggs, G("Личинка", AntRoleType.Worker, new Color(1f, 0.92f, 0.65f), 0.85f, GuardPart.None, Color.white) };
+        guards[(int)BossKind.Weaver] = new[] { G("Паучок", AntRoleType.Hopper, new Color(0.75f, 0.18f, 0.15f), 1f, GuardPart.SpiderLegs | GuardPart.Eyes, new Color(0.35f, 0.06f, 0.05f)) };
+        guards[(int)BossKind.Reaper] = new[] { G("Серпень", AntRoleType.Leafcutter, new Color(0.12f, 0.1f, 0.12f), 1.05f, GuardPart.Scythes, new Color(0.85f, 0.15f, 0.15f)) };
+        Color bone = new Color(0.92f, 0.9f, 0.82f), boneDark = new Color(0.7f, 0.66f, 0.55f);
+        var bones = G("Костяной", AntRoleType.Soldier, bone, 1.3f, GuardPart.BoneSpikes, boneDark);
+        guards[(int)BossKind.Leviathan] = new[] { bones, G("Костяной щитоносец", AntRoleType.Shield, bone, 1.1f, GuardPart.None, boneDark), bones, G("Костяной взрывник", AntRoleType.Exploder, bone, 1f, GuardPart.None, boneDark) };
     }
     // A copy of the boss tuned for the evolution tier it is born at. Numbers in the definitions are for the boss's native tier;
     // HP / damage follow the ant multipliers of Evolution, cast times and speed shrink as the ants get faster (BOSSES.md).

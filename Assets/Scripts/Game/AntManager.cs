@@ -59,6 +59,8 @@ public partial class AntManager : MonoBehaviour
         public bool dummy;   // test dummy: stands still, takes hits (numbers, status effects) but never loses health
         public BossActor boss;   // set on a boss puppet (BOSSES.md): driven by BossActor, not by the ant AI
         public bool escort;      // boss escort: keeps fighting while the rest of the world is frozen
+        public BossGuardDef guard;       // boss guard kind (themed look + name), null for normal ants
+        public GameObject guardParts;    // its attached boss parts (BossGuardLook), child of the visual
         public bool frozen;      // frozen by a boss fight (skips its update)
         public int index;
         public AntGroup group;
@@ -2166,6 +2168,7 @@ public partial class AntManager : MonoBehaviour
         }
         // Stripes are baked into per-tier textures (AntStripes): a material swap, the block only carries colour tints.
         if (!flash) AntStripes.Apply(a.renderers, a.tier, (a.GetHashCode() & 0x7fffffff) % StripeVariants);
+        if (a.guard != null) { BossGuardLook.ApplyBody(a, a.eliteBlock, flash ? flashBlock : null); return; }
         var block = flash ? flashBlock : a.eliteBlock;
         foreach (var r in a.renderers) r.SetPropertyBlock(block);
     }
@@ -3626,7 +3629,8 @@ public partial class AntManager : MonoBehaviour
         if (visualPool.TryGetValue(key, out var stack) && stack.Count > 0) go = stack.Pop();
         if (go == null) go = CreateModel(a.role, true);
         go.transform.SetPositionAndRotation(old.transform.position, old.transform.rotation);
-        // Old visual back to the plain pool.
+        // Old visual back to the plain pool (boss guard parts move to the new visual below).
+        BossGuardLook.Detach(a);
         foreach (var r in a.renderers) r.SetPropertyBlock(null);
         if (a.eliteScale != 1f) old.transform.localScale /= a.eliteScale;
         old.SetActive(false);
@@ -3641,6 +3645,7 @@ public partial class AntManager : MonoBehaviour
         a.limbs.ResetLimbs();
         a.renderers = go.GetComponentsInChildren<Renderer>(true);
         if (a.eliteScale != 1f) go.transform.localScale *= a.eliteScale;
+        BossGuardLook.Attach(a);
         a.rigged = true;
         a.lodGroup = go.GetComponent<LODGroup>();
         go.SetActive(true);
@@ -3821,6 +3826,7 @@ public partial class AntManager : MonoBehaviour
         a.dummy = false;
         a.boss = null;
         a.escort = false;
+        a.guard = null;
         a.frozen = false;
         a.group = null;
         a.alive = true;
@@ -4014,6 +4020,7 @@ public partial class AntManager : MonoBehaviour
     {
         if (a.visual == null) return;
         if (a.role.isBoss) { Destroy(a.visual); a.visual = null; a.transform = null; a.renderers = null; return; }
+        BossGuardLook.Detach(a);
         if (a.carrying) DropLootNow(a);
         if (a.thiefLoot != null)
         {
