@@ -96,6 +96,7 @@ public class BossHud : MonoBehaviour
             chip.rectTransform.sizeDelta = new Vector2(w - 8f, 22f);
             var l = SovietUI.Body("L", chip.transform, SovietUI.Size.Hint, TextAnchor.MiddleCenter, Color.white);
             UIFactory.Stretch(l.rectTransform);
+            l.supportRichText = true;   // broken parts are struck through with <s>
             chips.Add(chip); chipLabels.Add(l);
         }
     }

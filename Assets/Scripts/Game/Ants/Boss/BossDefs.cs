@@ -142,7 +142,7 @@ public static class BossDefs
     }
     // One HP formula for every boss (any boss can be picked for any tier): base * evolution stage + truck DPS * fight length,
     // times ant anger (Director pressure, F1 anger slider). Evaluated when the boss is born.
-    public const float BaseHp = 16000f, FightSeconds = 25f;
+    public const float BaseHp = 10000f, FightSeconds = 25f;
     public static float CoreHp(int tier)
     {
         var gm = GameManager.Instance;

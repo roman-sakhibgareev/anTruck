@@ -169,7 +169,9 @@ public partial class BossActor : MonoBehaviour
         foreach (var m in modules)
         {
             float delta = Mathf.Abs(Mathf.DeltaAngle(ang, m.centerAngle));
-            if (delta <= m.def.halfAngle && delta < bestDelta && !m.broken) { hit = m; bestDelta = delta; }
+            if (delta > m.def.halfAngle || m.broken) continue;
+            // Same direction (Ironback's horn and front plate both sit on the nose): the narrower, more specific part is hit first.
+            if (hit == null || delta < bestDelta - 0.5f || (delta <= bestDelta + 0.5f && m.def.halfAngle < hit.def.halfAngle)) { hit = m; bestDelta = delta; }
         }
         float core;
         if (AntManager.BypassDisc)
