@@ -235,11 +235,21 @@ public static class WorldActions
         return true;
     }
 
+    public static bool TryResearchMk2(int playerId)
+    {
+        var defense = DefenseFor(playerId, out var game);
+        var cc = defense != null ? defense.Command : null;
+        if (cc == null || !cc.Built || cc.Mk2Researched || !game.baseController.TrySpend(BaseUpgrades.Mk2ResearchPrice)) return false;
+        cc.SetMk2Researched(true);
+        game.Save();
+        return true;
+    }
+
     public static bool TryBuyWarhead(int playerId, WarheadKind kind = WarheadKind.Nuke)
     {
         var defense = DefenseFor(playerId, out var game);
         var cc = defense != null ? defense.Command : null;
-        if (cc == null || !cc.Built || cc.Stock(kind) >= WarheadInfo.MaxStock(kind) || !game.baseController.TrySpend(WarheadInfo.Price(kind))) return false;
+        if (cc == null || !cc.Built || (WarheadInfo.IsMk2(kind) && !cc.Mk2Researched) || cc.Stock(kind) >= WarheadInfo.MaxStock(kind) || !game.baseController.TrySpend(WarheadInfo.Price(kind))) return false;
         cc.AddWarhead(kind);
         game.Save();
         return true;

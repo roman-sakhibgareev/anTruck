@@ -113,6 +113,7 @@ public class BaseState
     // COMMAND_CENTER_NUKE.md: old saves lack these (building not built, no warheads, no cooldown).
     public bool commandCenter;
     public bool fieldUplink;         // strikes can be called away from the base (old saves: false)
+    public bool mk2Research;         // Mk2 warheads researched (old saves: true when any Mk2 stock exists, see CommandCenter.Restore)
     public int nukeWarheads;
     public int iskanderWarheads;     // WarheadKind.Iskander stock (old saves: 0)
     public int clusterWarheads;      // WarheadKind.Cluster stock (old saves: 0)

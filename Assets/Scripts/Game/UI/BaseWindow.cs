@@ -34,6 +34,7 @@ public partial class BaseWindow
     readonly RectTransform scrollBar;
     RectTransform sticky, viewRect;       // sticky strip above the scrolling list (Towers page: picker + summary)
     bool useSticky;
+    int warheadGen;                       // Command page rockets list: 0 = Mk1, 1 = Mk2
     readonly ScrollRect scroll;
 
     int tab = PageOverview, tower, lastSignature = int.MinValue;

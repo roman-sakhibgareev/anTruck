@@ -34,6 +34,8 @@ public class CommandCenter : MonoBehaviour
     // Field uplink upgrade: strikes can be called from anywhere, not only at the base.
     public bool FieldUplink { get; private set; }
     public void SetFieldUplink(bool on) => FieldUplink = on;
+    public bool Mk2Researched { get; private set; }
+    public void SetMk2Researched(bool on) => Mk2Researched = on;
     // Warhead stock per kind (WarheadKind index) and the kind the next launch uses.
     readonly int[] stock = new int[WarheadInfo.Count];
     public WarheadKind Selected = WarheadKind.Nuke;
@@ -79,6 +81,11 @@ public class CommandCenter : MonoBehaviour
         if (on) BuildModel(); else DestroyModel();
     }
 
+    // The command center's own radar tower; it only appears once the base radar is bought (BaseRadar drives this).
+    GameObject radarNew;
+    public bool HasRadarModel => root != null && radarNew != null;
+    public void SetRadarShown(bool on) { if (radarNew != null) radarNew.SetActive(on); }
+
     public void FinishCooldown(WarheadKind k) => cooldown[(int)k] = 0f;
 
     public void AddWarhead(WarheadKind k) => stock[(int)k] = Mathf.Min(WarheadInfo.MaxStock(k), stock[(int)k] + 1);
@@ -88,6 +95,7 @@ public class CommandCenter : MonoBehaviour
         CancelFlight();
         SetBuilt(false);
         FieldUplink = false;
+        Mk2Researched = false;
         for (int i = 0; i < stock.Length; i++) stock[i] = 0;
         System.Array.Clear(cooldown, 0, cooldown.Length);
         TargetingRequested = false;
@@ -99,6 +107,7 @@ public class CommandCenter : MonoBehaviour
     {
         state.commandCenter = Built;
         state.fieldUplink = FieldUplink;
+        state.mk2Research = Mk2Researched;
         state.nukeWarheads = stock[0];
         state.iskanderWarheads = stock[1];
         state.clusterWarheads = stock[2];
@@ -126,6 +135,8 @@ public class CommandCenter : MonoBehaviour
             stock[i] = state.mk2Warheads != null && state.mk2Warheads.Length > i - 3 ? Mathf.Clamp(state.mk2Warheads[i - 3], 0, WarheadInfo.MaxStock(kind)) : 0;
             cooldown[i] = state.mk2Cooldowns != null && state.mk2Cooldowns.Length > i - 3 ? Mathf.Clamp(state.mk2Cooldowns[i - 3], 0f, WarheadInfo.Cooldown(kind)) : 0f;
         }
+        Mk2Researched = state.mk2Research || stock[3] > 0 || stock[4] > 0 || stock[5] > 0;
+        if (!Mk2Researched && WarheadInfo.IsMk2(Selected)) Selected = WarheadKind.Nuke;
     }
 
     // ---------- Checks ----------
@@ -722,6 +733,10 @@ public class CommandCenter : MonoBehaviour
         if (dish != null) { foreach (var r in dish.GetComponentsInChildren<Renderer>(true)) r.enabled = false; }
         var go = Instantiate(prefab, root.transform, false);
         go.name = "CC_RadarNew";
+        radarNew = go;
+        bool bought = BaseRadar.Instance != null && BaseRadar.Instance.Tier > 0;
+        go.SetActive(bought);
+        if (bought) BaseRadar.Instance.DropOwnModel();
         go.transform.position = new Vector3(ob.center.x, ob.min.y, ob.center.z);
         go.transform.rotation = Quaternion.identity;
         dish = null;
@@ -915,6 +930,7 @@ public class CommandCenter : MonoBehaviour
         if (root != null) Destroy(root);
         root = null;
         dish = hatchA = hatchB = null;
+        radarNew = null;
         dishWorldSpin = false;
         pit = null;
         beacon = null;

@@ -211,6 +211,8 @@ public class MinimapUI : MonoBehaviour
             var k = (WarheadKind)i;
             float cd = cc.CooldownOf(k);
             kindLabels[i].text = (k == sel ? "► " : "") + ShortName(k) + "\n" + cc.Stock(k) + " шт" + (cd > 0f ? " " + CommandCenter.FormatTime(cd) : cc.Stock(k) > 0 ? " готов" : "");
+            bool researched = !WarheadInfo.IsMk2(k) || cc.Mk2Researched;
+            kindButtons[i].gameObject.SetActive(researched);
             kindButtons[i].interactable = !cc.Flying;
         }
         float left = cc.CooldownOf(sel);

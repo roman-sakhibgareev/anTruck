@@ -65,6 +65,7 @@ public static class BaseUpgrades
     // ---------- Command center / mini-nuke (Docs/Design/COMMAND_CENTER_NUKE.md) ----------
     public static int CommandCenterPrice => Balance.Price(3750);     // the building
     public static int FieldUplinkPrice => Balance.Price(2250);       // call strikes away from the base
+    public static int Mk2ResearchPrice => Balance.Price(3000);       // unlocks the three Mk2 warheads
     public static int WarheadPrice => WarheadInfo.Price(WarheadKind.Nuke);   // (kept for old callers)
     public const int MaxWarheads = 3;                   // largest stock of one kind (see WarheadInfo.MaxStock)
     public const float NukeCooldown = 600f;             // longest reload, seconds of game time (see WarheadInfo.Cooldown)

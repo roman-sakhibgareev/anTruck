@@ -272,6 +272,9 @@ public class BaseRadar : MonoBehaviour
     {
         Mats();
         DestroyModel();
+        // The command center has its own radar tower: reveal that one instead of a second standalone model.
+        var cc = CommandCenter.Instance;
+        if (cc != null && cc.HasRadarModel) { cc.SetRadarShown(true); return; }
         root = new GameObject("BaseRadar");
         root.transform.SetParent(defense.transform, false);
         root.transform.localPosition = RadarLocal;
@@ -329,8 +332,17 @@ public class BaseRadar : MonoBehaviour
         return null;
     }
 
+    // Called by the command center when its own radar tower appears after this one built a standalone model.
+    public void DropOwnModel()
+    {
+        if (root == null) return;
+        Destroy(root);
+        root = null; dish = null; beacon = null;
+    }
+
     void DestroyModel()
     {
+        if (CommandCenter.Instance != null) CommandCenter.Instance.SetRadarShown(false);
         if (root != null) Destroy(root);
         root = null;
         dish = null;

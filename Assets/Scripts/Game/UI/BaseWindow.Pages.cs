@@ -233,7 +233,7 @@ public partial class BaseWindow
             bool broken = t.structure != null && t.structure.destroyed;
             label.text = (i + 1).ToString();
             label.color = broken ? SovietUI.Danger : selected ? SovietUI.Amber : SovietUI.Cream;
-            b.image.color = selected ? Color.white : new Color(0.6f, 0.6f, 0.6f, 1f);
+            b.GetComponent<UnityEngine.UI.Image>().color = selected ? Color.white : new Color(0.6f, 0.6f, 0.6f, 1f);   // Button.image is null for code-built buttons
             Fit(b.gameObject, 0f, 56f, 1f);
         }
 
@@ -450,7 +450,26 @@ public partial class BaseWindow
         Buy(card, cc.FieldUplink ? "Установлен" : $"Установить\n{Pr(upPrice)}", !cc.FieldUplink && Storage >= upPrice, () => WorldActions.TryBuyFieldUplink(PlayerId));
 
         Heading("Ракеты");
-        for (int i = 0; i < WarheadInfo.Count; i++)
+        // Mk1 / Mk2 selector so the list shows one generation at a time; Mk2 needs a one-time research.
+        var gens = Row(60f);
+        for (int g = 0; g < 2; g++)
+        {
+            int gen = g;
+            var gb = SovietUI.FlatButton("Gen" + g, gens, () => { warheadGen = gen; dirty = true; }, out var gl, SovietUI.Size.Sub);
+            gl.text = g == 0 ? "Mk1" : cc.Mk2Researched ? "Mk2" : "Mk2 (закрыто)";
+            gl.color = warheadGen == g ? SovietUI.Amber : SovietUI.Cream;
+            gb.GetComponent<UnityEngine.UI.Image>().color = warheadGen == g ? Color.white : new Color(0.6f, 0.6f, 0.6f, 1f);   // Button.image can be null for code-built buttons
+            Fit(gb.gameObject, 0f, 52f, 1f);
+        }
+        if (warheadGen == 1 && !cc.Mk2Researched)
+        {
+            int rp = BaseUpgrades.Mk2ResearchPrice;
+            card = Card(BaseIcon.Rocket, "Исследование Mk2", Afford(rp), Storage >= rp ? "ДОСТУПНО" : "НЕ ХВАТАЕТ БИО",
+                D("Исследование Mk2", "Открывает три ракеты Mk2: мини-ядерная (радиус x1,5), «Искандер» с объёмным взрывом, кассетная с двойным разделением."), 112f);
+            Line("Мини-ядерная, «Искандер» и кассетная второго поколения");
+            Buy(card, $"Исследовать\n{Pr(rp)}", Storage >= rp, () => WorldActions.TryResearchMk2(PlayerId));
+        }
+        for (int i = warheadGen * 3; i < warheadGen * 3 + 3 && (warheadGen == 0 || cc.Mk2Researched); i++)
         {
             var kind = (WarheadKind)i;
             int stock = cc.Stock(kind), max = WarheadInfo.MaxStock(kind), price = WarheadInfo.Price(kind);

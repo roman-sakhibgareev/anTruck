@@ -27,12 +27,25 @@ public static class WeaponStand
         }
         go.AddComponent<MeshFilter>().sharedMesh = mesh;
         var mr = go.AddComponent<MeshRenderer>();
-        mr.sharedMaterial = material;
+        mr.sharedMaterial = MovingCopy(material);
         mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
         var top = new GameObject("Stand_Top").transform;
         top.SetParent(go.transform, false);
         top.localPosition = new Vector3(0f, height, 0f);
         return top;
+    }
+
+    static readonly Dictionary<Material, Material> movingCopies = new Dictionary<Material, Material>();
+
+    // The pedestal rides on a truck: a world-mapped tile would swim across it as the truck drives, so use an object-space copy.
+    static Material MovingCopy(Material m)
+    {
+        if (m == null || !m.HasProperty("_WorldMap") || m.GetFloat("_WorldMap") < 0.5f) return m;
+        if (movingCopies.TryGetValue(m, out var c) && c != null) return c;
+        c = new Material(m) { name = m.name + "_Stand" };
+        c.SetFloat("_ObjectSpace", 1f);
+        movingCopies[m] = c;
+        return c;
     }
 
     public static float RadiusOf(WeaponDefinition w)
