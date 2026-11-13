@@ -641,7 +641,7 @@ public partial class BaseWindow
                 D(towns.MissionTitle(m), towns.MissionText(m) + $"\nНаграда: +{m.rewardBio} био, +{m.rewardXp} опыта. Осталось {mins} мин."), 110f);
             Line(SovietUI.Rich.Hi($"+{m.rewardBio} био, +{m.rewardXp} опыта") + $" · {mins} мин");
             int index = i;
-            MapButton(card, towns.MissionPoint(index, out _), () => { if (!towns.MissionPoint(index, out var pt)) return; closeAction(); MinimapUI.ShowOnMap(pt); });
+            MapButton(card, towns.MissionPoint(index, out _), () => { if (!towns.MissionPoint(index, out var pt)) return; (LeaveForMap ?? closeAction)(); MinimapUI.ShowOnMap(pt); });
             Buy(card, m.accepted ? "Принято" : "Принять", canAccept, () => towns.AcceptMission(index), 200f);
         }
     }

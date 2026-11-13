@@ -42,6 +42,7 @@ public partial class BaseWindow
     int lastTab = -1;
     string hintText = "", selKey, selDetail;
     Action closeAction;
+    public Action LeaveForMap;
 
     // Preview bar (see BasePreview): shown instead of the window while an unbought upgrade is on display.
     readonly GarageView garageView;

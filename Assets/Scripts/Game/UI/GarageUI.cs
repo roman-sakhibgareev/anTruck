@@ -84,6 +84,7 @@ public class GarageUI : MonoBehaviour
     {
         var root = UIFactory.Canvas("GarageBaseCanvas", transform, 7);
         baseWindow = new BaseWindow(root, game, baseController, view, () => baseWindow.Close());
+        baseWindow.LeaveForMap = Close;   // "На карте": leave the garage entirely, the big map is hidden while it is open
         baseWindow.View = new BaseView(root, baseWindow, baseController, view);
     }
 }
