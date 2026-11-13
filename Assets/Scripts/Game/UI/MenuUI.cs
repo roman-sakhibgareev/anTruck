@@ -42,7 +42,6 @@ public class MenuUI : MonoBehaviour
         gameObject.AddComponent<BestiaryTracker>();
         BuildSlots(root);
         BuildConfirm(root);
-        BuildRename(root);
 
         mainMenu.SetActive(false);
         pauseMenu.SetActive(false);
@@ -52,7 +51,6 @@ public class MenuUI : MonoBehaviour
         statsMenu.SetActive(false);
         slotMenu.SetActive(false);
         confirmDialog.SetActive(false);
-        renameDialog.SetActive(false);
     }
 
     // Left-aligned button in the menu column, y measured from the screen centre.
@@ -150,23 +148,26 @@ public class MenuUI : MonoBehaviour
     }
 
     // ---------- Slot screen (new game / load / save) ----------
-    // Plate sized from the canvas (capped), banner on top, scrollable list of 10 manual slots + 2 autosaves
-    // (autosaves only in Load mode), footer with difficulty (New mode) and Back.
+    // Plate sized from the canvas (capped), banner on top, one scrollable list of 12 identical rows (10 manual
+    // slots + 2 autosaves), footer with difficulty (New mode) and Back. A row is one card with a pencil (rename
+    // in place) and a trash button on its right edge.
 
-    const float SlotRowH = 108f;
+    const float SlotRowH = 108f, SlotIconW = 72f;
     RectTransform slotPlate, slotContent, slotFooterDiff, slotFooterBack;
     ScrollRect slotScroll;
-    GameObject autoHeader, renameDialog;
-    static GameObject renameDialogRef;
-    // True while the save-name field is open: letter hotkeys (C, L, ...) must not fire.
-    public static bool Typing => renameDialogRef != null && renameDialogRef.activeInHierarchy;
-    InputField renameInput;
-    int renameSlot;
     readonly GameObject[] slotRows = new GameObject[SaveSystem.TotalSlots];
     readonly Button[] slotCards = new Button[SaveSystem.TotalSlots];
     readonly Text[] slotLabels = new Text[SaveSystem.TotalSlots];
     readonly Button[] slotRenames = new Button[SaveSystem.TotalSlots];
     readonly Button[] slotDeletes = new Button[SaveSystem.TotalSlots];
+
+    // In-place rename: one field that moves into the row being edited.
+    InputField renameField;
+    int editSlot;                      // 0 = not editing
+    int editEndFrame = -1;
+    static bool editing;
+    // True while the save-name field is open: letter hotkeys (C, L, M) must not fire.
+    public static bool Typing => editing;
 
     void BuildSlots(Transform root)
     {
@@ -228,12 +229,8 @@ public class MenuUI : MonoBehaviour
         slotScroll.verticalScrollbar = sb;
         slotScroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
 
-        for (int slot = 1; slot <= SaveSystem.ManualSlots; slot++) BuildSlotRow(content, slot);
-        var head = SovietUI.Label("AutoHeader", content, SovietUI.Size.Row, TextAnchor.LowerLeft, true, SovietUI.Muted);
-        head.text = "АВТОСОХРАНЕНИЯ";
-        head.gameObject.AddComponent<LayoutElement>().preferredHeight = 44f;
-        autoHeader = head.gameObject;
-        for (int slot = SaveSystem.ManualSlots + 1; slot <= SaveSystem.TotalSlots; slot++) BuildSlotRow(content, slot);
+        for (int slot = 1; slot <= SaveSystem.TotalSlots; slot++) BuildSlotRow(content, slot);
+        BuildRenameField(plate.transform);
 
         // Footer: difficulty (New mode) + Back, pinned to the bottom of the plate.
         var footer = new GameObject("Footer", typeof(RectTransform)).GetComponent<RectTransform>();
@@ -251,37 +248,45 @@ public class MenuUI : MonoBehaviour
         SovietUI.Ants(plate.transform, 6);
     }
 
+    // Small square button with a procedural icon on it.
+    Button IconButton(string name, Transform parent, BaseIcon icon, Action onClick, float right)
+    {
+        var b = SovietUI.Button(name, parent, onClick, out var label, SovietUI.Size.Row, false, 1, 0.6f);
+        label.text = "";
+        var rt = (RectTransform)b.transform;
+        rt.anchorMin = rt.anchorMax = new Vector2(1f, 0.5f);
+        rt.pivot = new Vector2(1f, 0.5f);
+        rt.sizeDelta = new Vector2(SlotIconW, SlotIconW);
+        rt.anchoredPosition = new Vector2(-right, 0f);
+        var glyph = UIFactory.Image("Icon", rt, SovietUI.Cream);
+        glyph.sprite = BaseIcons.Get(icon);
+        glyph.raycastTarget = false;
+        glyph.preserveAspect = true;
+        UIFactory.Place(glyph.rectTransform, Vector2.zero, Vector2.one, new Vector2(14f, 14f), new Vector2(-14f, -14f));
+        return b;
+    }
+
     void BuildSlotRow(Transform parent, int slot)
     {
-        bool auto = SaveSystem.IsAuto(slot);
         var rowRt = new GameObject("Row" + slot, typeof(RectTransform), typeof(LayoutElement)).GetComponent<RectTransform>();
         rowRt.SetParent(parent, false);
         var le = rowRt.GetComponent<LayoutElement>();
         le.minHeight = le.preferredHeight = SlotRowH;
         slotRows[slot - 1] = rowRt.gameObject;
 
-        const float delW = 190f, renW = 170f, gap = 10f;
-        float right = delW + gap + (auto ? 0f : renW + gap);
+        const float edge = 18f, gap = 10f;
         var card = SovietUI.Button("Slot" + slot, rowRt, () => OnSlotClicked(slot), out slotLabels[slot - 1], SovietUI.Size.Row, false);
         slotCards[slot - 1] = card;
-        UIFactory.Place((RectTransform)card.transform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-right, 0f));
+        UIFactory.Stretch((RectTransform)card.transform);
         var lbl = slotLabels[slot - 1];
         lbl.alignment = TextAnchor.MiddleLeft;
         lbl.horizontalOverflow = HorizontalWrapMode.Wrap;
         lbl.verticalOverflow = VerticalWrapMode.Truncate;
-        UIFactory.Place(lbl.rectTransform, Vector2.zero, Vector2.one, new Vector2(22f, 6f), new Vector2(-18f, -6f));
+        UIFactory.Place(lbl.rectTransform, Vector2.zero, Vector2.one, new Vector2(22f, 6f), new Vector2(-(edge + 2f * SlotIconW + gap + 16f), -6f));
 
-        if (!auto)
-        {
-            var ren = SovietUI.Button("Rename" + slot, rowRt, () => OpenRename(slot), out var rLabel, SovietUI.Size.Row, false, 1, 0.6f);
-            rLabel.text = "Имя";
-            slotRenames[slot - 1] = ren;
-            UIFactory.Place((RectTransform)ren.transform, new Vector2(1f, 0f), Vector2.one, new Vector2(-(delW + gap + renW), 0f), new Vector2(-(delW + gap), 0f));
-        }
-        var del = SovietUI.Button("Delete" + slot, rowRt, () => OnSlotDelete(slot), out var dLabel, SovietUI.Size.Row, false, 1, 0.6f);
-        dLabel.text = "Удалить";
-        slotDeletes[slot - 1] = del;
-        UIFactory.Place((RectTransform)del.transform, new Vector2(1f, 0f), Vector2.one, new Vector2(-delW, 0f), Vector2.zero);
+        // Icons are siblings drawn over the card, so a click on them never reaches the card.
+        slotDeletes[slot - 1] = IconButton("Delete" + slot, rowRt, BaseIcon.Trash, () => OnSlotDelete(slot), edge);
+        slotRenames[slot - 1] = IconButton("Rename" + slot, rowRt, BaseIcon.Pencil, () => BeginRename(slot), edge + SlotIconW + gap);
     }
 
     Button difficultyButton;
@@ -301,6 +306,7 @@ public class MenuUI : MonoBehaviour
 
     void ShowSlots(SlotMode mode)
     {
+        EndEdit(false);
         slotMode = mode;
         slotTitle.text = mode == SlotMode.New ? "НОВАЯ ИГРА" : mode == SlotMode.Load ? "ЗАГРУЗИТЬ ИГРУ" : "СОХРАНИТЬ ИГРУ";
         RefreshDifficulty();
@@ -324,13 +330,10 @@ public class MenuUI : MonoBehaviour
 
     void RefreshSlots()
     {
-        bool showAuto = slotMode == SlotMode.Load;
-        autoHeader.SetActive(showAuto);
         for (int slot = 1; slot <= SaveSystem.TotalSlots; slot++)
         {
             int i = slot - 1;
             bool auto = SaveSystem.IsAuto(slot);
-            slotRows[i].SetActive(!auto || showAuto);
             var state = SaveSystem.GetState(slot);
             string mark = slot == SaveSystem.CurrentSlot && game.IsStarted ? "  " + SovietUI.Rich.Hi("● текущий") : "";
             string detail, name = SaveSystem.DisplayName(slot, "");
@@ -346,10 +349,12 @@ public class MenuUI : MonoBehaviour
             }
             else if (state == SaveSystem.SlotState.Incompatible) detail = SovietUI.Rich.Hi("сохранение от другой версии игры");
             else detail = SovietUI.Rich.Mute("пусто");
+            // While a row is being renamed the name line is left blank under the input field.
+            if (slot == editSlot) { name = ""; mark = ""; ver = ""; }
             slotLabels[i].text = $"{name}{mark}{ver}\n<size={SovietUI.Size.Body}>{detail}</size>";
-            // Loading needs a valid save; new game / save can use any manual slot.
-            slotCards[i].interactable = slotMode != SlotMode.Load || state == SaveSystem.SlotState.Valid;
-            if (slotRenames[i] != null) slotRenames[i].gameObject.SetActive(state == SaveSystem.SlotState.Valid);
+            // Loading needs a valid save; new game / save can use manual slots only (autosaves are written by the game).
+            slotCards[i].interactable = slotMode == SlotMode.Load ? state == SaveSystem.SlotState.Valid : !auto;
+            slotRenames[i].gameObject.SetActive(state == SaveSystem.SlotState.Valid);
             slotDeletes[i].gameObject.SetActive(state != SaveSystem.SlotState.Empty);
         }
     }
@@ -416,70 +421,62 @@ public class MenuUI : MonoBehaviour
         });
     }
 
-    // ---------- Rename dialog ----------
+    // ---------- In-place rename ----------
 
-    void OpenRename(int slot)
+    void BeginRename(int slot)
     {
-        renameSlot = slot;
+        EndEdit(true);
+        editSlot = slot;
+        editing = true;
         SaveSystem.TryGetInfo(slot, out var info);
-        renameInput.text = info.name ?? "";
-        ((Text)renameInput.placeholder).text = SaveSystem.DisplayName(slot, "");
-        renameDialog.SetActive(true);
-        renameInput.ActivateInputField();
-        renameInput.Select();
-    }
-
-    void ApplyRename()
-    {
-        renameDialog.SetActive(false);
-        SaveSystem.Rename(renameSlot, renameInput.text);
+        var row = (RectTransform)slotRows[slot - 1].transform;
+        var rt = (RectTransform)renameField.transform;
+        rt.SetParent(row, false);
+        // Covers the name line: left of the icons, upper half of the card.
+        UIFactory.Place(rt, new Vector2(0f, 0.46f), new Vector2(1f, 0.86f), new Vector2(14f, 0f), new Vector2(-(18f + 2f * SlotIconW + 10f + 16f), 0f));
+        ((Text)renameField.placeholder).text = SaveSystem.DisplayName(slot, "");
+        renameField.text = info.name ?? "";
+        renameField.gameObject.SetActive(true);
         RefreshSlots();
-        RefreshMainButtons();
+        renameField.ActivateInputField();
+        renameField.Select();
     }
 
-    void BuildRename(Transform root)
+    // Ends the edit; the field's end-edit event (Enter or click-away) applies, Esc keeps the old name.
+    void EndEdit(bool apply)
     {
-        var dim = UIFactory.Image("RenameDialog", root, SovietUI.Dim);
-        UIFactory.Stretch(dim.rectTransform);
-        renameDialog = dim.gameObject;
-        renameDialogRef = renameDialog;
-        var box = SovietUI.LargePanel("Box", dim.transform);
-        UIFactory.PlaceCentered(box.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820f, 400f));
-        var title = SovietUI.Label("Title", box.transform, SovietUI.Size.Title, TextAnchor.MiddleCenter);
-        title.text = "Название сохранения";
-        UIFactory.Place(title.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(40f, -110f), new Vector2(-40f, -30f));
-        SovietUI.Fit(title, SovietUI.Size.Sub);
+        if (editSlot == 0) return;
+        int slot = editSlot;
+        editSlot = 0;
+        editing = false;
+        editEndFrame = Time.frameCount;
+        if (apply) SaveSystem.Rename(slot, renameField.text);
+        renameField.gameObject.SetActive(false);
+        renameField.transform.SetParent(slotPlate, false);
+        if (slotMenu.activeSelf) { RefreshSlots(); RefreshMainButtons(); }
+    }
 
-        var field = SovietUI.Inset("Field", box.transform);
-        field.color = new Color(0.03f, 0.04f, 0.02f, 0.85f);
+    void BuildRenameField(Transform parent)
+    {
+        var field = SovietUI.Inset("RenameField", parent);
+        field.color = new Color(0.03f, 0.04f, 0.02f, 0.97f);
         field.raycastTarget = true;
-        UIFactory.PlaceCentered(field.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(700f, 70f));
-        var text = SovietUI.Body("Text", field.transform, SovietUI.Size.Sub, TextAnchor.MiddleLeft);
-        UIFactory.Place(text.rectTransform, Vector2.zero, Vector2.one, new Vector2(16f, 4f), new Vector2(-16f, -4f));
+        var text = SovietUI.Label("Text", field.transform, SovietUI.Size.Row, TextAnchor.MiddleLeft, false);
+        UIFactory.Place(text.rectTransform, Vector2.zero, Vector2.one, new Vector2(12f, 2f), new Vector2(-12f, -2f));
         text.horizontalOverflow = HorizontalWrapMode.Overflow;
         text.verticalOverflow = VerticalWrapMode.Truncate;
-        var ph = SovietUI.Body("Placeholder", field.transform, SovietUI.Size.Sub, TextAnchor.MiddleLeft, SovietUI.Muted);
-        UIFactory.Place(ph.rectTransform, Vector2.zero, Vector2.one, new Vector2(16f, 4f), new Vector2(-16f, -4f));
+        var ph = SovietUI.Label("Placeholder", field.transform, SovietUI.Size.Row, TextAnchor.MiddleLeft, false, SovietUI.Muted);
+        UIFactory.Place(ph.rectTransform, Vector2.zero, Vector2.one, new Vector2(12f, 2f), new Vector2(-12f, -2f));
         ph.fontStyle = FontStyle.Italic;
         ph.horizontalOverflow = HorizontalWrapMode.Overflow;
-        renameInput = field.gameObject.AddComponent<InputField>();
-        renameInput.textComponent = text;
-        renameInput.placeholder = ph;
-        renameInput.targetGraphic = field;
-        renameInput.characterLimit = SaveSystem.MaxNameLength;
-        renameInput.lineType = InputField.LineType.SingleLine;
-        renameInput.onSubmit.AddListener(_ => ApplyRename());
-
-        var hint = SovietUI.Body("Hint", box.transform, SovietUI.Size.Small, TextAnchor.MiddleCenter, SovietUI.Muted);
-        hint.text = "Пустое имя — название по умолчанию";
-        UIFactory.PlaceCentered(hint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -45f), new Vector2(700f, 30f));
-        var ok = SovietUI.Button("Ok", box.transform, ApplyRename, out var okLabel, SovietUI.Size.Row, false);
-        okLabel.text = "Готово";
-        UIFactory.PlaceCentered((RectTransform)ok.transform, new Vector2(0.5f, 0.5f), new Vector2(-190f, -120f), new Vector2(340f, 76f));
-        var no = SovietUI.Button("Cancel", box.transform, () => renameDialog.SetActive(false), out var nLabel, SovietUI.Size.Row, false);
-        nLabel.text = "Отмена";
-        UIFactory.PlaceCentered((RectTransform)no.transform, new Vector2(0.5f, 0.5f), new Vector2(190f, -120f), new Vector2(340f, 76f));
-        SovietUI.Ants(box.transform, 3);
+        renameField = field.gameObject.AddComponent<InputField>();
+        renameField.textComponent = text;
+        renameField.placeholder = ph;
+        renameField.targetGraphic = field;
+        renameField.characterLimit = SaveSystem.MaxNameLength;
+        renameField.lineType = InputField.LineType.SingleLine;
+        renameField.onEndEdit.AddListener(_ => EndEdit(true));
+        field.gameObject.SetActive(false);
     }
 
     // ---------- Pause menu ----------
@@ -980,7 +977,8 @@ public class MenuUI : MonoBehaviour
     // Esc: closes the topmost sub-screen; false if none was open.
     public bool CloseTopScreen()
     {
-        if (renameDialog.activeSelf) renameDialog.SetActive(false);
+        // Esc while renaming (or in the frame the field closed itself on Esc) only cancels the edit.
+        if (editSlot != 0 || editEndFrame == Time.frameCount) { EndEdit(false); editEndFrame = Time.frameCount; }
         else if (confirmDialog.activeSelf) confirmDialog.SetActive(false);
         else if (slotMenu.activeSelf) slotMenu.SetActive(false);
         else if (helpMenu.activeSelf) helpMenu.SetActive(false);
@@ -1030,7 +1028,7 @@ public class MenuUI : MonoBehaviour
     {
         mainMenu.SetActive(false);
         confirmDialog.SetActive(false);
-        renameDialog.SetActive(false);
+        EndEdit(false);
         slotMenu.SetActive(false);
         if (backdrop != null) backdrop.Hide();
     }
@@ -1047,6 +1045,6 @@ public class MenuUI : MonoBehaviour
         if (!visible && changelog != null) changelog.Hide();
         if (!visible && slotMenu != null) slotMenu.SetActive(false);
         if (!visible && confirmDialog != null) confirmDialog.SetActive(false);
-        if (!visible && renameDialog != null) renameDialog.SetActive(false);
+        if (!visible && renameField != null) EndEdit(false);
     }
 }

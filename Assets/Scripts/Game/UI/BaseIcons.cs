@@ -3,7 +3,7 @@ using UnityEngine;
 
 // Procedural glyph icons of the base upgrade screen (BaseWindow, Docs/Design/BASE_UPGRADES_UI.md). Each icon is a
 // white 48x48 silhouette built from a few shapes; the card tints it by state. No asset dependence: replace freely.
-public enum BaseIcon { Overview, Repair, Tower, Gun, Ammo, Wall, Garage, Layers, Thorns, Mines, Lamp, Paint, Radar, Camera, Magnet, Command, Uplink, Rocket, Outpost, Survivor, Mission, AmmoExplosive, AmmoPiercing, AmmoPoison, AmmoFire, AmmoElectric, AmmoFrozen, Nuke, Cluster }
+public enum BaseIcon { Overview, Repair, Tower, Gun, Ammo, Wall, Garage, Layers, Thorns, Mines, Lamp, Paint, Radar, Camera, Magnet, Command, Uplink, Rocket, Outpost, Survivor, Mission, AmmoExplosive, AmmoPiercing, AmmoPoison, AmmoFire, AmmoElectric, AmmoFrozen, Nuke, Cluster, Pencil, Trash }
 
 public static class BaseIcons
 {
@@ -131,6 +131,12 @@ public static class BaseIcons
             case BaseIcon.Cluster:      // small missile dropping bomblets
                 return Box(x, y, .43f, .52f, .57f, .8f) || Tri(x, y, .43f, .8f, .57f, .8f, .5f, .96f) || Tri(x, y, .43f, .6f, .43f, .5f, .33f, .5f) || Tri(x, y, .57f, .6f, .57f, .5f, .67f, .5f)
                     || Disc(x, y, .22f, .28f, .09f) || Disc(x, y, .5f, .18f, .09f) || Disc(x, y, .78f, .28f, .09f) || Seg(x, y, .5f, .5f, .22f, .28f, .02f) || Seg(x, y, .5f, .5f, .78f, .28f, .02f);
+            case BaseIcon.Pencil:       // diagonal pencil: eraser cap, body, sharpened tip
+                return Seg(x, y, .7f, .7f, .85f, .85f, .075f) || Seg(x, y, .26f, .26f, .66f, .66f, .1f)
+                    || Tri(x, y, .1f, .1f, .17f, .32f, .32f, .17f);
+            case BaseIcon.Trash:        // bin with lid, handle and slots
+                return (Box(x, y, .38f, .84f, .62f, .92f) && !Box(x, y, .44f, .8f, .56f, .88f)) || Box(x, y, .12f, .72f, .88f, .82f)
+                    || (Box(x, y, .2f, .1f, .8f, .68f) && !(Box(x, y, .34f, .2f, .4f, .58f) || Box(x, y, .47f, .2f, .53f, .58f) || Box(x, y, .6f, .2f, .66f, .58f)));
             case BaseIcon.Outpost:      // flag
                 return Box(x, y, .22f, .08f, .3f, .92f) || Tri(x, y, .3f, .9f, .3f, .5f, .85f, .7f);
             case BaseIcon.Survivor:     // person
