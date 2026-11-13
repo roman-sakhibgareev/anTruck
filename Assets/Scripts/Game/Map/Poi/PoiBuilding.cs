@@ -431,16 +431,21 @@ public class PoiBuilding : MonoBehaviour
         float hd = Spec.depth * 0.5f, H = height, len = xb - xa;
         bool cover = Spec.width * Spec.depth < 160f && H < 9f;   // a small house is buried completely
         var m = new PoiMesh();
-        int lumps = Mathf.Clamp(Mathf.RoundToInt(len * Spec.depth / (cover ? 5f : 10f)) + 8, 10, 90);
-        float wallTop = H * (cover ? 0.95f : 0.6f);
+        int lumps = Mathf.Clamp(Mathf.RoundToInt(len * Spec.depth / (cover ? 3f : 4f)) + 12, 16, 200);
+        float wallTop = H * (cover ? 0.95f : 0.7f);
         for (int i = 0; i < lumps; i++)
         {
-            bool roof = R() < (cover ? 0.4f : 0.25f);
+            bool roof = R() < (cover ? 0.4f : 0.3f);
             float x = xa + R() * len;
             float y = roof ? H * (0.8f + R() * 0.3f) : R() * wallTop;
             float z = roof ? (R() * 2f - 1f) * hd * 0.85f : (R() < 0.5f ? 1f : -1f) * (hd + 0.1f + R() * 0.4f);
             if (cover && !roof && R() < 0.5f) z *= 0.5f;
-            float sx = Mathf.Min(1.2f + R() * 2.4f, len), sy = 0.8f + R() * 2f, sz = 1.0f + R() * 1.8f;
+            if (!roof && R() < 0.3f)   // the building's end faces (only at the outer ends)
+            {
+                bool lo = k == 0 || secCount <= 1, hi = k == InfN - 1;
+                if (lo || hi) { bool atLo = lo && (!hi || R() < 0.5f); x = atLo ? xa - 0.2f - R() * 0.4f : xb + 0.2f + R() * 0.4f; z = (R() * 2f - 1f) * hd; }
+            }
+            float sx = Mathf.Min(2f + R() * 3.5f, len), sy = 1.5f + R() * 2.5f, sz = 1.4f + R() * 2.2f;
             m.Begin(PoiMesh.MatWall, PoiPart.Detail);
             m.Box(new Vector3(x, PoiGeometry.Y0 + y, z), new Vector3(sx, sy, sz) * 0.5f, Quaternion.Euler((R() - 0.5f) * 30f, R() * 360f, (R() - 0.5f) * 30f));
             m.End();
