@@ -11,6 +11,8 @@ public class SaveData
     // Player-given save name (empty = default "Слот N") and the game build that wrote the file (empty in older saves).
     public string name;
     public string gameVersion;
+    // Written by the automatic saves: shown in the same slot list, cannot be renamed.
+    public bool auto;
     public int seed;
     public float gameTime;
     // Clock shift and forced weather (debug / scripted); -1 = weather follows the seed.

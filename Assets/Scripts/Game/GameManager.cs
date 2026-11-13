@@ -448,7 +448,7 @@ public class GameManager : MonoBehaviour
         return baseController.State;
     }
 
-    // Automatic saves (timer, quit, base entry...) rotate through the two autosaves and never touch the manual slots.
+    // Automatic saves (timer, quit, base entry...) take the first free slots in the list (two at most, then the older one is rewritten).
     // toCurrentSlot = true writes the current manual slot instead (the first save of a new game, debug).
     public bool Save(bool toCurrentSlot = false)
     {
@@ -456,8 +456,11 @@ public class GameManager : MonoBehaviour
         if (!IsStarted || IsDefeated) return false;
         // A garage preview is never saved: put the bought loadout back first.
         if (garage != null) garage.CancelPreview();
-        int slot = toCurrentSlot ? SaveSystem.ManualTarget() : SaveSystem.NextAutoSlot();
-        return SaveSystem.Save(slot, CreateSaveData());
+        bool asAuto = false;
+        int slot = toCurrentSlot ? SaveSystem.ManualTarget() : SaveSystem.NextAutoSlot(out asAuto);
+        var data = CreateSaveData();
+        data.auto = asAuto;
+        return SaveSystem.Save(slot, data);
     }
 
     // The pause menu's slot picker: that slot becomes the current one (new games and debug saves go there).

@@ -149,7 +149,7 @@ public class MenuUI : MonoBehaviour
 
     // ---------- Slot screen (new game / load / save) ----------
     // Plate sized from the canvas (capped), banner on top, one scrollable list of 12 identical rows (10 manual
-    // slots + 2 autosaves), footer with difficulty (New mode) and Back. A row is one card with a pencil (rename
+    // slots; up to 2 of them are autosaves), footer with difficulty (New mode) and Back. A row is one card with a pencil (rename
     // in place) and a trash button on its right edge.
 
     const float SlotRowH = 108f, SlotIconW = 72f;
@@ -352,9 +352,9 @@ public class MenuUI : MonoBehaviour
             // While a row is being renamed the name line is left blank under the input field.
             if (slot == editSlot) { name = ""; mark = ""; ver = ""; }
             slotLabels[i].text = $"{name}{mark}{ver}\n<size={SovietUI.Size.Body}>{detail}</size>";
-            // Loading needs a valid save; new game / save can use manual slots only (autosaves are written by the game).
+            // Loading needs a valid save; new game / save cannot target an autosave slot (written by the game).
             slotCards[i].interactable = slotMode == SlotMode.Load ? state == SaveSystem.SlotState.Valid : !auto;
-            slotRenames[i].gameObject.SetActive(state == SaveSystem.SlotState.Valid);
+            slotRenames[i].gameObject.SetActive(state == SaveSystem.SlotState.Valid && !auto);
             slotDeletes[i].gameObject.SetActive(state != SaveSystem.SlotState.Empty);
         }
     }

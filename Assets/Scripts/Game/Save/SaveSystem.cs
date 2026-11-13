@@ -13,13 +13,13 @@ public static class SaveSystem
 {
     // Bump when the save layout changes incompatibly. 2: players list, entity ids, weapons per mount. 3: bugs/hives renamed to ants/anthills.
     public const int Version = 3;
-    // Manual slots 1..10, then two rotating autosaves (ids 11, 12; files save_auto1/2.json).
-    public const int ManualSlots = 10;
+    // 10 slots in one list. Up to AutoSlots of them hold automatic saves (SaveData.auto): they take the first free
+    // slots in order, are rewritten oldest first, and cannot be renamed.
+    public const int TotalSlots = 10;
     public const int AutoSlots = 2;
-    public const int TotalSlots = ManualSlots + AutoSlots;
-    public const int SlotCount = ManualSlots;
+    public const int SlotCount = TotalSlots;
     public const int MaxNameLength = 24;
-    public static bool IsAuto(int slot) => slot > ManualSlots;
+    public static bool IsAuto(int slot) => ReadValidHeader(slot, out var h) && h.auto;
 
     const string LastSlotKey = "save.lastSlot";
     static int currentSlot;
@@ -46,7 +46,7 @@ public static class SaveSystem
     public static string SlotPath(int slot)
     {
         MigrateLegacy();
-        return Path.Combine(Application.persistentDataPath, IsAuto(slot) ? $"save_auto{slot - ManualSlots}.json" : $"save_slot{slot}.json");
+        return Path.Combine(Application.persistentDataPath, $"save_slot{slot}.json");
     }
 
     static string BackupPath(int slot) => SlotPath(slot) + ".bak";
@@ -82,21 +82,33 @@ public static class SaveSystem
         public int seed;
     }
 
-    // Name shown on the cards: the custom one, else "Слот N" / "Автосохранение N".
+    // Name shown on the cards: the custom one, else "Слот N"; an automatic save is always "Автосохранение".
     public static string DisplayName(int slot, string custom) =>
-        !string.IsNullOrWhiteSpace(custom) ? custom.Trim() : IsAuto(slot) ? $"Автосохранение {slot - ManualSlots}" : $"Слот {slot}";
+        IsAuto(slot) ? "Автосохранение" : !string.IsNullOrWhiteSpace(custom) ? custom.Trim() : $"Слот {slot}";
 
-    // The autosave to write next: an empty or unreadable one first, else the older one.
-    public static int NextAutoSlot()
+    // Where the next automatic save goes. With fewer than AutoSlots automatic saves it is the first empty slot
+    // (asAuto = true); with two, the older one. With no free slot the running game's own slot is rewritten as a
+    // normal save (asAuto = false): a manual save of another game is never overwritten.
+    public static int NextAutoSlot(out bool asAuto)
     {
-        int best = ManualSlots + 1;
-        long bestTime = long.MaxValue;
-        for (int i = ManualSlots + 1; i <= TotalSlots; i++)
+        asAuto = true;
+        int autos = 0, oldest = 0, firstEmpty = 0;
+        long oldestTime = long.MaxValue;
+        for (int i = 1; i <= TotalSlots; i++)
         {
-            long t = ReadValidHeader(i, out var h) ? h.savedAtUtc : -1;
-            if (t < bestTime) { bestTime = t; best = i; }
+            if (ReadValidHeader(i, out var h))
+            {
+                if (!h.auto) continue;
+                autos++;
+                if (h.savedAtUtc < oldestTime) { oldestTime = h.savedAtUtc; oldest = i; }
+            }
+            else if (firstEmpty == 0 && GetState(i) == SlotState.Empty) firstEmpty = i;
         }
-        return best;
+        if (autos >= AutoSlots) return oldest;
+        if (firstEmpty != 0) return firstEmpty;
+        if (oldest != 0) return oldest;
+        asAuto = false;
+        return CurrentSlot;
     }
 
     // The manual slot a new game or a manual save goes to when no slot was picked: the current one, or after loading an
@@ -106,10 +118,10 @@ public static class SaveSystem
         if (!IsAuto(CurrentSlot)) return CurrentSlot;
         int oldest = 1;
         long oldestTime = long.MaxValue;
-        for (int i = 1; i <= ManualSlots; i++)
+        for (int i = 1; i <= TotalSlots; i++)
         {
             if (!ReadValidHeader(i, out var h)) { if (GetState(i) == SlotState.Empty) return i; continue; }
-            if (h.savedAtUtc < oldestTime) { oldestTime = h.savedAtUtc; oldest = i; }
+            if (!h.auto && h.savedAtUtc < oldestTime) { oldestTime = h.savedAtUtc; oldest = i; }
         }
         return oldest;
     }
@@ -117,14 +129,14 @@ public static class SaveSystem
     // A lost game leaves no autosave of its own world behind.
     public static void DeleteRunAutosaves(int seed)
     {
-        for (int i = ManualSlots + 1; i <= TotalSlots; i++)
-            if (ReadValidHeader(i, out var h) && h.seed == seed) Delete(i);
+        for (int i = 1; i <= TotalSlots; i++)
+            if (ReadValidHeader(i, out var h) && h.auto && h.seed == seed) Delete(i);
     }
 
     // Writes a new name into an existing save (empty = back to the default).
     public static bool Rename(int slot, string name)
     {
-        if (!TryLoad(slot, out var data)) return false;
+        if (!TryLoad(slot, out var data) || data.auto) return false;
         data.name = CleanName(name);
         return Save(slot, data, true);
     }
@@ -201,7 +213,7 @@ public static class SaveSystem
             data.savedAtUtc = DateTime.UtcNow.Ticks;
             data.gameVersion = Application.version;
             // Saving over a slot keeps the name the player gave it.
-            if (string.IsNullOrEmpty(data.name) && !IsAuto(slot) && ReadValidHeader(slot, out var old)) data.name = old.name;
+            if (string.IsNullOrEmpty(data.name) && !data.auto && ReadValidHeader(slot, out var old)) data.name = old.name;
         }
         headers.Clear();
         string path = SlotPath(slot);
@@ -276,6 +288,7 @@ public static class SaveSystem
         public int seed;
         public string name;
         public string gameVersion;
+        public bool auto;
     }
 
     struct CachedHeader { public DateTime stamp; public long length; public SaveHeader header; }
