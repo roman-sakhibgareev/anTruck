@@ -1148,7 +1148,7 @@ public partial class AnthillSystem : MonoBehaviour
         // A new hill founded inside a POI building wrecks it (the hill is dug into and through it).
         if (id == 0 && !hive)
         {
-            WreckBuildingsUnder(pos, Mathf.Max(h.radius, 5f));
+            InfestBuildingsUnder(pos, Mathf.Max(h.radius, 5f));
         }
         if (queenHealth > 0f) h.queenHealth = Mathf.Min(queenHealth, h.queenMaxHealth);
         UpdateAnthillState(h);
@@ -1199,7 +1199,7 @@ public partial class AnthillSystem : MonoBehaviour
         h.queenHealth = oldQueenMax > 0f ? h.queenHealth + (h.queenMaxHealth - oldQueenMax) : h.queenMaxHealth;
         if (h.queenAnt != null) SyncQueenAnt(h);
         h.radius = stats.Diameter * 0.5f;
-        if (grew && !h.abomination) WreckBuildingsUnder(h.position, h.radius);   // a growing dome swallows what stands under it
+        if (grew && !h.abomination) InfestBuildingsUnder(h.position, h.radius);   // a growing dome infests what it reaches
         h.view.SetLevel(stats);
         UpdateAnthillState(h);
     }

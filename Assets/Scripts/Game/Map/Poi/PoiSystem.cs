@@ -149,8 +149,8 @@ public class PoiSystem : MonoBehaviour
     {
         var list = new List<PoiBuildingSave>();
         foreach (var b in Buildings)
-            if (b != null && b.Hp < b.MaxHp - 0.01f)
-                list.Add(new PoiBuildingSave { site = b.SiteIndex, index = b.Index, hp = b.Hp, sec = b.SectionHp() });
+            if (b != null && (b.Hp < b.MaxHp - 0.01f || b.AnyInfested))
+                list.Add(new PoiBuildingSave { site = b.SiteIndex, index = b.Index, hp = b.Hp, sec = b.SectionHp(), inf = b.InfestMask() });
         return list.ToArray();
     }
 
@@ -166,9 +166,12 @@ public class PoiSystem : MonoBehaviour
         foreach (var b in Buildings)
         {
             if (b == null) continue;
+            b.ClearInfestation();
             float h = b.MaxHp;
             if (hp != null && hp.TryGetValue(((long)b.SiteIndex << 32) | (uint)b.Index, out var v))
             {
+                b.SetInfestMask(v.inf);
+                h = b.MaxHp;
                 if (v.sec != null && v.sec.Length > 1 && b.ResetSections(v.sec)) continue;
                 h = v.hp;
             }

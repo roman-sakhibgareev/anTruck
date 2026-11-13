@@ -321,7 +321,7 @@ public partial class AnthillSystem
         int seen = 0;
         foreach (var st in ts.SiteList)
         {
-            if (st.poi.kind == PoiKind.Village || BandOf(st.center) != b) continue;
+            if (BandOf(st.center) != b) continue;
             if (TownSystem.BlocksSettle(st.center)) continue;
             if (FlatDistance(st.center, BaseCenter) < settings.ringMin) continue;
             if (maxTravel < float.MaxValue && FlatDistance(st.center, from) > maxTravel) continue;

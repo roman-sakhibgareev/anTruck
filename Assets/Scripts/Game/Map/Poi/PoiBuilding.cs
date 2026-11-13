@@ -159,6 +159,7 @@ public class PoiBuilding : MonoBehaviour
         b.height = PoiGeometry.TopOf(spec);
         b.mats = PoiMaterials.For(spec);
         b.MaxHp = MaxHpOf(spec, b.height);
+        b.baseMaxHp = b.MaxHp;
         b.Hp = b.MaxHp;
         b.Stage = 0;
         b.SetupSections();
@@ -314,6 +315,7 @@ public class PoiBuilding : MonoBehaviour
     {
         if (dmg <= 0f || Ruined) return false;
         if (Sectioned) return HurtSections(dmg, point, dir);
+        if (IsInfested(0)) dmg *= InfestTaken;
         Hp = Mathf.Max(0f, Hp - dmg);
         int s = StageOf(Hp, MaxHp);
         if (s == Stage) return false;
@@ -321,30 +323,162 @@ public class PoiBuilding : MonoBehaviour
         return s >= 4;
     }
 
-    // An anthill dug into the ground wrecks everything under its dome: sections (or the whole building) whose footprint
-    // reaches within 'radius' of the world point collapse completely. Returns true when anything was wrecked.
-    public bool DemolishWithin(Vector3 center, float radius)
+    // ---- infestation (INFESTED_BUILDINGS in MAP_POI.md): a hill built in / on the building fills it with dirt, sticks and
+    // stones. The building stays, tougher, and falls apart differently (it leaves a dirt heap instead of clean rubble). ----
+
+    public const float InfestHpMult = 1.6f, InfestTaken = 0.6f;
+    static readonly Color DustClean = new Color(0.62f, 0.58f, 0.52f), DustInfested = new Color(0.34f, 0.25f, 0.16f);
+    static readonly float[] InfestHeight = { 1f, 0.95f, 0.85f, 0.7f, 0.3f };
+    static Material[] infestMats;
+    bool[] secInf;                 // per section (length 1 for a building without sections)
+    GameObject[] infObj;
+    Mesh[] infMesh;
+    float baseMaxHp;
+
+    int InfN => Mathf.Max(1, secCount);
+    public bool IsInfested(int k) => secInf != null && k >= 0 && k < secInf.Length && secInf[k];
+    public bool AnyInfested { get { if (secInf != null) foreach (bool b in secInf) if (b) return true; return false; } }
+    public bool[] InfestMask() => AnyInfested ? (bool[])secInf.Clone() : null;
+
+    void InfRange(int k, out float xa, out float xb)
     {
-        if (Ruined) return false;
-        bool any = false;
-        if (!Sectioned)
+        if (secCount > 1) { xa = -secHw + k * secW; xb = xa + secW; }
+        else { xa = -Spec.width * 0.5f; xb = Spec.width * 0.5f; }
+    }
+
+    // The hill's dome (a circle of 'radius' at the world point) fills every standing section it overlaps. Returns how many
+    // sections were newly infested.
+    public int Infest(Vector3 center, float radius)
+    {
+        if (Ruined) return 0;
+        Vector3 l = transform.InverseTransformPoint(center);
+        float hd = Spec.depth * 0.5f;
+        int n = 0;
+        for (int k = 0; k < InfN; k++)
         {
-            Vector3 d = transform.position - center; d.y = 0f;
-            if (d.magnitude > radius + Mathf.Min(Spec.width, Spec.depth) * 0.5f) return false;
-            return Hurt(MaxHp * 2f, Center, Vector3.up);
+            if (IsInfested(k) || (secCount > 1 && secStage[k] >= 4)) continue;
+            InfRange(k, out float xa, out float xb);
+            float dx = Mathf.Max(Mathf.Abs(l.x - (xa + xb) * 0.5f) - (xb - xa) * 0.5f, 0f);
+            float dz = Mathf.Max(Mathf.Abs(l.z) - hd, 0f);
+            if (dx * dx + dz * dz > radius * radius * 0.64f) continue;
+            MarkInfested(k, true);
+            n++;
         }
-        for (int k = 0; k < secCount; k++)
+        if (n > 0) RefreshInfest();
+        return n;
+    }
+
+    void MarkInfested(int k, bool scaleHp)
+    {
+        if (secInf == null) { secInf = new bool[InfN]; infObj = new GameObject[InfN]; infMesh = new Mesh[InfN]; }
+        if (secInf[k]) return;
+        secInf[k] = true;
+        if (secCount > 1)
         {
-            if (secStage[k] >= 4) continue;
-            Vector3 sc = transform.TransformPoint(new Vector3(SecX(k), 0f, 0f));
-            Vector3 d = sc - center; d.y = 0f;
-            if (d.magnitude > radius + secW * 0.5f + Spec.depth * 0.25f) continue;
-            Vector3 wp = transform.TransformPoint(new Vector3(SecX(k), PoiGeometry.Y0 + height * 0.5f, 0f));
-            if (Ruined) break;
-            Hurt(MaxHp * 2f, wp, Vector3.up);
-            any = true;
+            float old = secMax[k];
+            secMax[k] *= InfestHpMult;
+            if (scaleHp) secHp[k] *= InfestHpMult;
+            MaxHp += secMax[k] - old;
+            Aggregate();
         }
-        return any;
+        else
+        {
+            MaxHp = baseMaxHp * InfestHpMult;
+            if (scaleHp) Hp *= InfestHpMult;
+        }
+        BuildInfest(k);
+    }
+
+    // Back to a clean building (new game, save restore). HP is set again by the caller.
+    public void ClearInfestation()
+    {
+        if (secInf == null) return;
+        for (int k = 0; k < secInf.Length; k++)
+        {
+            if (infObj[k] != null) Destroy(infObj[k]);
+            if (infMesh[k] != null) Destroy(infMesh[k]);
+        }
+        secInf = null; infObj = null; infMesh = null;
+        MaxHp = baseMaxHp;
+        if (secCount > 1) for (int k = 0; k < secCount; k++) secMax[k] = baseMaxHp / secCount;
+    }
+
+    public void SetInfestMask(bool[] mask)
+    {
+        ClearInfestation();
+        if (mask == null) return;
+        for (int k = 0; k < mask.Length && k < InfN; k++) if (mask[k]) MarkInfested(k, false);
+        RefreshInfest();
+    }
+
+    // The dirt heap sinks with the damage of its section (the building underneath shows holes); a collapsed section leaves a low heap.
+    void RefreshInfest()
+    {
+        if (secInf == null) return;
+        for (int k = 0; k < secInf.Length; k++)
+        {
+            if (infObj[k] == null) continue;
+            int st = secCount > 1 ? secStage[k] : Stage;
+            infObj[k].transform.localScale = new Vector3(1f, InfestHeight[Mathf.Clamp(st, 0, 4)], 1f);
+        }
+    }
+
+    void BuildInfest(int k)
+    {
+        InfRange(k, out float xa, out float xb);
+        var rng = new System.Random(seed * 31 + k * 977 + 5);
+        float R() => (float)rng.NextDouble();
+        float hd = Spec.depth * 0.5f, H = height, len = xb - xa;
+        bool cover = Spec.width * Spec.depth < 160f && H < 9f;   // a small house is buried completely
+        var m = new PoiMesh();
+        int lumps = Mathf.Clamp(Mathf.RoundToInt(len * Spec.depth / (cover ? 5f : 10f)) + 8, 10, 90);
+        float wallTop = H * (cover ? 0.95f : 0.6f);
+        for (int i = 0; i < lumps; i++)
+        {
+            bool roof = R() < (cover ? 0.4f : 0.25f);
+            float x = xa + R() * len;
+            float y = roof ? H * (0.8f + R() * 0.3f) : R() * wallTop;
+            float z = roof ? (R() * 2f - 1f) * hd * 0.85f : (R() < 0.5f ? 1f : -1f) * (hd + 0.1f + R() * 0.4f);
+            if (cover && !roof && R() < 0.5f) z *= 0.5f;
+            float sx = Mathf.Min(1.2f + R() * 2.4f, len), sy = 0.8f + R() * 2f, sz = 1.0f + R() * 1.8f;
+            m.Begin(PoiMesh.MatWall, PoiPart.Detail);
+            m.Box(new Vector3(x, PoiGeometry.Y0 + y, z), new Vector3(sx, sy, sz) * 0.5f, Quaternion.Euler((R() - 0.5f) * 30f, R() * 360f, (R() - 0.5f) * 30f));
+            m.End();
+        }
+        int sticks = lumps / 2;
+        for (int i = 0; i < sticks; i++)
+        {
+            float x = xa + R() * len, y = R() * H * 0.9f, z = (R() * 2f - 1f) * (hd + 0.6f);
+            m.Begin(PoiMesh.MatTrim, PoiPart.Detail);
+            m.Box(new Vector3(x, PoiGeometry.Y0 + y, z), new Vector3(0.12f, 0.12f, 1f + R() * 1.4f), Quaternion.Euler((R() - 0.5f) * 90f, R() * 360f, (R() - 0.5f) * 60f));
+            m.End();
+        }
+        int stones = lumps / 2;
+        for (int i = 0; i < stones; i++)
+        {
+            float x = xa + R() * len, y = R() * H * 0.5f, z = (R() < 0.5f ? 1f : -1f) * (hd + 0.4f + R() * 0.8f);
+            float sz = 0.3f + R() * 0.6f;
+            m.Begin(PoiMesh.MatDark, PoiPart.Detail);
+            m.Box(new Vector3(x, PoiGeometry.Y0 + y, z), new Vector3(sz, sz * 0.7f, sz), Quaternion.Euler(R() * 360f, R() * 360f, R() * 360f));
+            m.End();
+        }
+        infMesh[k] = m.ToMesh("PoiInfest", -1);
+        var go = new GameObject("Infest" + k);
+        go.layer = MapLayers.Scenery;
+        go.transform.SetParent(transform, false);
+        go.AddComponent<MeshFilter>().sharedMesh = infMesh[k];
+        go.AddComponent<MeshRenderer>().sharedMaterials = InfestMaterials();
+        infObj[k] = go;
+    }
+
+    static Material[] InfestMaterials()
+    {
+        if (infestMats != null && infestMats[0] != null) return infestMats;
+        var dirt = PoiMaterials.Get("Mat_Poi_Infest_Dirt", new Color(0.30f, 0.21f, 0.13f), 0.05f);
+        var stick = PoiMaterials.Get("Mat_Poi_Infest_Stick", new Color(0.20f, 0.14f, 0.09f), 0.05f);
+        var stone = PoiMaterials.Get("Mat_Poi_Infest_Stone", new Color(0.42f, 0.40f, 0.37f), 0.1f);
+        infestMats = new[] { dirt, stick, dirt, dirt, stone };
+        return infestMats;
     }
 
     // Puts it at an HP (save restore / debug), without effects.
@@ -363,12 +497,14 @@ public class PoiBuilding : MonoBehaviour
         Hp = hp;
         int s = StageOf(Hp, MaxHp);
         if (s != Stage) SetStage(s, false, Center, Vector3.zero);
+        RefreshInfest();
     }
 
     void SetStage(int stage, bool fx, Vector3 point, Vector3 dir)
     {
         int old = Stage;
         Stage = stage;
+        RefreshInfest();
         if (stage >= 4) { Collapse(fx, point, dir); return; }
         // The far shell cannot show damage: a damaged building keeps its full mesh at any distance (PoiSystem
         // frees it only beyond DamagedRange), so shelling a town from afar shows the holes.
@@ -387,7 +523,7 @@ public class PoiBuilding : MonoBehaviour
         {
             Vector3 c = Center;
             float size = Mathf.Clamp(Mathf.Max(Spec.width, Spec.depth) * 0.25f, 2f, 9f);
-            ImpactFx.Puff(Vector3.Lerp(c, point, 0.5f), size, new Color(0.62f, 0.58f, 0.52f), 4 + stage * 2, 1.5f, 2f, 4f);
+            ImpactFx.Puff(Vector3.Lerp(c, point, 0.5f), size, IsInfested(0) ? DustInfested : DustClean, 4 + stage * 2, 1.5f, 2f, 4f);
             Sfx.Play(Sfx.Id.Hit, point, 1f, 0.45f);   // masonry cracking, not an explosion (those read as exploder ants)
         }
     }
@@ -410,7 +546,7 @@ public class PoiBuilding : MonoBehaviour
         // Prefer the pieces nearest to the hit.
         Vector3 local = transform.InverseTransformPoint(point);
         cands.Sort((a, b) => (detailData.pieces[a].Center - local).sqrMagnitude.CompareTo((detailData.pieces[b].Center - local).sqrMagnitude));
-        int n = Mathf.Min(8, cands.Count);
+        int n = Mathf.Min(IsInfested(sec >= 0 ? sec : 0) ? 4 : 8, cands.Count);   // dirt holds an infested wall together
         dir.y = 0f;
         Vector3 c0 = Center;
         for (int k = 0; k < n; k++)
@@ -504,6 +640,7 @@ public class PoiBuilding : MonoBehaviour
             float d = lx < x0 ? x0 - lx : lx > x1 ? lx - x1 : 0f;
             float w = k == near ? 1f : Mathf.Clamp01(1f - d / 5f) * 0.5f;
             if (w <= 0f) continue;
+            if (IsInfested(k)) w *= InfestTaken;
             secHp[k] = Mathf.Max(0f, secHp[k] - dmg * w);
             if (StageOf(secHp[k], secMax[k]) != secStage[k]) { if (changed == null) changed = new int[secCount]; changed[nc++] = k; }
         }
@@ -526,6 +663,7 @@ public class PoiBuilding : MonoBehaviour
         }
         Aggregate();
         if (nc > 0 && !whole) ApplySectionMesh();
+        if (nc > 0) RefreshInfest();
         return whole;
     }
 
@@ -533,7 +671,7 @@ public class PoiBuilding : MonoBehaviour
     {
         Vector3 c = transform.TransformPoint(new Vector3(SecX(k), PoiGeometry.Y0 + height * 0.5f, 0f));
         float size = Mathf.Clamp(secW * 0.3f, 2f, 8f);
-        ImpactFx.Puff(Vector3.Lerp(c, point, 0.5f), size, new Color(0.62f, 0.58f, 0.52f), 4 + stage * 2, 1.5f, 2f, 4f);
+        ImpactFx.Puff(Vector3.Lerp(c, point, 0.5f), size, IsInfested(k) ? DustInfested : DustClean, 4 + stage * 2, 1.5f, 2f, 4f);
         Sfx.Play(Sfx.Id.Hit, point, 1f, 0.45f);
     }
 
@@ -562,10 +700,11 @@ public class PoiBuilding : MonoBehaviour
             DebrisSystem.Burst(DestructKind.House, basePos, Mathf.Min(secW * 0.5f, 12f), Mathf.Min(Spec.depth * 0.5f, 12f), transform.eulerAngles.y,
                 Mathf.Min(height, 14f), dir, new[] { mats[PoiMesh.MatWall], mats[PoiMesh.MatTrim] }, MapDestructibles.AnyMaterial());
             float size = Mathf.Clamp(secW * 0.45f, 3f, 12f);
-            ImpactFx.Puff(basePos + Vector3.up * height * 0.3f, size, new Color(0.6f, 0.56f, 0.5f), 10, 2f, 3f, 6f);
+            ImpactFx.Puff(basePos + Vector3.up * height * 0.3f, size, IsInfested(k) ? DustInfested : new Color(0.6f, 0.56f, 0.5f), 10, 2f, 3f, 6f);
             ImpactFx.Puff(basePos + Vector3.up * height * 0.5f, size * 0.7f, new Color(0.15f, 0.14f, 0.13f), 5, 3f, 4f, 7f);
             Sfx.Play(Sfx.Id.Hit, basePos, 1f, 0.35f);
         }
+        RefreshInfest();
         return all;
     }
 
@@ -602,17 +741,19 @@ public class PoiBuilding : MonoBehaviour
         }
         Aggregate();
         MakeColliders();
-        if (Stage >= 4) { Collapse(false, Center, Vector3.zero, false); return true; }
+        if (Stage >= 4) { Collapse(false, Center, Vector3.zero, false); RefreshInfest(); return true; }
         for (int k = 0; k < secCount; k++) if (secStage[k] >= 4) MakeSectionRubble(k, Vector3.zero);
         if ((Stage > 0 || NeedsDetail) && detail == null) SetDetail(true);
         ApplySectionMesh();
         if (shell != null) shell.SetActive(detail == null && !NeedsDetail);
+        RefreshInfest();
         return true;
     }
 
     void OnDestroy()
     {
         DestroySectionRubble();
+        if (infMesh != null) foreach (var im in infMesh) if (im != null) Destroy(im);
         if (detailMesh != null) Destroy(detailMesh);
         if (shellMesh != null) Destroy(shellMesh);
         if (rubbleMesh != null) Destroy(rubbleMesh);
