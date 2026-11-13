@@ -10,6 +10,7 @@ public partial class BaseWindow
     // State of an upgrade card; drives the badge and the icon plate colour.
     enum Badge { Available, Poor, Owned, Locked, Info }
 
+    const float BarH = 12f;   // every progress bar (tier pips, fill bars) in the window
     const float CardH = 124f, ButtonH = 72f, PairH = 50f, BuyW = 300f, LookW = 130f;
 
     bool stickyUsed;
@@ -140,13 +141,16 @@ public partial class BaseWindow
         var h = go.AddComponent<HorizontalLayoutGroup>();
         h.spacing = 4f;
         h.childControlWidth = h.childControlHeight = true;
-        h.childForceExpandWidth = h.childForceExpandHeight = true;
-        Fit(go, 0f, 14f, 1f);
+        h.childForceExpandWidth = true;
+        h.childForceExpandHeight = false;
+        Fit(go, 0f, BarH, 1f);
+        go.GetComponent<LayoutElement>().flexibleHeight = 0f;
         for (int i = 0; i < max; i++)
         {
             var pip = UIFactory.Image("Pip", go.transform, i < cur ? SovietUI.Amber : new Color(0f, 0f, 0f, 0.55f));
             pip.raycastTarget = false;
-            Fit(pip.gameObject, 0f, 14f, 1f);
+            Fit(pip.gameObject, 0f, BarH, 1f);
+            pip.GetComponent<LayoutElement>().flexibleHeight = 0f;
         }
     }
 
@@ -155,7 +159,8 @@ public partial class BaseWindow
     {
         var back = UIFactory.Image("Fill", curCol, new Color(0f, 0f, 0f, 0.55f));
         back.raycastTarget = false;
-        Fit(back.gameObject, 0f, 14f, 1f);
+        Fit(back.gameObject, 0f, BarH, 1f);
+        back.GetComponent<LayoutElement>().flexibleHeight = 0f;
         var f = UIFactory.Image("Bar", back.transform, color);
         f.raycastTarget = false;
         UIFactory.Place(f.rectTransform, Vector2.zero, new Vector2(Mathf.Clamp01(fraction), 1f), Vector2.zero, Vector2.zero);
