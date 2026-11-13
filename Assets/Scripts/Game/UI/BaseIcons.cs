@@ -3,7 +3,7 @@ using UnityEngine;
 
 // Procedural glyph icons of the base upgrade screen (BaseWindow, Docs/Design/BASE_UPGRADES_UI.md). Each icon is a
 // white 48x48 silhouette built from a few shapes; the card tints it by state. No asset dependence: replace freely.
-public enum BaseIcon { Overview, Repair, Tower, Gun, Ammo, Wall, Garage, Layers, Thorns, Mines, Lamp, Paint, Radar, Camera, Magnet, Command, Uplink, Rocket, Outpost, Survivor, Mission, AmmoExplosive, AmmoPiercing, AmmoPoison, AmmoFire, AmmoElectric, AmmoFrozen }
+public enum BaseIcon { Overview, Repair, Tower, Gun, Ammo, Wall, Garage, Layers, Thorns, Mines, Lamp, Paint, Radar, Camera, Magnet, Command, Uplink, Rocket, Outpost, Survivor, Mission, AmmoExplosive, AmmoPiercing, AmmoPoison, AmmoFire, AmmoElectric, AmmoFrozen, Nuke, Cluster }
 
 public static class BaseIcons
 {
@@ -74,6 +74,14 @@ public static class BaseIcons
         return !(neg && pos);
     }
 
+    // Three 60-degree blades 120 degrees apart (radiation sign), centred on (.5,.5), pointing up / lower left / lower right.
+    static bool TrefoilBlade(float x, float y)
+    {
+        float ang = Mathf.Atan2(y - .5f, x - .5f) * 57.29578f;             // -180..180, 0 = right
+        float rel = Mathf.Repeat(ang - 90f + 60f, 120f);                    // 0..120 inside one blade period
+        return rel <= 60f;
+    }
+
     static bool Shape(BaseIcon icon, float x, float y)
     {
         switch (icon)
@@ -97,24 +105,32 @@ public static class BaseIcons
                 return Box(x, y, .1f, .12f, .9f, .26f) || Box(x, y, .1f, .43f, .9f, .57f) || Box(x, y, .1f, .74f, .9f, .88f);
             case BaseIcon.Thorns:       // spikes
                 return Box(x, y, .06f, .1f, .94f, .22f) || Tri(x, y, .08f, .22f, .3f, .22f, .19f, .8f) || Tri(x, y, .39f, .22f, .61f, .22f, .5f, .8f) || Tri(x, y, .7f, .22f, .92f, .22f, .81f, .8f);
-            case BaseIcon.Mines:        // landmine: flat dome on a base, pressure button on top
-                return Box(x, y, .06f, .2f, .94f, .36f) || (Disc(x, y, .5f, .36f, .36f) && y >= .36f) || Box(x, y, .4f, .7f, .6f, .82f);
-            case BaseIcon.Lamp:         // bulb
-                return Disc(x, y, .5f, .6f, .27f) || Box(x, y, .4f, .12f, .6f, .34f);
+            case BaseIcon.Mines:        // landmine: flat body, cap, trigger prongs
+                return (Box(x, y, .06f, .16f, .94f, .4f) && !(Box(x, y, .22f, .22f, .27f, .34f) || Box(x, y, .73f, .22f, .78f, .34f))) || Box(x, y, .3f, .4f, .7f, .52f)
+                    || Seg(x, y, .5f, .52f, .5f, .74f, .04f) || Disc(x, y, .5f, .8f, .08f) || Seg(x, y, .3f, .5f, .16f, .66f, .035f) || Seg(x, y, .7f, .5f, .84f, .66f, .035f);
+            case BaseIcon.Lamp:         // bulb with a screw base
+                return Disc(x, y, .5f, .6f, .27f) || (Box(x, y, .38f, .14f, .62f, .36f) && !(Box(x, y, .36f, .22f, .64f, .25f) || Box(x, y, .36f, .29f, .64f, .32f))) || Tri(x, y, .38f, .36f, .62f, .36f, .5f, .42f);
             case BaseIcon.Paint:        // drop
                 return Disc(x, y, .5f, .36f, .26f) || Tri(x, y, .26f, .46f, .74f, .46f, .5f, .9f);
-            case BaseIcon.Radar:        // dish and arcs
-                return Ring(x, y, .3f, .3f, .22f, .045f) && (x > .3f || y > .3f) || Ring(x, y, .3f, .3f, .42f, .045f) && (x > .3f && y > .3f) || Seg(x, y, .3f, .3f, .62f, .62f, .05f) || Disc(x, y, .3f, .3f, .07f);
+            case BaseIcon.Radar:        // radar screen: rings, sweep wedge, centre
+                return Ring(x, y, .5f, .5f, .43f, .05f) || Ring(x, y, .5f, .5f, .22f, .035f) || Seg(x, y, .5f, .5f, .8f, .8f, .035f) || Disc(x, y, .5f, .5f, .07f) || Disc(x, y, .3f, .66f, .04f) || Disc(x, y, .64f, .3f, .04f);
             case BaseIcon.Camera:       // box and lens
                 return (Box(x, y, .1f, .3f, .7f, .7f) && !Disc(x, y, .4f, .5f, .13f)) || Tri(x, y, .7f, .5f, .92f, .72f, .92f, .28f) || Box(x, y, .3f, .12f, .5f, .3f);
-            case BaseIcon.Magnet:       // U
-                return (Ring(x, y, .5f, .45f, .28f, .09f) && y < .45f) || Box(x, y, .13f, .45f, .31f, .85f) || Box(x, y, .69f, .45f, .87f, .85f);
-            case BaseIcon.Command:      // star
-                return Tri(x, y, .5f, .92f, .22f, .1f, .78f, .1f) || Tri(x, y, .06f, .66f, .94f, .66f, .5f, .02f) && Disc(x, y, .5f, .5f, .4f);
-            case BaseIcon.Uplink:       // antenna
-                return Seg(x, y, .5f, .12f, .5f, .7f, .045f) || Disc(x, y, .5f, .74f, .08f) || Ring(x, y, .5f, .74f, .22f, .04f) || Ring(x, y, .5f, .74f, .38f, .04f) && y > .5f || Box(x, y, .3f, .08f, .7f, .16f);
-            case BaseIcon.Rocket:
-                return Box(x, y, .4f, .2f, .6f, .7f) || Tri(x, y, .4f, .7f, .6f, .7f, .5f, .95f) || Tri(x, y, .4f, .35f, .4f, .1f, .22f, .1f) || Tri(x, y, .6f, .35f, .6f, .1f, .78f, .1f);
+            case BaseIcon.Magnet:       // horseshoe, pole tips split off
+                return ((Ring(x, y, .5f, .45f, .27f, .09f) && y < .45f) || Box(x, y, .14f, .45f, .32f, .9f) || Box(x, y, .68f, .45f, .86f, .9f)) && !(Box(x, y, .1f, .74f, .9f, .79f));
+            case BaseIcon.Command:      // headquarters: flat building with windows, flag mast
+                return (Box(x, y, .1f, .1f, .9f, .5f) && !(Box(x, y, .2f, .28f, .32f, .4f) || Box(x, y, .44f, .28f, .56f, .4f) || Box(x, y, .68f, .28f, .8f, .4f) || Box(x, y, .44f, .1f, .56f, .2f)))
+                    || Box(x, y, .06f, .5f, .94f, .58f) || Seg(x, y, .7f, .58f, .7f, .94f, .03f) || Tri(x, y, .72f, .94f, .72f, .74f, .94f, .84f);
+            case BaseIcon.Uplink:       // satellite dish on a stand
+                return (Disc(x, y, .42f, .56f, .34f) && !Disc(x, y, .56f, .7f, .34f)) || (Seg(x, y, .42f, .56f, .78f, .86f, .03f) || Disc(x, y, .8f, .88f, .06f))
+                    || Seg(x, y, .38f, .4f, .38f, .14f, .04f) || Box(x, y, .2f, .08f, .58f, .15f);
+            case BaseIcon.Rocket:       // missile: body with a porthole, big fins, flame
+                return ((Box(x, y, .4f, .24f, .6f, .72f) && !Ring(x, y, .5f, .55f, .04f, .04f)) || Tri(x, y, .4f, .72f, .6f, .72f, .5f, .96f) || Tri(x, y, .4f, .4f, .4f, .16f, .2f, .16f) || Tri(x, y, .6f, .4f, .6f, .16f, .8f, .16f) || Tri(x, y, .44f, .24f, .56f, .24f, .5f, .04f)) && !Disc(x, y, .5f, .55f, .045f);
+            case BaseIcon.Nuke:         // radiation trefoil
+                return Disc(x, y, .5f, .5f, .1f) || (TrefoilBlade(x, y) && Disc(x, y, .5f, .5f, .4f) && !Disc(x, y, .5f, .5f, .16f));
+            case BaseIcon.Cluster:      // small missile dropping bomblets
+                return Box(x, y, .43f, .52f, .57f, .8f) || Tri(x, y, .43f, .8f, .57f, .8f, .5f, .96f) || Tri(x, y, .43f, .6f, .43f, .5f, .33f, .5f) || Tri(x, y, .57f, .6f, .57f, .5f, .67f, .5f)
+                    || Disc(x, y, .22f, .28f, .09f) || Disc(x, y, .5f, .18f, .09f) || Disc(x, y, .78f, .28f, .09f) || Seg(x, y, .5f, .5f, .22f, .28f, .02f) || Seg(x, y, .5f, .5f, .78f, .28f, .02f);
             case BaseIcon.Outpost:      // flag
                 return Box(x, y, .22f, .08f, .3f, .92f) || Tri(x, y, .3f, .9f, .3f, .5f, .85f, .7f);
             case BaseIcon.Survivor:     // person
@@ -124,7 +140,7 @@ public static class BaseIcons
                     || Disc(x, y, .68f, .5f, .13f) || Seg(x, y, .68f, .5f, .68f, .92f, .045f) || Seg(x, y, .68f, .5f, .68f, .08f, .045f) || Seg(x, y, .68f, .5f, .94f, .5f, .045f)
                     || Seg(x, y, .68f, .5f, .42f, .5f, .045f) || Seg(x, y, .68f, .5f, .87f, .69f, .04f) || Seg(x, y, .68f, .5f, .87f, .31f, .04f);
             case BaseIcon.AmmoPiercing:  // arrow-pointed bullet with a line through
-                return Seg(x, y, .06f, .5f, .94f, .5f, .04f) || (Box(x, y, .22f, .4f, .6f, .6f) || Tri(x, y, .6f, .6f, .6f, .4f, .86f, .5f)) || Box(x, y, .16f, .37f, .24f, .63f);
+                return Seg(x, y, .04f, .5f, .96f, .5f, .035f) || (Box(x, y, .2f, .34f, .6f, .66f) || Tri(x, y, .6f, .66f, .6f, .34f, .88f, .5f)) || Box(x, y, .14f, .3f, .22f, .7f);
             case BaseIcon.AmmoPoison:    // drop with bubbles
                 return Disc(x, y, .42f, .34f, .24f) || Tri(x, y, .21f, .42f, .63f, .42f, .42f, .84f) || Disc(x, y, .78f, .68f, .09f) || Disc(x, y, .72f, .46f, .06f);
             case BaseIcon.AmmoFire:      // flame

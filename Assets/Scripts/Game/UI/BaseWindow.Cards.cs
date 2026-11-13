@@ -38,12 +38,10 @@ public partial class BaseWindow
     static string D(string title, string body) => SovietUI.Rich.Hi(title) + "\n" + body;
 
     // One card; the caller then adds Line / Pips / Fill (text column) and Look / Buy / Pair (buttons).
-    Transform Card(BaseIcon icon, string title, Badge badge, string badgeText, string detail, float height = CardH)
+    Transform Card(BaseIcon icon, string title, Badge badge, string badgeText, string detail, float height = CardH, Color[] swatches = null)
     {
         var image = SovietUI.Inset("Card", useSticky ? sticky : content);
         image.raycastTarget = true;
-        bool selected = selKey != null && selKey == title;
-        if (selected) { image.color = new Color(0.20f, 0.16f, 0.06f, 0.85f); selDetail = detail; }
         var row = image.gameObject.AddComponent<HorizontalLayoutGroup>();
         row.padding = new RectOffset(12, 12, 8, 8);
         row.spacing = 12f;
@@ -53,19 +51,32 @@ public partial class BaseWindow
         row.childForceExpandHeight = false;
         Fit(image.gameObject, 0f, height, 0f);
         var hover = image.gameObject.AddComponent<BaseHover>();
-        string key = title;
+        hover.bg = image;   // tinted on hover only when a page sets hover.click (navigation cards)
         hover.enter = () => ShowDetail(detail);
         hover.exit = () => ShowDetail(selDetail ?? hintText);
-        hover.click = () => { selKey = key; selDetail = detail; dirty = true; };
 
         // Icon on a plate tinted by state.
         var plate = UIFactory.Image("IconPlate", image.transform, PlateColor(badge));
         plate.raycastTarget = false;
         Fit(plate.gameObject, 76f, 76f, 0f);
-        var glyph = UIFactory.Image("Icon", plate.transform, badge == Badge.Locked ? SovietUI.Muted : SovietUI.Cream);
-        glyph.sprite = BaseIcons.Get(icon);
-        glyph.raycastTarget = false;
-        UIFactory.Place(glyph.rectTransform, Vector2.zero, Vector2.one, new Vector2(8f, 8f), new Vector2(-8f, -8f));
+        if (swatches != null)
+        {
+            // Palette plate (paint): the real colours as vertical stripes instead of a glyph.
+            for (int i = 0; i < swatches.Length; i++)
+            {
+                var stripe = UIFactory.Image("Swatch", plate.transform, swatches[i]);
+                stripe.raycastTarget = false;
+                float u0 = (float)i / swatches.Length, u1 = (float)(i + 1) / swatches.Length;
+                UIFactory.Place(stripe.rectTransform, new Vector2(u0, 0f), new Vector2(u1, 1f), new Vector2(i == 0 ? 6f : 0f, 6f), new Vector2(i == swatches.Length - 1 ? -6f : 0f, -6f));
+            }
+        }
+        else
+        {
+            var glyph = UIFactory.Image("Icon", plate.transform, badge == Badge.Locked ? SovietUI.Muted : SovietUI.Cream);
+            glyph.sprite = BaseIcons.Get(icon);
+            glyph.raycastTarget = false;
+            UIFactory.Place(glyph.rectTransform, Vector2.zero, Vector2.one, new Vector2(8f, 8f), new Vector2(-8f, -8f));
+        }
 
         // Text column: title row (name + badge), then the lines the caller adds.
         var col = new GameObject("Column", typeof(RectTransform));
@@ -90,8 +101,10 @@ public partial class BaseWindow
         Fit(titleRow, 0f, 34f, 0f);
         var name = SovietUI.Label("Title", titleRow.transform, SovietUI.Size.Sub, TextAnchor.MiddleLeft, true, badge == Badge.Locked ? SovietUI.Muted : SovietUI.Cream);
         name.text = title;
-        name.horizontalOverflow = HorizontalWrapMode.Overflow;
+        name.horizontalOverflow = HorizontalWrapMode.Wrap;   // never Overflow: long names ran under the badge
+        name.verticalOverflow = VerticalWrapMode.Truncate;
         SovietUI.Fit(name, SovietUI.Size.Row);
+        name.resizeTextMinSize = Mathf.Min(name.resizeTextMinSize, SovietUI.Size.Small);
         Fit(name.gameObject, 0f, 34f, 1f);
         if (!string.IsNullOrEmpty(badgeText))
         {
@@ -153,6 +166,17 @@ public partial class BaseWindow
         var button = SovietUI.FlatButton("Look", card, () => BeginPreview(kind, towerIndex, title, price, can, buy, apply), out var label, SovietUI.Size.Body);
         label.text = "Смотреть";
         SovietUI.Fit(label, SovietUI.Size.Small);
+        lookLabels.Add(label);
+        Fit(button.gameObject, LookW, ButtonH, 0f);
+    }
+
+    // "На карте": same column as Look; the action closes the window and pins the point on the big map.
+    void MapButton(Transform card, bool enabled, Action act)
+    {
+        var button = SovietUI.FlatButton("Map", card, act, out var label, SovietUI.Size.Body);
+        label.text = "На карте";
+        SovietUI.Fit(label, SovietUI.Size.Small);
+        button.interactable = enabled;
         lookLabels.Add(label);
         Fit(button.gameObject, LookW, ButtonH, 0f);
     }
@@ -247,7 +271,17 @@ public partial class BaseWindow
 public class BaseHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler
 {
     public Action enter, exit, click;
-    public void OnPointerEnter(PointerEventData e) { if (enter != null) enter(); }
-    public void OnPointerExit(PointerEventData e) { if (exit != null) exit(); }
+    public Image bg;
+    Color baseColor;
+    public void OnPointerEnter(PointerEventData e)
+    {
+        if (click != null && bg != null) { baseColor = bg.color; bg.color = new Color(0.26f, 0.21f, 0.08f, 0.9f); }
+        if (enter != null) enter();
+    }
+    public void OnPointerExit(PointerEventData e)
+    {
+        if (click != null && bg != null) bg.color = baseColor;
+        if (exit != null) exit();
+    }
     public void OnPointerClick(PointerEventData e) { if (click != null) click(); }
 }

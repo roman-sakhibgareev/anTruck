@@ -47,6 +47,10 @@ public class MinimapUI : MonoBehaviour
 
     // Big map only: zoom (1 = whole terrain), follow the truck or a panned centre, fog texture.
     public static bool CloseRequested; // Esc closes the big map first (GameManager), instead of opening the pause menu
+    // "Show on map" from the base window / journal: opens the big map centred on the point and pins it until the map closes.
+    static bool showRequested, pinned;
+    static Vector3 showPoint;
+    public static void ShowOnMap(Vector3 world) { showRequested = true; showPoint = world; }
     public static bool BigMapOpen;     // the big map owns the mouse (camera does not steer)
     const float MaxZoom = 16f;
     float zoom = 1f;
@@ -252,7 +256,12 @@ public class MinimapUI : MonoBehaviour
                 CommandCenter.TargetingRequested = false;
                 if (started) { open = true; targeting = true; hasTarget = false; }
             }
-            if (!open) targeting = false;
+            if (showRequested)
+            {
+                showRequested = false;
+                if (started) { open = true; targeting = false; pinned = true; Recenter(); follow = false; panCenter = showPoint; BigMapOpen = true; }
+            }
+            if (!open) { targeting = false; pinned = false; }
             if (open && !BigMapOpen) Recenter();
             BigMapOpen = open;
         }
@@ -358,6 +367,12 @@ public class MinimapUI : MonoBehaviour
         {
             Marker(questPos, 46f * k, new Color(1f, 0.8f, 0.2f, 0.45f + 0.55f * pulse), MapIcon.ThinRing);
             Marker(questPos, 20f * k, new Color(1f, 0.85f, 0.25f, 1f), MapIcon.Star);
+        }
+
+        if (pinned && fullMap)
+        {
+            Marker(showPoint, 54f * k, new Color(0.3f, 0.9f, 1f, 0.4f + 0.6f * pulse), MapIcon.ThinRing);
+            Marker(showPoint, 24f * k, new Color(0.4f, 0.95f, 1f, 1f), MapIcon.Star);
         }
 
         // Mini-nuke: the chosen target while targeting, and the target, danger ring and missile while one is flying.

@@ -41,6 +41,7 @@ public partial class BaseWindow
     bool dirty = true;
     int lastTab = -1;
     string hintText = "", selKey, selDetail;
+    Action closeAction;
 
     // Preview bar (see BasePreview): shown instead of the window while an unbought upgrade is on display.
     readonly GarageView garageView;
@@ -85,6 +86,7 @@ public partial class BaseWindow
     public BaseWindow(Transform canvas, GameManager game, BaseController baseController, GarageView garageView, Action close)
     {
         this.game = game;
+        closeAction = close;
         this.baseController = baseController;
         this.garageView = garageView;
         var panel = SovietUI.LargePanel("Base", canvas);

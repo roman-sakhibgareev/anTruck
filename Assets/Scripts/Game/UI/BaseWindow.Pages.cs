@@ -211,16 +211,8 @@ public partial class BaseWindow
             var p = BaseUpgrades.Paints[i];
             bool current = d.Paint == i;
             var badge = current ? Badge.Owned : p.price > 0 ? Afford(p.price) : Badge.Available;
-            var card = Card(BaseIcon.Paint, p.name, badge, current ? "ВЫБРАНО" : badge == Badge.Poor ? "НЕ ХВАТАЕТ БИО" : "ДОСТУПНО", D(p.name, p.note + " Окраска косметическая."));
+            var card = Card(BaseIcon.Paint, p.name, badge, current ? "ВЫБРАНО" : badge == Badge.Poor ? "НЕ ХВАТАЕТ БИО" : "ДОСТУПНО", D(p.name, p.note + " Окраска косметическая."), CardH, new[] { p.a, p.b, p.c });
             Line(SovietUI.Rich.Mute(p.note));
-            var sw = new GameObject("Swatches", typeof(RectTransform));
-            sw.transform.SetParent(curCol, false);
-            var swRow = sw.AddComponent<UnityEngine.UI.HorizontalLayoutGroup>();
-            swRow.spacing = 4f;
-            swRow.childControlWidth = swRow.childControlHeight = true;
-            swRow.childForceExpandWidth = swRow.childForceExpandHeight = true;
-            Fit(sw, 0f, 14f, 1f);
-            foreach (var c in new[] { p.a, p.b, p.c }) { var dot = UIFactory.Image("Dot", sw.transform, c); dot.raycastTarget = false; Fit(dot.gameObject, 0f, 14f, 1f); }
             int index = i;
             if (!current) Look(card, BasePreview.Kind.Paint, -1, "Окраска: " + p.name, p.price, () => true, () => WorldActions.TrySetPaint(PlayerId, index), () => d.SetPaint(index));
             Buy(card, current ? "Выбрано" : p.price > 0 ? $"Покрасить\n{Pr(p.price)}" : "Вернуть\nзаводскую", !current && Storage >= p.price, () => WorldActions.TrySetPaint(PlayerId, index));
@@ -508,7 +500,7 @@ public partial class BaseWindow
             int stock = cc.Stock(kind), max = WarheadInfo.MaxStock(kind), price = WarheadInfo.Price(kind);
             bool selected = cc.Selected == kind;
             var badge = stock >= max ? Badge.Owned : Afford(price);
-            card = Card(BaseIcon.Rocket, WarheadInfo.Name(kind), badge, selected ? "ВЫБРАНА" : stock >= max ? "ШАХТА ПОЛНА" : badge == Badge.Available ? "ДОСТУПНО" : "НЕ ХВАТАЕТ БИО",
+            card = Card(WarheadIcon(kind), WarheadInfo.Name(kind), badge, selected ? "ВЫБРАНА" : stock >= max ? "ШАХТА ПОЛНА" : badge == Badge.Available ? "ДОСТУПНО" : "НЕ ХВАТАЕТ БИО",
                 D(WarheadInfo.Name(kind), $"{WarheadInfo.Blurb(kind)}.\nРадиус {WarheadInfo.Radius(kind):0} м, перезарядка {WarheadInfo.Cooldown(kind) / 60f:0} мин, цель не ближе {WarheadInfo.MinRange(kind):0} м.\n{(cc.CooldownOf(kind) > 0f ? "Осталось: " + CommandCenter.FormatTime(cc.CooldownOf(kind)) : "Перезарядка не нужна")}"), 112f);
             Line($"В шахте: {SovietUI.Rich.Hi(stock.ToString())} / {max}" + (cc.CooldownOf(kind) > 0f ? "   " + CommandCenter.FormatTime(cc.CooldownOf(kind)) : ""));
             Pips(stock, max);
@@ -532,10 +524,16 @@ public partial class BaseWindow
         if (cc.CooldownLeft <= 0f) return;
         var rushKind = cc.Selected;
         int rush = BaseUpgrades.RushPrice(rushKind, cc.CooldownLeft);
-        card = Card(BaseIcon.Rocket, "Перезарядка: " + WarheadInfo.Name(rushKind), Afford(rush), "ИДЁТ ПЕРЕЗАРЯДКА",
+        card = Card(WarheadIcon(rushKind), "Перезарядка: " + WarheadInfo.Name(rushKind), Afford(rush), "ИДЁТ ПЕРЕЗАРЯДКА",
             D("Перезарядка", "Срочная подготовка ракеты за био: цена падает по мере перезарядки."), 112f);
         Line($"Осталось: {SovietUI.Rich.Hi(CommandCenter.FormatTime(cc.CooldownLeft))}");
         Buy(card, $"Ускорить\n{Pr(rush)}", Storage >= rush, () => WorldActions.TryRushCooldown(PlayerId, rushKind));
+    }
+
+    static BaseIcon WarheadIcon(WarheadKind k)
+    {
+        var b = WarheadInfo.Base(k);
+        return b == WarheadKind.Nuke ? BaseIcon.Nuke : b == WarheadKind.Cluster ? BaseIcon.Cluster : BaseIcon.Rocket;
     }
 
     // Giga magnet (ROADMAP_2026_11 item 7): pulls every loose orb to the truck; reload in game time.
@@ -643,6 +641,7 @@ public partial class BaseWindow
                 D(towns.MissionTitle(m), towns.MissionText(m) + $"\nНаграда: +{m.rewardBio} био, +{m.rewardXp} опыта. Осталось {mins} мин."), 110f);
             Line(SovietUI.Rich.Hi($"+{m.rewardBio} био, +{m.rewardXp} опыта") + $" · {mins} мин");
             int index = i;
+            MapButton(card, towns.MissionPoint(index, out _), () => { if (!towns.MissionPoint(index, out var pt)) return; closeAction(); MinimapUI.ShowOnMap(pt); });
             Buy(card, m.accepted ? "Принято" : "Принять", canAccept, () => towns.AcceptMission(index), 200f);
         }
     }

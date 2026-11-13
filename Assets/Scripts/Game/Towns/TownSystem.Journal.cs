@@ -47,6 +47,15 @@ public partial class TownSystem
         }
     }
 
+    // World point of a mission's site (for "show on map").
+    public bool MissionPoint(int mission, out Vector3 point)
+    {
+        point = Vector3.zero;
+        if (mission < 0 || mission >= missions.Count || missions[mission].site < 0 || missions[mission].site >= sites.Count) return false;
+        point = sites[missions[mission].site].center;
+        return true;
+    }
+
     public void ToggleTaskHidden(int mission)
     {
         if (mission < 0 || mission >= missions.Count) return;
