@@ -157,6 +157,8 @@ public class CarController : MonoBehaviour
 
         var dt_ = new Drivetrain();
         float roll = t.RollOf(Surface.Road, Tire);
+        dt_.LoadMass = mass;
+        dt_.RollResistance = roll;
         float rise = t.throttleRise * Spec.DriveFeel.throttle;
         const float dt = 0.02f;
         float v = 0f, pedal = 0f, time = 0f, accel60 = -1f, vMax = 0f, still = 0f;
@@ -551,6 +553,12 @@ public class CarController : MonoBehaviour
         float groundOmega = Mathf.Abs(forwardSpeed) / radius;
         float drivenOmega = Mathf.Max(groundOmega, wheelOmega);
         drivetrain.NoLimiter = nitro || nitroBlend > 0f;
+        // What the driver is hauling and over what ground: he picks gears by it (Drivetrain.Decide).
+        float hauled = rb.mass;
+        if (entity != null && entity.Trailers != null && entity.Trailers.Count > 0)
+            hauled += (entity.Trailers.IsHeavy ? TruckTrailers.MassOf(TruckTrailers.Kind.Heavy) : entity.Trailers.Count * TruckTrailers.MassOf(TruckTrailers.Kind.Small)) * t.trailerMassScale;
+        drivetrain.LoadMass = hauled;
+        drivetrain.RollResistance = (t.RollOf(surfaces[2], Tire) + t.RollOf(surfaces[3], Tire)) * 0.5f;
         var drive = drivetrain.Step(dt, t, profile, power, radius, throttle, reverse, forwardSpeed, drivenOmega, groundOmega, cardTorque * Tire.torqueMul * overloadTorque, cardShift, Mathf.Clamp(transform.forward.y, -1f, 1f));
 
         float motor = drive.wheelTorque * 0.5f;

@@ -22,8 +22,10 @@ public class DriveTuning : ScriptableObject
     [Tooltip("Automatic upshift rpm with the pedal on the floor.")]
     public float upshiftRpmFull = 3400f;
     public float downshiftRpm = 1200f;
-    [Tooltip("Torque is cut for this long during a gear change, s.")]
+    [Tooltip("A gear change (clutch in, neutral, clutch out) takes this long, s.")]
     public float shiftTime = 0.6f;
+    [Tooltip("Multiplies the engine + flywheel inertia: spinning the engine up eats pull in the low gears, so more = the low gears last longer.")]
+    public float engineInertia = 1f;
     [Tooltip("Reverse gear: speed at the redline as a fraction of the top speed.")]
     public float reverseSpeedFraction = 0.3f;
     [Tooltip("Engine braking per driven wheel in the top gear (lower gears brake harder), Nm.")]
@@ -41,7 +43,7 @@ public class DriveTuning : ScriptableObject
     [Tooltip("How fast the steering wheel input moves to a key press, full lock per second.")]
     public float steerInputRise = 3f;
     public float steerInputFall = 5f;
-    [Tooltip("How fast the engine can gain or lose revs, rpm per second (engine inertia).")]
+    [Tooltip("How fast the engine gains or loses revs while it is free of the wheels (clutch in during a shift, clutch slipping), rpm per second.")]
     public float revRate = 2600f;
 
     [Header("Steering")]

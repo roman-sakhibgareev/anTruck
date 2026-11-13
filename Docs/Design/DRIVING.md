@@ -18,6 +18,7 @@
 No scene rebuild needed: gauges, panel and tracks create themselves at runtime; tuning loads from Resources.
 
 ## How it works
+(Gearbox: the shifting, limiter and rev rules in this section and in the 2026-10/11 hill-climb notes below are superseded by "Manual gearbox driver", 2026-11-12.)
 - Gear ratios come from "speed reached at the redline in each gear" (`gearSpeedFractions` × top speed × Speed stat), 5 gears + reverse. Engine torque is scaled so wheel torque still grows with the Speed stat as before.
 - Engine rpm follows the rear wheels (wheelspin flares the revs). First gear / reverse: clutch slips to `launchRpm`. Shifts cut torque for `shiftTime`, then bring it back over 0.25 s. Rev limiter at the redline. Shift decisions use the road-speed rpm, not the wheel rpm (a spinning wheel must not cause an upshift).
 - Pedals: S while moving forward = service brake; from standstill = reverse. Throttle pedal has a 0.3 s rise. **Space is now a handbrake**: locks the rear axle, drops rear side grip (drift), front brakes at half power.
@@ -91,7 +92,46 @@ Likely reason it feels fast: the orbit camera is 8 m behind with 60 deg FOV and 
 - **СБРОС К УМОЛЧАНИЯМ** loads `Assets/Resources/DriveTuningDefaults.json`, the factory values (the code defaults, generated once). It is marked read-only on disk and no game code writes it; to change the factory values deliberately, clear the read-only flag, edit/regenerate it, and tell the user. Git does not keep the read-only flag across checkouts, so that is a guard against accidents, not protection.
 - Not tried in a player build (only the editor path was run); the Import reads whatever JSON follows the first `{` in the text.
 
+## Manual gearbox driver (2026-11-12, replaces the shift logic described above)
+**Status:** built, measured by script in Play Mode (flat runs and ramps, numbers below). Feel not judged by hand.
+
+Complaint: after many passes the shifting still felt bad. Measured causes in the old code: (1) the upshift waited 0.7 s "reaction" while the engine was already on a hard fuel-cut limiter, so most of a low gear was spent at zero torque; (2) the limiter was a full cut with 250 rpm hysteresis, so top speed sawtoothed (4 s cut, 1 s pull); (3) the needle was a rate-limited estimate, not the wheels' speed through the gear; (4) the crawler 1st gear was over in ~0.5 s; (5) the reaction timers used `Time.time`, so the off-screen garage estimate (`EstimatePerformance`) never left 1st gear.
+
+How it works now (`Drivetrain.Step` / `Decide`):
+| Part | Rule |
+|---|---|
+| Revs | Clutch engaged: rpm = driven wheel speed x ratio (50 ms smoothing only). Below the launch revs (`launchRpm` x pedal) the clutch slips, in any gear. `revRate` only matters while the engine is free (shift, slip). |
+| Shift | One sequence over `shiftTime` x truck feel: 0-20% lift + clutch in (torque fades), 20-60% neutral (revs fall towards the next gear on an upshift, blipped up on a downshift), lever in at 50% (the HUD number changes), 60-100% clutch out (revs pulled to the gear, torque eases to 70%, the rest over 0.2 s). |
+| Governor | Torque fades from full at 98% to zero at 102% of the redline. No cut, no hysteresis: top speed and a held gear are steady. `Limiting` (red needle) = governor holding. |
+| Engine inertia | Wheel torque / (1 + I x (ratio / radius)^2 / mass), I = 0.0011 x engine torque x `engineInertia` (F3 "Маховик"). Low gears lose most of it, so they last. Not applied while the clutch slips. |
+| Upshift | At `upshiftRpmFull` (light pedal: `upshiftRpmLight`), no reaction delay, only if the next gear lands above `downshiftRpm` + 60 at the speed left after the shift and its pull beats the load x1.25 + 0.25 m/s^2. Otherwise the gear is held against the governor. Boxes with more than 6 speeds go by two under a heavy foot. |
+| Downshift | Lugging (below `downshiftRpm`), cannot hold the speed (pull < load, not accelerating), or kickdown (pedal stamped within 1.2 s, revs under 50%): straight to the gear that fits, never over 93% (kickdown 80%) of the redline. 0.3 s reaction (kickdown 0.15 s); after a forced downshift no upshift for 2.5 s. |
+| Pull-away gear | Tallest gear up to 26% of top speed (34% for 4-speed boxes) with 5 N/kg of pull to spare: light petrol trucks start in 2nd, a KamAZ in 4th of 10; heavy / loaded / uphill in 1st. |
+| Load | `CarController` passes the hauled mass (truck + payload + trailers) and the rolling resistance under the rear wheels; grade from `transform.forward.y`; plus air drag. |
+
+Removed: reaction delay on upshifts, hard limiter and its road-speed rule, the flat-ground "shift on spin revs" rule, `CanPullNext`, the 6 s upshift lock, the 75%-redline launch slip.
+
+Tooling: the drivetrain is pure logic, so it was tuned in an offline console harness (stub `Mathf`/`DriveTuning`/`TruckSpec`, point mass, traction cap, slope and pedal profiles) built with Unity's bundled Roslyn; the Play Mode runs matched it within a few percent. The harness lived in the session scratchpad and is not in the repo.
+
+Play Mode, test polygon, full throttle (`RampTest`):
+| Run | Result |
+|---|---|
+| ZIL-130 flat | 2>3 @20.6, 3>4 @34.2, 4>5 @52 km/h; 0-60 about 6.9 s; steady 89.3 km/h at the top |
+| GAZ-AA flat | 1>2 @11, 2>3 @20.8, 3>4 @35.5 km/h (0.96 s crash-box shifts) |
+| KamAZ flat | pulls away in 4th, 4>6>8>10 |
+| KrAZ flat | 1>2>3>4>5 @9.9/17.8/28.9/43.4 km/h, steady 71 km/h |
+| ZIL-130, 40 m run-up, 12 / 18 deg | an upshift to 5th that lands on the ramp foot is taken back once (5>4), then 4th is held to the top; no hunting |
+| GAZ-53 standing start 10 / 18 deg | 10 deg: 1>2>3, top in 7.7 s. 18 deg: 1st held, 18 s |
+| GAZ-AA standing start 10 deg | 1st held, 19.3 s |
+
+Known gaps:
+- Acceleration is somewhat quicker than before (no dead time on the limiter): simulator 0-60 GAZ-AA 11.1, GAZ-53 5.7, ZIL-130 6.0, ZIL-131 9.3, Ural 10.6, KamAZ 6.5, KrAZ 10.7 s. Raise `engineInertia` or lower `enginePowerScale` in F3 if it is too lively.
+- The driver does not see a hill coming: a shift started on the flat can land on the ramp foot (one corrective downshift).
+- Not tested in Play Mode: reverse, nitro (no governor), tracked vehicles, trailers, coasting / braking downshifts and kickdown (simulator only), wheelspin launches on mud (the gear is held at the governor until the road speed fits the next gear).
+- `DriveTuningDefaults.json` has no `engineInertia` (reset leaves it as it is).
+
 ## Implementation log
+- 2026-11-12: gearbox rewritten as a manual box with a driver (section "Manual gearbox driver"): clutch sequence, soft governor, wheel-locked revs, load-aware up / down shifts, pull-away in 2nd, engine inertia, `engineInertia` slider; `Drivetrain` uses its own clock (garage estimate was stuck in 1st). Measured in Play Mode.
 - 2026-10-09: pedal feel: gas 0→100% in 0.5 s (falls in 0.25 s), brake and steering input ramps, engine inertia (2600 rpm/s) — all sliders in F3 ("Педали и руль"). Panel now 3 columns. The read-only defaults file was regenerated to include the new fields.
 - 2026-10-09: F3 export / import of tuning for testers.
 - 2026-10-09: tracks and blood saved with each slot (`WorldMarks`); round trip checked: 556 quads + 4 splats → 7.6 KB, identical counts after a reload.

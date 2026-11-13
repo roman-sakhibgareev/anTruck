@@ -116,6 +116,7 @@ public class TuningPanel : MonoBehaviour
         Add("Вверх: газ в пол, об/мин", () => t.upshiftRpmFull, v => t.upshiftRpmFull = v, 2000f, 6000f, "{0:0}");
         Add("Вниз, об/мин", () => t.downshiftRpm, v => t.downshiftRpm = v, 900f, 2500f, "{0:0}");
         Add("Время переключения, с", () => t.shiftTime, v => t.shiftTime = v, 0.05f, 1.5f);
+        Add("Маховик (низшие передачи) ×", () => t.engineInertia, v => t.engineInertia = v, 0f, 3f);
         Add("Торможение двигателем", () => t.engineBrake, v => t.engineBrake = v, 0f, 600f, "{0:0}");
         Add("Сопротивление воздуха", () => t.airDrag, v => t.airDrag = v, 0f, 8f);
         Header("Педали и руль");

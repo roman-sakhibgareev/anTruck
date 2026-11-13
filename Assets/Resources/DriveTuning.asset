@@ -21,6 +21,7 @@ MonoBehaviour:
   upshiftRpmFull: 3400
   downshiftRpm: 1100
   shiftTime: 0.6
+  engineInertia: 1
   reverseSpeedFraction: 0.3
   engineBrake: 160
   airDrag: 2
