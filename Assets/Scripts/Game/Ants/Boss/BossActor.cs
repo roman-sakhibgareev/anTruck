@@ -94,6 +94,7 @@ public partial class BossActor : MonoBehaviour
         foreach (var c in model.GetComponentsInChildren<Collider>()) Destroy(c);
         rig = new BossRig();
         rig.Init(model.transform);
+        FindMarkers();
 
         float totalMod = d.coreHp * d.moduleHpFactor;
         foreach (var md in d.modules)
@@ -120,6 +121,11 @@ public partial class BossActor : MonoBehaviour
     void OnDestroy()
     {
         if (wall != null) Destroy(wall);
+        DropProjectiles();
+        // Telegraphs are scene objects, not children: a boss destroyed mid-attack must take them along.
+        foreach (var c in circles) if (c.tg != null) Destroy(c.tg.gameObject);
+        circles.Clear();
+        if (areaTg != null) Destroy(areaTg.gameObject);
         if (puppet != null && puppet.alive && puppet.boss == this)
         {
             puppet.boss = null;

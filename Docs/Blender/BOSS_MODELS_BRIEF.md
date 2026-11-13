@@ -62,5 +62,14 @@ Modules: `Mod_LegL1`, `Mod_LegR1` (front legs, named instead of Leg_L1/Leg_R1, w
 ## Quality bar (the agent must check)
 Render each boss from front, side, 3/4 and top (Workbench or EEVEE headless, ~600 px, `Docs/Blender/` is NOT for previews: write them to the scratchpad) and LOOK at them. Silhouette must read at distance, mutations must be visible, proportions believable, no floating parts, no inside-out normals (recalculate outside), smooth shading on organic parts, hard edges on plates. Iterate until nice. Also render each module detached (hide it) to see the socket looks OK.
 
+## v2 style (2026-11-14, replaces the v1 look; script `Docs/Blender/scripts/boss_models_v2.py`)
+v1 read as "a pile of random parts" (spikes everywhere, collars on every joint, stuck-on spheres, 5-8k tris). v2 rules:
+- 1.3-3.5k tris, everything flat-shaded (PS1 facets), no subdivision.
+- One dominant silhouette, 2-3 big mutations, max ~6 spikes and only where they mean something. No joint balls/collars, no floating spheres.
+- Big masses first, then the mutation, then 1-2 accent stripes and glow points. Three value levels: dark chitin, mid plates, bright accent/glow.
+- Every part grows out of its parent (limbs start inside the body volume).
+- Rig contract above unchanged (names, pivots, markers, materials, export bake False).
+- Check: `-- B<n> render noexport` writes front/side/3-4/game/back + `<name>_sheet.png` to `$BOSS_PREVIEW`; `hide=Mod_X` renders a module detached.
+
 ## Placeholder / status
 Until the models are delivered the game uses nothing (feature is built with the contract above). Status in `Docs/Blender/REQUESTS.md`.

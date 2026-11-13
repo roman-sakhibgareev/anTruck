@@ -348,43 +348,147 @@ public static class BossFx
 
     // ---------- lingering ground zone (acid, web, spores) ----------
 
+    // Colour of a boss liquid / silk / spore effect (projectiles, splashes and pools share it).
+    public static Color EffectColor(AtkEffect eff) =>
+        eff == AtkEffect.Acid ? new Color(0.45f, 1f, 0.15f) : eff == AtkEffect.Web ? new Color(0.92f, 0.95f, 1f)
+        : eff == AtkEffect.Poison ? new Color(0.75f, 0.9f, 0.2f) : new Color(1f, 0.5f, 0.2f);
+
+    // A living puddle: an irregular terrain-hugging blob (GroundDecals) with a brighter wobbling rim and a few
+    // satellite splats; acid bubbles and steams, spores drift as haze, web is a silk net of spokes and rings.
     public class Zone : MonoBehaviour
     {
         public AtkEffect effect;
         public float radius, life, dpsShare, slow = 1f;
         public int sourceId;
-        float t, tick;
-        Renderer r;
+        float t, tick, fxT, seed;
         Color col;
+        GroundDecals.Decal main, rim;
+        readonly List<GroundDecals.Decal> splats = new List<GroundDecals.Decal>();
+        Renderer net;
+        MaterialPropertyBlock netBlock;
 
         public void Init(Vector3 centre, float rad, float seconds, AtkEffect eff, int src, float dps)
         {
             effect = eff; radius = rad; life = seconds; sourceId = src; dpsShare = dps;
-            col = eff == AtkEffect.Acid ? new Color(0.45f, 1f, 0.15f) : eff == AtkEffect.Web ? new Color(0.9f, 0.95f, 1f)
-                : eff == AtkEffect.Poison ? new Color(0.75f, 0.9f, 0.2f) : new Color(1f, 0.5f, 0.2f);
+            col = EffectColor(eff);
             slow = eff == AtkEffect.Web ? 0.3f : eff == AtkEffect.Acid ? 0.6f : eff == AtkEffect.Poison ? 0.75f : 1f;
+            seed = Random.value * 10f;
             centre.y = Ground(centre);
             transform.position = centre;
-            var go = new GameObject("ZoneDisc");
-            go.transform.SetParent(transform, false);
-            go.AddComponent<MeshFilter>().sharedMesh = DiscMesh(centre, rad, 0f, Color.white, 32);
-            r = go.AddComponent<MeshRenderer>();
-            r.sharedMaterial = Mat;
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            if (eff == AtkEffect.Web)
+            {
+                main = GroundDecals.Take(centre, rad, GroundDecals.Style.Soft, new Color(col.r, col.g, col.b, 0.25f), 0.08f);
+                BuildNet(centre, rad);
+            }
+            else
+            {
+                float wob = eff == AtkEffect.Acid ? 0.28f : 0.18f;
+                main = GroundDecals.Take(centre, rad, eff == AtkEffect.Acid ? GroundDecals.Style.Disc : GroundDecals.Style.Soft, col, wob);
+                // The rim shares the blob's edge shape (same noise phases) so it hugs the outline.
+                rim = GroundDecals.Take(centre, rad, GroundDecals.Style.Ring, col, wob);
+                rim.p1 = main.p1; rim.p2 = main.p2; rim.p3 = main.p3;
+                rim.Rebuild(rad * 1.02f);
+                int n = eff == AtkEffect.Acid ? Random.Range(2, 4) : 0;
+                for (int i = 0; i < n; i++)
+                {
+                    float a = Random.value * Mathf.PI * 2f;
+                    Vector3 p = centre + new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)) * rad * Random.Range(0.95f, 1.2f);
+                    splats.Add(GroundDecals.Take(p, rad * Random.Range(0.12f, 0.25f), GroundDecals.Style.Disc, col, 0.35f));
+                }
+            }
+            SetScale(0.25f);
             BossSystem.RegisterZone(this);
         }
 
-        void OnDestroy() { BossSystem.UnregisterZone(this); }
+        // Silk net: radial spokes and sagging rings, thin quads laid on the ground.
+        void BuildNet(Vector3 centre, float rad)
+        {
+            var b = new MeshBuilder();
+            float g = Ground(centre);
+            const int spokes = 10, rings = 4;
+            float w = Mathf.Clamp(rad * 0.025f, 0.08f, 0.3f);
+            float[] ang = new float[spokes];
+            for (int i = 0; i < spokes; i++) ang[i] = (i + Random.Range(-0.25f, 0.25f)) / spokes * Mathf.PI * 2f;
+            System.Func<float, float, Vector3> P = (a, r) =>
+            {
+                Vector3 l = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)) * r;
+                l.y = Ground(centre + l) - g + 0.14f;
+                return l;
+            };
+            System.Action<Vector3, Vector3, float> Seg = (p0, p1, alpha) =>
+            {
+                Vector3 d = p1 - p0; d.y = 0f;
+                Vector3 side = Vector3.Cross(Vector3.up, d.sqrMagnitude > 1e-4f ? d.normalized : Vector3.forward) * w;
+                Color c = new Color(1f, 1f, 1f, alpha);
+                int a0 = b.Add(p0 - side, c), a1 = b.Add(p0 + side, c), b1 = b.Add(p1 + side, c), b0 = b.Add(p1 - side, c);
+                b.Quad(a0, a1, b1, b0);
+            };
+            for (int i = 0; i < spokes; i++)
+            {
+                const int cuts = 4;
+                for (int k = 0; k < cuts; k++) Seg(P(ang[i], rad * k / cuts), P(ang[i], rad * (k + 1) / cuts), 0.9f);
+            }
+            for (int r = 1; r <= rings; r++)
+            {
+                float rr = rad * r / (rings + 0.4f);
+                for (int i = 0; i < spokes; i++)
+                {
+                    float a0 = ang[i], a1 = ang[(i + 1) % spokes] + (i == spokes - 1 ? Mathf.PI * 2f : 0f);
+                    // Sag toward the centre between spokes, like a real orb web.
+                    Vector3 p0 = P(a0, rr), p1 = P(a1, rr), pm = P((a0 + a1) * 0.5f, rr * 0.9f);
+                    Seg(p0, pm, 0.75f); Seg(pm, p1, 0.75f);
+                }
+            }
+            var go = new GameObject("WebNet");
+            go.transform.SetParent(transform, false);
+            go.AddComponent<MeshFilter>().sharedMesh = b.Build();
+            net = go.AddComponent<MeshRenderer>();
+            net.sharedMaterial = Mat;
+            net.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            netBlock = new MaterialPropertyBlock();
+        }
+
+        void SetScale(float s)
+        {
+            if (main != null) main.SetScale(s);
+            if (rim != null) rim.SetScale(s);
+            if (net != null) net.transform.localScale = new Vector3(s, 1f, s);
+        }
+
+        void OnDestroy()
+        {
+            BossSystem.UnregisterZone(this);
+            if (main != null) main.Release();
+            if (rim != null) rim.Release();
+            foreach (var s in splats) s.Release();
+            splats.Clear();
+            if (net != null) Destroy(net.GetComponent<MeshFilter>().sharedMesh);
+        }
 
         void Update()
         {
             t += Time.deltaTime;
             if (t >= life) { Destroy(gameObject); return; }
             float fade = Mathf.Clamp01((life - t) / 1.2f);
-            var b = new MaterialPropertyBlock();
-            float wob = 0.9f + 0.1f * Mathf.Sin(Time.time * 4f + transform.position.x);
-            b.SetColor("_Color", new Color(col.r, col.g, col.b, 0.38f * fade * wob));
-            r.SetPropertyBlock(b);
+            // Splash-in: grows to full size in 0.25 s; shrinks a little while fading out.
+            SetScale(Mathf.Lerp(0.25f, 1f, Mathf.Clamp01(t / 0.25f)) * Mathf.Lerp(0.8f, 1f, fade));
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 3.2f + seed);
+            if (effect == AtkEffect.Web)
+            {
+                main.SetColor(new Color(col.r, col.g, col.b, 0.22f * fade));
+                netBlock.SetColor("_Color", new Color(1f, 1f, 1f, 0.8f * fade));
+                net.SetPropertyBlock(netBlock);
+            }
+            else
+            {
+                Color dark = Color.Lerp(col, Color.black, 0.45f), mid = Color.Lerp(dark, col, 0.35f + 0.25f * pulse);
+                mid.a = (effect == AtkEffect.Acid ? 0.85f : 0.5f) * fade;
+                main.SetColor(mid);
+                Color rc = Color.Lerp(col, Color.white, 0.25f * pulse); rc.a = 0.9f * fade;
+                rim.SetColor(rc);
+                foreach (var s in splats) s.SetColor(mid);
+            }
+            Bubble();
             tick += Time.deltaTime;
             if (tick < 0.25f) return;
             float dt = tick; tick = 0f;
@@ -398,7 +502,220 @@ public static class BossFx
                     WorldActions.ApplyDamage(truck.Id, dpsShare * truck.Health.Max * dt, sourceId, "boss");
             }
         }
+
+        // Shared ImpactFx emitters (no particle system per zone); only near the camera and on the high FX tier.
+        void Bubble()
+        {
+            if (effect == AtkEffect.Web || GameSettings.FxQuality <= 0) return;
+            fxT -= Time.deltaTime;
+            if (fxT > 0f) return;
+            var cam = Camera.main;
+            if (cam == null || (cam.transform.position - transform.position).sqrMagnitude > 110f * 110f) { fxT = 0.5f; return; }
+            fxT = Random.Range(0.06f, 0.14f) * Mathf.Clamp(6f / radius, 0.5f, 1.5f);
+            Vector2 q = Random.insideUnitCircle * radius * 0.8f;
+            Vector3 at = transform.position + new Vector3(q.x, 0f, q.y);
+            at.y = Ground(at) + 0.2f;
+            if (effect == AtkEffect.Acid)
+            {
+                // Bubble pops: a couple of bright droplets jump up; now and then a wisp of steam.
+                ImpactFx.Spray(at, Vector3.up * Random.Range(1.5f, 3f), 0.5f, Color.Lerp(col, Color.white, 0.3f), 2, 0.22f);
+                if (Random.value < 0.35f) ImpactFx.Puff(at + Vector3.up * 0.3f, Random.Range(0.8f, 1.4f), new Color(0.75f, 0.95f, 0.6f), 1, 1.2f, 1f, 1.8f);
+            }
+            else ImpactFx.Puff(at + Vector3.up * 0.5f, Random.Range(1.2f, 2f), new Color(col.r, col.g, col.b, 0.8f), 1, 0.5f, 1.4f, 2.4f);
+        }
     }
+
+    // ---------- lobbed projectiles (spit, eggs, web balls, spore bombs) ----------
+
+    public enum LobStyle { Acid, Egg, Web, Spore }
+
+    static Mesh blobMesh;
+
+    // Low-poly lumpy blob (jittered octahedron subdivided once), white vertex colours, brighter on top.
+    static Mesh BlobMesh()
+    {
+        if (blobMesh != null) return blobMesh;
+        var b = new MeshBuilder();
+        Vector3[] o = { Vector3.up, Vector3.down, Vector3.left, Vector3.right, Vector3.forward, Vector3.back };
+        int[,] f = { { 0, 4, 3 }, { 0, 3, 5 }, { 0, 5, 2 }, { 0, 2, 4 }, { 1, 3, 4 }, { 1, 5, 3 }, { 1, 2, 5 }, { 1, 4, 2 } };
+        var rnd = new System.Random(7);
+        System.Func<Vector3, Vector3> J = p => p.normalized * (0.85f + 0.3f * (float)rnd.NextDouble());
+        System.Func<Vector3, Color> C = p => { float k = 0.65f + 0.35f * (p.normalized.y * 0.5f + 0.5f); return new Color(k, k, k, 1f); };
+        var mids = new Dictionary<long, Vector3>();
+        System.Func<Vector3, Vector3, Vector3> M = (a, c) =>
+        {
+            long key = ((long)(a + c).GetHashCode());
+            if (!mids.TryGetValue(key, out var m)) { m = J((a + c) * 0.5f); mids[key] = m; }
+            return m;
+        };
+        for (int i = 0; i < 8; i++)
+        {
+            Vector3 a = o[f[i, 0]], c = o[f[i, 1]], d = o[f[i, 2]];
+            Vector3 ac = M(a, c), cd = M(c, d), da = M(d, a);
+            foreach (var tri in new[] { new[] { a, ac, da }, new[] { ac, c, cd }, new[] { da, cd, d }, new[] { ac, cd, da } })
+            {
+                int i0 = b.Add(tri[0], C(tri[0])), i1 = b.Add(tri[1], C(tri[1])), i2 = b.Add(tri[2], C(tri[2]));
+                b.Tri(i0, i1, i2);
+            }
+        }
+        blobMesh = b.Build();
+        blobMesh.name = "BossBlob";
+        return blobMesh;
+    }
+
+    // Flies a ballistic arc from 'from' to the ground at 'to' in exactly 'flight' seconds, so it lands when the
+    // attack's damage resolves. Purely visual: the damage is still resolved by the boss at the strike time.
+    public class Lob : MonoBehaviour
+    {
+        Vector3 from, to, last;
+        float flight, t, arc, size, trailT, spin;
+        LobStyle style;
+        Color col;
+        MaterialPropertyBlock block;
+        Renderer rend;
+
+        public void Init(Vector3 a, Vector3 b, float seconds, LobStyle s, Color c, float sz, float arcMul)
+        {
+            from = a; to = b; flight = Mathf.Max(0.15f, seconds); style = s; col = c; size = sz;
+            float dist = Vector3.Distance(new Vector3(a.x, 0f, a.z), new Vector3(b.x, 0f, b.z));
+            arc = Mathf.Clamp(dist * 0.28f, 3f, 22f) * arcMul + Mathf.Max(0f, b.y - a.y);
+            spin = Random.Range(-400f, 400f);
+            last = a;
+            transform.position = a;
+            gameObject.AddComponent<MeshFilter>().sharedMesh = BlobMesh();
+            rend = gameObject.AddComponent<MeshRenderer>();
+            rend.sharedMaterial = Mat;
+            rend.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            block = new MaterialPropertyBlock();
+            block.SetColor("_Color", c);
+            rend.SetPropertyBlock(block);
+            if (s == LobStyle.Web || s == LobStyle.Acid)
+            {
+                // Silk thread / acid streak behind the blob.
+                var tr = gameObject.AddComponent<TrailRenderer>();
+                tr.sharedMaterial = Mat;
+                tr.time = s == LobStyle.Web ? 0.45f : 0.18f;
+                tr.startWidth = s == LobStyle.Web ? 0.18f : sz * 0.8f;
+                tr.endWidth = 0f;
+                tr.minVertexDistance = 0.6f;
+                tr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                Color tc = s == LobStyle.Web ? new Color(1f, 1f, 1f, 0.85f) : new Color(c.r, c.g, c.b, 0.7f);
+                tr.startColor = tc; tr.endColor = new Color(tc.r, tc.g, tc.b, 0f);
+            }
+            Apply(0f);
+        }
+
+        void Apply(float k)
+        {
+            Vector3 p = Vector3.Lerp(from, to, k);
+            p.y += arc * 4f * k * (1f - k);
+            transform.position = p;
+            Vector3 v = p - last;
+            last = p;
+            // Liquid stretches along its flight and wobbles; eggs and spore pods tumble.
+            if (style == LobStyle.Acid || style == LobStyle.Web)
+            {
+                if (v.sqrMagnitude > 1e-5f) transform.rotation = Quaternion.LookRotation(v);
+                float w = 1f + 0.15f * Mathf.Sin(t * 22f);
+                transform.localScale = new Vector3(size * w, size / w, size * 1.6f);
+            }
+            else
+            {
+                transform.Rotate(spin * Time.deltaTime, spin * 0.6f * Time.deltaTime, 0f, Space.Self);
+                transform.localScale = style == LobStyle.Egg ? new Vector3(size, size * 1.35f, size) : Vector3.one * size;
+            }
+        }
+
+        void Update()
+        {
+            t += Time.deltaTime;
+            float k = Mathf.Clamp01(t / flight);
+            Apply(k);
+            trailT -= Time.deltaTime;
+            if (trailT <= 0f && GameSettings.FxQuality > 0)
+            {
+                trailT = 0.05f;
+                if (style == LobStyle.Acid) ImpactFx.Spray(transform.position, Vector3.down * 1.5f, 0.8f, col, 1, size * 0.3f);
+                else if (style == LobStyle.Spore) ImpactFx.Puff(transform.position, size * 0.8f, new Color(col.r, col.g, col.b, 0.7f), 1, 0.2f, 0.5f, 0.9f);
+            }
+            if (k >= 1f)
+            {
+                Splash(to, col, size * 2.2f, style);
+                Destroy(gameObject);
+            }
+        }
+    }
+
+    // Launches a blob; returns it so the caller can cancel it with its attack.
+    // arcMul < 1 = flatter (jets).
+    public static GameObject LobTo(Vector3 from, Vector3 to, float flight, LobStyle style, Color col, float size, float arcMul = 1f)
+    {
+        to.y = Ground(to);
+        var go = new GameObject("BossLob_" + style);
+        go.AddComponent<Lob>().Init(from, to, flight, style, col, size, arcMul);
+        return go;
+    }
+
+    // Spit leaving the mouth: a spray of droplets along the launch direction.
+    public static void Muzzle(Vector3 at, Vector3 dir, Color col, float size)
+    {
+        ImpactFx.Spray(at, dir.normalized * 6f + Vector3.up * 2f, 1.5f, col, 6, size * 0.35f);
+        ImpactFx.Puff(at, size, new Color(col.r, col.g, col.b, 0.6f), 2, 1f, 0.4f, 0.8f);
+    }
+
+    // Landing splash: droplets thrown out radially, a low ring and a wet slap.
+    public static void Splash(Vector3 at, Color col, float r, LobStyle style)
+    {
+        at.y = Ground(at) + 0.3f;
+        int n = style == LobStyle.Web ? 6 : 12;
+        for (int i = 0; i < n; i++)
+        {
+            float a = i / (float)n * Mathf.PI * 2f + Random.value * 0.4f;
+            Vector3 d = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
+            ImpactFx.Spray(at, d * Random.Range(3f, 6f) + Vector3.up * Random.Range(3f, 6f), 0.8f, col, 1, Mathf.Clamp(r * 0.12f, 0.25f, 0.6f));
+        }
+        if (style == LobStyle.Spore) ImpactFx.Puff(at + Vector3.up, r * 0.8f, new Color(col.r, col.g, col.b, 0.85f), 5, 1.5f, 1.2f, 2.2f);
+        else if (style == LobStyle.Egg) ImpactFx.Puff(at + Vector3.up * 0.5f, r * 0.5f, new Color(1f, 0.95f, 0.75f, 0.8f), 3, 1f, 0.6f, 1.2f);
+        else ImpactFx.Puff(at + Vector3.up * 0.4f, r * 0.5f, Color.Lerp(col, Color.white, 0.4f), 2, 1.5f, 0.6f, 1.1f);
+        Shockwave(at, r, 0.35f, Color.Lerp(col, Color.white, 0.3f), 0.18f);
+        Sfx.Play(r > 3f ? Sfx.Id.SplashBig : Sfx.Id.SplashSmall, at, 0.8f);
+    }
+
+    // Silk strand shot from the mouth to the end of a line attack: a thin sagging line that shoots out, then fades.
+    public class Strand : MonoBehaviour
+    {
+        LineRenderer lr;
+        Vector3 a, b;
+        float t;
+        const float Shoot = 0.18f, Life = 2.2f;
+        public void Init(Vector3 from, Vector3 to)
+        {
+            a = from; b = to; b.y = Ground(b) + 0.3f;
+            lr = gameObject.AddComponent<LineRenderer>();
+            lr.sharedMaterial = Mat;
+            lr.positionCount = 12;
+            lr.widthMultiplier = 0.22f;
+            lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            Update();
+        }
+        void Update()
+        {
+            t += Time.deltaTime;
+            if (t >= Life) { Destroy(gameObject); return; }
+            float reach = Mathf.Clamp01(t / Shoot);
+            float alpha = 0.9f * Mathf.Clamp01((Life - t) / 0.8f);
+            lr.startColor = lr.endColor = new Color(1f, 1f, 1f, alpha);
+            for (int i = 0; i < 12; i++)
+            {
+                float k = i / 11f * reach;
+                Vector3 p = Vector3.Lerp(a, b, k);
+                p.y -= Mathf.Sin(k * Mathf.PI) * 1.2f;
+                lr.SetPosition(i, p);
+            }
+        }
+    }
+
+    public static void ShootStrand(Vector3 from, Vector3 to) => new GameObject("BossStrand").AddComponent<Strand>().Init(from, to);
 
     public static Zone SpawnZone(Vector3 centre, float radius, float seconds, AtkEffect effect, int sourceId, float dpsShare)
     {

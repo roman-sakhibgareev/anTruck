@@ -13,8 +13,13 @@ public partial class BossActor
     float[] cooldowns;
     float globalGap;
 
-    class Circle { public Vector3 c; public float r; public BossFx.Telegraph tg; }
+    class Circle { public Vector3 c; public float r; public BossFx.Telegraph tg; public float flight; public bool launched; }
     readonly List<Circle> circles = new List<Circle>();
+    // Visible projectiles of the current attack (cancelled with it); markers found on the model in Init.
+    readonly List<GameObject> inFlight = new List<GameObject>();
+    Transform mouthT, topT, broodT;
+    int jetN;
+    bool strandShot;
     BossFx.Telegraph areaTg;
     Vector3 atkDir, atkFrom, atkTargetPos;
     // Charge / leap / ring runtime
@@ -99,6 +104,8 @@ public partial class BossActor
         attackActive = true; attackT = 0f; struck = false;
         hitSet.Clear(); circles.Clear();
         travelled = 0f; leapT = 0f; ringR = 0f; blinkMoved = false;
+        jetN = 0; strandShot = false;
+        inFlight.Clear();
         atkTargetPos = target.transform.position;
         Vector3 toT = Flat(atkTargetPos - Pos);
         atkDir = toT.sqrMagnitude > 0.01f ? toT.normalized : heading;
@@ -172,6 +179,7 @@ public partial class BossActor
         circles.Clear();
         if (areaTg != null) Destroy(areaTg.gameObject);
         areaTg = null;
+        DropProjectiles();
         attackActive = false;
         modelLift = 0f;
         if (rig != null) rig.SetPose(AtkPose.None);
@@ -226,11 +234,113 @@ public partial class BossActor
             BossFx.SpawnZone(at, r, curAtk.effectTime, curAtk.effect, puppet.id, curAtk.effect == AtkEffect.Web ? 0f : 0.025f);
     }
 
+    // ---------- projectiles (visual; damage still resolves at the strike time) ----------
+
+    void FindMarkers()
+    {
+        mouthT = rig.Find(model.transform, "Mark_Mouth");
+        topT = rig.Find(model.transform, "Mod_Hill");
+        if (topT == null) topT = rig.Find(model.transform, "Mark_Top");
+        broodT = rig.Find(model.transform, "Mod_Brood");
+        if (broodT == null) broodT = rig.Find(model.transform, "Gaster");
+    }
+
+    // A marker on a module that was shot off flies away with it: it no longer counts.
+    bool Attached(Transform t) => t != null && model != null && t.IsChildOf(model.transform);
+
+    Vector3 MouthPos()
+    {
+        if (Attached(mouthT)) return mouthT.position;
+        if (Attached(rig.HeadT)) return rig.HeadT.position;
+        return Pos + Vector3.up * def.centerHeight * 1.5f;
+    }
+
+    // Ground-zone attacks thrown by the boss: every Circles attack that leaves acid, web or spores.
+    bool Lobbed => curAtk.shape == AtkShape.Circles
+        && (curAtk.effect == AtkEffect.Acid || curAtk.effect == AtkEffect.Web || curAtk.effect == AtkEffect.Poison);
+
+    BossFx.LobStyle LobStyleNow => curAtk.effect == AtkEffect.Acid ? BossFx.LobStyle.Acid
+        : curAtk.effect == AtkEffect.Web ? BossFx.LobStyle.Web
+        : def.kind == BossKind.Matron ? BossFx.LobStyle.Egg : BossFx.LobStyle.Spore;
+
+    Vector3 LobOrigin(BossFx.LobStyle s)
+    {
+        if (s == BossFx.LobStyle.Spore && Attached(topT)) return topT.position + Vector3.up * 1.5f;
+        if (s == BossFx.LobStyle.Egg && Attached(broodT)) return broodT.position + Vector3.up * 1f;
+        return MouthPos();
+    }
+
+    // One blob per circle, launched so it lands exactly at the end of the windup (later circles leave a bit earlier).
+    void LaunchLobs()
+    {
+        var s = LobStyleNow;
+        Color col = BossFx.EffectColor(curAtk.effect);
+        if (s == BossFx.LobStyle.Egg) col = new Color(1f, 0.93f, 0.7f);
+        for (int i = 0; i < circles.Count; i++)
+        {
+            var c = circles[i];
+            if (c.launched) continue;
+            if (c.flight <= 0f)
+            {
+                float d = Flat(c.c - Pos).magnitude;
+                c.flight = Mathf.Min(Mathf.Clamp(0.55f + d / 45f, 0.6f, 1.2f) + i * 0.06f, curAtk.windup - 0.05f);
+            }
+            if (attackT < curAtk.windup - c.flight) continue;
+            c.launched = true;
+            Vector3 o = LobOrigin(s);
+            float size = Mathf.Clamp(c.r * 0.22f, 0.8f, 2.2f) * (s == BossFx.LobStyle.Egg ? 0.75f : 1f);
+            inFlight.Add(BossFx.LobTo(o, c.c, curAtk.windup - attackT, s, col, size));
+            BossFx.Muzzle(o, c.c - o, col, size);
+            if (i == circles.Count - 1 || i == 0) Sfx.Play(Sfx.Id.SplashSmall, o, 0.7f, 0.6f);
+        }
+    }
+
+    // Acid jet: a fan of droplets along the line, the near ones land first; web: a silk strand to the line's end.
+    void LaunchLineFx()
+    {
+        if (curAtk.effect == AtkEffect.Acid)
+        {
+            const int drops = 12;
+            float start = curAtk.windup - 0.5f;
+            if (attackT < start) return;
+            int want = Mathf.Min(drops, Mathf.FloorToInt((attackT - start) / 0.3f * drops) + 1);
+            Color col = BossFx.EffectColor(AtkEffect.Acid);
+            Vector3 side = Vector3.Cross(Vector3.up, atkDir);
+            while (jetN < want)
+            {
+                float k = (jetN + 0.5f) / drops;
+                Vector3 land = Pos + atkDir * curAtk.length * k + side * Random.Range(-1f, 1f) * curAtk.radius * 0.7f;
+                float landAt = curAtk.windup - 0.05f + k * 0.2f;
+                Vector3 o = MouthPos();
+                inFlight.Add(BossFx.LobTo(o, land, Mathf.Max(0.15f, landAt - attackT), BossFx.LobStyle.Acid, col, Random.Range(0.6f, 1f), 0.35f));
+                if (jetN % 3 == 0) BossFx.Muzzle(o, atkDir, col, 1f);
+                if (jetN == 0) Sfx.Play(Sfx.Id.SplashBig, o, 0.8f, 0.6f);
+                jetN++;
+            }
+        }
+        else if (curAtk.effect == AtkEffect.Web && !strandShot && attackT >= curAtk.windup - 0.18f)
+        {
+            strandShot = true;
+            BossFx.ShootStrand(MouthPos(), Pos + atkDir * curAtk.length);
+        }
+    }
+
+    void DropProjectiles()
+    {
+        foreach (var g in inFlight) if (g != null) Destroy(g);
+        inFlight.Clear();
+    }
+
     // ---------- shapes ----------
 
     bool TickInstant(float dt)
     {
         if (curAtk.shape == AtkShape.Blink) return TickBlink(dt);
+        if (!struck)
+        {
+            if (Lobbed) LaunchLobs();
+            else if (curAtk.shape == AtkShape.Line) LaunchLineFx();
+        }
         if (!struck && attackT >= curAtk.windup)
         {
             struck = true;
@@ -238,10 +348,12 @@ public partial class BossActor
             switch (curAtk.shape)
             {
                 case AtkShape.Circles:
+                    bool lobbed = Lobbed;
                     foreach (var c in circles)
                     {
                         if (c.tg != null) c.tg.Flash();
-                        Strike(c.c, c.r, c.r > 6f);
+                        // A thrown blob splashes by itself (BossFx.Lob); slams keep the dust + quake.
+                        if (!lobbed) Strike(c.c, c.r, c.r > 6f);
                         Residue(c.c, c.r);
                         foreach (var t in TruckEntity.All)
                             if (t != null && t.IsAlive && InCircle(t, c.c, c.r) && hitSet.Add(t.Id * 100 + circles.IndexOf(c)))
@@ -251,7 +363,16 @@ public partial class BossActor
                     break;
                 case AtkShape.Line:
                     if (areaTg != null) areaTg.Flash();
-                    for (float d = 0f; d < curAtk.length; d += 6f) Strike(Pos + atkDir * d, curAtk.radius, false);
+                    if (curAtk.effect == AtkEffect.Acid)
+                    {
+                        // The jet's droplets splash on their own; the line leaves a trail of acid puddles.
+                        for (int k = 1; k <= 3; k++) Residue(Pos + atkDir * curAtk.length * (k - 0.4f) / 3f, curAtk.radius * 1.3f);
+                    }
+                    else if (curAtk.effect == AtkEffect.Web)
+                    {
+                        for (float d = 6f; d < curAtk.length; d += 12f) BossFx.Puff(Pos + atkDir * d + Vector3.up * 0.5f, Color.white, 6, 3f, 0.8f, 0.8f, 0.2f);
+                    }
+                    else for (float d = 0f; d < curAtk.length; d += 6f) Strike(Pos + atkDir * d, curAtk.radius, false);
                     foreach (var t in TruckEntity.All)
                         if (t != null && t.IsAlive && InStrip(t, Pos, atkDir, curAtk.length, curAtk.radius)) HurtTruck(t, curAtk.damage, Pos, curAtk.effect, curAtk.effectTime);
                     break;
