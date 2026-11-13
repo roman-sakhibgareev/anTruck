@@ -535,6 +535,7 @@ public class TruckWeapons : MonoBehaviour
 
         var model = Instantiate(slot.weapon.model, top, false);
         model.name = slot.weapon.id;
+        WeaponStand.MakeMoving(model);
         string prefix = slot.weapon.ModelPrefix;
         Transform yaw = FindDeep(model.transform, prefix + "_Yaw");
         Transform pitch = FindDeep(model.transform, prefix + "_Pitch");

@@ -213,6 +213,7 @@ public class BaseTowers : MonoBehaviour
         var stand = WeaponStand.Build(t.mount, def, 0.4f);
         var model = Instantiate(def.model, stand, false);
         model.name = def.id;
+        WeaponStand.MakeMoving(model);
         string prefix = def.ModelPrefix;
         Transform yaw = TruckWeapons.FindDeep(model.transform, prefix + "_Yaw");
         Transform pitch = TruckWeapons.FindDeep(model.transform, prefix + "_Pitch");

@@ -48,6 +48,22 @@ public static class WeaponStand
         return c;
     }
 
+    // Gun model on a truck / turning turret: every world-mapped material gets its object-space copy so the tile rides with the gun.
+    public static void MakeMoving(GameObject model)
+    {
+        foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+        {
+            var mats = r.sharedMaterials;
+            bool changed = false;
+            for (int i = 0; i < mats.Length; i++)
+            {
+                var c = MovingCopy(mats[i]);
+                if (c != mats[i]) { mats[i] = c; changed = true; }
+            }
+            if (changed) r.sharedMaterials = mats;
+        }
+    }
+
     public static float RadiusOf(WeaponDefinition w)
     {
         if (w.standRadius > 0.01f) return w.standRadius;
