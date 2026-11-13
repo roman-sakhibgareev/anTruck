@@ -891,6 +891,13 @@ public class CommandCenter : MonoBehaviour
         go.transform.localScale = new Vector3((x1 - x0) / go.transform.lossyScale.x, Mathf.Max(0.001f, y1 - y0) / go.transform.lossyScale.y, (z1 - z0) / go.transform.lossyScale.z);
         var mr = go.GetComponent<Renderer>();
         mr.sharedMaterial = src.sharedMaterial;
+        // The slab's tile covers its whole 0..1 UV; a strip is a piece of it, so give the strip the matching slice (same
+        // world tile size, continuous with the other strips).
+        Vector3 psz = src.transform.lossyScale, pmin = src.transform.position - psz * 0.5f;   // the slab is an axis-aligned unit cube
+        Vector2 k = src.sharedMaterial.GetTextureScale("_BaseMap");
+        var block = new MaterialPropertyBlock();
+        block.SetVector("_BaseMap_ST", new Vector4(k.x * (x1 - x0) / psz.x, k.y * (z1 - z0) / psz.z, k.x * (x0 - pmin.x) / psz.x, k.y * (z0 - pmin.z) / psz.z));
+        mr.SetPropertyBlock(block);
         mr.shadowCastingMode = src.shadowCastingMode;
         mr.receiveShadows = src.receiveShadows;
         go.layer = src.gameObject.layer;
