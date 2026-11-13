@@ -66,6 +66,49 @@ public class DebugOptions : MonoBehaviour
     public static bool RevealMap => instance != null && instance.revealMap;
     public static bool ShowIntents => instance != null && instance.showIntents;
 
+    // ---------- automated-test switches (Claude's CLI tests turn both on: CLAUDE.md "Testing") ----------
+
+    static bool muted, mouseBlocked;
+    static float volumeBeforeMute = 1f;
+
+    // All game audio off (AudioListener volume 0; the previous volume comes back when switched off).
+    public static bool MuteAll
+    {
+        get => muted;
+        set
+        {
+            if (value == muted) return;
+            muted = value;
+            if (value) { volumeBeforeMute = AudioListener.volume; AudioListener.volume = 0f; }
+            else AudioListener.volume = volumeBeforeMute > 0f ? volumeBeforeMute : 1f;
+        }
+    }
+
+    // The game ignores the real mouse (Input System mouse device disabled), so the person's mouse cannot steer the camera,
+    // aim or click while a test runs. Turned back on when this component goes away (play mode exit).
+    public static bool BlockMouse
+    {
+        get => mouseBlocked;
+        set
+        {
+            if (value == mouseBlocked) return;
+            mouseBlocked = value;
+            var m = UnityEngine.InputSystem.Mouse.current;
+            if (m == null) return;
+            if (value) UnityEngine.InputSystem.InputSystem.DisableDevice(m);
+            else UnityEngine.InputSystem.InputSystem.EnableDevice(m);
+        }
+    }
+
+    // One call for CLI tests: DebugOptions.TestMode(true) at the start, TestMode(false) at the end.
+    public static void TestMode(bool on) { MuteAll = on; BlockMouse = on; }
+
+    void OnDestroy()
+    {
+        if (instance != this) return;
+        TestMode(false);
+    }
+
     void Awake()
     {
         instance = this;

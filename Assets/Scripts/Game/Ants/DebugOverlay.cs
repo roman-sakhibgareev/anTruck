@@ -111,6 +111,7 @@ public class DebugOverlay : MonoBehaviour
         DebugPresets.Init(options, settings);
 
         Group("Настройки");
+        AddToggle(() => DebugOptions.MuteAll, v => DebugOptions.MuteAll = v, "Без звука");
         AddToggle(() => options.noLevelUps, v => options.noLevelUps = v, "Без повышения уровня");
         AddToggle(() => options.antsIgnorePlayer, v => options.antsIgnorePlayer = v, "Муравьи игнорируют грузовик");
         AddToggle(() => options.turretIgnoresAnts, v => options.turretIgnoresAnts = v, "Пушка не бьёт муравьёв");
