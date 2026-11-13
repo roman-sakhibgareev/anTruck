@@ -108,6 +108,7 @@ public class TruckEntity : MonoBehaviour
     void Awake()
     {
         Car = GetComponent<CarController>();
+        if (GetComponent<TruckMovingMaterials>() == null) gameObject.AddComponent<TruckMovingMaterials>();
         Body = GetComponent<Rigidbody>();
         // At x20/x40 game speed a fast truck would pass through a dome or heap in one physics step.
         if (Body != null && !Body.isKinematic) Body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;

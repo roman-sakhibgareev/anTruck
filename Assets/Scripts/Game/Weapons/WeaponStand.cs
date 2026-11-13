@@ -38,6 +38,8 @@ public static class WeaponStand
     static readonly Dictionary<Material, Material> movingCopies = new Dictionary<Material, Material>();
 
     // The pedestal rides on a truck: a world-mapped tile would swim across it as the truck drives, so use an object-space copy.
+    public static Material Moving(Material m) => MovingCopy(m);
+
     static Material MovingCopy(Material m)
     {
         if (m == null || !m.HasProperty("_WorldMap") || m.GetFloat("_WorldMap") < 0.5f) return m;

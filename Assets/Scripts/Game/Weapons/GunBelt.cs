@@ -162,7 +162,7 @@ public static class GunBelt
         go.transform.localPosition = pos;
         go.transform.localScale = scale;
         var r = go.GetComponent<Renderer>();
-        r.sharedMaterial = mat;
+        r.sharedMaterial = WeaponStand.Moving(mat);
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         return go.transform;
     }
