@@ -59,7 +59,7 @@ public class BestiaryScreen
         rows.anchoredPosition = Vector2.zero;
         var vlg = rows.gameObject.AddComponent<VerticalLayoutGroup>();
         vlg.spacing = 12f;
-        vlg.padding = new RectOffset(4, 4, 4, 8);
+        vlg.padding = new RectOffset(4, 4, 4, 28);
         vlg.childControlWidth = vlg.childControlHeight = true;
         vlg.childForceExpandWidth = true;
         vlg.childForceExpandHeight = false;
