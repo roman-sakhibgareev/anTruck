@@ -30,7 +30,8 @@ public enum PoiRole
 {
     Block = 0, MainBlock, Dormitory, Canteen, Club, Boiler, Chimney, WaterTower, Checkpoint, Garages,
     Admin, Workshop, Warehouse, Lab, Dome, Bunker, Watchtower, Khrushchevka, School, Shop, Council, CultureHouse, Fountain,
-    House   // a village house (single storey, gable roof)
+    House,  // a village house (single storey, gable roof)
+    Church  // village church: nave + bell tower at the +x end
 }
 
 public enum PoiStyle { Plaster = 0, Brick, Panel, Silicate, Concrete, Industrial, Military, Clinical }
@@ -50,6 +51,7 @@ public struct PoiBuildingSpec
     public float floorH;
     public bool portico;        // columns + pediment at the front entrance
     public string name;
+    public byte tint;           // 0 = style default colours; >0 = village palette entry (PoiMaterials.Palette)
 
     public float Height => role == PoiRole.Chimney || role == PoiRole.WaterTower ? floorH : floors * floorH;
 }

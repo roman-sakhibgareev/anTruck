@@ -468,7 +468,7 @@ MonoBehaviour:
     center: {x: -2037.3021, y: -2630.3672}
     dir: {x: -0.9852484, y: 0.17113033}
     seed: 495347
-    skip: 0
+    skip: 73728
     name: 
     radius: 102.625534
     tier: 0
@@ -480,7 +480,7 @@ MonoBehaviour:
     center: {x: -304.39633, y: -2555.377}
     dir: {x: 0.031995397, y: 0.999488}
     seed: 358795
-    skip: 2054
+    skip: 70
     name: 
     radius: 90.426765
     tier: 0
@@ -516,7 +516,7 @@ MonoBehaviour:
     center: {x: 1901.6825, y: -2652.2869}
     dir: {x: 0.6658894, y: 0.7460505}
     seed: 210294
-    skip: 1072
+    skip: 8720
     name: 
     radius: 135.2071
     tier: 0
@@ -552,7 +552,7 @@ MonoBehaviour:
     center: {x: -2211.3435, y: -1889.412}
     dir: {x: 0.13025126, y: 0.991481}
     seed: 410485
-    skip: 16417
+    skip: 8209
     name: 
     radius: 142.88962
     tier: 0
@@ -564,7 +564,7 @@ MonoBehaviour:
     center: {x: -1476.7184, y: -2138.9644}
     dir: {x: 0.9921597, y: -0.12497643}
     seed: 389650
-    skip: 4112
+    skip: 8208
     name: 
     radius: 132.65369
     tier: 0
@@ -576,7 +576,7 @@ MonoBehaviour:
     center: {x: -1052.4242, y: -2192.4102}
     dir: {x: 0.30053437, y: 0.953771}
     seed: 365673
-    skip: 0
+    skip: 8
     name: 
     radius: 128.14445
     tier: 0
@@ -624,7 +624,7 @@ MonoBehaviour:
     center: {x: 1620.6506, y: -2146.8384}
     dir: {x: 0.48594305, y: -0.8739905}
     seed: 164270
-    skip: 8
+    skip: 24
     name: 
     radius: 121.62237
     tier: 0
@@ -660,7 +660,7 @@ MonoBehaviour:
     center: {x: -324.23312, y: -1576.2906}
     dir: {x: -0.9987521, y: 0.049941987}
     seed: 231299
-    skip: 1
+    skip: 1048577
     name: 
     radius: 115.48593
     tier: 0
@@ -672,7 +672,7 @@ MonoBehaviour:
     center: {x: 286.5494, y: -1496.7792}
     dir: {x: -0.9916329, y: -0.12909044}
     seed: 176180
-    skip: 3080
+    skip: 2056
     name: 
     radius: 125.93649
     tier: 0
@@ -684,7 +684,7 @@ MonoBehaviour:
     center: {x: 868.91565, y: -1308.1332}
     dir: {x: -0.95133275, y: -0.3081654}
     seed: 108764
-    skip: 8192
+    skip: 16384
     name: 
     radius: 102.625534
     tier: 0
@@ -744,7 +744,7 @@ MonoBehaviour:
     center: {x: -2201.3625, y: -748.23553}
     dir: {x: 0.8979774, y: -0.44004154}
     seed: 259463
-    skip: 0
+    skip: 1
     name: 
     radius: 110.276924
     tier: 0
@@ -792,7 +792,7 @@ MonoBehaviour:
     center: {x: 2620.3853, y: -1056.3434}
     dir: {x: -0.29021376, y: -0.95696187}
     seed: 52430
-    skip: 512
+    skip: 256
     name: 
     radius: 112.871605
     tier: 0
@@ -804,7 +804,7 @@ MonoBehaviour:
     center: {x: -2711.722, y: -441.89767}
     dir: {x: 0.06059969, y: -0.99816215}
     seed: 256425
-    skip: 8208
+    skip: 4112
     name: 
     radius: 135.2071
     tier: 0
@@ -816,7 +816,7 @@ MonoBehaviour:
     center: {x: -842.9346, y: -190.8288}
     dir: {x: 0.9792697, y: -0.202561}
     seed: 86751
-    skip: 49185
+    skip: 16417
     name: 
     radius: 146.73091
     tier: 0
@@ -828,7 +828,7 @@ MonoBehaviour:
     center: {x: -225.69446, y: -318.50433}
     dir: {x: 0.48908508, y: 0.87223613}
     seed: 58446
-    skip: 1
+    skip: 129
     name: 
     radius: 102.625534
     tier: 0
@@ -840,7 +840,7 @@ MonoBehaviour:
     center: {x: 145.06268, y: -382.88812}
     dir: {x: -0.98525465, y: 0.17109428}
     seed: 39823
-    skip: 24
+    skip: 8
     name: 
     radius: 121.62237
     tier: 0
@@ -924,7 +924,7 @@ MonoBehaviour:
     center: {x: 2542.828, y: 419.4624}
     dir: {x: -0.75605506, y: 0.654508}
     seed: 241124
-    skip: 16
+    skip: 1048
     name: 
     radius: 123.76187
     tier: 0
@@ -936,7 +936,7 @@ MonoBehaviour:
     center: {x: -2647.2842, y: 730.2898}
     dir: {x: 0.5555978, y: 0.8314512}
     seed: 97338
-    skip: 2064
+    skip: 2056
     name: 
     radius: 125.93649
     tier: 0
@@ -972,7 +972,7 @@ MonoBehaviour:
     center: {x: -320.96103, y: 1018.23944}
     dir: {x: 0.27159438, y: -0.96241176}
     seed: 110640
-    skip: 2097153
+    skip: 1310721
     name: 
     radius: 118.11858
     tier: 0
@@ -984,7 +984,7 @@ MonoBehaviour:
     center: {x: 360.77164, y: 717.7974}
     dir: {x: -0.8028539, y: -0.59617585}
     seed: 120907
-    skip: 0
+    skip: 1
     name: 
     radius: 112.871605
     tier: 0
@@ -996,7 +996,7 @@ MonoBehaviour:
     center: {x: 722.45886, y: 750.7809}
     dir: {x: -0.9958676, y: -0.090816475}
     seed: 151690
-    skip: 131968
+    skip: 34560
     name: 
     radius: 105.15227
     tier: 0
@@ -1008,7 +1008,7 @@ MonoBehaviour:
     center: {x: 2149.3267, y: 760.1118}
     dir: {x: -0.9131325, y: 0.4076628}
     seed: 257223
-    skip: 8240
+    skip: 8208
     name: 
     radius: 135.2071
     tier: 0
@@ -1032,7 +1032,7 @@ MonoBehaviour:
     center: {x: -2703.9575, y: 1427.198}
     dir: {x: 0.91576844, y: -0.40170646}
     seed: 9698
-    skip: 16
+    skip: 2064
     name: 
     radius: 128.14445
     tier: 0
@@ -1116,7 +1116,7 @@ MonoBehaviour:
     center: {x: -1539.5985, y: 2099.3835}
     dir: {x: -0.5672765, y: 0.8235274}
     seed: 163945
-    skip: 2072
+    skip: 2064
     name: 
     radius: 125.93649
     tier: 0
@@ -1212,7 +1212,7 @@ MonoBehaviour:
     center: {x: 1615.3595, y: 2718.4275}
     dir: {x: -0.40896994, y: -0.9125479}
     seed: 476100
-    skip: 4112
+    skip: 8208
     name: 
     radius: 132.65369
     tier: 0

@@ -937,29 +937,6 @@ public static partial class CountrysideBuilder
         RecEnd(new Vector3(x, y, z), Mathf.Max(w, d) * 0.5f, wallH + 2.3f, w * 0.5f, d * 0.5f, yaw);
     }
 
-    static void Church(float x, float z, float yaw)
-    {
-        var chunk = ChunkAt(x, z);
-        var f = new Frame(new Vector3(x, Ground(x, z), z), yaw);
-        RecBegin(chunk, DestructKind.House);
-        Box(Mat(chunk, "wallWhite"), f.P(0f, 3f, 0f), new Vector3(7f, 6.4f, 12f), yaw);
-        Box(chunk.solid, f.P(0f, 3f, 0f), new Vector3(7f, 6.4f, 12f), yaw);
-        // Ridge along local z for the nave.
-        var nave = new Frame(f.origin, yaw + 90f);
-        GableRoof(Mat(chunk, "roofGreen"), nave, 12f, 7f, 6.2f, 2.8f, 0.5f);
-        Box(Mat(chunk, "wallWhite"), f.P(0f, 5.5f, 7.5f), new Vector3(4.2f, 11f, 4.2f), yaw);
-        Box(chunk.solid, f.P(0f, 5.5f, 7.5f), new Vector3(4.2f, 11f, 4.2f), yaw);
-        Blob(Mat(chunk, "gold"), f.P(0f, 12.6f, 7.5f), new Vector3(2.4f, 2.8f, 2.4f), 0.03f);
-        Box(Mat(chunk, "gold"), f.P(0f, 16.2f, 7.5f), new Vector3(0.18f, 1.8f, 0.18f), yaw);
-        Box(Mat(chunk, "gold"), f.P(0f, 16.6f, 7.5f), new Vector3(1f, 0.18f, 0.18f), yaw);
-        Blob(Mat(chunk, "gold"), f.P(0f, 7.6f, -1.5f), new Vector3(1.7f, 2f, 1.7f), 0.03f);
-        Box(Mat(chunk, "window"), f.P(3.54f, 3.2f, 0f), new Vector3(0.1f, 2f, 1.1f), yaw);
-        Box(Mat(chunk, "window"), f.P(-3.54f, 3.2f, 0f), new Vector3(0.1f, 2f, 1.1f), yaw);
-        Box(Mat(chunk, "door"), f.P(0f, 1.3f, 9.64f), new Vector3(1.6f, 2.6f, 0.1f), yaw);
-        // Nave z -6..6 plus the bell tower to 9.6: one record over the whole footprint.
-        RecEnd(f.P(0f, 0f, 1.8f), 8f, 17.5f, 3.5f, 7.8f, yaw);
-    }
-
     static void Well(float x, float z)
     {
         if (PropWell(x, z)) return;

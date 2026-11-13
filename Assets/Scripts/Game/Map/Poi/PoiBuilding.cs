@@ -206,6 +206,13 @@ public class PoiBuilding : MonoBehaviour
             case PoiRole.Fountain:
                 AddBox(new Vector3(0f, 0.45f, 0f), new Vector3(s.width * 0.9f, 0.9f, s.width * 0.9f));
                 break;
+            case PoiRole.Church:
+            {
+                float nh = (s.floors * s.floorH + 2f) * k, th = (PoiGeometry.ChurchTowerH + 3f) * k;
+                AddBox(new Vector3(0f, nh * 0.5f, 0f), new Vector3(s.width, nh, s.depth));
+                AddBox(new Vector3(PoiGeometry.ChurchTowerX(s), th * 0.5f, 0f), new Vector3(PoiGeometry.ChurchTowerW, th, PoiGeometry.ChurchTowerW));
+                break;
+            }
             case PoiRole.Dome:
                 AddBox(new Vector3(0f, h * 0.5f, 0f), new Vector3(s.width * 0.86f, h, s.width * 0.86f));
                 AddBox(new Vector3(0f, 2.4f, s.width * 0.5f + 1.5f), new Vector3(8f, 4.8f, 5f));
@@ -771,9 +778,22 @@ public static class PoiMaterials
     static readonly Dictionary<int, Material[]> cache = new Dictionary<int, Material[]>();
     static readonly Dictionary<string, Material> single = new Dictionary<string, Material>();
 
+    // Village colour schemes (tint = index + 1): wall, trim, roof.
+    public static readonly (Color wall, Color trim, Color roof)[] Palette =
+    {
+        (new Color(0.90f, 0.89f, 0.84f), new Color(0.55f, 0.40f, 0.30f), new Color(0.58f, 0.25f, 0.20f)),  // 1 whitewash, red roof
+        (new Color(0.90f, 0.89f, 0.84f), new Color(0.40f, 0.52f, 0.62f), new Color(0.30f, 0.45f, 0.33f)),  // 2 whitewash, green roof (church)
+        (new Color(0.80f, 0.68f, 0.42f), new Color(0.90f, 0.89f, 0.84f), new Color(0.30f, 0.33f, 0.38f)),  // 3 ochre, slate
+        (new Color(0.62f, 0.74f, 0.82f), new Color(0.90f, 0.89f, 0.84f), new Color(0.42f, 0.29f, 0.22f)),  // 4 pale blue, brown
+        (new Color(0.66f, 0.78f, 0.62f), new Color(0.90f, 0.89f, 0.84f), new Color(0.24f, 0.24f, 0.25f)),  // 5 pale green, dark
+        (new Color(0.56f, 0.28f, 0.21f), new Color(0.74f, 0.71f, 0.65f), new Color(0.44f, 0.47f, 0.46f)),  // 6 brick, grey
+        (new Color(0.43f, 0.33f, 0.24f), new Color(0.30f, 0.23f, 0.17f), new Color(0.22f, 0.21f, 0.21f)),  // 7 weathered wood, dark
+    };
+    public const int ChurchTint = 2;
+
     public static Material[] For(PoiBuildingSpec s)
     {
-        int key = (int)s.style * 8 + (int)s.roof;
+        int key = ((int)s.style * 8 + (int)s.roof) * 16 + s.tint;
         if (cache.TryGetValue(key, out var m) && m[0] != null) return m;
         Color wall, trim;
         switch (s.style)
@@ -788,12 +808,19 @@ public static class PoiMaterials
             default: wall = new Color(0.86f, 0.78f, 0.58f); trim = new Color(0.90f, 0.89f, 0.84f); break;   // plaster: sanatorium yellow, white trim
         }
         Color roof = s.roof == PoiRoof.Gable ? new Color(0.44f, 0.47f, 0.46f) : s.roof == PoiRoof.Sawtooth ? new Color(0.40f, 0.42f, 0.44f) : new Color(0.27f, 0.26f, 0.25f);
+        string sfx = "";
+        if (s.tint > 0 && s.tint <= Palette.Length)
+        {
+            var p = Palette[s.tint - 1];
+            wall = p.wall; trim = p.trim; roof = p.roof;
+            sfx = "_t" + s.tint;
+        }
         m = new[]
         {
-            Get($"Mat_Poi_{s.style}_Wall", wall, 0.08f),
-            Get($"Mat_Poi_{s.style}_Trim", trim, 0.08f),
+            Get($"Mat_Poi_{s.style}_Wall{sfx}", wall, 0.08f),
+            Get($"Mat_Poi_{s.style}_Trim{sfx}", trim, 0.08f),
             Get("Mat_Poi_Glass", new Color(0.20f, 0.26f, 0.30f), 0.6f),
-            Get($"Mat_Poi_{s.roof}_Roof", roof, 0.1f),
+            Get($"Mat_Poi_{s.roof}_Roof{sfx}", roof, 0.1f),
             Get("Mat_Poi_Dark_Metal", new Color(0.20f, 0.19f, 0.18f), 0.2f),
         };
         cache[key] = m;

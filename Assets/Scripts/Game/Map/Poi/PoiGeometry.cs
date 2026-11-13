@@ -82,6 +82,7 @@ public static class PoiGeometry
             case PoiRole.Watchtower: return s.floorH;
             case PoiRole.Fountain: return 2.6f;
             case PoiRole.Dome: return s.floorH + s.width * 0.5f * 0.8f;
+            case PoiRole.Church: return ChurchTowerH + 3.4f;
         }
         float h = s.floors * s.floorH;
         if (s.roof == PoiRoof.Gable) h += Mathf.Min(6f, Mathf.Min(s.width, s.depth) * 0.28f);
@@ -110,6 +111,7 @@ public static class PoiGeometry
             case PoiRole.Workshop:
             case PoiRole.Warehouse: Hall(m, s); break;
             case PoiRole.Garages: Garages(m, s); break;
+            case PoiRole.Church: Block(m, s, plinthDepth); ChurchTower(m, s); break;
             default: Block(m, s, plinthDepth); break;
         }
         m.End();
@@ -165,6 +167,38 @@ public static class PoiGeometry
     }
 
     static bool PublicDoor(PoiRole r) => r != PoiRole.Khrushchevka && r != PoiRole.Garages;
+
+    // ---- village church ----
+
+    public const float ChurchTowerH = 11f, ChurchTowerW = 4.2f;
+    public static float ChurchTowerX(PoiBuildingSpec s) => s.width * 0.5f - ChurchTowerW * 0.5f;
+
+    // Bell tower at the +x end of the nave: shaft, belfry openings, a trim-coloured onion dome and a cross.
+    static void ChurchTower(PoiMesh m, PoiBuildingSpec s)
+    {
+        float tx = ChurchTowerX(s), hw = ChurchTowerW * 0.5f, y0 = Y0, y1 = Y0 + ChurchTowerH;
+        m.Begin(PoiMesh.MatWall, PoiPart.Wall);
+        m.BoxMinMax(new Vector3(tx - hw, y0, -hw), new Vector3(tx + hw, y1, hw));
+        m.End();
+        m.Begin(PoiMesh.MatTrim, PoiPart.Detail);
+        m.BoxMinMax(new Vector3(tx - hw - 0.15f, y1 - 0.3f, -hw - 0.15f), new Vector3(tx + hw + 0.15f, y1 + 0.1f, hw + 0.15f));   // cornice
+        m.End();
+        m.Begin(PoiMesh.MatDark, PoiPart.Detail);
+        float yb = y1 - 3.2f;
+        m.BoxMinMax(new Vector3(tx - 0.6f, yb, -hw - 0.08f), new Vector3(tx + 0.6f, yb + 2f, hw + 0.08f));   // belfry openings (both axes)
+        m.BoxMinMax(new Vector3(tx - hw - 0.08f, yb, -0.6f), new Vector3(tx + hw + 0.08f, yb + 2f, 0.6f));
+        m.End();
+        m.Begin(PoiMesh.MatTrim, PoiPart.Roof);
+        var c = new Vector3(tx, 0f, 0f);
+        m.Prism(c, y1 + 0.1f, y1 + 1.5f, hw * 0.7f, hw * 0.5f, 8);
+        m.Prism(c, y1 + 1.5f, y1 + 2.4f, hw * 0.5f, hw * 1.0f, 8);
+        m.Cone(c, y1 + 2.4f, hw * 1.0f, y1 + 3.4f, 8);
+        m.End();
+        m.Begin(PoiMesh.MatDark, PoiPart.Detail);
+        m.BoxMinMax(new Vector3(tx - 0.07f, y1 + 3.3f, -0.07f), new Vector3(tx + 0.07f, y1 + 4.9f, 0.07f));
+        m.BoxMinMax(new Vector3(tx - 0.45f, y1 + 4.2f, -0.06f), new Vector3(tx + 0.45f, y1 + 4.35f, 0.06f));
+        m.End();
+    }
 
     // ---- storey buildings ----
 
@@ -832,6 +866,16 @@ public static class PoiGeometry
                 }
                 else m.Face(new Vector3(0f, H + 0.02f, 0f), Vector3.up, Vector3.forward, hw, hd);
                 m.End();
+                if (s.role == PoiRole.Church)
+                {
+                    float tx = ChurchTowerX(s), th = ChurchTowerW * 0.5f;
+                    m.Begin(PoiMesh.MatWall, PoiPart.Wall);
+                    m.BoxMinMax(new Vector3(tx - th, 0f, -th), new Vector3(tx + th, Y0 + ChurchTowerH, th));
+                    m.End();
+                    m.Begin(PoiMesh.MatTrim, PoiPart.Roof);
+                    m.Cone(new Vector3(tx, 0f, 0f), Y0 + ChurchTowerH, th, Y0 + ChurchTowerH + 3.4f, 8);
+                    m.End();
+                }
                 // Dark window bands so the shell does not read as a blank box.
                 m.Begin(PoiMesh.MatGlass, PoiPart.Glass);
                 if (!IsHall(s.role) && s.role != PoiRole.Garages && s.role != PoiRole.Bunker)

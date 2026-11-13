@@ -259,7 +259,6 @@ public static partial class CountrysideBuilder
             case "@tree": Tree(w.x, w.y, R() < 0.2f ? TreeKind.Autumn : TreeKind.Oak, sc); return;
             case "@bush": Bush(w.x, w.y); return;
             case "@house": House(w.x, w.y, yaw, R() < 0.15f); return;
-            case "@church": Church(w.x, w.y, yaw); return;
             case "@well": Well(w.x, w.y); return;
             case "@flowers":
                 if (!Blocked(w.x, w.y)) Place(Pick("Flowers_Bed", "Flowers_Hollyhock"), w.x, w.y, yaw, sc);

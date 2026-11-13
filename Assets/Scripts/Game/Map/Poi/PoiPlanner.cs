@@ -77,20 +77,24 @@ public static class PoiPlanner
         public int Next(int a, int b) => rng.Next(a, b);
         public T Pick<T>(params T[] items) => items[rng.Next(items.Length)];
 
-        public void B(PoiRole role, PoiStyle style, float x, float z, float yaw, float w, float d, int floors, float floorH, PoiRoof roof, string name, bool portico = false)
+        public void B(PoiRole role, PoiStyle style, float x, float z, float yaw, float w, float d, int floors, float floorH, PoiRoof roof, string name, bool portico = false, int tint = 0)
         {
             p.buildings.Add(new PoiBuildingSpec
             {
                 role = role, style = style, roof = roof, pos = new Vector2(x, z), yaw = yaw, width = w, depth = d,
-                floors = Mathf.Max(1, floors), floorH = floorH, portico = portico, name = name,
+                floors = Mathf.Max(1, floors), floorH = floorH, portico = portico, name = name, tint = (byte)tint,
             });
         }
+
+        // Village church: nave along the street (width = long side), bell tower at the +x end.
+        public void Church(float x, float z, float yaw)
+            => B(PoiRole.Church, PoiStyle.Plaster, x, z, yaw, 12f, 7f, 1, 6f, PoiRoof.Gable, "Церковь", false, PoiMaterials.ChurchTint);
 
         // A village house: one storey, gable roof, ridge along the street.
         public void House(float x, float z, float yaw)
         {
             float w = R(7f, 10.5f), d = R(5.2f, 6.8f);
-            B(PoiRole.House, PoiStyle.Plaster, x, z, yaw, w, d, 1, 3f, PoiRoof.Gable, "Дом");
+            B(PoiRole.House, PoiStyle.Plaster, x, z, yaw, w, d, 1, 3f, PoiRoof.Gable, "Дом", false, Next(1, PoiMaterials.Palette.Length + 1));
         }
 
         public void Chimney(float x, float z, float height, string name = "Дымовая труба")
@@ -235,7 +239,7 @@ public static class PoiPlanner
                 float x = axis == 0 ? off : s, z = axis == 0 ? s : off;
                 float yaw = axis == 0 ? (side > 0 ? -90f : 90f) : (side > 0 ? 180f : 0f);
                 yaw += c.R(-6f, 6f);
-                if (church && placed == 0 && side == 1) { c.Prop("@church", x, z, yaw); church = false; }
+                if (church && Mathf.Abs(s) >= 14f) { c.Church(x, z, yaw); church = false; }
                 else c.House(x, z, yaw);
                 placed++;
                 s += c.R(15f, 22f);
