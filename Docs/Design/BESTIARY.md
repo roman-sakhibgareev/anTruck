@@ -16,8 +16,10 @@ Code: `UI/Bestiary.cs` (discovery flags + `BestiaryTracker` scan, twice a second
 | Texts | Ant descriptions are hardcoded in `BestiaryScreen.AntInfo` (index = `AntRoleType`); affix texts come from `Elites.Title/Hint`. New ant type: add a line there. |
 
 ## Known gaps
-- Descriptions are short and not checked against every ant behaviour; no pictures yet.
+- Descriptions are short and not checked against every ant behaviour.
 - Mega hive names are "вид N".
+- Portraits checked in the editor 2026-11-13 (ants, hills). UiAudit still reports 2-4 px ink spill under card texts (invisible, inside the gap); affix/evolution cards use a colour bar, not a picture.
 
 ## Implementation log
 - 2026-11-09: created.
+- 2026-11-13: cards with 3D portraits. Each prefab (ant role, hill level, hive model) is rendered once into a 256 px RenderTexture (hidden stage at y=-4000, own point light, animators off) and cached. Cards show stats (HP, bite, speed; hill size/HP/caps). `BestiaryScreen` ctor now takes `Func<AntRoleType, AntRole>`.

@@ -1,15 +1,16 @@
-using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
 
-// The bestiary page (main menu and pause menu): four tabs, only entries the player has met (Bestiary.cs).
+// The bestiary page (main menu and pause menu): four tabs of cards with 3D portraits,
+// only entries the player has met (Bestiary.cs). Portraits: BestiaryPortraits.cs.
 public class BestiaryScreen
 {
     readonly GameObject root;
-    readonly Text body, empty;
+    readonly RectTransform content;
+    readonly Text empty;
     readonly ScrollRect scroll;
     readonly Image[] tabImages = new Image[4];
-    readonly System.Func<AntRoleType, string> roleName;
+    readonly System.Func<AntRoleType, AntRole> roleGet;
     readonly AnthillSettings Hills;
     int tab;
 
@@ -17,9 +18,9 @@ public class BestiaryScreen
 
     public bool IsOpen => root != null && root.activeSelf;
 
-    public BestiaryScreen(Transform canvas, System.Func<AntRoleType, string> roleName, System.Func<AnthillSettings> hills)
+    public BestiaryScreen(Transform canvas, System.Func<AntRoleType, AntRole> roleGet, System.Func<AnthillSettings> hills)
     {
-        this.roleName = roleName;
+        this.roleGet = roleGet;
         Hills = hills?.Invoke();
         var bg = UIFactory.Image("BestiaryMenu", canvas, SovietUI.Dim);
         UIFactory.Stretch(bg.rectTransform);
@@ -48,17 +49,23 @@ public class BestiaryScreen
         viewImg.gameObject.AddComponent<RectMask2D>();
         var view = viewImg.rectTransform;
         UIFactory.PlaceCentered(view, new Vector2(0.5f, 0.5f), new Vector2(-8f, -20f), new Vector2(990f, 560f));
-        body = SovietUI.Body("Text", view, SovietUI.Size.Body, TextAnchor.UpperLeft);
-        body.supportRichText = true;
-        body.horizontalOverflow = HorizontalWrapMode.Wrap;
-        body.verticalOverflow = VerticalWrapMode.Overflow;
-        var rows = body.rectTransform;
+
+        var rows = new GameObject("Content", typeof(RectTransform)).GetComponent<RectTransform>();
+        rows.SetParent(view, false);
         rows.anchorMin = new Vector2(0f, 1f);
         rows.anchorMax = new Vector2(1f, 1f);
         rows.pivot = new Vector2(0.5f, 1f);
         rows.sizeDelta = Vector2.zero;
         rows.anchoredPosition = Vector2.zero;
-        body.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        var vlg = rows.gameObject.AddComponent<VerticalLayoutGroup>();
+        vlg.spacing = 12f;
+        vlg.padding = new RectOffset(4, 4, 4, 8);
+        vlg.childControlWidth = vlg.childControlHeight = true;
+        vlg.childForceExpandWidth = true;
+        vlg.childForceExpandHeight = false;
+        rows.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        content = rows;
+
         scroll = viewImg.gameObject.AddComponent<ScrollRect>();
         scroll.viewport = view;
         scroll.content = rows;
@@ -104,9 +111,10 @@ public class BestiaryScreen
     {
         tab = index;
         for (int i = 0; i < 4; i++) tabImages[i].color = i == index ? Color.white : new Color(0.62f, 0.62f, 0.62f);
-        string text = index == 0 ? Ants() : index == 1 ? Affixes() : index == 2 ? EvolutionText() : HillsText();
-        body.text = text;
-        empty.text = text.Length == 0 ? SovietUI.Rich.Mute(NothingYet[index]) : "";
+        for (int i = content.childCount - 1; i >= 0; i--) Object.DestroyImmediate(content.GetChild(i).gameObject);
+        if (index == 0) Ants(); else if (index == 1) Affixes(); else if (index == 2) EvolutionCards(); else HillCards();
+        empty.text = content.childCount == 0 ? SovietUI.Rich.Mute(NothingYet[index]) : "";
+        LayoutRebuilder.ForceRebuildLayoutImmediate(content);
         scroll.verticalNormalizedPosition = 1f;
     }
 
@@ -118,8 +126,75 @@ public class BestiaryScreen
         "Вы ещё не видели муравейников.",
     };
 
-    static string Head(string s) => SovietUI.Rich.Hi(s);
-    static string Col(Color c, string s) => "<color=#" + SovietUI.Hex(c) + ">" + s + "</color>";
+    // ---- card building ----
+
+    void Intro(string text)
+    {
+        var t = SovietUI.Body("Intro", content, SovietUI.Size.Body, TextAnchor.UpperLeft, SovietUI.Muted);
+        t.horizontalOverflow = HorizontalWrapMode.Wrap;
+        t.text = text;
+        t.gameObject.AddComponent<LayoutElement>().minHeight = 30f;
+    }
+
+
+    // A card: framed portrait (or a colour bar when there is no model) on the left, name / text / stats on the right.
+    void Card(Texture portrait, Color accent, string title, string desc, string stats)
+    {
+        var card = SovietUI.Inset("Card", content);
+        card.gameObject.AddComponent<LayoutElement>().minHeight = 150f;
+        var h = card.gameObject.AddComponent<HorizontalLayoutGroup>();
+        h.padding = new RectOffset(10, 14, 10, 10);
+        h.spacing = 16f;
+        h.childControlWidth = h.childControlHeight = true;
+        h.childForceExpandWidth = false;
+        h.childForceExpandHeight = false;
+        h.childAlignment = TextAnchor.MiddleLeft;
+
+        var slot = UIFactory.Image("Slot", card.transform, new Color(0.30f, 0.34f, 0.26f, 0.95f));
+        slot.raycastTarget = false;
+        var slotLe = slot.gameObject.AddComponent<LayoutElement>();
+        slotLe.minWidth = slotLe.preferredWidth = portrait != null ? 150f : 14f;
+        slotLe.minHeight = slotLe.preferredHeight = 130f;
+        if (portrait != null)
+        {
+            var raw = new GameObject("Portrait", typeof(RectTransform), typeof(RawImage)).GetComponent<RawImage>();
+            raw.transform.SetParent(slot.transform, false);
+            raw.texture = portrait;
+            raw.raycastTarget = false;
+            UIFactory.Place(raw.rectTransform, Vector2.zero, Vector2.one, new Vector2(4f, 4f), new Vector2(-4f, -4f));
+            var edge = UIFactory.Image("Edge", slot.transform, new Color(accent.r, accent.g, accent.b, 0.9f));
+            edge.raycastTarget = false;
+            UIFactory.Place(edge.rectTransform, Vector2.zero, new Vector2(1f, 0f), Vector2.zero, new Vector2(0f, 5f));
+        }
+        else slot.color = accent;
+
+        var col = new GameObject("Col", typeof(RectTransform)).GetComponent<RectTransform>();
+        col.SetParent(card.transform, false);
+        var v = col.gameObject.AddComponent<VerticalLayoutGroup>();
+        v.spacing = 6f;
+        v.childControlWidth = v.childControlHeight = true;
+        v.childForceExpandWidth = true;
+        v.childForceExpandHeight = false;
+        col.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
+
+        var name = SovietUI.Label("Name", col, SovietUI.Size.Sub, TextAnchor.UpperLeft, true, SovietUI.Amber);
+        name.horizontalOverflow = HorizontalWrapMode.Wrap;
+        name.text = title;
+        if (!string.IsNullOrEmpty(desc))
+        {
+            var d = SovietUI.Body("Desc", col, SovietUI.Size.Body, TextAnchor.UpperLeft);
+            d.horizontalOverflow = HorizontalWrapMode.Wrap;
+            d.supportRichText = true;
+            d.text = desc;
+        }
+        if (!string.IsNullOrEmpty(stats))
+        {
+            var st = SovietUI.Body("Stats", col, SovietUI.Size.Body, TextAnchor.UpperLeft, SovietUI.Muted);
+            st.horizontalOverflow = HorizontalWrapMode.Wrap;
+            st.supportRichText = true;
+            st.text = stats;
+        }
+    }
 
     static readonly string[] AntInfo =
     {
@@ -138,78 +213,80 @@ public class BestiaryScreen
         /*Light*/ "Быстрее и слабее обычного солдата. Таких около восьми из десяти солдат.",
     };
 
-    string Ants()
+    void Ants()
     {
-        var sb = new StringBuilder();
         for (int i = 0; i < AntRole.Count; i++)
         {
-            var r = (AntRoleType)i;
-            if (!Bestiary.SeenRole(r)) continue;
-            sb.Append(Head(roleName(r))).Append('\n').Append(AntInfo[Mathf.Min(i, AntInfo.Length - 1)]).Append("\n\n");
+            var type = (AntRoleType)i;
+            if (!Bestiary.SeenRole(type)) continue;
+            var role = roleGet(type);
+            string name = role != null && !string.IsNullOrEmpty(role.displayName) ? role.displayName : type.ToString();
+            string stats = null;
+            if (role != null)
+            {
+                float speed = role.runSpeed > 0f ? role.runSpeed : role.walkSpeed;
+                stats = $"здоровье {role.health:0}   укус {role.damageToUnits:0}";
+                if (speed > 0f) stats += $"   скорость {speed:0.#} м/с";
+            }
+            var tex = role != null ? BestiaryPortraits.Get("role" + i, role.prefab) : null;
+            Card(tex, SovietUI.Amber, name, AntInfo[Mathf.Min(i, AntInfo.Length - 1)], stats);
         }
-        return sb.ToString();
     }
 
-    string Affixes()
+    void Affixes()
     {
-        var sb = new StringBuilder();
         bool any = false;
         foreach (var a in Elites.All)
         {
             if (!Bestiary.SeenAffix(a)) continue;
-            if (!any)
-            {
-                sb.Append("Элитные муравьи несут одно или несколько свойств. Над ними горят значки свойств.\n\n");
-                any = true;
-            }
-            sb.Append(Col(Elites.AffixColor(a), Elites.Title(a))).Append(" — ").Append(Elites.Hint(a)).Append("\n\n");
+            if (!any) { Intro("Элитные муравьи несут одно или несколько свойств. Над ними горят значки свойств."); any = true; }
+            Card(null, Elites.AffixColor(a), Elites.Title(a), Elites.Hint(a), null);
         }
-        return sb.ToString();
     }
 
-    string EvolutionText()
+    void EvolutionCards()
     {
         int max = Bestiary.MaxTier;
-        if (max <= 0) return "";
-        var sb = new StringBuilder();
-        sb.Append("Чем больше муравьёв вы убиваете (и муравейников разрушаете), тем сильнее становятся все остальные. Эволюционировавшие муравьи сохраняют свой вид, но получают полосы цвета ступени.\n\n");
+        if (max <= 0) return;
+        Intro("Чем больше муравьёв вы убиваете (и муравейников разрушаете), тем сильнее становятся все остальные. Эволюционировавшие муравьи сохраняют свой вид, но получают полосы цвета ступени.");
         for (int i = 1; i <= Mathf.Min(max, Evolution.MaxTier); i++)
         {
-            var c = Evolution.tints[i];
-            sb.Append(Col(c, Evolution.names[i].ToUpper())).Append('\n');
-            sb.Append($"здоровье x{Evolution.hpMultiplier[i]:0.#}, урон x{Evolution.damageMultiplier[i]:0.#}, скорость x{Evolution.speedMultiplier[i]:0.#}, награда x{Evolution.rewardMultiplier[i]:0.#}\n");
-            sb.Append($"наступает после {Evolution.killsForTier[i]} убийств, либо после {Evolution.mixedKills[i]} убийств и {Evolution.mixedHills[i]} разрушенных муравейников\n\n");
+            string stats = $"здоровье x{Evolution.hpMultiplier[i]:0.#}   урон x{Evolution.damageMultiplier[i]:0.#}   скорость x{Evolution.speedMultiplier[i]:0.#}   награда x{Evolution.rewardMultiplier[i]:0.#}";
+            string desc = $"Наступает после {Evolution.killsForTier[i]} убийств, либо после {Evolution.mixedKills[i]} убийств и {Evolution.mixedHills[i]} разрушенных муравейников.";
+            Card(null, Evolution.tints[i], Evolution.names[i].ToUpper(), desc, stats);
         }
-        return sb.ToString();
     }
 
-    string HillsText()
+    void HillCards()
     {
-        var sb = new StringBuilder();
         bool anyHill = false;
         for (int lvl = 1; lvl <= 9; lvl++)
         {
             if (!Bestiary.SeenHill(lvl)) continue;
             if (!anyHill)
             {
-                sb.Append("Муравейник растёт, пока его муравьи носят еду. Из него выходят строители и солдаты, а в глубине сидит королева. Чем он выше уровнем, тем крепче и тем больше в нём муравьёв.\n\n");
+                Intro("Муравейник растёт, пока его муравьи носят еду. Из него выходят строители и солдаты, а в глубине сидит королева. Чем он выше уровнем, тем крепче и тем больше в нём муравьёв.");
                 anyHill = true;
             }
-            sb.Append(Head($"Муравейник, уровень {lvl}")).Append('\n');
+            string stats = null;
+            Texture tex = null;
             if (Hills != null)
             {
                 var l = Hills.GetLevel(lvl);
                 float diameter = l.diameter * (l.modelScale > 0f ? l.modelScale : 1f);
-                sb.Append($"диаметр около {diameter:0} м, прочность {l.health:0}, до {l.workerCap} строителей и {l.soldierCap} солдат\n");
+                stats = $"диаметр около {diameter:0} м   прочность {l.health:0}   до {l.workerCap} строителей и {l.soldierCap} солдат";
+                tex = BestiaryPortraits.Get("hill" + lvl, l.prefab, l.modelScale);
             }
-            sb.Append('\n');
+            Card(tex, SovietUI.Amber, $"Муравейник, уровень {lvl}", null, stats);
         }
         for (int v = 0; v < 20; v++)
         {
             if (!Bestiary.SeenHive(v)) continue;
-            sb.Append(Head($"Мега-улей, вид {v + 1}")).Append('\n');
-            sb.Append("Эволюционировавший муравейник. Не растёт, зато рожает гигантов и ходит в набеги вместе с ними.\n\n");
+            Texture tex = null;
+            if (Hills != null && Hills.hiveModels != null && v < Hills.hiveModels.Length)
+                tex = BestiaryPortraits.Get("hive" + v, Hills.hiveModels[v].prefab);
+            Card(tex, new Color(0.75f, 0.25f, 0.2f), $"Мега-улей, вид {v + 1}",
+                "Эволюционировавший муравейник. Не растёт, зато рожает гигантов и ходит в набеги вместе с ними.", null);
         }
-        return sb.ToString();
     }
 }

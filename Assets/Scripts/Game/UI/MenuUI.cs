@@ -37,7 +37,7 @@ public class MenuUI : MonoBehaviour
         BuildGraphics(root);
         BuildHelp(root);
         BuildStatsScreen(root);
-        bestiary = new BestiaryScreen(root, r => { var ar = game != null && game.ants != null ? game.ants.Role(r) : null; return ar != null && !string.IsNullOrEmpty(ar.displayName) ? ar.displayName : r.ToString(); }, () => game != null && game.anthills != null ? game.anthills.settings : null);
+        bestiary = new BestiaryScreen(root, r => game != null && game.ants != null ? game.ants.Role(r) : null, () => game != null && game.anthills != null ? game.anthills.settings : null);
         changelog = new ChangelogScreen(root);
         gameObject.AddComponent<BestiaryTracker>();
         BuildSlots(root);
