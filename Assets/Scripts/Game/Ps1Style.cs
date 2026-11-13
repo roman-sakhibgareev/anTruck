@@ -109,7 +109,7 @@ public class Ps1Style : MonoBehaviour
         if (Has(n, "Glow", "Lamp", "Lens", "Glass", "Eye", "Water", "Tracer", "Ember", "Energy", "Bulb", "Wound", "Orb", "Projectile"))
         { tile = null; tiling = 1f; grunge = 0f; }
         else if (Starts(n, "A_", "G_", "ABA_", "ABB_", "ABC_") || Has(n, "Ant", "Larva", "Queen")) { tile = "chitin"; tiling = 0.8f; }
-        else if (Has(n, "BasePad", "HangarFloor")) { tile = "dirt"; tiling = 1f; }   // base floors: fine tile, a 4 m tile read as huge
+        else if (Has(n, "BasePad", "HangarFloor")) { tile = "dirt"; tiling = 0.16f; }   // base floors: same texel density as the terrain tiles (32 px per 6.25 m)
         else if (Starts(n, "H_") || Has(n, "Mound", "Dirt", "Soil", "Mud", "Clay", "Sand", "Gravel", "Asphalt", "Anthill", "Rubble", "Debris", "Pad")) { tile = "dirt"; tiling = 0.25f; }
         else if (Has(n, "Leaf", "Grass", "Moss", "Pine", "Fern", "Corn", "Cabbage", "Weeds", "Wheat", "Hay", "Straw", "trunk")) { tile = "ground"; tiling = 0.5f; }
         else if (Starts(n, "T_", "Body_", "W_", "AP_", "TL_") || Has(n, "Car", "Enamel", "Fur", "Feather", "Rubber", "Tyre", "Turret", "Barrel", "Armor", "Truck", "Trailer", "Ammo")) { tile = "paint"; tiling = 0.5f; }
