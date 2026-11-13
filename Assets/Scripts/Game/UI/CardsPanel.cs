@@ -121,7 +121,7 @@ public class CardsPanel : MonoBehaviour
     void Update()
     {
         var kb = Keyboard.current;
-        if (kb == null || !kb.cKey.wasPressedThisFrame) return;
+        if (kb == null || MenuUI.Typing || !kb.cKey.wasPressedThisFrame) return;
         if (IsOpen)
         {
             Close();

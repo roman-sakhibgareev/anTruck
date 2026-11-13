@@ -248,7 +248,7 @@ public class MinimapUI : MonoBehaviour
         if (fullMap)
         {
             var kb = Keyboard.current;
-            if (kb != null && kb.mKey.wasPressedThisFrame && started) open = !open;
+            if (kb != null && !MenuUI.Typing && kb.mKey.wasPressedThisFrame && started) open = !open;
             if (CloseRequested) { CloseRequested = false; open = false; }
             if (!started || (gm != null && gm.IsDefeated)) open = false;
             if (CommandCenter.TargetingRequested)

@@ -105,7 +105,7 @@ public class JournalPanel : MonoBehaviour
     void Update()
     {
         var kb = Keyboard.current;
-        if (kb != null && kb.lKey.wasPressedThisFrame)
+        if (kb != null && !MenuUI.Typing && kb.lKey.wasPressedThisFrame)
         {
             if (IsOpen) { Close(); return; }
             var g = GameManager.Instance;

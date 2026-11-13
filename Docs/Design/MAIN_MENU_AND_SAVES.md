@@ -1,6 +1,6 @@
 # Main menu and save system
 
-**Status (updated 2026-10-09):** three save slots (slot screen for New / Load / Save, see Saving). The backdrop is now a three-zone scene (happy fields and village, infected village, horror hives); see the Backdrop section. Main menu (Продолжить / Новая игра / Настройки / Выйти из игры) over a living 3D backdrop, pause menu with Save and Quit, save file with header + rolling backup. Verified in the Editor (Play Mode); not built or tried in a standalone player.
+**Status (updated 2026-11-13):** 10 manual slots + 2 autosaves with names and version (see "Slots, autosaves, names" below); earlier: three save slots (slot screen for New / Load / Save, see Saving). The backdrop is now a three-zone scene (happy fields and village, infected village, horror hives); see the Backdrop section. Main menu (Продолжить / Новая игра / Настройки / Выйти из игры) over a living 3D backdrop, pause menu with Save and Quit, save file with header + rolling backup. Verified in the Editor (Play Mode); not built or tried in a standalone player.
 
 ## Where the code is
 
@@ -95,6 +95,17 @@ Bottom-right of the main and pause menus: `v<Application.version> · <build date
 
 - 2026-10-17: **Far backdrop objects rendered black.** Cause (reproduced in the editor, before/after captures): `Ps1Atmosphere` (order 200) keeps running behind the menu and every frame sets the PS1 override fog (`Ps1Style.OverrideFog`, 8-150 m, dark in-game horizon colour, near-black at night) and the linear `RenderSettings` fog. The menu's own fog (`BorrowLighting`, exp 0.0022, colour 0.40/0.30/0.34) was overwritten, so everything past ~150 m (village, fields, hives at 700-830 m, the giant) fully fogged to the in-game near-black colour while the menu sky is purple. Fix: `MenuBackdrop.LateUpdate` (`[DefaultExecutionOrder(300)]`, after Ps1Atmosphere) re-applies the menu fog each frame while shown: `RenderSettings` exp fog, and for PS1 materials `Ps1Style.OverrideFog` with colour `FogColor`, start 20 m, end `MenuPs1FogEnd` = 1100 m (PS1 shader fog is linear only). After the menu closes, Ps1Atmosphere takes over again on the next frame. Result: village houses/trees visible, hives fade into the purple horizon.
   - Known gaps: not checked in a player build (code-only change, **the player needs a rebuild**; no shader change); only one hour of day checked (the in-game clock was at night, which is the worst case); the 1100 m end is eyeballed, hives/giant are fainter than the old exp 0.0022 curve would give; the ground still has no distance fog of its own (URP Lit ground with the exp fog, looked fine); the commit contains only this fix, other sessions' uncommitted edits in the same file were left out.
+
+## Slots, autosaves, names (2026-11-13)
+
+- Manual slots 1..10 (`save_slotN.json`), autosaves 11/12 (`save_auto1/2.json`); `SaveSystem.ManualSlots/AutoSlots/TotalSlots`, `IsAuto`. Old 3-slot saves stay in 1..3, no migration.
+- Timed (5 min), base-entry, quit and menu autosaves call `GameManager.Save()` -> `SaveSystem.NextAutoSlot()` (empty/older one), so a manual slot is only written by the pause-menu Save and by the first save of a new game. `ManualTarget()` = slot used for New game / Save when the running slot is an autosave.
+- Defeat deletes the run's manual slot and every autosave with the same seed (`DeleteRunAutosaves`). Known limit: both autosaves are shared by all games.
+- Names: `SaveData.name` (empty = default "Слот N" / "Автосохранение N"); "Имя" button -> `MenuUI` rename dialog (`InputField`, 24 chars, Enter = OK, empty = default); `SaveSystem.Rename` rewrites the file keeping `.marks`. Saving over a slot keeps its name. `MenuUI.Typing` blocks C/L/M hotkeys while the field is open.
+- Version: `SaveData.gameVersion = Application.version`, shown on each card ("v?" for saves without it). `SaveSystem.Version` (layout) unchanged: fields are additive.
+- Slot screen: plate sized from the canvas (cap 1400x900), scroll list (RectMask2D + ScrollRect + amber scrollbar), pinned footer (difficulty in New mode + Back), autosave rows only in Load mode, auto-scroll to the newest/current slot. UiAudit clean on the new screens.
+- Tested in the editor (1 scale of play + UiAudit all scales): rotation 11/12, rename/reset, name kept on re-save, defeat cleanup. Not tested: other window resolutions in a standalone player, typing with a real keyboard (programmatic text only).
+
 - 2026-10-11: Settings gets a resolution row, see DISPLAY_MODE.md.
 - 2026-10-10: version/build label on main and pause menus (`BuildInfo`, `BuildStamp`, `MenuUI.VersionLabel`).
 
@@ -102,3 +113,4 @@ Bottom-right of the main and pause menus: `v<Application.version> · <build date
 - 2026-10-09: near workers reduced to 3 and made to leave the screen between deliveries (`Worker.leaves`, `NearExit`). Checked in screenshots; the walk-off itself was not watched end to end.
 - 2026-10-08 (later): workers walked through each other. Cause: my lane offset edit never applied (string did not match, lane was always 0) and there was no separation at all. Fixed both; added the distant small column.
 - 2026-10-08: Replaced the dark-overlay main menu with a left-column menu over the live backdrop; added Quit game, New-game confirmation, Continue info card, volume and fullscreen settings; save header, `.bak` fallback, atomic replace, manual save.
+- 2026-11-13: 10 slots + 2 autosaves, names, version on cards, scrollable slot screen (see section above).

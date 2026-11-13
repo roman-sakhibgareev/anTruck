@@ -335,6 +335,7 @@ public class GameManager : MonoBehaviour
     // Starts a fresh game in the current slot (after a defeat) or in the chosen one.
     public void NewGame()
     {
+        SaveSystem.CurrentSlot = SaveSystem.ManualTarget();
         SaveSystem.Delete();
         StartGame(false);
     }
@@ -424,7 +425,7 @@ public class GameManager : MonoBehaviour
             StartQuest.Begin(anthills);   // opening quest, new games only
             ResetTruck(localTruck);
             localTruck.Health.Revive();
-            Save();
+            Save(true);
         }
         ants.SetSeed(Seed);
         biomass.SetSeed(Seed);
@@ -432,7 +433,7 @@ public class GameManager : MonoBehaviour
         PlaceTruckAtBase(localTruck);
         SetTruckActive(localTruck, true);
         if (hiddenTrucks != null) hiddenTrucks.Arrange(savedSpots);
-        if (!loaded && hiddenTrucks != null) Save();   // the first save above ran before the spots were rolled
+        if (!loaded && hiddenTrucks != null) Save(true);   // the first save above ran before the spots were rolled
         if (cameraFollow != null) cameraFollow.target = localTruck.transform;
         Evolution.Sync();
         Blood.Clear();
@@ -447,23 +448,26 @@ public class GameManager : MonoBehaviour
         return baseController.State;
     }
 
-    public bool Save()
+    // Automatic saves (timer, quit, base entry...) rotate through the two autosaves and never touch the manual slots.
+    // toCurrentSlot = true writes the current manual slot instead (the first save of a new game, debug).
+    public bool Save(bool toCurrentSlot = false)
     {
         // A lost game is not saved (its file was deleted at the defeat).
         if (!IsStarted || IsDefeated) return false;
         // A garage preview is never saved: put the bought loadout back first.
         if (garage != null) garage.CancelPreview();
-        return SaveSystem.Save(CreateSaveData());
+        int slot = toCurrentSlot ? SaveSystem.ManualTarget() : SaveSystem.NextAutoSlot();
+        return SaveSystem.Save(slot, CreateSaveData());
     }
 
-    // The pause menu's slot picker: that slot becomes the current one (autosaves go there).
+    // The pause menu's slot picker: that slot becomes the current one (new games and debug saves go there).
     public void SaveToSlot(int slot)
     {
         int previous = SaveSystem.CurrentSlot;
         SaveSystem.CurrentSlot = slot;
-        bool ok = Save();
+        bool ok = Save(true);
         if (!ok) SaveSystem.CurrentSlot = previous;
-        ui.ShowToast(ok ? $"Игра сохранена в слот {slot}" : "<color=#ff8080>Не удалось сохранить игру</color>");
+        ui.ShowToast(ok ? $"Игра сохранена: {SaveSystem.DisplayName(slot, SaveSystem.TryGetInfo(slot, out var i) ? i.name : null)}" : "<color=#ff8080>Не удалось сохранить игру</color>");
     }
 
     // Main menu / pause menu "Выйти из игры": saves first (OnApplicationQuit saves too).
@@ -804,6 +808,7 @@ public class GameManager : MonoBehaviour
         IsDefeated = true;
         garage.Close();
         SaveSystem.Delete();
+        SaveSystem.DeleteRunAutosaves(Seed);
         SetPause(PauseReason.Defeat, true);
         var t = TimeSpan.FromSeconds(GameTime);
         ui.ShowDefeat($"Продержались: {(int)t.TotalHours:0}:{t.Minutes:00}:{t.Seconds:00}\n" +
@@ -830,6 +835,7 @@ public class GameManager : MonoBehaviour
     public void RestartAfterDefeat()
     {
         SaveSystem.Delete();
+        SaveSystem.DeleteRunAutosaves(Seed);
         GameSession.NextStart = GameSession.StartMode.NewGame;
         Time.timeScale = 1f;
         SceneManager.LoadScene(SceneManager.GetActiveScene().name);

@@ -13,7 +13,13 @@ public static class SaveSystem
 {
     // Bump when the save layout changes incompatibly. 2: players list, entity ids, weapons per mount. 3: bugs/hives renamed to ants/anthills.
     public const int Version = 3;
-    public const int SlotCount = 3;
+    // Manual slots 1..10, then two rotating autosaves (ids 11, 12; files save_auto1/2.json).
+    public const int ManualSlots = 10;
+    public const int AutoSlots = 2;
+    public const int TotalSlots = ManualSlots + AutoSlots;
+    public const int SlotCount = ManualSlots;
+    public const int MaxNameLength = 24;
+    public static bool IsAuto(int slot) => slot > ManualSlots;
 
     const string LastSlotKey = "save.lastSlot";
     static int currentSlot;
@@ -24,12 +30,12 @@ public static class SaveSystem
     {
         get
         {
-            if (currentSlot == 0) currentSlot = Mathf.Clamp(PlayerPrefs.GetInt(LastSlotKey, 1), 1, SlotCount);
+            if (currentSlot == 0) currentSlot = Mathf.Clamp(PlayerPrefs.GetInt(LastSlotKey, 1), 1, TotalSlots);
             return currentSlot;
         }
         set
         {
-            currentSlot = Mathf.Clamp(value, 1, SlotCount);
+            currentSlot = Mathf.Clamp(value, 1, TotalSlots);
             PlayerPrefs.SetInt(LastSlotKey, currentSlot);
             PlayerPrefs.Save();
         }
@@ -40,7 +46,7 @@ public static class SaveSystem
     public static string SlotPath(int slot)
     {
         MigrateLegacy();
-        return Path.Combine(Application.persistentDataPath, $"save_slot{slot}.json");
+        return Path.Combine(Application.persistentDataPath, IsAuto(slot) ? $"save_auto{slot - ManualSlots}.json" : $"save_slot{slot}.json");
     }
 
     static string BackupPath(int slot) => SlotPath(slot) + ".bak";
@@ -71,6 +77,63 @@ public static class SaveSystem
         public int level;
         public int difficulty;     // GameDifficulty as int
         public DateTime savedAt;   // local time; default if the save has no stamp
+        public string name;        // custom name, empty = default
+        public string gameVersion; // build that wrote it, empty in older saves
+        public int seed;
+    }
+
+    // Name shown on the cards: the custom one, else "Слот N" / "Автосохранение N".
+    public static string DisplayName(int slot, string custom) =>
+        !string.IsNullOrWhiteSpace(custom) ? custom.Trim() : IsAuto(slot) ? $"Автосохранение {slot - ManualSlots}" : $"Слот {slot}";
+
+    // The autosave to write next: an empty or unreadable one first, else the older one.
+    public static int NextAutoSlot()
+    {
+        int best = ManualSlots + 1;
+        long bestTime = long.MaxValue;
+        for (int i = ManualSlots + 1; i <= TotalSlots; i++)
+        {
+            long t = ReadValidHeader(i, out var h) ? h.savedAtUtc : -1;
+            if (t < bestTime) { bestTime = t; best = i; }
+        }
+        return best;
+    }
+
+    // The manual slot a new game or a manual save goes to when no slot was picked: the current one, or after loading an
+    // autosave the first empty manual slot (else the oldest one).
+    public static int ManualTarget()
+    {
+        if (!IsAuto(CurrentSlot)) return CurrentSlot;
+        int oldest = 1;
+        long oldestTime = long.MaxValue;
+        for (int i = 1; i <= ManualSlots; i++)
+        {
+            if (!ReadValidHeader(i, out var h)) { if (GetState(i) == SlotState.Empty) return i; continue; }
+            if (h.savedAtUtc < oldestTime) { oldestTime = h.savedAtUtc; oldest = i; }
+        }
+        return oldest;
+    }
+
+    // A lost game leaves no autosave of its own world behind.
+    public static void DeleteRunAutosaves(int seed)
+    {
+        for (int i = ManualSlots + 1; i <= TotalSlots; i++)
+            if (ReadValidHeader(i, out var h) && h.seed == seed) Delete(i);
+    }
+
+    // Writes a new name into an existing save (empty = back to the default).
+    public static bool Rename(int slot, string name)
+    {
+        if (!TryLoad(slot, out var data)) return false;
+        data.name = CleanName(name);
+        return Save(slot, data, true);
+    }
+
+    static string CleanName(string name)
+    {
+        if (string.IsNullOrWhiteSpace(name)) return "";
+        name = name.Trim().Replace('\n', ' ').Replace('\r', ' ');
+        return name.Length > MaxNameLength ? name.Substring(0, MaxNameLength) : name;
     }
 
     public static SlotState GetState(int slot) =>
@@ -91,7 +154,7 @@ public static class SaveSystem
         get
         {
             if (AnyExists) return false;
-            for (int i = 1; i <= SlotCount; i++) if (GetState(i) == SlotState.Incompatible) return true;
+            for (int i = 1; i <= TotalSlots; i++) if (GetState(i) == SlotState.Incompatible) return true;
             return false;
         }
     }
@@ -101,7 +164,7 @@ public static class SaveSystem
     {
         int best = 0;
         long bestTime = -1;
-        for (int i = 1; i <= SlotCount; i++)
+        for (int i = 1; i <= TotalSlots; i++)
         {
             if (!ReadValidHeader(i, out var d)) continue;
             if (d.savedAtUtc > bestTime) { bestTime = d.savedAtUtc; best = i; }
@@ -116,6 +179,9 @@ public static class SaveSystem
         info.gameTime = data.gameTime;
         info.level = data.level;
         info.difficulty = data.difficulty;
+        info.name = data.name;
+        info.gameVersion = data.gameVersion;
+        info.seed = data.seed;
         if (data.savedAtUtc > 0) info.savedAt = new DateTime(data.savedAtUtc, DateTimeKind.Utc).ToLocalTime();
         return true;
     }
@@ -125,10 +191,18 @@ public static class SaveSystem
     public static bool Save(SaveData data) => Save(CurrentSlot, data);
 
     // False when writing failed (disk full, no access); the old save stays as it was.
-    public static bool Save(int slot, SaveData data)
+    public static bool Save(int slot, SaveData data) => Save(slot, data, false);
+
+    static bool Save(int slot, SaveData data, bool keepStamp)
     {
         data.version = Version;
-        data.savedAtUtc = DateTime.UtcNow.Ticks;
+        if (!keepStamp)
+        {
+            data.savedAtUtc = DateTime.UtcNow.Ticks;
+            data.gameVersion = Application.version;
+            // Saving over a slot keeps the name the player gave it.
+            if (string.IsNullOrEmpty(data.name) && !IsAuto(slot) && ReadValidHeader(slot, out var old)) data.name = old.name;
+        }
         headers.Clear();
         string path = SlotPath(slot);
         string tmp = path + ".tmp";
@@ -141,7 +215,7 @@ public static class SaveSystem
                 File.Replace(tmp, path, BackupPath(slot));
             }
             else File.Move(tmp, path);
-            WorldMarks.Write(slot);
+            if (!keepStamp) WorldMarks.Write(slot);   // a rename must not replace the marks with the live world's
             return true;
         }
         catch (Exception e)
@@ -199,6 +273,9 @@ public static class SaveSystem
         public long savedAtUtc;
         public int level;
         public int difficulty;
+        public int seed;
+        public string name;
+        public string gameVersion;
     }
 
     struct CachedHeader { public DateTime stamp; public long length; public SaveHeader header; }

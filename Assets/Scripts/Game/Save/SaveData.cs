@@ -8,6 +8,9 @@ using UnityEngine;
 public class SaveData
 {
     public int version = 1;
+    // Player-given save name (empty = default "Слот N") and the game build that wrote the file (empty in older saves).
+    public string name;
+    public string gameVersion;
     public int seed;
     public float gameTime;
     // Clock shift and forced weather (debug / scripted); -1 = weather follows the seed.

@@ -19,9 +19,6 @@ public class MenuUI : MonoBehaviour
     Action confirmAction;
     enum SlotMode { New, Load, Save }
     SlotMode slotMode;
-    readonly Button[] slotCards = new Button[SaveSystem.SlotCount];
-    readonly Text[] slotLabels = new Text[SaveSystem.SlotCount];
-    readonly Button[] slotDeletes = new Button[SaveSystem.SlotCount];
     Text followLabel, fullscreenLabel, invertLabel, invertManualLabel;
     Text gfxMasterLabel, gfxStpLabel, gfxSsaoLabel, gfxBloomLabel, gfxBlurLabel, gfxVignetteLabel, gfxDamageNumbersLabel, gfxStreakLabel, gfxGiantHpLabel;
     MenuBackdrop backdrop;
@@ -45,6 +42,7 @@ public class MenuUI : MonoBehaviour
         gameObject.AddComponent<BestiaryTracker>();
         BuildSlots(root);
         BuildConfirm(root);
+        BuildRename(root);
 
         mainMenu.SetActive(false);
         pauseMenu.SetActive(false);
@@ -54,6 +52,7 @@ public class MenuUI : MonoBehaviour
         statsMenu.SetActive(false);
         slotMenu.SetActive(false);
         confirmDialog.SetActive(false);
+        renameDialog.SetActive(false);
     }
 
     // Left-aligned button in the menu column, y measured from the screen centre.
@@ -122,7 +121,7 @@ public class MenuUI : MonoBehaviour
 
     // Death screen: start over in the current slot (its save is replaced).
     public void ConfirmNewGame()
-        => Confirm("Начать новую игру?", "Текущая игра в этом слоте будет удалена, прогресс потерян.", "Начать заново", () => game.NewGame(SaveSystem.CurrentSlot, Difficulty.Current));
+        => Confirm("Начать новую игру?", "Текущая игра в этом слоте будет удалена, прогресс потерян.", "Начать заново", () => game.NewGame(SaveSystem.ManualTarget(), Difficulty.Current));
 
 
     void Confirm(string title, string detail, string yesText, Action onYes)
@@ -151,6 +150,23 @@ public class MenuUI : MonoBehaviour
     }
 
     // ---------- Slot screen (new game / load / save) ----------
+    // Plate sized from the canvas (capped), banner on top, scrollable list of 10 manual slots + 2 autosaves
+    // (autosaves only in Load mode), footer with difficulty (New mode) and Back.
+
+    const float SlotRowH = 108f;
+    RectTransform slotPlate, slotContent, slotFooterDiff, slotFooterBack;
+    ScrollRect slotScroll;
+    GameObject autoHeader, renameDialog;
+    static GameObject renameDialogRef;
+    // True while the save-name field is open: letter hotkeys (C, L, ...) must not fire.
+    public static bool Typing => renameDialogRef != null && renameDialogRef.activeInHierarchy;
+    InputField renameInput;
+    int renameSlot;
+    readonly GameObject[] slotRows = new GameObject[SaveSystem.TotalSlots];
+    readonly Button[] slotCards = new Button[SaveSystem.TotalSlots];
+    readonly Text[] slotLabels = new Text[SaveSystem.TotalSlots];
+    readonly Button[] slotRenames = new Button[SaveSystem.TotalSlots];
+    readonly Button[] slotDeletes = new Button[SaveSystem.TotalSlots];
 
     void BuildSlots(Transform root)
     {
@@ -158,35 +174,114 @@ public class MenuUI : MonoBehaviour
         UIFactory.Stretch(bg.rectTransform);
         slotMenu = bg.gameObject;
         var plate = SovietUI.LargePanel("Plate", bg.transform);
-        UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1240f, 800f));
+        slotPlate = plate.rectTransform;
+        UIFactory.PlaceCentered(slotPlate, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1400f, 900f)); // resized in FitSlotPlate
+
         var banner = SovietUI.RedPlate("Banner", plate.transform);
-        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 320f), new Vector2(760f, 96f));
-        slotTitle = SovietUI.Label("Title", banner.transform, 58, TextAnchor.MiddleCenter);
+        UIFactory.Place(banner.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(-330f, -112f), new Vector2(330f, -24f));
+        slotTitle = SovietUI.Label("Title", banner.transform, SovietUI.Size.Big, TextAnchor.MiddleCenter);
         UIFactory.Stretch(slotTitle.rectTransform);
+        SovietUI.Fit(slotTitle, SovietUI.Size.Head);
 
-        for (int i = 0; i < SaveSystem.SlotCount; i++)
-        {
-            int slot = i + 1;
-            float y = 170f - i * 140f;
-            slotCards[i] = SovietUI.Button("Slot" + slot, plate.transform, () => OnSlotClicked(slot), out slotLabels[i], 32, false);
-            UIFactory.PlaceCentered((RectTransform)slotCards[i].transform, new Vector2(0.5f, 0.5f), new Vector2(-130f, y), new Vector2(800f, 118f));
-            slotDeletes[i] = SovietUI.Button("Delete" + slot, plate.transform, () => OnSlotDelete(slot), out var dLabel, 28);
-            dLabel.text = "Удалить";
-            UIFactory.PlaceCentered((RectTransform)slotDeletes[i].transform, new Vector2(0.5f, 0.5f), new Vector2(430f, y), new Vector2(240f, 118f));
-        }
+        // Scroll area between the banner and the footer.
+        var inset = SovietUI.Inset("ListBack", plate.transform);
+        UIFactory.Place(inset.rectTransform, Vector2.zero, Vector2.one, new Vector2(40f, 118f), new Vector2(-40f, -126f));
+        var viewImg = UIFactory.Image("View", inset.transform, new Color(0f, 0f, 0f, 0f));
+        viewImg.gameObject.AddComponent<RectMask2D>();
+        var view = viewImg.rectTransform;
+        UIFactory.Place(view, Vector2.zero, Vector2.one, new Vector2(0f, 0f), new Vector2(-30f, 0f)); // right gutter = scrollbar
+        var content = new GameObject("Content", typeof(RectTransform)).GetComponent<RectTransform>();
+        content.SetParent(view, false);
+        content.anchorMin = new Vector2(0f, 1f);
+        content.anchorMax = new Vector2(1f, 1f);
+        content.pivot = new Vector2(0.5f, 1f);
+        content.sizeDelta = Vector2.zero;
+        content.anchoredPosition = Vector2.zero;
+        slotContent = content;
+        var vlg = content.gameObject.AddComponent<VerticalLayoutGroup>();
+        vlg.padding = new RectOffset(16, 16, 14, 14);
+        vlg.spacing = 12f;
+        vlg.childControlWidth = true;
+        vlg.childControlHeight = true;
+        vlg.childForceExpandWidth = true;
+        vlg.childForceExpandHeight = false;
+        content.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        slotScroll = viewImg.gameObject.AddComponent<ScrollRect>();
+        slotScroll.viewport = view;
+        slotScroll.content = content;
+        slotScroll.horizontal = false;
+        slotScroll.vertical = true;
+        slotScroll.movementType = ScrollRect.MovementType.Clamped;
+        slotScroll.scrollSensitivity = 40f;
 
-        // New game only: which difficulty the new game starts on.
-        difficultyButton = SovietUI.Button("Difficulty", plate.transform, () =>
+        var bar = UIFactory.Image("Bar", inset.transform, new Color(0f, 0f, 0f, 0.6f));
+        UIFactory.Place(bar.rectTransform, new Vector2(1f, 0f), Vector2.one, new Vector2(-22f, 8f), new Vector2(-8f, -8f));
+        var area = new GameObject("Area", typeof(RectTransform)).GetComponent<RectTransform>();
+        area.SetParent(bar.transform, false);
+        UIFactory.Stretch(area);
+        var handle = UIFactory.Image("Handle", area, SovietUI.Amber);
+        UIFactory.Stretch(handle.rectTransform);
+        var sb = bar.gameObject.AddComponent<Scrollbar>();
+        sb.handleRect = handle.rectTransform;
+        sb.targetGraphic = handle;
+        sb.direction = Scrollbar.Direction.BottomToTop;
+        slotScroll.verticalScrollbar = sb;
+        slotScroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+
+        for (int slot = 1; slot <= SaveSystem.ManualSlots; slot++) BuildSlotRow(content, slot);
+        var head = SovietUI.Label("AutoHeader", content, SovietUI.Size.Row, TextAnchor.LowerLeft, true, SovietUI.Muted);
+        head.text = "АВТОСОХРАНЕНИЯ";
+        head.gameObject.AddComponent<LayoutElement>().preferredHeight = 44f;
+        autoHeader = head.gameObject;
+        for (int slot = SaveSystem.ManualSlots + 1; slot <= SaveSystem.TotalSlots; slot++) BuildSlotRow(content, slot);
+
+        // Footer: difficulty (New mode) + Back, pinned to the bottom of the plate.
+        var footer = new GameObject("Footer", typeof(RectTransform)).GetComponent<RectTransform>();
+        footer.SetParent(plate.transform, false);
+        UIFactory.Place(footer, Vector2.zero, new Vector2(1f, 0f), new Vector2(40f, 24f), new Vector2(-40f, 94f));
+        difficultyButton = SovietUI.Button("Difficulty", footer, () =>
         {
             newDifficulty = Difficulty.Next(newDifficulty);
             RefreshDifficulty();
-        }, out difficultyLabel, 30);
-        UIFactory.PlaceCentered((RectTransform)difficultyButton.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -240f), new Vector2(640f, 66f));
-
-        var back = SovietUI.Button("Back", plate.transform, () => slotMenu.SetActive(false), out var bLabel, 32);
+        }, out difficultyLabel, SovietUI.Size.Sub, false);
+        slotFooterDiff = (RectTransform)difficultyButton.transform;
+        var back = SovietUI.Button("Back", footer, () => slotMenu.SetActive(false), out var bLabel, SovietUI.Size.Sub, false);
         bLabel.text = "Назад";
-        UIFactory.PlaceCentered((RectTransform)back.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -320f), new Vector2(420f, 76f));
+        slotFooterBack = (RectTransform)back.transform;
         SovietUI.Ants(plate.transform, 6);
+    }
+
+    void BuildSlotRow(Transform parent, int slot)
+    {
+        bool auto = SaveSystem.IsAuto(slot);
+        var rowRt = new GameObject("Row" + slot, typeof(RectTransform), typeof(LayoutElement)).GetComponent<RectTransform>();
+        rowRt.SetParent(parent, false);
+        var le = rowRt.GetComponent<LayoutElement>();
+        le.minHeight = le.preferredHeight = SlotRowH;
+        slotRows[slot - 1] = rowRt.gameObject;
+
+        const float delW = 190f, renW = 170f, gap = 10f;
+        float right = delW + gap + (auto ? 0f : renW + gap);
+        var card = SovietUI.Button("Slot" + slot, rowRt, () => OnSlotClicked(slot), out slotLabels[slot - 1], SovietUI.Size.Row, false);
+        slotCards[slot - 1] = card;
+        UIFactory.Place((RectTransform)card.transform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-right, 0f));
+        var lbl = slotLabels[slot - 1];
+        lbl.alignment = TextAnchor.MiddleLeft;
+        lbl.horizontalOverflow = HorizontalWrapMode.Wrap;
+        lbl.verticalOverflow = VerticalWrapMode.Truncate;
+        UIFactory.Place(lbl.rectTransform, Vector2.zero, Vector2.one, new Vector2(22f, 6f), new Vector2(-18f, -6f));
+
+        if (!auto)
+        {
+            var ren = SovietUI.Button("Rename" + slot, rowRt, () => OpenRename(slot), out var rLabel, SovietUI.Size.Row, false, 1, 0.6f);
+            rLabel.text = "Имя";
+            slotRenames[slot - 1] = ren;
+            UIFactory.Place((RectTransform)ren.transform, new Vector2(1f, 0f), Vector2.one, new Vector2(-(delW + gap + renW), 0f), new Vector2(-(delW + gap), 0f));
+        }
+        var del = SovietUI.Button("Delete" + slot, rowRt, () => OnSlotDelete(slot), out var dLabel, SovietUI.Size.Row, false, 1, 0.6f);
+        dLabel.text = "Удалить";
+        slotDeletes[slot - 1] = del;
+        UIFactory.Place((RectTransform)del.transform, new Vector2(1f, 0f), Vector2.one, new Vector2(-delW, 0f), Vector2.zero);
     }
 
     Button difficultyButton;
@@ -195,48 +290,96 @@ public class MenuUI : MonoBehaviour
 
     void RefreshDifficulty() => difficultyLabel.text = $"Сложность:  {SovietUI.Rich.Hi(Difficulty.Name(newDifficulty))}";
 
+    // Plate = canvas minus margins, capped for big screens.
+    void FitSlotPlate()
+    {
+        var canvasRect = (RectTransform)slotMenu.transform;
+        float w = canvasRect.rect.width, h = canvasRect.rect.height;
+        if (w < 10f || h < 10f) return;
+        slotPlate.sizeDelta = new Vector2(Mathf.Min(1400f, w - 80f), Mathf.Min(900f, h - 60f));
+    }
+
     void ShowSlots(SlotMode mode)
     {
         slotMode = mode;
         slotTitle.text = mode == SlotMode.New ? "НОВАЯ ИГРА" : mode == SlotMode.Load ? "ЗАГРУЗИТЬ ИГРУ" : "СОХРАНИТЬ ИГРУ";
-        RefreshSlots();
         RefreshDifficulty();
-        difficultyButton.gameObject.SetActive(mode == SlotMode.New);
+        bool isNew = mode == SlotMode.New;
+        difficultyButton.gameObject.SetActive(isNew);
+        // Difficulty on the left, Back on the right; Back alone is centred.
+        if (isNew)
+        {
+            UIFactory.Place(slotFooterDiff, Vector2.zero, new Vector2(0.64f, 1f), Vector2.zero, new Vector2(-8f, 0f));
+            UIFactory.Place(slotFooterBack, new Vector2(0.64f, 0f), Vector2.one, new Vector2(8f, 0f), Vector2.zero);
+        }
+        else UIFactory.Place(slotFooterBack, new Vector2(0.33f, 0f), new Vector2(0.67f, 1f), Vector2.zero, Vector2.zero);
         slotMenu.SetActive(true);
+        FitSlotPlate();
+        RefreshSlots();
+        ScrollSlotsToCurrent();
     }
+
+    string SlotName(int slot) =>
+        SaveSystem.DisplayName(slot, SaveSystem.TryGetInfo(slot, out var info) ? info.name : "");
 
     void RefreshSlots()
     {
-        for (int i = 0; i < SaveSystem.SlotCount; i++)
+        bool showAuto = slotMode == SlotMode.Load;
+        autoHeader.SetActive(showAuto);
+        for (int slot = 1; slot <= SaveSystem.TotalSlots; slot++)
         {
-            int slot = i + 1;
+            int i = slot - 1;
+            bool auto = SaveSystem.IsAuto(slot);
+            slotRows[i].SetActive(!auto || showAuto);
             var state = SaveSystem.GetState(slot);
             string mark = slot == SaveSystem.CurrentSlot && game.IsStarted ? "  " + SovietUI.Rich.Hi("● текущий") : "";
-            string detail;
+            string detail, name = SaveSystem.DisplayName(slot, "");
+            string ver = "";
             if (state == SaveSystem.SlotState.Valid && SaveSystem.TryGetInfo(slot, out var info))
             {
+                name = SaveSystem.DisplayName(slot, info.name);
                 var t = TimeSpan.FromSeconds(info.gameTime);
                 string when = info.savedAt.Year > 2000 ? $" · {info.savedAt:dd.MM.yyyy HH:mm}" : "";
                 string level = info.level > 0 ? $"Ур. {info.level} · " : "";
                 detail = $"{level}{Difficulty.Name(info.difficulty)} · в игре {(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}{when}";
+                ver = "  " + SovietUI.Rich.Mute(string.IsNullOrEmpty(info.gameVersion) ? "v?" : "v" + info.gameVersion);
             }
             else if (state == SaveSystem.SlotState.Incompatible) detail = SovietUI.Rich.Hi("сохранение от другой версии игры");
-            else detail = "пусто";
-            slotLabels[i].text = $"Слот {slot}{mark}\n<size=22>{detail}</size>";
-            // Loading needs a valid save; new game / save can use any slot.
+            else detail = SovietUI.Rich.Mute("пусто");
+            slotLabels[i].text = $"{name}{mark}{ver}\n<size={SovietUI.Size.Body}>{detail}</size>";
+            // Loading needs a valid save; new game / save can use any manual slot.
             slotCards[i].interactable = slotMode != SlotMode.Load || state == SaveSystem.SlotState.Valid;
+            if (slotRenames[i] != null) slotRenames[i].gameObject.SetActive(state == SaveSystem.SlotState.Valid);
             slotDeletes[i].gameObject.SetActive(state != SaveSystem.SlotState.Empty);
         }
+    }
+
+    // Brings the running game's slot (or the newest save in Load mode) into view.
+    void ScrollSlotsToCurrent()
+    {
+        int target = 0;
+        if (slotMode == SlotMode.Load) target = SaveSystem.LatestSlot();
+        else if (slotMode == SlotMode.Save && game.IsStarted && !SaveSystem.IsAuto(SaveSystem.CurrentSlot)) target = SaveSystem.CurrentSlot;
+        Canvas.ForceUpdateCanvases();
+        LayoutRebuilder.ForceRebuildLayoutImmediate(slotContent);
+        var viewH = slotScroll.viewport.rect.height;
+        float contentH = slotContent.rect.height;
+        if (target < 1 || contentH <= viewH) { slotScroll.verticalNormalizedPosition = 1f; return; }
+        var row = (RectTransform)slotRows[target - 1].transform;
+        float top = -row.anchoredPosition.y;                 // row top, measured down from the content top
+        float want = top - (viewH - SlotRowH) * 0.5f;        // centre the row
+        slotScroll.verticalNormalizedPosition = 1f - Mathf.Clamp01(want / (contentH - viewH));
     }
 
     void OnSlotClicked(int slot)
     {
         var state = SaveSystem.GetState(slot);
+        string name = SlotName(slot);
         switch (slotMode)
         {
             case SlotMode.New:
                 if (state == SaveSystem.SlotState.Empty) game.NewGame(slot, newDifficulty);
-                else Confirm("Начать новую игру?", $"Сохранение в слоте {slot} будет заменено.", "Заменить и начать", () => game.NewGame(slot, newDifficulty));
+                else Confirm("Начать новую игру?", $"Сохранение «{name}» будет заменено.", "Заменить и начать", () => game.NewGame(slot, newDifficulty));
                 break;
             case SlotMode.Load:
                 if (game.IsStarted)
@@ -245,7 +388,7 @@ public class MenuUI : MonoBehaviour
                 break;
             case SlotMode.Save:
                 if (state == SaveSystem.SlotState.Empty || slot == SaveSystem.CurrentSlot) SaveTo(slot);
-                else Confirm("Перезаписать слот?", $"Сохранение в слоте {slot} будет заменено.", "Перезаписать", () => SaveTo(slot));
+                else Confirm("Перезаписать слот?", $"Сохранение «{name}» будет заменено.", "Перезаписать", () => SaveTo(slot));
                 break;
         }
     }
@@ -254,13 +397,14 @@ public class MenuUI : MonoBehaviour
     {
         game.SaveToSlot(slot);
         RefreshSlots();
+        RefreshMainButtons();
     }
 
     void OnSlotDelete(int slot)
     {
-        Confirm("Удалить сохранение?", $"Слот {slot} будет очищен без возможности восстановления.", "Удалить", () =>
+        Confirm("Удалить сохранение?", $"«{SlotName(slot)}» будет удалено без возможности восстановления.", "Удалить", () =>
         {
-            // The running game's slot would just be rewritten by the next autosave.
+            // The running game's slot would just be rewritten by the next save.
             if (game.IsStarted && slot == SaveSystem.CurrentSlot)
             {
                 game.ui.ShowToast("Это слот текущей игры: сохраните в другой слот или выйдите в меню");
@@ -270,6 +414,72 @@ public class MenuUI : MonoBehaviour
             RefreshSlots();
             RefreshMainButtons();
         });
+    }
+
+    // ---------- Rename dialog ----------
+
+    void OpenRename(int slot)
+    {
+        renameSlot = slot;
+        SaveSystem.TryGetInfo(slot, out var info);
+        renameInput.text = info.name ?? "";
+        ((Text)renameInput.placeholder).text = SaveSystem.DisplayName(slot, "");
+        renameDialog.SetActive(true);
+        renameInput.ActivateInputField();
+        renameInput.Select();
+    }
+
+    void ApplyRename()
+    {
+        renameDialog.SetActive(false);
+        SaveSystem.Rename(renameSlot, renameInput.text);
+        RefreshSlots();
+        RefreshMainButtons();
+    }
+
+    void BuildRename(Transform root)
+    {
+        var dim = UIFactory.Image("RenameDialog", root, SovietUI.Dim);
+        UIFactory.Stretch(dim.rectTransform);
+        renameDialog = dim.gameObject;
+        renameDialogRef = renameDialog;
+        var box = SovietUI.LargePanel("Box", dim.transform);
+        UIFactory.PlaceCentered(box.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820f, 400f));
+        var title = SovietUI.Label("Title", box.transform, SovietUI.Size.Title, TextAnchor.MiddleCenter);
+        title.text = "Название сохранения";
+        UIFactory.Place(title.rectTransform, new Vector2(0f, 1f), Vector2.one, new Vector2(40f, -110f), new Vector2(-40f, -30f));
+        SovietUI.Fit(title, SovietUI.Size.Sub);
+
+        var field = SovietUI.Inset("Field", box.transform);
+        field.color = new Color(0.03f, 0.04f, 0.02f, 0.85f);
+        field.raycastTarget = true;
+        UIFactory.PlaceCentered(field.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 20f), new Vector2(700f, 70f));
+        var text = SovietUI.Body("Text", field.transform, SovietUI.Size.Sub, TextAnchor.MiddleLeft);
+        UIFactory.Place(text.rectTransform, Vector2.zero, Vector2.one, new Vector2(16f, 4f), new Vector2(-16f, -4f));
+        text.horizontalOverflow = HorizontalWrapMode.Overflow;
+        text.verticalOverflow = VerticalWrapMode.Truncate;
+        var ph = SovietUI.Body("Placeholder", field.transform, SovietUI.Size.Sub, TextAnchor.MiddleLeft, SovietUI.Muted);
+        UIFactory.Place(ph.rectTransform, Vector2.zero, Vector2.one, new Vector2(16f, 4f), new Vector2(-16f, -4f));
+        ph.fontStyle = FontStyle.Italic;
+        ph.horizontalOverflow = HorizontalWrapMode.Overflow;
+        renameInput = field.gameObject.AddComponent<InputField>();
+        renameInput.textComponent = text;
+        renameInput.placeholder = ph;
+        renameInput.targetGraphic = field;
+        renameInput.characterLimit = SaveSystem.MaxNameLength;
+        renameInput.lineType = InputField.LineType.SingleLine;
+        renameInput.onSubmit.AddListener(_ => ApplyRename());
+
+        var hint = SovietUI.Body("Hint", box.transform, SovietUI.Size.Small, TextAnchor.MiddleCenter, SovietUI.Muted);
+        hint.text = "Пустое имя — название по умолчанию";
+        UIFactory.PlaceCentered(hint.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, -45f), new Vector2(700f, 30f));
+        var ok = SovietUI.Button("Ok", box.transform, ApplyRename, out var okLabel, SovietUI.Size.Row, false);
+        okLabel.text = "Готово";
+        UIFactory.PlaceCentered((RectTransform)ok.transform, new Vector2(0.5f, 0.5f), new Vector2(-190f, -120f), new Vector2(340f, 76f));
+        var no = SovietUI.Button("Cancel", box.transform, () => renameDialog.SetActive(false), out var nLabel, SovietUI.Size.Row, false);
+        nLabel.text = "Отмена";
+        UIFactory.PlaceCentered((RectTransform)no.transform, new Vector2(0.5f, 0.5f), new Vector2(190f, -120f), new Vector2(340f, 76f));
+        SovietUI.Ants(box.transform, 3);
     }
 
     // ---------- Pause menu ----------
@@ -512,7 +722,7 @@ public class MenuUI : MonoBehaviour
     {
         int slot = SaveSystem.LatestSlot();
         if (slot == 0 || !SaveSystem.TryLoad(slot, out SaveData data)) return;
-        ShowStats(data.stats ?? new WorldStats(), data.gameTime, $"Слот {slot} · {Difficulty.Name(data.difficulty)}");
+        ShowStats(data.stats ?? new WorldStats(), data.gameTime, $"{SaveSystem.DisplayName(slot, data.name)} · {Difficulty.Name(data.difficulty)}");
     }
 
     static string Dur(float seconds)
@@ -770,7 +980,8 @@ public class MenuUI : MonoBehaviour
     // Esc: closes the topmost sub-screen; false if none was open.
     public bool CloseTopScreen()
     {
-        if (confirmDialog.activeSelf) confirmDialog.SetActive(false);
+        if (renameDialog.activeSelf) renameDialog.SetActive(false);
+        else if (confirmDialog.activeSelf) confirmDialog.SetActive(false);
         else if (slotMenu.activeSelf) slotMenu.SetActive(false);
         else if (helpMenu.activeSelf) helpMenu.SetActive(false);
         else if (bestiary != null && bestiary.IsOpen) bestiary.Hide();
@@ -810,7 +1021,7 @@ public class MenuUI : MonoBehaviour
             var t = TimeSpan.FromSeconds(info.gameTime);
             string when = info.savedAt.Year > 2000 ? $" · {info.savedAt:dd.MM HH:mm}" : "";
             string level = info.level > 0 ? $"Ур. {info.level} · " : "";
-            continueLabel.text = $"Продолжить\n<size=20>Слот {latest} · {level}{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}{when}</size>";
+            continueLabel.text = $"Продолжить\n<size=20>{SaveSystem.DisplayName(latest, info.name)} · {level}{(int)t.TotalHours}:{t.Minutes:00}:{t.Seconds:00}{when}</size>";
         }
         else continueLabel.text = "Продолжить\n<size=20>нет сохранения</size>";
     }
@@ -819,6 +1030,7 @@ public class MenuUI : MonoBehaviour
     {
         mainMenu.SetActive(false);
         confirmDialog.SetActive(false);
+        renameDialog.SetActive(false);
         slotMenu.SetActive(false);
         if (backdrop != null) backdrop.Hide();
     }
@@ -835,5 +1047,6 @@ public class MenuUI : MonoBehaviour
         if (!visible && changelog != null) changelog.Hide();
         if (!visible && slotMenu != null) slotMenu.SetActive(false);
         if (!visible && confirmDialog != null) confirmDialog.SetActive(false);
+        if (!visible && renameDialog != null) renameDialog.SetActive(false);
     }
 }
