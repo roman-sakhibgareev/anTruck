@@ -290,6 +290,7 @@ public class TruckTrailers : MonoBehaviour
         if (prefabs[k] != null)
         {
             go = Instantiate(prefabs[k], holder);
+            WeaponStand.MakeMoving(go);
             go.name = (kind == Kind.Heavy ? "HeavyTrailer" : "Trailer") + (index + 1);
             // The FBX may carry an extra wrapper: find the named nodes anywhere below.
             t.hitch = TruckWeapons.FindDeep(go.transform, "Hitch");

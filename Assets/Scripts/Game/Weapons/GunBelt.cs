@@ -123,6 +123,7 @@ public static class GunBelt
         var holder = new GameObject("Bullet").transform;
         holder.SetParent(pivot, false);
         var inst = Object.Instantiate(model, holder);
+        WeaponStand.MakeMoving(inst);
         inst.transform.localPosition = Vector3.zero;
         inst.transform.localRotation = Quaternion.identity;
         foreach (var c in inst.GetComponentsInChildren<Collider>()) Object.Destroy(c);

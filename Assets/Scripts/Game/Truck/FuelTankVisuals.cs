@@ -51,6 +51,7 @@ public class FuelTankVisuals : MonoBehaviour
         if (model != null)
         {
             var go = Instantiate(model, built.transform, false);
+            WeaponStand.MakeMoving(go);
             go.transform.localPosition = Vector3.zero;
             go.transform.localRotation = Quaternion.identity;
             return;

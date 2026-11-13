@@ -476,6 +476,7 @@ public class TruckUpgradeVisuals : MonoBehaviour
         if (models.TryGetValue(piece.id, out var prefab))
         {
             go = Instantiate(prefab, socket.parent, false);
+            WeaponStand.MakeMoving(go);
             Vector3 pos = socket.modelPosition ?? socket.position;
             if (socket.flat && piece.parts.Length > 0)
             {

@@ -27,6 +27,7 @@ public static partial class SecretVehicles
     {
         var car = chassis.transform;
         var model = Object.Instantiate(prefab, car, false);
+        WeaponStand.MakeMoving(model);
         model.name = "Model_" + spec.id;
         model.transform.localPosition = Vector3.zero;
         model.transform.localRotation = Quaternion.identity;
@@ -221,6 +222,7 @@ public class SecretVehicle : MonoBehaviour
         holder.layer = MapLayers.Scenery;
         holder.transform.SetPositionAndRotation(pos, Quaternion.Euler(0f, src.eulerAngles.y, 0f));
         var clone = Object.Instantiate(cur.model, holder.transform, false);
+        WeaponStand.MakeMoving(clone);
         clone.name = "Parked_" + cur.id;
         clone.transform.localPosition = new Vector3(0f, src.position.y - truck.transform.position.y, 0f);
         clone.transform.localRotation = Quaternion.identity;
