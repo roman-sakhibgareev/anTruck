@@ -5,6 +5,9 @@ using UnityEngine;
 public class BossSave
 {
     public int defeatedMask;      // bit N: boss N was killed
+    public int usedMask;          // bit N: boss N was already picked for an evolution tier
+    public int handledTier;       // highest evolution tier that got its boss
+    public int pendingKind = -1;  // picked but not yet killed (gestation restarts on load)
 }
 
 // Spawns a boss when the global evolution reaches its tier (Docs/Design/BOSSES.md), runs the fight hooks (world freeze, evolution hold),
@@ -17,7 +20,9 @@ public class BossSystem : MonoBehaviour
 
     public BossActor Active { get; private set; }
     public int defeatedMask;
-    int spawnedMask;                         // runtime only: a boss of this tier is or was alive this session
+    int usedMask;                            // kinds already picked this session (pool exclusion)
+    int handledTier;                         // highest evolution tier that already got a boss
+    int pendingKind = -1;                    // picked, not yet defeated
     int fightActors;
     float checkTimer = 2f;
     bool subscribed;
@@ -38,14 +43,22 @@ public class BossSystem : MonoBehaviour
 
     void OnDestroy() { if (Instance == this) { Instance = null; AntManager.BossFreeze = false; } }
 
-    public BossSave Capture() => new BossSave { defeatedMask = defeatedMask };
+    public BossSave Capture() => new BossSave { defeatedMask = defeatedMask, usedMask = usedMask, handledTier = handledTier, pendingKind = pendingKind };
 
     public void Restore(BossSave s)
     {
         defeatedMask = s != null ? s.defeatedMask : 0;
-        spawnedMask = defeatedMask;
+        usedMask = s != null ? (s.usedMask | defeatedMask) : 0;
+        handledTier = s != null ? s.handledTier : 0;
+        pendingKind = s != null ? s.pendingKind : -1;
+        if (s != null && s.handledTier == 0 && s.usedMask == 0)   // old save: only the kill mask existed
+            for (int m = defeatedMask; m != 0; m &= m - 1) handledTier++;
+        if (pendingKind >= 0 && (defeatedMask & (1 << pendingKind)) != 0) pendingKind = -1;
         CancelGestation();
+        resumePending = pendingKind >= 0;
     }
+
+    bool resumePending;
 
     public bool Defeated(BossKind k) => (defeatedMask & (1 << (int)k)) != 0;
 
@@ -61,14 +74,27 @@ public class BossSystem : MonoBehaviour
         checkTimer = 1.5f;
         if (Active != null && !Active.Dead) return;
         if (gest != null) return;
-        int tier = Evolution.Tier;
-        for (int t = 1; t <= BossDefs.Count && t <= tier; t++)
+        if (resumePending)
         {
-            int bit = 1 << (t - 1);
-            if ((spawnedMask & bit) != 0) continue;
-            BeginGestation(BossDefs.ForTier(t));
-            break;
+            resumePending = false;
+            BeginGestation(BossDefs.Scaled(BossDefs.All[pendingKind], Mathf.Max(1, handledTier)));
+            return;
         }
+        if (handledTier >= Mathf.Min(Evolution.Tier, BossDefs.Count)) return;
+        handledTier++;
+        var kind = PickKind();
+        pendingKind = kind;
+        usedMask |= 1 << kind;
+        BeginGestation(BossDefs.Scaled(BossDefs.All[kind], handledTier));
+    }
+
+    // Random boss not yet used this session (every tier takes one; 6 tiers, 6 bosses).
+    int PickKind()
+    {
+        var pool = new List<int>();
+        for (int k = 0; k < BossDefs.Count; k++) if ((usedMask & (1 << k)) == 0) pool.Add(k);
+        if (pool.Count == 0) { usedMask = 0; for (int k = 0; k < BossDefs.Count; k++) pool.Add(k); }
+        return pool[Random.Range(0, pool.Count)];
     }
 
     // Where a boss is born: far from the base and from the player, inside the map.
@@ -108,7 +134,6 @@ public class BossSystem : MonoBehaviour
     void BeginGestation(BossDef def)
     {
         var game = GameManager.Instance;
-        spawnedMask |= 1 << (int)def.kind;
         var g = new Gestation { def = def, duration = Random.Range(60f, 120f) };
         var sys = AnthillSystem.Instance;
         if (sys != null)
@@ -130,7 +155,7 @@ public class BossSystem : MonoBehaviour
         BuildCocoon(g);
         gest = g;
         if (game.ui != null) game.ui.ShowToast("Где-то далеко в муравейнике зреет что-то огромное...", 6f);
-        SessionLog.Event("boss_gestation", SessionLog.At(g.pos, "kind", def.kind.ToString(), "seconds", g.duration));
+        SessionLog.Event("boss_gestation", SessionLog.At(g.pos, "kind", def.kind.ToString(), "tier", def.tier, "seconds", g.duration));
     }
 
     void BuildCocoon(Gestation g)
@@ -195,7 +220,6 @@ public class BossSystem : MonoBehaviour
     public BossActor Spawn(BossDef def, Vector3? at = null, bool announce = true)
     {
         var game = GameManager.Instance;
-        spawnedMask |= 1 << (int)def.kind;
         Vector3 p = at ?? SpawnPoint();
         Active = BossActor.Create(def, p, BossModels.Get(def.kind));
         BossHud.Instance?.Bind(Active);
@@ -234,6 +258,7 @@ public class BossSystem : MonoBehaviour
     {
         var game = GameManager.Instance;
         defeatedMask |= 1 << (int)b.def.kind;
+        if (pendingKind == (int)b.def.kind) pendingKind = -1;
         game.Stats.bossesKilled++;
         Vector3 at = b.Pos;
         // Payout: spread over a ring of orbs so the magnet can reach them.
@@ -257,7 +282,7 @@ public class BossSystem : MonoBehaviour
     {
         var game = GameManager.Instance;
         if (Active != null) { Destroy(Active.gameObject); Active = null; if (fightActors > 0) { fightActors = 0; game.ants.FreezeWorld(false); } }
-        var def = BossDefs.All[Mathf.Clamp(index, 0, BossDefs.Count - 1)];
+        var def = BossDefs.Scaled(BossDefs.All[Mathf.Clamp(index, 0, BossDefs.Count - 1)], Mathf.Max(1, Evolution.Tier));
         var tr = game.localTruck.transform;
         Vector3 p = tr.position + tr.forward * distance;
         return Spawn(def, p, false);
@@ -268,6 +293,6 @@ public class BossSystem : MonoBehaviour
         CancelGestation();
         if (Active != null) { Destroy(Active.gameObject); Active = null; }
         if (fightActors > 0) { fightActors = 0; GameManager.Instance.ants.FreezeWorld(false); }
-        spawnedMask = 0; defeatedMask = 0;
+        usedMask = 0; defeatedMask = 0; handledTier = 0; pendingKind = -1; resumePending = false;
     }
 }

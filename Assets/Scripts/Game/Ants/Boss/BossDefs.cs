@@ -50,6 +50,7 @@ public class BossAttack
     public int summonRole;              // AntRoleType for Summon (0 worker, 1 soldier)
     public float recover = 0.8f;        // pause after the strike
     public bool stunsSelf;              // charge: boss is stunned if it hits nothing
+    public BossAttack Copy() => (BossAttack)MemberwiseClone();
 }
 
 public class BossModuleDef
@@ -88,6 +89,7 @@ public class BossDef
     public string intro;                // warning line at the birth
     public string lore;                 // bestiary text
     public int xp, bio;                 // kill payout (orbs)
+    public BossDef Copy() => (BossDef)MemberwiseClone();
 }
 
 public static class BossDefs
@@ -96,6 +98,39 @@ public static class BossDefs
     public static BossDef[] All { get { if (all == null) Build(); return all; } }
     public const int Count = 6;
     public static BossDef Get(BossKind k) => All[(int)k];
+    // A copy of the boss tuned for the evolution tier it is born at. Numbers in the definitions are for the boss's native tier;
+    // HP / damage follow the ant multipliers of Evolution, cast times and speed shrink as the ants get faster (BOSSES.md).
+    public static BossDef Scaled(BossDef d, int tier)
+    {
+        tier = Mathf.Clamp(tier, 1, Evolution.MaxTier);
+        int n = Mathf.Clamp(d.tier, 1, Evolution.MaxTier);
+        float hp = Evolution.HpMult(tier) / Evolution.HpMult(n);
+        float dmg = Evolution.DamageMult(tier) / Evolution.DamageMult(n);
+        float spd = Evolution.SpeedMult(n) / Evolution.SpeedMult(tier);      // < 1 at a higher tier: faster casts
+        float rew = Evolution.RewardMult(tier) / Evolution.RewardMult(n);
+        var c = d.Copy();
+        c.tier = tier;
+        c.coreHp = d.coreHp * hp;
+        c.ramDamage = Mathf.Min(0.45f, d.ramDamage * dmg);
+        c.structureDamage = d.structureDamage * dmg;
+        c.walkSpeed = d.walkSpeed * Mathf.Clamp(1f / spd, 0.85f, 1.25f);
+        c.runSpeed = d.runSpeed * Mathf.Clamp(1f / spd, 0.85f, 1.25f);
+        c.escortBase = Mathf.Max(2, Mathf.RoundToInt(d.escortBase * Mathf.Clamp(0.5f * (1f + hp), 0.6f, 1.6f)));
+        c.xp = Mathf.RoundToInt(d.xp * rew);
+        c.bio = Mathf.RoundToInt(d.bio * rew);
+        c.attacks = new BossAttack[d.attacks.Length];
+        for (int i = 0; i < c.attacks.Length; i++)
+        {
+            var a = d.attacks[i].Copy();
+            a.damage = Mathf.Min(0.45f, a.damage * dmg);
+            a.windup = Mathf.Clamp(a.windup * spd, a.windup * 0.65f, a.windup * 1.3f);
+            a.cooldown *= Mathf.Clamp(spd, 0.6f, 1.4f);
+            a.recover *= Mathf.Clamp(spd, 0.6f, 1.4f);
+            c.attacks[i] = a;
+        }
+        return c;
+    }
+
     public static BossDef ForTier(int tier) => All[Mathf.Clamp(tier, 1, Count) - 1];
 
     static BossAttack A(string name, AtkShape shape, float windup, float damage, Action<BossAttack> setup = null)

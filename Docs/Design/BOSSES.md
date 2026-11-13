@@ -8,7 +8,8 @@ Status: implemented, compiles, partly play-tested (arena, escorts, attacks, modu
 ## Decisions
 | Topic | Decision |
 |---|---|
-| Tiers | 6 bosses, one per evolution tier (green..white); hardcore ignored |
+| Tiers | 6 bosses, one per evolution tier (green..white); which boss comes at which tier is random per session, no repeats (`usedMask`); hardcore ignored |
+| Adaptive stats | `BossDefs.Scaled(def, tier)`: HP x HpMult ratio, damage x DamageMult ratio (cap 0.45), windup/cooldown/recover x SpeedMult ratio (windup clamped 0.65-1.3), speed 0.85-1.25, rewards x RewardMult ratio; def numbers are for the boss's native tier |
 | Targeting | boss is a puppet Ant (core HP) so all weapons hit it; modules routed by shooter angle |
 | Immunity | immune unless arena active / phase transition |
 | Arena | wall around boss+truck midpoint; ends if no truck inside 6 s (boss heals 25%) |
@@ -26,3 +27,4 @@ Status: implemented, compiles, partly play-tested (arena, escorts, attacks, modu
 - 2026-11-12: first full implementation, 6 FBX models, first Play test on the test polygon.
 - 2026-11-12 (2): FBX export used bake_space_transform=True, which left rotated/mis-positioned child nodes (parts floated apart in Unity). Scripts now export with bake False and `BossModelFix.Normalize` bakes node rotation into meshes at spawn (identity hierarchy). Meshes are readable via `BossModelPostprocessor`. Added gestation + cocoon, map icon `MapIcon.Boss`, immune-text throttle, B3 wing redo. Models are original low-poly (5-8k tris), shaded by the global PS1 shader like every other model.
 - 2026-11-13: F1 overlay tab "Боссы" (pick boss 1-6, spawn 60/120 m ahead, kill, set HP, clear, polygon teleport).
+- 2026-11-13 (2): random boss per reached tier from the unused pool, saved (`usedMask`, `handledTier`, `pendingKind`; old saves migrate), stats adapt to the spawn tier. Not compiled in editor / not play-tested.
