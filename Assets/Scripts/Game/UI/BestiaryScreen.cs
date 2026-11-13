@@ -28,7 +28,7 @@ public class BestiaryScreen
         var plate = SovietUI.LargePanel("Plate", bg.transform);
         UIFactory.PlaceCentered(plate.rectTransform, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(1160f, 900f));
         var banner = SovietUI.RedPlate("Banner", plate.transform);
-        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 390f), new Vector2(620f, 84f));
+        UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0.5f, 0.5f), new Vector2(0f, 404f), new Vector2(620f, 84f));
         var title = SovietUI.Label("Title", banner.transform, SovietUI.Size.Big, TextAnchor.MiddleCenter);
         title.text = "БЕСТИАРИЙ";
         UIFactory.Stretch(title.rectTransform);
@@ -39,7 +39,7 @@ public class BestiaryScreen
             int index = i;
             var b = SovietUI.Button("Tab" + i, t, () => Select(index), out var label, SovietUI.Size.Sub, false);
             label.text = TabNames[i];
-            UIFactory.PlaceCentered((RectTransform)b.transform, new Vector2(0.5f, 0.5f), new Vector2(-420f + i * 280f, 318f), new Vector2(262f, 62f));
+            UIFactory.PlaceCentered((RectTransform)b.transform, new Vector2(0.5f, 0.5f), new Vector2(-420f + i * 280f, 312f), new Vector2(262f, 62f));
             tabImages[i] = b.GetComponent<Image>();
         }
 
