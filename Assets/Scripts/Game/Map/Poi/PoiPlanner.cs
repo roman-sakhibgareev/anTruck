@@ -33,9 +33,22 @@ public static class PoiPlanner
         }
     }
 
+    // Village sites size themselves: the street (site.length) plus the yards, the second row of farmsteads,
+    // and the cross street of a crossroads village (variant 1).
+    public static Vector2 HalfExtents(PoiSite site)
+    {
+        if (site.kind != PoiKind.Village) return HalfExtents(site.kind, site.tier);
+        float along = site.length * 0.5f + 16f;
+        if (site.variant == 1) return new Vector2(Mathf.Max(CrossHalf(site) + 16f, 56f), along);
+        return new Vector2(56f, along);
+    }
+
+    // Half length of a crossroads village's cross street (matches CountrysideBuilder.Village.CrossLength).
+    public static float CrossHalf(PoiSite site) => Mathf.Max(site.length * 0.8f, 140f) * 0.5f;
+
     public static PoiPlan Plan(PoiSite site)
     {
-        var plan = new PoiPlan { site = site, half = HalfExtents(site.kind, site.tier) };
+        var plan = new PoiPlan { site = site, half = HalfExtents(site) };
         plan.SetFrame();
         var ctx = new Ctx(plan, site.seed);
         switch (site.kind)
@@ -45,6 +58,7 @@ public static class PoiPlanner
             case PoiKind.Institute: Institute(ctx); break;
             case PoiKind.Town: Town(ctx); break;
             case PoiKind.City: City(ctx); break;
+            case PoiKind.Village: Village(ctx); break;
         }
         ctx.DropPropsInBuildings();
         return plan;
@@ -70,6 +84,13 @@ public static class PoiPlanner
                 role = role, style = style, roof = roof, pos = new Vector2(x, z), yaw = yaw, width = w, depth = d,
                 floors = Mathf.Max(1, floors), floorH = floorH, portico = portico, name = name,
             });
+        }
+
+        // A village house: one storey, gable roof, ridge along the street.
+        public void House(float x, float z, float yaw)
+        {
+            float w = R(7f, 10.5f), d = R(5.2f, 6.8f);
+            B(PoiRole.House, PoiStyle.Plaster, x, z, yaw, w, d, 1, 3f, PoiRoof.Gable, "Дом");
         }
 
         public void Chimney(float x, float z, float height, string name = "Дымовая труба")
@@ -161,6 +182,66 @@ public static class PoiPlanner
                 if (p.InBuilding(pr.pos, margin)) p.props.RemoveAt(i);
             }
         }
+    }
+
+    // ---------- village ----------
+
+    // A village: houses on both sides of one street (local +z = the street), a second row of farmsteads for the
+    // bigger ones, a cross street for the crossroads variant, a church for the biggest. Every house is a
+    // PoiBuilding (destructible sections, ant infestation); yards, fences and trees are dressed by the scene builder.
+    static void Village(Ctx c)
+    {
+        var site = c.p.site;
+        int houses = Mathf.Max(3, site.houses);
+        int crossHouses = site.variant == 1 ? houses / 3 : 0;
+        float half = site.length * 0.5f;
+        bool churchLeft = site.church;
+        StreetRow(c, 0, half, houses - crossHouses, 0f, ref churchLeft);
+        if (crossHouses > 0)
+        {
+            float ch = CrossHalf(site);
+            bool none = false;
+            StreetRow(c, 1, ch, crossHouses, 38f, ref none);
+        }
+        // Second row of farmsteads.
+        for (int k = 0; k < houses / 5; k++)
+        {
+            int side = k % 2 == 0 ? 1 : -1;
+            float along = c.R(-half + 12f, half - 12f);
+            if (site.variant == 1 && Mathf.Abs(along) < 24f) continue;
+            float x = side * c.R(38f, 50f);
+            c.House(x, along, -side * 90f + c.R(-20f, 20f));
+        }
+        // Well on the street (a crossroads village: on the corner).
+        c.Prop("@well", site.variant == 1 ? 6.5f : 6f, site.variant == 1 ? 6.5f : c.R(-6f, 6f), 0f);
+        for (int k = 0; k < 6; k++)
+            c.Prop(c.R() < 0.6f ? "@poplar" : "@birch", (c.R() < 0.5f ? -1f : 1f) * c.R(6f, 8f), c.R(-half, half), c.R(0f, 360f));
+        for (int k = 0; k < 14; k++)
+            c.Prop("@bush", c.R(-45f, 45f), c.R(-half - 10f, half + 10f), 0f);
+    }
+
+    // Houses along one street axis (0 = local z, 1 = local x), both sides, facing it. Returns how many were placed.
+    static int StreetRow(Ctx c, int axis, float half, int count, float skipNear, ref bool church)
+    {
+        int placed = 0;
+        for (int side = -1; side <= 1; side += 2)
+        {
+            float s = -half + 8f + c.R(0f, 6f);
+            while (s < half - 8f && placed < count)
+            {
+                if (Mathf.Abs(s) < skipNear) { s = skipNear + c.R(0f, 4f); continue; }
+                float off = side * c.R(11f, 14f);
+                // axis 0: street along z, houses at x = off facing -side*x; axis 1: street along x, houses at z = off.
+                float x = axis == 0 ? off : s, z = axis == 0 ? s : off;
+                float yaw = axis == 0 ? (side > 0 ? -90f : 90f) : (side > 0 ? 180f : 0f);
+                yaw += c.R(-6f, 6f);
+                if (church && placed == 0 && side == 1) { c.Prop("@church", x, z, yaw); church = false; }
+                else c.House(x, z, yaw);
+                placed++;
+                s += c.R(15f, 22f);
+            }
+        }
+        return placed;
     }
 
     // ---------- sanatorium ----------

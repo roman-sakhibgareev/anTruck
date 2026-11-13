@@ -71,11 +71,16 @@ public static partial class CountrysideBuilder
         Debug.Log(sb.ToString());
     }
 
-    static PoiSite SiteOf(Village v, long skip) => new PoiSite
+    static PoiSite SiteOf(Village v, long skip)
     {
-        kind = v.kind, tier = v.tier, center = v.center, dir = v.dir, seed = v.seed, skip = skip, name = v.name,
-        radius = PoiPlanner.HalfExtents(v.kind, v.tier).magnitude,
-    };
+        var site = new PoiSite
+        {
+            kind = v.kind, tier = v.tier, center = v.center, dir = v.dir, seed = v.seed, skip = skip, name = v.name,
+            houses = v.houses, length = v.length, variant = v.variant, church = v.church,
+        };
+        site.radius = PoiPlanner.HalfExtents(site).magnitude;
+        return site;
+    }
 
     static Vector2 NearestEntrance(PoiPlan plan, Vector2 to)
     {
@@ -138,7 +143,9 @@ public static partial class CountrysideBuilder
     static void MarkSkippedBuildings(Layout L)
     {
         int total = 0;
-        foreach (var plan in L.poiPlans)
+        var all = new List<PoiPlan>(L.poiPlans);
+        all.AddRange(L.villagePlans);
+        foreach (var plan in all)
         {
             long skip = 0;
             float reach = plan.half.magnitude + 20f;
@@ -168,8 +175,10 @@ public static partial class CountrysideBuilder
     // The POI sites for AnthillSettings (PoiSystem builds the buildings from them at runtime).
     public static PoiSite[] PoiSites(Layout L)
     {
-        var res = new PoiSite[L.poiPlans.Count];
-        for (int i = 0; i < res.Length; i++) res[i] = L.poiPlans[i].site;
+        // The special POIs first (their indices are in saves), then the villages.
+        var res = new PoiSite[L.poiPlans.Count + L.villagePlans.Count];
+        for (int i = 0; i < L.poiPlans.Count; i++) res[i] = L.poiPlans[i].site;
+        for (int i = 0; i < L.villagePlans.Count; i++) res[L.poiPlans.Count + i] = L.villagePlans[i].site;
         return res;
     }
 
@@ -250,6 +259,8 @@ public static partial class CountrysideBuilder
             case "@tree": Tree(w.x, w.y, R() < 0.2f ? TreeKind.Autumn : TreeKind.Oak, sc); return;
             case "@bush": Bush(w.x, w.y); return;
             case "@house": House(w.x, w.y, yaw, R() < 0.15f); return;
+            case "@church": Church(w.x, w.y, yaw); return;
+            case "@well": Well(w.x, w.y); return;
             case "@flowers":
                 if (!Blocked(w.x, w.y)) Place(Pick("Flowers_Bed", "Flowers_Hollyhock"), w.x, w.y, yaw, sc);
                 return;

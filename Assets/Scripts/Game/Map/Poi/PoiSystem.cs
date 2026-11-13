@@ -47,7 +47,7 @@ public class PoiSystem : MonoBehaviour
                 var b = PoiBuilding.Create(siteRoot, si, bi, spec, seed, pos, plan.WorldYaw(spec.yaw), floor - lo + 0.6f);
                 Buildings.Add(b);
             }
-            PoiGroundDetail.Build(siteRoot, plan, site);   // pavements, markings, street furniture (MAP_POI_DETAILS.md)
+            if (site.kind != PoiKind.Village) PoiGroundDetail.Build(siteRoot, plan, site);   // pavements, markings, street furniture (MAP_POI_DETAILS.md)
         }
         Physics.SyncTransforms();
     }
@@ -136,7 +136,7 @@ public class PoiSystem : MonoBehaviour
     {
         for (int i = 0; i < Sites.Length; i++)
         {
-            var plan = new PoiPlan { site = Sites[i], half = PoiPlanner.HalfExtents(Sites[i].kind, Sites[i].tier) };
+            var plan = new PoiPlan { site = Sites[i], half = PoiPlanner.HalfExtents(Sites[i]) };
             plan.SetFrame();
             if (plan.Contains(new Vector2(pos.x, pos.z), margin)) return i;
         }

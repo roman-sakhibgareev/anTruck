@@ -230,6 +230,7 @@ public static class MapIntel
         Places.Clear();
         var pois = PoiSystem.Sites;
         for (int i = 0; i < pois.Length; i++)
+            if (pois[i].kind != PoiKind.Village)    // villages are listed below (settings.villages), with their map names
             Places.Add(new Place { pos = new Vector3(pois[i].center.x, 0f, pois[i].center.y), poi = true,
                 name = string.IsNullOrEmpty(pois[i].name) ? TownSystem.KindName(pois[i].kind) : pois[i].name });
         if (settings == null || settings.villages == null) return;

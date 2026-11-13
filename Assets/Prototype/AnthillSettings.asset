@@ -328,6 +328,10 @@ MonoBehaviour:
     name: "\u0421\u0432\u0435\u0442\u043B\u043E\u0433\u043E\u0440\u0441\u043A"
     radius: 197.9899
     tier: 0
+    houses: 30
+    length: 315.9798
+    variant: 0
+    church: 0
   - kind: 1
     center: {x: 650, y: -2550}
     dir: {x: -0.98415846, y: -0.17729095}
@@ -336,6 +340,10 @@ MonoBehaviour:
     name: "\u041F\u0435\u0440\u0432\u043E\u043C\u0430\u0439\u0441\u043A"
     radius: 197.9899
     tier: 0
+    houses: 30
+    length: 315.9798
+    variant: 0
+    church: 0
   - kind: 1
     center: {x: 2350, y: -2150}
     dir: {x: 0.20888022, y: 0.9779412}
@@ -344,6 +352,10 @@ MonoBehaviour:
     name: "\u041E\u043A\u0442\u044F\u0431\u0440\u044C\u0441\u043A"
     radius: 197.9899
     tier: 0
+    houses: 30
+    length: 315.9798
+    variant: 0
+    church: 0
   - kind: 5
     center: {x: -850, y: -1550}
     dir: {x: 0.16739868, y: 0.9858893}
@@ -352,6 +364,10 @@ MonoBehaviour:
     name: "\u041A\u0440\u0430\u0441\u043D\u043E\u0433\u043E\u0440\u0441\u043A"
     radius: 328.09753
     tier: 0
+    houses: 60
+    length: 576.19507
+    variant: 0
+    church: 0
   - kind: 4
     center: {x: 2600, y: -100}
     dir: {x: -0.10939957, y: 0.9939979}
@@ -360,6 +376,10 @@ MonoBehaviour:
     name: "\u041D\u0418\u0418 \xAB\u0412\u0435\u043A\u0442\u043E\u0440\xBB"
     radius: 175.36249
     tier: 0
+    houses: 14
+    length: 270.72498
+    variant: 0
+    church: 0
   - kind: 1
     center: {x: -1250, y: 50}
     dir: {x: 0.86065775, y: -0.50918394}
@@ -368,6 +388,10 @@ MonoBehaviour:
     name: "\u041A\u0440\u0430\u0441\u043D\u043E\u0434\u043D\u0435\u043F\u0440\u043E\u0432\u0441\u043A"
     radius: 197.9899
     tier: 0
+    houses: 30
+    length: 315.9798
+    variant: 0
+    church: 0
   - kind: 3
     center: {x: -2300, y: 1250}
     dir: {x: 0.8540386, y: -0.52020967}
@@ -376,6 +400,10 @@ MonoBehaviour:
     name: "\u0417\u0430\u0432\u043E\u0434 \xAB\u041A\u0440\u0430\u0441\u043D\u044B\u0439 \u041E\u043A\u0442\u044F\u0431\u0440\u044C\xBB"
     radius: 194.80502
     tier: 0
+    houses: 20
+    length: 309.61005
+    variant: 0
+    church: 0
   - kind: 1
     center: {x: -650, y: 1350}
     dir: {x: 0.9958456, y: 0.09105764}
@@ -384,6 +412,10 @@ MonoBehaviour:
     name: "\u0417\u0430\u0440\u0435\u0447\u0435\u043D\u0441\u043A"
     radius: 197.9899
     tier: 0
+    houses: 30
+    length: 315.9798
+    variant: 0
+    church: 0
   - kind: 2
     center: {x: -1850, y: 2550}
     dir: {x: -0.5659429, y: -0.8244445}
@@ -392,6 +424,10 @@ MonoBehaviour:
     name: "\u0421\u0430\u043D\u0430\u0442\u043E\u0440\u0438\u0439 \xAB\u0411\u0435\u0440\u0451\u0437\u043A\u0430\xBB"
     radius: 166.8772
     tier: 0
+    houses: 18
+    length: 253.7544
+    variant: 0
+    church: 0
   - kind: 5
     center: {x: 250, y: 2650}
     dir: {x: 0.28772092, y: -0.9577143}
@@ -400,6 +436,10 @@ MonoBehaviour:
     name: "\u041D\u043E\u0432\u043E\u0433\u043E\u0440\u0441\u043A"
     radius: 328.09753
     tier: 0
+    houses: 60
+    length: 576.19507
+    variant: 0
+    church: 0
   - kind: 2
     center: {x: 1250, y: -1000}
     dir: {x: -0.7776077, y: -0.62874985}
@@ -408,6 +448,10 @@ MonoBehaviour:
     name: "\u0421\u0430\u043D\u0430\u0442\u043E\u0440\u0438\u0439 \xAB\u0421\u043E\u0441\u043D\u043E\u0432\u044B\u0439 \u0431\u043E\u0440\xBB"
     radius: 166.8772
     tier: 0
+    houses: 18
+    length: 253.7544
+    variant: 0
+    church: 0
   - kind: 3
     center: {x: 1500, y: 1050}
     dir: {x: 0.017148688, y: -0.99985296}
@@ -416,6 +460,766 @@ MonoBehaviour:
     name: "\u0417\u0430\u0432\u043E\u0434 \xAB\u0421\u0435\u0440\u043F \u0438 \u041C\u043E\u043B\u043E\u0442\xBB"
     radius: 194.80502
     tier: 0
+    houses: 20
+    length: 309.61005
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: -2037.3021, y: -2630.3672}
+    dir: {x: -0.9852484, y: 0.17113033}
+    seed: 495347
+    skip: 0
+    name: 
+    radius: 102.625534
+    tier: 0
+    houses: 15
+    length: 140
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: -304.39633, y: -2555.377}
+    dir: {x: 0.031995397, y: 0.999488}
+    seed: 358795
+    skip: 2054
+    name: 
+    radius: 90.426765
+    tier: 0
+    houses: 10
+    length: 110
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: 211.96916, y: -2628.909}
+    dir: {x: -0.9900124, y: 0.1409807}
+    seed: 330733
+    skip: 0
+    name: 
+    radius: 88.09086
+    tier: 0
+    houses: 9
+    length: 104
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: 1477.5044, y: -2746.2876}
+    dir: {x: 0.9763141, y: 0.21635781}
+    seed: 253681
+    skip: 1
+    name: 
+    radius: 107.70329
+    tier: 0
+    houses: 17
+    length: 152
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: 1901.6825, y: -2652.2869}
+    dir: {x: 0.6658894, y: 0.7460505}
+    seed: 210294
+    skip: 1072
+    name: 
+    radius: 135.2071
+    tier: 0
+    houses: 21
+    length: 176
+    variant: 1
+    church: 1
+  - kind: 0
+    center: {x: 2820.847, y: -2482.861}
+    dir: {x: -0.8165604, y: 0.57726014}
+    seed: 120789
+    skip: 64
+    name: 
+    radius: 97.65244
+    tier: 0
+    houses: 13
+    length: 128
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: -2645.6848, y: -2022.9376}
+    dir: {x: 0.9558519, y: 0.29384893}
+    seed: 459821
+    skip: 0
+    name: 
+    radius: 102.625534
+    tier: 0
+    houses: 15
+    length: 140
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: -2211.3435, y: -1889.412}
+    dir: {x: 0.13025126, y: 0.991481}
+    seed: 410485
+    skip: 16417
+    name: 
+    radius: 142.88962
+    tier: 0
+    houses: 23
+    length: 188
+    variant: 1
+    church: 0
+  - kind: 0
+    center: {x: -1476.7184, y: -2138.9644}
+    dir: {x: 0.9921597, y: -0.12497643}
+    seed: 389650
+    skip: 4112
+    name: 
+    radius: 132.65369
+    tier: 0
+    houses: 20
+    length: 170
+    variant: 1
+    church: 1
+  - kind: 0
+    center: {x: -1052.4242, y: -2192.4102}
+    dir: {x: 0.30053437, y: 0.953771}
+    seed: 365673
+    skip: 0
+    name: 
+    radius: 128.14445
+    tier: 0
+    houses: 18
+    length: 158
+    variant: 1
+    church: 1
+  - kind: 0
+    center: {x: -289.16803, y: -2079.6677}
+    dir: {x: -0.0694913, y: 0.99758255}
+    seed: 295031
+    skip: 0
+    name: 
+    radius: 85.79627
+    tier: 0
+    houses: 8
+    length: 98
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: 268.84467, y: -2215.8757}
+    dir: {x: -0.13641475, y: -0.9906518}
+    seed: 272179
+    skip: 1032
+    name: 
+    radius: 123.76187
+    tier: 0
+    houses: 16
+    length: 146
+    variant: 1
+    church: 0
+  - kind: 0
+    center: {x: 912.8301, y: -1997.0087}
+    dir: {x: -0.42926896, y: -0.9031767}
+    seed: 196279
+    skip: 0
+    name: 
+    radius: 115.48593
+    tier: 0
+    houses: 20
+    length: 170
+    variant: 0
+    church: 1
+  - kind: 0
+    center: {x: 1620.6506, y: -2146.8384}
+    dir: {x: 0.48594305, y: -0.8739905}
+    seed: 164270
+    skip: 8
+    name: 
+    radius: 121.62237
+    tier: 0
+    houses: 15
+    length: 140
+    variant: 1
+    church: 0
+  - kind: 0
+    center: {x: -2150.3306, y: -1424.9775}
+    dir: {x: 0.99406767, y: 0.10876359}
+    seed: 344859
+    skip: 0
+    name: 
+    radius: 100.12492
+    tier: 0
+    houses: 14
+    length: 134
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: -1515.4487, y: -1355.5134}
+    dir: {x: 0.95984584, y: -0.2805282}
+    seed: 289301
+    skip: 0
+    name: 
+    radius: 97.65244
+    tier: 0
+    houses: 13
+    length: 128
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: -324.23312, y: -1576.2906}
+    dir: {x: -0.9987521, y: 0.049941987}
+    seed: 231299
+    skip: 1
+    name: 
+    radius: 115.48593
+    tier: 0
+    houses: 20
+    length: 170
+    variant: 0
+    church: 1
+  - kind: 0
+    center: {x: 286.5494, y: -1496.7792}
+    dir: {x: -0.9916329, y: -0.12909044}
+    seed: 176180
+    skip: 3080
+    name: 
+    radius: 125.93649
+    tier: 0
+    houses: 17
+    length: 152
+    variant: 1
+    church: 1
+  - kind: 0
+    center: {x: 868.91565, y: -1308.1332}
+    dir: {x: -0.95133275, y: -0.3081654}
+    seed: 108764
+    skip: 8192
+    name: 
+    radius: 102.625534
+    tier: 0
+    houses: 15
+    length: 140
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: 1601.5287, y: -1354.9918}
+    dir: {x: -0.70363235, y: 0.71056426}
+    seed: 61381
+    skip: 0
+    name: 
+    radius: 90.426765
+    tier: 0
+    houses: 10
+    length: 110
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: 2070.2544, y: -1298.7754}
+    dir: {x: -0.9928845, y: -0.119081214}
+    seed: 19714
+    skip: 0
+    name: 
+    radius: 97.65244
+    tier: 0
+    houses: 13
+    length: 128
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: 2495.969, y: -1466.5983}
+    dir: {x: -0.9303211, y: 0.3667461}
+    seed: 10696
+    skip: 8208
+    name: 
+    radius: 132.65369
+    tier: 0
+    houses: 20
+    length: 170
+    variant: 1
+    church: 1
+  - kind: 0
+    center: {x: -2682.4358, y: -924.2815}
+    dir: {x: 0.93909544, y: 0.3436565}
+    seed: 317814
+    skip: 0
+    name: 
+    radius: 97.65244
+    tier: 0
+    houses: 13
+    length: 128
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: -2201.3625, y: -748.23553}
+    dir: {x: 0.8979774, y: -0.44004154}
+    seed: 259463
+    skip: 0
+    name: 
+    radius: 110.276924
+    tier: 0
+    houses: 18
+    length: 158
+    variant: 0
+    church: 1
+  - kind: 0
+    center: {x: -1608.6327, y: -1038.6947}
+    dir: {x: 0.28217185, y: -0.9593638}
+    seed: 254388
+    skip: 0
+    name: 
+    radius: 88.09086
+    tier: 0
+    houses: 9
+    length: 104
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: -745.9208, y: -937.0286}
+    dir: {x: -0.12892544, y: 0.9916543}
+    seed: 177934
+    skip: 0
+    name: 
+    radius: 95.2103
+    tier: 0
+    houses: 12
+    length: 122
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: 1945.7405, y: -815.4021}
+    dir: {x: 0.24945053, y: -0.96838754}
+    seed: 34846
+    skip: 0
+    name: 
+    radius: 100.12492
+    tier: 0
+    houses: 14
+    length: 134
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: 2620.3853, y: -1056.3434}
+    dir: {x: -0.29021376, y: -0.95696187}
+    seed: 52430
+    skip: 512
+    name: 
+    radius: 112.871605
+    tier: 0
+    houses: 19
+    length: 164
+    variant: 0
+    church: 1
+  - kind: 0
+    center: {x: -2711.722, y: -441.89767}
+    dir: {x: 0.06059969, y: -0.99816215}
+    seed: 256425
+    skip: 8208
+    name: 
+    radius: 135.2071
+    tier: 0
+    houses: 21
+    length: 176
+    variant: 1
+    church: 1
+  - kind: 0
+    center: {x: -842.9346, y: -190.8288}
+    dir: {x: 0.9792697, y: -0.202561}
+    seed: 86751
+    skip: 49185
+    name: 
+    radius: 146.73091
+    tier: 0
+    houses: 24
+    length: 194
+    variant: 1
+    church: 0
+  - kind: 0
+    center: {x: -225.69446, y: -318.50433}
+    dir: {x: 0.48908508, y: 0.87223613}
+    seed: 58446
+    skip: 1
+    name: 
+    radius: 102.625534
+    tier: 0
+    houses: 15
+    length: 140
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: 145.06268, y: -382.88812}
+    dir: {x: -0.98525465, y: 0.17109428}
+    seed: 39823
+    skip: 24
+    name: 
+    radius: 121.62237
+    tier: 0
+    houses: 15
+    length: 140
+    variant: 1
+    church: 0
+  - kind: 0
+    center: {x: 899.8307, y: -392.6462}
+    dir: {x: 0.4994794, y: -0.8663258}
+    seed: 14067
+    skip: 0
+    name: 
+    radius: 112.871605
+    tier: 0
+    houses: 19
+    length: 164
+    variant: 0
+    church: 1
+  - kind: 0
+    center: {x: 1892.6425, y: -398.50827}
+    dir: {x: 0.12634516, y: -0.99198633}
+    seed: 85869
+    skip: 0
+    name: 
+    radius: 97.65244
+    tier: 0
+    houses: 13
+    length: 128
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: -1909.1486, y: 287.5409}
+    dir: {x: 0.5498837, y: 0.8352412}
+    seed: 101690
+    skip: 0
+    name: 
+    radius: 120.76837
+    tier: 0
+    houses: 22
+    length: 182
+    variant: 0
+    church: 1
+  - kind: 0
+    center: {x: -132.75487, y: 351.31906}
+    dir: {x: 0.4447871, y: -0.89563626}
+    seed: 36565
+    skip: 1
+    name: 
+    radius: 95.2103
+    tier: 0
+    houses: 12
+    length: 122
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: 809.27594, y: 383.99887}
+    dir: {x: -0.23033488, y: 0.9731114}
+    seed: 109731
+    skip: 1
+    name: 
+    radius: 88.09086
+    tier: 0
+    houses: 9
+    length: 104
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: 1512.423, y: 325.67944}
+    dir: {x: -0.9965781, y: 0.08265677}
+    seed: 153451
+    skip: 256
+    name: 
+    radius: 112.871605
+    tier: 0
+    houses: 19
+    length: 164
+    variant: 0
+    church: 1
+  - kind: 0
+    center: {x: 2542.828, y: 419.4624}
+    dir: {x: -0.75605506, y: 0.654508}
+    seed: 241124
+    skip: 16
+    name: 
+    radius: 123.76187
+    tier: 0
+    houses: 16
+    length: 146
+    variant: 1
+    church: 0
+  - kind: 0
+    center: {x: -2647.2842, y: 730.2898}
+    dir: {x: 0.5555978, y: 0.8314512}
+    seed: 97338
+    skip: 2064
+    name: 
+    radius: 125.93649
+    tier: 0
+    houses: 17
+    length: 152
+    variant: 1
+    church: 1
+  - kind: 0
+    center: {x: -1568.7516, y: 804.584}
+    dir: {x: 0.9913577, y: 0.13118657}
+    seed: 8713
+    skip: 0
+    name: 
+    radius: 126.11503
+    tier: 0
+    houses: 24
+    length: 194
+    variant: 0
+    church: 1
+  - kind: 0
+    center: {x: -965.44635, y: 884.4195}
+    dir: {x: 0.56091285, y: 0.82787484}
+    seed: 45904
+    skip: 0
+    name: 
+    radius: 123.4342
+    tier: 0
+    houses: 23
+    length: 188
+    variant: 0
+    church: 1
+  - kind: 0
+    center: {x: -320.96103, y: 1018.23944}
+    dir: {x: 0.27159438, y: -0.96241176}
+    seed: 110640
+    skip: 2097153
+    name: 
+    radius: 118.11858
+    tier: 0
+    houses: 21
+    length: 176
+    variant: 0
+    church: 1
+  - kind: 0
+    center: {x: 360.77164, y: 717.7974}
+    dir: {x: -0.8028539, y: -0.59617585}
+    seed: 120907
+    skip: 0
+    name: 
+    radius: 112.871605
+    tier: 0
+    houses: 19
+    length: 164
+    variant: 0
+    church: 1
+  - kind: 0
+    center: {x: 722.45886, y: 750.7809}
+    dir: {x: -0.9958676, y: -0.090816475}
+    seed: 151690
+    skip: 131968
+    name: 
+    radius: 105.15227
+    tier: 0
+    houses: 16
+    length: 146
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: 2149.3267, y: 760.1118}
+    dir: {x: -0.9131325, y: 0.4076628}
+    seed: 257223
+    skip: 8240
+    name: 
+    radius: 135.2071
+    tier: 0
+    houses: 21
+    length: 176
+    variant: 1
+    church: 0
+  - kind: 0
+    center: {x: 2644.4998, y: 997.06726}
+    dir: {x: -0.90203947, y: -0.43165344}
+    seed: 324627
+    skip: 0
+    name: 
+    radius: 92.800865
+    tier: 0
+    houses: 11
+    length: 116
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: -2703.9575, y: 1427.198}
+    dir: {x: 0.91576844, y: -0.40170646}
+    seed: 9698
+    skip: 16
+    name: 
+    radius: 128.14445
+    tier: 0
+    houses: 18
+    length: 158
+    variant: 1
+    church: 1
+  - kind: 0
+    center: {x: -2119.4868, y: 1621.1381}
+    dir: {x: -0.43738642, y: -0.89927363}
+    seed: 58570
+    skip: 0
+    name: 
+    radius: 85.79627
+    tier: 0
+    houses: 8
+    length: 98
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: -250.03793, y: 1386.5715}
+    dir: {x: -0.18907876, y: -0.9819619}
+    seed: 164334
+    skip: 32
+    name: 
+    radius: 88.09086
+    tier: 0
+    houses: 9
+    length: 104
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: 119.93801, y: 1599.7198}
+    dir: {x: -0.8664889, y: -0.49919635}
+    seed: 219451
+    skip: 0
+    name: 
+    radius: 88.09086
+    tier: 0
+    houses: 9
+    length: 104
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: 1020.25757, y: 1567.0928}
+    dir: {x: 0.680135, y: -0.73308694}
+    seed: 280967
+    skip: 0
+    name: 
+    radius: 85.79627
+    tier: 0
+    houses: 8
+    length: 98
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: 1908.0507, y: 1450.4589}
+    dir: {x: -0.71371496, y: -0.70043623}
+    seed: 330504
+    skip: 0
+    name: 
+    radius: 97.65244
+    tier: 0
+    houses: 13
+    length: 128
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: -2197.2815, y: 2044.0933}
+    dir: {x: 0.18089676, y: -0.9835021}
+    seed: 108586
+    skip: 0
+    name: 
+    radius: 85.79627
+    tier: 0
+    houses: 8
+    length: 98
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: -1539.5985, y: 2099.3835}
+    dir: {x: -0.5672765, y: 0.8235274}
+    seed: 163945
+    skip: 2072
+    name: 
+    radius: 125.93649
+    tier: 0
+    houses: 17
+    length: 152
+    variant: 1
+    church: 1
+  - kind: 0
+    center: {x: -388.03656, y: 1953.101}
+    dir: {x: 0.23666598, y: -0.9715911}
+    seed: 228858
+    skip: 0
+    name: 
+    radius: 105.15227
+    tier: 0
+    houses: 16
+    length: 146
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: 398.0942, y: 2157.0503}
+    dir: {x: -0.4465597, y: -0.8947538}
+    seed: 313185
+    skip: 0
+    name: 
+    radius: 112.871605
+    tier: 0
+    houses: 19
+    length: 164
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: 1345.1211, y: 2115.4358}
+    dir: {x: -0.50970894, y: -0.8603469}
+    seed: 376932
+    skip: 0
+    name: 
+    radius: 95.2103
+    tier: 0
+    houses: 12
+    length: 122
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: 2128.3066, y: 2133.3025}
+    dir: {x: -0.3069824, y: -0.9517152}
+    seed: 436536
+    skip: 1032
+    name: 
+    radius: 123.76187
+    tier: 0
+    houses: 16
+    length: 146
+    variant: 1
+    church: 0
+  - kind: 0
+    center: {x: 2496.9512, y: 2208.8247}
+    dir: {x: -0.97965354, y: -0.20069633}
+    seed: 473430
+    skip: 0
+    name: 
+    radius: 100.12492
+    tier: 0
+    houses: 14
+    length: 134
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: -1586.1887, y: 2827.8804}
+    dir: {x: -0.6885093, y: -0.7252276}
+    seed: 256482
+    skip: 0
+    name: 
+    radius: 85.79627
+    tier: 0
+    houses: 8
+    length: 98
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: 1023.7776, y: 2716.9658}
+    dir: {x: 0.9999969, y: 0.0024707743}
+    seed: 432663
+    skip: 0
+    name: 
+    radius: 95.2103
+    tier: 0
+    houses: 12
+    length: 122
+    variant: 0
+    church: 0
+  - kind: 0
+    center: {x: 1615.3595, y: 2718.4275}
+    dir: {x: -0.40896994, y: -0.9125479}
+    seed: 476100
+    skip: 4112
+    name: 
+    radius: 132.65369
+    tier: 0
+    houses: 20
+    length: 170
+    variant: 1
+    church: 1
   useFixedSeed: 0
   seed: 12345
   simTickInterval: 0.5
@@ -700,6 +1504,8 @@ MonoBehaviour:
   - 0.4
   lightSoldierShare: 0.8
   lightSoldierCountMult: 2
+  soldierCountBoost: 1.5
+  workerCountBoost: 1.5
   startWorkers: {x: 20, y: 30}
   startSoldiers: {x: 16, y: 26}
   expeditionMinLevel: 1

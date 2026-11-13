@@ -11,7 +11,6 @@ public partial class AnthillSystem
         int si = PoiSystem.SiteAt(pos, 12f);
         if (si < 0) return pos;
         var site = sites[si];
-        if (site.kind == PoiKind.Village) return pos;
         // Buildings come first: a spot already on a live building stays (FindPoiSpot checked the spacing); otherwise the
         // live building nearest the centre that has room. IsFreeSite below rejects scenery, so it only finds ground
         // NEXT to buildings.

@@ -19,13 +19,18 @@ public struct PoiSite
     public string name;         // shown on maps / missions later (Russian)
     public float radius;        // built-up area, m
     public int tier;            // size tier of a Town (0 = the original size, 1..2 = bigger, never smaller); 0 for the rest
+    public int houses;          // Village only: house count (the planner lays them along the street)
+    public float length;        // Village only: street length, m
+    public int variant;         // Village only: 0 one street, 1 crossroads
+    public bool church;         // Village only: the first house on the right is a church (baked by the scene builder)
 }
 
 // What a building is for (labels, future missions: "the upgrade is hidden in the boiler house").
 public enum PoiRole
 {
     Block = 0, MainBlock, Dormitory, Canteen, Club, Boiler, Chimney, WaterTower, Checkpoint, Garages,
-    Admin, Workshop, Warehouse, Lab, Dome, Bunker, Watchtower, Khrushchevka, School, Shop, Council, CultureHouse, Fountain
+    Admin, Workshop, Warehouse, Lab, Dome, Bunker, Watchtower, Khrushchevka, School, Shop, Council, CultureHouse, Fountain,
+    House   // a village house (single storey, gable roof)
 }
 
 public enum PoiStyle { Plaster = 0, Brick, Panel, Silicate, Concrete, Industrial, Military, Clinical }

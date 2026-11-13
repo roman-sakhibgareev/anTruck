@@ -61,6 +61,7 @@ public static partial class CountrysideBuilder
         public readonly List<Field> fields = new List<Field>();
         public readonly List<Road> poiRoads = new List<Road>();         // paved streets inside the POIs (asphalt ribbons)
         public readonly List<PoiPlan> poiPlans = new List<PoiPlan>();   // one per POI village, same order as they appear in 'villages'
+        public readonly List<PoiPlan> villagePlans = new List<PoiPlan>();   // one per ordinary village (its houses are PoiBuildings too)
         public float[,] road = new float[Grid, Grid];       // [z, x] road coverage 0..1
         public float[,] flat = new float[Grid, Grid];       // how much the hills are flattened here
         public byte[,] field = new byte[Grid, Grid];        // field kind
@@ -174,6 +175,14 @@ public static partial class CountrysideBuilder
             var v = L.villages[i - 1];
             Vector2 toParent = nodes[parent[i]] - v.center;
             v.dir = toParent.sqrMagnitude > 1f ? toParent.normalized : Vector2.right;
+            if (!v.IsPoi)
+            {
+                // Ordinary villages are Village-kind sites: their houses are planner-made PoiBuildings (MAP_POI.md).
+                v.seed = 1 + (int)(Mathf.Abs(v.center.x * 73.1f + v.center.y * 131.7f) % 2000000000f);
+                var vplan = PoiPlanner.Plan(SiteOf(v, 0L));
+                L.villagePlans.Add(vplan);
+                v.plan = vplan;
+            }
             if (v.IsPoi)
             {
                 // The site faces its parent: the front gate / main street looks down the road to the base.
@@ -894,6 +903,8 @@ public static partial class CountrysideBuilder
         var w = new Vector2(x, z);
         foreach (var plan in layout.poiPlans)
             if (plan.Contains(w, 0f) && plan.InBuilding(plan.Local(w), 1.5f + margin)) return true;
+        foreach (var plan in layout.villagePlans)
+            if (plan.Contains(w, 0f) && plan.InBuilding(plan.Local(w), 1.5f + margin)) return true;
         return false;
     }
 
@@ -1135,91 +1146,47 @@ public static partial class CountrysideBuilder
         }
     }
 
+    // A village: its houses are PoiBuildings (built at runtime from the plan, PoiPlanner.Village); this bakes the
+    // rest: yards with fences, orchards and haystacks behind the houses, the church, well, trees and bushes.
     static void BuildVillage(Village v)
     {
         // Some villages are overrun by the ants' dirt.
         villageInfest = R() < 0.26f ? R(0.25f, 0.55f) : 0f;
+        var plan = v.plan;
         Vector2 dir = v.dir, normal = new Vector2(dir.y, -dir.x);
-        float half = v.length * 0.5f;
-        // Crossroads village: a third of the houses line the cross street, beyond the main street's back yards.
-        int crossHouses = v.variant == 1 ? v.houses / 3 : 0;
-        StreetHouses(v, v.center, dir, half, v.houses - crossHouses, v.church, 0f);
-        if (crossHouses > 0)
+        long skip = plan.site.skip;
+        for (int bi = 0; bi < plan.buildings.Count; bi++)
         {
-            Vector2 cd = v.CrossDir;
-            StreetHouses(v, v.center, cd, v.CrossLength * 0.5f, crossHouses, false, 38f);
-        }
-        // Second row of farmsteads for the bigger villages.
-        for (int k = 0; k < v.houses / 5; k++)
-        {
-            int side = k % 2 == 0 ? 1 : -1;
-            float along = R(-half + 12f, half - 12f);
-            if (v.variant == 1 && Mathf.Abs(along) < 24f) continue;     // the cross street's houses are there
-            Vector2 pos = v.center + dir * along + normal * (side * R(38f, 50f));
-            Vector2 toStreet = -normal * side;
-            House(pos.x, pos.y, Mathf.Atan2(toStreet.x, toStreet.y) * Mathf.Rad2Deg + R(-20f, 20f), false);
-        }
-        // Well and poplars by the street, bushes around.
-        Vector2 wp = v.center + normal * 6f + dir * R(-6f, 6f);
-        if (v.variant == 1) wp = v.center + (normal + dir) * 6.5f;    // on the corner of the crossroads
-        Well(wp.x, wp.y);
-        for (int k = 0; k < 6; k++)
-        {
-            Vector2 tp = v.center + dir * R(-half, half) + normal * (R() < 0.5f ? -1f : 1f) * R(6f, 8f);
-            Tree(tp.x, tp.y, R() < 0.6f ? TreeKind.Poplar : TreeKind.Birch);
-        }
-        for (int k = 0; k < 14; k++)
-        {
-            Vector2 bp = v.center + dir * R(-half - 10f, half + 10f) + normal * R(-45f, 45f);
-            Bush(bp.x, bp.y);
-        }
-        PropVillage(v, villageIndex);
-        villageInfest = 0f;
-    }
-
-    // Houses on both sides of a street (centre c, direction dir, half length), facing it; 'skipNear' keeps the
-    // first metres from the centre free (the cross street starts behind the main street's yards).
-    static void StreetHouses(Village v, Vector2 c, Vector2 dir, float half, int count, bool church, float skipNear)
-    {
-        Vector2 normal = new Vector2(dir.y, -dir.x);
-        int placed = 0;
-        for (int side = -1; side <= 1; side += 2)
-        {
-            float s = -half + 8f + R(0f, 6f);
-            while (s < half - 8f && placed < count)
+            var b = plan.buildings[bi];
+            if (b.role != PoiRole.House) continue;
+            if (bi < 64 && ((skip >> bi) & 1L) != 0) continue;     // a road runs through it: no house, no yard
+            bool cross = v.variant == 1 && Mathf.Abs(b.pos.y) <= 16f && Mathf.Abs(b.pos.x) > 30f;
+            bool mainStreet = !cross && Mathf.Abs(b.pos.x) <= 16f;
+            if (!mainStreet && !cross) continue;                   // farmsteads of the second row have no yard
+            Vector2 sdir = cross ? normal : dir, snormal = new Vector2(sdir.y, -sdir.x);
+            Vector2 pos = plan.World(b.pos);
+            float yaw = plan.WorldYaw(b.yaw);
+            float s = Vector2.Dot(pos - v.center, sdir), off = Vector2.Dot(pos - v.center, snormal);
+            int side = off >= 0f ? 1 : -1;
+            // Yard: fence along the street, orchard and haystack behind the house.
+            Vector2 along = sdir * 6f;
+            Vector2 fenceLine = v.center + sdir * s + snormal * (side * 7.2f);
+            Fence(fenceLine.x - along.x, fenceLine.y - along.y, fenceLine.x + along.x, fenceLine.y + along.y);
+            PropYard(v, pos, yaw, sdir, snormal, side, s);
+            for (int k = 0; k < 3; k++)
             {
-                if (Mathf.Abs(s) < skipNear) { s = skipNear + R(0f, 4f); continue; }
-                float offset = side * R(11f, 14f);
-                Vector2 pos = c + dir * s + normal * offset;
-                Vector2 toStreet = -normal * side;
-                float yaw = Mathf.Atan2(toStreet.x, toStreet.y) * Mathf.Rad2Deg + R(-6f, 6f);
-                if (church && placed == 0 && side == 1)
-                {
-                    Church(pos.x, pos.y, yaw);
-                }
-                else
-                {
-                    House(pos.x, pos.y, yaw, placed % 7 == 3);
-                    // Yard: fence along the street, orchard and haystack behind the house.
-                    Vector2 along = dir * 6f;
-                    Vector2 fenceLine = c + dir * s + normal * (side * 7.2f);
-                    Fence(fenceLine.x - along.x, fenceLine.y - along.y, fenceLine.x + along.x, fenceLine.y + along.y);
-                    PropYard(v, pos, yaw, dir, normal, side, s);
-                    for (int k = 0; k < 3; k++)
-                    {
-                        Vector2 back = c + dir * (s + R(-7f, 7f)) + normal * (side * R(21f, 32f));
-                        Tree(back.x, back.y, TreeKind.Fruit);
-                    }
-                    if (R() < 0.35f)
-                    {
-                        Vector2 hay = c + dir * (s + R(-5f, 5f)) + normal * (side * R(19f, 24f));
-                        Haystack(hay.x, hay.y);
-                    }
-                }
-                placed++;
-                s += R(15f, 22f);
+                Vector2 back = v.center + sdir * (s + R(-7f, 7f)) + snormal * (side * R(21f, 32f));
+                Tree(back.x, back.y, TreeKind.Fruit);
+            }
+            if (R() < 0.35f)
+            {
+                Vector2 hay = v.center + sdir * (s + R(-5f, 5f)) + snormal * (side * R(19f, 24f));
+                Haystack(hay.x, hay.y);
             }
         }
+        foreach (var p in plan.props) PoiPlaceProp(plan, p);       // church, well, poplars/birches, bushes
+        PropVillage(v, villageIndex);
+        villageInfest = 0f;
     }
 
     // --- assembling ---
