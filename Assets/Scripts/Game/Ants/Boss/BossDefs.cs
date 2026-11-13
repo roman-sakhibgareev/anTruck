@@ -85,7 +85,7 @@ public class BossDef
     public int tier;                    // evolution tier that spawns it (1..6)
     public string nameRu, nameEn, title;
     public string model;                // FBX name under Assets/Models/Bosses
-    public float coreHp;
+    public float coreHp;                     // set by BossDefs.Scaled (CoreHp formula), not per boss
     public float moduleHpFactor = 0.45f;     // total module HP = coreHp * this
     public float walkSpeed, runSpeed;
     public float hitRadius, hitHalfLength, centerHeight, bodyScale = 1f;
@@ -140,6 +140,19 @@ public static class BossDefs
         var bones = G("Костяной", AntRoleType.Soldier, bone, 1.3f, GuardPart.BoneSpikes, boneDark);
         guards[(int)BossKind.Leviathan] = new[] { bones, G("Костяной щитоносец", AntRoleType.Shield, bone, 1.1f, GuardPart.None, boneDark), bones, G("Костяной взрывник", AntRoleType.Exploder, bone, 1f, GuardPart.None, boneDark) };
     }
+    // One HP formula for every boss (any boss can be picked for any tier): base * evolution stage + truck DPS * fight length,
+    // times ant anger (Director pressure, F1 anger slider). Evaluated when the boss is born.
+    public const float BaseHp = 16000f, FightSeconds = 25f;
+    public static float CoreHp(int tier)
+    {
+        var gm = GameManager.Instance;
+        float dps = gm != null ? AnthillSystem.TruckDps(gm.LocalTruck) : 0f;
+        var hills = AnthillSystem.Instance;
+        float pressure = hills != null && Difficulty.Directed ? hills.Pressure : 0.5f;
+        float anger = Mathf.Lerp(0.85f, 1.25f, pressure) * Mathf.Sqrt(Balance.Anger);
+        return (BaseHp * Evolution.HpMult(tier) + dps * FightSeconds) * anger;
+    }
+
     // A copy of the boss tuned for the evolution tier it is born at. Numbers in the definitions are for the boss's native tier;
     // HP / damage follow the ant multipliers of Evolution, cast times and speed shrink as the ants get faster (BOSSES.md).
     public static BossDef Scaled(BossDef d, int tier)
@@ -152,7 +165,7 @@ public static class BossDefs
         float rew = Evolution.RewardMult(tier) / Evolution.RewardMult(n);
         var c = d.Copy();
         c.tier = tier;
-        c.coreHp = d.coreHp * hp;
+        c.coreHp = CoreHp(tier);
         c.ramDamage = Mathf.Min(0.45f, d.ramDamage * dmg);
         c.structureDamage = d.structureDamage * dmg;
         c.walkSpeed = d.walkSpeed * Mathf.Clamp(1f / spd, 0.85f, 1.25f);
@@ -194,7 +207,7 @@ public static class BossDefs
         all[0] = new BossDef
         {
             kind = BossKind.Ironback, tier = 1, nameRu = "Бронежук", nameEn = "Ironback", title = "Зелёный страж",
-            model = "B1_Ironback", coreHp = 18000f, walkSpeed = 4.2f, runSpeed = 5.5f,
+            model = "B1_Ironback", walkSpeed = 4.2f, runSpeed = 5.5f,
             hitRadius = 2.9f, hitHalfLength = 2.6f, centerHeight = 1.6f, collisionRadius = 3.6f, arenaRadius = 70f, engageRange = 75f,
             ramDamage = 0.2f, structureDamage = 160f, escortBase = 6, tint = new Color(0.45f, 0.95f, 0.35f),
             intro = "Зелёное логово проснулось: Бронежук идёт на базу!",
@@ -220,7 +233,7 @@ public static class BossDefs
         all[1] = new BossDef
         {
             kind = BossKind.Spitter, tier = 2, nameRu = "Плеватель", nameEn = "Spitter", title = "Синяя язва",
-            model = "B2_Spitter", coreHp = 32000f, walkSpeed = 4.6f, runSpeed = 6f,
+            model = "B2_Spitter", walkSpeed = 4.6f, runSpeed = 6f,
             hitRadius = 3.0f, hitHalfLength = 2.6f, centerHeight = 2.6f, collisionRadius = 3.4f, arenaRadius = 85f, engageRange = 95f,
             ramDamage = 0.16f, structureDamage = 200f, kiteDistance = 38f, escortBase = 8, tint = new Color(0.4f, 0.6f, 1f),
             intro = "Синее логово проснулось: Плеватель ползёт к базе!",
@@ -245,7 +258,7 @@ public static class BossDefs
         all[2] = new BossDef
         {
             kind = BossKind.Matron, tier = 3, nameRu = "Королева-мать", nameEn = "Matron", title = "Жёлтая матка",
-            model = "B3_Matron", coreHp = 52000f, walkSpeed = 3.2f, runSpeed = 4f,
+            model = "B3_Matron", walkSpeed = 3.2f, runSpeed = 4f,
             hitRadius = 3.6f, hitHalfLength = 3.2f, centerHeight = 2.4f, collisionRadius = 4.2f, arenaRadius = 90f, engageRange = 95f,
             ramDamage = 0.2f, structureDamage = 240f, escortBase = 10, tint = new Color(1f, 0.85f, 0.25f),
             intro = "Жёлтое логово проснулось: Королева-мать выводит рой на базу!",
@@ -272,7 +285,7 @@ public static class BossDefs
         all[3] = new BossDef
         {
             kind = BossKind.Weaver, tier = 4, nameRu = "Ткач", nameEn = "Weaver", title = "Красный паук-муравей",
-            model = "B4_Weaver", coreHp = 80000f, walkSpeed = 8f, runSpeed = 10f,
+            model = "B4_Weaver", walkSpeed = 8f, runSpeed = 10f,
             hitRadius = 2.6f, hitHalfLength = 2.3f, centerHeight = 2.4f, collisionRadius = 3f, arenaRadius = 85f, engageRange = 90f,
             ramDamage = 0.2f, structureDamage = 260f, escortBase = 8, tint = new Color(1f, 0.35f, 0.3f),
             intro = "Красное логово проснулось: Ткач плетёт сети на пути к базе!",
@@ -300,7 +313,7 @@ public static class BossDefs
         all[4] = new BossDef
         {
             kind = BossKind.Reaper, tier = 5, nameRu = "Жнец", nameEn = "Reaper", title = "Чёрная коса",
-            model = "B5_Reaper", coreHp = 120000f, walkSpeed = 9f, runSpeed = 12f,
+            model = "B5_Reaper", walkSpeed = 9f, runSpeed = 12f,
             hitRadius = 2.2f, hitHalfLength = 2.0f, centerHeight = 3.4f, collisionRadius = 2.8f, arenaRadius = 80f, engageRange = 85f,
             ramDamage = 0.22f, structureDamage = 600f, escortBase = 4, tint = new Color(0.55f, 0.1f, 0.2f),
             phaseAt = new[] { 0.66f, 0.5f, 0.25f },
@@ -328,7 +341,7 @@ public static class BossDefs
         all[5] = new BossDef
         {
             kind = BossKind.Leviathan, tier = 6, nameRu = "Левиафан", nameEn = "Leviathan", title = "Белый колосс",
-            model = "B6_Leviathan", coreHp = 200000f, walkSpeed = 2.6f, runSpeed = 3.2f,
+            model = "B6_Leviathan", walkSpeed = 2.6f, runSpeed = 3.2f,
             hitRadius = 6.5f, hitHalfLength = 6.5f, centerHeight = 5f, collisionRadius = 8f, arenaRadius = 110f, engageRange = 120f,
             ramDamage = 0.3f, structureDamage = 1500f, escortBase = 14, tint = new Color(0.95f, 0.95f, 1f),
             intro = "Белое логово проснулось: Левиафан поднимается из земли!",
