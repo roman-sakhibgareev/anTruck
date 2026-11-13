@@ -526,7 +526,13 @@ public partial class AntManager : MonoBehaviour
             for (int i = alive.Count - 1; i >= 0; i--)
             {
                 var ant = alive[i];
-                if (ant.boss != null || (ant.frozen && BossFreeze)) continue;
+                if (ant.boss != null)
+                {
+                    // The puppet is never thought for, but fire/poison/bleed must still tick on it.
+                    if (ant.poisonStacks > 0 || ant.fireStacks > 0 || ant.bleedUntil > 0f) UpdateStatus(ant, dt);
+                    continue;
+                }
+                if (ant.frozen && BossFreeze) continue;
                 if (SkipThink(ant)) { ant.pendingDt += dt; Coast(ant, dt); continue; }
                 float step = dt + ant.pendingDt;
                 ant.pendingDt = 0f;

@@ -23,10 +23,33 @@ public class BossHud : MonoBehaviour
         if (Instance != null) return;
         var go = new GameObject("BossHud");
         go.AddComponent<BossHud>();
+        DontDestroyOnLoad(go);   // GameManager reloads the scene on load/new game; this bootstrap runs only once per launch
     }
 
-    void Awake() { Instance = this; Build(); }
-    void OnDestroy() { if (Instance == this) Instance = null; }
+    void Awake()
+    {
+        Instance = this;
+        Build();
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded += OnSceneLoaded;
+    }
+
+    void OnDestroy()
+    {
+        if (Instance == this) Instance = null;
+        UnityEngine.SceneManagement.SceneManager.sceneLoaded -= OnSceneLoaded;
+    }
+
+    // Load / new game reloads the scene: the old boss is gone, so drop the bar, the warning and any open reward picker.
+    void OnSceneLoaded(UnityEngine.SceneManagement.Scene s, UnityEngine.SceneManagement.LoadSceneMode mode) => Clear();
+
+    void Clear()
+    {
+        boss = null;
+        if (root != null) root.SetActive(false);
+        if (warnLabel != null) warnLabel.gameObject.SetActive(false);
+        if (rewardRoot != null) Destroy(rewardRoot);
+        rewardRoot = null;
+    }
 
     void Build()
     {
@@ -87,7 +110,13 @@ public class BossHud : MonoBehaviour
 
     void Update()
     {
-        if (boss == null) return;
+        if (boss == null)
+        {
+            // The boss object was destroyed (despawn, load): never leave its bar on screen.
+            if (root.activeSelf) root.SetActive(false);
+            if (warnLabel.gameObject.activeSelf) warnLabel.gameObject.SetActive(false);
+            return;
+        }
         bool warn = Time.time < boss.WarningUntil && !string.IsNullOrEmpty(boss.CurrentWarning);
         if (warnLabel.gameObject.activeSelf != warn) warnLabel.gameObject.SetActive(warn);
         if (warn) warnLabel.text = boss.CurrentWarning;

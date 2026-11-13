@@ -164,11 +164,19 @@ public partial class BossActor : MonoBehaviour
             if (delta <= m.def.halfAngle && delta < bestDelta && !m.broken) { hit = m; bestDelta = delta; }
         }
         float core;
-        if (hit != null)
+        if (AntManager.BypassDisc)
         {
-            // An intact module soaks the hit (its armor makes it tougher or softer); a sliver leaks to the core.
-            DamageModule(hit, amount * Mathf.Max(0.05f, hit.def.armor));
-            core = amount * 0.08f;
+            // Fire / poison / bleed burn the body itself: full damage to the HP pool, no sector armor.
+            core = amount;
+            if (hit != null) DamageModule(hit, amount);
+        }
+        else if (hit != null)
+        {
+            // A module is a part of the boss's HP, not a separate shield: the hit counts on the module and on the HP pool alike.
+            // Only its armor value (< 1 on real armor plates like Ironback's front shield) cuts the damage.
+            float dmg = amount * Mathf.Max(0.05f, hit.def.armor);
+            DamageModule(hit, dmg);
+            core = dmg;
         }
         else
         {
@@ -319,16 +327,17 @@ public partial class BossActor : MonoBehaviour
         return n;
     }
 
-    public void SpawnEscorts(int count, AntRoleType type = AntRoleType.Soldier)
+    public void SpawnEscorts(int count)
     {
         var ants = GameManager.Instance.ants;
         int tier = Mathf.Max(0, def.tier);
+        var pool = BossDefs.EscortPool(def.kind);
         count = Mathf.Min(count, Mathf.Max(0, 26 - EscortCount()));
         for (int i = 0; i < count; i++)
         {
             float a = Random.Range(0f, 360f) * Mathf.Deg2Rad;
             Vector3 p = Pos + new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)) * Random.Range(def.collisionRadius + 4f, def.collisionRadius + 16f);
-            var ant = ants.SpawnLoose(type, p, tier, true);
+            var ant = ants.SpawnLoose(pool[i % pool.Length], p, tier, true);
             if (ant != null) escorts.Add((ant, ant.id));
             BossFx.Puff(p, new Color(0.5f, 0.4f, 0.3f), 8, 3f, 0.6f, 0.7f);
         }

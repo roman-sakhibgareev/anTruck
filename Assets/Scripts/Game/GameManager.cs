@@ -187,7 +187,8 @@ public class GameManager : MonoBehaviour
             return;
         }
         float dt = Time.deltaTime;
-        GameTime += dt;
+        // A boss fight stops the clock: time of day (derived from GameTime) and every GameTime timer pause until it ends.
+        if (!AntManager.BossFreeze) GameTime += dt;
         Streak.Tick(dt);
         foreach (var truck in TruckEntity.All)
             if (truck.PlayerId != 0 && truck.IsAlive) truck.State.lifetime += dt;

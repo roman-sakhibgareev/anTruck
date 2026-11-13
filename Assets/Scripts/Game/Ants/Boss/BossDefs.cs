@@ -47,7 +47,7 @@ public class BossAttack
     public float speed = 20f;           // charge speed / ring speed
     public float effectTime = 6f;       // puddle / web lifetime, daze seconds
     public string needModule;           // attack disabled while this module is broken
-    public int summonRole;              // AntRoleType for Summon (0 worker, 1 soldier)
+    public int summonRole;              // unused: Summon draws from BossDefs.EscortPool
     public float recover = 0.8f;        // pause after the strike
     public bool stunsSelf;              // charge: boss is stunned if it hits nothing
     public BossAttack Copy() => (BossAttack)MemberwiseClone();
@@ -98,6 +98,21 @@ public static class BossDefs
     public static BossDef[] All { get { if (all == null) Build(); return all; } }
     public const int Count = 6;
     public static BossDef Get(BossKind k) => All[(int)k];
+
+    // Guard ants per boss: each boss brings its own mix of ant kinds (escorts, phase roars and summon calls draw from it).
+    public static AntRoleType[] EscortPool(BossKind k)
+    {
+        switch (k)
+        {
+            case BossKind.Ironback: return new[] { AntRoleType.Shield, AntRoleType.Soldier, AntRoleType.Soldier };
+            case BossKind.Spitter: return new[] { AntRoleType.Spitter, AntRoleType.Spitter, AntRoleType.Light };
+            case BossKind.Matron: return new[] { AntRoleType.Soldier, AntRoleType.Light, AntRoleType.Worker };
+            case BossKind.Weaver: return new[] { AntRoleType.Hopper, AntRoleType.Burrower, AntRoleType.Light };
+            case BossKind.Reaper: return new[] { AntRoleType.Leafcutter, AntRoleType.Exploder, AntRoleType.Leafcutter };
+            case BossKind.Leviathan: return new[] { AntRoleType.Soldier, AntRoleType.Shield, AntRoleType.Spitter, AntRoleType.Exploder };
+            default: return new[] { AntRoleType.Soldier };
+        }
+    }
     // A copy of the boss tuned for the evolution tier it is born at. Numbers in the definitions are for the boss's native tier;
     // HP / damage follow the ant multipliers of Evolution, cast times and speed shrink as the ants get faster (BOSSES.md).
     public static BossDef Scaled(BossDef d, int tier)
@@ -168,10 +183,10 @@ public static class BossDefs
             },
             attacks = new[]
             {
-                A("Топот!", AtkShape.Circles, 1.5f, 0.16f, a => { a.pattern = AtkPattern.Leading; a.radius = 9f; a.effect = AtkEffect.Knock; a.pose = AtkPose.RearUp; a.cooldown = 5f; a.maxRange = 45f; }),
+                A("Топот!", AtkShape.Circles, 1.5f, 0.16f, a => { a.pattern = AtkPattern.OnBoss; a.radius = 8f; a.effect = AtkEffect.Knock; a.pose = AtkPose.RearUp; a.cooldown = 4f; a.maxRange = 22f; }),
                 A("Таран!", AtkShape.Charge, 1.7f, 0.27f, a => { a.length = 60f; a.radius = 4.5f; a.speed = 24f; a.effect = AtkEffect.Knock; a.cooldown = 9f; a.minRange = 18f; a.stunsSelf = true; a.pose = AtkPose.Crouch; a.weight = 1.3f; }),
                 A("Удар щитом!", AtkShape.Cone, 1.1f, 0.2f, a => { a.minPhase = 1; a.angle = 110f; a.length = 17f; a.effect = AtkEffect.Knock; a.cooldown = 6f; a.maxRange = 20f; a.needModule = "Mod_PlateFront"; a.pose = AtkPose.Lunge; }),
-                A("Дрожь земли!", AtkShape.Ring, 1.3f, 0.14f, a => { a.minPhase = 2; a.speed = 15f; a.length = 55f; a.radius = 3f; a.cooldown = 8f; a.pose = AtkPose.RearUp; }),
+                A("Дрожь земли!", AtkShape.Ring, 1.3f, 0.14f, a => { a.minPhase = 2; a.speed = 13f; a.length = 26f; a.radius = 3f; a.cooldown = 8f; a.maxRange = 26f; a.pose = AtkPose.RearUp; }),
             },
         };
 

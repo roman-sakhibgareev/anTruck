@@ -115,7 +115,7 @@ public partial class BossActor
             case AtkShape.Cone:
                 areaTg = BossFx.ConeTelegraph(Pos, atkDir, curAtk.angle, curAtk.length, w, col); break;
             case AtkShape.Ring:
-                areaTg = BossFx.DiscTelegraph(Pos, Mathf.Min(curAtk.length, 20f), w, col); break;
+                areaTg = BossFx.DiscTelegraph(Pos, curAtk.length, w, col); break;
             case AtkShape.Roar:
                 areaTg = BossFx.DiscTelegraph(Pos, curAtk.radius, w, col); break;
             case AtkShape.Charge:
@@ -269,7 +269,7 @@ public partial class BossActor
                     break;
                 case AtkShape.Summon:
                     Sfx.Play(Sfx.Id.Evolve, Pos, 0.8f, 0.9f);
-                    SpawnEscorts(curAtk.count, (AntRoleType)curAtk.summonRole);
+                    SpawnEscorts(curAtk.count);
                     break;
             }
             areaTg = null;
