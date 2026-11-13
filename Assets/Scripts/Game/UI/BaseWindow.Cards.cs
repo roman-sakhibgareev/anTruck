@@ -10,7 +10,7 @@ public partial class BaseWindow
     // State of an upgrade card; drives the badge and the icon plate colour.
     enum Badge { Available, Poor, Owned, Locked, Info }
 
-    const float CardH = 124f, ButtonH = 72f, PairH = 50f, BuyW = 250f, LookW = 130f;
+    const float CardH = 124f, ButtonH = 72f, PairH = 50f, BuyW = 300f, LookW = 130f;
 
     bool stickyUsed;
     readonly HashSet<string> seenGroupInit = new HashSet<string>();
@@ -237,7 +237,7 @@ public partial class BaseWindow
     {
         var e = go.GetComponent<LayoutElement>();
         if (e == null) e = go.AddComponent<LayoutElement>();
-        if (preferredWidth > 0f) e.preferredWidth = preferredWidth;
+        if (preferredWidth > 0f) { e.preferredWidth = preferredWidth; e.minWidth = preferredWidth; }   // fixed columns: long text must not squeeze plates / buttons
         if (preferredHeight > 0f) { e.preferredHeight = preferredHeight; e.minHeight = preferredHeight; }
         e.flexibleWidth = flexibleWidth;
     }
