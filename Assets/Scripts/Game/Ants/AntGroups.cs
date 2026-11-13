@@ -43,6 +43,7 @@ public abstract class AntGroup
     public float nextGiantOut;         // earliest time the next giant may leave the hill (they leave one by one)
     public bool allGiants;             // every soldier is a giant: the giant leaders a hive sends to a muster (the hill's own guards are only hiveGiantShare giants)
     public bool hunter;                // a lone elite roaming the map (Raid): its soldier is always elite
+    public bool stand;                 // wild larva brood (Raid): no home to flee to, so it never retreats (not saved, short-lived)
 
     // Elites that are not on the map (despawned soldiers), and soldiers already rolled as plain:
     // driving away and coming back must not re-roll them (see AntManager.ApplyElite).

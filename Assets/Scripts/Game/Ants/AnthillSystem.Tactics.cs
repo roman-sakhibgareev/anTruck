@@ -315,7 +315,7 @@ public partial class AnthillSystem
                 }
                 else r.judgeStart = 0;
                 // Giants don't run.
-                if (!Hunting(r) && !r.giants && !r.hunter)
+                if (!Hunting(r) && !r.giants && !r.hunter && !r.stand)
                 {
                     float own = Strength(r), allies = AlliedStrength(r);
                     if ((own + allies * 0.5f < settings.retreatStrength || (Broken(r) && allies < own)) && TryEscape(r, out _, out _))

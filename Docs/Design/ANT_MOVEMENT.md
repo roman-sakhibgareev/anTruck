@@ -79,3 +79,5 @@
 - Not changed: `nativeTurnSpeed` (the Turn_L/R clip's native rate, used for animation speed `|w|/nativeTurnSpeed`, so the turn clip now plays up to 2x faster to match), the emerge `Slerp` (8/s, path-following), and ground-tilt `Slerp`.
 - Gaps: charge/strafe/dodge (`Approach`) use heading only through the same `TurnTowards`, so they just track the wanted direction tighter; a 2x turn rate can make the dodge sidestep and the wavy march look snappier. Not play-checked for foot sliding at 2x turn clip speed.
 - 2026-11-06: raid/expedition/walking-forager march is an oriented formation (`AntManager.FormationSlot`): soldiers a V-shaped vanguard (centre leads, outer trail), workers a block behind packed to the middle; scales with sqrt(heads/10) (0.8x-2.4x of `formationRadius`), turns with travel direction. Wave/breathing still added on top; forager columns unchanged. Not compiled or play-tested.
+
+- 2026-11-13: sideways running fix: `Approach` flank fan now full only from 60 m, straight under 25 m, speed boosted by 1/cos(angle) (max 1.3); `surroundSpread` default 70 -> 40 (a scene/prefab-serialized value may still override it).

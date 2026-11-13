@@ -145,3 +145,5 @@ Rows 38-42 in Docs/Blender/REQUESTS.md: infested dressing, fuel pump (+ wreck), 
 - 2026-11-10: POI larvae count x2..x4 of the old count (random per POI, cap 200); popped bits beyond 63 go to TownSiteSave.larvaeMore. Old saves: spots re-roll, popped bits may not match. Compiles; not play-tested.
 - 2026-11-10: survivors-delivered bonus toast stays 9 s (was 3 s). Not play-tested.
 - 2026-11-10: delivering a group of N survivors now gives N perks (the group's perk plus N-1 random) with N toasts in turn (`GameUI.ShowToastQueue`, 7 s each); was one perk per group. Not play-tested.
+
+- 2026-11-13: wild larva brood (`Raid.stand`) never retreats and engages the nearest truck within the raid leash (was 120 m, no Engage), so hatched ants no longer idle/flee.

@@ -59,6 +59,7 @@ public partial class AnthillSystem
         r.giants = giants;
         r.giantKind = giantKind;
         r.shields = shields;
+        r.stand = !elite;
         r.waypoint = NextWaypoint(pos, true);
         // Go for the nearest truck at once.
         TruckEntity best = null;
@@ -69,10 +70,12 @@ public partial class AnthillSystem
             float d = FlatDistance(t.transform.position, pos);
             if (d < bd) { bd = d; best = t; }
         }
-        if (best != null && bd < 120f)
+        // Any truck inside the raid leash (not just 120 m): a brood facing away would otherwise never notice it.
+        if (best != null && bd < settings.raidLeashRadius * settings.combatSightMul)
         {
             r.aggro = true;
             r.targetTruckId = best.Id;
+            Engage(r, r.position);
         }
     }
 

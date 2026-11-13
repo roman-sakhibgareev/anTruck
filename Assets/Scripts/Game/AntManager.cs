@@ -246,7 +246,7 @@ public partial class AntManager : MonoBehaviour
     [Tooltip("Chasing ants run to where the truck will be in at most this many seconds.")]
     public float maxLeadTime = 2.5f;
     [Tooltip("Ants of a surrounding pack fan out up to this many degrees off the straight line, others up to flankSpread.")]
-    public float surroundSpread = 70f;
+    public float surroundSpread = 40f;
     public float flankSpread = 20f;
     [Header("Wavy march / strafing")]
     [Tooltip("Travelling groups snake sideways by up to this many metres (whole group, sine); charges stay straight.")]
@@ -1534,10 +1534,13 @@ public partial class AntManager : MonoBehaviour
         if (dir.sqrMagnitude < 0.01f) dir = Flat(closest - a.position);
         dir.Normalize();
         float spread = a.group != null && a.group.tactic == AntTactic.Surround ? surroundSpread : flankSpread;
-        float k = Mathf.Clamp01((dist - 8f) / 30f);
+        // Fan out only at long range (full spread from 60 m, straight under 25 m): a wide angle close in looked like running sideways.
+        float k = Mathf.Clamp01((dist - 25f) / 35f);
         // A truck as fast as the ant cannot be fanned out on: straight pursuit, no parallel run.
         k *= Mathf.Clamp01((a.role.RunSpeed - truck.Speed) / Mathf.Max(a.role.RunSpeed, 0.1f) * 2f);
-        dir = Quaternion.Euler(0f, FlankSide(a) * spread * k, 0f) * dir;
+        float flank = FlankSide(a) * spread * k;
+        dir = Quaternion.Euler(0f, flank, 0f) * dir;
+        dir *= Mathf.Min(1.3f, 1f / Mathf.Max(0.01f, Mathf.Cos(flank * Mathf.Deg2Rad)));   // the diagonal costs no progress
         // Dodge: only an ant that a real round is flying at sidesteps off its line (and keeps that
         // side for a moment, no flip-flopping). The run is sped up so the diagonal costs no progress.
         // Only ants of a group that was just hit, and only the ones with the reflex (a fixed share
