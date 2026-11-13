@@ -15,6 +15,20 @@ public partial class BaseWindow
         }
     }
 
+    static BaseIcon AmmoIcon(AmmoType a)
+    {
+        switch (a)
+        {
+            case AmmoType.Explosive: return BaseIcon.AmmoExplosive;
+            case AmmoType.Piercing: return BaseIcon.AmmoPiercing;
+            case AmmoType.Poison: return BaseIcon.AmmoPoison;
+            case AmmoType.Fire: return BaseIcon.AmmoFire;
+            case AmmoType.Electric: return BaseIcon.AmmoElectric;
+            case AmmoType.Frozen: return BaseIcon.AmmoFrozen;
+            default: return BaseIcon.Ammo;
+        }
+    }
+
     static BaseIcon KindIcon(StructureKind kind)
     {
         switch (kind)
@@ -312,7 +326,7 @@ public partial class BaseWindow
             int price = AmmoInfo.TowerPrice(ammo);
             var badge = current ? Badge.Owned : owned ? Badge.Available : Afford(price);
             string badgeText = current ? "ЗАРЯЖЕНО" : owned ? "КУПЛЕНО" : badge == Badge.Available ? "ДОСТУПНО" : "НЕ ХВАТАЕТ БИО";
-            var card = Card(BaseIcon.Ammo, AmmoInfo.Name(ammo), badge, badgeText, D(AmmoInfo.Name(ammo), AmmoInfo.Description(ammo)), 104f);
+            var card = Card(AmmoIcon(ammo), AmmoInfo.Name(ammo), badge, badgeText, D(AmmoInfo.Name(ammo), AmmoInfo.Description(ammo)), 104f);
             Line(SovietUI.Rich.Mute(AmmoInfo.Description(ammo)));
             var a = ammo;
             string label = current ? "Заряжено" : owned ? "Зарядить" : $"Купить · {Pr(price)}";

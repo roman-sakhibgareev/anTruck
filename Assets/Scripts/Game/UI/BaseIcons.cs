@@ -3,7 +3,7 @@ using UnityEngine;
 
 // Procedural glyph icons of the base upgrade screen (BaseWindow, Docs/Design/BASE_UPGRADES_UI.md). Each icon is a
 // white 48x48 silhouette built from a few shapes; the card tints it by state. No asset dependence: replace freely.
-public enum BaseIcon { Overview, Repair, Tower, Gun, Ammo, Wall, Garage, Layers, Thorns, Mines, Lamp, Paint, Radar, Camera, Magnet, Command, Uplink, Rocket, Outpost, Survivor, Mission }
+public enum BaseIcon { Overview, Repair, Tower, Gun, Ammo, Wall, Garage, Layers, Thorns, Mines, Lamp, Paint, Radar, Camera, Magnet, Command, Uplink, Rocket, Outpost, Survivor, Mission, AmmoExplosive, AmmoPiercing, AmmoPoison, AmmoFire, AmmoElectric, AmmoFrozen }
 
 public static class BaseIcons
 {
@@ -97,8 +97,8 @@ public static class BaseIcons
                 return Box(x, y, .1f, .12f, .9f, .26f) || Box(x, y, .1f, .43f, .9f, .57f) || Box(x, y, .1f, .74f, .9f, .88f);
             case BaseIcon.Thorns:       // spikes
                 return Box(x, y, .06f, .1f, .94f, .22f) || Tri(x, y, .08f, .22f, .3f, .22f, .19f, .8f) || Tri(x, y, .39f, .22f, .61f, .22f, .5f, .8f) || Tri(x, y, .7f, .22f, .92f, .22f, .81f, .8f);
-            case BaseIcon.Mines:        // mine with prongs
-                return Disc(x, y, .5f, .45f, .26f) || Box(x, y, .44f, .7f, .56f, .88f) || Seg(x, y, .2f, .2f, .12f, .12f, .05f) || Seg(x, y, .8f, .2f, .88f, .12f, .05f) || Seg(x, y, .5f, .15f, .5f, .06f, .05f);
+            case BaseIcon.Mines:        // landmine: flat dome on a base, pressure button on top
+                return Box(x, y, .06f, .2f, .94f, .36f) || (Disc(x, y, .5f, .36f, .36f) && y >= .36f) || Box(x, y, .4f, .7f, .6f, .82f);
             case BaseIcon.Lamp:         // bulb
                 return Disc(x, y, .5f, .6f, .27f) || Box(x, y, .4f, .12f, .6f, .34f);
             case BaseIcon.Paint:        // drop
@@ -119,6 +119,21 @@ public static class BaseIcons
                 return Box(x, y, .22f, .08f, .3f, .92f) || Tri(x, y, .3f, .9f, .3f, .5f, .85f, .7f);
             case BaseIcon.Survivor:     // person
                 return Disc(x, y, .5f, .75f, .15f) || Box(x, y, .3f, .12f, .7f, .55f) && Disc(x, y, .5f, .2f, .5f);
+            case BaseIcon.AmmoExplosive: // small bullet with a blast star
+                return Box(x, y, .12f, .38f, .34f, .7f) || Tri(x, y, .12f, .7f, .34f, .7f, .23f, .86f) || Box(x, y, .08f, .38f, .38f, .44f)
+                    || Disc(x, y, .68f, .5f, .13f) || Seg(x, y, .68f, .5f, .68f, .92f, .045f) || Seg(x, y, .68f, .5f, .68f, .08f, .045f) || Seg(x, y, .68f, .5f, .94f, .5f, .045f)
+                    || Seg(x, y, .68f, .5f, .42f, .5f, .045f) || Seg(x, y, .68f, .5f, .87f, .69f, .04f) || Seg(x, y, .68f, .5f, .87f, .31f, .04f);
+            case BaseIcon.AmmoPiercing:  // arrow-pointed bullet with a line through
+                return Seg(x, y, .06f, .5f, .94f, .5f, .04f) || (Box(x, y, .22f, .4f, .6f, .6f) || Tri(x, y, .6f, .6f, .6f, .4f, .86f, .5f)) || Box(x, y, .16f, .37f, .24f, .63f);
+            case BaseIcon.AmmoPoison:    // drop with bubbles
+                return Disc(x, y, .42f, .34f, .24f) || Tri(x, y, .21f, .42f, .63f, .42f, .42f, .84f) || Disc(x, y, .78f, .68f, .09f) || Disc(x, y, .72f, .46f, .06f);
+            case BaseIcon.AmmoFire:      // flame
+                return (Disc(x, y, .5f, .34f, .27f) || Tri(x, y, .24f, .42f, .76f, .42f, .52f, .92f) || Tri(x, y, .3f, .45f, .5f, .45f, .22f, .78f)) && !(Disc(x, y, .5f, .3f, .1f) || Tri(x, y, .42f, .3f, .58f, .3f, .5f, .55f));
+            case BaseIcon.AmmoElectric:  // lightning bolt
+                return Tri(x, y, .56f, .94f, .22f, .48f, .5f, .48f) || Tri(x, y, .46f, .06f, .78f, .54f, .5f, .54f) || Box(x, y, .38f, .46f, .62f, .56f);
+            case BaseIcon.AmmoFrozen:    // snowflake
+                return Seg(x, y, .5f, .08f, .5f, .92f, .04f) || Seg(x, y, .13f, .29f, .87f, .71f, .04f) || Seg(x, y, .13f, .71f, .87f, .29f, .04f)
+                    || Seg(x, y, .5f, .8f, .36f, .92f, .035f) || Seg(x, y, .5f, .8f, .64f, .92f, .035f) || Seg(x, y, .5f, .2f, .36f, .08f, .035f) || Seg(x, y, .5f, .2f, .64f, .08f, .035f) || Disc(x, y, .5f, .5f, .1f);
             default:                    // Mission: scroll with a mark
                 return Box(x, y, .2f, .1f, .8f, .9f) && !(Box(x, y, .3f, .66f, .7f, .72f) || Box(x, y, .3f, .46f, .7f, .52f) || Box(x, y, .3f, .26f, .55f, .32f));
         }
