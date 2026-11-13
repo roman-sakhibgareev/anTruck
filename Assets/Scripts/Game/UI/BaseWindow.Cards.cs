@@ -13,6 +13,8 @@ public partial class BaseWindow
     const float CardH = 124f, ButtonH = 72f, PairH = 50f, BuyW = 250f, LookW = 130f;
 
     bool stickyUsed;
+    readonly HashSet<string> seenGroupInit = new HashSet<string>();
+    readonly HashSet<string> expanded = new HashSet<string>();   // open weapon groups of the towers page
     Transform curCol;
     readonly List<Text> buyLabels = new List<Text>(), pairLabels = new List<Text>(), lookLabels = new List<Text>();
 
@@ -96,9 +98,11 @@ public partial class BaseWindow
             Color bg = badge == Badge.Available ? SovietUI.Amber : badge == Badge.Owned ? new Color(0.30f, 0.46f, 0.22f) : badge == Badge.Locked ? new Color(0.50f, 0.14f, 0.10f) : badge == Badge.Poor ? new Color(0.42f, 0.38f, 0.26f) : new Color(0.26f, 0.28f, 0.22f);
             var plateB = UIFactory.Image("Badge", titleRow.transform, bg);
             plateB.raycastTarget = false;
-            Fit(plateB.gameObject, 160f, 26f, 0f);
+            Fit(plateB.gameObject, Mathf.Max(160f, 13f * badgeText.Length + 28f), 26f, 0f);   // one line: width follows the text
             var t = SovietUI.Body("BadgeText", plateB.transform, SovietUI.Size.Small, TextAnchor.MiddleCenter, badge == Badge.Available ? SovietUI.Ink : SovietUI.Cream);
             t.text = badgeText;
+            t.horizontalOverflow = HorizontalWrapMode.Overflow;
+            t.verticalOverflow = VerticalWrapMode.Overflow;
             SovietUI.Fit(t, SovietUI.Size.Hint);
             UIFactory.Stretch(t.rectTransform);
         }
@@ -151,6 +155,26 @@ public partial class BaseWindow
         SovietUI.Fit(label, SovietUI.Size.Small);
         lookLabels.Add(label);
         Fit(button.gameObject, LookW, ButtonH, 0f);
+    }
+
+    // Empty slot where Look would be, so cards with and without a preview button keep the same column widths.
+    void LookGap(Transform card)
+    {
+        var go = new GameObject("LookGap", typeof(RectTransform));
+        go.transform.SetParent(card, false);
+        Fit(go, LookW, ButtonH, 0f);
+    }
+
+    // Collapsible group header (a full-width button): click toggles the group.
+    bool GroupHeader(string key, string title, string note, int count)
+    {
+        bool open = expanded.Contains(key);
+        var row = Row(52f);
+        var b = SovietUI.FlatButton("Group_" + key, row, () => { if (!expanded.Remove(key)) expanded.Add(key); dirty = true; }, out var label, SovietUI.Size.Row);
+        label.alignment = TextAnchor.MiddleLeft;
+        label.text = (open ? "▼  " : "▶  ") + title + SovietUI.Rich.Mute($"   ({count})") + (string.IsNullOrEmpty(note) ? "" : "   " + note);
+        SovietUI.Fit(label, SovietUI.Size.Small);
+        return open;
     }
 
     // One big button at the end of a card (two lines: action, price). Any success rebuilds the window.

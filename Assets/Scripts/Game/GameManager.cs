@@ -205,6 +205,7 @@ public class GameManager : MonoBehaviour
             else if (CardsPanel.Instance != null && CardsPanel.Instance.Close()) { }
             else if (JournalPanel.Instance != null && JournalPanel.Instance.Close()) { }
             else if (garage.IsOpen) garage.Back();
+            else if (BaseCameras.Active) BaseCameras.Stop();
             else if (menu.CloseTopScreen()) { }
             else if ((pause & PauseReason.LevelUp) == 0) SetPause(PauseReason.Escape, (pause & PauseReason.Escape) == 0);
         }

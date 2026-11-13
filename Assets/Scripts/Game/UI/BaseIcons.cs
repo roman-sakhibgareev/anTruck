@@ -7,17 +7,42 @@ public enum BaseIcon { Overview, Repair, Tower, Gun, Ammo, Wall, Garage, Layers,
 
 public static class BaseIcons
 {
-    const int N = 48;
+    const int N = 96, Probe = 64, Super = 3;
+    const float Fill = 0.86f;       // the longer side of every glyph spans this much of the square: all icons read at one size
     static readonly Dictionary<BaseIcon, Sprite> cache = new Dictionary<BaseIcon, Sprite>();
 
     public static Sprite Get(BaseIcon icon)
     {
         if (cache.TryGetValue(icon, out var s) && s != null) return s;
-        var tex = new Texture2D(N, N, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+
+        // Bounding box of the raw shape, so it can be rescaled and centred.
+        float x0 = 1f, y0 = 1f, x1 = 0f, y1 = 0f;
+        for (int j = 0; j < Probe; j++)
+            for (int i = 0; i < Probe; i++)
+            {
+                float fx = (i + 0.5f) / Probe, fy = (j + 0.5f) / Probe;
+                if (!Shape(icon, fx, fy)) continue;
+                x0 = Mathf.Min(x0, fx); x1 = Mathf.Max(x1, fx);
+                y0 = Mathf.Min(y0, fy); y1 = Mathf.Max(y1, fy);
+            }
+        if (x1 < x0) { x0 = y0 = 0f; x1 = y1 = 1f; }
+        float size = Mathf.Max(x1 - x0, y1 - y0, 0.2f), scale = Fill / size;
+        float cx = (x0 + x1) * 0.5f, cy = (y0 + y1) * 0.5f;
+
+        var tex = new Texture2D(N, N, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
         var px = new Color32[N * N];
         for (int y = 0; y < N; y++)
             for (int x = 0; x < N; x++)
-                px[y * N + x] = Shape(icon, x / (float)(N - 1), y / (float)(N - 1)) ? new Color32(255, 255, 255, 255) : new Color32(255, 255, 255, 0);
+            {
+                int hit = 0;
+                for (int sy = 0; sy < Super; sy++)
+                    for (int sx = 0; sx < Super; sx++)
+                    {
+                        float u = (x + (sx + 0.5f) / Super) / N - 0.5f, v = (y + (sy + 0.5f) / Super) / N - 0.5f;
+                        if (Shape(icon, cx + u / scale, cy + v / scale)) hit++;
+                    }
+                px[y * N + x] = new Color32(255, 255, 255, (byte)(255 * hit / (Super * Super)));
+            }
         tex.SetPixels32(px);
         tex.Apply();
         s = Sprite.Create(tex, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f), 100f);

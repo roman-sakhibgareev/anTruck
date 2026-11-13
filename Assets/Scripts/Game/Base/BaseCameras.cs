@@ -168,15 +168,17 @@ public class BaseCameras : MonoBehaviour
         var prev = GUI.color;
         float w = Screen.width, h = Screen.height, s = Mathf.Max(1f, h / 1080f);
         bool rec = Mathf.Repeat(Time.unscaledTime, 1.2f) < 0.7f;
-        var style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(28f * s), fontStyle = FontStyle.Bold };
+        var style = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(28f * s), fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+        string title = (rec ? "● " : "  ") + "ЗАП  " + Installed(index).name + $"  ({index + 1}/{InstalledCount()})";
+        float y = h * 0.14f;   // centred and below the top HUD row, so it does not cover the HUD
         GUI.color = new Color(0f, 0f, 0f, 0.7f);
-        GUI.Label(new Rect(41f * s, 41f * s, w, 50f * s), (rec ? "● " : "  ") + "ЗАП  " + Installed(index).name + $"  ({index + 1}/{InstalledCount()})", style);
+        GUI.Label(new Rect(1f * s, y + 1f * s, w, 44f * s), title, style);
         GUI.color = new Color(1f, rec ? 0.35f : 0.9f, rec ? 0.3f : 0.85f, 1f);
-        GUI.Label(new Rect(40f * s, 40f * s, w, 50f * s), (rec ? "● " : "  ") + "ЗАП  " + Installed(index).name + $"  ({index + 1}/{InstalledCount()})", style);
+        GUI.Label(new Rect(0f, y, w, 44f * s), title, style);
         GUI.color = new Color(0.9f, 0.9f, 0.85f, 0.85f);
         style.fontSize = Mathf.RoundToInt(22f * s);
         style.fontStyle = FontStyle.Normal;
-        GUI.Label(new Rect(40f * s, 80f * s, w, 40f * s), "P — следующая камера, после последней — назад к грузовику", style);
+        GUI.Label(new Rect(0f, y + 42f * s, w, 36f * s), "P — следующая камера, Esc — назад к грузовику", style);
         GUI.color = prev;
     }
 

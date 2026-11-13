@@ -69,6 +69,7 @@ public partial class BaseWindow
         Fill(defF, SovietUI.Amber);
         Line($"Развитие {devCur}/{devMax}");
         Fill(devF, SovietUI.Good);
+        summary.GetComponent<BaseHover>().click = () => SelectPlace(0, -1);
         Buy(summary, damagedKinds > 0 ? $"Починить всё\n{Pr(repairTotal)}" : "Всё цело", damagedKinds > 0 && Storage >= repairTotal, RepairAll);
 
         Heading("Оборона");
@@ -78,8 +79,8 @@ public partial class BaseWindow
         OverviewRow(BaseIcon.Tower, "Башни", 1, tdead > 0 ? Badge.Locked : Badge.Info, tdead > 0 ? $"РАЗРУШЕНО: {tdead}" : "В СТРОЮ",
             $"Орудие и патроны покупаются для каждой башни отдельно. Башен: {tn}, разрушено: {tdead}.", $"Башен: {tn}, разрушено: {tdead}", 0, 0);
         int wt = d.WallTier, wmax = d.MaxWallTier;
-        Tiered(BaseIcon.Wall, "Стены", 2, wt, wmax, wt >= wmax ? 0 : d.WallTierDef(wt + 1).price, $"Mk{wt}: {BaseDefense.WallTierName(wt)}", "Тир периметровых стен: прочность сегмента растёт с каждым уровнем.");
-        Tiered(BaseIcon.Garage, "Ангар", 2, d.GarageTier, BaseDefense.MaxGarageTier, d.settings.garageMk2Price, $"Mk{d.GarageTier}", "Ангар — цель налётов: проиграть можно, потеряв его. Mk2 прочнее и даёт новые стены.");
+        Tiered(BaseIcon.Wall, "Стены", 2, wt, wmax, wt >= wmax ? 0 : d.WallTierDef(wt + 1).price, $"Mk{wt}: {BaseDefense.WallTierName(wt)}", "Тир периметровых стен: прочность сегмента растёт с каждым уровнем.", 1);
+        Tiered(BaseIcon.Garage, "Ангар", 2, d.GarageTier, BaseDefense.MaxGarageTier, d.settings.garageMk2Price, $"Mk{d.GarageTier}", "Ангар — цель налётов: проиграть можно, потеряв его. Mk2 прочнее и даёт новые стены.", 1);
         Tiered(BaseIcon.Layers, "Слои стен", 2, d.WallLayers, BaseUpgrades.MaxLayers, d.WallLayers >= BaseUpgrades.MaxLayers ? 0 : BaseUpgrades.LayerPrice[d.WallLayers], BaseUpgrades.LayerName(d.WallLayers), "Дополнительные кольца стен снаружи.");
         Tiered(BaseIcon.Thorns, "Шипы и проволока", 2, d.ThornTier, BaseUpgrades.MaxThorns, d.ThornTier >= BaseUpgrades.MaxThorns ? 0 : BaseUpgrades.ThornPrice[d.ThornTier], BaseUpgrades.ThornName(d.ThornTier), "Урон муравьям у стены, с проволокой — ещё и замедление.");
         if (d.Mines != null)
@@ -114,19 +115,20 @@ public partial class BaseWindow
     }
 
     // Overview row for an upgrade with a tier ladder; badge shows maxed / affordable / short of bio.
-    void Tiered(BaseIcon icon, string title, int page, int cur, int max, int nextPrice, string status, string detail)
+    void Tiered(BaseIcon icon, string title, int page, int cur, int max, int nextPrice, string status, string detail, int baseline = 0)
     {
         bool maxed = cur >= max;
         var badge = maxed ? Badge.Owned : Afford(nextPrice);
         string text = maxed ? "МАКСИМУМ" : badge == Badge.Available ? $"ДАЛЕЕ: {nextPrice} БИО" : $"НУЖНО {nextPrice} БИО";
-        OverviewRow(icon, title, page, badge, text, detail, status, cur, max);
+        OverviewRow(icon, title, page, badge, text, detail, status, cur, max, baseline);
     }
 
-    void OverviewRow(BaseIcon icon, string title, int page, Badge badge, string badgeText, string detail, string status, int cur, int max)
+    void OverviewRow(BaseIcon icon, string title, int page, Badge badge, string badgeText, string detail, string status, int cur, int max, int baseline = 0)
     {
         var card = Card(icon, title, badge, badgeText, D(title, detail), 100f);
         Line(status);
-        Pips(cur, max);
+        Pips(cur - baseline, max - baseline);
+        card.GetComponent<BaseHover>().click = () => SelectPlace(page, -1);
         Buy(card, "Открыть", true, () => { SelectPlace(page, -1); return false; }, 150f);
     }
 
@@ -246,7 +248,22 @@ public partial class BaseWindow
         useSticky = false;
 
         Heading("Орудие");
-        foreach (var part in towers.Weapons())
+        var groupOrder = new List<TruckPart>();
+        var groups = new Dictionary<TruckPart, List<TruckPart>>();
+        foreach (var gp in towers.Weapons())
+        {
+            var gr = gp.Root;
+            if (!groups.TryGetValue(gr, out var gl)) { gl = new List<TruckPart>(); groups[gr] = gl; groupOrder.Add(gr); }
+            gl.Add(gp);
+        }
+        foreach (var gr in groupOrder)
+        {
+            var members = groups[gr];
+            bool hasInstalled = members.Contains(tw.part);
+            string gkey = "wg_" + gr.id;
+            if (hasInstalled && seenGroupInit.Add(tower + gkey)) expanded.Add(gkey);
+            if (!GroupHeader(gkey, gr.displayName, hasInstalled ? SovietUI.Rich.Ok("на башне " + (tower + 1)) : "", members.Count)) continue;
+        foreach (var part in members)
         {
             var w = part.weapon;
             bool installed = tw.part == part;
@@ -269,6 +286,7 @@ public partial class BaseWindow
             Line($"урон {SovietUI.Rich.Hi(perShot.ToString("0.#"))} x {shots:0.0}/с");
             Line(lockWhy != null ? SovietUI.Rich.Bad(lockWhy) : $"дальность {range} м");
             string partId = part.id;
+            if (!canBuy) LookGap(card);
             if (canBuy)
             {
                 int ti = tower;
@@ -281,6 +299,7 @@ public partial class BaseWindow
             Pair(card,
                 installed ? "Установлено" : $"На башню {tower + 1} · {Pr(price)}", canBuy && Storage >= price, () => WorldActions.TrySetTowerGun(PlayerId, tower, partId),
                 rest == 0 ? "Везде" : $"На все ({rest}) · {Pr(rest * price)}", rest > 0 && lockWhy == null && Storage >= rest * price, () => SetAll(captured));
+        }
         }
 
         Heading("Патроны для башни " + (tower + 1));
@@ -358,7 +377,7 @@ public partial class BaseWindow
             D("Стены", $"{BaseDefense.WallTierName(wt)}. {stats}. Улучшение действует на весь периметр и ворота."));
         Line(BaseDefense.WallTierName(wt));
         Line(stats);
-        Pips(wt, wmax);
+        Pips(wt - 1, wmax - 1);   // stock tier = empty bar, like every other upgrade
         if (!maxed) Look(tierCard, BasePreview.Kind.Walls, -1, $"Стены Mk{wt + 1}", tierPrice, () => true, () => WorldActions.TryUpgradeWalls(PlayerId), () => d.SetWallTier(wt + 1));
         Buy(tierCard, maxed ? "Максимум" : $"Стены Mk{wt + 1}\n{Pr(tierPrice)}", !maxed && storage >= tierPrice, () => WorldActions.TryUpgradeWalls(PlayerId));
 
@@ -371,7 +390,7 @@ public partial class BaseWindow
         var garageCard = Card(BaseIcon.Garage, $"Ангар Mk{gt} / Mk{BaseDefense.MaxGarageTier}", gMaxed ? Badge.Owned : Afford(gPrice), gMaxed ? "МАКСИМУМ" : storage >= gPrice ? "ДОСТУПНО" : "НЕ ХВАТАЕТ БИО",
             D("Ангар", gStats + ". Улучшение даёт и новые стены вокруг ангара. Ангар — цель налётов."));
         Line(gStats);
-        Pips(gt, BaseDefense.MaxGarageTier);
+        Pips(gt - 1, BaseDefense.MaxGarageTier - 1);
         if (!gMaxed) Look(garageCard, BasePreview.Kind.Garage, -1, "Ангар Mk2", gPrice, () => true, () => WorldActions.TryUpgradeGarage(PlayerId), () => d.SetGarageTier(gt + 1));
         Buy(garageCard, gMaxed ? "Максимум" : $"Ангар Mk{gt + 1}\n{Pr(gPrice)}", !gMaxed && storage >= gPrice, () => WorldActions.TryUpgradeGarage(PlayerId));
 
