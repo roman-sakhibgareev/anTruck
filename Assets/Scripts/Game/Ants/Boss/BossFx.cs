@@ -322,6 +322,7 @@ public static class BossFx
         var go = new GameObject("BossPuff");
         go.transform.position = at;
         var ps = go.AddComponent<ParticleSystem>();
+        ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);   // a new system auto-plays; the duration can't be set then
         var main = ps.main;
         main.duration = 0.3f; main.loop = false; main.playOnAwake = false;
         main.startLifetime = new ParticleSystem.MinMaxCurve(life * 0.6f, life);

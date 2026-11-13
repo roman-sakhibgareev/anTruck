@@ -94,6 +94,8 @@ public partial class BossActor : MonoBehaviour
         foreach (var c in model.GetComponentsInChildren<Collider>()) Destroy(c);
         rig = new BossRig();
         rig.Init(model.transform);
+        rig.OnFootfall = Footfall;
+        emergeT = EmergeTime;
         FindMarkers();
 
         float totalMod = d.coreHp * d.moduleHpFactor;
@@ -192,6 +194,12 @@ public partial class BossActor : MonoBehaviour
                 if (m.broken && Mathf.Abs(Mathf.DeltaAngle(ang, m.centerAngle)) <= m.def.halfAngle) mult = Mathf.Max(mult, m.def.exposed);
             core = amount * mult;
         }
+        // A heavy blow (rocket, shell: 1%+ of the pool in one hit) rocks the body.
+        if (core > CoreMax * 0.01f && Time.time >= nextFlinch && !AntManager.BypassDisc)
+        {
+            nextFlinch = Time.time + 0.35f;
+            rig.Flinch(-d, Mathf.Clamp(core / (CoreMax * 0.04f), 0.25f, 0.8f));
+        }
         // Phase gate: the core stops at the next threshold, then the roar and the new phase begin.
         int phases = def.phaseAt.Length;
         if (Phase < phases && !Transitioning)
@@ -226,6 +234,7 @@ public partial class BossActor : MonoBehaviour
         Sfx.Play(Sfx.Id.ExplosionSmall, at);
         BossFx.Puff(at, new Color(0.9f, 0.8f, 0.5f), 40, 9f, 0.9f, 1.1f);
         var cam = GameManager.Instance.cameraFollow; if (cam != null) cam.Shake(0.35f);
+        rig.Flinch(Flat(Pos - at), 1f);
         if (m.node != null) DetachGib(m.node, at);
         if (m.def.burst)
         {
@@ -243,6 +252,7 @@ public partial class BossActor : MonoBehaviour
 
     void DetachGib(Transform node, Vector3 at)
     {
+        rig.Release(node);
         node.SetParent(null, true);
         var rb = node.gameObject.AddComponent<Rigidbody>();
         rb.mass = 40f;
@@ -437,6 +447,7 @@ public partial class BossActor : MonoBehaviour
         float a = Vector3.SignedAngle(heading, dir, Vector3.up);
         float step = Mathf.Clamp(a, -degPerSec * dt, degPerSec * dt);
         turnRate = step / Mathf.Max(0.0001f, dt);
+        steered = true;
         heading = Quaternion.Euler(0f, step, 0f) * heading;
     }
 
@@ -480,11 +491,51 @@ public partial class BossActor : MonoBehaviour
         float windup = attackActive ? Mathf.Clamp01(attackT / Mathf.Max(0.01f, curAtk.windup)) : 0f;
         ApplyPose(windup, strikeFlash);
         strikeFlash = Mathf.MoveTowards(strikeFlash, 0f, 3f * dt);
-        rig.Tick(dt, walkSpeedNow, turnRate, heading, windup, strikeFlash, Mathf.Clamp01(Phase / 2f));
+        Vector3 look = target != null && target.IsAlive ? Flat(target.transform.position - Pos) : Vector3.zero;
+        rig.Tick(dt, walkSpeedNow, steered ? turnRate : 0f, look, windup, strikeFlash, Mathf.Clamp01(Phase / 2f));
+        steered = false;
+        Emerge(dt);
     }
 
     void ApplyPose(float windup, float strike) { }
     float strikeFlash;
+    bool steered;
+    float nextFlinch;
+
+    // ---------- animation hooks ----------
+
+    const float EmergeTime = 1.4f;
+    float emergeT;
+    float stepSfxT;
+
+    // Just hatched: the model rises out of the ground and unfolds to full size with a small overshoot.
+    void Emerge(float dt)
+    {
+        if (emergeT <= 0f || model == null) return;
+        emergeT = Mathf.Max(0f, emergeT - dt);
+        float k = 1f - emergeT / EmergeTime;
+        float grow = 1f - Mathf.Pow(1f - k, 3f);
+        float over = Mathf.Sin(k * Mathf.PI) * 0.08f;
+        model.transform.localScale = Vector3.one * def.bodyScale * (0.55f + 0.45f * grow + over);
+        model.transform.localPosition = Vector3.down * def.centerHeight * 0.9f * (1f - grow);
+        if (emergeT <= 0f) { model.transform.localScale = Vector3.one * def.bodyScale; model.transform.localPosition = Vector3.zero; }
+        else if (Random.value < 0.4f) BossFx.Puff(Pos + Random.insideUnitSphere * def.hitRadius, new Color(0.42f, 0.33f, 0.22f), 4, 5f, 0.9f, 0.9f);
+    }
+
+    // A foot came down (BossRig): dust, and the ground shakes under the heavy ones.
+    void Footfall(Vector3 at, float weight)
+    {
+        var cam = GameManager.Instance.cameraFollow;
+        var view = Camera.main;
+        if (view != null && (view.transform.position - at).sqrMagnitude > 160f * 160f) return;
+        float size = Mathf.Clamp(def.hitRadius * 0.16f * weight, 0.25f, 1.6f);
+        at.y = GameManager.Instance.ants.GroundHeight(at) + 0.1f;
+        ImpactFx.Puff(at, size * 2.2f, new Color(0.47f, 0.4f, 0.3f, 0.7f), 3, size * 1.2f, 0.5f, 0.9f);
+        if (def.hitRadius < 4f || weight < 0.6f) return;
+        // Colossus steps: a thud and a small shake when a truck is close.
+        if (cam != null && target != null && Flat(target.transform.position - at).sqrMagnitude < 45f * 45f) cam.Shake(0.07f * weight);
+        if (Time.time >= stepSfxT) { stepSfxT = Time.time + 0.22f; Sfx.Play(Sfx.Id.Squash, at, 0.35f * weight, 0.5f); }
+    }
 
     // ---------- truck contact ----------
 
@@ -706,16 +757,33 @@ public partial class BossActor : MonoBehaviour
         float t = 0f;
         Quaternion r0 = transform.rotation;
         Vector3 p0 = transform.position;
-        while (t < 3f)
+        float side = Random.value < 0.5f ? -1f : 1f;
+        bool landed = false;
+        while (t < 4.5f)
         {
-            t += Time.deltaTime;
-            float k = t / 3f;
-            transform.rotation = r0 * Quaternion.Euler(0f, 0f, Mathf.Lerp(0f, 28f, k));
-            transform.position = p0 + Vector3.down * Mathf.Lerp(0f, def.centerHeight * 0.55f, k);
+            float dt = Time.deltaTime;
+            t += dt;
+            rig.TickDeath(dt);
+            // Stagger for a beat, then the legs give way: the body drops fast, hits the ground and settles on its side.
+            float stagger = Mathf.Clamp01(t / 0.7f);
+            float fall = Mathf.Clamp01((t - 0.7f) / 0.75f);
+            float drop = fall * fall;
+            float settle = Mathf.Clamp01((t - 1.45f) / 1.2f);
+            float wobble = Mathf.Sin(t * 22f) * 2.5f * (1f - stagger) + Mathf.Sin(settle * Mathf.PI * 3f) * 3f * (1f - settle);
+            transform.rotation = r0 * Quaternion.Euler(-4f * stagger + 4f * drop, 0f, side * (6f * stagger + 16f * drop + 6f * settle) + wobble);
+            transform.position = p0 + Vector3.down * (def.centerHeight * 0.5f * drop);
+            if (!landed && fall >= 1f)
+            {
+                landed = true;
+                BossFx.Shockwave(p0, def.hitRadius * 3f, 0.7f, new Color(0.6f, 0.5f, 0.4f), 0.2f);
+                BossFx.Puff(p0, new Color(0.45f, 0.36f, 0.26f), 60, 10f, 1.4f, 1.6f, 0.5f, def.hitRadius);
+                Sfx.Play(Sfx.Id.ExplosionSmall, p0, 0.8f, 0.5f);
+                var cam = GameManager.Instance.cameraFollow; if (cam != null) cam.Shake(0.6f);
+            }
             if (Random.value < 0.25f) BossFx.Puff(p0 + Random.insideUnitSphere * def.hitRadius, new Color(0.4f, 0.3f, 0.2f), 5, 4f, 0.8f, 0.9f);
             yield return null;
         }
-        yield return new WaitForSeconds(16f);
+        yield return new WaitForSeconds(15f);
         Destroy(gameObject);
     }
 

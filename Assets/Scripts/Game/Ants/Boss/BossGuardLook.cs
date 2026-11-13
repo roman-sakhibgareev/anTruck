@@ -21,6 +21,29 @@ public static class BossGuardLook
         go.name = "GuardParts";
         go.SetActive(true);
         a.guardParts = go;
+        var parts = go.GetComponent<BossGuardParts>();
+        parts.Setup();
+        // Head and gaster parts ride their bones (a severed gaster takes its sac along); the rest stays on the body.
+        if (a.limbs != null)
+        {
+            Ride(parts, go.transform.Find(HeadGroup), a.limbs, true);
+            Ride(parts, go.transform.Find(GasterGroup), a.limbs, false);
+        }
+    }
+
+    const string HeadGroup = "HeadGroup", GasterGroup = "GasterGroup";
+
+    // Re-parent a group (authored in the visual root's space) onto a bone, keeping its rest-pose placement whatever the
+    // animation is doing right now.
+    static void Ride(BossGuardParts parts, Transform group, AntLimbRig limbs, bool head)
+    {
+        if (group == null || group.childCount == 0) return;
+        if (!limbs.TryAnchor(head, out var bone, out var restInv)) return;
+        group.SetParent(bone, false);
+        group.localPosition = restInv.GetColumn(3);
+        group.localRotation = restInv.rotation;
+        group.localScale = restInv.lossyScale;
+        parts.Moved(group.gameObject);
     }
 
     // The visual leaves this ant (pool, rig swap): drop the parts and the per-material colour blocks.
@@ -34,10 +57,9 @@ public static class BossGuardLook
     static void RemoveParts(AntManager.Ant a)
     {
         if (a.guardParts == null) return;
-        // Off the visual at once (Destroy is end-of-frame; the pooled visual may be reused this frame).
-        a.guardParts.SetActive(false);
-        a.guardParts.transform.SetParent(null, false);
-        Object.Destroy(a.guardParts);
+        var parts = a.guardParts.GetComponent<BossGuardParts>();
+        if (parts != null) parts.RemoveAll();
+        else Object.Destroy(a.guardParts);
         a.guardParts = null;
     }
 
@@ -137,9 +159,24 @@ public static class BossGuardLook
             holder = h.transform;
         }
         t = new GameObject("Guard_" + g.nameRu);
+        t.AddComponent<BossGuardParts>();
         t.transform.SetParent(holder, false);
         Build(t.transform, g, role != null ? role.modelSize : new Vector3(6f, 2.6f, 6.7f));
         templates[g] = t;
+        return t;
+    }
+
+    // Part groups: HeadGroup / GasterGroup ride the head and gaster bones (Attach); "Pulse*", "Leg*", "Scythe*" nodes are
+    // animated by BossGuardParts. Everything is authored in the visual root's space (model units).
+    static Transform Group(Transform parent, string name, Vector3 pos)
+    {
+        var t = parent.Find(name);
+        if (t == null)
+        {
+            t = new GameObject(name).transform;
+            t.SetParent(parent, false);
+        }
+        t.localPosition = pos;
         return t;
     }
 
@@ -148,73 +185,82 @@ public static class BossGuardLook
         float W = size.x, H = size.y, L = size.z;
         Color c = g.accent;
         var p = g.parts;
+        var head = Group(root, HeadGroup, Vector3.zero);
+        var gaster = Group(root, GasterGroup, Vector3.zero);
         if ((p & GuardPart.Plates) != 0)
         {
-            Piece(root, PrimitiveType.Sphere, new Vector3(0f, H * 0.66f, -L * 0.04f), new Vector3(W * 0.5f, H * 0.2f, L * 0.32f), Vector3.zero, c);
-            Piece(root, PrimitiveType.Sphere, new Vector3(0f, H * 0.62f, -L * 0.27f), new Vector3(W * 0.46f, H * 0.18f, L * 0.3f), new Vector3(-8f, 0f, 0f), c * 0.85f);
+            Part(gaster, BossGuardMesh.Dome, "Plate1", new Vector3(0f, H * 0.6f, -L * 0.04f), new Vector3(W * 0.52f, H * 0.34f, L * 0.34f), Vector3.zero, c);
+            Part(gaster, BossGuardMesh.Dome, "Plate2", new Vector3(0f, H * 0.56f, -L * 0.27f), new Vector3(W * 0.48f, H * 0.3f, L * 0.32f), new Vector3(-8f, 0f, 0f), c * 0.85f);
         }
         if ((p & GuardPart.Plate) != 0)
-            Piece(root, PrimitiveType.Sphere, new Vector3(0f, H * 0.82f, -L * 0.12f), new Vector3(W * 0.5f, H * 0.18f, L * 0.4f), Vector3.zero, c);
+            Part(gaster, BossGuardMesh.Dome, "Plate", new Vector3(0f, H * 0.74f, -L * 0.12f), new Vector3(W * 0.52f, H * 0.3f, L * 0.42f), Vector3.zero, c);
         if ((p & GuardPart.Horn) != 0)
-            Piece(root, PrimitiveType.Capsule, new Vector3(0f, H * 0.72f, L * 0.42f), new Vector3(W * 0.07f, L * 0.09f, W * 0.07f), new Vector3(60f, 0f, 0f), c * 0.7f);
+            Part(head, BossGuardMesh.Spike, "Horn", new Vector3(0f, H * 0.72f, L * 0.42f), new Vector3(W * 0.07f, L * 0.09f, W * 0.07f), new Vector3(60f, 0f, 0f), c * 0.7f);
         if ((p & GuardPart.Sac) != 0)
-            Piece(root, PrimitiveType.Sphere, new Vector3(0f, H * 0.62f, -L * 0.36f), new Vector3(W * 0.42f, H * 0.5f, L * 0.3f), Vector3.zero, c);
+            Part(gaster, BossGuardMesh.Blob, "Pulse_Sac", new Vector3(0f, H * 0.62f, -L * 0.36f), new Vector3(W * 0.42f, H * 0.5f, L * 0.3f), Vector3.zero, c);
         if ((p & GuardPart.EggPod) != 0)
         {
             float e = W * 0.17f;
-            Piece(root, PrimitiveType.Sphere, new Vector3(-W * 0.1f, H * 0.9f, -L * 0.12f), new Vector3(e, e * 0.9f, e * 1.3f), Vector3.zero, c);
-            Piece(root, PrimitiveType.Sphere, new Vector3(W * 0.1f, H * 0.9f, -L * 0.15f), new Vector3(e, e * 0.9f, e * 1.3f), Vector3.zero, c);
-            Piece(root, PrimitiveType.Sphere, new Vector3(0f, H * 0.95f, -L * 0.3f), new Vector3(e, e * 0.9f, e * 1.3f), Vector3.zero, c * 0.95f);
+            Part(gaster, BossGuardMesh.Blob, "Pulse_Egg1", new Vector3(-W * 0.1f, H * 0.9f, -L * 0.12f), new Vector3(e, e * 0.9f, e * 1.3f), Vector3.zero, c);
+            Part(gaster, BossGuardMesh.Blob, "Pulse_Egg2", new Vector3(W * 0.1f, H * 0.9f, -L * 0.15f), new Vector3(e, e * 0.9f, e * 1.3f), Vector3.zero, c);
+            Part(gaster, BossGuardMesh.Blob, "Pulse_Egg3", new Vector3(0f, H * 0.95f, -L * 0.3f), new Vector3(e, e * 0.9f, e * 1.3f), Vector3.zero, c * 0.95f);
         }
         if ((p & GuardPart.Crown) != 0)
             for (int i = -1; i <= 1; i++)
-                Piece(root, PrimitiveType.Capsule, new Vector3(i * W * 0.07f, H * 0.82f, L * 0.36f), new Vector3(W * 0.04f, H * 0.12f, W * 0.04f), new Vector3(-15f, 0f, -i * 25f), g.tint * 0.6f);
+                Part(head, BossGuardMesh.Spike, "Crown" + i, new Vector3(i * W * 0.07f, H * 0.82f, L * 0.36f), new Vector3(W * 0.04f, H * 0.12f, W * 0.04f), new Vector3(-15f, 0f, -i * 25f), g.tint * 0.6f);
         if ((p & GuardPart.SpiderLegs) != 0)
             for (int s = -1; s <= 1; s += 2)
                 for (int k = 0; k < 2; k++)
                 {
                     float z = (k == 0 ? 0.08f : -0.12f) * L;
-                    Piece(root, PrimitiveType.Cube, new Vector3(s * W * 0.42f, H * 0.62f, z), new Vector3(W * 0.5f, H * 0.05f, H * 0.05f), new Vector3(0f, s * (k == 0 ? -20f : 20f), s * -30f), c);
-                    Piece(root, PrimitiveType.Cube, new Vector3(s * W * 0.68f, H * 0.42f, z), new Vector3(H * 0.04f, H * 0.4f, H * 0.04f), new Vector3(0f, 0f, s * 15f), c);
+                    var hip = Group(root, "Leg" + k + (s < 0 ? "L" : "R"), new Vector3(s * W * 0.2f, H * 0.62f, z));
+                    // Upper segment lies outwards and down from the hip, the lower one hangs from its end.
+                    Part(hip, BossGuardMesh.Limb, "Upper", new Vector3(s * W * 0.22f, 0f, 0f), new Vector3(H * 0.06f, W * 0.5f, H * 0.06f), new Vector3(0f, 0f, s * 60f), c);
+                    Part(hip, BossGuardMesh.Limb, "Lower", new Vector3(s * W * 0.48f, -H * 0.2f, 0f), new Vector3(H * 0.05f, H * 0.4f, H * 0.05f), new Vector3(0f, 0f, s * 15f), c * 0.9f);
                 }
         if ((p & GuardPart.Eyes) != 0)
             for (int i = 0; i < 4; i++)
             {
                 float x = (i % 2 == 0 ? -1f : 1f) * W * (i < 2 ? 0.06f : 0.12f);
                 float y = H * (i < 2 ? 0.66f : 0.6f);
-                Piece(root, PrimitiveType.Sphere, new Vector3(x, y, L * 0.46f), Vector3.one * W * 0.045f, Vector3.zero, EyeColor);
+                Part(head, BossGuardMesh.Blob, "Eye" + i, new Vector3(x, y, L * 0.46f), Vector3.one * W * 0.045f, Vector3.zero, EyeColor);
             }
         if ((p & GuardPart.Scythes) != 0)
             for (int s = -1; s <= 1; s += 2)
             {
-                // Mantis arm: an upper bar raised forward, then a long thin blade hanging down and forward.
-                Piece(root, PrimitiveType.Cube, new Vector3(s * W * 0.18f, H * 0.75f, L * 0.4f), new Vector3(W * 0.05f, W * 0.05f, L * 0.3f), new Vector3(-30f, 0f, 0f), c * 0.6f);
-                Piece(root, PrimitiveType.Cube, new Vector3(s * W * 0.18f, H * 0.6f, L * 0.62f), new Vector3(W * 0.03f, H * 0.14f, L * 0.5f), new Vector3(40f, 0f, 0f), c);
+                // Mantis arm from the shoulder: an upper bar raised forward, then a long blade hanging down and forward.
+                var arm = Group(root, "Scythe" + (s < 0 ? "L" : "R"), new Vector3(s * W * 0.18f, H * 0.8f, L * 0.3f));
+                Part(arm, BossGuardMesh.Limb, "Arm", new Vector3(0f, H * 0.05f, L * 0.1f), new Vector3(W * 0.06f, L * 0.3f, W * 0.06f), new Vector3(-120f, 0f, 0f), c * 0.6f);
+                Part(arm, BossGuardMesh.Blade, "Blade", new Vector3(0f, -H * 0.15f, L * 0.32f), new Vector3(W * 0.03f, H * 0.2f, L * 0.5f), new Vector3(40f, 0f, 0f), c);
             }
         if ((p & GuardPart.BoneSpikes) != 0)
             for (int i = 0; i < 4; i++)
             {
                 float z = Mathf.Lerp(0.18f, -0.36f, i / 3f) * L;
-                Piece(root, PrimitiveType.Capsule, new Vector3(0f, H * 0.92f, z), new Vector3(W * 0.06f, H * 0.2f, W * 0.06f), new Vector3(-25f, 0f, 0f), c);
+                Part(gaster, BossGuardMesh.Spike, "Spike" + i, new Vector3(0f, H * 0.92f, z), new Vector3(W * 0.06f, H * 0.2f, W * 0.06f), new Vector3(-25f, 0f, 0f), c);
             }
     }
 
-    static void Piece(Transform root, PrimitiveType type, Vector3 pos, Vector3 scale, Vector3 euler, Color col)
+    static Material partMat;
+
+    static void Part(Transform parent, Mesh mesh, string name, Vector3 pos, Vector3 scale, Vector3 euler, Color col)
     {
-        var go = Ps1Style.Primitive(type);
-        var col3d = go.GetComponent<Collider>();
-        if (col3d != null) Object.DestroyImmediate(col3d);
-        go.name = type.ToString();
-        go.transform.SetParent(root, false);
-        go.transform.localPosition = pos;
-        go.transform.localRotation = Quaternion.Euler(euler);
-        go.transform.localScale = scale;
-        var r = go.GetComponent<Renderer>();
-        if (r != null)
+        var go = new GameObject(name);
+        var t = go.transform;
+        t.SetParent(parent, false);
+        t.localPosition = pos;
+        t.localRotation = Quaternion.Euler(euler);
+        t.localScale = scale;
+        go.AddComponent<MeshFilter>().sharedMesh = mesh;
+        var r = go.AddComponent<MeshRenderer>();
+        if (partMat == null)
         {
-            r.sharedMaterial = Mat(r.sharedMaterial, col);
-            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var prim = Ps1Style.Primitive(PrimitiveType.Cube);
+            partMat = prim.GetComponent<Renderer>().sharedMaterial;
+            Object.DestroyImmediate(prim);
         }
+        r.sharedMaterial = Mat(partMat, col);
+        r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
     }
 
     static Material Mat(Material src, Color c)

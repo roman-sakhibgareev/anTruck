@@ -66,6 +66,9 @@ public class AntLimbRig : MonoBehaviour
                 if (k > 0) gibs[t.name.Substring(k + 6)] = t;
             }
         Matrix4x4 toRoot = transform.worldToLocalMatrix;
+        Anchor(byName, "Head", toRoot, out headBone, out headRestInv);
+        if (headBone == null) Anchor(byName, "Carry_Socket", toRoot, out headBone, out headRestInv);
+        Anchor(byName, "Gaster", toRoot, out gasterBone, out gasterRestInv);
         for (int i = 0; i < limbs.Length; i++)
         {
             var l = new Limb { name = LimbNames[i] };
@@ -74,6 +77,25 @@ public class AntLimbRig : MonoBehaviour
             limbs[i] = l;
         }
         ResetLimbs();
+    }
+
+    // Bones that extras can ride (boss guard parts): the head (Carry_Socket on the optimized model) and the gaster, with the
+    // inverse of their rest pose in the visual root's space (Build runs before the Animator first poses the model).
+    Transform headBone, gasterBone;
+    Matrix4x4 headRestInv, gasterRestInv;
+
+    static void Anchor(Dictionary<string, Transform> byName, string name, Matrix4x4 toRoot, out Transform bone, out Matrix4x4 restInv)
+    {
+        restInv = Matrix4x4.identity;
+        if (byName.TryGetValue(name, out bone)) restInv = (toRoot * bone.localToWorldMatrix).inverse;
+    }
+
+    public bool TryAnchor(bool head, out Transform bone, out Matrix4x4 restInv)
+    {
+        if (!built) Build();
+        bone = head ? headBone : gasterBone;
+        restInv = head ? headRestInv : gasterRestInv;
+        return bone != null;
     }
 
     // A pooled ant starts whole again.
