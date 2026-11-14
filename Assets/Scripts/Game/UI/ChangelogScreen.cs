@@ -92,16 +92,17 @@ public class ChangelogScreen
         {
             if (e.lines.Length == 0) continue;   // empty "next" entry
             string head = e.version == null ? "Следующее обновление" : $"v{e.version}  —  {e.date}";
-            var sb = new StringBuilder(SovietUI.Rich.Hi(head));
-            foreach (var l in e.lines) sb.Append("\n  •  ").Append(l);
-            y = AddBlock(sb.ToString(), y);
+            // One Text per line: a Text (with its shadow copy) over ~65k vertices draws nothing, and "next" is long.
+            y = AddBlock(SovietUI.Rich.Hi(head), y, 8f);
+            foreach (var l in e.lines) y = AddBlock("  •  " + l, y, 6f);
+            y += Gap - 6f;
         }
-        if (blocks.Count == 0) y = AddBlock(SovietUI.Rich.Mute("Пока пусто."), y);
+        if (blocks.Count == 0) y = AddBlock(SovietUI.Rich.Mute("Пока пусто."), y, Gap);
         content.sizeDelta = new Vector2(0f, y);
     }
 
     // Places one entry under the previous ones; returns the new bottom edge.
-    float AddBlock(string text, float y)
+    float AddBlock(string text, float y, float gap)
     {
         var t = SovietUI.Body("Entry", content, SovietUI.Size.Body, TextAnchor.UpperLeft);
         t.supportRichText = true;
@@ -116,6 +117,6 @@ public class ChangelogScreen
         rt.sizeDelta = new Vector2(0f, h);
         rt.anchoredPosition = new Vector2(0f, -y);
         blocks.Add(t);
-        return y + h + Gap;
+        return y + h + gap;
     }
 }
