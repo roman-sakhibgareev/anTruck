@@ -15,7 +15,7 @@ public class BossSave
 public class BossSystem : MonoBehaviour
 {
     public static BossSystem Instance { get; private set; }
-    public static bool Disabled;             // debug: no bosses spawn / no arenas
+    public static bool Disabled = true;           // debug: no bosses spawn / no arenas
     public static bool FightActive => Instance != null && Instance.fightActors > 0;
 
     public BossActor Active { get; private set; }
@@ -67,6 +67,7 @@ public class BossSystem : MonoBehaviour
         var game = GameManager.Instance;
         if (game == null || !game.IsStarted || game.IsDefeated || game.ants == null) return;
         if (!subscribed) { game.ants.AntKilled += OnAntKilled; subscribed = true; }
+        if (Disabled) return;
         if (gest != null) TickGestation();
         if (Disabled || TestPolygon.Contains(game.localTruck.transform.position)) return;
         checkTimer -= Time.deltaTime;
