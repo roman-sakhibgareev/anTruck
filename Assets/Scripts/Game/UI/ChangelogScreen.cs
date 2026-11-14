@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Text;
 using UnityEngine;
 using UnityEngine.UI;
@@ -6,7 +7,8 @@ using UnityEngine.UI;
 public class ChangelogScreen
 {
     readonly GameObject root;
-    readonly Text body;
+    readonly RectTransform content;
+    readonly List<Text> blocks = new List<Text>();
     readonly ScrollRect scroll;
 
     public bool IsOpen => root != null && root.activeSelf;
@@ -31,17 +33,20 @@ public class ChangelogScreen
         viewImg.gameObject.AddComponent<RectMask2D>();
         var view = viewImg.rectTransform;
         UIFactory.PlaceCentered(view, new Vector2(0.5f, 0.5f), new Vector2(-8f, 10f), new Vector2(990f, 660f));
-        body = SovietUI.Body("Text", view, SovietUI.Size.Body, TextAnchor.UpperLeft);
-        body.supportRichText = true;
-        body.horizontalOverflow = HorizontalWrapMode.Wrap;
-        body.verticalOverflow = VerticalWrapMode.Overflow;
-        var rows = body.rectTransform;
+        // One Text per entry: a single Text over ~65k vertices (about 16k characters) draws nothing.
+        var rows = new GameObject("Content", typeof(RectTransform)).GetComponent<RectTransform>();
+        rows.SetParent(view, false);
+        content = rows;
         rows.anchorMin = new Vector2(0f, 1f);
         rows.anchorMax = new Vector2(1f, 1f);
         rows.pivot = new Vector2(0.5f, 1f);
         rows.sizeDelta = Vector2.zero;
         rows.anchoredPosition = Vector2.zero;
-        body.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        var vl = rows.gameObject.AddComponent<VerticalLayoutGroup>();
+        vl.childControlWidth = true; vl.childControlHeight = true;
+        vl.childForceExpandWidth = true; vl.childForceExpandHeight = false;
+        vl.spacing = 24f;
+        rows.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
         scroll = viewImg.gameObject.AddComponent<ScrollRect>();
         scroll.viewport = view;
         scroll.content = rows;
@@ -73,25 +78,35 @@ public class ChangelogScreen
 
     public void Show()
     {
-        body.text = Text();
+        Rebuild();
         scroll.verticalNormalizedPosition = 1f;
         root.SetActive(true);
     }
 
     public void Hide() { if (root != null) root.SetActive(false); }
 
-    static string Text()
+    void Rebuild()
     {
-        var sb = new StringBuilder();
+        foreach (var b in blocks) if (b != null) Object.Destroy(b.gameObject);
+        blocks.Clear();
         foreach (var e in Changelog.All)
         {
             if (e.lines.Length == 0) continue;   // empty "next" entry
             string head = e.version == null ? "Следующее обновление" : $"v{e.version}  —  {e.date}";
-            if (sb.Length > 0) sb.Append("\n\n");
-            sb.Append(SovietUI.Rich.Hi(head));
+            var sb = new StringBuilder(SovietUI.Rich.Hi(head));
             foreach (var l in e.lines) sb.Append("\n  •  ").Append(l);
+            AddBlock(sb.ToString());
         }
-        if (sb.Length == 0) sb.Append(SovietUI.Rich.Mute("Пока пусто."));
-        return sb.ToString();
+        if (blocks.Count == 0) AddBlock(SovietUI.Rich.Mute("Пока пусто."));
+    }
+
+    void AddBlock(string text)
+    {
+        var t = SovietUI.Body("Entry", content, SovietUI.Size.Body, TextAnchor.UpperLeft);
+        t.supportRichText = true;
+        t.horizontalOverflow = HorizontalWrapMode.Wrap;
+        t.verticalOverflow = VerticalWrapMode.Overflow;
+        t.text = text;
+        blocks.Add(t);
     }
 }
