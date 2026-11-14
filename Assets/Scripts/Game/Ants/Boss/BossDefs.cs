@@ -153,6 +153,16 @@ public static class BossDefs
         return (BaseHp * Evolution.HpMult(tier) + dps * FightSeconds) * anger;
     }
 
+    // Kill payout by evolution tier only (the same for every boss): bio grows with the tier; XP is a share of the current level's
+    // need, so it is a fraction of a level early on and never trivial or a flood late (the old per-boss numbers gave ~4 levels at tier 1).
+    public static void Payout(int tier, TruckEntity truck, out int bio, out int xp)
+    {
+        tier = Mathf.Clamp(tier, 1, Evolution.MaxTier);
+        bio = Mathf.RoundToInt(150f * Evolution.HpMult(tier));
+        int need = truck != null && truck.Experience != null ? truck.Experience.XpToNext : 100;
+        xp = Mathf.Max(20, Mathf.RoundToInt(need * (0.35f + 0.15f * tier)));
+    }
+
     // A copy of the boss tuned for the evolution tier it is born at. Numbers in the definitions are for the boss's native tier;
     // HP / damage follow the ant multipliers of Evolution, cast times and speed shrink as the ants get faster (BOSSES.md).
     public static BossDef Scaled(BossDef d, int tier)

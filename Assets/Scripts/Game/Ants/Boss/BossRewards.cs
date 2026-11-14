@@ -17,13 +17,30 @@ public static class BossRewards
     public static List<BossOffer> Roll(BossDef def, TruckEntity truck)
     {
         var list = new List<BossOffer>();
-        int idx = (int)def.kind;
+        // Strength follows the evolution tier the boss was born at (not which boss it is), choices avoid the last few kinds taken.
+        int idx = Mathf.Clamp(def.tier, 1, 6) - 1;
         var w = WeaponOffer(truck, idx);
         if (w != null) list.Add(w);
-        list.Add(Random.value < 0.5f ? BaseOffer(truck) : OpticsOffer(truck));
-        list.Add(Random.value < 0.5f ? CardsOffer(truck, idx) : SupplyOffer(idx));
+        list.Add(Pick(new[] { "base", "optics" }, k => k == "base" ? BaseOffer(truck) : OpticsOffer(truck)));
+        list.Add(Pick(new[] { "cards", "supply" }, k => k == "cards" ? CardsOffer(truck, idx) : SupplyOffer(idx)));
         while (list.Count < 3) list.Add(SupplyOffer(idx));
         return list;
+    }
+
+    static readonly List<string> recent = new List<string>();   // offer kinds / weapon names shown lately (newest last)
+    static void Seen(string k) { recent.Remove(k); recent.Add(k); if (recent.Count > 8) recent.RemoveAt(0); }
+
+    // Of the given kinds, one that was shown least recently (random among never-shown).
+    static BossOffer Pick(string[] kinds, System.Func<string, BossOffer> make)
+    {
+        string best = null; int bestAge = int.MaxValue;
+        foreach (var k in kinds)
+        {
+            int age = recent.LastIndexOf(k);
+            if (age < bestAge || (age == bestAge && Random.value < 0.5f)) { best = k; bestAge = age; }
+        }
+        Seen(best);
+        return make(best);
     }
 
     static int Best(TruckLoadout lo)
@@ -43,14 +60,25 @@ public static class BossRewards
         var list = lo.catalog.ForSlot(PartSlot.Weapon);
         int best = Best(lo);
         TruckPart pick = null, top = null;
+        var above = new List<TruckPart>();
         foreach (var p in list)
         {
             if (p == null || p.secretOnly || p.weapon == null) continue;
             if (top == null || p.basePrice > top.basePrice) top = p;
             if (p.basePrice <= best * 1.1f + 1) continue;
-            if (pick == null || p.basePrice < pick.basePrice) pick = p;
+            above.Add(p);
+        }
+        // A few notches above the best gun (higher tier reaches further), not the same one every time.
+        above.Sort((a, b) => a.basePrice.CompareTo(b.basePrice));
+        int reach = Mathf.Min(above.Count, 2 + idx / 2);
+        for (int tries = 0; tries < 6 && reach > 0; tries++)
+        {
+            var c = above[Random.Range(0, reach)];
+            if (pick == null || !recent.Contains(c.displayName)) pick = c;
+            if (!recent.Contains(c.displayName)) break;
         }
         if (pick == null) pick = top;
+        if (pick != null) Seen(pick.displayName);
         if (pick == null) return null;
         var part = pick;
         return new BossOffer

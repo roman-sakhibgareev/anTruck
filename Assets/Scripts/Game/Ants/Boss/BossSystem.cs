@@ -263,12 +263,14 @@ public class BossSystem : MonoBehaviour
         Vector3 at = b.Pos;
         // Payout: spread over a ring of orbs so the magnet can reach them.
         int pieces = 14;
+        int bioTotal, xpTotal;
+        BossDefs.Payout(b.def.tier, game.localTruck, out bioTotal, out xpTotal);
         for (int i = 0; i < pieces; i++)
         {
             float a = i / (float)pieces * Mathf.PI * 2f;
             Vector3 p = at + new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a)) * Random.Range(3f, 9f);
-            game.biomass.Drop(p, Mathf.Max(1, b.def.bio / pieces));
-            game.biomass.DropXp(p, Mathf.Max(1, b.def.xp / pieces));
+            game.biomass.Drop(p, Mathf.Max(1, bioTotal / pieces));
+            game.biomass.DropXp(p, Mathf.Max(1, xpTotal / pieces));
         }
         SessionLog.Event("boss_kill", SessionLog.At(at, "kind", b.def.kind.ToString(), "killer", killerId));
         BossKilled?.Invoke(b);
