@@ -42,11 +42,7 @@ public class ChangelogScreen
         rows.pivot = new Vector2(0.5f, 1f);
         rows.sizeDelta = Vector2.zero;
         rows.anchoredPosition = Vector2.zero;
-        var vl = rows.gameObject.AddComponent<VerticalLayoutGroup>();
-        vl.childControlWidth = true; vl.childControlHeight = true;
-        vl.childForceExpandWidth = true; vl.childForceExpandHeight = false;
-        vl.spacing = 24f;
-        rows.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+        // Blocks are placed by hand (see Rebuild): auto layout left a blank gap above the text.
         scroll = viewImg.gameObject.AddComponent<ScrollRect>();
         scroll.viewport = view;
         scroll.content = rows;
@@ -85,28 +81,41 @@ public class ChangelogScreen
 
     public void Hide() { if (root != null) root.SetActive(false); }
 
+    const float Width = 990f, Gap = 24f;
+
     void Rebuild()
     {
-        foreach (var b in blocks) if (b != null) Object.Destroy(b.gameObject);
+        foreach (var b in blocks) if (b != null) { b.gameObject.SetActive(false); Object.Destroy(b.gameObject); }
         blocks.Clear();
+        float y = 0f;
         foreach (var e in Changelog.All)
         {
             if (e.lines.Length == 0) continue;   // empty "next" entry
             string head = e.version == null ? "Следующее обновление" : $"v{e.version}  —  {e.date}";
             var sb = new StringBuilder(SovietUI.Rich.Hi(head));
             foreach (var l in e.lines) sb.Append("\n  •  ").Append(l);
-            AddBlock(sb.ToString());
+            y = AddBlock(sb.ToString(), y);
         }
-        if (blocks.Count == 0) AddBlock(SovietUI.Rich.Mute("Пока пусто."));
+        if (blocks.Count == 0) y = AddBlock(SovietUI.Rich.Mute("Пока пусто."), y);
+        content.sizeDelta = new Vector2(0f, y);
     }
 
-    void AddBlock(string text)
+    // Places one entry under the previous ones; returns the new bottom edge.
+    float AddBlock(string text, float y)
     {
         var t = SovietUI.Body("Entry", content, SovietUI.Size.Body, TextAnchor.UpperLeft);
         t.supportRichText = true;
         t.horizontalOverflow = HorizontalWrapMode.Wrap;
         t.verticalOverflow = VerticalWrapMode.Overflow;
         t.text = text;
+        float h = t.cachedTextGenerator.GetPreferredHeight(text, t.GetGenerationSettings(new Vector2(Width, 0f))) / t.pixelsPerUnit;
+        var rt = t.rectTransform;
+        rt.anchorMin = new Vector2(0f, 1f);
+        rt.anchorMax = new Vector2(1f, 1f);
+        rt.pivot = new Vector2(0.5f, 1f);
+        rt.sizeDelta = new Vector2(0f, h);
+        rt.anchoredPosition = new Vector2(0f, -y);
         blocks.Add(t);
+        return y + h + Gap;
     }
 }
