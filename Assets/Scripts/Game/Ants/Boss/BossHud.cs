@@ -80,11 +80,13 @@ public class BossHud : MonoBehaviour
         warnLabel.gameObject.SetActive(false);
     }
 
+    const bool ShowPartChips = false;   // part HP chips hidden (parts still break in the world)
+
     void BuildChips()
     {
         foreach (var c in chips) if (c != null) Destroy(c.gameObject);
         chips.Clear(); chipLabels.Clear();
-        if (boss == null) return;
+        if (boss == null || !ShowPartChips) return;
         int n = boss.modules.Count;
         for (int i = 0; i < n; i++)
         {
