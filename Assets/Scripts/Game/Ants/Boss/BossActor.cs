@@ -88,6 +88,7 @@ public partial class BossActor : MonoBehaviour
 
         model = modelPrefab != null ? Instantiate(modelPrefab) : BossPlaceholder.Build(d);
         if (modelPrefab != null) BossModelFix.Normalize(model);
+        if (modelPrefab != null) BossLook.Apply(model, d.tier);
         model.name = "BossModel";
         model.transform.SetParent(transform, false);
         model.transform.localScale = Vector3.one * d.bodyScale;
