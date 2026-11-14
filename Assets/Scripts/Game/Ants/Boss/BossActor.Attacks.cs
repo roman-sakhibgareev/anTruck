@@ -72,6 +72,7 @@ public partial class BossActor
             case AtkShape.Charge: return TickCharge(dt);
             case AtkShape.Leap: return TickLeap(dt);
             case AtkShape.Ring: return TickRing(dt);
+            case AtkShape.Burrow: return TickBurrow(dt);
             default: return TickInstant(dt);
         }
     }
@@ -182,6 +183,7 @@ public partial class BossActor
         DropProjectiles();
         attackActive = false;
         modelLift = 0f;
+        CancelBurrow();
         if (rig != null) rig.SetPose(AtkPose.None);
         // A hidden (blinking) boss must come back.
         SetModelVisible(true);
@@ -454,6 +456,15 @@ public partial class BossActor
             }
         }
         bool hitWall = ArenaActive && Flat(Pos - ArenaCenter).magnitude >= ArenaRadius - def.collisionRadius - 2.5f;
+        if (curAtk.stunsSelf && ChargeHitsPillar())
+        {
+            stunT = 4.2f;
+            ShowWarning(def.nameRu + " врезался в колонну — бейте сбоку и сзади!", 3.6f);
+            Strike(Pos + heading * def.collisionRadius, 12f, true);
+            walkSpeedNow = 0f;
+            FinishAttack();
+            return true;
+        }
         if (travelled >= curAtk.length || hitWall)
         {
             if (curAtk.stunsSelf && hitWall && hitSet.Count == 0)

@@ -123,6 +123,7 @@ public partial class BossActor : MonoBehaviour
 
     void OnDestroy()
     {
+        DestroyPillars();
         if (wall != null) Destroy(wall);
         DropProjectiles();
         // Telegraphs are scene objects, not children: a boss destroyed mid-attack must take them along.
@@ -142,7 +143,7 @@ public partial class BossActor : MonoBehaviour
 
     // True when the boss cannot be hurt: nobody is fighting it yet (far away), a phase roar, or it is dead.
     float nextImmuneText;
-    public bool Immune => Dead || !ArenaActive || transitionT > 0f;
+    public bool Immune => Dead || !ArenaActive || transitionT > 0f || burrowed;
 
     // Called by AntManager.Damage for every hit on the puppet. Returns the damage that reaches the core.
     public float FilterDamage(float amount, int sourceId)
@@ -197,6 +198,7 @@ public partial class BossActor : MonoBehaviour
                 if (m.broken && Mathf.Abs(Mathf.DeltaAngle(ang, m.centerAngle)) <= m.def.halfAngle) mult = Mathf.Max(mult, m.def.exposed);
             core = amount * mult;
         }
+        if (stunT > 0f) core *= ExposedMult;       // stunned: the back is open
         // A heavy blow (rocket, shell: 1%+ of the pool in one hit) rocks the body.
         if (core > CoreMax * 0.01f && Time.time >= nextFlinch && !AntManager.BypassDisc)
         {
@@ -294,7 +296,7 @@ public partial class BossActor : MonoBehaviour
         foreach (var t in TruckEntity.All)
             if (t != null && t.IsAlive && Flat(t.transform.position - Pos).magnitude < 36f)
                 HurtTruck(t, 0.05f, Pos, AtkEffect.Knock);
-        SpawnEscorts(Mathf.Max(2, def.escortBase / 2));
+        if (def.escortBase > 0) SpawnEscorts(Mathf.Max(2, def.escortBase / 2));
         walkSpeedNow = 0f;
         Invoke(nameof(EndTransition), 1.8f);
     }
@@ -545,6 +547,7 @@ public partial class BossActor : MonoBehaviour
     void ContactWithTrucks(float dt)
     {
         ramCooldown -= dt;
+        if (burrowed) return;
         foreach (var t in TruckEntity.All)
         {
             if (t == null || !t.IsAlive) continue;
@@ -621,12 +624,13 @@ public partial class BossActor : MonoBehaviour
         ArenaActive = true;
         disengagedFor = 0f;
         BuildWall();
+        SpawnPillars();
         ShowWarning(def.nameRu.ToUpper() + ": АРЕНА ЗАКРЫТА!", 4f);
         Sfx.Play(Sfx.Id.Evolve, Pos, 1f, 0.7f);
         var cam = GameManager.Instance.cameraFollow; if (cam != null) cam.Shake(0.6f);
         BossFx.Shockwave(ArenaCenter, ArenaRadius, 1.6f, def.tint, 0.04f);
         BossSystem.Instance?.OnFightBegan(this);
-        SpawnEscorts(def.escortBase);
+        if (def.escortBase > 0) SpawnEscorts(def.escortBase);
         EnterCooldownAll(3f);
     }
 
@@ -659,6 +663,7 @@ public partial class BossActor : MonoBehaviour
         if (!ArenaActive) return;
         ArenaActive = false;
         wallClosing = true;
+        DestroyPillars();
         CancelAttack();
         if (!victory)
         {
@@ -752,6 +757,7 @@ public partial class BossActor : MonoBehaviour
 
     void EndArenaOnDeath()
     {
+        DestroyPillars();
         if (ArenaActive) { ArenaActive = false; wallClosing = true; BossSystem.Instance?.OnFightEnded(this, true); }
     }
 

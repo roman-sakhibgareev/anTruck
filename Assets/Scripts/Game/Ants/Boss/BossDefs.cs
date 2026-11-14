@@ -18,6 +18,7 @@ public enum AtkShape
     Blink,      // boss vanishes and reappears behind the target, then slashes
     Summon,     // escort ants appear
     Roar,       // radial pulse around the boss (push + daze)
+    Burrow,     // sinks (windup), tunnels after the target (effectTime), erupts on a telegraphed spot, then is stunned
 }
 
 public enum AtkPattern { OnTarget, Leading, Around, Ring, OnBoss, Cross }
@@ -96,6 +97,7 @@ public class BossDef
     public float structureDamage = 120f;
     public float[] phaseAt = { 0.66f, 0.33f };
     public float kiteDistance;          // > 0: prefers to stay about this far from the target (artillery bosses)
+    public int pillars;                 // rock pillars in the arena a charging boss can be lured into
     public int escortBase = 6;          // escort ants at hatch (+2 per phase)
     public Color tint = Color.white;    // theme colour (HUD, telegraph accents)
     public BossModuleDef[] modules = new BossModuleDef[0];
@@ -180,7 +182,7 @@ public static class BossDefs
         c.structureDamage = d.structureDamage * dmg;
         c.walkSpeed = d.walkSpeed * Mathf.Clamp(1f / spd, 0.85f, 1.25f);
         c.runSpeed = d.runSpeed * Mathf.Clamp(1f / spd, 0.85f, 1.25f);
-        c.escortBase = Mathf.Max(2, Mathf.RoundToInt(d.escortBase * Mathf.Clamp(0.5f * (1f + hp), 0.6f, 1.6f)));
+        c.escortBase = d.escortBase <= 0 ? 0 : Mathf.Max(2, Mathf.RoundToInt(d.escortBase * Mathf.Clamp(0.5f * (1f + hp), 0.6f, 1.6f)));
         c.xp = Mathf.RoundToInt(d.xp * rew);
         c.bio = Mathf.RoundToInt(d.bio * rew);
         c.attacks = new BossAttack[d.attacks.Length];
@@ -216,12 +218,12 @@ public static class BossDefs
 
         all[0] = new BossDef
         {
-            kind = BossKind.Ironback, tier = 1, nameRu = "Бронежук", nameEn = "Ironback", title = "Зелёный страж",
+            kind = BossKind.Ironback, tier = 1, nameRu = "Тореадор", nameEn = "Ironback", title = "Зелёный бык",
             model = "B1_Ironback", walkSpeed = 4.2f, runSpeed = 5.5f,
             hitRadius = 2.9f, hitHalfLength = 2.6f, centerHeight = 1.6f, collisionRadius = 3.6f, arenaRadius = 70f, engageRange = 75f,
-            ramDamage = 0.2f, structureDamage = 160f, escortBase = 6, tint = new Color(0.45f, 0.95f, 0.35f),
-            intro = "Зелёное логово проснулось: Бронежук идёт на базу!",
-            lore = "Жук-таран в наслоённой броне. Лоб почти не пробить: заходите с боков и сзади, ломайте щиты и рог.",
+            ramDamage = 0.2f, structureDamage = 160f, escortBase = 0, pillars = 3, tint = new Color(0.45f, 0.95f, 0.35f),
+            intro = "Зелёное логово проснулось: Тореадор выходит на арену!",
+            lore = "Жук-бык в наслоённой броне. Лоб почти не пробить, зато он слеп в ярости: заманите его на колонну — оглушённый, он подставит спину.",
             xp = 600, bio = 450,
             modules = new[]
             {
@@ -233,8 +235,7 @@ public static class BossDefs
             },
             attacks = new[]
             {
-                A("Топот!", AtkShape.Circles, 1.5f, 0.16f, a => { a.pattern = AtkPattern.OnBoss; a.radius = 8f; a.effect = AtkEffect.Knock; a.pose = AtkPose.RearUp; a.cooldown = 4f; a.maxRange = 22f; }),
-                A("Таран!", AtkShape.Charge, 1.7f, 0.27f, a => { a.length = 60f; a.radius = 4.5f; a.speed = 24f; a.effect = AtkEffect.Knock; a.cooldown = 9f; a.minRange = 18f; a.stunsSelf = true; a.pose = AtkPose.Crouch; a.weight = 1.3f; }),
+                A("Таран!", AtkShape.Charge, 1.5f, 0.27f, a => { a.length = 60f; a.radius = 4.5f; a.speed = 26f; a.effect = AtkEffect.Knock; a.cooldown = 5f; a.minRange = 14f; a.stunsSelf = true; a.pose = AtkPose.Crouch; a.weight = 2f; }),
                 A("Удар щитом!", AtkShape.Cone, 1.1f, 0.2f, a => { a.minPhase = 1; a.angle = 110f; a.length = 17f; a.effect = AtkEffect.Knock; a.cooldown = 6f; a.maxRange = 20f; a.needModule = "Mod_PlateFront"; a.pose = AtkPose.Lunge; }),
                 A("Дрожь земли!", AtkShape.Ring, 1.3f, 0.14f, a => { a.minPhase = 2; a.speed = 13f; a.length = 26f; a.radius = 3f; a.cooldown = 8f; a.maxRange = 26f; a.pose = AtkPose.RearUp; }),
             },
@@ -350,12 +351,12 @@ public static class BossDefs
 
         all[5] = new BossDef
         {
-            kind = BossKind.Leviathan, tier = 6, nameRu = "Левиафан", nameEn = "Leviathan", title = "Белый колосс",
+            kind = BossKind.Leviathan, tier = 6, nameRu = "Землерой", nameEn = "Leviathan", title = "Белый червь",
             model = "B6_Leviathan", walkSpeed = 2.6f, runSpeed = 3.2f,
             hitRadius = 6.5f, hitHalfLength = 6.5f, centerHeight = 5f, collisionRadius = 8f, arenaRadius = 110f, engageRange = 120f,
-            ramDamage = 0.3f, structureDamage = 1500f, escortBase = 14, tint = new Color(0.95f, 0.95f, 1f),
-            intro = "Белое логово проснулось: Левиафан поднимается из земли!",
-            lore = "Колосс размером с холм, с живым муравейником на спине. Медленный и неудержимый. Ломайте суставы ног, затем добивайте.",
+            ramDamage = 0.3f, structureDamage = 1500f, escortBase = 0, tint = new Color(0.95f, 0.95f, 1f),
+            intro = "Белое логово проснулось: Землерой поднимается из-под земли!",
+            lore = "Колосс размером с холм. Уходит под землю и вылетает прямо под вашу машину, затем застревает — бейте в открытый холм на спине.",
             xp = 12000, bio = 7000,
             modules = new[]
             {
@@ -368,12 +369,9 @@ public static class BossDefs
             },
             attacks = new[]
             {
-                A("Землетрясение!", AtkShape.Ring, 1.8f, 0.2f, a => { a.speed = 14f; a.length = 80f; a.radius = 5f; a.cooldown = 7f; a.pose = AtkPose.RearUp; }),
-                A("Раздавить!", AtkShape.Circles, 1.8f, 0.3f, a => { a.pattern = AtkPattern.Leading; a.radius = 14f; a.effect = AtkEffect.Knock; a.cooldown = 6f; a.maxRange = 50f; a.pose = AtkPose.RearUp; }),
-                A("Рой из холма!", AtkShape.Summon, 2f, 0f, a => { a.count = 10; a.summonRole = 1; a.cooldown = 15f; a.pose = AtkPose.ArmsUp; a.needModule = "Mod_Hill"; a.weight = 1.3f; }),
-                A("Споровые бомбы!", AtkShape.Circles, 2.4f, 0.16f, a => { a.minPhase = 1; a.pattern = AtkPattern.Around; a.count = 6; a.radius = 7f; a.effect = AtkEffect.Poison; a.effectTime = 3f; a.cooldown = 9f; a.pose = AtkPose.Spit; }),
-                A("Размах ногой!", AtkShape.Cone, 1.8f, 0.36f, a => { a.minPhase = 1; a.angle = 180f; a.length = 32f; a.effect = AtkEffect.Knock; a.cooldown = 8f; a.maxRange = 34f; a.pose = AtkPose.Sweep; }),
-                A("Сейсмическая волна!", AtkShape.Line, 2.2f, 0.42f, a => { a.minPhase = 2; a.length = 110f; a.radius = 10f; a.cooldown = 11f; a.pose = AtkPose.RearUp; }),
+                A("Подкоп!", AtkShape.Burrow, 1.6f, 0.34f, a => { a.radius = 16f; a.speed = 14f; a.effectTime = 5.5f; a.effect = AtkEffect.Knock; a.cooldown = 8f; a.recover = 1f; a.weight = 3f; a.pose = AtkPose.Crouch; }),
+                A("Споровый залп!", AtkShape.Circles, 2.4f, 0.16f, a => { a.minPhase = 1; a.pattern = AtkPattern.Around; a.count = 5; a.radius = 7f; a.effect = AtkEffect.Poison; a.effectTime = 3f; a.cooldown = 14f; a.pose = AtkPose.Spit; }),
+                A("Размах ногой!", AtkShape.Cone, 1.8f, 0.36f, a => { a.angle = 180f; a.length = 32f; a.effect = AtkEffect.Knock; a.cooldown = 7f; a.maxRange = 34f; a.pose = AtkPose.Sweep; }),
             },
         };
     }
