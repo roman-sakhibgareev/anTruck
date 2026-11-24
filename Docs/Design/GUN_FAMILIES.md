@@ -4,22 +4,31 @@
 
 ## Where the code is
 - Models: `Docs/Blender/scripts/gun_families_g.py` -> `Assets/Models/Weapons/G<NN>_<Name>_x<1|2|4>.fbx` (29 files; Maxim has x2/x4 only). Nodes `_Yaw` stub, `_Pitch`, `_Muzzle_N`, `_Coax_N` (ZU-23 PKT). Wired by `RocketWeaponModels.GunSpecs()` (the common cradle replaces the FBX pedestal; a launcher placeholder is built if an FBX is missing).
-- Stats: `PrototypeSceneBuilder.GunFamilies()` (`Fam` table, one row per gun; tiers derived), price ladder in `BuildPartCatalog`, towers in `SetupTowers` (tower_dshk / tower_dshk_twin).
+- Shared registration: `Assets/Scripts/Game/Weapons/GunFamilyCatalog.cs`, one Definition per family (base firing/model data, prices, shop order and fallback weights). `PrototypeSceneBuilder.GunFamilies()` derives tiers from All; BuildPartCatalog uses ShopOrder; towers remain in SetupTowers (tower_dshk / tower_dshk_twin). Runtime WeaponDefinition.WeightKg uses the same catalog for these families.
 - Chain: x1 -> `_twin` (x2) -> `_quad` (x4) via `TruckPart.upgradeOf`; `TruckPart.Root` / `FullPrice` used by ammo keys, town unlocks, `WorldActions.WeaponCost`; garage list shows twin and quad indented. Maxim: the base part `maxim` is already the x2 model (default, free), `maxim_quad` is its upgrade.
 - ZU-23 coax: `WeaponDefinition.coax*`, `WeaponController.FireCoax` (PKTs fire in step with the main gun, own 250-round belt per gun, reload 6 s).
 - Old saves: `PartCatalog.LegacyWeapon` maps hmg127 -> maxim, hmg127_twin -> maxim_quad, gun50 -> gun61k, canister -> gun72k.
 
 ## Look (x2 / x4)
-Modelled on the M45 quad mount photo: all barrels on ONE shared cradle. x2 = two barrels side by side, an ammo box outside each; x4 = 2x2 block (two columns, two barrels each), shared cradle block between the columns, rear yoke, one ammo box per column. All barrels fire together each shot (salvo): same rate as the single, n projectiles per shot.
+Modelled on the M45 quad mount photo: all barrels on ONE shared cradle. x2 = two barrels side by side, an ammo box outside each; x4 = 2x2 block (two columns, two barrels each), shared cradle block between the columns, rear yoke, one ammo box per column. Barrels fire in a fixed sequence at the base per-unit rate times FiringUnitCount, using one shared reload after the combined magazine empties.
+
+## Registration contract
+
+- **Entry points:** GunFamilyCatalog.All preserves the former firing-spec order; ShopOrder preserves the former part-catalog order using each row's explicit shopOrder. TryGet performs an ordinal root-id lookup. WeaponDefinition still handles asset weight overrides, suffix parsing and all non-family fallbacks.
+- **Owned state:** eleven immutable-list entries of value-type Definition data; callers receive copies. No player/save/scene state. Runtime weapon assets remain authoritative for current firing stats and explicit weightKg; catalog stats are generation inputs, not an automatic runtime balance override.
+- **Consumers:** PrototypeSceneBuilder.GunFamilies derives the same x1/x2/x4 specs; BuildPartCatalog creates the same prices and upgradeOf chain; WeaponDefinition.WeightKg supplies UI/payload/mount calculations through the existing public property. No generated assets are rewritten on catalog initialization.
+- **Adding a family:** add one row with stable id, names/model prefixes, base stats/barrels, price/twinPrice/quadPrice, unique shopOrder and weightKg. Optional positive twinWeightKg/quadWeightKg override the usual x1.6/x2.8 weights (Maxim keeps 240/240/420 kg). Register models/sockets in their existing pipeline; this catalog does not replace Blender or RocketWeaponModels model registration. Keep existing ids/order values stable; insert new rows deliberately. Rebuild assets only when the feature requires it.
+- **Focused check:** compare generated spec fields/order, ordered price rows and fallback weights before/after, including explicit overrides, null/unknown IDs, suffixes and minimum-mass fallback. The 2026-11-16 pass passed 3,187 comparisons: 32 generated specs, 11 ordered price/lookup rows and 1,584 weight cases. The temporary helper created/destroyed one transient WeaponDefinition and never rebuilt assets or accessed scenes/saves. Compile and incremental console checks passed; no new gameplay/visual testing.
+- **Scope:** non-family weapons, rockets, tower aliases, caliber fallbacks and model import rules retain their existing registration paths. No claim of measured runtime or task-token savings; the concrete reduction is three family registrations becoming one row.
 
 ## Decisions and deviations
 | Choice | Why |
 |---|---|
 | Removed: hmg127, gun50 (+ twins, old towers); the naval canister was removed by mistake and is back as the ship cannon (SHIP_CANNON.md). Kept: spas12, minigun, cannon20, cannon30, gun80, howitzers, rockets, Burya | User answer: keep SPAS, minigun and the cannons; towers get the new family |
-| "N shots/min" is the rate of the whole gun; x2 / x4 fire all barrels together (`WeaponDefinition.salvo`), so rate is unchanged and a shot uses n rounds (magazine scales with n; corrected 2026-11-06, first version multiplied the rate) | Matches the existing twin rule; Maxim 250 / 500 as specified |
+| Stored rate is per barrel; x2/x4 multiply total rate and magazine capacity, keeping base damage, range, falloff, pellets and reload | Exact theoretical 2x/4x output; Maxim starts at two units, with magazines 250 / 500 |
 | Rotation (yaw / pitch deg/s) identical for every tier of a gun | Only "basic rotation" was given; set via `baseTurnSpeed` + `pitchSpeedFactor` |
 | Damage by caliber (Maxim 2, DShK 4, KPVT 5.5, 23-25 mm 7-8, 30 mm 12 splash 2, 37 mm 20-22 splash 2.5, 57 mm 50 splash 3.5) | First pass between the old 12.7 / 20 / 30 / 50 / 80 mm guns |
-| Reload by size: MG 4-5 s, small cannons 3-5 s, belts 6-8 s; x2 +15 %, x4 +30 % | User chose "by size" |
+| Reload by size: MG 4-5 s, small cannons 3-5 s, belts 6-8 s; all tiers share the tuned base duration | One reload for the combined magazine; no upgrade reload penalty |
 | Spacer class: x4 one class up; M45-style width | Clearance system uses class radius |
 | Weights per family, x2 = 1.6x, x4 = 2.8x | `WeaponDefinition.WeightKg` |
 | No innate blast or pierce on any non-rocket gun (splash 0, piercing 0); explosive / piercing packs are accepted everywhere except rockets | User, 2026-11-06: only rockets carry the explosive trait; kept guns (30 mm, 80 mm, howitzers) lose their splash too |
@@ -31,6 +40,7 @@ Modelled on the M45 quad mount photo: all barrels on ONE shared cradle. x2 = two
 - Not play-tested: garage listing of 3 tiers, coax fire, tower swap, old-save migration.
 
 ## Implementation log
+- 2026-11-16: Consolidated eleven family stats/model inputs, prices/order and runtime fallback weights into GunFamilyCatalog. Preserved all generated spec values, shop order, IDs and Maxim special weights; 3,187 comparison checks plus compilation/incremental console checks passed. No asset rebuild or Play Mode.
 - 2026-11-06: first version (29 models, 10 families x 3 tiers, towers, coax, migration).
 - 2026-11-06: fix: x2/x4 fire a salvo at the single's rate instead of multiplying the rate.
 - 2026-11-06: salvo guns play one report per barrel (deeper, thicker); each barrel fires from its own muzzle.
@@ -54,3 +64,7 @@ Modelled on the M45 quad mount photo: all barrels on ONE shared cradle. x2 = two
 - Minigun Yaw (pedestal/yoke) rebuilt in Blender, old leftover legs and bar removed. The game uses the baked prefab and YawBase: export FBX with bake_space_transform=False, then run GunBaseBuilder.BuildAll().
 - 2026-11-10: x4 (`_quad`) guns W20 80 mm, W21 SPAS-12, W22 122 mm, W23 152 mm and ship cannon x2/x4 (W24/W25), built in Blender from the twin/single meshes (2x2 barrels, olive cheek plates + spine; exported bake_space_transform=False), registered in `GunBaseBuilder.Bases.more` and `WeaponSpec.quadModel`. Quad = salvo, mag x4, price list in PrototypeSceneBuilder. Prefab bounds/muzzles checked; not play-tested.
 - 2026-11-12: new family `pump12` (G11_Pump x1/x2/x4, built by `Docs/Blender/scripts/gun_families_g.py` with `ONLY=["G11_Pump"]`): cheap tier at the old SPAS price (115/105/200), 8 pellets x 3.6, 1.25 shots/s (pump delay), spread 7 (SPAS 10), range 46 (40), falloff 8..40 m (SPAS 6..35). Fam got pellets/falloff/knockback fields. SPAS-12 stays a separate strong shotgun with x2/x4 (W01/W02/W21), prices 250/450/900 total = 250 + 200 + 450 upgrades (was 115/105/200). Scene/parts need the PrototypeSceneBuilder rebuild; not play-tested.
+
+- 2026-11-15: Barrel upgrades share root damage and longest existing family range; howitzers cost less (122 total 2800/5300/9900; 152 total 4500/8600/16100). Assets and builder updated; see ENDGAME_BALANCE.md.
+
+- 2026-11-15: Fixed S-68 x4 side z-fighting: inset the shared cradle by 0.02 m per side in `Docs/Blender/scripts/gun_families_g.py`, exported only `Assets/Models/Weapons/G08_S68_x4.fbx` and rebuilt its prefab with `RocketWeaponModels.BuildWeapon`. Blender side/three-quarter inspection and focused Unity checks passed (0.58 m cradle versus 0.62 m receiver span, four muzzle sockets and valid mesh references). No gameplay code change or Play Mode test; camera rotation in game remains unverified.

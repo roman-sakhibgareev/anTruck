@@ -7,7 +7,7 @@ using UnityEngine;
 // any of its ants, AntManager) and gives it up beyond its leash — anthills defend their
 // territory (leashRadius around the hill), columns and expeditions keep their escort close
 // (escortLeash around the moving column), raids don't follow a truck more than
-// raidLeashRadius from where the fight began. Being shot stretches the leash a little.
+// raidLeashRadius from the moving pack. Being shot stretches the leash a little.
 //
 // Help: a group in a fight calls the groups within helpRadius. Anthills send their soldiers
 // out if the truck is inside their territory, roaming raids come and fight (leashed to the
@@ -28,7 +28,7 @@ public partial class AnthillSystem
     const float HillHitMemory = 6f;       // s: the dome was hit — everybody out
     const float LoneRetreatTime = 15f;    // s: running away with no anthill to run to
     const float AlertCooldown = 15f;      // s between two alarms of one group
-    const float SearchTime = 9f;          // s the soldiers of a group that lost the truck search its last position
+    const float SearchTime = 18f;          // s the soldiers of a group that lost the truck search its last position
 
     float planTimer;
 
@@ -85,6 +85,13 @@ public partial class AnthillSystem
                 if (!g.engaged) Engage(g, g.position);
                 return;
             }
+            // Storming raids keep their focus even if the truck disappears or goes behind walls.
+            if (g is Raid raid && raid.Storming)
+            {
+                // Keep engaged but let them switch to base structures as targets.
+                return;
+            }
+            // Truck is dead, hidden, or out of leash: disengage and reset.
             Disengage(g);
             bool truckGone = target == null || target.IgnoredByAnts;
             // The truck got out of the leash alive: the fighters go and look where it was (AntManager.GroupIntent).
@@ -109,11 +116,11 @@ public partial class AnthillSystem
                 return;
             }
         }
-        float sight = NightMods.Sight(settings, Hunting(g));
+        float sight = PassiveSight(g);
         var nearest = TruckEntity.Nearest(g.position, t => !t.IgnoredByAnts, out float d);
         if (nearest != null && g.IsTraveling) g.UpdateTravelDir();
         if (nearest != null && d < sight && InLeash(g, nearest.transform.position)
-            && (!g.IsTraveling || Time.time - g.lastHurt < HurtMemory
+            && (!g.IsTraveling || Time.time < g.searchUntil || Time.time - g.lastHurt < HurtMemory
                 || AntManager.InFieldOfView(g.travelDir, g.position, nearest.transform.position, d * d, sight, nearest.Speed)))
         {
             g.aggro = true;
@@ -126,6 +133,7 @@ public partial class AnthillSystem
     // a few ants sound the alarm (not again for AlertCooldown) once the group is on the map.
     void Engage(AntGroup g, Vector3 point)
     {
+        g.searchUntil = 0f;
         g.engaged = true;
         g.engagePoint = point;
         g.engageStrength = Mathf.Max(1, g.Population);
@@ -149,6 +157,8 @@ public partial class AnthillSystem
 
     void Disengage(AntGroup g)
     {
+        // Only clear the fight here: Engage calls Plan, which can call StartRetreat -> Disengage.
+        // UpdateTarget handles acquisition on a later tick, respecting retreat and leash rules.
         g.aggro = false;
         g.targetTruckId = 0;
         g.engaged = false;
@@ -182,7 +192,8 @@ public partial class AnthillSystem
         else if (g is Raid)
         {
             r = settings.raidLeashRadius;
-            if (g.engaged) center = g.engagePoint;
+            // A moving pack gives up when the truck outruns the pack, not when it crosses
+            // the arbitrary point where the chase first began.
         }
         else r = settings.escortLeash;
         // Sight grows by combatSightMul, so does the give-up distance (else they would see and drop at once).
@@ -192,9 +203,51 @@ public partial class AnthillSystem
         if (sinceHurt < HurtMemory) r *= settings.hurtLeashFactor;
         // A hill that is being shot from afar (manual fire reaches 700 m) hunts the shooter, up to huntLeash.
         if (g is Anthill && sinceHurt < settings.huntMemory) r = Mathf.Max(r, settings.huntLeash);
+        if (g is Raid response && response.retaliation) r = Mathf.Max(r, Mathf.Max(settings.huntLeash, response.retaliationRange));
         if (FlatDistance(center, pos) > r) return false;
-        // Never follow a truck into the base's kill zone.
-        return LureExempt(g) || !InBaseDanger(pos);
+        // A truck outside the perimeter remains reachable, including directly beside a wall.
+        // Only entering the base ends a normal chase; tower range is not a movement barrier.
+        return LureExempt(g) || (g is Raid counterattack && counterattack.retaliation)
+            || Defense == null || !Defense.IsInside(pos) || !InBaseDanger(pos);
+    }
+
+    public float PassiveSight(AntGroup g)
+    {
+        bool hunting = Hunting(g);
+        return NightMods.Sight(settings, hunting) * (g is Anthill && !hunting ? 0.75f : 1f);
+    }
+
+    // A static hill outside materialization range cannot move its defenders toward a shooter.
+    // Send one real, bounded soldier group instead; the abstract raid can close that distance.
+    void RespondToHillAttack(Anthill h, TruckEntity source)
+    {
+        Raid response = null;
+        foreach (var r in raids)
+            if (r.retaliation && r.sourceId == h.id && r.Population > 0)
+            {
+                if (r.tactic == AntTactic.Retreat || r.destination != null) return;
+                response = r;
+                break;
+            }
+        if (response == null)
+        {
+            int reserve = Mathf.CeilToInt(h.guardSoldiers * 0.5f);
+            int n = Mathf.Min(Mathf.Max(1, LevelOf(h).raidSoldiers), h.Soldiers - reserve);
+            if (n <= 0) return;
+            response = CreateRaid(h.position + RandomOffset(h.radius + 6f), n, 0, h.id);
+            response.retaliation = true;
+            h.counts[(int)AntRoleType.Soldier] -= n;
+            h.guardSoldiers = Mathf.Min(h.guardSoldiers, h.Soldiers);
+            MoveExcess(h, response);
+            RaidsLaunched++;
+        }
+        response.aggro = true;
+        response.targetTruckId = source.Id;
+        response.retaliationRange = Mathf.Max(response.retaliationRange,
+            FlatDistance(response.position, source.transform.position) + settings.dematerializeHysteresis);
+        response.lastHurt = Time.time;
+        response.state = RaidState.Chase;
+        if (!response.engaged) Engage(response, response.position);
     }
 
     // Groups near a fight join it (each by its own rules, see the top).
@@ -232,7 +285,8 @@ public partial class AnthillSystem
     }
 
     // Fighting strength: soldiers count fully (a giant like a whole squad), workers a little.
-    float Strength(AntGroup g) => g.Soldiers * (g.giants ? Mathf.Lerp(settings.SoldierStrength, 10f, ants.HiveGiantChance(g)) : g.hunter ? 6f : settings.SoldierStrength) + g.Workers * settings.WorkerStrength;
+    float Strength(AntGroup g) => g.Soldiers * (g.giants ? Mathf.Lerp(settings.SoldierStrength, 10f, ants.HiveGiantChance(g)) : g.hunter ? 6f : settings.SoldierStrength)
+        + g.Workers * settings.WorkerStrength + BossSystem.RaidWeight(g as Raid) * settings.SoldierStrength;
 
     // Is there a safe place (an anthill, or a group with soldiers) the group reaches before the
     // truck catches it? Workers only run when it is; a cornered group fights instead.
@@ -302,8 +356,11 @@ public partial class AnthillSystem
                     g.tactic = AntTactic.Assault;
                     return;
                 }
-                // Chasing into the guns: judge the base before running under it.
-                if (!Hunting(r) && Defense != null && InTowerRange(r.position))
+                // Pursuing a reachable truck outside the wall is not a base assault.
+                var chasedTruck = TruckEntity.Find(r.targetTruckId);
+                bool outsideChase = r.aggro && chasedTruck != null && Defense != null
+                    && !Defense.IsInside(chasedTruck.transform.position);
+                if (!outsideChase && !Hunting(r) && Defense != null && InTowerRange(r.position))
                 {
                     if (r.judgeStart == 0) r.judgeStart = Mathf.Max(1, r.Population);
                     var verdict = BaseVerdict(r, false);
@@ -315,7 +372,7 @@ public partial class AnthillSystem
                 }
                 else r.judgeStart = 0;
                 // Giants don't run.
-                if (!Hunting(r) && !r.giants && !r.hunter && !r.stand)
+                if (!Hunting(r) && !r.giants && !r.hunter && !r.stand && !r.retaliation)
                 {
                     float own = Strength(r), allies = AlliedStrength(r);
                     if ((own + allies * 0.5f < settings.retreatStrength || (Broken(r) && allies < own)) && TryEscape(r, out _, out _))

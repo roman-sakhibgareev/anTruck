@@ -28,8 +28,15 @@ Damage over time ticks every 0.5 s through `AntManager.Damage` (so shields, armo
 - `Weapons/AmmoType.cs`: `AmmoType` enum, `AmmoInfo` (all numbers, names, colours, prices).
 - `Truck/TruckAmmo.cs`: pack slots, counts, consume/refill, per-mount selection (PlayerPrefs `ammo.mount<N>`), garage preview, `Resolve(mount)` used by the fire path. Added to the truck at runtime by `TruckEntity.Awake` (no scene rebuild).
 - `Truck/AmmoPackVisuals.cs`: bed slots and placeholder/Blender models, pack weight via `SetPayload("ammo")`.
-- `Weapons/WeaponController.cs` (`Fire`), `Weapons/ProjectileSystem.cs` (per-projectile ammo, splash, pierce, tint), `AntManager.cs` (`ApplyStatus`, `Shock`, `UpdateStatus`, `stunUntil`/`slowUntil` applied to `targetSpeed` next to the night/raid factors, fields on `Ant`).
+- `Weapons/WeaponController.cs` (`Fire`), `Weapons/ProjectileSystem.cs` (per-projectile ammo, splash, pierce, tint), `AntManager.StatusEffects.cs` (`ApplyStatus`, `Shock`, `UpdateStatus`); `AntManager.cs` keeps the fields on `Ant`, shock scratch fields, and `stunUntil`/`slowUntil` application to movement.
 - `Core/GameState.cs` (`TruckState.ammoPackType/ammoPackRounds`), `Core/WorldActions.cs` (`TryBuyAmmoPack`, `TryRemoveAmmoPack`), `UI/GarageView.cs` (`Place.Ammo`), `GameUI.cs` (strip), `LocalTruckInput.cs` (Q/Tab), `Base/BaseController.cs` (refill), `DebugOptions.cs` + `Ants/DebugOverlay.cs` (F1: infinite ammo, 4 packs, 10%, empty; ammo per mount in the report).
+
+## Ant status development contract
+
+- **Entry points:** `AntManager.StatusEffects.cs` contains ammo status application, skill bleeding/burn/stun/daze/slow, chain lightning and `UpdateStatus`. `AntManager.UpdateAnt` still schedules status updates; weapons and skills keep calling the same public methods.
+- **Owned state:** effect timers/stacks/source attribution belong to each `Ant`. Scratch lists and the chain-lightning reentrancy flag remain in `AntManager.cs` at their original initialization location; serialized fields and the main script/meta are unchanged.
+- **Dependencies:** AmmoInfo/SkillInfo tuning, Unity Time, TruckEntity source lookup, AmmoVfx, QueryRadius, manager settings and Damage. DamageNumbersFx context, shield bypass and SessionLog attribution preserve their existing ordering. This partial intentionally shares manager state; it does not provide an independent service boundary.
+- **Focused check:** for an exact extraction, reconstruct the pre-edit source and compare the moved methods verbatim, then compile and query the incremental console. Changes to duration, stacks, damage or chain behavior need targeted isolated live checks under [current test rules](AGENT_WORKFLOW.md#workflow-rules); never follow historical player-save examples in older logs.
 
 ## Decisions and deviations
 | Decision | Why |
@@ -71,6 +78,7 @@ Damage over time ticks every 0.5 s through `AntManager.Damage` (so shields, armo
 - Testing after a code edit: stop Play Mode first, recompile, play (a recompile in Play Mode leaves HUD objects half-built).
 
 ## Implementation log
+- 2026-11-16: Moved 171 unchanged status-effect lines to AntManager.StatusEffects.cs; state and static initialization order remain in AntManager.cs. Source reconstruction passed; compilation evidence is recorded in ARCHITECTURE_MAINTENANCE.md.
 - 2026-10-09: ammo kinds, packs, garage place, selector, HUD strip, refill, DoT, visuals, debug hooks, doc and Blender request. Play-tested as described in Status.
 - 2026-10-10: Blender ammo packs integrated: FBX + `AP_*_Tex.png` copied to `Assets/Models/Trucks/AmmoPacks/`; `PropModelPostprocessor` (readable, no anim, Point filter, no mips on `*_Tex.png`); `PrototypeSceneBuilder` wires `AmmoPackVisuals.models` (`LoadModels(..., "AP_")`, scene rebuild needed). Shared kit scaled by `halfWidth/0.97`, no per-truck variants (agent made none). Checked: pivot y=0, sizes match manifest, 4 packs on GAZ-AA bed. NOT checked: other chassis (KrAZ etc.), garage preview, stencil facing from the front; placeholders remain as fallback when a model is missing.
 - 2026-10-10: fixed the "Боезапас пополнен" toast firing on every new game / respawn. `GameUI` compared `ammo.LastRefill` (-100 on a fresh `TruckAmmo`) with its stored `shownRefill` (0 or an old time), so any new truck looked like a refill. It now syncs the shown timestamps silently when the `TruckAmmo` instance changes. Not run in-game.

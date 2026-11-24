@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_rocket_pod_24_twin
   slot: 1
   displayName: "\u0411\u043B\u043E\u043A \xAB\u0421-24\xBB (2) \u0441\u0434\u0432\u043E\u0435\u043D\u043D\u044B\u0439"
-  basePrice: 5700
+  basePrice: 6925
   isDefault: 0
   secretOnly: 0
   visual: 0

@@ -13,7 +13,7 @@ using UnityEngine.UI;
 // stats show "now → with it" — and only the buy button pays for it. The preview is undone
 // (TruckLoadout.EndPreview) when another option, place or the exit is chosen, and every
 // purchase goes through WorldActions after that, so a previewed part is never kept for free.
-public class GarageView : MonoBehaviour
+public partial class GarageView : MonoBehaviour
 {
     public GameManager game;
     public PartCatalog catalog;
@@ -450,7 +450,8 @@ public class GarageView : MonoBehaviour
 
     void AddSlot(PartSlot slot)
     {
-        foreach (var p in catalog.ForSlot(slot)) options.Add(new Option { part = p });
+        foreach (var p in catalog.ForSlot(slot))
+            if (TownSystem.LockReason(p) == null || Loadout.CommittedPart(slot) == p) options.Add(new Option { part = p });
     }
 
     static int WeaponRank(WeaponDefinition w) => w.rocket ? 2 : w.id != null && w.id.StartsWith("rotary_") ? 1 : 0;
@@ -1224,7 +1225,7 @@ public class GarageView : MonoBehaviour
         if (o.isEngine) return EngineSummary(o);
         if (o.isSkill && o.skill == SkillType.Repair)
             return $"всегда доступно, клавиша {SkillInfo.KeyName(o.skill)}, {SkillInfo.RepairUseSeconds(Truck.Skills.RepairLevel):0} с работы, перезарядка {SkillInfo.RepairCooldown(Truck.Skills.RepairLevel):0} с";
-        if (o.isSkill) return $"клавиша {SkillInfo.KeyName(o.skill)}, перезарядка {SkillInfo.BaseCooldown(o.skill) / 60f:0} мин";
+        if (o.isSkill) return $"клавиша {SkillInfo.KeyName(o.skill)}, перезарядка {SkillInfo.BaseCooldown(o.skill) / 60f:0.##} мин";
         if (o.isOptics) return OpticsSummary();
         if (o.isAmmo) return $"куплено слотов: {Truck.Ammo.OwnedSlots(Loadout.GetWeapon(ammoMount), o.ammo)} из {AmmoInfo.BeltSlots}";
         var p = o.part;
@@ -1232,13 +1233,9 @@ public class GarageView : MonoBehaviour
         {
             var w = p.weapon;
             var stats = Truck.Stats;
-            int volley = VolleyBarrels(w);
-            string dmg = StatInfo.Format(StatType.Damage, stats.GetWeapon(w, StatType.Damage)) + (w.pellets > 1 ? " ×" + w.pellets : "") + (volley > 1 ? " ×" + volley : "");
-            // One short line (the list row is two lines tall); reload and piercing are in the details panel.
+            // Keep the two-line row compact; damage, range and magazine remain in the details panel.
             string dim = "<color=#" + SovietUI.Hex(SovietUI.Muted) + ">";
-            string line = $"урон {dmg}  {dim}·</color>  {StatInfo.Format(StatType.FireRate, stats.GetWeapon(w, StatType.FireRate))}  {dim}·</color>  {StatInfo.Format(StatType.Range, stats.GetWeapon(w, StatType.Range))}";
-            if (w.magazine > 0) line += $"  {dim}·</color>  обойма {w.magazine}";
-            line += $"  {dim}·</color>  ≈{SustainedDps(w):0} ур/с";
+            string line = $"DPS {FiringDps(w):0}  {dim}·</color>  {StatInfo.Format(StatType.FireRate, WeaponValue(w, StatType.FireRate))}";
             return GuidanceTag(w) + line;
         }
         if (p.slot == PartSlot.Fuel)
@@ -1354,13 +1351,22 @@ public class GarageView : MonoBehaviour
             {
                 float a = now != null ? WeaponValue(now.weapon, stat) : 0f;
                 float b = after != null ? WeaponValue(after.weapon, stat) : 0f;
-                Line(stat, a, b, previewing != null);
+                Line(stat, a, b, previewing != null, stat == StatType.Damage ? "Урон снаряда" : stat == StatType.FireRate ? "Темп всего" : null);
             }
+            float dpsNow = FiringDps(now != null ? now.weapon : null);
+            float dpsAfter = FiringDps(after != null ? after.weapon : null);
+            sb.Append($"<size={SovietUI.Size.Small}>DPS без перезар.: {dpsNow:0}");
+            if (previewing != null && Mathf.Abs(dpsAfter - dpsNow) > 0.001f)
+            {
+                var color = dpsAfter > dpsNow ? SovietUI.Good : SovietUI.Danger;
+                sb.Append(" → <color=#").Append(SovietUI.Hex(color)).Append($">{dpsAfter:0}</color>");
+            }
+            sb.Append(" ур/с</size>\n");
             var w = (after ?? now).weapon;
             sb.Append("<size=18><color=#").Append(SovietUI.Hex(SovietUI.Amber)).Append('>').Append(GunTitleLine(w)).Append("</color></size>\n");
             if (w.rocket) sb.Append("<size=18>").Append(w.guidance == WeaponDefinition.Guidance.Homing ? "Управляемые ракеты: самонаведение на цель"
                 : w.guidance == WeaponDefinition.Guidance.TopAttack ? "Управляемые ракеты: заходят на цель сверху" : "Неуправляемые ракеты: летят по прямой").Append("</size>\n");
-            if (w.magazine > 0) sb.Append($"<size=18>Обойма {Mathf.Max(w.magazine, Mathf.RoundToInt(w.magazine * Truck.Stats.MagazineFactor))}, перезарядка {w.reloadTime / Truck.Stats.ReloadSpeed:0.#} с</size>\n");
+            if (w.magazine > 0) sb.Append($"<size={SovietUI.Size.Small}>Обойма {WeaponController.CapacityRange(w, Truck.Stats.MagazineFactor)}, перезарядка {w.reloadTime / Truck.Stats.ReloadSpeed:0.#} с</size>\n");
             sb.Append($"<size=18>Масса {w.WeightKg:0} кг (с {MinTruckName(w.WeightKg)}); загрузка {PayloadUsed():0} из {TruckSpecs.Get(Loadout.CommittedChassis).PayloadKg:0} кг</size>\n");
             if (w.splashRadius > 0f) sb.Append($"<size=18>Разрыв: {w.splashRadius:0.#} м</size>\n");
             if (w.HasFalloff) sb.Append($"<size=18>Урон {w.FalloffMin * 100f:0}% на {(w.falloffEnd > w.falloffStart ? w.falloffEnd : w.range):0} м</size>\n");
@@ -1397,138 +1403,6 @@ public class GarageView : MonoBehaviour
           + Truck.Health.reviveInvulnSeconds.ToString("0.#") + " с неуязвимости. Заряд тратится при спасении и покупается заново.</color></size>\n");
         int nvg = Loadout.CommittedNvgLevel;
         sb.Append("<size=19>Ночное видение: ").Append(nvg >= 2 ? "II (4 трубки)" : nvg == 1 ? "I (1 трубка)" : "нет").Append("</size>\n");
-    }
-
-    // ---------- Truck passport (ENGINE_SPECS.md) ----------
-
-    // Factory data of the truck on the stand (the previewed chassis while previewing) with the installed engine upgrades.
-    void TruckPassport(TruckSpec spec)
-    {
-        sb.Append("<size=20><b>").Append(spec.name).Append("</b></size><size=17>");
-        if (spec.year > 0) sb.Append("  выпуск с ").Append(spec.year).Append(" г.");
-        sb.Append(", ").Append(spec.DriveFormula).Append(", ").Append(spec.gears).Append(spec.gears % 10 >= 2 && spec.gears % 10 <= 4 && (spec.gears % 100 < 12 || spec.gears % 100 > 14) ? " передачи" : " передач").Append("</size>\n");
-        EngineLines(spec);
-        sb.Append("<size=18>Масса ").Append((spec.massKg / 1000f).ToString("0.0#")).Append(" т, груз до ").Append(spec.PayloadKg.ToString("0")).Append(" кг</size>\n");
-        string bonus = ChassisBonuses(spec);
-        if (bonus.Length > 0) sb.Append("<size=18>Шасси: ").Append(bonus).Append("</size>\n");
-    }
-
-    // Engine name / layout / size, power and torque at their rpm, fuel use (full throttle and idle, real litres per hour) and
-    // how long the tank lasts at full throttle in game minutes.
-    void EngineLines(TruckSpec spec, bool withPower = true)
-    {
-        var eng = Truck.Engine;
-        var boost = eng != null ? eng.Boost : EngineBoost.None;
-        bool swapped = eng != null && eng.Swapped;
-        int cyl = eng != null ? eng.Cylinders(spec) : spec.cylinders;
-        bool vee = eng != null ? eng.Vee(spec) : spec.vee, diesel = eng != null ? eng.Diesel(spec) : spec.diesel;
-        float disp = eng != null ? eng.Displacement(spec) : spec.displacementL;
-        sb.Append("<size=18>Двигатель ").Append(swapped ? eng.Def.name : spec.engineName).Append(": ").Append(vee ? "V" + cyl : cyl + " цил. в ряд")
-          .Append(", ").Append(diesel ? "дизель" : "бензин");
-        if (disp > 0f) sb.Append(", ").Append(disp.ToString("0.0")).Append(" л");
-        sb.Append("</size>\n");
-        float hp = spec.powerHp * boost.torque;
-        if (withPower)
-        {
-            sb.Append("<size=18>Мощность ").Append(hp.ToString("0")).Append(" л.с.");
-            if (spec.ratedRpm > 0f && !swapped) sb.Append(" при ").Append(spec.ratedRpm.ToString("0")).Append(" об/мин");
-            sb.Append("</size>\n");
-        }
-        if (spec.torqueNm > 0f)
-        {
-            sb.Append("<size=18>Крутящий момент ").Append((spec.torqueNm * boost.torque).ToString("0")).Append(" Н·м");
-            if (!swapped) sb.Append(" при ").Append(spec.torqueRpm.ToString("0")).Append(" об/мин");
-            sb.Append("</size>\n");
-        }
-        sb.Append("<size=17><color=#").Append(SovietUI.Hex(SovietUI.Muted)).Append('>').Append(EngineCharacter(spec, swapped, diesel)).Append("</color></size>\n");
-        var fuel = Truck.Fuel;
-        if (fuel != null)
-        {
-            float mult = Truck.Stats.FuelBurnMultiplier;
-            float full = fuel.FullBurnOf(spec) * mult, idle = Mathf.Min(fuel.IdleBurnOf(spec, eng), fuel.FullBurnOf(spec) * 0.5f) * mult;
-            float minutes = fuel.Capacity / Mathf.Max(0.001f, fuel.FullBurn * mult) / 60f;
-            sb.Append("<size=18>Расход ").Append(full.ToString("0")).Append(" л/ч в полный газ, ").Append(idle.ToString("0.0")).Append(" л/ч на холостых</size>\n");
-            sb.Append("<size=18>Бака ").Append(fuel.Capacity.ToString("0")).Append(" л хватит на ~").Append(minutes.ToString("0")).Append(" мин полного газа</size>\n");
-        }
-    }
-
-    // One line of what the engine is like to drive, from where its torque sits (Drivetrain.CurveOf) and what it is.
-    static string EngineCharacter(TruckSpec spec, bool swapped, bool diesel)
-    {
-        if (swapped) return "Огромный дизель: тянет с самого низа, на холостых ест больше всех.";
-        float peak = spec.redlineRpm > 0f && spec.torqueRpm > 0f ? spec.torqueRpm / spec.redlineRpm : 0.5f;
-        if (!spec.vee && !diesel) return "Старый нижнеклапанный мотор: тянет на малых оборотах, крутить его бесполезно, расход большой.";
-        if (diesel) return spec.cylinders == 6 ? "Дизель: ровная тяга от холостых, экономичный; V6 с характерным неровным рокотом."
-                                              : "Дизель: ровная тяга от холостых, экономичный, но большой объём ест топливо и на холостых.";
-        return peak > 0.6f ? "Бензиновый V8: внизу слабоват, любит обороты, прожорлив." : "Бензиновый V8: тянет со средних оборотов, прожорлив.";
-    }
-
-    // ---------- Engine place ----------
-
-    static string Pct(float v) => (v >= 0f ? "+" : "") + Mathf.RoundToInt(v * 100f) + "%";
-
-    // The boost the option would give (stage i: the installed engine with i + 1 stages; swap: the next engine, stage 0).
-    EngineBoost EngineAfter(Option o)
-    {
-        var eng = Truck.Engine;
-        return o.engineStage < 0 ? EngineConfig.Boost(eng.EngineIndex + 1, 0) : EngineConfig.Boost(eng.EngineIndex, o.engineStage + 1);
-    }
-
-    string EngineSummary(Option o)
-    {
-        if (o.engineStage < 0)
-        {
-            var d = EngineConfig.Engines[Truck.Engine.EngineIndex + 1];
-            return $"мощность {Pct(d.torque - 1f)}, скорость {Pct(d.speed - 1f)}, ступени заново";
-        }
-        var s = EngineConfig.Stages[o.engineStage];
-        return s.speed > 0f ? $"мощность +{Mathf.RoundToInt(s.torque * 100f)}%, скорость +{Mathf.RoundToInt(s.speed * 100f)}%"
-                            : $"мощность +{Mathf.RoundToInt(s.torque * 100f)}%";
-    }
-
-    // Top speed and 0-60 km/h of the truck as it stands (with the previewed option), from the drivetrain.
-    void PerformanceLines(bool compare)
-    {
-        if (Truck.Car == null) return;
-        var after = Truck.Car.EstimatePerformance();
-        var now = compare ? beforePerf : after;
-        string Accel(float s) => s < 0f ? "не набирает" : $"{s:0.0} с";
-        int AccelBetter(float a, float b) => Mathf.Abs(a - b) < 0.05f ? 0 : (b < 0f ? -1 : a < 0f ? 1 : b < a ? 1 : -1);
-        EngineLine("Макс. скорость", $"{now.topKmh:0} км/ч", $"{after.topKmh:0} км/ч", compare,
-            Mathf.Abs(after.topKmh - now.topKmh) < 0.5f ? 0 : after.topKmh > now.topKmh ? 1 : -1);
-        EngineLine("Разгон 0–60 км/ч", Accel(now.accel60), Accel(after.accel60), compare, AccelBetter(now.accel60, after.accel60));
-    }
-
-    void EngineLine(string name, string now, string after, bool compare, int better)
-    {
-        sb.Append("<size=19>").Append(name).Append(": ").Append(now);
-        if (compare && after != now)
-            sb.Append(" → <color=").Append(better > 0 ? "#90ff90" : better < 0 ? "#ff9090" : "#ffffff").Append('>').Append(after).Append("</color>");
-        sb.Append("</size>\n");
-    }
-
-    // Engine place: the installed engine and, for the picked option, now → after (power, top speed, fuel burn, weight).
-    string EngineDetails()
-    {
-        var eng = Truck.Engine;
-        var now = eng.Boost;
-        bool compare = previewing != null && previewing.isEngine && !IsCommitted(previewing);
-        var after = compare ? EngineAfter(previewing) : now;
-        float topNow = Truck.Car != null ? Truck.Car.EstimatePerformance().topKmh : Truck.Stats.TopSpeed * 3.6f;
-        float topAfter = topNow / Mathf.Max(0.01f, now.speed) * after.speed;
-        sb.Append("<size=21><b>").Append(eng.Def.name).Append("</b></size>  <size=17>ступень ").Append(eng.Stage).Append(" из ").Append(EngineConfig.StageCount).Append("</size>\n");
-        EngineLines(TruckSpecs.Get(Truck.Chassis != null ? Truck.Chassis.Current : null), false);
-        EngineLine("Мощность", $"{eng.Horsepower(now):0} л.с.", $"{eng.Horsepower(after):0} л.с.", compare, after.torque > now.torque ? 1 : after.torque < now.torque ? -1 : 0);
-        EngineLine("Макс. скорость", $"{topNow:0} км/ч", $"{topAfter:0} км/ч", compare, after.speed > now.speed ? 1 : after.speed < now.speed ? -1 : 0);
-        EngineLine("Расход топлива", $"{Mathf.RoundToInt(now.fuel * 100f)}%", $"{Mathf.RoundToInt(after.fuel * 100f)}%", compare, after.fuel > now.fuel ? -1 : after.fuel < now.fuel ? 1 : 0);
-        EngineLine("Вес двигателя", $"+{now.mass:0} кг", $"+{after.mass:0} кг", compare, after.mass > now.mass ? -1 : after.mass < now.mass ? 1 : 0);
-        if (previewing != null && previewing.isEngine && previewing.engineStage >= 0)
-            sb.Append("<size=17>").Append(EngineConfig.Stages[previewing.engineStage].what).Append("</size>\n");
-        if (previewing != null && previewing.isEngine && previewing.engineStage < 0)
-            sb.Append("<size=17><color=#").Append(SovietUI.Hex(SovietUI.Danger)).Append(">Замена необратима: ступени старого двигателя пропадают, у нового они покупаются заново. Звук мотора станет гуще.</color></size>\n");
-        else if (previewing == null)
-            sb.Append("\n<size=17><color=#").Append(SovietUI.Hex(SovietUI.Muted)).Append(">Ступени покупаются по порядку и складываются. Двигатель пропадает вместе с грузовиком. Мощность и скорость показаны с картами уровня.</color></size>");
-        return sb.ToString();
     }
 
     // Highlighted weapon perk line, e.g. "20% — пробивающий выстрел".
@@ -1629,9 +1503,20 @@ public class GarageView : MonoBehaviour
     float WeaponValue(WeaponDefinition w, StatType stat)
     {
         float v = Truck.Stats.GetWeapon(w, stat);
-        return stat == StatType.Damage ? v * Mathf.Max(1, w.pellets) * VolleyBarrels(w) : v;
+        return stat == StatType.FireRate ? v * w.FiringUnitCount : v;
     }
 
+    // Point-blank firing DPS: all projectiles hit one target, expected crits, no reload downtime or ammo effects.
+    // Every asset stores per-unit cadence; pods and barrels share the same total-rate calculation.
+    float FiringDps(WeaponDefinition w)
+    {
+        if (w == null) return 0f;
+        float damage = WeaponValue(w, StatType.Damage);
+        float gun = damage * Mathf.Max(1, w.pellets) * WeaponValue(w, StatType.FireRate);
+        if (w.coaxCount > 0 && w.coaxRate > 0f)
+            gun += w.coaxDamage * (damage / Mathf.Max(0.01f, w.damage)) * w.coaxRate * w.coaxCount;
+        return gun * Truck.Stats.ExpectedCritMultiplier;
+    }
     // Barrels of the model (muzzle nodes), cached; 1 when the model is missing.
     readonly Dictionary<WeaponDefinition, int> barrelCache = new Dictionary<WeaponDefinition, int>();
     // Damage per second of one mounted gun with no cards: all barrels, splash / pierce / falloff weights, magazine duty
@@ -1639,7 +1524,7 @@ public class GarageView : MonoBehaviour
     float SustainedDps(WeaponDefinition w)
     {
         if (w == null) return 0f;
-        int barrels = w.salvo ? Barrels(w) : 1;
+        int barrels = w.FiringUnitCount;
         float rate = w.fireRate;
         float gun = w.damage * Mathf.Max(1, w.pellets) * barrels * rate;
         if (w.splashRadius > 0f) gun *= 1f + 0.35f * 0.75f * Mathf.Min(w.splashRadius, 8f);   // same as the Director: blast falloff
@@ -1669,8 +1554,6 @@ public class GarageView : MonoBehaviour
         barrelCache[w] = n;
         return n;
     }
-    // Projectiles per shot: all barrels of a salvo gun together, one for the rest.
-    int VolleyBarrels(WeaponDefinition w) => w != null && w.salvo ? Barrels(w) : 1;
 
     // "23 мм · 4 ствола + 4 ПКТ" style line for the details header.
     string GunTitleLine(WeaponDefinition w)
@@ -1679,13 +1562,14 @@ public class GarageView : MonoBehaviour
         if (!w.rocket) s += $" · {w.CaliberMm:0.##} мм";
         int b = Barrels(w);
         if (b > 1) s += $" · стволов {b}";
+        if (w.pellets > 1) s += $" · дробин {w.pellets}";
         if (w.coaxCount > 0) s += $" + {w.coaxCount} ПКТ";
         return s;
     }
 
-    void Line(StatType stat, float now, float after, bool compare)
+    void Line(StatType stat, float now, float after, bool compare, string label = null)
     {
-        sb.Append("<size=19>").Append(StatInfo.Name(stat)).Append(": ").Append(StatInfo.Format(stat, now));
+        sb.Append("<size=19>").Append(label ?? StatInfo.Name(stat)).Append(": ").Append(StatInfo.Format(stat, now));
         if (compare && Mathf.Abs(after - now) > 0.001f)
         {
             string color = (after > now) != StatInfo.LowerIsBetter(stat) ? "#90ff90" : "#ff9090";
@@ -1762,7 +1646,7 @@ public class GarageView : MonoBehaviour
         bool head = false;
         foreach (var p in catalog.ForSlot(slot))
         {
-            if (p.isDefault) continue;
+            if (p.isDefault || (TownSystem.LockReason(p) != null && Loadout.CommittedPart(slot) != p)) continue;
             if (!head) { options.Add(new Option { header = title, headerNote = note }); head = true; }
             options.Add(new Option { part = p });
         }

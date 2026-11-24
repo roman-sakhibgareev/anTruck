@@ -32,9 +32,9 @@ public partial class TownSystem : MonoBehaviour
         public GameObject infestRoot;
         // phase objects
         public TownPump pump;
-        public TownCrate crate;             // wooden crate hiding the cache (TownCrate)
-        public string cacheWeapon;
-        public GameObject cacheCrate;
+        internal readonly List<BlueprintCache> caches = new List<BlueprintCache>();
+        public Vector3[] ruinStops;
+        public GameObject recorderWreck;
         public Vector3 outpostSpot;
         public GameObject outpostRoot;
         public readonly List<OutpostTower> towers = new List<OutpostTower>();
@@ -50,7 +50,8 @@ public partial class TownSystem : MonoBehaviour
     GameManager game;
     float tickTimer;
     bool begun, firstTick;
-    int[] perks = new int[4];
+    int[] perks = new int[5];
+    int[] legacyPerks = new int[4];
 
     float Now => game != null ? game.GameTime : 0f;
     TruckEntity Truck => game != null ? game.LocalTruck : null;
@@ -77,9 +78,12 @@ public partial class TownSystem : MonoBehaviour
         ClearLarvae();
         sites.Clear();
         var pois = PoiSystem.Sites;
+        int villageIndex = 0;
         for (int i = 0; i < pois.Length; i++)
         {
             var p = pois[i];
+            // Plain villages follow the same baked order as MapIntel's settings.villages labels.
+            if (p.kind == PoiKind.Village) p.name = MapNames.Village(villageIndex++);
             var st = new Site { index = i, poi = p, radius = Mathf.Max(40f, p.radius) };
             st.center = new Vector3(p.center.x, PoiSystem.Height(p.center), p.center.y);
             st.s = new TownSiteSave { site = i };
@@ -91,7 +95,8 @@ public partial class TownSystem : MonoBehaviour
             if (b != null && b.SiteIndex >= 0 && b.SiteIndex < sites.Count) sites[b.SiteIndex].buildings.Add(b);
 
         villageLarvaeMask = saved != null && saved.villageLarvae != null ? (long[])saved.villageLarvae.Clone() : new long[0];
-        perks = new int[4];
+        perks = new int[5];
+        legacyPerks = saved?.legacyPerks ?? saved?.perks ?? new int[4];
         if (saved != null && saved.perks != null)
             for (int i = 0; i < Mathf.Min(perks.Length, saved.perks.Length); i++) perks[i] = saved.perks[i];
         unlockedWeapons.Clear();
@@ -116,6 +121,7 @@ public partial class TownSystem : MonoBehaviour
         {
             sites = list,
             perks = (int[])perks.Clone(),
+            legacyPerks = (int[])legacyPerks.Clone(),
             unlockedWeapons = new List<string>(unlockedWeapons).ToArray(),
             villageLarvae = villageLarvaeMask,
         };
@@ -128,8 +134,8 @@ public partial class TownSystem : MonoBehaviour
     {
         if (st.infestRoot != null) Destroy(st.infestRoot);
         if (st.pump != null) Destroy(st.pump.gameObject);
-        if (st.cacheCrate != null) Destroy(st.cacheCrate);
-        if (st.crate != null) Destroy(st.crate.gameObject);
+        DestroyCaches(st);
+        if (st.recorderWreck != null) Destroy(st.recorderWreck);
         if (st.outpostRoot != null) Destroy(st.outpostRoot);
         st.towers.Clear();
     }
@@ -355,7 +361,7 @@ public partial class TownSystem : MonoBehaviour
         var truck = Truck;
         if (truck == null || !truck.IsAlive || (game.garage != null && game.garage.IsOpen)) return;
         Vector3 p = truck.transform.position;
-        Hint = SurvivorHint(p) ?? PumpHint(p) ?? CacheHint(p) ?? OutpostHint(p);
+        Hint = SurvivorHint(p) ?? PumpHint(p) ?? CacheHint(p) ?? RecorderHint(p) ?? OutpostHint(p);
     }
 
     // E from GameManager.ProcessActions (after the hidden trucks). True = used.
@@ -363,7 +369,7 @@ public partial class TownSystem : MonoBehaviour
     {
         if (!begun || truck == null || !truck.IsAlive) return false;
         Vector3 p = truck.transform.position;
-        return TryPump(truck, p) || TryCache(p) || TryOutpost(truck, p);
+        return TryPump(truck, p) || TryCache(p) || TryRecorder(p) || TryOutpost(truck, p);
     }
 
     // ---------- map markers (MinimapUI) ----------
@@ -413,7 +419,7 @@ public partial class TownSystem : MonoBehaviour
             }
             if (st.pump != null && !st.s.pumpDestroyed)
                 list.Add(new Mark { pos = st.pump.transform.position, px = 11f, color = new Color(0.35f, 0.7f, 1f, 0.95f), icon = MapIcon.Pump });
-            if (st.cacheWeapon != null && !st.s.cacheTaken)
+            if (st.caches.Count > 0)
                 list.Add(new Mark { pos = st.center + new Vector3(0f, 0f, 14f), px = 12f, color = new Color(1f, 0.8f, 0.2f, 0.95f), icon = MapIcon.Cache });
         }
         AddSurvivorMarks(list, pulse);
@@ -428,7 +434,7 @@ public partial class TownSystem : MonoBehaviour
         var st = sites[site];
         string extra = "";
         if (st.pump != null) extra += st.s.pumpDestroyed ? ", колонка взорвана" : ", колонка";
-        if (st.cacheWeapon != null) extra += st.s.cacheTaken ? ", тайник пуст" : ", тайник";
+        if (st.caches.Count > 0) extra += $", тайников: {st.caches.Count}";
         return $"{OwnerName(st.Owner)}, холмов {st.hills}, руин {st.ruinedShare:P0}{extra}";
     }
 

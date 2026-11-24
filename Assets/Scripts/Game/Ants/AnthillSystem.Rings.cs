@@ -203,6 +203,7 @@ public partial class AnthillSystem
         return false;
     }
 
+    // Open ground counts living hills and reserved expedition targets; POIs retain their separate infestation spacing.
     // A free spot in zone b that fills the biggest gap: the candidate farthest from every hill that still keeps zoneSpacing.
     // maxTravel limits the distance from 'from' (float.MaxValue = anywhere).
     bool FindZoneSpot(Vector3 from, int b, float maxTravel, out Vector3 spot)
@@ -218,7 +219,10 @@ public partial class AnthillSystem
             if (FlatDistance(p, BaseCenter) < (b == 0 ? settings.ringMin : settings.expeditionMinBaseDistance)) continue;
             if (maxTravel < float.MaxValue && FlatDistance(p, from) > maxTravel) continue;
             float nearest = float.MaxValue;
-            for (int c = 0; c < colonies.Count; c++) nearest = Mathf.Min(nearest, FlatDistance(p, colonies[c].center));
+            for (int c = 0; c < anthills.Count; c++)
+                if (!anthills[c].IsRuins) nearest = Mathf.Min(nearest, FlatDistance(p, anthills[c].position));
+            for (int c = 0; c < expeditions.Count; c++)
+                nearest = Mathf.Min(nearest, FlatDistance(p, expeditions[c].target));
             if (nearest < settings.zoneSpacing) continue;
             float score = -(nearest + Range(0f, 120f));   // the biggest gap first: holes in the zone are filled before anything else
             if (score >= best) continue;

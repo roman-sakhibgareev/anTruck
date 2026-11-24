@@ -54,8 +54,8 @@ public class BaseDefenseSettings : ScriptableObject
     public float gatePassableOpen = 0.7f;
 
     [Header("Garage (the ants' main objective; footprint = the Hangar)")]
-    [Tooltip("Destroyed = the base is lost. Formerly the HQ building's health (8000; field hqHealth is gone).")]
-    public float garageHealth = 8000f;
+    [Tooltip("Base health of the Mk1 hangar. Destroyed = the base is lost.")]
+    public float garageHealth = 16000f;
 
     [Header("Garage tiers (BASE_UPGRADES.md)")]
     [Tooltip("Biomass for the Mk2 garage (new wall texture, health x garageMk2HealthMultiplier).")]

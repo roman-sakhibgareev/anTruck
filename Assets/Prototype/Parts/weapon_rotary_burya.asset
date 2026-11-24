@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_rotary_burya
   slot: 1
   displayName: "\u0428\u0435\u0441\u0442\u0438\u0441\u0442\u0432\u043E\u043B \xAB\u0411\u0443\u0440\u044F-6\xBB"
-  basePrice: 7600
+  basePrice: 3500
   isDefault: 0
   secretOnly: 0
   visual: 0

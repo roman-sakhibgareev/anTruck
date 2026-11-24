@@ -26,6 +26,7 @@ public class WeaponDefinition : ScriptableObject
     public float damage = 10f;
     [Tooltip("Projectiles per shot (shotgun pellets). Damage is per projectile.")]
     public int pellets = 1;
+    [Tooltip("Shots per second per firing unit; total cadence multiplies this by FiringUnitCount.")]
     public float fireRate = 3f;
     [Tooltip("Base targeting / fire radius in metres. Range cards are gone; only the per-weapon Optics Mk1-3 (garage Ammo page) raise it.")]
     public float range = 30f;
@@ -75,7 +76,7 @@ public class WeaponDefinition : ScriptableObject
     public float guideTurnRate = 90f;
     [Tooltip("Guided rockets without a target pick one inside this half-angle ahead of them, degrees.")]
     public float guideCone = 35f;
-    [Tooltip("Rounds (tubes) before a reload pause; 0 = continuous fire. Muzzle sockets are cycled, rocket stubs hide as they fly.")]
+    [Tooltip("Total rounds across firing units before a shared reload; 0 = continuous fire. Rocket stubs hide as tubes fire.")]
     public int magazine = 0;
     [Tooltip("Reload pause after the magazine is empty, seconds.")]
     public float reloadTime = 6f;
@@ -85,7 +86,7 @@ public class WeaponDefinition : ScriptableObject
     [Header("Coaxial machine guns (ZU-23, GUN_FAMILIES.md)")]
     [Tooltip("Coaxial 7.62 mm PKTs: one per barrel; muzzle nodes <prefix>_Coax_N. Own belt and rate, fire together with the main gun. 0 = none.")]
     public int coaxCount = 0;
-    [Tooltip("Multi-barrel gun fires every barrel together per shot (rate = rate of one barrel, rounds used = barrel count). False = barrels alternate (old twins).")]
+    [Tooltip("Multi-barrel mount: FiringUnitCount barrels fire in fixed sequence at the per-unit rate. Rocket units are pods/launchers.")]
     public bool salvo = false;
     public float coaxDamage = 2.4f;
     [Tooltip("Shots per second per coaxial gun.")]
@@ -168,19 +169,12 @@ public class WeaponDefinition : ScriptableObject
             bool twin = id != null && id.EndsWith("_twin");
             bool quad = id != null && id.EndsWith("_quad");
             string b = twin ? id.Substring(0, id.Length - 5) : quad ? id.Substring(0, id.Length - 5) : id;
+            if (GunFamilyCatalog.TryGet(b, out var family)) return family.WeightKg(twin, quad);
             float w;
             switch (b)
             {
-                case "spas12": case "pump12": w = 100f; break;
-                case "maxim": return quad ? 420f : 240f;   // the base tier is already doubled
-                case "dshk": case "tower_dshk": case "rpg_single": case "atgm_fagot": w = 200f; break;
-                case "kpvt": w = 280f; break;
-                case "gun72k": w = 450f; break;
-                case "zu23": w = 700f; break;
-                case "azp23": w = 650f; break;
-                case "zk453": w = 800f; break;
-                case "gun61k": case "gun2a11": w = 900f; break;
-                case "s68": w = 1500f; break;
+                case "spas12": w = 100f; break;
+                case "tower_dshk": case "rpg_single": case "atgm_fagot": w = 200f; break;
                 case "minigun": case "rocket_pod_5": case "rocket_pod_32": w = 300f; break;
                 case "rocket_pod_8": w = 500f; break;
                 case "cannon20": w = 600f; break;
@@ -207,8 +201,10 @@ public class WeaponDefinition : ScriptableObject
     // slew 1.5x faster, yaw and pitch alike (pitch is a fraction of the yaw speed).
     public bool MultiBarrel => id != null && (id.EndsWith("_twin") || id.EndsWith("_quad") || id.EndsWith("maxim"));
     public const float MultiBarrelTurnBonus = 1.5f;
-    // Rocket x2 / x4: independent pods / launchers, each with its own magazine and reload, firing one after another.
-    public int RocketUnits => !rocket || id == null ? 1 : id.EndsWith("_twin") ? 2 : id.EndsWith("_quad") ? 4 : 1;
+    // A rocket unit is a pod/launcher, not a tube. Rotary barrel clusters remain one firing unit.
+    // Maxim starts with two barrels; its quad has twice the starting mount's output.
+    public int FiringUnitCount => (!rocket && !salvo) || id == null ? 1
+        : id.EndsWith("_quad") ? 4 : id.EndsWith("_twin") || id == "maxim" ? 2 : 1;
     public float TurnSpeed => baseTurnSpeed * turnSpeedMultiplier * (MultiBarrel ? MultiBarrelTurnBonus : 1f);
 
     // Every weapon but the shotgun (spas12) has its spread cone cut by 25% (the shotgun's wide cone is the point).
@@ -249,16 +245,16 @@ public class WeaponDefinition : ScriptableObject
         }
     }
 
-    // Bullets lose punch with distance, small bores most (7.62 mm keeps 50% at the end of its range, 57 mm 95%).
+    // Bullets lose punch with distance, small bores most; damage loss is half the original curve.
     // An explicit falloff (shotgun) wins; rockets and guns with no known bore have none. Full damage up to 30% of the range.
     public const float CaliberFalloffStart = 0.3f;
     public float FalloffMin
     {
         get
         {
-            if (falloffEnd > falloffStart && falloffMinFactor < 1f) return falloffMinFactor;
+            if (falloffEnd > falloffStart && falloffMinFactor < 1f) return rocket ? falloffMinFactor : 0.5f * (1f + falloffMinFactor);
             if (rocket) return 1f;
-            return Mathf.Lerp(0.5f, 0.95f, Mathf.Clamp01((CaliberMm - 7f) / 50f));
+            return Mathf.Lerp(0.75f, 0.975f, Mathf.Clamp01((CaliberMm - 7f) / 50f));
         }
     }
     public bool HasFalloff => FalloffMin < 1f;
@@ -272,9 +268,11 @@ public class WeaponDefinition : ScriptableObject
         float end = explicitCurve ? falloffEnd : range;
         if (end <= start) return 1f;
         if (distance <= end) return Mathf.Lerp(1f, min, Mathf.InverseLerp(start, end, distance));
-        // Beyond the range (manual shots fly up to 700 m) the bullet keeps losing punch: floor -> 10% at 3x range -> 0 at 5x range.
-        if (distance <= end * 3f) return Mathf.Lerp(min, 0.1f, Mathf.InverseLerp(end, end * 3f, distance));
-        return Mathf.Lerp(0.1f, 0f, Mathf.InverseLerp(end * 3f, end * 5f, distance));
+        // Beyond range, keep halving bullet damage loss: 55% at 3x range, 50% at 5x range.
+        float farFactor = rocket ? 0.1f : 0.55f;
+        float finalFactor = rocket ? 0f : 0.5f;
+        if (distance <= end * 3f) return Mathf.Lerp(min, farFactor, Mathf.InverseLerp(end, end * 3f, distance));
+        return Mathf.Lerp(farFactor, finalFactor, Mathf.InverseLerp(end * 3f, end * 5f, distance));
     }
 
     // Name prefix of the model's objects: "W03_HMG_12_7".

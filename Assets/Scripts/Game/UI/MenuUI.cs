@@ -80,7 +80,7 @@ public class MenuUI : MonoBehaviour
         var banner = SovietUI.RedPlate("TitlePlate", frame.transform);
         UIFactory.PlaceCentered(banner.rectTransform, new Vector2(0f, 0.5f), new Vector2(PanelX, 250f), new Vector2(440f, 160f));
         var title = SovietUI.Label("Title", banner.transform, 84, TextAnchor.MiddleCenter);
-        title.text = "anTruck";
+        title.text = "untruck";
         title.lineSpacing = 0.85f;
         UIFactory.Place(title.rectTransform, Vector2.zero, Vector2.one, new Vector2(10f, 10f), new Vector2(-10f, -10f));
 
@@ -352,8 +352,9 @@ public class MenuUI : MonoBehaviour
             // While a row is being renamed the name line is left blank under the input field.
             if (slot == editSlot) { name = ""; mark = ""; ver = ""; }
             slotLabels[i].text = $"{name}{mark}{ver}\n<size={SovietUI.Size.Body}>{detail}</size>";
-            // Loading needs a valid save; new game / save cannot target an autosave slot (written by the game).
-            slotCards[i].interactable = slotMode == SlotMode.Load ? state == SaveSystem.SlotState.Valid : !auto;
+            // New games can replace any slot after confirmation; manual saves still reserve autosave slots.
+            slotCards[i].interactable = slotMode == SlotMode.Load ? state == SaveSystem.SlotState.Valid
+                : slotMode == SlotMode.New || !auto;
             slotRenames[i].gameObject.SetActive(state == SaveSystem.SlotState.Valid && !auto);
             slotDeletes[i].gameObject.SetActive(state != SaveSystem.SlotState.Empty);
         }
@@ -640,7 +641,7 @@ public class MenuUI : MonoBehaviour
         "H — фары\nX — ночное видение (куплено в гараже)\nE — действие (гараж, буксир, отцепить)\nQ — сесть за руль найденного грузовика (подъехать вплотную)\nВорота базы и ангара открываются сами издалека, если рядом нет врагов\nМышь — камера (Alt — курсор)\nКолесо — зум\n0 — скорость игры x2 (вкл / выкл)\nИгровой автомат на базе: подъехать, E — открыть, Enter — крутить, Enter снова — пропустить анимацию (50 био)\n";
     static readonly string HelpCombat =
         SovietUI.Rich.Hi("Бой") + "\n" +
-        "R — досрочная перезарядка магазинов (ракетные установки)\nT — ручной огонь (ЛКМ — выстрел из всех орудий; 1–9 — выстрел из одного орудия сразу)\nЛента патронов (4 слота на орудие) настраивается в гараже\nTab — сменить цель (ближайшая → следующая)\nCtrl+1 / Ctrl+2 / Ctrl+3 — режим автоприцела: ближайший / самый жирный / слабый\n1 / 2 / 3 — выбор карты на экранах улучшений\n(красная — огонь, зелёная — мобильность, синяя — защита)\nУмения (покупка в гараже): Z — шипы, V — ледяная волна, G — гром, B — нитро, N — огненная волна, Ё — магнит-притяжка (сферы в радиусе 80 м, 10 с)\nВсегда доступны: Y — ремонт дефектов кузова (только стоя; улучшается в гараже), U — вытащить застрявший грузовик (5 с)";
+        "R — досрочная перезарядка магазинов (ракетные установки)\nT — ручной огонь (ЛКМ — выстрел из всех орудий; 1–9 — выстрел из одного орудия сразу)\nЛента патронов (4 слота на орудие) настраивается в гараже\nTab — сменить цель (ближайшая → следующая)\nCtrl+1 / Ctrl+2 / Ctrl+3 — режим автоприцела: ближайший / самый жирный / слабый\n1–5 — выбор карты на экранах улучшений (по числу вариантов)\n(красная — огонь, зелёная — мобильность, синяя — защита)\nУмения (покупка в гараже): Z — шипы, V — ледяная волна, G — гром, B — нитро, N — огненная волна, Ё — магнит-притяжка (сферы в радиусе 80 м, 10 с)\nJ — эвакуация Ми-26: очистите площадку и остановитесь под вертолётом; ожидание до 5 мин, перезарядка 10 мин\nВсегда доступны: Y — ремонт дефектов кузова (только стоя; улучшается в гараже), U — вытащить застрявший грузовик (5 с)";
     static readonly string HelpInterface =
         SovietUI.Rich.Hi("Интерфейс") + "\n" +
         "M — карта (колесо / + − — масштаб, ЛКМ-перетаскивание — сдвиг, Home — к грузовику)\nI — панель статистики\nC — мои карточки\nJ — показать / скрыть задание\nL — обзор всей карты радаром П-18 (перезарядка 5 минут)\nO — полоски прочности повреждённых стен и башен базы\nP — камеры базы (если установлены): переключение по кругу, после последней — к грузовику; мышь — осмотр, колесо — зум\nK — пуск ракеты с базы (с узлом полевой связи — из любой точки): выбор цели на карте (нужны штаб и боеголовка; ЛКМ — цель, кнопка ПУСК); во время полёта K — камера ракеты (мышь — поворот, колесо — дальность)\nГараж: колесо над списком — прокрутка\nEsc — пауза";

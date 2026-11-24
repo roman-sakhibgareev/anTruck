@@ -1,16 +1,31 @@
 # Ant group movement: wavy march, straight charge, strafing
 
-**Status:** built and compiles (no CS errors); NOT play-tested, numbers are first guesses.
+**Status:** Crowd-steering and distant-movement fix implemented, compiled and measured in isolated Play Mode on 2026-11-16. Original wave/dodge tuning and large-population performance remain unverified.
 
 ## Behaviour
+
+- Perimeter routing coverage (2026-11-16): `BaseDefense.Route` routes outside-to-outside paths around expanded perimeter corners instead of assuming a clear straight line. Pursuit, travelling formation slots, returning defenders and abstract group anchors consume those waypoints. `Tools/AntNavigationChecks.cs` verifies four opposite-side routes and group-anchor convergence without wall crossings, rejection of entry through intact walls, and stopped-truck cooldown/interception release. Isolated live corner pursuit passed with soldier/worker bite samples 191/161 over 2,653 frames. `AntTacticsChecks.Transitions` passed acquisition, 1,000 retreat updates, cooldown expiry, forager return and inside-base verdict transitions. Test shooting was disabled and the truck invulnerable; cleanup restored settings and removed the isolated saves. Moving-truck restart dynamics, breach widths for giant bodies and all siege target combinations remain outside this focused coverage.
+
+- Near-base pursuit correction (2026-11-16): stopped trucks release interception slots and do not remain excluded by an earlier futile-chase pause. Outside the walls, base avoidance uses the radial distance to the rectangular footprint instead of a circumscribed circle; obstacle turns keep the side indicated by the ant's heading. Isolated Play Mode verified an anthill soldier reaching 2.22 m hull distance with 129 positive bite-timer samples, then disengaging when the truck entered the base and returning from 114.44 m to 16.31 m from its hill. The ant remained alive in the same group; towers/truck fire were disabled and the truck was invulnerable. This is targeted coverage, not exhaustive AI verification.
 - Travelling groups (roam raids, expeditions, foragers, reinforcements) snake sideways as a whole and each ant's slot breathes/wobbles, so the formation is never fixed.
 - Aggro charge at truck/base is unchanged: straight (`Approach`, flank spread only).
 - Retreat and storming stay straight.
+- Intact base walls constrain abstract group travel and materialization offsets as well as walking ants; walking collision also sweeps the whole displacement before body push-out. A worker committed to a truck keeps chasing through the active encounter; group disengagement, healing and futile-chase pauses still apply. Healthy hill defenders return to guarding outside the dome; wounded eligible ants can enter to heal.
+- Detection/pursuit correction (2026-11-16): peaceful anthill sight is 25% smaller; raid sight and leash tuning are unchanged. A raid's chase leash follows its moving anchor instead of the original encounter point. Searching groups reacquire visible trucks without the marching direction filter, and search prediction is limited to one second / 20 m beyond the last sighting. Compilation and isolated chase verification are required for this change.
 - Dodging (v3): a charging ant (farther than 3x attack reach) sidesteps only if (a) its group or it was hit by a truck in the last `dodgeAlertTime` s, (b) it has the reflex (`dodgeChance` share by id hash, soldiers +0.15), and (c) it stands within `dodgeRadius` of a truck weapon's live aim line (muzzle + barrel direction, live 0.4 s after each shot; `ProjectileSystem.NoteShot/Incoming`). It checks every ~`dodgeCheckInterval` s (reaction time), leaves the line to the nearer side, keeps that side `dodgeHold` s, and runs `dodgeAngle` off straight with speed boosted by 1/cos. Not shot, or shot elsewhere = no dodging.
 
 ## Where the code is
-- `Assets/Scripts/Game/AntManager.cs`: `WaveOffset`, `AntPhase` (new), travel branch of `GroupIntent`, `Approach` (strafe). Tunables under header "Wavy march / strafing": `waveAmp`, `waveFreq`, `slotDrift`, `strafeMemory`, `strafeMix`, `strafeFreq`.
+- `Assets/Scripts/Game/Ants/AntFormationMath.cs`: pure formation slot, wave offset and ant-phase calculations. `AntManager.cs` retains FormationSlot/WaveOffset/AntPhase wrappers, the travel branch of GroupIntent and Approach (strafe). Tunables under header "Wavy march / strafing": `waveAmp`, `waveFreq`, `slotDrift`, `strafeMemory`, `strafeMix`, `strafeFreq`.
+- `Assets/Scripts/Game/AntManager.Movement.cs`: crowd steering (`SteerAroundAnts`, `Separation`, `OverlapPush`) and distant behaviour-decision throttling. `AntManager.UpdateAnt` caches the raw intent for one frame; steering, collision constraints and animation run every frame with only the current frame delta.
+- `Assets/Scripts/Game/AntManager.Animation.cs`: visual terrain alignment, locomotion blend, state selection and near/far animator stepping. Main AntManager.cs retains CrawlSpeed and bite timing; see [animation contract](ANT_ANIMATION_FIX.md#development-contract).
 - `Assets/Scripts/Game/Ants/AntGroups.cs`: `AntGroup.travelDir`, `wavePhase`, `UpdateTravelDir()`.
+
+## Formation calculation contract
+
+- **Entry points:** `Ants/AntFormationMath.cs` exposes Slot(offset, travelDirection, formationRadius, antCount, soldier), Wave(offset, travelDirection, time, groupPhase, antId, column, waveAmp, waveFreq, slotDrift), and Phase(antId).
+- **Owned state:** none. The static helper receives value inputs, returns vectors/scalars and does not read Ant, AntGroup, manager/settings instances, Time or RNG. Dependencies are only UnityEngine Vector3/Mathf and scalar arithmetic.
+- **Integration boundary:** AntManager.FormationSlot/WaveOffset still call g.UpdateTravelDir before supplying values. Manager fields retain tuning; Time.time is read by the wave wrapper. The Role == Soldier classification, materialized ant count, direction magnitude, offset height and column amplitude policy are unchanged. AntPhase still serves dodge selection through the shared phase formula; no pathing, steering, cache or targeting policy moved.
+- **Focused check:** compare against the pre-edit formulas for radius clamps, population scaling thresholds, both role branches, zero/non-unit directions, out-of-range offsets, both column modes, zero/negative tuning, long times and signed/extreme IDs. The 2026-11-16 pass made 5,478 exact vector/phase comparisons using plain test-owned stand-ins and deterministic samples, then compiled and checked new console errors. This does not verify movement appearance or tuning; behavioral changes still need focused isolated checks under [current test rules](AGENT_WORKFLOW.md#workflow-rules).
 
 ## Decisions and deviations
 | Choice | Why |
@@ -39,7 +54,7 @@
 ## Legless ants and bigger cargo (2026-10-17)
 **Status:** built, compiles; not play-tested or seen in a capture.
 
-**Where:** `AntManager.cs`: `Legless(a)` (6 legs lost via `AntLimbRig.LegsLost`), used in `Steer`, separation push, `TryStartJump`, burrow; `CargoScale/CargoBob/CargoSway` consts, `GetLoot`, `UpdateCarry`.
+**Where:** `AntManager.cs`: `Legless(a)` (6 legs lost via `AntLimbRig.LegsLost`), used in `Steer`, separation push, `TryStartJump`, burrow; `CargoScale/CargoBob/CargoSway` consts remain there. `GetLoot` and `UpdateCarry` now live in `AntManager.Loot.cs`; see [loot/corpse contract](ANT_LOOT_AND_CORPSES.md#development-contract).
 
 | Choice | Why |
 |---|---|
@@ -65,6 +80,8 @@
 **Known gaps:** above 25% HP a limping/crawl clip plays at the normal-walk speed (animator `MoveSpeed` multiplier speeds it up, feet may slide a little); the "dying" condition at 4+ legs still drops carried loot; 0.5 and 25% untested for feel.
 
 ## Implementation log
+- 2026-11-16: Extracted stateless Slot/Wave/Phase calculations into AntFormationMath with explicit inputs, preserving manager wrappers and group refresh ordering. 5,478 exact comparisons against original formulas passed; Unity compile and incremental console checks passed. No Play Mode or player-save access; existing visual/performance gaps remain.
+- 2026-11-16: Replaced sideways separation translations with speed-capped avoidance steering before obstacle avoidance; preserved jumps, immobile legless ants, dummy poses and external truck/weapon pushes. Removed velocity coasting and doubled movement time: only raw behaviour intent is cached on alternating distant frames, with cache reset on reuse and freshness limited to the previous frame. Compilation succeeded. Isolated muted Play Mode: normal 20-ant raid lateral displacement fell from 15.2% to 0.14%; 0/6,186 free-walking samples exceeded 10 degrees; raid advanced from 65.9 m to 5.0 m average truck distance in 12 seconds. Dense near/far groups measured 0.08%/0.02% lateral displacement, with zero free-walking samples above 10 degrees; distant cached frames no longer duplicated movement (largest measured one-frame displacement/speed ratio 1.051, including position quantization). Individual worker/soldier/shield and chasing giant checks passed; remaining lateral motion was at truck contact. Test saves/input/audio restored and temporary probes removed; player saves untouched. Large-population CPU cost, all obstacle layouts and wave/dodge feel remain unmeasured.
 - 2026-10-10: wavy march, slot drift and strafe under fire added.
 - 2026-10-10: strafe replaced by projectile-trajectory dodge (settings `dodge*`; `ProjectileSystem.Incoming`).
 - 2026-10-10: v3 - dodge reads the weapon aim line instead of scanning bullets, gated by "recently hit", reaction interval and a per-ant reflex share. Removed `dodgeLookAhead`/`dodgeMinTime`; added `dodgeAlertTime`, `dodgeChance`, `dodgeCheckInterval`.
@@ -81,3 +98,5 @@
 - 2026-11-06: raid/expedition/walking-forager march is an oriented formation (`AntManager.FormationSlot`): soldiers a V-shaped vanguard (centre leads, outer trail), workers a block behind packed to the middle; scales with sqrt(heads/10) (0.8x-2.4x of `formationRadius`), turns with travel direction. Wave/breathing still added on top; forager columns unchanged. Not compiled or play-tested.
 
 - 2026-11-13: sideways running fix: `Approach` flank fan now full only from 60 m, straight under 25 m, speed boosted by 1/cos(angle) (max 1.3); `surroundSpread` default 70 -> 40 (a scene/prefab-serialized value may still override it).
+
+- Verification 2026-11-16: Editor compilation and focused fresh isolated Play Mode assertions passed for abstract wall clipping, formation spawning, long-step wall sweeps, active worker commitment renewal and stale-chase rejection.

@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_pump12_quad
   slot: 1
   displayName: "\u041F\u043E\u043C\u043F\u043E\u0432\u043E\u0435 \u0440\u0443\u0436\u044C\u0451 12 \u043A. \xD74"
-  basePrice: 200
+  basePrice: 325
   isDefault: 0
   secretOnly: 0
   visual: 0

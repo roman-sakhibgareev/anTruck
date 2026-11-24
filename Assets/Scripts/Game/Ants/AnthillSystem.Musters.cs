@@ -50,22 +50,22 @@ public partial class AnthillSystem
     public static int Committed(RaidMuster m)
     {
         int n = 0;
-        for (int i = 0; i < m.members.Count; i++) n += m.members[i].Population;
+        for (int i = 0; i < m.members.Count; i++) n += m.members[i].Population + BossSystem.RaidWeight(m.members[i]);
         return n;
     }
 
     // Called from TryLaunchRaid (the hill has at least one unit to spare). Returns true when the hill handled it.
-    bool TryMusterRaid(Anthill h, int unitS, int unitW)
+    bool TryMusterRaid(Anthill h, int unitS, int unitW, RaidMuster reinforcement = null)
     {
-        if (h.raidMuster != null) return true;            // already contributed to a muster that is still gathering
+        if (h.raidMuster != null && h.raidMuster.phase != 0) return true;
         float now = Time.time;
         float baseSize = Mathf.Max(settings.RaidBase, unitS + unitW);
         float cap = Mathf.Max(baseSize, settings.RaidMax);
         if (h.raidTarget <= 0f || (h.raidLastTime > 0f && now - h.raidLastTime > settings.RaidCalm)) h.raidTarget = baseSize;
         h.raidTarget = Mathf.Clamp(h.raidTarget, baseSize, cap);
 
-        RaidMuster m = null;
-        for (int i = 0; i < musters.Count; i++)
+        RaidMuster m = h.raidMuster ?? reinforcement;
+        for (int i = 0; m == null && i < musters.Count; i++)
         {
             var c = musters[i];
             if (c.phase != 0 || FlatDistance(c.anchor, h.position) > settings.MusterRadius || Committed(c) >= c.target) continue;
@@ -80,22 +80,26 @@ public partial class AnthillSystem
             {
                 if (!Provoked) { Skip(10); return true; }               // nobody picked a fight yet: no waves gather
                 float room = BudgetRoom;
-                if (room < baseSize) { Skip(11); return true; }
+                if (room < baseSize) { RecordBlockedRaid(Mathf.CeilToInt(baseSize)); Skip(11); return true; }
                 target = Mathf.Min(DirectorWaveTarget(target), room);
             }
             m = new RaidMuster { anchor = h.position, target = target, created = now };
         }
 
         int need = Mathf.CeilToInt(m.target) - Committed(m);
+        if (need <= 0) return true;
         if (Difficulty.Directed) need = Mathf.Min(need, Mathf.FloorToInt(BudgetRoom));
         int unit = Mathf.Max(1, unitS + unitW);
         int units = Mathf.CeilToInt(need / (float)unit);
+        if (Difficulty.Directed) units = Mathf.Min(units, Mathf.FloorToInt(BudgetRoom / unit));
         if (unitS > 0) units = Mathf.Min(units, SpareSoldiers(h) / unitS);
         if (unitW > 0) units = Mathf.Min(units, h.Workers / unitW);
         if (units < 1) { Skip(12); return true; }                       // nothing to give (do not fall back to a lone raid)
 
         int soldiers = units * unitS, workers = units * unitW;
+        var creature = BossSystem.Instance != null ? BossSystem.Instance.ReserveRaid(h, ref soldiers) : null;
         var r = CreateRaid(h.position + RandomOffset(h.radius + 10f), soldiers, workers, h.id);
+        BossSystem.Instance?.JoinRaid(creature, r);
         h.counts[(int)AntRoleType.Soldier] -= soldiers;
         h.counts[(int)AntRoleType.Worker] -= workers;
         MoveExcess(h, r);
@@ -103,9 +107,9 @@ public partial class AnthillSystem
             r.shields = Mathf.Min(soldiers, rng.Next(1, Mathf.Max(1, settings.raidShieldMax) + 1));
         Skip(0);
         r.muster = m;
-        dirAttackers += soldiers + workers;               // count it now: several hills decide in the same tick, the director only recounts later
+        dirAttackers += soldiers + workers + BossSystem.RaidWeight(r); // count this contribution before the next hill decides
         m.members.Add(r);
-        m.contributors.Add(h);
+        if (!m.contributors.Contains(h)) m.contributors.Add(h);
         h.raidMuster = m;
         h.raidLastTime = now;
         if (!musters.Contains(m)) { musters.Add(m); SessionLog.Event("muster_start", "target", (int)m.target, "x", (int)h.position.x, "z", (int)h.position.z); }
@@ -117,12 +121,43 @@ public partial class AnthillSystem
     {
         var m = r.muster;
         if (m.phase >= 2 || r.tactic == AntTactic.Retreat) return false;
-        if (m.phase == 1 && !r.staged && MoveTowards(r, r.stagePoint, r.TravelSpeed * dt))
+        if (m.phase == 1 && !r.staged
+            && MoveTowards(r, MusterWaypoint(r.position, r.stagePoint, BaseCenter), r.TravelSpeed * dt)
+            && FlatDistance(r.position, r.stagePoint) <= 1f)
         {
             r.staged = true;
             if (m.firstArrive < 0f) m.firstArrive = Time.time;
         }
         return true;
+    }
+
+    // Approach on the current side, then follow short chords around the staging ring.
+    // Walking directly to a far-side sector would cut through the base and its guns.
+    static Vector3 MusterWaypoint(Vector3 position, Vector3 target, Vector3 centre)
+    {
+        float radius = FlatDistance(target, centre);
+        float distance = FlatDistance(position, centre);
+        if (radius < 1f || distance < 1f) return target;
+        float bearing = BearingFrom(centre, position);
+        float delta = Mathf.DeltaAngle(bearing * Mathf.Rad2Deg, BearingFrom(centre, target) * Mathf.Rad2Deg);
+        if (Mathf.Abs(distance - radius) <= 2f)
+        {
+            if (Mathf.Abs(delta) <= 15f) return target;
+            bearing += Mathf.Clamp(delta, -15f, 15f) * Mathf.Deg2Rad;
+        }
+        return centre + new Vector3(Mathf.Cos(bearing), 0f, Mathf.Sin(bearing)) * radius;
+    }
+
+    void ReinforceMuster(RaidMuster m)
+    {
+        for (int i = 0; i < anthills.Count && Committed(m) < m.target; i++)
+        {
+            var h = anthills[i];
+            if (h == null || h.removed || h.IsRuins || IsGiantHill(h)
+                || (h.raidMuster != null && h.raidMuster != m)
+                || FlatDistance(h.position, m.anchor) > settings.MusterReinforceRadius) continue;
+            TryLaunchRaid(h, m);
+        }
     }
 
     // Sim tick: gather / stage / assault bookkeeping and the outcome of every muster.
@@ -147,11 +182,11 @@ public partial class AnthillSystem
             if (m.phase == 0)
             {
                 if (m.members.Count == 0) { EndMuster(m, 0, i); continue; }
+                ReinforceMuster(m);
                 int pop = Committed(m);
                 float el = now - m.created;
                 bool full = pop >= m.target;
-                // Leaves only when (nearly) full. After a long wait with at least 60% it goes anyway; below that the
-                // gathered ants are sent back to their hills instead of marching out as a small wave.
+                // Keep the existing underfilled-launch/disband deadlines so interception remains useful.
                 bool late = el >= settings.MusterGather && pop >= settings.MusterFill * m.target;
                 bool patient = el >= settings.MusterGather * 3f && pop >= 0.5f * m.target;
                 if (full || late || patient) BeginStage(m, pop, now);
@@ -162,8 +197,9 @@ public partial class AnthillSystem
                 if (m.members.Count == 0) { EndMuster(m, -1, i); continue; }
                 bool all = true;
                 for (int j = 0; j < m.members.Count; j++) if (!m.members[j].staged) { all = false; break; }
-                // Everybody waits at the staging ring until every sector is in place, so all sides hit together.
-                if (all || now - m.stageStart >= settings.MusterStageMax)
+                // A bounded synchronization wait after arrival, plus a separate travel failsafe.
+                bool waited = m.firstArrive >= 0f && now - m.firstArrive >= settings.MusterStageWait;
+                if (all || waited || now - m.stageStart >= settings.MusterStageMax)
                     BeginAssault(m, now);
             }
             else
@@ -271,7 +307,7 @@ public partial class AnthillSystem
                 if (score < bestScore) { bestScore = score; best = s; }
             }
             sec[i] = best;
-            load[best] += r.Population;
+            load[best] += r.Population + BossSystem.RaidWeight(r);
         }
         // A bearing nobody took: the biggest sub-raid sends half of its ants there.
         for (int s = 0; s < K; s++)
@@ -385,7 +421,11 @@ public partial class AnthillSystem
         m.outStart = now;
         m.launched = Committed(m);
         m.lastPop = m.launched;
-        SessionLog.Event("muster_assault", "ants", m.launched, "sectors", m.sectors, "staged", (int)(now - m.stageStart));
+        int ready = 0;
+        for (int j = 0; j < m.members.Count; j++) if (m.members[j].staged) ready++;
+        SessionLog.Event("muster_assault", "ants", m.launched, "sectors", m.sectors, "staged", (int)(now - m.stageStart),
+            "ready", ready, "groups", m.members.Count, "target", (int)m.target,
+            "why", ready == m.members.Count ? "ready" : m.firstArrive >= 0f && now - m.firstArrive >= settings.MusterStageWait ? "arrival-wait" : "travel-timeout");
         if (WeakForBase(m) && m.target < settings.RaidMax - 0.5f)
         {
             // Base judgment (ANT_BASE_JUDGMENT.md): the whole raid is too weak for the guns, it goes home.

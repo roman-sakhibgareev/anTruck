@@ -1,4 +1,4 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 // Ant Director (Docs/Design/ANT_DIRECTOR.md). Standard / Very easy only (Difficulty.Directed);
 // Hardcore keeps the old timers. Every sim tick it reads what the player does:
@@ -24,8 +24,6 @@ public partial class AnthillSystem
     const float DirProvokeRating = 2f;           // truck strength no longer provokes (2 = never; it is 0..1)
     // How much the truck's own strength raises the pressure (was 0.4: buying guns turned the game into tower defence).
     const float DirRatingWeight = 0.1f;
-    // Hills farther than this from the base never send raids on Standard / Very easy: they spend their ants spreading.
-    const float DirRaidRange = 2800f;
     const float DirDpsLow = 30f, DirDpsHigh = 3700f;   // effective DPS (splash, ammo, reloads counted)
 
     float dirTruckHurt, dirBaseHurt, dirDeaths, dirKillHeat, dirHillHeat;
@@ -40,6 +38,18 @@ public partial class AnthillSystem
     BaseDefense dirDefense;
     int dirAttackers;
     float dirBudget = DirBudgetMin;
+    int blockedRaidMin, blockedRaidMax;
+    float blockedRoomMin, blockedRoomMax;
+
+    void RecordBlockedRaid(int size)
+    {
+        float room = BudgetRoom;
+        if (blockedRaidMin == 0) { blockedRaidMin = size; blockedRoomMin = blockedRoomMax = room; }
+        blockedRaidMin = Mathf.Min(blockedRaidMin, size);
+        blockedRaidMax = Mathf.Max(blockedRaidMax, size);
+        blockedRoomMin = Mathf.Min(blockedRoomMin, room);
+        blockedRoomMax = Mathf.Max(blockedRoomMax, room);
+    }
 
     // Behaviour (not saved: it is about the last minutes).
     const float DirCampFill = 240f;            // s at base (day) from 0 to full "hiding"
@@ -78,7 +88,8 @@ public partial class AnthillSystem
             "angerExtra", AngerExtra, "killHeat", dirKillHeat, "hillHeat", dirHillHeat, "hurt", dirTruckHurt, "baseHurt", dirBaseHurt, "deaths", dirDeaths,
             "speed", dirSpeedAvg, "ram", dirRamShare, "still", dirStill, "stress", Stress, "press", Pressure,
             "budget", dirBudget, "out", dirAttackers, "waveSize", dirWaveSize, "gap", Mathf.Max(0f, dirWaveGapUntil - GameTime),
-            "perf", dirPerf, "musters", musters.Count, "provoked", dirProvoked ? 1 : 0, "gate", gate);
+            "perf", dirPerf, "musters", musters.Count, "provoked", dirProvoked ? 1 : 0, "gate", gate,
+            "extermination", Extermination);
         // Why hills did not raid since the last line: counts per gate (SkipNames), only non-zero ones.
         var skip = new System.Text.StringBuilder();
         for (int i = 0; i < raidSkip.Length; i++)
@@ -86,7 +97,9 @@ public partial class AnthillSystem
             if (raidSkip[i] > 0) { if (skip.Length > 0) skip.Append(' '); skip.Append(SkipNames[i]).Append('=').Append(raidSkip[i]); }
             raidSkip[i] = 0;
         }
-        if (skip.Length > 0) SessionLog.Event("raid_skip", "why", skip.ToString(), "hills", anthills.Count, "provoked", dirProvoked ? 1 : 0);
+        if (skip.Length > 0) SessionLog.Event("raid_skip", "why", skip.ToString(), "hills", anthills.Count, "provoked", dirProvoked ? 1 : 0,
+            "requiredMin", blockedRaidMin, "requiredMax", blockedRaidMax, "roomMin", blockedRoomMin, "roomMax", blockedRoomMax);
+        blockedRaidMin = blockedRaidMax = 0; blockedRoomMin = blockedRoomMax = 0f;
     }
 
     public float AttackBudget => dirBudget;
@@ -109,6 +122,7 @@ public partial class AnthillSystem
         dirRelaxUntil = -1f; dirRelaxPeak = 0f;
         dirPeakRating = dirRating = 0f; dirRatingTimer = 0f;
         dirAttackers = 0; dirBudget = DirBudgetMin;
+        blockedRaidMin = blockedRaidMax = 0; blockedRoomMin = blockedRoomMax = 0f;
         dirCamp = dirSpeedAvg = dirRamShare = dirStill = dirNight = 0f;
         dirCampWarned = false;
         DrivingStyle.Reset();
@@ -190,7 +204,7 @@ public partial class AnthillSystem
         {
             var r = raids[i];
             if (r.removed || r.sourceId == 0 || r.tactic == AntTactic.Retreat) continue;
-            out_ += r.Population;
+            out_ += r.Population + BossSystem.RaidWeight(r);
         }
         dirAttackers = out_;
 
@@ -350,9 +364,10 @@ public partial class AnthillSystem
                 rate = truck.Stats.GetWeapon(def, StatType.FireRate);
             }
             int pellets = Mathf.Max(1, def.pellets);
-            // x2 / x4 guns fire every barrel together: n projectiles (and n rounds of the magazine) per shot (GUN_FAMILIES.md).
-            int barrels = def.salvo ? BarrelsOf(def) : 1;
+            // Assets store cadence per firing unit; the mount shares one reload cycle.
+            int barrels = def.FiringUnitCount;
             float gun = dmg * pellets * barrels * rate;
+            if (truck.Stats != null) gun *= truck.Stats.ExpectedCritMultiplier;
             if (def.splashRadius > 0f) gun *= 1f + 0.35f * (1f - 0.5f * (1f - ProjectileSystem.BlastEdge(def.splashRadius))) * Mathf.Min(def.splashRadius, 10f);   // ants caught per burst, at the average blast strength (centre 100%, edge BlastEdge: 50% small .. 25% big blasts)
             gun *= 1f + def.piercingChance;
             // Ship cannon: the ball plows through up to pierceTargets ants (same weight as the piercing pack).
@@ -361,8 +376,10 @@ public partial class AnthillSystem
             if (def.HasFalloff) gun *= 0.5f * (1f + def.FalloffMin);
             if (def.magazine > 0 && rate > 0f)
             {
-                float burst = def.magazine / (barrels * rate);
-                gun *= burst / (burst + Mathf.Max(0f, def.reloadTime));
+                float magazine = def.magazine * (truck.Stats != null ? truck.Stats.MagazineFactor : 1f);
+                float reload = def.reloadTime / (truck.Stats != null ? truck.Stats.ReloadSpeed : 1f);
+                float burst = magazine / (barrels * rate);
+                gun *= burst / (burst + Mathf.Max(0f, reload));
             }
             gun *= BeltFactor(truck.Ammo, i, def, dmg, pellets);
             gun *= HandlingFactor(truck, def);
@@ -371,6 +388,8 @@ public partial class AnthillSystem
             if (def.coaxCount > 0 && def.coaxRate > 0f)
             {
                 float coax = def.coaxDamage * def.coaxRate * def.coaxCount;
+                coax *= dmg / Mathf.Max(0.01f, def.damage);
+                if (truck.Stats != null) coax *= truck.Stats.ExpectedCritMultiplier;
                 float coaxBurst = def.coaxMagazine / (def.coaxRate * def.coaxCount);
                 dps += coax * coaxBurst / (coaxBurst + Mathf.Max(0f, def.coaxReload));
             }
@@ -411,7 +430,7 @@ public partial class AnthillSystem
         if (sk.Owns(SkillType.FireNova))
         {
             float cd = sk.CooldownTotal(SkillType.FireNova);
-            if (cd > 0f) dps += AmmoInfo.FireDps * sk.FireNovaDamageFactor * sk.FireNovaSeconds * 4f / cd;
+            if (cd > 0f) dps += SkillInfo.FireNovaDps * sk.FireNovaDamageFactor * sk.FireNovaSeconds * 4f / cd;
         }
         if (sk.Owns(SkillType.FrostNova))
         {

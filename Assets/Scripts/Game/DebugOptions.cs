@@ -66,7 +66,7 @@ public class DebugOptions : MonoBehaviour
     public static bool RevealMap => instance != null && instance.revealMap;
     public static bool ShowIntents => instance != null && instance.showIntents;
 
-    // ---------- automated-test switches (Claude's CLI tests turn both on: CLAUDE.md "Testing") ----------
+    // ---------- automated-test switches (Claude's CLI tests turn both on: AGENTS.md "Testing") ----------
 
     static bool muted, mouseBlocked;
     static float volumeBeforeMute = 1f;
@@ -101,7 +101,7 @@ public class DebugOptions : MonoBehaviour
     }
 
     // One call for CLI tests: DebugOptions.TestMode(true) at the start, TestMode(false) at the end.
-    public static void TestMode(bool on) { MuteAll = on; BlockMouse = on; }
+    public static void TestMode(bool on) { MuteAll = on; BlockMouse = on; SessionLog.MarkTest(on); }
 
     void OnDestroy()
     {

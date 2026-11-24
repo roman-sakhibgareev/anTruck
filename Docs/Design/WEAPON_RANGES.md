@@ -4,6 +4,8 @@ Status: per-weapon Optics Mk1-3 written 2026-11-10; compiles offline, NOT play-t
 
 Code: `WeaponDefinition.BaseStat(Range)` (now reads each weapon's own `range`), `Truck/WeaponOptics.cs` (levels, bonus, price, refund), `SlotStats.Range` in `TruckWeapons.cs`, `WorldActions.TryBuyOptics`, garage Ammo page (`GarageView.cs`, `Option.isOptics`), `Cards.Disabled` / `TruckStats.CardStat` (Range card removed).
 
+Bullet damage loss over distance is halved relative to the original curve, including explicit shotgun falloff and beyond-range shots: caliber-based end-of-range retention is 75–97.5%, then 55% at 3× range and 50% at 5× range. Falloff distances and rocket curves are unchanged.
+
 ## Decisions
 
 | Topic | Decision |

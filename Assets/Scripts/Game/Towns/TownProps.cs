@@ -61,6 +61,23 @@ public static class TownProps
         return root;
     }
 
+    public static GameObject RecorderWreck(Transform parent, Vector3 world)
+    {
+        var root = new GameObject("RecorderWreck");
+        root.transform.SetParent(parent, false);
+        root.transform.position = world;
+        root.transform.rotation = Quaternion.Euler(0f, 27f, 0f);
+        var metal = M("Mat_Poi_Dark_Metal", new Color(0.2f, 0.19f, 0.18f), 0.2f);
+        Prim(PrimitiveType.Cube, root.transform, new Vector3(0f, 0.45f, 0f), new Vector3(2.1f, 0.8f, 4.4f), metal);
+        Prim(PrimitiveType.Cube, root.transform, new Vector3(0f, 1.12f, -0.45f), new Vector3(1.7f, 0.8f, 2f), metal)
+            .transform.localRotation = Quaternion.Euler(0f, 0f, 12f);
+        foreach (float x in new[] { -0.95f, 0.95f })
+            foreach (float z in new[] { -1.4f, 1.4f })
+                Prim(PrimitiveType.Cylinder, root.transform, new Vector3(x, 0.32f, z), new Vector3(0.7f, 0.2f, 0.7f), metal)
+                    .transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+        return root;
+    }
+
     public static GameObject PumpWreck(Transform parent, Vector3 world, float yaw)
     {
         var root = new GameObject("FuelPumpWreck");
@@ -74,34 +91,51 @@ public static class TownProps
         return root;
     }
 
-    // Weapon cache: an olive crate with a red star stencil band.
-    public static GameObject Crate(Transform parent, Vector3 world, float yaw)
+    // Both chests retain neutral hardware beside the rarity-painted panels.
+    public static GameObject Crate(Transform parent, Vector3 world, float yaw, bool truckUpgrade, CardTier tier)
     {
-        var root = new GameObject("RocketCache");
+        var root = new GameObject(truckUpgrade ? "TruckBlueprintChest" : "WeaponBlueprintChest");
         root.transform.SetParent(parent, false);
         root.transform.SetPositionAndRotation(world, Quaternion.Euler(0f, yaw, 0f));
-        if (KitModel.Spawn("TWN_Crate", root.transform, Vector3.zero, Quaternion.identity) == null)
+
+        Color color = Cards.TierColor(tier);
+        var paint = M($"Mat_Town_Blueprint_{tier}", color * new Color(0.66f, 0.66f, 0.66f));
+        string kitName = truckUpgrade ? "TWN_UpgradeChest" : "TWN_Crate";
+        string panel = truckUpgrade ? "Mat_K_UpgradePaint" : "Mat_K_Olive";
+        var kit = KitModel.Spawn(kitName, root.transform, Vector3.zero, Quaternion.identity);
+        if (kit != null)
         {
-        var olive = M("Mat_Town_Olive", new Color(0.30f, 0.34f, 0.20f));
-        var red = M("Mat_Town_PumpRed", new Color(0.62f, 0.12f, 0.08f));
-        Prim(PrimitiveType.Cube, root.transform, new Vector3(0f, 0.45f, 0f), new Vector3(2.6f, 0.9f, 0.9f), olive);
-        Prim(PrimitiveType.Cube, root.transform, new Vector3(0f, 0.45f, 0f), new Vector3(0.25f, 0.92f, 0.92f), red);
-        Prim(PrimitiveType.Cube, root.transform, new Vector3(0.2f, 1.15f, 0.1f), new Vector3(1.8f, 0.5f, 0.7f), olive).transform.localRotation = Quaternion.Euler(0f, 12f, 0f);
+            foreach (var renderer in kit.GetComponentsInChildren<Renderer>())
+            {
+                var mats = renderer.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                    if (mats[i] != null && mats[i].name.StartsWith(panel, System.StringComparison.Ordinal)) mats[i] = paint;
+                renderer.sharedMaterials = mats;
+            }
+        }
+        else
+        {
+            var metal = M("Mat_Poi_Dark_Metal", new Color(0.20f, 0.19f, 0.18f), 0.2f);
+            var size = truckUpgrade ? new Vector3(1.5f, 0.82f, 1.15f) : new Vector3(2.6f, 0.65f, 0.85f);
+            Prim(PrimitiveType.Cube, root.transform, Vector3.up * (size.y * 0.5f), size, paint);
+            Prim(PrimitiveType.Cube, root.transform, Vector3.up * size.y, new Vector3(size.x + 0.08f, 0.16f, size.z + 0.08f), metal);
+            if (truckUpgrade)
+                Prim(PrimitiveType.Cube, root.transform, Vector3.up * 1.0f, new Vector3(0.49f, 0.1f, 0.15f), metal);
         }
         var glow = new GameObject("Glow").AddComponent<Light>();
         glow.transform.SetParent(root.transform, false);
         glow.transform.localPosition = new Vector3(0f, 2.2f, 0f);
         glow.type = LightType.Point;
-        glow.color = new Color(1f, 0.75f, 0.3f);
+        glow.color = color;
         glow.range = 7f;
         glow.intensity = 1.5f;
         CacheSmoke.Attach(root.transform, new Vector3(0f, 1.4f, 0f), 2f);
         return root;
     }
 
-    // Survivors on a roof: a launcher tube, a few seated survivors, and a signal rocket that is fired once
+    // Survivors on a roof: a launcher, seated figures, persistent roof light and repeated signal rockets
     // (SignalFlareFx), hangs red in the sky and slowly sinks. Returns the root (destroy it to end the signal).
-    public static GameObject Flare(Transform parent, Vector3 roof, float halfW, float halfD, int count, Vector3 edgeDir, float edgeDist)
+    public static GameObject Flare(Transform parent, Vector3 roof, float halfW, float halfD, int count, Vector3 edgeDir, float edgeDist, bool roadside = false)
     {
         var root = new GameObject("SurvivorFlare");
         root.transform.SetParent(parent, false);
@@ -114,7 +148,16 @@ public static class TownProps
         for (int i = 0; i < count; i++)
             Survivor(root.transform, spots[i], 40f * i + 15f, i);
         root.AddComponent<SignalFlareFx>().Init(M("Mat_Town_Flare", new Color(1f, 0.25f, 0.15f), 0.9f));
-        root.AddComponent<SurvivorRescueFx>().Setup(edgeDir, edgeDist);
+        if (!roadside) root.AddComponent<SurvivorRescueFx>().Setup(edgeDir, edgeDist);
+        // Keep the rescue roof lit for the full event, between sky flares.
+        var beacon = new GameObject("RescueRoofLight").AddComponent<Light>();
+        beacon.transform.SetParent(root.transform, false);
+        beacon.transform.localPosition = Vector3.up * 3f;
+        beacon.type = LightType.Point;
+        beacon.color = new Color(1f, 0.16f, 0.06f);
+        beacon.range = 40f;
+        beacon.intensity = 4f;
+        beacon.shadows = LightShadows.None;
         return root;
     }
 
@@ -403,7 +446,7 @@ public static class TownProps
 
 
 // Fires a red signal flare from the roof: a bright streak going up, then a white-hot spark with a red halo that
-// hangs, flickers and sinks slowly under a thin smoke trail, then fades (fired once).
+// hangs, flickers and sinks under a smoke trail, then fades. Repeats every 45 s until the rescue ends.
 public class SignalFlareFx : MonoBehaviour
 {
     const float RiseT = 2.5f, BurnT = 19f, FadeT = 3.75f;   // fired once; the fade is 1.5x slower than before
@@ -475,7 +518,7 @@ public class SignalFlareFx : MonoBehaviour
         light.type = LightType.Point;
         light.color = new Color(1f, 0.25f, 0.15f);
         light.shadows = LightShadows.None;
-        t = 0f;   // the single flare goes up at once
+        t = 0f;   // the first flare goes up at once
     }
 
     void Update()
@@ -500,7 +543,7 @@ public class SignalFlareFx : MonoBehaviour
         else
         {
             if (head.gameObject.activeSelf) head.gameObject.SetActive(false);
-            enabled = false;   // one flare only
+            if (t >= 45f) t = 0f;   // relaunch while the rescue event remains active
         }
     }
 

@@ -1,9 +1,10 @@
 #!/usr/bin/env python
-"""Summarise an anTruck session log (SessionLog.cs, *.jsonl).
+"""Summarise an untruck session log (SessionLog.cs, *.jsonl).
 
 Usage: python Tools/analyze_session.py <file.jsonl> [--base-zone 80] [--near-zone 400] [--svg map.svg]
 The files live in SessionLogs/ next to the .exe.
 """
+import argparse
 import json
 import sys
 from collections import Counter, defaultdict
@@ -17,23 +18,148 @@ def pct(a, b):
     return f"{100.0 * a / b:.0f}%" if b else "-"
 
 
+def read_events(path):
+    events, bad = [], 0
+    with open(path, encoding="utf-8-sig") as stream:
+        for line in stream:
+            if not line.strip():
+                continue
+            try:
+                event = json.loads(line)
+                if not isinstance(event, dict) or not isinstance(event.get("e"), str):
+                    raise ValueError("not an event")
+                events.append(event)
+            except (ValueError, TypeError):
+                bad += 1
+    return events, bad
+
+
+def session_bounds(events):
+    start = next((e for e in events if e["e"] == "start"), {})
+    times = [e["t"] for e in events if isinstance(e.get("t"), (int, float))]
+    begin = start.get("gameTime", start.get("t", min(times, default=0)))
+    return begin, max(times + [begin])
+
+
+def balance_report(events, begin, duration):
+    start = next((e for e in events if e["e"] == "start"), {})
+    print(f"BALANCE  {start.get('balance', 'legacy/unknown')}, schema {start.get('schema', 1)}, difficulty {start.get('difficulty', 'unknown')}")
+    if start.get("buildGuid"):
+        print(f"  executable build {start['buildGuid']}; Unity {start.get('unity', 'unknown')}")
+    conditions = [e for e in events if e["e"] == "conditions"]
+    debug = start.get("test") or any(e["e"] == "test" and e.get("active") for e in events)
+    debug = debug or any(e.get("test") or e.get("freeUpgrade") or e.get("invulnerable") or e.get("noLevelUps") or any(e.get(k) for k in ("infiniteFuel", "antsIgnorePlayer", "baseInvincible", "antsIgnoreBase", "towersHoldFire", "turretIgnoresAnts"))
+                             or e.get("forcedTier", -1) >= 0 or e.get("anger", 1) != 1 or e.get("prices", 1) != 1 for e in conditions)
+    if debug:
+        print("WARNING: TEST/DEBUG session; do not treat its rates as normal balance evidence.")
+    if not any(e["e"] == "end" for e in events) and start.get("schema", 1) >= 2:
+        print("WARNING: session has no end marker; buffered data may be missing.")
+    for e in conditions:
+        print(f"  conditions at +{(e['t'] - begin)/60:.1f}m: difficulty {e.get('difficulty')}, forced tier {e.get('forcedTier')}, anger {e.get('anger')}, prices {e.get('prices')}")
+        if "extermination" in e:
+            print(f"    extermination {e['extermination']}; quest active {e.get('questActive')}, kill quest open {e.get('killQuestOpen')}, all done {e.get('questAllDone')}")
+    for e in events:
+        if e["e"] == "evolution":
+            print(f"  evolution notification at +{(e['t'] - begin)/60:.1f}m: tier {e.get('tier')} {e.get('name')}; raw/effective kills {e.get('rawKills')}/{e.get('effectiveKills')}, hills {e.get('hillKills')}; {e.get('message', '')}")
+    builds = [e for e in events if e["e"] == "build"]
+    print(f"  {len(builds)} build snapshots/changes")
+    for e in builds:
+        d = e.get("data", {})
+        guns = [g for g in (d.get("weapons") or []) + (d.get("trailerWeapons") or []) if g]
+        cards = d.get("cards", [])
+        print(f"  +{(e['t'] - begin)/60:.1f}m truck {d.get('model')} guns {','.join(guns) or '-'} engine {d.get('engine')} skills mask {d.get('skills')} cards {sum(c.get('count', 0) for c in cards)}")
+    progress = [e for e in events if e["e"] == "progress"]
+    if progress:
+        first, last = progress[0], progress[-1]
+        print(f"  level {first['level']} -> {last['level']}; XP {last['xp']}/{last['nextXp']}; XP multiplier {last['xpGain']:.2f}; Luck {last['luck']:.2f}; evolution {first['evolution']} -> {last['evolution']}")
+        print(f"  regen {last['regen']:.4f}/s, damage multiplier {last['damage']:.2f}, damage taken {last['damageTaken']:.2f}")
+        if "evolutionName" in last:
+            print(f"  evolution name {first.get('evolutionName', '?')} -> {last['evolutionName']}; raw/effective kills {last.get('rawKills')}/{last.get('effectiveKills')}; held {last.get('evolutionHeld')}")
+    gains = [e for e in events if e["e"] == "xp_gain"]
+    if gains:
+        print(f"  XP actually granted {sum(e.get('granted',0) for e in gains):.0f} from {sum(e.get('raw',0) for e in gains):.0f} raw XP (includes global/card multipliers)")
+    rewards = defaultdict(Counter)
+    for e in events:
+        if e["e"] == "kill" and e.get("hpMax", 0) > 0:
+            total = rewards[(e.get("role"), e.get("tier"))]
+            for key in ("bio", "xp", "hpMax"):
+                total[key] += e.get(key, 0)
+            total["kills"] += 1
+    if rewards:
+        print("REWARD EFFICIENCY  drops per 100 max HP of killed ants (before pickup bonuses; excludes shell/mitigation)")
+        for (role, tier), total in sorted(rewards.items(), key=lambda pair: -pair[1]["kills"]):
+            print(f"  {role} tier {tier}: {total['kills']} kills, bio {100*total['bio']/total['hpMax']:.2f}, XP {100*total['xp']/total['hpMax']:.2f}")
+    offers = {e["offer"]: e for e in events if e["e"] == "card_offer"}
+    choices = [e for e in events if e["e"] == "card_choice"]
+    if offers or choices:
+        offered, selected, types = Counter(), Counter(), Counter()
+        for e in offers.values():
+            offered.update(c.get("tier", "unknown") for c in e.get("data", {}).get("cards", []) if not c.get("super"))
+        for choice in choices:
+            cards = offers.get(choice.get("offer"), {}).get("data", {}).get("cards", [])
+            i = choice.get("index", -1)
+            if 0 <= i < len(cards):
+                c = cards[i]
+                types["super:" + str(c["super"]) if c.get("super") else c.get("type", "unknown")] += 1
+                if not c.get("super"):
+                    selected[c.get("tier", "unknown")] += 1
+        print(f"CARDS  {len(offers)} offers, {len(choices)} choices ({sum(bool(e.get('auto')) for e in choices)} automatic)")
+        print("  offered tiers:", dict(offered), "chosen tiers:", dict(selected))
+        print("  chosen types:", dict(types))
+        print("  card gains (all sources):", dict(Counter(e.get("type") for e in events if e["e"] == "card_gain")))
+    buys = [e for e in events if e["e"] == "buy"]
+    if buys:
+        spending = Counter()
+        for e in buys:
+            spending[(e.get("what", "unknown"), e.get("item") or "unspecified")] += e.get("price", 0)
+        print(f"SPENDING  {sum(e.get('price', 0) for e in buys):.0f} bio, {len(buys)} transactions")
+        for (what, item), price in spending.most_common():
+            print(f"  {what} {item}: {price:.0f}")
+    combat = [e for e in events if e["e"] == "combat"]
+    casts = Counter(e.get("skill") for e in events if e["e"] == "skill_cast")
+    targets = Counter()
+    for e in events:
+        if e["e"] == "skill_effect":
+            targets[e.get("skill")] += e.get("targets", 0)
+    if combat:
+        totals = defaultdict(Counter)
+        roles = defaultdict(Counter)
+        for e in combat:
+            k = (e.get("kind", "other"), e.get("source", "unknown"), e.get("owner", 0))
+            for field in ("hp", "shell", "overkill", "hits", "kills"):
+                totals[k][field] += e.get(field, 0)
+                roles[(e.get("role"), e.get("tier"))][field] += e.get(field, 0)
+        print("COMBAT  effective ant HP damage; excludes boss modules and blocked shield damage; hits include DoT ticks")
+        for (kind, source, owner), total in sorted(totals.items(), key=lambda pair: -pair[1]["hp"]):
+            print(f"  {kind}:{source} owner {owner}: HP {total['hp']:.1f}, shell {total['shell']:.1f}, overkill {total['overkill']:.1f}, hits {total['hits']}, kills {total['kills']}")
+        print("  damage by enemy role/tier:")
+        for (role, tier), total in sorted(roles.items(), key=lambda pair: -pair[1]["hp"]):
+            print(f"    {role} tier {tier}: HP {total['hp']:.1f}, kills {total['kills']}")
+    if casts:
+        print("SKILLS  cast counts; control/fire targets are applications, not unique ants across casts")
+        for skill, n in casts.most_common():
+            damage = sum(e.get("hp", 0) for e in combat if e.get("kind") == "skill" and e.get("source") == skill)
+            kills = sum(e.get("kills", 0) for e in combat if e.get("kind") == "skill" and e.get("source") == skill)
+            print(f"  {skill}: casts {n}, effect targets {targets[skill]}, HP {damage:.1f}, kills {kills}, HP/cast {damage/max(1,n):.1f}")
+    hurt = [e for e in events if e["e"] == "hurt"]
+    if hurt:
+        print("INCOMING  raw damage before truck mitigation:", {k: round(sum(e.get(k, 0) for e in hurt), 1) for k in ("total", "ram", "bite", "spike", "impact", "other")})
+
+
 def main():
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    opts = dict(zip(sys.argv[1:], sys.argv[2:]))
-    base_zone = float(opts.get("--base-zone", 80))
-    near_zone = float(opts.get("--near-zone", 400))
-    if not args:
-        print(__doc__)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("file")
+    parser.add_argument("--base-zone", type=float, default=80)
+    parser.add_argument("--near-zone", type=float, default=400)
+    parser.add_argument("--svg")
+    args = parser.parse_args()
+    base_zone, near_zone = args.base_zone, args.near_zone
+    ev, bad = read_events(args.file)
+    if not ev:
+        print("No valid events.")
         return
-    ev = []
-    with open(args[0], encoding="utf-8") as f:
-        for line in f:
-            line = line.strip()
-            if line:
-                try:
-                    ev.append(json.loads(line))
-                except ValueError:
-                    pass
+    if bad:
+        print(f"WARNING: ignored {bad} malformed/non-event lines (possibly an interrupted final write).")
     snaps = [e for e in ev if e["e"] == "snap"]
     kills = [e for e in ev if e["e"] == "kill"]
     picks = [e for e in ev if e["e"] == "pickup"]
@@ -44,10 +170,13 @@ def main():
     st = next((e for e in ev if e["e"] == "start"), {})
     if "save" in st:
         print(f"save {st['save']} (seed {st['seed']}, slot {st['slot']}), session starts at game time {st['gameTime'] / 60:.1f} min, v{st['version']}, {st['wall']}")
-    dur = max([e.get("t", 0) for e in ev] + [1])
-    mins = dur / 60.0
-    print(f"== {args[0]}\nlength {dur / 60:.1f} min of game time, {len(snaps)} snapshots, {len(kills)} kills, "
+    begin, end = session_bounds(ev)
+    dur = max(end - begin, 0)
+    mins = max(dur, 1) / 60.0
+    print(f"== {args.file}\nlength {dur / 60:.1f} min of game time, {len(snaps)} snapshots, {len(kills)} kills, "
           f"{len(hills)} hills destroyed, {len(deaths)} deaths, {len(waves)} waves\n")
+
+    balance_report(ev, begin, dur)
 
     # --- income by source and zone ---
     bio = defaultdict(float)
@@ -70,9 +199,13 @@ def main():
     by_zone = Counter(zone(k["d"], base_zone, near_zone) for k in kills)
     mine = sum(1 for k in kills if k.get("mine"))
     print("  by zone:", ", ".join(f"{z} {by_zone[z]} ({pct(by_zone[z], len(kills))})" for z in ("base", "near", "far")))
-    print(f"  by the player's truck {mine} ({pct(mine, len(kills))}), by others/towers/skills {len(kills) - mine}")
+    print(f"  by the player's truck {mine} ({pct(mine, len(kills))}), by other sources {len(kills) - mine}")
     base_world = sum(1 for k in kills if not k.get("mine") and zone(k["d"], base_zone, near_zone) == "base")
-    print(f"  killed at the base by something other than the truck (towers): {base_world} ({pct(base_world, len(kills))})")
+    print(f"  killed at the base by something other than the truck (source unknown in legacy logs): {base_world} ({pct(base_world, len(kills))})")
+    groups = Counter(k.get("group", "unknown (legacy)") for k in kills)
+    print("  by group at death:", ", ".join(f"{g} {n}" for g, n in groups.most_common()))
+    base_groups = Counter(k.get("group", "unknown (legacy)") for k in kills if k["d"] <= base_zone)
+    print("  groups killed near base:", ", ".join(f"{g} {n}" for g, n in base_groups.most_common()) or "none")
     roles = Counter(k["role"] for k in kills)
     print("  by role:", ", ".join(f"{r} {n}" for r, n in roles.most_common()))
     bk = sum(k["bio"] for k in kills)
@@ -127,6 +260,17 @@ def main():
             print(f"  {e['t'] / 60:4.0f} {e['press']:6.2f} {e['dom']:5.2f} {e['rate']:5.2f} {e['camp']:4.2f} {e['style']:5.2f} {e['poi']:4.2f} "
                   f"{e['night']:5.2f} {e['killHeat']:5.0f} {e['hurt']:4.2f} {e['stress']:6.2f} {e['budget']:6.0f} {e['out']:4} {e['gate']}")
         print("  gate time share: " + ", ".join(f"{k} {v * 100 // len(dirs)}%" for k, v in Counter(e['gate'] for e in dirs).most_common()))
+    skips = [e for e in ev if e["e"] == "raid_skip"]
+    if skips:
+        reasons = Counter()
+        for e in skips:
+            for item in e.get("why", "").split():
+                key, count = item.split("=")
+                reasons[key] += int(count)
+        print("\nRAID CHECKS (repeated hill checks, not distinct raids): " + ", ".join(f"{k} {v}" for k, v in reasons.most_common()))
+        blocked = [e for e in skips if e.get("requiredMin", 0) > 0]
+        if blocked:
+            print(f"  director-blocked attempts: required {min(e['requiredMin'] for e in blocked)}..{max(e['requiredMax'] for e in blocked)} ants; available room {min(e['roomMin'] for e in blocked):.1f}..{max(e['roomMax'] for e in blocked):.1f}")
     if deaths:
         print("\nDEATHS")
         for d in deaths:
@@ -149,8 +293,8 @@ def main():
         print("\nTRIPS (left the base zone and came back)")
         for tr in trips:
             print(f"  {tr['t0'] / 60:6.1f}-{tr['t1'] / 60:6.1f} min  {tr['t1'] - tr['t0']:5.0f} s  max {tr['far']:5.0f} m  kills {tr['k']:4}  bio {tr['bio']:5}  xp {tr['xp']:5}")
-    if "--svg" in sys.argv:
-        write_svg(opts.get("--svg", "session_map.svg"), ev, base_zone)
+    if args.svg:
+        write_svg(args.svg, ev, base_zone)
 
 
 def write_svg(path, ev, base_zone):
@@ -167,7 +311,9 @@ def write_svg(path, ev, base_zone):
     sc = min(sx, sz)
     X = lambda x: (x - minx) * sc
     Y = lambda z: h - (z - minz) * sc
-    tmax = max(t for _, _, t in pts) or 1.0
+    tmin = min(t for _, _, t in pts)
+    tmax = max(t for _, _, t in pts)
+    tspan = max(1.0, tmax - tmin)
     o = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{w:.0f}" height="{h:.0f}" style="background:#16181a">']
     o.append(f'<circle cx="{X(0):.1f}" cy="{Y(0):.1f}" r="{base_zone * sc:.1f}" fill="none" stroke="#6a8" stroke-dasharray="4 4"/>')
     for e in ev:
@@ -181,7 +327,7 @@ def write_svg(path, ev, base_zone):
         x1, z1, t1 = pts[i]
         if (x1 - x0) ** 2 + (z1 - z0) ** 2 > 400 ** 2:   # teleport / respawn: do not draw a line
             continue
-        k = t1 / tmax
+        k = (t1 - tmin) / tspan
         col = f"rgb({int(60 + 195 * k)},{int(140 - 80 * k)},{int(255 - 200 * k)})"
         o.append(f'<line x1="{X(x0):.1f}" y1="{Y(z0):.1f}" x2="{X(x1):.1f}" y2="{Y(z1):.1f}" stroke="{col}" stroke-width="2"/>')
     for e in ev:
@@ -190,7 +336,7 @@ def write_svg(path, ev, base_zone):
         elif e["e"] == "death":
             cx, cy = X(e["x"]), Y(e["z"])
             o.append(f'<path d="M{cx - 6:.1f} {cy - 6:.1f}L{cx + 6:.1f} {cy + 6:.1f}M{cx + 6:.1f} {cy - 6:.1f}L{cx - 6:.1f} {cy + 6:.1f}" stroke="#fff" stroke-width="3"/>')
-    o.append('<text x="8" y="16" fill="#ccc" font-size="12" font-family="monospace">path blue->red = time; yellow = kills by the truck; red = kills by towers etc.; green = bio pickups; purple = hills destroyed; X = death; dashed = base zone</text>')
+    o.append('<text x="8" y="16" fill="#ccc" font-size="12" font-family="monospace">path blue->red = time; yellow = kills by the truck; red = kills by other sources; green = bio pickups; purple = hills destroyed; X = death; dashed = base zone</text>')
     o.append('</svg>')
     with open(path, "w", encoding="utf-8") as f:
         f.write(chr(10).join(o))

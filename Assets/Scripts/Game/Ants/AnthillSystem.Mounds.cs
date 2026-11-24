@@ -74,6 +74,7 @@ public partial class AnthillSystem
     void SyncMounds(Anthill h)
     {
         int slots = settings.MoundSlots(h.level);
+        if (slots == 0) { h.moundMask = 0; h.moundProgress = 0f; }
         bool near = !h.IsRuins && !h.abomination && slots > 0 && h.moundMask != 0
             && AntManager.DistanceToPlayers(h.position) < settings.moundViewRadius;
         if (!near || h.moundShownLevel != h.level)

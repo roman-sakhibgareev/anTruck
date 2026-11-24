@@ -24,7 +24,7 @@ MonoBehaviour:
   gateSegments: 2
   gateSegmentHealth: 4000
   gatePassableOpen: 0.7
-  garageHealth: 8000
+  garageHealth: 16000
   garageMk2BasePrice: 4500
   garageMk2HealthMultiplier: 2
   levelHpPerLevel: 0.02

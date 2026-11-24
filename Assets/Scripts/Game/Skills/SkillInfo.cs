@@ -1,18 +1,18 @@
 using UnityEngine;
 
-// The four truck skills bought in the garage ("Умения") and used with a hotkey. All numbers live here
-// (first guesses, see Docs/Design/SKILLS.md). TruckSkills runs them.
-public enum SkillType { Caltrops, FrostNova, Thunder, Nitro, FireNova, Repair, Unstuck, Magnet }
+// Truck skill tuning and descriptions; shared metadata is in SkillInfo.Definitions.cs.
+public enum SkillType { Caltrops = 0, FrostNova = 1, Thunder = 2, Nitro = 3, FireNova = 4, Repair = 5, Unstuck = 6, Magnet = 7, HelicopterRescue = 8 }
 
-public static class SkillInfo
+public static partial class SkillInfo
 {
-    public const int Count = 8;
+    public const int Count = (int)SkillType.HelicopterRescue + 1;
+    public const float DamagePerLevel = 0.01f;   // additional skill-only scaling per level above 1, never enemy max-HP damage
 
     // Repair and Unstuck are always available (never bought, never in the level-up card pool). Docs/Design/SKILLS.md.
-    public static bool AlwaysOwned(SkillType t) => t == SkillType.Repair || t == SkillType.Unstuck;
+    public static bool AlwaysOwned(SkillType t) => IsDefined(t) && DefinitionOf(t).alwaysOwned;
 
     // ---------- Shared with the ant side (AntManager statuses) ----------
-    public const float BleedDps = 5f;           // bleeding debuff of the caltrops
+    public const float BleedDps = 8f;           // bleeding debuff of the caltrops
     public const float BleedSeconds = 5f;
     public const float DazeSpeed = 0.5f;        // dazed ants walk at half speed
 
@@ -21,7 +21,7 @@ public static class SkillInfo
     public const float CaltropsPatchLife = 10f;     // each patch stays this long
     public const float CaltropsPatchRadius = 2.4f;     // x1.5 (2026-11-12)
     public const float CaltropsSpacing = 1.8f;      // metres of travel between two patches
-    public const float CaltropsDps = 8f;            // damage per second to an ant standing on a patch
+    public const float CaltropsDps = 20f;           // damage per second to an ant standing on a patch
     public const float CaltropsTick = 0.5f;
 
     // ---------- Frost nova ----------
@@ -31,13 +31,14 @@ public static class SkillInfo
 
     // ---------- Fire nova ----------
     public const float FireNovaRadius = 7.8f;       // same circle as the frost nova
-    public const float FireNovaSeconds = 5f;        // burn time (fire ammo burns 3 s); damage per second = AmmoInfo.FireDps (1 stack)
-    public const float FireNovaCooldownFactor = 1.25f;   // x the frost nova cooldown
+    public const float FireNovaSeconds = 5f;
+    public const float FireNovaDps = 36f;           // independent from fire ammunition
+    public const float FireNovaCooldownFactor = 0.5f;    // x the frost nova cooldown
     public const float FireNovaPriceFactor = 1.25f;      // x the frost nova price
 
     // ---------- Truck thunder ----------
     public const float ThunderRadius = 23.4f;       // x1.5 (2026-11-12), was 15.6
-    public const float ThunderDamage = 100f;
+    public const float ThunderDamage = 220f;
     public const float ThunderStun = 1f;
     public const float ThunderDaze = 2f;
 
@@ -65,85 +66,12 @@ public static class SkillInfo
     public const float MagnetSeconds = 15f;
     public const float MagnetPullSpeed = 3f;        // x the normal orb attract speed while it is active
 
-    public static string Name(SkillType t)
-    {
-        switch (t)
-        {
-            case SkillType.Caltrops: return "Шипы-«ежи»";
-            case SkillType.FrostNova: return "Ледяная волна";
-            case SkillType.Thunder: return "Грузовой гром";
-            case SkillType.FireNova: return "Огненная волна";
-            case SkillType.Repair: return "Ремонт дефектов";
-            case SkillType.Unstuck: return "Вытащить грузовик";
-            case SkillType.Magnet: return "Магнит-притяжка";
-            default: return "Нитро";
-        }
-    }
-
-    // Short HUD name.
-    public static string Short(SkillType t)
-    {
-        switch (t)
-        {
-            case SkillType.Caltrops: return "ШИПЫ";
-            case SkillType.FrostNova: return "ЛЁД";
-            case SkillType.Thunder: return "ГРОМ";
-            case SkillType.FireNova: return "ОГОНЬ";
-            case SkillType.Repair: return "РЕМОНТ";
-            case SkillType.Unstuck: return "ЗАСТРЯЛ";
-            case SkillType.Magnet: return "МАГНИТ";
-            default: return "НИТРО";
-        }
-    }
-
-    public static string KeyName(SkillType t)
-    {
-        switch (t)
-        {
-            case SkillType.Caltrops: return "Z";
-            case SkillType.FrostNova: return "V";
-            case SkillType.Thunder: return "G";
-            case SkillType.FireNova: return "N";
-            case SkillType.Repair: return "Y";
-            case SkillType.Unstuck: return "U";
-            case SkillType.Magnet: return "Ё";
-            default: return "B";
-        }
-    }
-
-    public static int Price(SkillType t) => Balance.Price(BasePrice(t));
-
-    static int BasePrice(SkillType t)
-    {
-        switch (t)
-        {
-            case SkillType.Caltrops: return 340;
-            case SkillType.FrostNova: return 600;
-            case SkillType.Thunder: return 1200;
-            case SkillType.Repair: return RepairPrices[1];   // price of the first upgrade; see WorldActions.TryUpgradeRepair
-            case SkillType.Unstuck: return 0;
-            case SkillType.Magnet: return 450;
-            case SkillType.FireNova: return Mathf.RoundToInt(BasePrice(SkillType.FrostNova) * FireNovaPriceFactor);
-            default: return 265;
-        }
-    }
-
-    public static float BaseCooldown(SkillType t) => t == SkillType.Repair ? RepairCooldown(1) : t == SkillType.Unstuck ? 0f : t == SkillType.Thunder ? 240f : t == SkillType.Magnet ? 90f : t == SkillType.FireNova ? 120f * FireNovaCooldownFactor : 120f;
-
-    public static Color Color(SkillType t)
-    {
-        switch (t)
-        {
-            case SkillType.Caltrops: return new Color(0.85f, 0.35f, 0.25f);
-            case SkillType.FrostNova: return new Color(0.5f, 0.85f, 1f);
-            case SkillType.Thunder: return new Color(0.75f, 0.7f, 1f);
-            case SkillType.FireNova: return new Color(1f, 0.4f, 0.1f);
-            case SkillType.Repair: return new Color(0.45f, 0.9f, 0.5f);
-            case SkillType.Unstuck: return new Color(0.9f, 0.9f, 0.45f);
-            case SkillType.Magnet: return new Color(0.4f, 0.95f, 0.75f);
-            default: return new Color(1f, 0.6f, 0.15f);
-        }
-    }
+    public static string Name(SkillType t) => DefinitionOf(t).name;
+    public static string Short(SkillType t) => DefinitionOf(t).shortName;
+    public static string KeyName(SkillType t) => DefinitionOf(t).keyName;
+    public static int Price(SkillType t) => t == SkillType.HelicopterRescue ? 10000 : Balance.Price(t == SkillType.Repair ? RepairPrices[1] : DefinitionOf(t).price);
+    public static float BaseCooldown(SkillType t) => t == SkillType.Repair ? RepairCooldown(1) : DefinitionOf(t).cooldown;
+    public static Color Color(SkillType t) => DefinitionOf(t).color;
 
     public static string Description(SkillType t)
     {
@@ -156,17 +84,19 @@ public static class SkillInfo
                 return $"Вмораживает в землю муравьёв вокруг (радиус {FrostRadius:0.#} м, диаметр ≈ 2 длины грузовика): " +
                        $"{FrostStun:0} с не могут двигаться, затем {FrostSlow:0} с замедлены. Перезарядка {BaseCooldown(t) / 60f:0} мин.";
             case SkillType.FireNova:
-                return $"Поджигает муравьёв вокруг (радиус {FireNovaRadius:0.#} м, как у ледяной волны): горение {AmmoInfo.FireDps:0} урона/с на {FireNovaSeconds:0} с, как у огненных патронов. Перезарядка {BaseCooldown(t) / 60f:0.##} мин.";
+                return $"Поджигает муравьёв вокруг (радиус {FireNovaRadius:0.#} м): горение {FireNovaDps:0} урона/с на {FireNovaSeconds:0} с. Перезарядка {BaseCooldown(t) / 60f:0.##} мин.";
             case SkillType.Thunder:
                 return $"Молния бьёт по муравьям в радиусе {ThunderRadius:0} м (≈ 3 грузовика): {ThunderDamage:0} урона сразу, " +
-                       $"оглушение {ThunderStun:0} с, ошеломление (медленнее ×{DazeSpeed:0.#}) {ThunderDaze:0} с. Перезарядка {BaseCooldown(t) / 60f:0} мин.";
+                       $"оглушение {ThunderStun:0} с, ошеломление (медленнее ×{DazeSpeed:0.#}) {ThunderDaze:0} с. Перезарядка {BaseCooldown(t) / 60f:0.##} мин.";
             case SkillType.Repair:
                 return $"Чинит вмятины и повреждения кузова от столкновений (очки здоровья не лечит). Работает, пока грузовик стоит: тронулся — ремонт прерывается. " +
                        $"Уровень 1: {RepairUseSeconds(1):0} с, перезарядка {RepairCooldown(1):0} с; уровень 4: {RepairUseSeconds(4):0} с и {RepairCooldown(4):0} с. Улучшается в гараже.";
             case SkillType.Unstuck:
                 return $"{UnstuckSeconds:0} с, затем грузовик переносится на {UnstuckSide:0.#} м вправо (или влево) и чуть приподнимается над землёй. Без перезарядки и улучшений.";
+            case SkillType.HelicopterRescue:
+                return "Ми-26 выберет ровную площадку рядом. Очистите её от врагов и остановитесь под вертолётом: он поднимет грузовик на тросах и доставит на базу. Ожидание — до 5 минут. После захвата грузовик защищён. Перезарядка — 10 минут.";
             case SkillType.Magnet:
-                return $"{MagnetSeconds:0} с все сферы биомассы и опыта в радиусе {MagnetRadius:0} м сами летят к грузовику (быстрее обычного ×{MagnetPullSpeed:0}). Перезарядка {BaseCooldown(t) / 60f:0.#} мин.";
+                return $"{MagnetSeconds:0} с все сферы биомассы и опыта в радиусе {MagnetRadius:0} м + радиус сбора сфер грузовика сами летят к грузовику (быстрее обычного ×{MagnetPullSpeed:0}). Перезарядка {BaseCooldown(t) / 60f:0.#} мин.";
             default:
                 return $"{NitroSeconds:0} с: мощность двигателя +{(NitroPower - 1f) * 100f:0}%, ограничители скорости и оборотов сняты. Перезарядка {BaseCooldown(t) / 60f:0} мин.";
         }
@@ -184,6 +114,7 @@ public static class SkillInfo
             case SkillType.FireNova: return new[] { UpgradeType.FireCooldown, UpgradeType.FireRadius, UpgradeType.FireDuration };
             case SkillType.Repair:
             case SkillType.Unstuck:
+            case SkillType.HelicopterRescue:
             case SkillType.Magnet: return new UpgradeType[0];
             default: return new[] { UpgradeType.NitroCooldown, UpgradeType.NitroDuration };
         }

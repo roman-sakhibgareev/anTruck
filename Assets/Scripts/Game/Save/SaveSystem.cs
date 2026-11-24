@@ -25,17 +25,54 @@ public static class SaveSystem
     static int currentSlot;
     static bool migrated;
 
+#if UNITY_EDITOR
+    const string TestDirectoryKey = "Codex.IsolatedSaveDirectory";
+    public static string TestDirectory => UnityEditor.SessionState.GetString(TestDirectoryKey, "");
+    // Editor-only isolation survives domain reload. Player preferences and saves stay outside the test.
+    public static void SetTestDirectory(string directory)
+    {
+        if (UnityEditor.EditorApplication.isPlayingOrWillChangePlaymode)
+            throw new InvalidOperationException("Change save isolation only while Play Mode is stopped.");
+        if (!string.IsNullOrEmpty(directory))
+        {
+            string temp = Path.GetFullPath(Path.Combine(Application.dataPath, "..", "Temp")) + Path.DirectorySeparatorChar;
+            directory = Path.GetFullPath(directory);
+            if (!directory.StartsWith(temp, StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("Test saves must be inside this project's Temp directory.");
+            Directory.CreateDirectory(directory);
+        }
+        UnityEditor.SessionState.SetString(TestDirectoryKey, directory ?? "");
+        currentSlot = 0; migrated = false;
+    }
+#endif
+    static string SaveDirectory
+    {
+        get
+        {
+#if UNITY_EDITOR
+            if (!string.IsNullOrEmpty(TestDirectory)) return TestDirectory;
+#endif
+            return Application.persistentDataPath;
+        }
+    }
+
     // 1-based.
     public static int CurrentSlot
     {
         get
         {
+#if UNITY_EDITOR
+            if (!string.IsNullOrEmpty(TestDirectory)) return currentSlot == 0 ? 1 : currentSlot;
+#endif
             if (currentSlot == 0) currentSlot = Mathf.Clamp(PlayerPrefs.GetInt(LastSlotKey, 1), 1, TotalSlots);
             return currentSlot;
         }
         set
         {
             currentSlot = Mathf.Clamp(value, 1, TotalSlots);
+#if UNITY_EDITOR
+            if (!string.IsNullOrEmpty(TestDirectory)) return;
+#endif
             PlayerPrefs.SetInt(LastSlotKey, currentSlot);
             PlayerPrefs.Save();
         }
@@ -46,7 +83,7 @@ public static class SaveSystem
     public static string SlotPath(int slot)
     {
         MigrateLegacy();
-        return Path.Combine(Application.persistentDataPath, $"save_slot{slot}.json");
+        return Path.Combine(SaveDirectory, $"save_slot{slot}.json");
     }
 
     static string BackupPath(int slot) => SlotPath(slot) + ".bak";
@@ -58,7 +95,7 @@ public static class SaveSystem
         migrated = true;
         try
         {
-            string dir = Application.persistentDataPath;
+            string dir = SaveDirectory;
             string old = Path.Combine(dir, "save.json");
             string slot1 = Path.Combine(dir, "save_slot1.json");
             if (File.Exists(slot1) || File.Exists(slot1 + ".bak")) return;

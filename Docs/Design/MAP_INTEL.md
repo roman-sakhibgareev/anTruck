@@ -8,7 +8,7 @@ Supersedes the fog part of [MAP_FOG_AND_ZOOM.md](MAP_FOG_AND_ZOOM.md) (zoom/pan 
 - **Start:** the whole map is unexplored (dark) on both the big map (M) and the corner minimap. Only what vision sources cover is revealed.
 - **Vision sources (live):** truck 250 m (`FogOfWar.RevealRadius`, x survivor Scout perk), base 220 m, each of our outposts 170 m, base radar (450 / 800 m by tier). Covered cells are explored and *visible*.
 - **Visible cells** show everything live: hills, ant towns, queens, sites, foragers, raids, POI state icons, single ants (dots).
-- **Explored but not visible:** terrain is dimmed and the icons show the **last thing seen there**, faded towards grey. Nothing updates until a source sees it again (a hill destroyed out of sight still shows; a raid that walked away from a visible cell disappears).
+- **Explored but not visible:** terrain is dimmed and static icons show the **last thing seen there**, faded towards grey. Raid icons and their assault glow are not remembered: they disappear when sight is lost, including stale raid snapshots from older saves. Other remembered objects retain their existing behaviour.
 - **Unexplored:** black, nothing drawn.
 - **Always drawn (ignore fog):** base, truck, our outposts (flag), survivors' flare, mission target rings, opening-quest marker, nuke target/missile, radar icon and rings.
 - **Hint reveals** (quest hill, mission site, survivor flare: `FogOfWar.RevealDisc`) are visible for 2 s, so the memory gets a snapshot of what is there.
@@ -44,7 +44,7 @@ Supersedes the fog part of [MAP_FOG_AND_ZOOM.md](MAP_FOG_AND_ZOOM.md) (zoom/pan 
 - Fog cells are 32 m: blocky edges at high zoom.
 - Ant towns' rings and village houses are static/remembered only through the hill memory; a village does not show "infested" by itself.
 - Radar has no spot in the top-down base view (`BaseView`) and no Blender model (request #43).
-- Stale raid icons can sit on the map for a long time (by design; the radar refreshes them).
+- Raid marker corrections (2026-11-16) compiled and passed 10 focused data checks; not play-tested. Loaded markers use a living ant nearest the formation centre, otherwise the simulated group position. Radar marks each surviving member group separately with its actual population; the warning toast still describes the overall muster. The existing global ant materialization cap still applies.
 - Label overlap at mid zoom in dense areas is not resolved.
 
 ## Process notes

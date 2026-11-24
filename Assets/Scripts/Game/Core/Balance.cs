@@ -4,6 +4,7 @@ using UnityEngine;
 // 1 = as designed. Not saved; release builds never change them (F1 is DevMode only).
 public static class Balance
 {
+    public const string Revision = "2026-11-15-director-3";
     public const float AngerMin = 0.25f, AngerMax = 3f;
     public const float PricesMin = 0.25f, PricesMax = 3f;
 

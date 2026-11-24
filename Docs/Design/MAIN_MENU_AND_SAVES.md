@@ -1,5 +1,7 @@
 # Main menu and save system
 
+**Autosave-slot fix (2026-11-15):** Implemented, compiled and programmatically play-tested in the Editor. New Game can replace an autosave after confirmation and keeps the explicitly selected slot. No standalone build was tested.
+
 **Status (updated 2026-11-13):** 10 manual slots + 2 autosaves with names and version (see "Slots, autosaves, names" below); earlier: three save slots (slot screen for New / Load / Save, see Saving). The backdrop is now a three-zone scene (happy fields and village, infected village, horror hives); see the Backdrop section. Main menu (Продолжить / Новая игра / Настройки / Выйти из игры) over a living 3D backdrop, pause menu with Save and Quit, save file with header + rolling backup. Verified in the Editor (Play Mode); not built or tried in a standalone player.
 
 ## Where the code is
@@ -7,7 +9,8 @@
 - `Assets/Scripts/Game/UI/MenuUI.cs`: main menu, New-game confirmation, pause menu, settings screen. Built from code with `UIFactory` (uGUI), no scene wiring needed.
 - `Assets/Scripts/Game/UI/MenuBackdrop.cs`: the animated background (created by `MenuUI.ShowMainMenu`, destroyed by `HideMainMenu`).
 - `Assets/Scripts/Game/Save/SaveSystem.cs`, `SaveData.cs`: file I/O, header (`savedAtUtc`, `level`), backup.
-- `Assets/Scripts/Game/GameManager.cs`: `Save()` now returns bool, `ManualSave()`, `QuitGame()`.
+- `Tools/AutosaveSlotChecks.cs`: autosave selection/confirmation/start regression helper. Follow current [fresh agent-owned save isolation and cleanup rules](AGENT_WORKFLOW.md#workflow-rules); historical backup/player-save testing is superseded and must not be used.
+- `Assets/Scripts/Game/GameManager.cs`: save/startup/quit/reload entry points. `GameManager.Persistence.cs` groups capture/apply/truck/world mappings; see [field ownership and restore phases](SAVE_OWNERSHIP.md).
 - `Assets/Scripts/Game/GameSettings.cs`: `MasterVolume` (PlayerPrefs `audio.volume`), applied to `Sfx.MasterVolume` in `MenuUI.Awake`.
 - Save files: `%USERPROFILE%/AppData/LocalLow/DefaultCompany/My project/save_slot1..3.json` (+ `.bak` each). Last used slot is in PlayerPrefs `save.lastSlot`.
 
@@ -88,6 +91,7 @@ Bottom-right of the main and pause menus: `v<Application.version> · <build date
 - Known gap: not verified in a standalone build; the git call assumes `git` is on PATH (falls back to `nogit`). `Assets/Resources/BuildInfo.txt` is regenerated per build; add it to `.gitignore` if you do not want it in commits.
 
 ## Implementation log
+- 2026-11-15: Enabled autosave cards in New mode (`MenuUI.RefreshSlots`); `GameManager.NewGame(int, GameDifficulty)` now starts directly in the confirmed slot instead of redirecting through `ManualTarget`. Confirmed cancellation preserves the autosave and acceptance writes a fresh level-1 manual save in the selected slot; frames advanced afterward. Load remains enabled and manual Save remains disabled for autosave cards. Slot UiAudit clean at 0.6/0.8/1.2; shared confirmation retains three existing font-step findings per scale (32px buttons, 26px detail tag); covered main-menu title also has an existing 84px finding. All 13 original save files and seven preference keys restored and hash-verified; Editor stopped and unmuted. No standalone build or physical mouse click tested.
 - 2026-11-01: Esc now works in the main menu too (it was only handled once a game had started): `GameManager.Update` calls `CloseTopScreen` while `!IsStarted`. Not play-tested.
 - 2026-11-01: foragers stopped with the body centre over the item and the item snapped into the jaws. Now `NewTrip` stops short by the carry socket's reach along the approach (minus 0.55 m: WalkTo's 0.4 m arrive radius + grab pose), and the item slides into the socket over 0.25 s. Measured during grabs: jaw within ±0.25 m of the item, sideways ~0; checked in a screenshot.
 - 2026-11-01: menu foragers rework (see top) and the in-game foliage + crisp tile ground in the menu (FOLIAGE.md log). Pile, hole and dirt discs removed. Seen in screenshots; a full errand loop was not watched end to end. Correction to 2026-10-28: the ground bake showed no texture because the PS1 pass shrank it to 64 px (`Ps1WorldApplier.CapTexture`), not because of mips; now opted out via `Ps1WorldApplier.KeepFullSize`.
@@ -104,7 +108,7 @@ Bottom-right of the main and pause menus: `v<Application.version> · <build date
 - Names: `SaveData.name` (empty = default "Слот N" / "Автосохранение N"); "Имя" button -> `MenuUI` rename dialog (`InputField`, 24 chars, Enter = OK, empty = default); `SaveSystem.Rename` rewrites the file keeping `.marks`. Saving over a slot keeps its name. `MenuUI.Typing` blocks C/L/M hotkeys while the field is open.
 - Version: `SaveData.gameVersion = Application.version`, shown on each card ("v?" for saves without it). `SaveSystem.Version` (layout) unchanged: fields are additive.
 - Slot screen: plate sized from the canvas (cap 1400x900), scroll list (RectMask2D + ScrollRect + amber scrollbar), pinned footer (difficulty in New mode + Back), auto-scroll to the newest/current slot. UiAudit clean on the new screens.
-- 2026-11-13 (rework 2): ONE list of 10 slots (`SaveSystem.TotalSlots`); autosaves are normal slots flagged `SaveData.auto` (ids 11/12 and `save_auto*.json` are gone; old ones are ignored). `NextAutoSlot(out asAuto)`: fewer than 2 autos -> first empty slot, else the older auto; no free slot -> the running game's own slot as a normal save. Autosave rows read «Автосохранение», have no pencil, cards clickable only in Load mode. `IsAuto(slot)` reads the cached header.
+- 2026-11-13 (rework 2): ONE list of 10 slots (`SaveSystem.TotalSlots`); autosaves are normal slots flagged `SaveData.auto` (ids 11/12 and `save_auto*.json` are gone; old ones are ignored). `NextAutoSlot(out asAuto)`: fewer than 2 autos -> first empty slot, else the older auto; no free slot -> the running game's own slot as a normal save. Autosave rows read «Автосохранение», have no pencil; cards are clickable in Load and, since the 2026-11-15 fix, New mode (with overwrite confirmation), but remain reserved in Save mode. `IsAuto(slot)` reads the cached header.
 - 2026-11-13 (rework 1, superseded): autosaves were rows 11/12 at the end of the list. Rows are one card with pencil/trash icons. Each row = one card with two square icon buttons on its right edge: pencil (`BaseIcon.Pencil`, renames in place via one `InputField` that moves into the row; Enter/click-away applies, Esc cancels, empty = default name) and trash (`BaseIcon.Trash`, delete with confirm). The rename modal was removed; `MenuUI.Typing` is now the static `editing` flag.
 - Tested in the editor (1 scale of play + UiAudit all scales): rotation 11/12, rename/reset, name kept on re-save, defeat cleanup. Not tested: other window resolutions in a standalone player, typing with a real keyboard (programmatic text only).
 
@@ -116,3 +120,5 @@ Bottom-right of the main and pause menus: `v<Application.version> · <build date
 - 2026-10-08 (later): workers walked through each other. Cause: my lane offset edit never applied (string did not match, lane was always 0) and there was no separation at all. Fixed both; added the distant small column.
 - 2026-10-08: Replaced the dark-overlay main menu with a left-column menu over the live backdrop; added Quit game, New-game confirmation, Continue info card, volume and fullscreen settings; save header, `.bak` fallback, atomic replace, manual save.
 - 2026-11-13: 10 slots + 2 autosaves, names, version on cards, scrollable slot screen (see section above).
+
+- 2026-11-15: Truck death no longer calls Save; GameManager.Save rejects writes while the local truck is dead, including death-screen quit/application quit. Pre-death autosaves remain loadable; normal saving resumes after respawn. HQ defeat cleanup is unchanged. Implemented and compiled on 2026-11-15 with no new console errors; not play-tested.

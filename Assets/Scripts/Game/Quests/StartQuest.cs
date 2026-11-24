@@ -10,6 +10,8 @@ public class StartQuestSave
     public bool hillDone;
     public int capture;           // enemy raid squads wiped out
     public int gather;            // forager columns wiped out
+    public int openingRaids;      // scripted base attacks already dispatched
+    public float openingRaidAt;  // game time of the next scripted attack
     public bool completed;        // all three stages done
     public int paid;              // bit per stage (0 hill, 1 capture, 2 gather; 3 defend, 4 angry) whose reward was paid
     // Follow-up quests, both open once the opening quest is completed (old saves: start at 0).
@@ -138,6 +140,7 @@ public static class StartQuest
         active = true;
         state.targetId = best.id;
         state.targetPos = best.position;
+        state.openingRaidAt = (GameManager.Instance != null ? GameManager.Instance.GameTime : 0f) + 60f;
         FogOfWar.RevealDisc(best.position, RevealRadius);
     }
 
@@ -206,7 +209,17 @@ public static class StartQuest
     // About once a second (GameManager): the quests that follow what the player owns, not an event.
     public static void Tick(BaseDefense defense)
     {
-        if (!active || !state.completed || defense == null) return;
+        if (!active) return;
+        var hills = AnthillSystem.Instance;
+        var game = GameManager.Instance;
+        if (!state.completed && state.openingRaids < CaptureGoal && game != null && !game.IsPaused
+            && game.GameTime >= state.openingRaidAt && hills != null && hills.Active)
+        {
+            hills.LaunchOpeningRaid(state.targetId, state.targetPos);
+            state.openingRaids++;
+            state.openingRaidAt = game.GameTime + 90f;
+        }
+        if (!state.completed || defense == null) return;
         bool changed = false;
         if (KillOpen) changed |= TickKill();
         if (PreparedOpen)
@@ -250,14 +263,14 @@ public static class StartQuest
         if (!active) return;
         if (state.completed)
         {
-            if (DefendDone || !(group is Raid r2) || r2.hunter || group.system == null) return;
+            if (DefendDone || !(group is Raid r2) || !r2.IsRaidSquad || group.system == null) return;
             if (Flat(group.position, group.system.BaseCenter) > DefendRadius) return;
             state.defend++;
             if (!DefendDone) Announce($"Задание «Учимся обороняться»: отряды у базы {state.defend}/{DefendGoal}");
             Check();
             return;
         }
-        if (group is Raid r && !r.hunter && state.capture < CaptureGoal)
+        if (group is Raid r && r.IsRaidSquad && state.capture < CaptureGoal)
         {
             state.capture++;
             if (state.capture < CaptureGoal) Announce($"Задание: отряды захвата {state.capture}/{CaptureGoal}");

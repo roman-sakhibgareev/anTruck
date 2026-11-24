@@ -29,6 +29,7 @@ public class TruckHealth : MonoBehaviour, IDamageable
     public float reviveInvulnSeconds = 3f;
     float invulnUntil = -1f;
     public bool ReviveShielded => Time.time < invulnUntil;
+    public bool EscapeConcealed => State.convoyEscaping && ReviveShielded;
     public int ReviveCharges => State.reviveCharges;
     public int SuperBreaths => State.superBreath;
     // Lethal hits the truck can still survive (bought charges + the level-25 card's one): shown in the HUD and the garage.
@@ -50,12 +51,12 @@ public class TruckHealth : MonoBehaviour, IDamageable
     void Update()
     {
         if (IsDead || Time.deltaTime <= 0f || !stats.HasRegen || State.health >= Max) return;
-        Heal(stats.RegenPerSecond * Max * Time.deltaTime);   // fraction of max HP per second
+        Heal(stats.RegenPerSecond * Time.deltaTime);   // fixed HP per second
     }
 
     void OnStatsChanged()
     {
-        float newMax = stats.MaxHealth;
+        float newMax = State.convoyEscaping ? TruckSupaCards.EscapeHealth : stats.MaxHealth;
         if (newMax > Max && !IsDead) State.health += newMax - Max; // added max health arrives already filled
         Max = newMax;
         State.health = Mathf.Min(State.health, Max);
@@ -73,7 +74,10 @@ public class TruckHealth : MonoBehaviour, IDamageable
 
     public void TakeDamage(float amount, int sourceId)
     {
-        if (IsDead || DebugOptions.Invulnerable || ReviveShielded) return;
+        if (IsDead || DebugOptions.Invulnerable || ReviveShielded || Entity.Skills.Rescue.Attached) return;
+        var supa = GetComponent<TruckSupaCards>();
+        if (supa != null) amount = supa.AbsorbScrap(amount);
+        if (amount <= 0f) return;
         if (Entity.Armor != null) amount = Entity.Armor.Absorb(amount, sourceId);   // bolt-on plates (ARMOR_PLATES.md)
         amount *= stats.DamageTakenMultiplier; // plating cards
         if (sourceId != 0) amount *= 1f - AntResist;   // secret vehicles take less damage from ants
@@ -100,6 +104,11 @@ public class TruckHealth : MonoBehaviour, IDamageable
     // Bought survive-death charges (a tier upgrade passes only the difference). Not refilled at the base.
     public void GrantReviveCharges(int n) => State.reviveCharges = Mathf.Max(0, State.reviveCharges + n);
 
+    public void ProtectEscapeLaunch()
+    {
+        if (State.convoyEscaping) invulnUntil = Time.time + 2f;
+    }
+
     public void Kill(int sourceId)
     {
         if (IsDead) return;
@@ -117,7 +126,7 @@ public class TruckHealth : MonoBehaviour, IDamageable
     // Fresh truck: alive with full health.
     public void Revive()
     {
-        Max = stats.MaxHealth;
+        Max = State.convoyEscaping ? TruckSupaCards.EscapeHealth : stats.MaxHealth;
         State.health = Max;
         State.dead = false;
         invulnUntil = -1f;
@@ -130,3 +139,4 @@ public class TruckHealth : MonoBehaviour, IDamageable
         State.health = Mathf.Clamp(health, 1f, Max);
     }
 }
+

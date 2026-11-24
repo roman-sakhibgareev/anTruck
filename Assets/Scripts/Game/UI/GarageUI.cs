@@ -49,6 +49,7 @@ public class GarageUI : MonoBehaviour
 
     void Open(bool ammoOnly)
     {
+        if (game.LocalTruck.State.convoyEscaping) return;
         if (IsOpen) return;
         view.cameraFollow = Camera.main != null ? Camera.main.GetComponent<CameraFollow>() : null;
         view.Open(ammoOnly);

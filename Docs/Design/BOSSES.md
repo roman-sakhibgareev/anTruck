@@ -1,11 +1,35 @@
 # Ant bosses
 
-Status: implemented, compiles, partly play-tested (arena, escorts, attacks, module HP on boss 1). Models and rewards need more testing. Updated 2026-11-12. Supersedes BOSSES_PLAN.md.
+Status: colony/world integration implemented, compiled and focused live checks passed on 2026-11-15. Six grounded v3 models and brood attachments checked. Full encounters and long-run balance remain unverified. Supersedes BOSSES_PLAN.md.
+
+## World creatures (implemented)
+
+User decisions, 2026-11-15: retire staged arena encounters; retain all six large species and their smaller brood variants as colony/world units. All species originally became eligible together at blue evolution. Visual cleanup preceded integration. Normal gameplay now uses `BossSystem.World.cs` and `BossActor.World.cs`; the arena lifecycle remains as dormant legacy code. The legacy tables and implementation history below do not describe normal world encounters.
+
+| Topic | Current world behaviour |
+|---|---|
+| Introduction | All six species enter the selection pool at tier 1 (green). One creature per developed colony (at least two hills or a living hive), colony centre at least 450 m from the base; at most six living persistent colony creatures. Species is a stable hash of seed and colony id, with no successive tier unlocks. The roster is eligible together, not forced into one encounter. |
+| Home | Spawn 55 m from colony centre. Defend a home area; pursue trucks only within a 220 m home/raid leash. Return home without healing or teleporting when pursuit or the raid ends. The creature survives loss of its colony; a killed creature never respawns for that colony. |
+| Ordinary raids | One mobile large raider globally; Matron stays home. Requires at least 36 soldiers in a normal hill's contribution and an unengaged nearby creature. Replace 24 requested soldiers, retaining those ants at home; count the creature as 24 in muster commitment and director budget. Giants are excluded from replacement. Raid retreats, removal and transfers to a destination release the creature. |
+| Broods | Matching role variants in the same colony family replace one in four non-elite, non-giant materialized ants. Keep existing role AI, group ownership, population, food and evolution stats. No free escort or summoned ant waves. |
+| Combat | Existing telegraphs, attacks and destructible modules; no arena wall, pillars, world freeze, passive regeneration or reward-choice modal. Damage works outside combat and during phase transitions; burrowing still hides/protects the underground creature. Phase thresholds retain their existing single-hit gate. |
+| Stats/rewards | HP = 1600 * spawn-tier HpMult, independent of equipped gun DPS. Tier-adjusted attacks use 65% of their scaled damage as a share of truck max HP. Body bumps apply half of the ram damage stat after the same 65% world multiplier. Both shares are uncapped. Structure hit = 35 * DamageMult. Stats remain at spawn tier. Kill drops 120 * RewardMult bio and 180 * XpMult XP in twelve orbs each (integer rounding); no upgrade chooser. |
+| Movement | All walking, charge, leap, blink and burrow relocation paths share leash and intact-wall/gate constraints. Simple scenery sliding; this is not full terrain pathfinding. |
+| Persistence | `BossSave.colonyCreatures` / `ColonyBossSave`: colony id, species, spawn tier, home, pose, core/ordered module HP, raid id and dead flag. Restore actors after the anthill/raid state is ready. Missing array on old saves means an empty world roster; no save-version bump. New games reset this state. |
+| Display | Map marks for all living creatures; nearest encounter bar within 140 m, shown while engaging a truck. Existing health-bar layout retained, phase text enlarged for minimum UI scale. |
+
+Focused verification: `Tools/BossWorldChecks.cs` runs through `Tools/GameSmokeChecks.cs` in a fresh agent-owned save directory. Passed the original green/blue gate, six-creature colony cap and stable assignment, all six damage paths, exact JSON core/part HP restoration, retained death, 24-unit raid replacement, one-raider cap, retreat/home return, 80 pooled group ants covering ten distinct brood appearances (20 replacements), intact-wall sweep and live encounter frames/world time without freeze. The creature bar passed audit at 0.6/0.8/1.2 UI scale after enlarging its phase label; unrelated existing HUD findings remain. The first world run had no new console errors. A later HUD-only run encountered the existing `DestructibleChunk.BuildHeightGrid:225` index exception via normal ant building collision, outside the changed creature code. Review output: `Temp/BossWorldReview`. The normal automatic muster launch and each species' complete attack repertoire were not exercised end to end; long-run difficulty, navigation around complex scenery and multiplayer encounters still need gameplay evaluation. Telemetry adds `creature_raid` and `creature_kill` events.
+
+Follow-up raid verification (2026-11-15): the actual `TryMusterRaid` contribution path sent 36 soldiers + 6 workers + one 24-unit creature, deducted only the ordinary ants from the hill and counted 66 in director/muster totals. Tactical strength includes the creature; splits retain one carrier and merges transfer that carrier without changing the total budget. Natural timed waves across a full colony campaign remain unverified.
+
+## Current visual assets
+
+Source: `blenderStuff/Bosses/Bosses_v3.blend`; builder/contract: `Docs/Blender/scripts/boss_models_v3.py`, `Docs/Blender/BOSS_MODELS_BRIEF.md`. Six existing FBX identities retained. Continuous insect anatomy, embedded armour, connected pivots and restrained features replace the old mutation clutter. `BossRig` skips separately posing blades already under an animated forearm. `BossActor.Modules.cs` marks child modules broken when their parent detaches, so Ironback's horn leaves with its shield without retaining armour/attacks or gaining a second rigidbody on death. Brood extra limbs share endpoints; egg clusters have supporting tissue; Weaver brood retains its original eyes. `Tools/BossModelChecks.cs` provides disposable preview captures and focused isolated brood checks; review artifacts are under `Temp/BossModelReview`. No save or public gameplay API changes.
 
 ## Where the code is
-`Assets/Scripts/Game/Ants/Boss/` (BossDefs, BossRig, BossFx, BossActor(+Attacks), BossModels, BossPlaceholder, BossSystem, BossRewards, BossHud), `Game/AntManager.Boss.cs`. Debug: `DebugOptions.SpawnBoss/KillBoss/ClearBosses/SetBossHp`.
+`Assets/Scripts/Game/Ants/Boss/` (BossDefs, BossRig, BossFx, BossActor(+Attacks/World/Modules/Gimmicks), BossModels, BossPlaceholder, BossSystem(+World), BossWorldState, legacy BossRewards, BossHud), `Game/AntManager.Boss.cs`, `AntManager.SpawnForGroup`; raid hooks in `AnthillSystem.cs`, `.Musters.cs`, `.Director.cs`. Debug: `DebugOptions.SpawnBoss/KillBoss/ClearBosses/SetBossHp`.
 
-## Decisions
+## Legacy arena decisions (inactive in normal gameplay)
 | Topic | Decision |
 |---|---|
 | Tiers | 6 bosses, one per evolution tier (green..white); which boss comes at which tier is random per session, no repeats (`usedMask`); hardcore ignored |
@@ -16,7 +40,7 @@ Status: implemented, compiles, partly play-tested (arena, escorts, attacks, modu
 | World | other ants frozen during the fight (AntManager.FreezeWorld, Evolution.Held, AnthillSystem) |
 | Rewards | choose 1 of 3: trophy weapon, free base upgrade/optics, cards, bio |
 
-## Deviations / known gaps
+## Legacy deviations / known gaps
 - Gestation is simplified: a cocoon swells on a far hill (60-120 s, map icon pulsing); destroying that hill hatches the boss early at half HP. The cocoon itself has no HP.
 - Active boss and gestation are not saved; an undefeated reached tier restarts gestation on load.
 - Escorts are never frozen; only ordinary ants/hills are.
@@ -24,7 +48,7 @@ Status: implemented, compiles, partly play-tested (arena, escorts, attacks, modu
 - Bosses 2-6 and the reward flow are only lightly play-tested.
 
 ## Guards
-Each boss brings its own brood: `BossDefs.Guards(kind)` lists `BossGuardDef`s (Russian name, existing ant role as the body, tint, accent, scale, `GuardPart` flags); `BossActor.SpawnEscorts` cycles the list for hatch escorts, phase roars and Summon attacks. `AntManager.SpawnGuard` = `SpawnLoose` + name (shown on the elite marker), scale (multiplies `eliteScale`) and body colour; same AI as normal ants.
+`BossDefs.Guards(kind)` lists `BossGuardDef`s (Russian name, existing ant role as the body, tint, accent, scale, `GuardPart` flags). Normal world broods use `BossSystem.BroodFor` in `AntManager.SpawnForGroup`, sharing `ApplyGuard` with the legacy loose-escort helper `SpawnGuard`. They retain their group AI and population ownership. Legacy `BossActor.SpawnEscorts` remains for old duel code but world definitions disable hatch/phase escorts and Summon attacks.
 - Body colour: the ant skin is `_BaseColor` x green chitin texture, so a tint alone cannot make blue/bone guards. `BossGuardLook.BodyBlock` puts a greyscale, brightened copy of the chitin texture (read back through a RenderTexture) plus the tint into per-material blocks on chitin slots only (eyes keep theirs). `ApplyTint` routes guards to `BossGuardLook.ApplyBody`.
 - Parts: primitives in the model's own units (`AntRole.modelSize`), one inactive template per guard kind, instanced under the visual. Shield bodies get no parts (their modelSize includes the disc, parts floated).
 - Pool safety: `ReleaseVisual` and the limb-rig swap call `BossGuardLook.Detach` (clears per-material blocks, unparents parts at once); rig swap re-attaches.
@@ -39,6 +63,9 @@ Each boss brings its own brood: `BossDefs.Guards(kind)` lists `BossGuardDef`s (R
 | Левиафан | Костяной (bone soldier, spikes), Костяной щитоносец, Костяной взрывник |
 
 ## Implementation log
+- 2026-11-15 (world follow-up): included creature weight in tactical base judgment and staging-sector loads; squad merges transfer its raid link. Focused actual muster contribution, split and merge checks passed. Creature HUD audit passed at all three UI scales; unrelated scenery collision exception recorded in verification notes.
+- 2026-11-15: rebuilt six v3 models and connected brood attachments; procedural pose/module checks and isolated live rig/pool checks passed. Then added world partials and backward-compatible colony creature state, shared blue unlock, stable colony families, budgeted raid participation and normal-group broods. Focused isolated live checks passed as detailed above; no player saves loaded. Full combat/balance and automatic wave launch remain unverified.
+- 2026-11-15: Model-first redesign pass: six v3 models and editable Blender source, forearm hierarchy correction, connected brood limb geometry and supported egg clusters. Compiled; Blender multi-angle and Unity procedural pose/release/death checks passed; all 10 distinct brood variants passed animated attachment, rig-swap and detach/reattach checks in an isolated muted run. Final focused checks passed for Weaver eye cleanup and nested horn/shield break (one gib rigidbody, both module states broken); existing resource bindings retained. Preview render-texture cleanup warnings were fixed; subsequent incremental console check clean. Player saves untouched, test-owned saves removed. World integration and shared blue-evolution eligibility recorded as pending design.
 - 2026-11-12: first full implementation, 6 FBX models, first Play test on the test polygon.
 - 2026-11-12 (2): FBX export used bake_space_transform=True, which left rotated/mis-positioned child nodes (parts floated apart in Unity). Scripts now export with bake False and `BossModelFix.Normalize` bakes node rotation into meshes at spawn (identity hierarchy). Meshes are readable via `BossModelPostprocessor`. Added gestation + cocoon, map icon `MapIcon.Boss`, immune-text throttle, B3 wing redo. Models are original low-poly (5-8k tris), shaded by the global PS1 shader like every other model.
 - 2026-11-13: F1 overlay tab "Боссы" (pick boss 1-6, spawn 60/120 m ahead, kill, set HP, clear, polygon teleport).

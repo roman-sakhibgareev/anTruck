@@ -86,7 +86,7 @@ public static class WorldActions
         return game.baseController.defense;
     }
 
-    // Puts a weapon part on one tower (price = the part's price, nothing refunded for the old gun).
+    // Installs a tower gun and credits an installed ancestor when upgrading.
     public static bool TrySetTowerGun(int playerId, int tower, string partId)
     {
         var defense = DefenseFor(playerId, out var game);
@@ -94,7 +94,7 @@ public static class WorldActions
         if (towers == null || tower < 0 || tower >= towers.Towers.Count) return false;
         var t = towers.Towers[tower];
         var part = towers.Weapons().Find(p => p.id == partId);
-        if (part == null || t.part == part || t.structure.destroyed || TownSystem.LockReason(part) != null || !game.baseController.TrySpend(part.FullPrice)) return false;
+        if (part == null || t.part == part || t.structure.destroyed || TownSystem.LockReason(part) != null || !game.baseController.TrySpend(BaseTowers.GunCost(t.part, part), item: part.id)) return false;
         towers.SetGun(t, part);
         game.Save();
         return true;
@@ -239,7 +239,7 @@ public static class WorldActions
     {
         var defense = DefenseFor(playerId, out var game);
         var cc = defense != null ? defense.Command : null;
-        if (cc == null || !cc.Built || cc.Mk2Researched || !game.baseController.TrySpend(BaseUpgrades.Mk2ResearchPrice)) return false;
+        if (cc == null || !cc.Built || cc.Mk2Researched || TownSystem.Mk2ResearchLock != null || !game.baseController.TrySpend(BaseUpgrades.Mk2ResearchPrice)) return false;
         cc.SetMk2Researched(true);
         game.Save();
         return true;
@@ -325,7 +325,7 @@ public static class WorldActions
         var part = truck.Loadout.GetWeapon(mountIndex);
         if (part == null || part.weapon == null || !part.weapon.Accepts(type)) return false;
         if (truck.Ammo.OwnedSlots(part, type) >= AmmoInfo.BeltSlots) return false;
-        if (!game.baseController.TrySpend(AmmoInfo.Price(type, part))) return false;
+        if (!game.baseController.TrySpend(AmmoInfo.Price(type, part), item: part.id + ":" + type)) return false;
         truck.Ammo.GrantSlot(part, type);
         game.Save();
         return true;
@@ -341,7 +341,7 @@ public static class WorldActions
         if (part == null || part.weapon == null) return false;
         int next = WeaponOptics.Level(truck.State, part) + 1;
         if (next > WeaponOptics.Tiers) return false;
-        if (!game.baseController.TrySpend(WeaponOptics.Price(part, next))) return false;
+        if (!game.baseController.TrySpend(WeaponOptics.Price(part, next), item: part.id + ":Mk" + next)) return false;
         WeaponOptics.SetLevel(truck.State, part, next);
         game.Save();
         return true;
@@ -364,19 +364,13 @@ public static class WorldActions
         var game = GameManager.Instance;
         var truck = game != null ? game.TruckOfPlayer(playerId) : null;
         if (truck == null || truck.Skills == null || truck.Health.IsDead || truck.Skills.Owns(skill)) return false;
-        if (!game.baseController.TrySpend(SkillInfo.Price(skill))) return false;
+        if (!game.baseController.TrySpend(SkillInfo.Price(skill), item: skill.ToString())) return false;
         truck.Skills.Grant(skill);
         game.Save();
         return true;
     }
 
-    // Price of raising Repair from level 'owned' to 'target': the skipped levels are paid too.
-    public static int RepairLevelsPrice(int owned, int target)
-    {
-        int sum = 0;
-        for (int l = owned + 1; l <= target && l <= SkillInfo.RepairMaxLevel; l++) sum += SkillInfo.RepairPrice(l);
-        return sum;
-    }
+    public static int RepairLevelsPrice(int owned, int target) => GaragePricing.RepairLevelsPrice(owned, target);
 
     // Raises the always-available Repair skill (SKILLS.md, 1 -> 4) to 'target' (-1 = next level), paying every level on the way.
     public static bool TryUpgradeRepair(int playerId, int target = -1)
@@ -386,22 +380,14 @@ public static class WorldActions
         if (truck == null || truck.Skills == null || truck.Health.IsDead) return false;
         int owned = truck.Skills.RepairLevel;
         if (target < 0) target = owned + 1;
-        if (target <= owned || target > SkillInfo.RepairMaxLevel || !game.baseController.TrySpend(RepairLevelsPrice(owned, target))) return false;
+        if (target <= owned || target > SkillInfo.RepairMaxLevel || !game.baseController.TrySpend(RepairLevelsPrice(owned, target), item: "Repair:" + target)) return false;
         truck.Skills.SetRepairLevel(target);
         game.Save();
         return true;
     }
 
-    // Engine upgrades (ENGINE_UPGRADES.md). Price of the next stage of the installed engine, 0 when all are bought.
-    public static int EngineStagePrice(int stage) => stage >= 0 && stage < EngineConfig.StageCount ? EngineConfig.Stages[stage].price : 0;
-
-    // Price of reaching stage index 'target' (0-based) from 'owned' stages: the skipped lower stages are paid too.
-    public static int EngineStagesPrice(int owned, int target)
-    {
-        int sum = 0;
-        for (int s = Mathf.Max(0, owned); s <= target && s < EngineConfig.StageCount; s++) sum += EngineConfig.Stages[s].price;
-        return sum;
-    }
+    public static int EngineStagePrice(int stage) => GaragePricing.EngineStagePrice(stage);
+    public static int EngineStagesPrice(int owned, int target) => GaragePricing.EngineStagesPrice(owned, target);
 
     // Buys stage index 'target' (0-based; -1 = the next one) of the installed engine. Stages below it that are not
     // owned yet come with it, so the price is the sum of all of them.
@@ -413,7 +399,7 @@ public static class WorldActions
         int stage = truck.Engine.Stage;
         if (target < 0) target = stage;
         if (stage >= EngineConfig.StageCount || target < stage || target >= EngineConfig.StageCount) return false;
-        if (!game.baseController.TrySpend(EngineStagesPrice(stage, target))) return false;
+        if (!game.baseController.TrySpend(EngineStagesPrice(stage, target), item: truck.Engine.EngineIndex + ":stage:" + target)) return false;
         truck.Engine.GrantStage(target - stage + 1);
         game.Save();
         return true;
@@ -425,7 +411,7 @@ public static class WorldActions
         var game = GameManager.Instance;
         var truck = game != null ? game.TruckOfPlayer(playerId) : null;
         if (truck == null || truck.Engine == null || truck.Health.IsDead || truck.Loadout.Previewing || !truck.Engine.HasNextEngine) return false;
-        if (!game.baseController.TrySpend(EngineConfig.Engines[truck.Engine.EngineIndex + 1].swapPrice)) return false;
+        if (!game.baseController.TrySpend(EngineConfig.Engines[truck.Engine.EngineIndex + 1].swapPrice, item: "engine:" + (truck.Engine.EngineIndex + 1))) return false;
         truck.Engine.SwapToNext();
         game.Save();
         return true;
@@ -444,16 +430,8 @@ public static class WorldActions
         return true;
     }
 
-    // Price of the next gun trailer (TruckTrailers.Prices), 0 when the train is full.
-    public static int TrailerPrice(int owned) => owned >= 0 && owned < TruckTrailers.Max ? TruckTrailers.Prices[owned] : 0;
-
-    // Price of owning trailer index 'target' (0-based) from 'owned': the trailers in front of it are paid too.
-    public static int TrailersPrice(int owned, int target)
-    {
-        int sum = 0;
-        for (int i = Mathf.Max(0, owned); i <= target && i < TruckTrailers.Max; i++) sum += TruckTrailers.Prices[i];
-        return sum;
-    }
+    public static int TrailerPrice(int owned) => GaragePricing.TrailerPrice(owned);
+    public static int TrailersPrice(int owned, int target) => GaragePricing.TrailersPrice(owned, target);
 
     // Buys gun trailer index 'target' (-1 = the next one; max 2, the second hangs behind the first), with any
     // missing trailer in front of it. Stays until the truck dies. TRAILERS.md.
@@ -466,7 +444,7 @@ public static class WorldActions
         int owned = truck.Loadout.CommittedTrailerCount;
         if (target < 0) target = owned;
         if (owned >= TruckTrailers.Max || target < owned || target >= TruckTrailers.Max || truck.Loadout.Previewing) return false;
-        if (!game.baseController.TrySpend(TrailersPrice(owned, target))) return false;
+        if (!game.baseController.TrySpend(TrailersPrice(owned, target), item: "trailers:" + target)) return false;
         truck.Loadout.SetTrailerCount(target + 1);
         game.Save();
         return true;
@@ -479,7 +457,7 @@ public static class WorldActions
         var truck = game != null ? game.TruckOfPlayer(playerId) : null;
         if (truck == null || truck.Health.IsDead || truck.Trailers == null || truck.Loadout.Previewing) return false;
         if (truck.Loadout.CommittedTrailerLayout != 0) return false;
-        if (!game.baseController.TrySpend(TruckTrailers.HeavyPrice)) return false;
+        if (!game.baseController.TrySpend(TruckTrailers.HeavyPrice, item: "heavyTrailer")) return false;
         truck.Loadout.SetTrailerLayout(TruckTrailers.HeavyLayout);
         game.Save();
         return true;
@@ -494,7 +472,7 @@ public static class WorldActions
         var tr = truck.Trailers;
         if (index < 0 || index >= tr.Count || tr.ArmorOf(index) >= TruckTrailers.MaxArmor) return false;
         int tier = tr.ArmorOf(index) + 1;
-        if (!game.baseController.TrySpend(TruckTrailers.ArmorPrice(tr.KindOf(index), tier))) return false;
+        if (!game.baseController.TrySpend(TruckTrailers.ArmorPrice(tr.KindOf(index), tier), item: "trailer:" + index + ":armor:" + tier)) return false;
         tr.SetArmor(index, tier);
         game.Save();
         return true;
@@ -521,55 +499,24 @@ public static class WorldActions
         if (truck == null || truck.Health.IsDead || set < 0 || set >= truck.Weapons.mountSets.Length) return false;
         var loadout = truck.Loadout;
         if (truck.Weapons.ActiveSet == set) return false;
-        if (!loadout.OwnsMountSet(set) && !game.baseController.TrySpend(truck.Weapons.mountSets[set].price)) return false;
+        if (!loadout.OwnsMountSet(set) && !game.baseController.TrySpend(truck.Weapons.mountSets[set].price, item: "platform:" + set)) return false;
         loadout.SetMountSet(set);
         game.Save();
         return true;
     }
 
-    // What putting weapon 'part' on 'mount' costs (see Docs/Design/GARAGE_WEAPONS.md): 0 when a spare
-    // one is in storage; a twin whose single is not at hand also pays for that single.
-    // usesSingle: the twin is built from a single that is on the mount / in storage (it is used up).
+    // Quote calculations live in GaragePricing; this facade retains the existing caller API.
     public static int WeaponCost(TruckLoadout loadout, TruckPart part, int mount, out bool fromStorage, out bool usesSingle)
-        => WeaponCost(loadout, part, mount, out fromStorage, out usesSingle, out _);
+        => GaragePricing.WeaponCost(loadout, part, mount, out fromStorage, out usesSingle);
 
-    // fromTruck: no spare in storage, but a parked truck carries one: free, it is taken off that truck (the name).
     public static int WeaponCost(TruckLoadout loadout, TruckPart part, int mount, out bool fromStorage, out bool usesSingle, out string fromTruck)
-    {
-        fromStorage = loadout.WeaponSpare(part) > 0;
-        usesSingle = false;
-        fromTruck = fromStorage ? null : loadout.ParkedTruckWith(part);
-        if (fromStorage || fromTruck != null) return 0;
-        int cost = part.price;
-        var single = part.upgradeOf;
-        if (single != null)
-        {
-            usesSingle = loadout.CommittedWeapon(mount) == single || loadout.WeaponSpare(single) > 0;
-            if (!usesSingle) cost += single.FullPrice;
-        }
-        return cost;
-    }
+        => GaragePricing.WeaponCost(loadout, part, mount, out fromStorage, out usesSingle, out fromTruck);
 
-    // What a tiered (non-weapon) part costs: buying above the installed tier also pays every skipped tier
-    // between them (catalog order = tier order). A lower tier just costs its own price.
-    public static int PartCost(TruckLoadout loadout, TruckPart part)
-    {
-        if (part == null) return 0;
-        var tiers = loadout.catalog.ForSlot(part.slot);
-        int target = tiers.IndexOf(part);
-        int owned = tiers.IndexOf(loadout.CommittedPart(part.slot));
-        if (target <= owned || target < 0) return part.price;
-        int sum = 0;
-        for (int i = Mathf.Max(0, owned + 1); i <= target; i++) sum += tiers[i].price;
-        return sum;
-    }
+    static TruckPart WeaponUpgradeBase(TruckLoadout loadout, TruckPart part, int mount)
+        => GaragePricing.WeaponUpgradeBase(loadout, part, mount);
 
-    // Number of tiers bought along with 'part' below it (0 when it is the next tier or lower).
-    public static int SkippedTiers(TruckLoadout loadout, TruckPart part)
-    {
-        var tiers = loadout.catalog.ForSlot(part.slot);
-        return Mathf.Max(0, tiers.IndexOf(part) - Mathf.Max(0, tiers.IndexOf(loadout.CommittedPart(part.slot))) - 1);
-    }
+    public static int PartCost(TruckLoadout loadout, TruckPart part) => GaragePricing.PartCost(loadout, part);
+    public static int SkippedTiers(TruckLoadout loadout, TruckPart part) => GaragePricing.SkippedTiers(loadout, part);
 
     // Buys a garage part for the player's truck with biomass from the shared base storage.
     // Weapons go on 'mountIndex'. A weapon stays owned when taken off or replaced, so putting an
@@ -592,15 +539,16 @@ public static class WorldActions
             if (part.weapon != null && truck.Weapons.FitProblem(mountIndex, part.weapon) != null) return false;
             loadout.EnsureStock(); // what is on the mounts now is owned, so replacing it moves it to storage
             int cost = WeaponCost(loadout, part, mountIndex, out bool fromStorage, out bool usesSingle, out string fromTruck);
+            var upgradeBase = usesSingle ? WeaponUpgradeBase(loadout, part, mountIndex) : null;
             // From another truck: the garage asked first (GarageView confirm); the gun leaves that truck, no stock change.
             // Advanced rocket weapons: a new copy only after their POI cache was found (TOWNS.md).
             if (fromTruck == null && cost > 0 && TownSystem.LockReason(part) != null) return false;
             if (fromTruck != null) { if (!loadout.TakeWeaponFromParked(part, out _)) return false; }
-            else if (!game.baseController.TrySpend(cost)) return false;
+            else if (!game.baseController.TrySpend(cost, item: part.id)) return false;
             if (!fromStorage && fromTruck == null)
             {
                 loadout.AddWeaponStock(part);
-                if (usesSingle) loadout.AddWeaponStock(part.upgradeOf, -1);
+                if (upgradeBase != null) loadout.AddWeaponStock(upgradeBase, -1);
             }
             loadout.InstallWeapon(mountIndex, part);
             game.Save();
@@ -608,7 +556,7 @@ public static class WorldActions
         }
 
         if (part.upgradeOf != null && loadout.GetWeapon(mountIndex) != part.upgradeOf) return false;
-        if (!game.baseController.TrySpend(PartCost(loadout, part))) return false;
+        if (TownSystem.LockReason(part) != null || !game.baseController.TrySpend(PartCost(loadout, part), item: part.id)) return false;
         var oldRevive = part.slot == PartSlot.Revive ? loadout.Get(PartSlot.Revive) : null;
         loadout.Install(part);
         // Second wind is consumable: the purchase grants its charges once, the hangar does not refill them.

@@ -17,6 +17,7 @@ public class SkillHud : MonoBehaviour
 
     readonly Cell[] cells = new Cell[SkillInfo.Count];
     GameObject root;
+    Text rescueStatus;
     Sprite whiteSprite;
     GameManager game;
 
@@ -37,6 +38,12 @@ public class SkillHud : MonoBehaviour
         UIFactory.Stretch(rt);
         rt.GetComponent<CanvasGroup>().blocksRaycasts = false;
         root = rt.gameObject;
+        rescueStatus = SovietUI.Body("RescueStatus", rt, SovietUI.Size.Body, TextAnchor.MiddleCenter);
+        rescueStatus.rectTransform.anchorMin = rescueStatus.rectTransform.anchorMax = new Vector2(0.5f, 0f);
+        rescueStatus.rectTransform.sizeDelta = new Vector2(900f, 36f);
+        rescueStatus.rectTransform.anchoredPosition = new Vector2(0f, 130f);
+        rescueStatus.raycastTarget = false;
+        SovietUI.Fit(rescueStatus, SovietUI.Size.Small);
         whiteSprite = Sprite.Create(Texture2D.whiteTexture, new Rect(0, 0, Texture2D.whiteTexture.width, Texture2D.whiteTexture.height), new Vector2(0.5f, 0.5f));
         for (int i = 0; i < SkillInfo.Count; i++) cells[i] = BuildCell(rt, (SkillType)i);
         root.SetActive(false);
@@ -98,6 +105,9 @@ public class SkillHud : MonoBehaviour
         bool show = skills != null && game.IsStarted && skills.OwnedCount > 0 && !game.IsTruckDead && !(game.garage != null && game.garage.IsOpen);
         if (root.activeSelf != show) root.SetActive(show);
         if (!show) return;
+
+        var rescue = skills.Rescue;
+        rescueStatus.text = rescue != null && rescue.Active ? rescue.Status + (rescue.Remaining > 0f && !rescue.Attached ? $" — {Mathf.CeilToInt(rescue.Remaining)} с" : "") : "";
 
         // Only bought skills, centred as a row.
         int shown = skills.OwnedCount;

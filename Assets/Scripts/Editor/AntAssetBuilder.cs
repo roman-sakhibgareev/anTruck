@@ -193,7 +193,7 @@ public static class AntAssetBuilder
                 targetWalk = 2.2f, targetRun = 4.6f },
             new RoleSpec { type = AntRoleType.Soldier, name = "Солдат", scale = 1f, size = new Vector3(4.4f, 2.1f, 5.5f), center = 1f,
                 hitRadius = 0.6f, hitHalf = 1.65f, collision = 1.7f, walk = 1.6f, run = 4f, sprint = 10.95f, turn = 49f, deathRest = 0.03f, cripple = 0.91f,
-                cube = new Color(0.55f, 0.1f, 0.1f), health = 90f, dmgUnits = 10f, dmgStructures = 5f, bite = 1.2f, reach = 0.7f, xp = 3, biomass = 2,
+                cube = new Color(0.55f, 0.1f, 0.1f), health = 90f, dmgUnits = 10f, dmgStructures = 5f, bite = 1.2f, reach = 0.7f, xp = 6, biomass = 4,
                 targetWalk = 2.4f, targetRun = 5.2f },
             new RoleSpec { type = AntRoleType.Queen, name = "Королева", scale = 0.7f, size = new Vector3(8.2f, 3.5f, 11.5f), center = 1.7f,
                 hitRadius = 1.2f, hitHalf = 3.9f, collision = 3.65f, walk = 1.7f, run = 3.85f, sprint = 9.5f, turn = 37f, deathRest = 0.37f, cripple = 0.96f,
@@ -205,15 +205,15 @@ public static class AntAssetBuilder
                 targetWalk = 2.6f, targetRun = 6f },
             new RoleSpec { type = AntRoleType.Giant, name = "Гигант-громила", scale = 1f, size = new Vector3(25.8f, 13f, 35.2f), center = 6f,
                 hitRadius = 3.8f, hitHalf = 10.5f, collision = 10.5f, walk = 3.58f, run = 7.81f, sprint = 12f, turn = 20.6f, deathRest = 0.76f, cripple = 2.14f,
-                cube = new Color(0.2f, 0.45f, 0.15f), health = 26000f, dmgUnits = 40f, dmgStructures = 90f, bite = 1.8f, reach = 4f, xp = 60, biomass = 40,
+                cube = new Color(0.2f, 0.45f, 0.15f), health = 26000f, dmgUnits = 40f, dmgStructures = 90f, bite = 1.8f, reach = 4f, xp = 80, biomass = 50,
                 targetWalk = 3.5f, targetRun = 8f },
             new RoleSpec { type = AntRoleType.GiantTitan, name = "Гигант-титан", scale = 1.6f, size = new Vector3(21.7f, 14f, 22.6f), center = 7.5f,
                 hitRadius = 4f, hitHalf = 6.5f, collision = 9.5f, walk = 2.91f, run = 6.73f, sprint = 14f, turn = 22.5f, deathRest = 0.76f, cripple = 1.74f,
-                cube = new Color(0.35f, 0.25f, 0.45f), health = 55000f, dmgUnits = 35f, dmgStructures = 200f, bite = 2f, reach = 3.5f, xp = 80, biomass = 50,
+                cube = new Color(0.35f, 0.25f, 0.45f), health = 55000f, dmgUnits = 35f, dmgStructures = 200f, bite = 2f, reach = 3.5f, xp = 140, biomass = 85,
                 targetWalk = 3f, targetRun = 7f },
             new RoleSpec { type = AntRoleType.GiantHorror, name = "Гигант-ужас", scale = 2.2f, size = new Vector3(23.5f, 10.6f, 33.2f), center = 5f,
                 hitRadius = 3.6f, hitHalf = 10f, collision = 10f, walk = 3.78f, run = 8.28f, sprint = 11f, turn = 25.7f, deathRest = 0.55f, cripple = 2.27f,
-                cube = new Color(0.55f, 0.15f, 0.12f), health = 100000f, dmgUnits = 80f, dmgStructures = 160f, bite = 1.4f, reach = 4f, xp = 70, biomass = 45,
+                cube = new Color(0.55f, 0.15f, 0.12f), health = 100000f, dmgUnits = 80f, dmgStructures = 160f, bite = 1.4f, reach = 4f, xp = 220, biomass = 130,
                 targetWalk = 3.8f, targetRun = 8.5f },
         };
         var roles = new AntRole[specs.Length];
@@ -342,7 +342,7 @@ public static class AntAssetBuilder
     // Leafcutter: an armoured thief on the soldier model (bigger and green at runtime).
     static AntRole BuildLeafcutterRole(AntRole soldier) =>
         BuildVariantRole("Leafcutter", AntRoleType.Leafcutter, "Листорез", soldier, new Color(0.4f, 0.8f, 0.3f),
-            160f, 6f, 4f, 1.2f, 0.7f, 3.4f, 7f, 4, 3);
+            160f, 6f, 4f, 1.2f, 0.7f, 3.4f, 7f, 6, 4);
 
     // Acid spitter: a fragile worker that lobs acid from a distance (lime at runtime).
     static AntRole BuildSpitterRole(AntRole worker) =>
@@ -352,7 +352,7 @@ public static class AntAssetBuilder
     // Burrower: dives underground and comes up beside the truck (soldier model, brown at runtime).
     static AntRole BuildBurrowerRole(AntRole soldier) =>
         BuildVariantRole("Burrower", AntRoleType.Burrower, "Землерой", soldier, new Color(0.7f, 0.5f, 0.3f),
-            120f, 9f, 4f, 1.1f, 0.7f, 3.2f, 7f, 4, 3);
+            120f, 9f, 4f, 1.1f, 0.7f, 3.2f, 7f, 5, 3);
 
     // Light soldier tuning against the old soldier (Docs/Design/LIGHT_SOLDIER.md). Balance values are written
     // when the role asset is created; change them on Role_SoldierLight.asset afterwards (or delete it to reset).
@@ -427,8 +427,8 @@ public static class AntAssetBuilder
             role.attackReach = 0.5f;
             role.walkSpeed = 1.5f;
             role.runSpeed = 3.4f;
-            role.xp = 5;
-            role.biomass = 4;
+            role.xp = 7;
+            role.biomass = 5;
             role.cubeColor = new Color(0.6f, 0.55f, 0.45f);
             AssetDatabase.CreateAsset(role, path);
         }

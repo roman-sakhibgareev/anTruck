@@ -43,13 +43,13 @@ public abstract class AntGroup
     public float nextGiantOut;         // earliest time the next giant may leave the hill (they leave one by one)
     public bool allGiants;             // every soldier is a giant: the giant leaders a hive sends to a muster (the hill's own guards are only hiveGiantShare giants)
     public bool hunter;                // a lone elite roaming the map (Raid): its soldier is always elite
-    public bool stand;                 // wild larva brood (Raid): no home to flee to, so it never retreats (not saved, short-lived)
+    public bool stand;                 // wild larva brood (Raid): no home to flee to, so it never retreats
 
     // Elites that are not on the map (despawned soldiers), and soldiers already rolled as plain:
     // driving away and coming back must not re-roll them (see AntManager.ApplyElite).
     public readonly List<EliteData> elites = new List<EliteData>();
     public int plainStored;
-    public bool eliteBrood;            // hatched from a secret-site egg (SecretSites): every soldier is an elite; not saved
+    public bool eliteBrood;            // hatched from a secret-site egg (SecretSites): every soldier is an elite
     public bool AlwaysElite => hunter || eliteBrood;
     public int giantKind;              // …of this kind (AntRole.GiantType: the hive's variant)
 
@@ -305,6 +305,30 @@ public class Forager : AntGroup
 // close enough (after the grace period), merges with other raids it meets.
 public class Raid : AntGroup
 {
+    // Pin the marker to a living ant near the formation's centre, never empty space between wings.
+    public Vector3 MapPosition
+    {
+        get
+        {
+            Vector3 centre = Vector3.zero;
+            int count = 0;
+            foreach (var ant in ants)
+                if (ant.alive) { centre += ant.position; count++; }
+            if (count == 0) return position;
+            centre /= count;
+            Vector3 result = position;
+            float best = float.PositiveInfinity;
+            foreach (var ant in ants)
+            {
+                if (!ant.alive) continue;
+                Vector3 delta = ant.position - centre;
+                float distance = delta.x * delta.x + delta.z * delta.z;
+                if (distance < best) { best = distance; result = ant.position; }
+            }
+            return result;
+        }
+    }
+
     public RaidState state;
     public Vector3 waypoint;
     public int sourceId;               // anthill it came from (0 = none)
@@ -324,6 +348,10 @@ public class Raid : AntGroup
     public override float TravelSpeed => system == null ? 3f : tactic == AntTactic.Retreat ? system.settings.retreatSpeed : system.settings.raidSpeed * NightMods.Speed(system.settings);
     public override bool Enraged => enraged;
     public bool Storming => state == RaidState.Siege;
+    public bool openingQuestRaid;      // scripted opening squad: must remain distinct until wiped
+    public bool retaliation;           // soldiers sent specifically after an anthill's attacker
+    public float retaliationRange;     // initial attacker distance plus room to close the gap
+    public bool IsRaidSquad => !hunter && !stand && !eliteBrood && !enraged;
 }
 
 // Expedition: a young queen with an escort walking to a spot closer to the player's base,

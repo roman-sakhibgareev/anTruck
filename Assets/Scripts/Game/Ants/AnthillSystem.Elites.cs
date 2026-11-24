@@ -71,7 +71,7 @@ public partial class AnthillSystem
         for (int i = 0; i < anthills.Count; i++)
         {
             var h = anthills[i];
-            if (h.IsRuins || h.abomination) continue;
+            if (h.IsRuins || h.abomination || !h.hasQueen) continue;
             float d = FlatDistance(pos, h.position);
             if (d < bestDist)
             {

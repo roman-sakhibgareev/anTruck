@@ -59,7 +59,7 @@ public class TruckEntity : MonoBehaviour
     public bool IsAlive => Health != null && !Health.IsDead && isActiveAndEnabled;
     // Ants neither chase nor bite a dead truck. Inside the base a truck is only safe while the
     // walls hold (ants can't get to it).
-    public bool IgnoredByAnts => !IsAlive || DebugOptions.AntsIgnorePlayer;
+    public bool IgnoredByAnts => !IsAlive || Health.EscapeConcealed || DebugOptions.AntsIgnorePlayer || (Skills != null && Skills.Rescue.Attached);
     public float Speed => Body != null && !Body.isKinematic ? Body.linearVelocity.magnitude : 0f;
     public Vector3 Velocity => Body != null && !Body.isKinematic ? Body.linearVelocity : Vector3.zero;
 
@@ -108,7 +108,6 @@ public class TruckEntity : MonoBehaviour
     void Awake()
     {
         Car = GetComponent<CarController>();
-        if (GetComponent<TruckMovingMaterials>() == null) gameObject.AddComponent<TruckMovingMaterials>();
         Body = GetComponent<Rigidbody>();
         // At x20/x40 game speed a fast truck would pass through a dome or heap in one physics step.
         if (Body != null && !Body.isKinematic) Body.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic;
@@ -123,11 +122,13 @@ public class TruckEntity : MonoBehaviour
         // Added here, not by the scene builder: no scene rebuild needed.
         Ammo = GetComponent<TruckAmmo>() ?? gameObject.AddComponent<TruckAmmo>();
         Skills = GetComponent<TruckSkills>() ?? gameObject.AddComponent<TruckSkills>();
+        if (GetComponent<HelicopterRescue>() == null) gameObject.AddComponent<HelicopterRescue>();
         Trailers = GetComponent<TruckTrailers>() ?? gameObject.AddComponent<TruckTrailers>();
         Engine = GetComponent<TruckEngine>() ?? gameObject.AddComponent<TruckEngine>();
         Damage = GetComponent<TruckDamage>() ?? gameObject.AddComponent<TruckDamage>();
         Armor = GetComponent<TruckArmor>() ?? gameObject.AddComponent<TruckArmor>();
         Dozer = GetComponent<TruckDozer>() ?? gameObject.AddComponent<TruckDozer>();
+        if (GetComponent<TruckSupaCards>() == null) gameObject.AddComponent<TruckSupaCards>();
         if (GetComponent<TruckDamageFx>() == null) gameObject.AddComponent<TruckDamageFx>();
         if (GetComponent<TruckDent>() == null) gameObject.AddComponent<TruckDent>();
         if (GetComponent<TruckParts>() == null) gameObject.AddComponent<TruckParts>();
@@ -166,6 +167,7 @@ public class TruckEntity : MonoBehaviour
     {
         state = newState ?? new TruckState();
         state.truckId = Id;
+        GetComponent<HelicopterRescue>()?.Restore();
     }
 
     public void QueueAction(TruckActions action) => pendingActions |= action;
@@ -234,3 +236,5 @@ public class TruckEntity : MonoBehaviour
         }
     }
 }
+
+

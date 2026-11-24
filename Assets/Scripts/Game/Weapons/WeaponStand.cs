@@ -42,7 +42,8 @@ public static class WeaponStand
 
     static Material MovingCopy(Material m)
     {
-        if (m == null || !m.HasProperty("_WorldMap") || m.GetFloat("_WorldMap") < 0.5f) return m;
+        if (m == null || !m.HasProperty("_WorldMap") || m.GetFloat("_WorldMap") < 0.5f
+            || !m.HasProperty("_ObjectSpace") || m.GetFloat("_ObjectSpace") > 0.5f) return m;
         if (movingCopies.TryGetValue(m, out var c) && c != null) return c;
         c = new Material(m) { name = m.name + "_Stand" };
         c.SetFloat("_ObjectSpace", 1f);

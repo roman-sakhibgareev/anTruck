@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_spas12_quad
   slot: 1
   displayName: "SPAS-12 \u0441\u0447\u0435\u0442\u0432\u0435\u0440\u0451\u043D\u043D\u044B\u0439"
-  basePrice: 450
+  basePrice: 575
   isDefault: 0
   secretOnly: 0
   visual: 0

@@ -548,6 +548,9 @@ public class BaseDefense : MonoBehaviour
     {
         var go = Instantiate(prefab, parent, false);
         go.name = prefab.name;
+        // Some wall prefabs still carry imported URP/Lit materials. Use the same matte
+        // world shader as the rest of the base before tier/paint property blocks are applied.
+        Ps1Style.ConvertHierarchy(go);
         go.transform.localScale = new Vector3(stretch, 1f, 1f);
         foreach (var c in go.GetComponentsInChildren<Collider>()) Destroy(c);
         return go;
@@ -958,7 +961,11 @@ public class BaseDefense : MonoBehaviour
     {
         next = to;
         bool fromIn = IsInside(from), toIn = IsInside(to);
-        if (fromIn == toIn) return true;
+        if (fromIn == toIn)
+        {
+            if (!fromIn) next = OutsideWaypoint(from, to, bodyRadius);
+            return true;
+        }
         var b = BestBreach(from, bodyRadius);
         if (b == null)
         {
@@ -976,6 +983,62 @@ public class BaseDefense : MonoBehaviour
         next = lined ? far : near;
         next.y = to.y;
         return true;
+    }
+
+    // Four visible perimeter corners provide a shortest route around the rectangular base.
+    Vector3 OutsideWaypoint(Vector3 from, Vector3 to, float radius)
+    {
+        float hx = FarHalfX + radius + 1f, hz = FarHalfZ + radius + 1f;
+        Vector3 a = from - Center, b = to - Center;
+        if (!CutsRectangle(a, b, hx - 0.05f, hz - 0.05f)) return to;
+        float best = float.PositiveInfinity;
+        Vector3 next = to;
+        for (int first = 0; first < 4; first++)
+        {
+            Vector3 start = RouteCorner(first, hx, hz);
+            if (CutsRectangle(a, start, hx - 0.05f, hz - 0.05f)) continue;
+            for (int direction = -1; direction <= 1; direction += 2)
+            {
+                Vector3 last = start;
+                float length = Flat(start - a).magnitude;
+                for (int step = 0; step < 4; step++)
+                {
+                    Vector3 corner = RouteCorner((first + direction * step + 4) % 4, hx, hz);
+                    length += Flat(corner - last).magnitude;
+                    last = corner;
+                    if (CutsRectangle(corner, b, hx - 0.05f, hz - 0.05f)) continue;
+                    float total = length + Flat(b - corner).magnitude;
+                    if (total < best)
+                    {
+                        best = total;
+                        Vector3 firstStep = Flat(start - a).sqrMagnitude < 1f && step > 0
+                            ? RouteCorner((first + direction + 4) % 4, hx, hz) : start;
+                        next = Center + firstStep;
+                        next.y = to.y;
+                    }
+                }
+            }
+        }
+        return next;
+    }
+
+    static Vector3 RouteCorner(int i, float hx, float hz) =>
+        new Vector3(i == 0 || i == 3 ? -hx : hx, 0f, i < 2 ? -hz : hz);
+
+    static bool CutsRectangle(Vector3 a, Vector3 b, float hx, float hz)
+    {
+        float near = 0f, far = 1f;
+        return ClipRouteAxis(a.x, b.x - a.x, hx, ref near, ref far)
+            && ClipRouteAxis(a.z, b.z - a.z, hz, ref near, ref far) && far > near;
+    }
+
+    static bool ClipRouteAxis(float start, float delta, float half, ref float near, ref float far)
+    {
+        if (Mathf.Abs(delta) < 0.0001f) return Mathf.Abs(start) < half;
+        float t0 = (-half - start) / delta, t1 = (half - start) / delta;
+        near = Mathf.Max(near, Mathf.Min(t0, t1));
+        far = Mathf.Min(far, Mathf.Max(t0, t1));
+        return far > near;
     }
 
     static Vector3 Flat(Vector3 v)

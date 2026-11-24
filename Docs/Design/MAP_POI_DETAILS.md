@@ -20,6 +20,8 @@ Status: compiles offline (Roslyn), NOT play-tested.
 | Contents | kerbs+pavements on streets (road half width >= 3), centre dashes / edge lines on wide roads, crosswalks + stop lines, manholes, parking bays on plazas, yard paths from entrances to nearest road, lamp posts, benches, bus stops, dumpsters, rubbish, sandbox+swing, burnt car wrecks. |
 | Budget | Counts scale with site size (`min(half)/140`): village ~10 lamps; city ~120 lamps, 34 benches, 14 wrecks. Built once at load. |
 
+Factory receiving and fabrication yards and institute instrument and bunker service areas reuse existing plazas and props.
+
 ## Known gaps
 - Wrecks, lamps, benches have no colliders (trucks and ants drive through). Wrecks are plain boxes.
 - Villages have no planned roads, so they only get yard paths/benches/bins.

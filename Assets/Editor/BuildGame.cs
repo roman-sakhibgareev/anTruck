@@ -13,7 +13,7 @@ public static class BuildGame
         var opts = new BuildPlayerOptions
         {
             scenes = EditorBuildSettings.scenes.Where(s => s.enabled).Select(s => s.path).ToArray(),
-            locationPathName = "Builds/anTruck/anTruck.exe",
+            locationPathName = "Builds/untruck/untruck.exe",
             target = BuildTarget.StandaloneWindows64,
             options = BuildOptions.None
         };

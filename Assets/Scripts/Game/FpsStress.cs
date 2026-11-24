@@ -74,8 +74,8 @@ public static class FpsStress
             {
                 Vector3 p = c + dir * Random.Range(RingMin, RingMax) + Vector3.Cross(dir, Vector3.up) * Random.Range(-6f, 6f);
                 // Keep inside the slab.
-                p.x = Mathf.Clamp(p.x, -TestPolygon.Size * 0.5f + 5f, TestPolygon.Size * 0.5f - 5f);
-                p.z = Mathf.Clamp(p.z, -TestPolygon.Size * 0.5f + 5f, TestPolygon.Size * 0.5f - 5f);
+                p.x = Mathf.Clamp(p.x, TestPolygon.Centre.x - TestPolygon.Size * 0.5f + 5f, TestPolygon.Centre.x + TestPolygon.Size * 0.5f - 5f);
+                p.z = Mathf.Clamp(p.z, TestPolygon.Centre.z - TestPolygon.Size * 0.5f + 5f, TestPolygon.Centre.z + TestPolygon.Size * 0.5f - 5f);
                 var a = ants.DebugSpawn(AntRoleType.Light, p);
                 ants.MakeFeral(a);
                 spawned++;

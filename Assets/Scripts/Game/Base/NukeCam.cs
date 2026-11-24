@@ -3,7 +3,7 @@ using UnityEngine;
 // Missile camera of the mini-nuke (Docs/Design/COMMAND_CENTER_NUKE.md). K while a missile is in flight toggles it.
 // Follow phase: orbits the missile (mouse turns, wheel zooms). When the missile comes down to WatchHeight above the
 // target (or explodes first) the camera lets go and settles at a safe watch point off to the side, looking at the
-// target so the flash and the mushroom are in view; it returns to the truck AfterBlast seconds after the detonation
+// target so the flash and the mushroom are in view; it returns to the truck AfterBlast seconds after the final impact
 // (or on K). CameraFollow calls Step from LateUpdate while Active and routes mouse/wheel input here.
 public static class NukeCam
 {
@@ -23,7 +23,7 @@ public static class NukeCam
     {
         if (Active) { Stop(); return; }
         var cc = CommandCenter.Instance;
-        if (cc == null || !cc.Flying) return;
+        if (cc == null || !cc.StrikeInProgress) return;
         Active = true;
         Watching = false;
         blastClock = -1f;
@@ -87,10 +87,14 @@ public static class NukeCam
         if (cc == null || game == null || !game.IsStarted || game.IsDefeated) { Stop(); return false; }
         if (blastClock >= 0f)
         {
-            blastClock += dt;
+            // A cluster strike is still falling after the main missile has split/opened.
+            if (!cc.StrikeInProgress) blastClock += dt;
             if (blastClock > AfterBlast) { Stop(); return false; }
         }
-        else if (!cc.Flying) { Stop(); return false; }   // cancelled flight
+        else if (!cc.StrikeInProgress) { Stop(); return false; }   // cancelled flight
+
+        // Also arm the return timer when K enables the camera after the carrier has already opened.
+        if (!cc.Flying && blastClock < 0f) OnDetonate();
 
         Vector3 target = cc.Target;
         bool hasMissile = cc.MissilePosition(out Vector3 missile);

@@ -1,6 +1,6 @@
 using UnityEngine;
 
-// A flat grid slab high above the map for driving tests (like BeamNG's test ground): 1 m lines, bold 10 m lines.
+// A flat grid slab away from the base for driving tests (like BeamNG's test ground): 1 m lines, bold 10 m lines.
 // Built on first use; the F1 overlay teleports the truck onto it. Counts as hard road for grip.
 public static class TestPolygon
 {
@@ -8,17 +8,17 @@ public static class TestPolygon
     public const float Height = 600f;   // top surface, above the highest terrain
     static GameObject slab;
 
-    public static Vector3 Centre => new Vector3(0f, Height, 0f);
+    public static Vector3 Centre => new Vector3(2400f, Height, 0f);
 
     public static bool Contains(Vector3 p) =>
-        slab != null && p.y > Height - 5f && Mathf.Abs(p.x) < Size * 0.5f && Mathf.Abs(p.z) < Size * 0.5f;
+        slab != null && p.y > Height - 5f && Mathf.Abs(p.x - Centre.x) < Size * 0.5f && Mathf.Abs(p.z - Centre.z) < Size * 0.5f;
 
     public static void Ensure()
     {
         if (slab != null) return;
         slab = Ps1Style.Primitive(PrimitiveType.Cube);
         slab.name = "TestPolygon";
-        slab.transform.position = new Vector3(0f, Height - 1f, 0f);
+        slab.transform.position = Centre - Vector3.up;
         slab.transform.localScale = new Vector3(Size, 2f, Size);
         var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
         var mat = new Material(shader);
@@ -29,7 +29,10 @@ public static class TestPolygon
         mat.mainTextureScale = tiling;
         if (mat.HasProperty("_BaseMap")) mat.SetTextureScale("_BaseMap", tiling);
         if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.05f);
-        slab.GetComponent<Renderer>().sharedMaterial = mat;
+        var renderer = slab.GetComponent<Renderer>();
+        renderer.sharedMaterial = mat;
+        // A debug surface must not shade the playable map as the sun moves.
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
     }
 
     // One tile = 10 m: 640 px, 64 px per metre.

@@ -9,7 +9,6 @@ public static class BossGuardLook
     static readonly Dictionary<BossGuardDef, GameObject> templates = new Dictionary<BossGuardDef, GameObject>();
     static readonly Dictionary<Color, Material> mats = new Dictionary<Color, Material>();
     static Transform holder;
-    static readonly Color EyeColor = new Color(1f, 0.85f, 0.2f);
 
     public static void Attach(AntManager.Ant a)
     {
@@ -201,9 +200,10 @@ public static class BossGuardLook
         if ((p & GuardPart.EggPod) != 0)
         {
             float e = W * 0.17f;
-            Part(gaster, BossGuardMesh.Blob, "Pulse_Egg1", new Vector3(-W * 0.1f, H * 0.9f, -L * 0.12f), new Vector3(e, e * 0.9f, e * 1.3f), Vector3.zero, c);
-            Part(gaster, BossGuardMesh.Blob, "Pulse_Egg2", new Vector3(W * 0.1f, H * 0.9f, -L * 0.15f), new Vector3(e, e * 0.9f, e * 1.3f), Vector3.zero, c);
-            Part(gaster, BossGuardMesh.Blob, "Pulse_Egg3", new Vector3(0f, H * 0.95f, -L * 0.3f), new Vector3(e, e * 0.9f, e * 1.3f), Vector3.zero, c * 0.95f);
+            Part(gaster, BossGuardMesh.Blob, "BroodSocket", new Vector3(0f, H * 0.65f, -L * 0.22f), new Vector3(W * 0.36f, H * 0.28f, L * 0.34f), Vector3.zero, g.tint * 0.65f);
+            Part(gaster, BossGuardMesh.Blob, "Pulse_Egg1", new Vector3(-W * 0.1f, H * 0.72f, -L * 0.12f), new Vector3(e, e * 0.9f, e * 1.3f), Vector3.zero, c);
+            Part(gaster, BossGuardMesh.Blob, "Pulse_Egg2", new Vector3(W * 0.1f, H * 0.72f, -L * 0.15f), new Vector3(e, e * 0.9f, e * 1.3f), Vector3.zero, c);
+            Part(gaster, BossGuardMesh.Blob, "Pulse_Egg3", new Vector3(0f, H * 0.74f, -L * 0.3f), new Vector3(e, e * 0.9f, e * 1.3f), Vector3.zero, c * 0.95f);
         }
         if ((p & GuardPart.Crown) != 0)
             for (int i = -1; i <= 1; i++)
@@ -214,24 +214,25 @@ public static class BossGuardLook
                 {
                     float z = (k == 0 ? 0.08f : -0.12f) * L;
                     var hip = Group(root, "Leg" + k + (s < 0 ? "L" : "R"), new Vector3(s * W * 0.2f, H * 0.62f, z));
-                    // Upper segment lies outwards and down from the hip, the lower one hangs from its end.
-                    Part(hip, BossGuardMesh.Limb, "Upper", new Vector3(s * W * 0.22f, 0f, 0f), new Vector3(H * 0.06f, W * 0.5f, H * 0.06f), new Vector3(0f, 0f, s * 60f), c);
-                    Part(hip, BossGuardMesh.Limb, "Lower", new Vector3(s * W * 0.48f, -H * 0.2f, 0f), new Vector3(H * 0.05f, H * 0.4f, H * 0.05f), new Vector3(0f, 0f, s * 15f), c * 0.9f);
+                    Vector3 knee = new Vector3(s * W * 0.42f, H * 0.03f, -L * 0.025f);
+                    Vector3 foot = new Vector3(s * W * 0.58f, -H * 0.52f, -L * 0.06f);
+                    Segment(hip, "Upper", Vector3.zero, knee, H * 0.065f, c);
+                    Part(hip, BossGuardMesh.Blob, "Joint", knee, Vector3.one * H * 0.075f, Vector3.zero, g.tint * 0.6f);
+                    Segment(hip, "Lower", knee, foot, H * 0.05f, c * 0.9f);
                 }
-        if ((p & GuardPart.Eyes) != 0)
-            for (int i = 0; i < 4; i++)
-            {
-                float x = (i % 2 == 0 ? -1f : 1f) * W * (i < 2 ? 0.06f : 0.12f);
-                float y = H * (i < 2 ? 0.66f : 0.6f);
-                Part(head, BossGuardMesh.Blob, "Eye" + i, new Vector3(x, y, L * 0.46f), Vector3.one * W * 0.045f, Vector3.zero, EyeColor);
-            }
+        // Keep the host model's eyes. Whole-body size estimates placed the old
+        // extra eye beads above the hopper's animated head, without a surface.
         if ((p & GuardPart.Scythes) != 0)
             for (int s = -1; s <= 1; s += 2)
             {
                 // Mantis arm from the shoulder: an upper bar raised forward, then a long blade hanging down and forward.
                 var arm = Group(root, "Scythe" + (s < 0 ? "L" : "R"), new Vector3(s * W * 0.18f, H * 0.8f, L * 0.3f));
-                Part(arm, BossGuardMesh.Limb, "Arm", new Vector3(0f, H * 0.05f, L * 0.1f), new Vector3(W * 0.06f, L * 0.3f, W * 0.06f), new Vector3(-120f, 0f, 0f), c * 0.6f);
-                Part(arm, BossGuardMesh.Blade, "Blade", new Vector3(0f, -H * 0.15f, L * 0.32f), new Vector3(W * 0.03f, H * 0.2f, L * 0.5f), new Vector3(40f, 0f, 0f), c);
+                Vector3 elbow = new Vector3(0f, H * 0.12f, L * 0.18f);
+                Vector3 tip = new Vector3(0f, -H * 0.4f, L * 0.4f);
+                Part(arm, BossGuardMesh.Blob, "Shoulder", Vector3.zero, Vector3.one * W * 0.07f, Vector3.zero, g.tint * 0.6f);
+                Segment(arm, "Arm", Vector3.zero, elbow, W * 0.065f, c * 0.6f);
+                Part(arm, BossGuardMesh.Blob, "Elbow", elbow, Vector3.one * W * 0.065f, Vector3.zero, g.tint * 0.6f);
+                Segment(arm, "Blade", elbow, tip, W * 0.075f, c);
             }
         if ((p & GuardPart.BoneSpikes) != 0)
             for (int i = 0; i < 4; i++)
@@ -242,6 +243,15 @@ public static class BossGuardLook
     }
 
     static Material partMat;
+
+    // Limb meshes run from +0.5 to -0.5 on Y. Author endpoints once so both
+    // pieces meet exactly instead of estimating unrelated rotations and offsets.
+    static void Segment(Transform parent, string name, Vector3 from, Vector3 to, float width, Color color)
+    {
+        Part(parent, BossGuardMesh.Limb, name, (from + to) * 0.5f,
+            new Vector3(width, Vector3.Distance(from, to) + width * 0.35f, width), Vector3.zero, color);
+        parent.Find(name).localRotation = Quaternion.FromToRotation(Vector3.up, from - to);
+    }
 
     static void Part(Transform parent, Mesh mesh, string name, Vector3 pos, Vector3 scale, Vector3 euler, Color col)
     {

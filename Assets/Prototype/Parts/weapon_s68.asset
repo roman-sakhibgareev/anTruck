@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_s68
   slot: 1
   displayName: "\u041F\u0443\u0448\u043A\u0430 \u0421-68 57 \u043C\u043C"
-  basePrice: 2250
+  basePrice: 1600
   isDefault: 0
   secretOnly: 0
   visual: 0

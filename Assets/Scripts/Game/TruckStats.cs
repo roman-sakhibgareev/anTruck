@@ -174,6 +174,7 @@ public class TruckStats : MonoBehaviour
         var list = new List<CardPick>(PickArray) { pick };
         state.cards = list.ToArray();
         cardLevels[pick.type]++;
+        SessionLog.CardGain(state.truckId, pick);
         RebuildCards();
         Upgraded?.Invoke(pick.Type);
     }
@@ -261,6 +262,15 @@ public class TruckStats : MonoBehaviour
     // extra fraction rolls x2, 200-300% means every hit crits x2 and the extra rolls x2.5 (cap 300%).
     public float CritChance => Mathf.Clamp(CardSum(UpgradeType.CritChance), 0f, 3f);
     public float CritMultiplier => 1.5f * (1f + CardSum(UpgradeType.CritDamage));
+    // Expected value of RollCrit, including its second and third crit levels.
+    public float ExpectedCritMultiplier
+    {
+        get
+        {
+            float c = CritChance, scale = 1f + CardSum(UpgradeType.CritDamage);
+            return c <= 1f ? 1f + c * (1.5f * scale - 1f) : (1.5f + 0.5f * (c - 1f)) * scale;
+        }
+    }
 
     static readonly float[] CritLevelBase = { 1.5f, 2f, 2.5f };
 
@@ -326,9 +336,9 @@ public class TruckStats : MonoBehaviour
     // The gearing's top speed comes from the truck model's factory figure (TruckSpec.topSpeedKmh), scaled by the Speed stat.
     public float TopSpeed => Mathf.Min((car != null ? car.Profile.topSpeed * SpeedMultiplier : Speed) * TopSpeedCardMult, CarController.MaxSpeedMs);
 
-    // Repair on the go heals a fraction of max HP: 1% per 20 s at the base rate. A card's roll counts RegenCardScale times
+    // Repair on the go heals a fixed HP amount, independent of chassis and max-HP upgrades. A card's roll counts RegenCardScale times
     // (a Common +1-3% roll is +5-15% of the base rate, a Legendary one +70-125%).
-    public const float RegenBasePerSecond = 0.0005f;   // fraction of max HP per second (1% per 20 s)
+    public const float RegenBasePerSecond = 0.1f;   // HP per second (2 HP per 20 s)
     public const float RegenCardScale = 5f;
     public bool HasRegen => regenCount > 0;
     // The first Regen card unlocks the base rate; every further one raises it by its value.
@@ -339,7 +349,9 @@ public class TruckStats : MonoBehaviour
     // plus any old skill-damage picks (those cards are no longer offered).
     // Damage factor of the damage-over-time ammo (poison / fire): the same cards and level bonus as the weapons, whichever gun fires.
     public float AmmoDamageFactor => 1f + CardSum(UpgradeType.Damage) + LevelBonus;
-    public float SkillDamageFactor(UpgradeType oldSkillCard) => 1f + CardSum(UpgradeType.Damage) + CardSum(oldSkillCard) + LevelBonus;
+    public float SkillDamageFactor(UpgradeType oldSkillCard) =>
+        (1f + CardSum(UpgradeType.Damage) + CardSum(oldSkillCard) + LevelBonus)
+        * (1f + SkillInfo.DamagePerLevel * LevelBonus / LevelBonusPerLevel);
 
     static StatType? CardStat(UpgradeType type)
     {

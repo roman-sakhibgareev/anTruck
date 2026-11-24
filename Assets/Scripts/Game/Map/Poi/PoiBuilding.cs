@@ -4,7 +4,7 @@ using UnityEngine;
 // One destructible building of a point of interest (Docs/Design/MAP_POI.md). Always present: box colliders on the
 // Scenery layer and a cheap shell mesh. Within the detail range the full mesh (window holes, slabs, roof) is built;
 // damage drops its pieces in four stages: 75% HP, 45%, 15%, 0% = rubble.
-public class PoiBuilding : MonoBehaviour
+public partial class PoiBuilding : MonoBehaviour
 {
     public const float ArmorMm = 20f;
     public static readonly float[] StageAt = { 0.75f, 0.45f, 0.15f, 0f };
@@ -656,6 +656,11 @@ public class PoiBuilding : MonoBehaviour
             secHp[k] = Mathf.Max(0f, secHp[k] - dmg * w);
             if (StageOf(secHp[k], secMax[k]) != secStage[k]) { if (changed == null) changed = new int[secCount]; changed[nc++] = k; }
         }
+        return ApplySectionStages(changed, nc, point, dir);
+    }
+
+    bool ApplySectionStages(int[] changed, int nc, Vector3 point, Vector3 dir)
+    {
         bool whole = false;
         for (int i = 0; i < nc; i++)
         {

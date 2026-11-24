@@ -65,6 +65,20 @@ public partial class AnthillSystem
 
     // A raid from the nearest hill with soldiers to spare, marching at 'target' (an outpost). The Director's
     // budget applies on the directed difficulties. Null = no hill could send one.
+    // Two small, scripted opening-quest attacks bypass normal director/muster gates.
+    // The remembered hill position remains usable if the player destroys it before the second launch.
+    public Raid LaunchOpeningRaid(int sourceId, Vector3 sourcePosition)
+    {
+        var home = FindAnthill(sourceId);
+        Vector3 origin = home != null && home.IsAlive ? home.position : sourcePosition;
+        var r = CreateRaid(origin + RandomOffset((home != null ? home.radius : 12f) + 10f), 4, 0, sourceId);
+        r.openingQuestRaid = true;
+        r.state = RaidState.Siege;
+        r.waypoint = BaseCenter;
+        RaidsLaunched++;
+        return r;
+    }
+
     public Raid LaunchRaidAt(Vector3 target, float maxDistance)
     {
         Anthill best = null;

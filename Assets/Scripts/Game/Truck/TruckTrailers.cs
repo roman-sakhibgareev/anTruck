@@ -652,7 +652,7 @@ public class TruckTrailers : MonoBehaviour
         if (any) Persist();
     }
 
-    // Auto-repair from the Regen cards also heals the trailers (same fraction of max HP per second as the truck).
+    // Auto-repair from the Regen cards also heals trailers at the same fixed HP rate as the truck.
     float regenPersistTimer;
     void RegenTick(float dt)
     {
@@ -664,7 +664,7 @@ public class TruckTrailers : MonoBehaviour
             if (trailers[i].health <= 0f) continue;
             float max = MaxHealthOf(i);
             if (trailers[i].health >= max) continue;
-            trailers[i].health = Mathf.Min(max, trailers[i].health + max * rate);
+            trailers[i].health = Mathf.Min(max, trailers[i].health + rate);
             any = true;
         }
         if (!any) return;

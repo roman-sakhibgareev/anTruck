@@ -309,6 +309,12 @@ public partial class AntManager
     {
         move = Vector3.zero;
         if (a.blockSlot < 0 || a.blockTruck != truck) return false;
+        // Interception only helps against a moving truck. At rest every ant closes to bite.
+        if (truck.Speed < 1.5f)
+        {
+            a.blockSlot = -1;
+            return false;
+        }
         Vector3 to = Flat(BlockSlotPos(truck, a.blockSlot) - a.position);
         float d = to.magnitude;
         if (d < 0.8f) return true;             // in place: stand (bites if the hull is in reach)

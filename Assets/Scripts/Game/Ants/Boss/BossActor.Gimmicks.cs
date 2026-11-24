@@ -54,7 +54,7 @@ public partial class BossActor
             Vector3 off = Flat(g - ArenaCenter);
             float lim = ArenaRadius - 6f;
             if (ArenaActive && off.magnitude > lim) g = ArenaCenter + off.normalized * lim;
-            burrowGoal = g;
+            burrowGoal = ConstrainWorldPosition(g);
             burrowTg = BossFx.DiscTelegraph(burrowGoal, curAtk.radius, 1.3f, new Color(1f, 0.25f, 0.1f));
             ShowWarning("Подкоп! Уезжайте с метки!", 1.6f);
         }

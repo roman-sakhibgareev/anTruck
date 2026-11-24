@@ -25,15 +25,22 @@ public class TruckSkills : MonoBehaviour
     readonly HashSet<AntManager.Ant> unique = new HashSet<AntManager.Ant>();
     float caltropsLeft, nitroLeft, caltropsTick;
     float repairLeft, repairTotal, unstuckLeft, magnetLeft, magnetPulse;
+    const float MagnetPulseInterval = 2.5f;
     Vector3 lastDrop;
     bool dropped;
     float nitroTotal, caltropsTotal;
     GameObject nitroFx;
 
+    public HelicopterRescue Rescue => GetComponent<HelicopterRescue>() ?? gameObject.AddComponent<HelicopterRescue>();
+    public string RescueStatus => Rescue.Status;
+    public float RescueWaitingLeft => Rescue.Remaining;
     public event Action Changed;
 
     // Magnet pull (SkillInfo.Magnet*): BiomassSystem asks while it picks a collector for an orb.
     public bool MagnetActive => magnetLeft > 0f;
+    public float MagnetRadius => SkillInfo.MagnetRadius
+        + (GameManager.Instance?.biomass?.economy?.pickupRadius ?? 0f)
+        * (Entity.Stats != null ? Entity.Stats.OrbPickupRadiusMultiplier : 1f);
 
     // ---------- State ----------
 
@@ -75,6 +82,7 @@ public class TruckSkills : MonoBehaviour
     // The truck is gone: everything is lost with it.
     public void Clear()
     {
+        Rescue.Cancel();
         State.skillsOwned = 0;
         State.repairLevel = 0;
         State.skillCooldowns = new float[SkillInfo.Count];
@@ -102,7 +110,7 @@ public class TruckSkills : MonoBehaviour
         Array.Clear(State.skillCooldowns, 0, SkillInfo.Count);
     }
 
-    public float CooldownTotal(SkillType t) => t == SkillType.Repair ? SkillInfo.RepairCooldown(RepairLevel)
+    public float CooldownTotal(SkillType t) => t == SkillType.HelicopterRescue ? 600f : t == SkillType.Repair ? SkillInfo.RepairCooldown(RepairLevel)
                                               : t == SkillType.Unstuck ? 0f : SkillInfo.BaseCooldown(t) * CooldownFactor(t);
 
     // Seconds the effect has left (0 = not running).
@@ -167,12 +175,12 @@ public class TruckSkills : MonoBehaviour
             {
                 magnetLeft = Mathf.Max(0f, magnetLeft - dt);
                 // The pull keeps working the whole time (BiomassSystem asks MagnetActive every frame, so orbs dropped later fly in too);
-                // a ring pulse every second shows that the field is still on.
+                // a gentle full-radius ring shows that the field is still on.
                 magnetPulse -= dt;
                 if (magnetPulse <= 0f && magnetLeft > 0f)
                 {
-                    magnetPulse = 1f;
-                    SkillFx.Nova(transform.position, SkillInfo.MagnetRadius * 0.5f, new Color(0.4f, 0.95f, 0.75f, 0.18f), 0.6f);
+                    magnetPulse = MagnetPulseInterval;
+                    SkillFx.MagnetPulse(transform.position, MagnetRadius, Mathf.Min(MagnetPulseInterval, magnetLeft));
                 }
             }
         }
@@ -185,6 +193,7 @@ public class TruckSkills : MonoBehaviour
         var kb = Keyboard.current;
         if (kb == null || game == null || game.LocalTruck != Entity || !game.IsStarted || game.IsPaused) return;
         if (game.garage != null && game.garage.IsOpen) return;
+        if (kb.jKey.wasPressedThisFrame) Activate(SkillType.HelicopterRescue);
         if (kb.zKey.wasPressedThisFrame) Activate(SkillType.Caltrops);
         if (kb.vKey.wasPressedThisFrame) Activate(SkillType.FrostNova);
         if (kb.gKey.wasPressedThisFrame) Activate(SkillType.Thunder);
@@ -198,9 +207,13 @@ public class TruckSkills : MonoBehaviour
     // Uses the skill if it is bought, off cooldown and the truck is free to act. Returns true when it fired.
     public bool Activate(SkillType t)
     {
-        if (!Entity.IsAlive || !Ready(t)) return false;
+        if (!Entity.IsAlive || State.convoyEscaping || Rescue.Attached || !Ready(t)) return false;
+        using var telemetry = SessionLog.Source("skill", t.ToString());
         switch (t)
         {
+            case SkillType.HelicopterRescue:
+                if (!Rescue.Dispatch()) return false;
+                break;
             case SkillType.Caltrops:
                 if (caltropsLeft > 0f) return false;
                 caltropsLeft = caltropsTotal = CaltropsSeconds;
@@ -218,19 +231,23 @@ public class TruckSkills : MonoBehaviour
                 // Cooldown starts when the repair is done (UpdateRepair); a cancelled repair costs nothing.
                 if (repairLeft > 0f || !Standing || Entity.Damage == null || Entity.Damage.Overall <= 0f) return false;
                 repairLeft = repairTotal = SkillInfo.RepairUseSeconds(RepairLevel);
+                SessionLog.SkillCast(t, Entity.Id, CooldownTotal(t));
                 Changed?.Invoke();
                 return true;
             case SkillType.Magnet:
                 if (magnetLeft > 0f) return false;
                 magnetLeft = SkillInfo.MagnetSeconds;
-                SkillFx.Nova(transform.position, SkillInfo.MagnetRadius, new Color(0.4f, 0.95f, 0.75f, 0.3f), 0.8f);
+                magnetPulse = MagnetPulseInterval;
+                SkillFx.MagnetPulse(transform.position, MagnetRadius, Mathf.Min(MagnetPulseInterval, magnetLeft));
                 break;
             case SkillType.Unstuck:
                 if (unstuckLeft > 0f) return false;
                 unstuckLeft = SkillInfo.UnstuckSeconds;
+                SessionLog.SkillCast(t, Entity.Id, CooldownTotal(t));
                 Changed?.Invoke();
                 return true;
         }
+        SessionLog.SkillCast(t, Entity.Id, CooldownTotal(t));
         SetCooldown(t, CooldownTotal(t));
         Changed?.Invoke();
         return true;
@@ -243,10 +260,11 @@ public class TruckSkills : MonoBehaviour
     void UpdateRepair(float dt)
     {
         if (repairLeft <= 0f) return;
-        if (!Standing) { repairLeft = 0f; Changed?.Invoke(); return; }   // moved: the repair is interrupted
+        if (!Standing) { SessionLog.Event("skill_end", "skill", "Repair", "result", "interrupted", "truck", Entity.Id); repairLeft = 0f; Changed?.Invoke(); return; }   // moved: the repair is interrupted
         repairLeft = Mathf.Max(0f, repairLeft - dt);
         if (repairLeft > 0f) return;
         Entity.Damage.Repair();
+        SessionLog.Event("skill_end", "skill", "Repair", "result", "completed", "truck", Entity.Id);
         SkillFx.Nova(transform.position, 3f, new Color(0.45f, 0.95f, 0.5f, 0.5f), 0.7f);
         SetCooldown(SkillType.Repair, CooldownTotal(SkillType.Repair));
         Changed?.Invoke();
@@ -348,6 +366,7 @@ public class TruckSkills : MonoBehaviour
 
     void UpdatePatches(float dt)
     {
+        using var telemetry = SessionLog.Source("skill", "Caltrops");
         if (patches.Count == 0) return;
         for (int i = patches.Count - 1; i >= 0; i--)
         {
@@ -397,13 +416,16 @@ public class TruckSkills : MonoBehaviour
         hits.Clear();
         ants.QueryRadius(center, radius, hits);
         float f = FrostFactor;
+        int affected = 0;
         foreach (var a in hits)
         {
             if (!a.alive || a.Hidden) continue;
+            affected++;
             ants.ApplyStun(a, SkillInfo.FrostStun * f);
             ants.ApplySlow(a, (SkillInfo.FrostStun + SkillInfo.FrostSlow) * f);   // the slow starts with the freeze and outlasts the stun
             SkillFx.IceChunk(a.position, a.role.Height);
         }
+        SessionLog.Event("skill_effect", "skill", "FrostNova", "truck", Entity.Id, "targets", affected);
     }
 
     // ---------- Fire nova ----------
@@ -418,14 +440,17 @@ public class TruckSkills : MonoBehaviour
         if (ants == null) return;
         hits.Clear();
         ants.QueryRadius(center, radius, hits);
-        float seconds = FireNovaSeconds, scale = FireNovaDamageFactor;
+        float seconds = FireNovaSeconds, scale = FireNovaDamageFactor * SkillInfo.FireNovaDps / AmmoInfo.FireDps;
+        int affected = 0;
         foreach (var a in hits)
         {
             if (!a.alive || a.Hidden) continue;
+            affected++;
             ants.ApplyBurn(a, seconds, scale, Entity.Id);
         }
         var hills = AnthillSystem.Instance;
         if (hills != null) hills.IgniteHills(center, radius, AmmoInfo.HillBurnSeconds, Entity.Id);
+        SessionLog.Event("skill_effect", "skill", "FireNova", "truck", Entity.Id, "targets", affected);
     }
 
     // ---------- Truck thunder ----------
@@ -452,6 +477,7 @@ public class TruckSkills : MonoBehaviour
             ants.Damage(a, dmg, Entity.Id);
             DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;
         }
+        SessionLog.Event("skill_effect", "skill", "Thunder", "truck", Entity.Id, "targets", bolts);
         if (bolts == 0) SkillFx.Bolt(center + transform.forward * 4f);   // nothing in range: still a visible strike
         Sfx.Play2D(Sfx.Id.Explosion);
     }
@@ -496,3 +522,4 @@ public class TruckSkills : MonoBehaviour
         return sb.ToString();
     }
 }
+

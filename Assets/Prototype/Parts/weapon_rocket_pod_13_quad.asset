@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_rocket_pod_13_quad
   slot: 1
   displayName: "\u0411\u043B\u043E\u043A \xAB\u0421-13\xBB (5) \u0441\u0447\u0435\u0442\u0432\u0435\u0440\u0451\u043D\u043D\u044B\u0439"
-  basePrice: 4200
+  basePrice: 5300
   isDefault: 0
   secretOnly: 0
   visual: 0

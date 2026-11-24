@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_rail_missiles
   slot: 1
   displayName: "9\u041A135 \xAB\u041A\u043E\u0440\u043D\u0435\u0442\xBB"
-  basePrice: 6050
+  basePrice: 6500
   isDefault: 0
   secretOnly: 0
   visual: 0

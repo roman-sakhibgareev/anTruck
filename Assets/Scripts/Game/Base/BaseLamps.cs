@@ -73,9 +73,9 @@ public class BaseLamps : MonoBehaviour
         var bulb = Color.Lerp(new Color(0.12f, 0.12f, 0.13f), c * (tier >= 2 ? 2.0f : 1.8f), g);
         bulbMat.SetColor(BaseColor, bulb);
         bulbMat.SetColor(Color0, bulb);
-        var pool = new Color(c.r, c.g, c.b, BaseUpgrades.LampPoolAlpha(tier) * g);
-        poolMat.SetColor(Color0, pool);
-        poolMat.color = pool;
+        // The pool modulates the floor instead of painting a pale veil over its texture.
+        float alpha = BaseUpgrades.LampPoolAlpha(tier) * g;
+        poolMat.SetVector(BaseColor, new Vector4(alpha * (1f + c.r * 4f), alpha * (1f + c.g * 4f), alpha * (1f + c.b * 4f), alpha));
         foreach (var r in poolRenderers) r.enabled = g > 0.01f;
     }
 
@@ -85,12 +85,15 @@ public class BaseLamps : MonoBehaviour
         root = new GameObject("Lamps").transform;
         root.SetParent(transform, false);
         var litShader = Shader.Find("Universal Render Pipeline/Unlit");
-        var poolShader = Shader.Find("Sprites/Default");
         bulbMat = new Material(litShader) { name = "LampBulb" };
         housingMat = new Material(litShader) { name = "LampHousing" };
         housingMat.SetColor(BaseColor, new Color(0.12f, 0.12f, 0.13f));
         poolTex = MakePoolTexture();
-        poolMat = new Material(poolShader) { name = "LampPool", mainTexture = poolTex };
+        // Reuse the build-retained ground modulation shader; its fog fades to neutral blending.
+        var poolTemplate = Resources.Load<Material>("Fx/TyreTrackMul");
+        poolMat = poolTemplate != null ? new Material(poolTemplate) : new Material(Shader.Find("Truck/TyreTrackMul"));
+        poolMat.name = "LampPool";
+        poolMat.SetTexture("_BaseMap", poolTex);
 
         var spots = new List<Vector3>();
         float hx = defense.InnerHalfX - WallInset, hz = defense.InnerHalfZ - WallInset;
@@ -177,14 +180,15 @@ public class BaseLamps : MonoBehaviour
     static Texture2D MakePoolTexture()
     {
         const int n = 64;
-        var tex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, name = "LampPoolTex" };
+        var tex = new Texture2D(n, n, TextureFormat.RGBA32, false, true) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear, name = "LampPoolTex" };
         for (int y = 0; y < n; y++)
             for (int x = 0; x < n; x++)
             {
                 float d = Vector2.Distance(new Vector2(x, y), new Vector2(n * 0.5f - 0.5f, n * 0.5f - 0.5f)) / (n * 0.5f);
                 float a = Mathf.Clamp01(1f - d);
                 a *= a;
-                tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                // Premultiplied mask: rgb + 1 - alpha is neutral outside the pool.
+                tex.SetPixel(x, y, new Color(a, a, a, a));
             }
         tex.Apply(false, true);
         return tex;

@@ -87,6 +87,8 @@ public class WallThorns : MonoBehaviour
         go.AddComponent<MeshFilter>().sharedMesh = mesh;
         var r = go.AddComponent<MeshRenderer>();
         r.sharedMaterial = defense.wallMaterial;
+        // These runtime meshes bypass BaseDefense.Model, so apply the same matte wall shader here.
+        Ps1Style.ConvertHierarchy(go);
         r.SetPropertyBlock(block);
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         return go;

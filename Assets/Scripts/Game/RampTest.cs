@@ -23,17 +23,18 @@ public class RampTest : MonoBehaviour
         TestPolygon.Ensure();
         if (root != null) Destroy(root);
         root = new GameObject("RampTestRamps");
-        float y0 = TestPolygon.Height;
+        Vector3 centre = TestPolygon.Centre;
+        float y0 = centre.y;
         for (int i = 0; i < grades.Length; i++)
         {
-            float x = -150f + i * 30f;
+            float x = centre.x - 150f + i * 30f;
             float a = grades[i] * Mathf.Deg2Rad;
             // The ramp surface starts at z = 0 on the polygon and rises along +z; a 40 m plateau follows.
             var ramp = Ps1Style.Primitive(PrimitiveType.Cube);
             ramp.transform.SetParent(root.transform, false);
             float len = rampLength / Mathf.Cos(a);
             ramp.transform.localScale = new Vector3(10f, 1f, len);
-            Vector3 mid = new Vector3(x, y0 + Mathf.Sin(a) * len * 0.5f, Mathf.Cos(a) * len * 0.5f);
+            Vector3 mid = new Vector3(x, y0 + Mathf.Sin(a) * len * 0.5f, centre.z + Mathf.Cos(a) * len * 0.5f);
             ramp.transform.rotation = Quaternion.Euler(-grades[i], 0f, 0f);
             // Top face of the box through the surface line: shift the centre down by half the thickness along the normal.
             ramp.transform.position = mid - ramp.transform.up * 0.5f;
@@ -41,7 +42,7 @@ public class RampTest : MonoBehaviour
             plate.transform.SetParent(root.transform, false);
             float top = y0 + Mathf.Tan(a) * rampLength;
             plate.transform.localScale = new Vector3(10f, 1f, 40f);
-            plate.transform.position = new Vector3(x, top - 0.5f, rampLength + 20f);
+            plate.transform.position = new Vector3(x, top - 0.5f, centre.z + rampLength + 20f);
             foreach (var r in root.GetComponentsInChildren<Renderer>()) r.sharedMaterial = ramp.GetComponent<Renderer>().sharedMaterial;
         }
     }
@@ -64,7 +65,7 @@ public class RampTest : MonoBehaviour
             // runUp < 0: a standing start on the slope itself (z = -runUp metres up the ramp), nose up.
             float sz = runUp < 0f ? -runUp : -runUp;
             float sy = runUp < 0f ? Mathf.Tan(a) * sz : 0f;
-            dbg.TeleportTruck(new Vector3(x, TestPolygon.Height + sy, sz), true);
+            dbg.TeleportTruck(TestPolygon.Centre + new Vector3(x, sy, sz), true);
             var rot = Quaternion.Euler(runUp < 0f ? -grades[i] : 0f, 0f, 0f);
             truck.transform.rotation = rot;
             var body = truck.GetComponent<Rigidbody>();
@@ -81,7 +82,7 @@ public class RampTest : MonoBehaviour
             while (Time.time - t0 < 40f)
             {
                 yield return null;
-                var p = truck.transform.position;
+                var p = truck.transform.position - TestPolygon.Centre;
                 float fwd = Vector3.Dot(truck.GetComponent<Rigidbody>().linearVelocity, truck.transform.forward) * 3.6f;
                 if (car.GearLabel != lastLabel)
                 {
@@ -97,7 +98,7 @@ public class RampTest : MonoBehaviour
                 maxBack = Mathf.Min(maxBack, fwd);
                 if (p.z > topZ - 2f && topT < 0f) { topT = Time.time - t0; break; }
                 if (Mathf.Abs(fwd) < 0.8f && Time.time - t0 > 3f) { stallT += Time.deltaTime; if (stallT > 3f) break; } else stallT = 0f;
-                if (p.y < TestPolygon.Height - 5f) break;
+                if (p.y < -5f) break;
             }
             string verdict = topT >= 0f ? $"TOP in {topT:0.0}s" : stallT > 3f ? "STALLED" : "TIMEOUT/fell";
             sb.Append($"\n{truck.Car.ModelName} grade {grades[i]:0}deg: {verdict}, min speed on ramp {minSpeed:0.0}, worst back {maxBack:0.0}; shifts:{gears}");

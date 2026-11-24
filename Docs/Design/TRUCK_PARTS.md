@@ -9,6 +9,7 @@ Code: `Game/Truck/TruckParts.cs` (split, wear, break), `TruckDent.Hide/RestVerti
 - A hit (`TruckDamage.Hit`, dmg >= 1) wears every part within 1 m: damage x falloff (1 -> 0.25). Hit points: lamps 3, mirror 4, window 6, grille 8, bumper/hood 16, door 18, fender 20.
 - Windows crack at 60% hp (procedural crack overlay), shatter at 0 (shards). Other parts leave as a pooled debris piece (`GibPool.ThrowPiece`, truck speed inherited) and their triangles collapse in the body mesh.
 - Repair (`TruckDamage.Repaired`, hangar) restores everything. Not saved, like dents.
+- Hanging and detached panels retain the source UV0 and vertex colours, so textured paint survives a part breaking off. Cracked-glass overlays keep their own planar UVs.
 
 ## Decisions
 | Decision | Why |

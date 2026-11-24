@@ -68,7 +68,6 @@ public partial class MenuBackdrop
         }
         tex.SetPixels(px);
         tex.Apply();
-        Ps1WorldApplier.KeepFullSize(tex);
         var m = Mat(Color.white, 0f);
         m.SetTexture("_BaseMap", tex);
         m.mainTexture = tex;
@@ -113,7 +112,6 @@ public partial class MenuBackdrop
         }
         tex.SetPixels(px);
         tex.Apply();
-        Ps1WorldApplier.KeepFullSize(tex);   // the PS1 pass would shrink it to 64 px and blur the tile detail away
         var m = Mat(Color.white, 0f);
         m.SetTexture("_BaseMap", tex);
         m.mainTexture = tex;

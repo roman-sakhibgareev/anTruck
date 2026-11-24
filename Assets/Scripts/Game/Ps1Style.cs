@@ -217,7 +217,6 @@ public class Ps1Style : MonoBehaviour
         if (m == null) return m;
         Convert(m);
         if (moving && m.HasProperty("_WorldMap") && m.GetFloat("_WorldMap") > 0.5f) m.SetFloat("_ObjectSpace", 1f);
-        Ps1WorldApplier.CapTexture(m);
         return m;
     }
 

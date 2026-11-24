@@ -123,7 +123,7 @@ public partial class MenuBackdrop
         L[k].Add(toWorld * Matrix4x4.TRS(new Vector3(x, 0f, z), Quaternion.Euler(0f, Rand(0f, 360f), 0f), new Vector3(w, h, w)));
     }
 
-    // Field ground: the same tile and tint the PS1 terrain pass uses for this splat layer (Ps1WorldApplier).
+    // Field ground: the same tile and tint the baked terrain assets use for this splat layer.
     void BuildFieldGround(Vector4 r, string tileName, Color tint)
     {
         var tile = Ps1Style.Tile(tileName);

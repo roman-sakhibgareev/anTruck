@@ -5,7 +5,7 @@ using UnityEngine;
 // They replace the lattice racks baked into the truck FBX (those are hidden). Mount order is the
 // same on every truck and every set adds one mount to the previous one:
 //   0 Main   - turntable on a steel subframe over the rear axle; any gun the payload allows
-//   1 Ring   - ring mount on a roll bar just behind the cab; light guns only
+//   1 Ring   - ring mount over the cab; medium guns on trucks with at least 6 t payload
 //   2 Tail L - pintle at the left rear bed corner; light guns only (heavier on big trucks)
 //   3 Tail R - pintle at the right rear bed corner
 // A truck has TruckSpec.MaxMounts sets. The pieces come from the Blender kit
@@ -46,20 +46,20 @@ public class TruckPlatforms : MonoBehaviour
     {
         switch (kind)
         {
-            case MountKind.Ring: return WeaponDefinition.LightMountKg;
+            case MountKind.Ring:
             case MountKind.Tail: return spec != null && spec.PayloadKg >= 6000f ? 2f * WeaponDefinition.LightMountKg : WeaponDefinition.LightMountKg;
             case MountKind.Trailer: return TruckTrailers.PayloadKg;
             default: return float.MaxValue;
         }
     }
 
-    // Biggest size group a mount takes (WEAPON_SIZES.md): the ring and the tail pintles take small guns (medium on a
-    // truck with 6 t payload tail pintles), the small trailer small + medium, everything else any.
+    // Biggest size group a mount takes (WEAPON_SIZES.md): the ring and tail pintles take small guns (medium on a
+    // truck with at least 6 t payload), the small trailer small + medium, everything else any.
     public static WeaponSize MountMaxSize(MountKind kind, TruckSpec spec)
     {
         switch (kind)
         {
-            case MountKind.Ring: return WeaponSize.Small;
+            case MountKind.Ring:
             case MountKind.Tail: return spec != null && spec.PayloadKg >= 6000f ? WeaponSize.Medium : WeaponSize.Small;
             default: return WeaponSize.Big;
         }

@@ -267,9 +267,8 @@ public class AnthillView : MonoBehaviour
         }
     }
 
-    // The pit surfaces of the hill models are single sided and their inner faces can point the wrong way: the hole looks
-    // see-through. Hole materials get a shared double sided clone. Same for the thin card meshes (needles, twigs) and, on the
-    // giants' hive models (ABx_Maw / Sac / Larva ... are open shells), every material.
+    // Entrances expose the inside of the soil shell as well as the pit walls. Render every
+    // hill surface from both sides so a view through a hole cannot see through the far wall.
     // First renderer that is not a collider-only mesh (those keep the importer's default glossy material).
     static Renderer VisualRenderer(GameObject model)
     {
@@ -280,11 +279,8 @@ public class AnthillView : MonoBehaviour
 
     static readonly Dictionary<Material, Material> holeFix = new Dictionary<Material, Material>();
 
-    static bool ThinSurface(string n) => n.Contains("Hole") || n.Contains("Needles") || n.Contains("Twig") || n.Contains("Maw") || n.Contains("Sac") || n.Contains("Larva");
-
     void DoubleSideHoles()
     {
-        bool hive = OwnHiveModel;
         foreach (var r in model.GetComponentsInChildren<Renderer>(true))
         {
             var mats = r.sharedMaterials;
@@ -292,7 +288,7 @@ public class AnthillView : MonoBehaviour
             for (int i = 0; i < mats.Length; i++)
             {
                 var m = mats[i];
-                if (m == null || !m.HasProperty("_Cull") || !(hive || ThinSurface(m.name))) continue;
+                if (m == null || !m.HasProperty("_Cull")) continue;
                 if (!holeFix.TryGetValue(m, out var fix) || fix == null)
                 {
                     fix = new Material(m) { name = m.name + " (2-sided)" };
@@ -370,14 +366,14 @@ public class AnthillView : MonoBehaviour
             else if (n.EndsWith("_Ruins")) ruins = c;
             else if (n.Contains("_Spawn_")) { entrances.Add(c); entranceIds.Add(id); }
         }
+        ruins = FlattenRuins(ruins);
+        colliderRuins = FlattenRuins(colliderRuins);
         DropHiveLod2();
         AddExtraEntrances();
         entranceReady = new float[entrances.Count];
         DoubleSideHoles();
         spikes = null;
         BuildSpikes();
-        BuildSoilDome(intact);
-        BuildSoilDome(damaged);
         ApplyState();
         ApplyRise();
         ApplyTint();
@@ -396,37 +392,40 @@ public class AnthillView : MonoBehaviour
         lg.RecalculateBounds();
     }
 
-    // The L5+ placeholder models have almost no solid soil (only sticks and a little rubble), so the hill looked
-    // see-through. Add a solid dome of the model's own soil material under the sticks (ANTHILL_LEVELS_AND_EVOLUTION.md).
-    void BuildSoilDome(Transform state)
-    {
-        if (state == null || abomination || model == null || !model.name.StartsWith("Anthill_L")) return;
-        if (!int.TryParse(model.name.Substring(9, 1), out int lvl) || lvl < 5) return;
-        var rends = state.GetComponentsInChildren<Renderer>(true);
-        if (rends.Length == 0) return;
-        Material soil = null;
-        foreach (var r in rends)
-            foreach (var m in r.sharedMaterials) if (soil == null && m != null && m.name.Contains("Soil")) soil = m;
-        if (soil == null) soil = rends[0].sharedMaterial;
-        var dome = Ps1Style.Primitive(PrimitiveType.Sphere);
-        Destroy(dome.GetComponent<Collider>());
-        dome.name = "SoilDome";
-        dome.transform.SetParent(state, false);
-        // The stick scatter of these models is far wider than the hill, so size from the level, not the mesh bounds.
-        float rx = diameter * 0.5f * 0.92f, ry = Mathf.Max(height, 1f);
-        var ls = state.lossyScale;
-        dome.transform.position = transform.position;
-        dome.transform.localScale = new Vector3(rx * 2f / ls.x, ry * 2f / ls.y, rx * 2f / ls.z);
-        var dr = dome.GetComponent<Renderer>();
-        dr.sharedMaterial = soil;
-        dr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
-    }
-
     public void SetState(AnthillState newState)
     {
         if (state == newState && model != null) return;
         state = newState;
         ApplyState();
+    }
+
+    // A destroyed hill leaves low rubble, rather than a climbable mountain.
+    Transform FlattenRuins(Transform root)
+    {
+        if (root == null) return null;
+        float top = 0f;
+        foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+        {
+            if (mf.sharedMesh == null) continue;
+            Bounds b = mf.sharedMesh.bounds;
+            for (int i = 0; i < 8; i++)
+            {
+                var corner = b.center + Vector3.Scale(b.extents,
+                    new Vector3((i & 1) == 0 ? -1f : 1f, (i & 2) == 0 ? -1f : 1f, (i & 4) == 0 ? -1f : 1f));
+                top = Mathf.Max(top, transform.InverseTransformPoint(mf.transform.TransformPoint(corner)).y);
+            }
+        }
+        float target = height * 0.05f + 0.35f;
+        if (top <= target) return root;
+        // Imported FBX roots can rotate the mesh axes. Squash along the view's vertical axis.
+        var wrapper = new GameObject(root.name).transform;
+        wrapper.SetParent(model.transform, false);
+        wrapper.localRotation = Quaternion.Inverse(model.transform.localRotation);
+        root.name += "Mesh";
+        root.SetParent(wrapper, true);
+        root.gameObject.SetActive(true);
+        wrapper.localScale = new Vector3(1f, target / top, 1f);
+        return wrapper;
     }
 
     void ApplyState()
@@ -452,7 +451,7 @@ public class AnthillView : MonoBehaviour
     void ApplyRise()
     {
         if (model == null) return;
-        model.transform.localPosition = Vector3.down * (height + 0.5f) * (1f - rise);
+        model.transform.localPosition = Vector3.down * ((height + 0.5f) * (1f - rise) + height * 0.05f);
         // (half up is enough: a truck must not drive through a dome that is already standing there)
         if (collider != null)
         {
@@ -520,7 +519,7 @@ public class AnthillView : MonoBehaviour
         }
         else if (queenOnTop)
         {
-            position = transform.position + Vector3.up * (height * 0.82f * rise);
+            position = transform.position + Vector3.up * (height * (0.82f * rise - 0.05f));
             heading = dir;
         }
         else

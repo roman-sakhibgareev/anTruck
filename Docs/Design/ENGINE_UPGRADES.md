@@ -22,7 +22,7 @@ New garage place **Двигатель** (left panel tab + hotspot "Двигат�
 - `Assets/Scripts/Game/Truck/EngineVisuals.cs`: primitive placeholders (exhaust stack, turbo drum, hood block).
 - `TruckStats.cs`: `Engine` (EngineBoost), `SetEngine`; the multipliers are folded into `TorqueCardMult`, `TopSpeedCardMult` and `FuelBurnMultiplier`, which already feed `CarController.cardTorque / cardTopSpeed` (gear ratios scale with top speed, so the gearbox keeps its shape) and `TruckFuel`.
 - Weight: `CarController.SetPayload("engine", kg, front)`.
-- `Core/WorldActions.cs`: `TryBuyEngineStage`, `TryBuyEngineSwap`, `EngineStagePrice`.
+- `Core/WorldActions.cs`: TryBuyEngineStage/TryBuyEngineSwap transactions and retained pricing facade. `Core/GaragePricing.cs` owns EngineStagePrice/EngineStagesPrice quote rules; see [pricing boundary](GARAGE_WEAPONS.md#pricing-boundary).
 - `Core/GameState.cs` `TruckState.engineIndex`, `engineStages` (old saves: 0 / null = stock engine, no migration needed).
 - `UI/GarageView.cs`: `Place.Engine`, `Option.isEngine/engineStage`, `EngineDetails/EngineSummary`, hotspot, left-panel buttons now 52 px apart (11 places).
 - `Truck/TruckEntity.cs`: creates `TruckEngine` and `EngineVisuals` in Awake (no scene rebuild).

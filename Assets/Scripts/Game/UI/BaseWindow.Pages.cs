@@ -273,14 +273,16 @@ public partial class BaseWindow
         {
             var w = part.weapon;
             bool installed = tw.part == part;
-            int rest = 0;
-            foreach (var other in towers.Towers) if (other.part != part && !(other.structure != null && other.structure.destroyed)) rest++;
-            int price = part.FullPrice;
+            int rest = 0, totalPrice = 0;
+            foreach (var other in towers.Towers)
+            {
+                if (other.part == part || (other.structure != null && other.structure.destroyed)) continue;
+                rest++;
+                totalPrice += BaseTowers.GunCost(other.part, part);
+            }
+            int price = BaseTowers.GunCost(tw.part, part);
             string lockWhy = TownSystem.LockReason(part);
-            int barrels = 0;
-            if (w.salvo && w.model != null)
-                foreach (var tr in w.model.GetComponentsInChildren<Transform>(true)) if (tr.name.Contains("_Muzzle_")) barrels++;
-            barrels = Mathf.Max(1, barrels);
+            int barrels = w.FiringUnitCount;
             float shots = w.BaseStat(StatType.FireRate) * BaseUpgrades.TowerRateFactor * TownSystem.TowerRateMul;
             float perShot = w.BaseStat(StatType.Damage) * Mathf.Max(1, w.pellets) * barrels;
             int range = Mathf.RoundToInt(Mathf.Max(BaseTowers.MinCoverRange, w.BaseStat(StatType.Range)));
@@ -304,7 +306,7 @@ public partial class BaseWindow
             var captured = part;
             Pair(card,
                 installed ? "Установлено" : $"На башню {tower + 1} · {Pr(price)}", canBuy && Storage >= price, () => WorldActions.TrySetTowerGun(PlayerId, tower, partId),
-                rest == 0 ? "Везде" : $"На все ({rest}) · {Pr(rest * price)}", rest > 0 && lockWhy == null && Storage >= rest * price, () => SetAll(captured));
+                rest == 0 ? "Везде" : $"На все ({rest}) · {Pr(totalPrice)}", rest > 0 && lockWhy == null && Storage >= totalPrice, () => SetAll(captured));
         }
         }
 
@@ -489,10 +491,11 @@ public partial class BaseWindow
         if (warheadGen == 1 && !cc.Mk2Researched)
         {
             int rp = BaseUpgrades.Mk2ResearchPrice;
-            card = Card(BaseIcon.Rocket, "Исследование Mk2", Afford(rp), Storage >= rp ? "ДОСТУПНО" : "НЕ ХВАТАЕТ БИО",
+            string blueprintLock = TownSystem.Mk2ResearchLock;
+            card = Card(BaseIcon.Rocket, "Исследование Mk2", Afford(rp), blueprintLock ?? (Storage >= rp ? "ДОСТУПНО" : "НЕ ХВАТАЕТ БИО"),
                 D("Исследование Mk2", "Открывает три ракеты Mk2: мини-ядерная (радиус x1,5), «Искандер» с объёмным взрывом, кассетная с двойным разделением."), 112f);
             Line("Мини-ядерная, «Искандер» и кассетная второго поколения");
-            Buy(card, $"Исследовать\n{Pr(rp)}", Storage >= rp, () => WorldActions.TryResearchMk2(PlayerId));
+            Buy(card, $"Исследовать\n{Pr(rp)}", blueprintLock == null && Storage >= rp, () => WorldActions.TryResearchMk2(PlayerId));
         }
         for (int i = warheadGen * 3; i < warheadGen * 3 + 3 && (warheadGen == 0 || cc.Mk2Researched); i++)
         {

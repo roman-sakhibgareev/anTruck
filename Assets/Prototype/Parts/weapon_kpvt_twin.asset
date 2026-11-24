@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_kpvt_twin
   slot: 1
   displayName: "\u041A\u041F\u0412\u0422 14,5 \u043C\u043C \xD72"
-  basePrice: 570
+  basePrice: 580
   isDefault: 0
   secretOnly: 0
   visual: 0

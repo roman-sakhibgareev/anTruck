@@ -46,5 +46,5 @@ MonoBehaviour:
   jumpSpeed: 16
   modelV2: 1
   giantModel: 0
-  xp: 3
-  biomass: 2
+  xp: 6
+  biomass: 4

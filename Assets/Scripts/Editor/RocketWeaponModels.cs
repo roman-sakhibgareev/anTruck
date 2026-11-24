@@ -32,7 +32,7 @@ public static class RocketWeaponModels
             Tri(a, c, d, outward, sub);
         }
 
-        public void Box(Vector3 c, Vector3 size, int sub)
+        public void Box(Vector3 c, Vector3 size, int sub, bool capEnds = true)
         {
             Vector3 h = size * 0.5f;
             var p = new Vector3[8];
@@ -42,8 +42,11 @@ public static class RocketWeaponModels
             Quad(p[1], p[3], p[7], p[5], Vector3.right, sub);
             Quad(p[0], p[1], p[5], p[4], Vector3.down, sub);
             Quad(p[2], p[3], p[7], p[6], Vector3.up, sub);
-            Quad(p[0], p[1], p[3], p[2], Vector3.back, sub);
-            Quad(p[4], p[5], p[7], p[6], Vector3.forward, sub);
+            if (capEnds)
+            {
+                Quad(p[0], p[1], p[3], p[2], Vector3.back, sub);
+                Quad(p[4], p[5], p[7], p[6], Vector3.forward, sub);
+            }
         }
 
         // Prism / cone / frustum along +Z from z0 (radius r0) to z1 (radius r1), axis through (cx, cy).
@@ -202,7 +205,7 @@ public static class RocketWeaponModels
         new Spec { name = "R20_Twin_RPG7", procedural = true, grenade = true, kind = Kind.Launcher, r = 0.022f, len = 0.95f, baseR = 0.5f, tubes = new[] { new Vector2(-0.2f, 0f), new Vector2(0.2f, 0f) } },
         // 9K58 Smerch: 12 tubes of 300 mm in 3 rows of 4 (the Blender pod had 170 mm tubes), whole rockets in the tubes.
         new Spec { name = "R09_Block_Smerch12", procedural = true, bundle = true, front = 0.75f, kind = Kind.Pod, r = 0.15f, len = 6.0f, baseR = 1.0f, rocketLen = 5.9f, protrude = -0.04f, tubes = Grid(4, 3, 0.15f) },
-        new Spec { name = "R10_Pod_RK24", kind = Kind.Pod, r = 0.2f, len = 2.6f, baseR = 1.0f, tubes = Grid(2, 1, 0.2f) },
+        new Spec { name = "R10_Pod_RK24", procedural = true, kind = Kind.Pod, r = 0.2f, len = 2.6f, baseR = 1.0f, tubes = Grid(2, 1, 0.2f) },
         // MLRS and the light 32-tube pod: box models built in code until Blender versions exist (REQUESTS.md row 28b).
         new Spec { name = "R12_Pod_UB32", procedural = true, round = true, kind = Kind.Pod, r = 0.04f, len = 1.5f, baseR = 0.3f, rocketLen = 0.55f, protrude = 0.03f, tubes = Hex(new[] { 4, 6, 6, 6, 6, 4 }, 0.04f) },   // S-5: 32 tubes, round block
         new Spec { name = "R13_Rails_BM13", procedural = true, front = 0.7f, kind = Kind.Rack, r = 0.066f, len = 4.5f, baseR = 0.9f, rocketLen = 1.45f, tubes = Wide(8, 2, 0.21f, 0.22f) },
@@ -404,7 +407,7 @@ public static class RocketWeaponModels
                 {
                     if (s.round)
                     {
-                        mb.Prism(cx + o.x, cy + o.y, zB, zF, R, R, 20, 0, true, true);
+                        mb.Prism(cx + o.x, cy + o.y, zB, zF, R, R, 20, 0, false, false); // end plates own the exposed faces
                         mb.Prism(cx + o.x, cy + o.y, zF - 0.06f, zF, R + 0.02f, R + 0.02f, 20, 1, true, true);
                         mb.Prism(cx + o.x, cy + o.y, zB, zB + 0.08f, R + 0.015f, R + 0.015f, 20, 1, true, true);
                     }
@@ -422,7 +425,7 @@ public static class RocketWeaponModels
                     }
                     else
                     {
-                        mb.Box(new Vector3(cx + o.x, cy + o.y, (zF + zB) * 0.5f), new Vector3(w, h, s.len), 0);
+                        mb.Box(new Vector3(cx + o.x, cy + o.y, (zF + zB) * 0.5f), new Vector3(w, h, s.len), 0, false); // avoid coplanar housing / end-plate faces
                         // end plates: a slightly bigger front frame and rear cap
                         mb.Box(new Vector3(cx + o.x, cy + o.y, zF - 0.03f), new Vector3(w + 0.04f, h + 0.04f, 0.06f), 1);
                         mb.Box(new Vector3(cx + o.x, cy + o.y, zB + 0.04f), new Vector3(w + 0.03f, h + 0.03f, 0.08f), 1);

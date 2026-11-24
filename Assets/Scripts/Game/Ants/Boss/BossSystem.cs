@@ -8,15 +8,16 @@ public class BossSave
     public int usedMask;          // bit N: boss N was already picked for an evolution tier
     public int handledTier;       // highest evolution tier that got its boss
     public int pendingKind = -1;  // picked but not yet killed (gestation restarts on load)
+    public ColonyBossSave[] colonyCreatures;
 }
 
 // Spawns a boss when the global evolution reaches its tier (Docs/Design/BOSSES.md), runs the fight hooks (world freeze, evolution hold),
 // pays the kill and offers the reward choice. One per scene (added by GameManager).
-public class BossSystem : MonoBehaviour
+public partial class BossSystem : MonoBehaviour
 {
     public static BossSystem Instance { get; private set; }
-    public static bool Disabled = true;           // debug: no bosses spawn / no arenas
-    public static bool FightActive => Instance != null && Instance.fightActors > 0;
+    public static bool Disabled;                 // debug suppression
+    public static bool FightActive => !WorldMode && Instance != null && Instance.fightActors > 0;
 
     public BossActor Active { get; private set; }
     public int defeatedMask;
@@ -43,10 +44,11 @@ public class BossSystem : MonoBehaviour
 
     void OnDestroy() { if (Instance == this) { Instance = null; AntManager.BossFreeze = false; } }
 
-    public BossSave Capture() => new BossSave { defeatedMask = defeatedMask, usedMask = usedMask, handledTier = handledTier, pendingKind = pendingKind };
+    public BossSave Capture() => new BossSave { defeatedMask = defeatedMask, usedMask = usedMask, handledTier = handledTier, pendingKind = pendingKind, colonyCreatures = CaptureWorld() };
 
     public void Restore(BossSave s)
     {
+        RestoreWorld(s);
         defeatedMask = s != null ? s.defeatedMask : 0;
         usedMask = s != null ? (s.usedMask | defeatedMask) : 0;
         handledTier = s != null ? s.handledTier : 0;
@@ -68,6 +70,7 @@ public class BossSystem : MonoBehaviour
         if (game == null || !game.IsStarted || game.IsDefeated || game.ants == null) return;
         if (!subscribed) { game.ants.AntKilled += OnAntKilled; subscribed = true; }
         if (Disabled) return;
+        if (WorldMode) { TickWorld(); return; }
         if (gest != null) TickGestation();
         if (Disabled || TestPolygon.Contains(game.localTruck.transform.position)) return;
         checkTimer -= Time.deltaTime;
@@ -213,6 +216,12 @@ public class BossSystem : MonoBehaviour
     {
         var s = Instance;
         if (s == null) return;
+        if (WorldMode)
+        {
+            foreach (var actor in s.worldActors)
+                if (actor != null && !actor.Dead) add(actor.Pos, 22f, new Color(1f, 0.25f, 0.1f), MapIcon.Boss);
+            return;
+        }
         float pulse = 0.6f + 0.4f * Mathf.Sin(Time.unscaledTime * 5f);
         if (s.gest != null) add(s.gest.pos, 18f + 8f * s.gest.t / s.gest.duration, new Color(1f, 0.3f, 0.2f, pulse), MapIcon.Boss);
         if (s.Active != null && !s.Active.Dead) add(s.Active.Pos, 22f, new Color(1f, 0.15f, 0.1f, 1f), MapIcon.Boss);
@@ -223,6 +232,7 @@ public class BossSystem : MonoBehaviour
         var game = GameManager.Instance;
         Vector3 p = at ?? SpawnPoint();
         Active = BossActor.Create(def, p, BossModels.Get(def.kind));
+        if (WorldMode) RegisterWorldActor(Active, p);
         BossHud.Instance?.Bind(Active);
         if (announce && game.ui != null) game.ui.ShowToast(def.intro, 6f);
         BossSpawned?.Invoke(Active);
@@ -234,6 +244,7 @@ public class BossSystem : MonoBehaviour
 
     public void OnFightBegan(BossActor b)
     {
+        if (WorldMode) return;
         fightActors++;
         GameManager.Instance.ants.FreezeWorld(true);
         BossHud.Instance?.Bind(b);
@@ -241,6 +252,7 @@ public class BossSystem : MonoBehaviour
 
     public void OnFightEnded(BossActor b, bool victory)
     {
+        if (WorldMode) return;
         fightActors = Mathf.Max(0, fightActors - 1);
         if (fightActors == 0)
         {
@@ -257,6 +269,7 @@ public class BossSystem : MonoBehaviour
 
     public void OnBossKilled(BossActor b, int killerId)
     {
+        if (b.WorldCreature) { OnWorldCreatureKilled(b, killerId); return; }
         var game = GameManager.Instance;
         defeatedMask |= 1 << (int)b.def.kind;
         if (pendingKind == (int)b.def.kind) pendingKind = -1;
@@ -283,6 +296,7 @@ public class BossSystem : MonoBehaviour
     // Debug: summon boss N (0-based) in front of the local truck, ready to fight.
     public BossActor DebugSpawn(int index, float distance = 120f)
     {
+        if (WorldMode) return DebugSpawnWorld(index, distance);
         var game = GameManager.Instance;
         if (Active != null) { Destroy(Active.gameObject); Active = null; if (fightActors > 0) { fightActors = 0; game.ants.FreezeWorld(false); } }
         var def = BossDefs.Scaled(BossDefs.All[Mathf.Clamp(index, 0, BossDefs.Count - 1)], Mathf.Max(1, Evolution.Tier));
@@ -293,6 +307,8 @@ public class BossSystem : MonoBehaviour
 
     public void DebugClear()
     {
+        ClearWorldActors();
+        creatures.Clear();
         CancelGestation();
         if (Active != null) { Destroy(Active.gameObject); Active = null; }
         if (fightActors > 0) { fightActors = 0; GameManager.Instance.ants.FreezeWorld(false); }

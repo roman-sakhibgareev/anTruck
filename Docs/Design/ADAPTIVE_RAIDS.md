@@ -6,7 +6,9 @@ Code: `Assets/Scripts/Game/Ants/AnthillSystem.Musters.cs` (muster logic, `RaidMu
 
 ## Behaviour
 - A hill that is ready to raid (old checks: `MayRaid`, band roll, spare soldiers/workers for one level raid) does not launch its own raid. It puts ants into a **muster** near it (hills within `musterRadius` pool into the same muster), as many level-raid "units" as the muster still needs and the hill can spare (guard, shield quota respected). Ants wait at the hill as a member `Raid`.
+- While gathering, the muster actively requests reinforcements within `musterReinforceRadius` (1200 m, never below `musterRadius`). Existing contributors can top up; each hill is recorded once for outcome adaptation. Requests bypass only the random band launch roll, retaining ring/band eligibility, director range/relax/budget and reserve checks. Contributions use whole level-raid units and cannot round above the remaining director budget. Existing fill thresholds and gather/disband deadlines remain unchanged.
 - Muster target size = the hill's `raidTarget` (first raid 20 = `raidBaseSize`, or the level raid if bigger). Leaves when full, or after `musterGatherTime` if at least `musterMinFill` full (else up to 3x the time).
+- Staging groups approach the ring on their current bearing, then follow short perimeter chords to their sector rather than cutting across the base. Assault begins when all groups arrive, or `musterStageWait` (45 s) after first arrival; `musterStageMax` (600 s from departure) remains a separate travel failsafe. `muster_assault` records ready/total groups, target, and trigger (`ready`, `arrival-wait`, `travel-timeout`). Adaptive growth and post-wave recovery tuning are unchanged.
 - On leaving it is split into K = total/`musterAntsPerGroup` (2..4) sub-raids on different bearings (360/K apart, first bearing = the biggest member's own side, +-10 deg jitter). Members walk to staging points at `siegeRadius + musterStageMargin` from the base centre (outside the auto-siege radius), wait until all are in place or `musterStageWait` after the first arrival, then all switch to Siege and converge on their own side (existing `SiegePoint`).
 - Base judgment: at the assault moment the pooled strength is compared with `live towers * baseJudgeStrengthPerTower`; too weak -> everybody retreats (counts as failure). At the size cap it storms anyway.
 - Outcome: success = somebody got inside the walls; failure = all members wiped/retreated/aborted without a breach, or timeout (`musterOutMax`) with under 50% left; timeout with 50%+ left = neutral. Failure: contributors' target x `raidGrowth` (1.2) up to `raidMaxSize` (200). Success: x `raidSuccessDecay` (0.9), not below base. A hill with no raid for `raidCalmReset` s resets to base.
@@ -23,7 +25,7 @@ Code: `Assets/Scripts/Game/Ants/AnthillSystem.Musters.cs` (muster logic, `RaidMu
 | Settings have zero-safe readers (`RaidBase`, ...) | old settings asset may deserialize new fields as 0 |
 
 ## Known gaps / risks
-- Staging walks are straight lines; a sub-raid sent to the far side may cross the base's tower range.
+- Staging follows the configured ring; this is not tower-range-aware navigation, and intercepted/slow groups can still trigger the arrival wait or travel failsafe.
 - Sub-raids below `siegeMinSize` still storm (forced at the assault moment).
 - Hills near the base (inside `siegeRadius`) gather but then walk out to staging first.
 - Not play-tested (compiles).

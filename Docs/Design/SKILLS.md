@@ -27,19 +27,29 @@
   Cooldown cards multiply (Π(1−v)), at most 60 % shorter. Damage/radius/duration cards add up. Nitro has no damage/radius card (nothing to scale); caltrops/thunder/nitro have no "power" card; frost has no damage card (it deals none).
 - **Persistence:** `TruckState.skillsOwned` (bit mask) and `skillCooldowns` (seconds left per skill). Lost with the truck on death (like parts and cards).
 
+- **Magnet FX:** activation and repeating pulses use the full `TruckSkills.MagnetRadius`. A ring fades smoothly over 2.5 s without the generic nova fill or particle burst; activation resets the pulse timer.
+
 ## Where the code is
 - `Scripts/Game/Skills/SkillInfo.cs`: enum `SkillType`, all numbers, names, keys, prices, descriptions, card lists.
 - Fire nova: `TruckSkills.CastFireNova`, `AntManager.ApplyBurn` (+ ant field `fireScale`, used in `UpdateStatus`).
 - `Skills/TruckSkills.cs`: per-truck component (added in `TruckEntity.Awake`, `truck.Skills`): ownership, cooldowns, input (Z/V/G/B), the four effects, caltrop patch list. `Report()` for tests.
 - `Skills/SkillFx.cs`: all placeholder visuals (procedural spike mesh, discs, ice slabs, bolt line renderers, nitro trail). `DebugLifeScale` makes them last longer for screenshots.
 - `Skills/SkillHud.cs`: HUD plates (self-installing, own canvas sort 4).
-- `AntManager.cs`: new ant fields `bleedUntil/dazeUntil/bleedTick/bleedSource`, `ApplyBleed/ApplyStun/ApplyDaze/ApplySlow`, bleeding tick in `UpdateStatus`, daze factor next to the frozen slow in the move code. Reuses the existing `stunUntil`/`slowUntil` (AMMO_PACKS.md).
+- `AntManager.StatusEffects.cs`: `ApplyBleed/ApplyBurn/ApplyStun/ApplyDaze/ApplySlow` and bleeding tick in `UpdateStatus`. `AntManager.cs` retains ant fields `bleedUntil/dazeUntil/bleedTick/bleedSource` and movement use of daze/frozen slow. Reuses existing `stunUntil`/`slowUntil`; see [status contract](AMMO_PACKS.md#ant-status-development-contract).
 - `CarController.cs` (`nitro`, `nitroBlend`, power factor, no speed cap), `Truck/Drivetrain.cs` (`NoLimiter`).
 - Cards: `TruckStats.cs` (`UpgradeType` + 11 appended kinds, `SkillCooldownFactor`), `Cards/CardDefs.cs` (titles, text, categories, `SkillsOf`), `UpgradeSystem.cs` (`Pool(truck)`), `Base/SlotMachine.cs`, `UI/CardsPanel.cs` (viewer lists skill cards).
 - Shop: `Core/WorldActions.cs` (`TryBuySkill`), `UI/GarageView.cs` (`Place.Skills`).
 - Save: `Core/GameState.cs` (`TruckState`), reset in `GameManager.ResetTruck`.
 - Debug: F1 buttons "Умения: все + сброс перезарядки" and one per skill (`DebugOptions.GiveSkills/UseSkill`).
 - Help page: `MenuUI.HelpCombat` line; the page is now three columns (the two-column layout overlapped).
+
+## Development contract
+
+- **Entry points:** public `SkillInfo` accessors are unchanged. `SkillInfo.Definitions.cs` has one keyed definition per skill for name/HUD label/key/price/cooldown/color/always-owned policy. `SkillInfo.cs` keeps effect tuning, descriptions, cards and repair level arrays; repair metadata derives from those arrays at access time.
+- **Owned state:** `TruckSkills` owns active effects; `TruckState` owns skillsOwned, skillCooldowns and repairLevel. Metadata owns no player state.
+- **Dependencies:** WorldActions buys/upgrades; TruckSkills applies effects and input; SkillHud/GarageView consume metadata; cards use `SkillInfo.Cards`. Key labels do not bind input automatically.
+- **Adding a skill:** append an explicit saved `SkillType` value, update Count to the new highest id + 1, add its keyed definition, then activation/input, description and card/effect mapping as needed. Preserve Russian labels and existing numeric ids. Follow [registration recipe](../Development/UPGRADES.md).
+- **Focused check:** metadata refactors compare all public outputs, card mappings and enum ids against the pre-edit source, including invalid-id fallbacks, then compile. Effect/input changes require the feature-specific isolated live procedure; follow current [agent test rules](AGENT_WORKFLOW.md#workflow-rules), which supersede historical test-save examples below.
 
 ## Decisions and deviations
 | Decision | Why |
@@ -89,3 +99,23 @@
 
 - 2026-11-12: AoE of every skill x1.5. New skill Magnet (key Ё, 450 bio, 90 s cd): BiomassSystem pulls all orbs within 80 m for 10 s.
 - 2026-11-12: skill FX reworked with two tiers (GameSettings.FxQuality, graphics menu "Эффекты умений и кислоты", pref gfx.fx, default high). Novas are terrain-conforming ring/fill decals (Game/Ants/GroundDecals.cs) + ImpactFx particle bursts by flavour (guessed from colour); bolts pooled with glow line; nitro = flame particles, high adds trail + light. Low: no fill, no light/trail, few particles. Not play-tested (offline compile only).
+
+- 2026-11-15: Damage-skill rebalance: Thunder 220/90 s, Fire Nova 36 DPS/60 s, caltrops 20 DPS + scaling bleed 8 DPS/60 s; extra skill damage +1% per level above 1. Current values and verification: ENDGAME_BALANCE.md. Historical tables above are superseded for these values.
+
+- 2026-11-15: Magnet range is now 80 m plus the truck pickup radius, including garage and card multipliers (`TruckSkills.MagnetRadius`); collector selection and activation/pulse FX share this value. Implemented and compiled on 2026-11-15 with no new console errors; not play-tested.
+
+- 2026-11-16: Centralized shared skill metadata in SkillInfo.Definitions.cs, made existing enum numbers explicit, and retained the public API and repair-level derivation. Verification recorded in ARCHITECTURE_MAINTENANCE.md.
+
+## Helicopter rescue (2026-11-16)
+
+- `HelicopterRescue = 8` is append-only; Count is 9. «Эвакуация» is purchased once for exactly 10,000 base biomass, bound to J, and has a fixed 600-second cooldown with no cards. Ownership follows the truck like other purchased skills.
+- The Mi-26 selects nearby flat pickup ground. Enemies within 30 m force high holding; pickup requires clearance and a stopped upright truck. Arrival starts a 300-second total pickup deadline. The helicopter departs on expiry without refunding cooldown.
+- Four ropes attach the truck for protected transport to physically clear ground inside the base; destination selection ignores enemies. Driving, weapons, and other skills are blocked while attached. No repair, fuel, or cargo bonus is granted.
+- Rescue phase, locations, helicopter pose, deadline, attachment, and recovery pose are saved to resume after reload. The skill HUD displays the mission status and pickup time; Help lists J.
+- Runtime and Blender verification are recorded with the implementation handoff; metadata registration itself received a focused source/diff check.
+
+- Final rescue refinement: four ropes visibly lower over the two-second stationary preparation and retract immediately if preparation is interrupted. This refinement and persisted corridor cruise height compiled successfully; these final visual/clearance changes were not separately live-tested. Save restoration evidence is a JSON roundtrip plus Restore, not a full save-file reload.
+
+- 2026-11-16 rescue corrections: rebuilt Mi-26 silhouette/rotor pivots; runtime preserves FBX import orientation under a heading wrapper. Flight turns nose-first and eases toward 70 m/s (formerly 35). Four physical sling joints permit gravity/inertia swing; separate grey cable material replaces the shared green marker material. Amber guidance rings/chevrons replace the cylinder, and a spatial synthesized rotor/turbine loop follows SFX volume. Base destination checks exclude hangar bounds and registered structure footprints before ground/corridor validation and again before lowering.
+- Correction verification: compilation passed; isolated muted Unity inspection confirmed imported model/rotor orientation, four underside sling cables, dynamic joint-driven load movement, playing spatial audio, and a delivery candidate outside the garage. Sound was not auditioned during muted testing. Full save-file reload and enemy-interruption evidence remain unchanged from the original limits above.
+- Full isolated correction run completed pickup, physical lift, nose-first cruise, descent and release outside the garage at approximately (24, 0.09, -0.03); driving, weapons and collisions restored, with zero remaining sling joints. Final rope-length/pose persistence compiled but was not separately reload-tested.

@@ -18,7 +18,9 @@ public static class Evolution
     public static float[] hpMultiplier = { 1f, 1.6f, 2.5f, 3.2f, 4f, 6f, 9f };
     public static float[] damageMultiplier = { 1f, 1.4f, 2f, 2.5f, 3f, 4f, 5.5f };
     public static float[] speedMultiplier = { 1f, 1.1f, 1.2f, 1.25f, 1.3f, 1.5f, 1.65f };    // walking speed by tier
-    public static float[] rewardMultiplier = { 1f, 1.1f, 1.2f, 1.25f, 1.3f, 1.5f, 1.8f };   // bio and XP per kill by tier
+    public static float[] rewardMultiplier = { 1f, 1.1f, 1.2f, 1.25f, 1.3f, 1.5f, 1.8f };   // biomass per kill by tier
+    // Endgame biomass buys little; XP must still support levels and card builds. Combat scaling stays brutal.
+    public static readonly float[] xpMultiplier = { 1f, 1.1f, 1.25f, 1.5f, 1.8f, 2.4f, 3.2f };
     public static readonly string[] names = { "обычные", "зелёные", "синие", "жёлтые", "красные", "чёрные", "белые" };
     public static readonly Color[] tints =
     {
@@ -99,6 +101,7 @@ public static class Evolution
     public static float DamageMult(int tier) => damageMultiplier[Mathf.Clamp(tier, 0, MaxTier)];
     public static float SpeedMult(int tier) => speedMultiplier[Mathf.Clamp(tier, 0, MaxTier)];
     public static float RewardMult(int tier) => rewardMultiplier[Mathf.Clamp(tier, 0, MaxTier)];
+    public static float XpMult(int tier) => xpMultiplier[Mathf.Clamp(tier, 0, MaxTier)];
     public static Color Tint(int tier) => tints[Mathf.Clamp(tier, 0, MaxTier)];
 
     // Stripe paint of an evolved ant (zebra / tiger look over the natural colour); tier 5 = black, 6 = white.

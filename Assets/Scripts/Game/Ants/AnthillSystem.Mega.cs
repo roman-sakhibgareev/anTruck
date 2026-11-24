@@ -11,13 +11,22 @@ public partial class AnthillSystem
     const int MegaChecksPerStep = 2; // eligibility roll every this many steps (10 s)
     float megaTimer;
     int megaSteps;
+    float megaCooldown;
+
+    void ResetMega()
+    {
+        megaTimer = 0f;
+        megaSteps = 0;
+        // Also give restored worlds a grace period; reloading must not bypass the global pause.
+        megaCooldown = settings != null ? settings.MegaInterval : 180f;
+    }
 
     public static int MegaTierOf(Anthill h) => h.abomination ? h.giantKind + 1 : 0;
 
     // The tier the hill may reach now (0 = none): the lower of the evolution stage and what its level allows.
     int MegaTargetTier(Anthill h)
     {
-        int stage = Mathf.Min(Evolution.Tier, 3);
+        int stage = Mathf.Clamp(Evolution.Tier - 2, 0, 3);
         if (h.abomination) return stage;
         int byLevel = 0;
         for (int tier = 1; tier <= 3; tier++) if (h.level >= settings.MegaMinLevel(tier)) byLevel = tier;
@@ -35,6 +44,7 @@ public partial class AnthillSystem
     void UpdateMega(float t)
     {
         if (!settings.megaEnabled) return;
+        megaCooldown = Mathf.Max(0f, megaCooldown - t);
         // Mutations in progress (every sim tick).
         for (int i = anthills.Count - 1; i >= 0; i--)
         {
@@ -64,7 +74,7 @@ public partial class AnthillSystem
                 Vector3 d = tr.transform.position - h.position;
                 near = d.x * d.x + d.z * d.z < r2;
             }
-            if (near || h.aggro) h.quiet = 0f;
+            if (near || h.aggro || Evolution.Tier < 3) h.quiet = 0f;
             else h.quiet += step;
             // Not while the director holds evolution (player under stress, ANT_DIRECTOR.md).
             if (roll && h.quiet >= settings.megaQuietSeconds && h.hasQueen && !EvolutionHeld) TryMegaEvolve(h);
@@ -74,13 +84,19 @@ public partial class AnthillSystem
     void TryMegaEvolve(Anthill h)
     {
         int current = MegaTierOf(h);
+        if (megaCooldown > 0f) return;
         if (!MegaPlaceOk(h)) return;
-        for (int tier = MegaTargetTier(h); tier > current; tier--)
+        // Always grow one tier at a time, even when the world already unlocked later giants.
+        for (int tier = Mathf.Min(MegaTargetTier(h), current + 1); tier > current; tier--)
         {
-            if (MegaCount(tier) >= settings.MegaMax(tier)) continue;
+            int reserved = MegaCount(tier);
+            for (int i = 0; i < anthills.Count; i++)
+                if (!anthills[i].IsRuins && anthills[i].morphTier == tier) reserved++;
+            if (reserved >= settings.MegaMax(tier)) continue;
             if (!MegaRoom(h, tier)) continue;
             if (Range(0f, 1f) > settings.MegaChance) return;
             StartMorph(h, tier);
+            megaCooldown = settings.MegaInterval;
             return;
         }
     }
@@ -120,9 +136,10 @@ public partial class AnthillSystem
         for (int i = 0; i < anthills.Count; i++)
         {
             var o = anthills[i];
-            if (o == h || o.IsRuins || !o.abomination) continue;
+            if (o == h || o.IsRuins || (!o.abomination && o.morphTier <= 0)) continue;
             float dx = o.position.x - h.position.x, dz = o.position.z - h.position.z;
-            float d = need + o.radius;
+            float otherRadius = o.morphTier > 0 ? Mathf.Max(o.radius, settings.Hive(o.morphTier - 1).Diameter * 0.5f) : o.radius;
+            float d = need + otherRadius;
             if (dx * dx + dz * dz < d * d) return false;
         }
         return true;
@@ -235,7 +252,8 @@ public partial class AnthillSystem
         int stage = Evolution.Tier;
         var sb = new System.Text.StringBuilder();
         sb.Append($"  мега-эволюция в тир {next}:\n");
-        sb.Append($"    стадия эволюции {stage} (нужна {next}): {Ok(stage >= next)}\n");
+        sb.Append($"    стадия эволюции {stage} (нужна {next + 2}): {Ok(stage >= next + 2)}\n");
+        sb.Append($"    общая пауза мутаций: {megaCooldown:0} с\n");
         if (!h.abomination)
             sb.Append($"    уровень холма {h.level} (нужен {settings.MegaMinLevel(next)}): {Ok(h.level >= settings.MegaMinLevel(next))}\n");
         sb.Append($"    тишина {h.quiet:0}/{settings.megaQuietSeconds:0} с: {Ok(h.quiet >= settings.megaQuietSeconds)}\n");

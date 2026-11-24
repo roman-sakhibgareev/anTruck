@@ -15,7 +15,7 @@ All in `Assets/Scripts/Game/UI/`:
 - Used in `DriveGauges` (dials, dash plate), `GameUI.Build` (bars, timer plate, info slab, labels), `MenuUI.BuildMainMenu` (side plate, title banner, buttons, ants) and in `MenuUI.BuildPauseMenu` / `PauseButton` / `RefreshManualPanel` and `GameUI.BuildLevelUpPanel` / `ShowLevelUp`.
 
 ## Help page (2026-10-10)
-All key bindings live on the pause menu's Помощь page (`MenuUI.BuildHelp`). The always-on HUD line at the bottom was removed (it wrapped at 1280 wide). Contextual hints (`hintText`, e.g. "E — открыть гараж") stay on the HUD. **Rule:** any new key binding must be added to the Help page text (also in CLAUDE.md). Esc / Назад close it via `CloseTopScreen`. Pause plate grew 730 -> 820 for the seventh button.
+All key bindings live on the pause menu's Помощь page (`MenuUI.BuildHelp`). The always-on HUD line at the bottom was removed (it wrapped at 1280 wide). Contextual hints (`hintText`, e.g. "E — открыть гараж") stay on the HUD. **Rule:** any new key binding must be added to the Help page text (also in AGENTS.md). Esc / Назад close it via `CloseTopScreen`. Pause plate grew 730 -> 820 for the seventh button.
 
 ## Typography (2026-10-10)
 - Impact (`head: true`) for titles/numbers, **never bold**; Courier New **Bold** for body (`SovietUI.Body` / `Label(head:false)`). No `<b>` in game strings.

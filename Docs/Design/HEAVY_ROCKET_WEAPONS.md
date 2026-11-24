@@ -5,7 +5,7 @@ Status: implemented in code 2026-10-28, compiles (checked 2026-11-01 release aud
 ## Where the code is
 - `Game/Weapons/WeaponDefinition.cs`: `rocket`, `guidance` (`None/Homing/TopAttack`), `guideTurnRate`, `guideCone`, `magazine`, `reloadTime`, `spinSpeed`.
 - `Game/Weapons/ProjectileSystem.cs`: `Fire(..., target)` and `FlyRocket` (launch speed ramp, homing / top-attack steering, exhaust puffs).
-- `Game/Weapons/WeaponController.cs`: magazine and reload pause (`AfterShot`), rocket stubs hide per shot and reappear on reload (`UpdateRocketVisuals`), rotary spin.
+- `Game/Weapons/WeaponController.Magazines.cs`: per-barrel/pod capacity, fractional carry and reloads (`CapacityCycle`, `AfterShot`); `WeaponController.cs`: firing, rocket stubs (`UpdateRocketVisuals`) and rotary spin.
 - `Game/Weapons/TruckWeapons.cs`: muzzle loop raised to 24, collects `<prefix>_Rocket_N` and `<prefix>_Spin`.
 - `Editor/RocketWeaponModels.cs`: generates prefabs, meshes and materials into `Assets/Prototype/WeaponModels`.
 - `Editor/PrototypeSceneBuilder.cs`: `WeaponSpec` rows, `RocketBlock`, ladder entries in `BuildPartCatalog`.
@@ -38,10 +38,14 @@ Rotary: 20 mm shells (no piercing chance), about 540 DPS point blank, the strong
 | Caliber set per rocket (57-240 mm) | Props breaking uses `CaliberMm`; builder fills it only when 0. |
 | Sounds reuse `Shot` / `ShotHeavy` | Pitch shifted by caliber. |
 
+## Rocket exhaust
+
+One world-space particle system renders soft white smoke for all rockets. Distance samples share a target rate of 480 puffs per second across rockets in flight. The renderer caps live puffs at 960 and limits their screen size. Puffs expand and fade after impact.
+
 ## Known gaps
 - Never compiled or run: expect small fixes. Check balance, homing feel, tube fire order and the garage list length (about 30 guns).
 - Garage / HUD DPS shows the burst rate; the reload pause is not included.
-- Exhaust is pooled coloured spheres (SmokeCap 700; may lag with many rockets). Rotary reuses `P04_Shell_20mm`.
+- Rotary reuses `P04_Shell_20mm`.
 - Tower guns do not support rockets (`BaseTowers` muzzle loop still 1..4).
 - Generated assets are written on scene build; existing weapon assets keep tuned values (only the follow-fields are rewritten).
 
@@ -85,3 +89,6 @@ Run Build Scene (or `PrototypeSceneBuilder.BuildWeapons` and `BuildPartCatalog`)
 - 2026-11-10: rocket + gun rebalance (user: x4 Maxim beat bought rockets). Magazines and turn speed stay fixed (only cards change them). Rockets: damage up (S-13 200->340, Kornet 380->580, S-24 420->720, Smerch 420->650, TOS-1A 300->450, Uragan 230->360), splash radius ~+40% (S-13 4.5->6.3, Smerch 12->15), reloads ~-10%. Blast edge share now falls from 0.5 (radius <=3 m) to 0.25 (>=12 m): `ProjectileSystem.BlastEdge`. Heavy guns: 80 mm 90->120, 122 mm 220->320, 152 mm 480->700, ship cannon 140->190, S-68 80->100. Prices: Vikhr 10700->6500; Maxim x4 240->500; DShK/KPVT/Minigun/ZU-23/ZK453/AZP-23/2A11 x1, x2 and x4 up (e.g. KPVT 345/310/600 -> 520/570/1500, 2A11 2000/1800/3300 -> 2600/2600/6000), written to builder tables and Parts assets. Weapon stat changes need a scene/asset rebuild; the table above shows old values. Not play-tested; reason: swarm kills are rate/splash-bound, ants 25 HP (light soldier) .. 100k (horror).
 
 - 2026-11-10: bullet range falloff extended (`WeaponDefinition.Falloff`): past the weapon range damage goes from the caliber floor to 10% at 3x range and 0 at 5x; bullets hitting anthills beyond range deal half (`ProjectileSystem`, hill branch). Reason: manual shots fly 700 m and sniped hills at 55-95% damage. Rockets unaffected. Not play-tested.
+
+- 2026-11-15: Fixed camera-dependent end-face z-fighting in `Editor/RocketWeaponModels.cs`: round and box pod housings omit end caps covered by their end plates. S-24 x1 now uses the procedural box model shared with x2/x4 instead of the older FBX. Rebuilt only UB-16, UB-32, S-8, S-13, S-24 (x1/x2/x4) and TOS-1A (16 prefabs; TOS has one model). Compilation passed; focused Editor geometry checks confirmed no housing end triangles at the plate surfaces, unchanged muzzle counts and 581 valid mesh references. Camera rotation in Play Mode remains unverified; no player saves accessed.
+- 2026-11-15: Removed total-first/round-up magazine scaling for x2/x4 pods. Each original pod capacity is scaled independently with fractional carry between refills, shared with gun-barrel handling in WeaponController.Magazines.cs (LEVEL_UP_CARDS.md). Compiled and focused regression-checked; isolated S-13 x4 at +63% starts at 8 per pod (32 total), with average 8.15 per pod over repeated fills. Sustained firing not play-tested.

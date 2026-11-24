@@ -269,6 +269,8 @@ public class AnthillSettings : ScriptableObject
     public float raidCalmReset = 1500f;
     [Tooltip("Hills closer than this to a gathering muster pool their ants into it, m.")]
     public float musterRadius = 450f;
+    [Tooltip("A gathering muster actively requests spare raid units from eligible hills within this radius, m.")]
+    public float musterReinforceRadius = 1200f;
     [Tooltip("Seconds a muster waits for more hills before it leaves (if at least musterMinFill full; else up to 3x).")]
     public float musterGatherTime = 60f;
     [Range(0f, 1f)] public float musterMinFill = 0.7f;
@@ -294,6 +296,7 @@ public class AnthillSettings : ScriptableObject
     public float RaidDecay => raidSuccessDecay > 0f ? raidSuccessDecay : 0.9f;
     public float RaidCalm => raidCalmReset > 0f ? raidCalmReset : 1500f;
     public float MusterRadius => musterRadius > 0f ? musterRadius : 450f;
+    public float MusterReinforceRadius => Mathf.Max(MusterRadius, musterReinforceRadius > 0f ? musterReinforceRadius : 1200f);
     public float MusterGather => musterGatherTime > 0f ? musterGatherTime : 60f;
     public float MusterFill => musterMinFill > 0f ? musterMinFill : 0.5f;
     public int MusterPerGroup => musterAntsPerGroup > 0 ? musterAntsPerGroup : 40;
@@ -392,8 +395,8 @@ public class AnthillSettings : ScriptableObject
     public float expeditionMinBaseDistance = 220f;
     [Tooltip("Retry period when no free site is found, s.")]
     public float expeditionRetry = 15f;
-    [Tooltip("Build progress per second per living worker (6 workers × 1/360 = a minute).")]
-    public float buildRatePerWorker = 1f / 600f;
+    [Tooltip("Build progress per second per living worker (6 workers × 1/300 = 50 seconds).")]
+    public float buildRatePerWorker = 1f / 300f;
     [Tooltip("Without workers the expedition waits for the parent's workers this long, then falls apart.")]
     public float stallTimeout = 150f;
 
@@ -484,8 +487,8 @@ public class AnthillSettings : ScriptableObject
     [Tooltip("Venom: damage per second to the truck, and how long it lasts after a bite.")]
     public float venomDps = 4f;
     public float venomSeconds = 8f;
-    [Tooltip("Thief (affix) and the leafcutter: share of the cargo they take (at most thiefMax). The thief runs to the nearest anthill (supplies x thiefSupplyPerUnit for it) or, with none, away until this far from every truck.")]
-    public float thiefShare = 0.4f;
+    [Tooltip("Thief affix: share of carried biomass stolen without a flat cap. Leafcutters without the affix use leafcutterCarry, capped by thiefMax. Delivered biomass feeds the nearest living ordinary anthill with a queen (supplies x thiefSupplyPerUnit); with none, escape this far from every truck.")]
+    public float thiefShare = 0.2f;
     public int thiefMax = 30;
     public float thiefSupplyPerUnit = 3f;
     public float thiefEscapeDistance = 250f;
@@ -690,6 +693,8 @@ public class AnthillSettings : ScriptableObject
     public float megaConsumeShare = 0.5f;
     [Tooltip("Chance per check (every 10 s) that an eligible hill evolves, so they do not all change at once (0 = 0.3).")]
     public float megaChance = 0.3f;
+    [Tooltip("Minimum seconds between mega mutations anywhere in the world, including tier upgrades. Zero uses 180 s.")]
+    public float megaMutationInterval = 180f;
 
     [Header("Giant hive progression (Docs/Design/GIANT_HIVE_PROGRESSION.md)")]
     [Tooltip("No hive is started before this many game seconds (0 = no gate).")]
@@ -847,7 +852,8 @@ public class AnthillSettings : ScriptableObject
     public float SpitterShare(int tier) => spitterShare == null || spitterShare.Length == 0 ? 0f : spitterShare[Mathf.Clamp(tier, 0, spitterShare.Length - 1)];
     public float ExploderShare(int tier) => exploderShare == null || exploderShare.Length == 0 ? 0f : exploderShare[Mathf.Clamp(tier, 0, exploderShare.Length - 1)];
 
-    public int MoundSlots(int level) => moundSlots == null || moundSlots.Length == 0 ? 0 : Mathf.Clamp(moundSlots[Mathf.Clamp(level, 1, moundSlots.Length) - 1], 0, 16);
+    // Retained for old settings/save compatibility; anthill perimeter walls are retired.
+    public int MoundSlots(int level) => 0;
     // Shield ants of a hill of this level (a front-line town keeps more); triangular numbers 0, 1, 3, 6, 10, 15 only.
     public int ShieldQuotaFor(int level, bool front)
     {
@@ -885,6 +891,7 @@ public class AnthillSettings : ScriptableObject
     public float MegaMorph => megaMorphSeconds > 0f ? megaMorphSeconds : 8f;
     public float MegaConsume => megaConsumeShare > 0f ? megaConsumeShare : 0.5f;
     public float MegaChance => megaChance > 0f ? megaChance : 0.3f;
+    public float MegaInterval => megaMutationInterval > 0f ? megaMutationInterval : 180f;
     public float GiantBias => Mathf.Max(raidBaseBias, giantBaseBias);
     public int HiveVariants => hiveModels != null && hiveModels.Length > 0 ? hiveModels.Length : 1;
 

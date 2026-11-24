@@ -40,6 +40,12 @@ public partial class AntManager
     {
         var a = SpawnLoose(g.role, pos, tier, true);
         if (a == null) return null;
+        ApplyGuard(a, g);
+        return a;
+    }
+
+    void ApplyGuard(Ant a, BossGuardDef g)
+    {
         a.guard = g;
         a.eliteName = g.nameRu;
         if (!a.cube && a.visual != null && g.scale != 1f)
@@ -50,7 +56,6 @@ public partial class AntManager
         a.eliteBlock = BossGuardLook.BodyBlock(a, g.tint, BaseColorId);
         ApplyTint(a);
         BossGuardLook.Attach(a);
-        return a;
     }
 
     // Freeze every ant that is not part of the fight (BossSystem.BeginFight): they stand still and their animation stops.

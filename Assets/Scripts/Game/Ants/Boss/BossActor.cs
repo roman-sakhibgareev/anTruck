@@ -143,7 +143,7 @@ public partial class BossActor : MonoBehaviour
 
     // True when the boss cannot be hurt: nobody is fighting it yet (far away), a phase roar, or it is dead.
     float nextImmuneText;
-    public bool Immune => Dead || !ArenaActive || transitionT > 0f || burrowed;
+    public bool Immune => Dead || (!WorldCreature && (!ArenaActive || transitionT > 0f)) || burrowed;
 
     // Called by AntManager.Damage for every hit on the puppet. Returns the damage that reaches the core.
     public float FilterDamage(float amount, int sourceId)
@@ -257,6 +257,7 @@ public partial class BossActor : MonoBehaviour
 
     void DetachGib(Transform node, Vector3 at)
     {
+        ReleaseNestedModules(node);
         rig.Release(node);
         node.SetParent(null, true);
         var rb = node.gameObject.AddComponent<Rigidbody>();
@@ -373,6 +374,7 @@ public partial class BossActor : MonoBehaviour
         if (puppet == null || !puppet.alive) return;
         float dt = Time.deltaTime;
         if (Dead) return;
+        if (WorldCreature) { TickWorldActor(dt); return; }
         UpdateCooldowns(dt);
 
         targetTimer -= dt;
@@ -461,6 +463,7 @@ public partial class BossActor : MonoBehaviour
     void MoveBy(Vector3 delta, float dt)
     {
         Vector3 p = puppet.position + delta;
+        p = ConstrainWorldPosition(p);
         // Stay inside the arena, never walk into the base's HQ.
         if (ArenaActive)
         {
@@ -476,6 +479,7 @@ public partial class BossActor : MonoBehaviour
 
     void TeleportTo(Vector3 p)
     {
+        p = ConstrainWorldPosition(p);
         p.y = GameManager.Instance.ants.GroundHeight(p);
         puppet.position = p;
         puppet.velocity = Vector3.zero;

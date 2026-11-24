@@ -222,6 +222,8 @@ public class DestructibleChunk : MonoBehaviour
             int end = Mathf.Min(tris.Length, data.segFrom[sg] + data.segCount[sg]);
             for (int t = data.segFrom[sg]; t + 2 < end; t += 3)
             {
+                if ((uint)tris[t] >= (uint)heightVerts.Length || (uint)tris[t + 1] >= (uint)heightVerts.Length
+                    || (uint)tris[t + 2] >= (uint)heightVerts.Length) return null;
                 Vector3 p0 = heightVerts[tris[t]], p1 = heightVerts[tris[t + 1]], p2 = heightVerts[tris[t + 2]];
                 if (RasterTri(grid, r, c, s, p0, p1, p2)) any = true;
             }
@@ -303,6 +305,7 @@ public class DestructibleChunk : MonoBehaviour
         if (!IsAlive(i)) return;
         MarkGone(i);
         MapDestructibles.NoteBroken(data.cx, data.cz, i);
+        TruckSupaCards.CollectScrap(Center(i), Kind(i));
         SpawnDebris(i, dir);
         SpawnRuin(i);
     }

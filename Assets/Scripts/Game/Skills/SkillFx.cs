@@ -149,6 +149,21 @@ public class SkillFx : MonoBehaviour
     // Ground-hugging ring that grows to 'radius' and fades (plus a soft fill and particles on the high tier).
     public static void Nova(Vector3 center, float radius, Color color, float life) => NovaImpl(center, radius, color, life, true);
 
+    // A quiet range marker: no bright particle burst, ground fill or rapidly expanding wave.
+    public static void MagnetPulse(Vector3 center, float radius, float life)
+    {
+        var color = new Color(0.4f, 0.95f, 0.75f, 0f);
+        var ring = GroundDecals.Take(center, radius, GroundDecals.Style.Ring, color);
+        var f = Instance.Add(null, life, (fx, t) =>
+        {
+            float fade = Mathf.Sin(t * Mathf.PI);
+            color.a = 0.16f * fade * fade;
+            ring.SetColor(color);
+        });
+        f.manual = true;
+        f.onEnd = ring.Release;
+    }
+
     static void NovaImpl(Vector3 center, float radius, Color color, float life, bool particles)
     {
         bool high = High;

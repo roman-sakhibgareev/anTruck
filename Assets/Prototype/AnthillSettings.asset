@@ -1514,7 +1514,7 @@ MonoBehaviour:
   expeditionDistance: {x: 110, y: 260}
   expeditionMinBaseDistance: 220
   expeditionRetry: 15
-  buildRatePerWorker: 0.0016666667
+  buildRatePerWorker: 0.0033333334
   stallTimeout: 150
   gracePeriod: 600
   baseCenter: {x: 0, y: 0, z: 0}
@@ -1577,7 +1577,7 @@ MonoBehaviour:
   neoTriggerRadius: 1.6
   venomDps: 4
   venomSeconds: 8
-  thiefShare: 0.4
+  thiefShare: 0.2
   thiefMax: 30
   thiefSupplyPerUnit: 3
   thiefEscapeDistance: 250
@@ -1716,6 +1716,7 @@ MonoBehaviour:
   megaMorphSeconds: 8
   megaConsumeShare: 0.5
   megaChance: 0.3
+  megaMutationInterval: 180
   hiveFirstSeconds: 1200
   hiveRampSeconds: 4200
   hiveCapStart: 2

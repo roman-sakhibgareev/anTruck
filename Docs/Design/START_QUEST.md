@@ -14,10 +14,12 @@ Given at the start of every **new** game (`GameManager.StartGame`, new-game bran
 | Objective | Rule |
 |---|---|
 | Destroy the nearest anthill | Nearest living, non-abomination hill to `AnthillSystem.BaseCenter` at game start (that is one of the `startRedHills` 1-3 red-ring hills). Done on `AnthillSystem.AnthillDestroyed` for that hill id (also if its ruins are gone / it vanished: `Poll`) |
-| Kill 2 "capture squads" | A **Raid** (`Raid`, not a lone `hunter`) whose last ant dies. The game has no group called "capture squad"; raids are the ones that march on the base to take it |
+| Kill 2 "capture squads" | A **Raid** (`Raid`, `Raid.IsRaidSquad`, excluding hunters, hatched broods, reinforcements and hill remnants) whose last ant dies. The game has no group called "capture squad"; raids are the ones that march on the base to take it |
 | Kill 2 gatherer squads | A **Forager** column (workers carrying supplies + escort) whose last ant dies |
 
 A squad counts when its `Population` reaches 0 through a kill (`AntManager.GroupWiped`, raised in `AntManager.Kill`), by any killer (truck guns, ramming, base towers: towers defend the player's base, so they count). A squad that is despawned or merged does not count. Squads of any size count, so a 1-ant leftover raid is a "squad" (known gap).
+
+**Opening attacks:** the selected hill dispatches two scripted four-soldier attacks at 60 s and 150 s of a new game, directly towards the player base, bypassing director/muster gates. If the hill is destroyed first, its remembered position is used. `StartQuestSave.openingRaids` and `openingRaidAt` preserve dispatch progress across save/load; older unfinished quests receive their scripted launches from the next tick. No further scripted attacks are launched after the opening quest finishes. Their saved Raid.openingQuestRaid flag prevents merging with each other or ordinary raids, preserving two separate squads for the objective.
 
 **Map hint:** at the start `FogOfWar.RevealDisc(hill, 380 m)` reveals the hill's surroundings (the big map and the minimap), and `MinimapUI` draws a pulsing amber ring + star on it until the hill is down (ignores the fog like the base marker). The HUD text names the compass direction from the base (north = +Z, the map's "С") and the live distance to the target.
 

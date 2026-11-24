@@ -50,6 +50,7 @@ public static class SkillIcons
             case SkillType.Repair: return Wrench;
             case SkillType.Unstuck: return Arrow;
             case SkillType.Magnet: return Horseshoe;
+            case SkillType.HelicopterRescue: return Helicopter;
             default: return Chevrons;
         }
     }
@@ -125,6 +126,17 @@ public static class SkillIcons
         float d = (p - new Vector2(0f, -0.1f)).magnitude;
         if (d > 0.35f && d < 0.7f && p.y < 0.35f) return true;
         return (Mathf.Abs(p.x) > 0.35f && Mathf.Abs(p.x) < 0.7f && p.y >= 0.2f && p.y < 0.85f);
+    }
+
+    static bool Helicopter(Vector2 p)
+    {
+        return Seg(p, new Vector2(-0.85f, 0.65f), new Vector2(0.85f, 0.65f), 0.065f)
+            || Seg(p, new Vector2(0f, 0.6f), new Vector2(0f, 0.3f), 0.07f)
+            || Taper(p, new Vector2(-0.4f, 0.1f), new Vector2(0.45f, 0.1f), 0.2f, 0.3f)
+            || Seg(p, new Vector2(-0.85f, 0.35f), new Vector2(-0.35f, 0.1f), 0.07f)
+            || Seg(p, new Vector2(-0.2f, -0.15f), new Vector2(-0.3f, -0.65f), 0.04f)
+            || Seg(p, new Vector2(0.3f, -0.15f), new Vector2(0.4f, -0.65f), 0.04f)
+            || Seg(p, new Vector2(-0.4f, -0.7f), new Vector2(0.5f, -0.7f), 0.09f);
     }
 
     static bool Chevrons(Vector2 p)

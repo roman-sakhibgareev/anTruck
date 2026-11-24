@@ -32,8 +32,8 @@ switch ($Bump) {
     'major' { $maj++; $min = 0; $pat = 0 }
 }
 $new = "$maj.$min.$pat"
-$zip = "Builds\anTruck_v$new.zip"
-if ($Bump -eq 'none') { $zip = "Builds\anTruck_v${new}_$(Get-Date -Format 'yyyy-MM-dd_HHmm').zip" }
+$zip = "Builds\untruck_v$new.zip"
+if ($Bump -eq 'none') { $zip = "Builds\untruck_v${new}_$(Get-Date -Format 'yyyy-MM-dd_HHmm').zip" }
 if (Test-Path $zip) { throw "$zip already exists (never ship two different zips under one version)." }
 
 function Set-Version([string]$v) {
@@ -97,7 +97,7 @@ try {
 # --- zip (tar: Compress-Archive writes backslash entries) ---
 Push-Location Builds
 try {
-    & (Join-Path $env:SystemRoot 'System32\tar.exe') -a -cf "..\$zip" --exclude "*_DoNotShip" --exclude "*BackUpThisFolder*" --exclude SessionLogs anTruck
+    & (Join-Path $env:SystemRoot 'System32\tar.exe') -a -cf "..\$zip" --exclude "*_DoNotShip" --exclude "*BackUpThisFolder*" --exclude SessionLogs untruck
     if ($LASTEXITCODE -ne 0) { throw 'tar failed' }
 } finally { Pop-Location }
 $mb = [math]::Round((Get-Item $zip).Length / 1MB, 1)

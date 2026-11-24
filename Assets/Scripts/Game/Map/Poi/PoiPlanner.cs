@@ -388,6 +388,14 @@ public static class PoiPlanner
         c.Prop("Transformer_Substation", m * 134f, 70f, -m * 90f);
         c.Prop("Transformer_Substation", m * 134f, 58f, -m * 90f);
         c.Prop("Van_UAZ452_Bukhanka", -m * 104f, -88f, 0f);
+        // Receiving and fabrication yards leave the cross streets open for trucks.
+        c.Plaza(-m * 42f, 21f, 15f, 8f);
+        c.Prop("Trailer_Tank_Rusty", -m * 42f, 20f, 90f);
+        c.Prop("Pallets_Stack", -m * 54f, 19f, 0f);
+        c.Prop("Crates_Stack", -m * 31f, 25f, 0f);
+        c.Plaza(m * 56f, -23f, 18f, 8f);
+        c.Prop("Pipe_Stack", m * 48f, -26f, 90f);
+        c.Prop("Concrete_Slabs_Stack", m * 65f, -26f, 90f);
     }
 
     // ---------- research institute ----------
@@ -448,6 +456,15 @@ public static class PoiPlanner
         c.Prop("Ammo_Crates_Stack", -m * 40f, 76f, 0f);
         c.Prop("Tent_Military", -m * 90f, 30f, m * 90f);
         c.Prop("Van_UAZ452_Bukhanka", -m * 50f, 78f, 0f);
+        // Instrument yard and bunker apron mark the two service approaches.
+        c.Plaza(m * 54f, -11f, 18f, 9f);
+        c.Prop("Concrete_Barriers", m * 62f, -7f, 90f);
+        c.Prop("Cable_Drum", m * 49f, -14f, 0f);
+        c.Prop("Transformer_Substation", m * 68f, -14f, 0f);
+        c.Plaza(-m * 19f, -75f, 10f, 9f);
+        c.Prop("Van_UAZ452_Bukhanka", -m * 20f, -75f, 0f);
+        c.Prop("Ammo_Crates_Stack", -m * 26f, -80f, 0f);
+        c.Prop("Streetlamp_Soviet", -m * 15f, F - 11f, 0f);
         c.Prop("Van_UAZ452_Bukhanka", m * 18f, 48f, 90f);
         c.Line("Streetlamp_Soviet", new Vector2(0f, F - 4f), new Vector2(0f, 42f), 18f, 5.5f);
         c.Line("Streetlamp_Soviet", new Vector2(-92f, 56f), new Vector2(92f, 56f), 26f, 5f, 0f, false);

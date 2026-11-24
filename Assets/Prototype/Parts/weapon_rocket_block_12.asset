@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_rocket_block_12
   slot: 1
   displayName: "9\u041A58 \xAB\u0421\u043C\u0435\u0440\u0447\xBB"
-  basePrice: 13600
+  basePrice: 18000
   isDefault: 0
   secretOnly: 0
   visual: 0

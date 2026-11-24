@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_mlrs_bm13
   slot: 1
   displayName: "\u0411\u041C-13 \xAB\u041A\u0430\u0442\u044E\u0448\u0430\xBB"
-  basePrice: 3250
+  basePrice: 4000
   isDefault: 0
   secretOnly: 0
   visual: 0

@@ -1,0 +1,74 @@
+# Project-only context cleanup. Global plugins and skills remain installed.
+# Restart Codex and start a fresh thread after changing these settings.
+
+# Project default: send eligible approval requests to automatic review.
+approval_policy = "on-request"
+approvals_reviewer = "auto_review"
+
+[plugins."documents@openai-primary-runtime"]
+enabled = false
+
+[plugins."pdf@openai-primary-runtime"]
+enabled = false
+
+[plugins."spreadsheets@openai-primary-runtime"]
+enabled = false
+
+[plugins."presentations@openai-primary-runtime"]
+enabled = false
+
+[plugins."template-creator@openai-primary-runtime"]
+enabled = false
+
+[plugins."sites@openai-curated-remote"]
+enabled = false
+
+[plugins."work-pets@openai-curated-remote"]
+enabled = false
+
+# Also match remote plugin skills by their declared names.
+[[skills.config]]
+name = "sites"
+enabled = false
+
+[[skills.config]]
+name = "sites-remix"
+enabled = false
+
+[[skills.config]]
+name = "create-pet"
+enabled = false
+
+[[skills.config]]
+name = "pets"
+enabled = false
+
+[[skills.config]]
+name = "update-pet"
+enabled = false
+
+# Keep ordinary code-review; hide optional specialized helper workflows.
+[[skills.config]]
+path = "C:/Users/GigaPC/.agents/skills/init/SKILL.md"
+enabled = false
+
+[[skills.config]]
+path = "C:/Users/GigaPC/.agents/skills/plan/SKILL.md"
+enabled = false
+
+[[skills.config]]
+path = "C:/Users/GigaPC/.agents/skills/research/SKILL.md"
+enabled = false
+
+[[skills.config]]
+path = "C:/Users/GigaPC/.agents/skills/cross-review/SKILL.md"
+enabled = false
+
+[[skills.config]]
+path = "C:/Users/GigaPC/.agents/skills/comprehensive-review/SKILL.md"
+enabled = false
+
+# Retain the bundled skill creator and hide the duplicate personal copy.
+[[skills.config]]
+path = "C:/Users/GigaPC/.agents/skills/skill-creator/SKILL.md"
+enabled = false

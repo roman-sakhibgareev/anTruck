@@ -245,6 +245,7 @@ public class GameUI : MonoBehaviour
             else if (kb.digit2Key.wasPressedThisFrame || kb.numpad2Key.wasPressedThisFrame) Choose(1);
             else if (kb.digit3Key.wasPressedThisFrame || kb.numpad3Key.wasPressedThisFrame) Choose(2);
             else if (kb.digit4Key.wasPressedThisFrame || kb.numpad4Key.wasPressedThisFrame) Choose(3);
+            else if (kb.digit5Key.wasPressedThisFrame || kb.numpad5Key.wasPressedThisFrame) Choose(4);
         }
     }
 
@@ -318,7 +319,7 @@ public class GameUI : MonoBehaviour
                         beltLines++;
                         if (sb.Length > 0) sb.Append("\n");
                         sb.Append(num).Append("<size=18>").Append(k + 1).Append("</size> ");
-                        AppendBar(sb, ctrl.BarrelReload(k), ctrl.BarrelLeft(k), ctrl.BarrelSize, true);
+                        AppendBar(sb, ctrl.BarrelReload(k), ctrl.BarrelLeft(k), ctrl.BarrelCapacity(k), true);
                     }
             }
             // Coaxial PKTs (ZU-23): their own belt and reload.
@@ -454,13 +455,22 @@ public class GameUI : MonoBehaviour
         if (levelUpTitle != null) levelUpTitle.text = pendingLevels > 1 ? $"НОВЫХ УРОВНЕЙ: {pendingLevels}" : "НОВЫЙ УРОВЕНЬ";
         options = new List<UpgradeSystem.Option>(choices);
         onChoose = callback;
+        bool specialOffer = options.Count > 0 && options[0].super > 0;
+        for (int c = 0; c < 3; c++)
+        {
+            var toggle = levelUpPanel.transform.Find("AutoPick" + c);
+            if (toggle != null) toggle.gameObject.SetActive(!specialOffer);
+        }
         for (int i = 0; i < choiceButtons.Count; i++)
         {
             bool used = i < options.Count;
             choiceButtons[i].SetActive(used);
             if (!used) continue;
-            float cx = (i - (options.Count - 1) * 0.5f) * 420f;
-            UIFactory.Place((RectTransform)choiceButtons[i].transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(cx - 190f, -170f), new Vector2(cx + 190f, 150f));
+            float spacing = options.Count > 4 ? 340f : 420f;
+            float halfWidth = options.Count > 4 ? 160f : 190f;
+            float cx = (i - (options.Count - 1) * 0.5f) * spacing;
+            bool special = options[i].super > 0;
+            UIFactory.Place((RectTransform)choiceButtons[i].transform, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(cx - halfWidth, special ? -230f : -170f), new Vector2(cx + halfWidth, special ? 190f : 150f));
             var o = options[i];
             var tierColor = Cards.TierColor(o.tier);
             // Paper tinted by category; a coloured frame and tier name for anything above Common.
@@ -471,17 +481,24 @@ public class GameUI : MonoBehaviour
             choiceOutlines[i].enabled = o.tier != CardTier.Common || o.night;
             choiceOutlines[i].effectColor = o.tier == CardTier.Common && o.night ? new Color(0.6f, 0.7f, 1f) : tierColor;
             choiceTiers[i].text = $"{(o.night ? "НОЧНАЯ · " : "")}{Cards.CategoryName(o.category)} · {Cards.TierName(o.tier).ToUpperInvariant()}";
+            if (special) choiceTiers[i].text = "СУПЕР-КАРТА · УРОВЕНЬ " + (o.super >= 4 ? "55" : "25");
             choiceTiers[i].color = tierColor;
             choiceTitles[i].text = o.title.ToUpperInvariant();
+            choiceTitles[i].fontSize = special ? SovietUI.Size.Sub : SovietUI.Size.Head;
+            choiceTitles[i].resizeTextForBestFit = !special;
             choiceTexts[i].text = CardBody(o.description);
+            choiceTexts[i].fontSize = special ? SovietUI.Size.Body : SovietUI.Size.Row;
+            choiceTexts[i].resizeTextForBestFit = !special;
             choiceStamps[i].text = OnTruckStamp(o);
+            choiceStamps[i].fontSize = special ? SovietUI.Size.Body : SovietUI.Size.Row;
+            choiceStamps[i].resizeTextForBestFit = !special;
         }
         // The level itself gives a free bonus (LEVEL_BONUS.md): say how much.
         var experience = game.LocalTruck != null ? game.LocalTruck.Experience : null;
         if (levelUpHint != null)
         {
             int lvl = experience != null ? experience.Level : 1;
-            levelUpHint.text = $"Уровень {lvl}: +{TruckStats.LevelBonusPerLevel * 100f:0.#}% урона и +{TruckStats.LevelBonusPerLevel * 100f:0.#}% здоровья (всего +{stats.LevelBonus * 100f:0.#}%)  ·  выберите " + (options.Count > 3 ? "1 / 2 / 3 / 4" : "1 / 2 / 3");
+            levelUpHint.text = $"Уровень {lvl}: +{TruckStats.LevelBonusPerLevel * 100f:0.#}% урона и +{TruckStats.LevelBonusPerLevel * 100f:0.#}% здоровья (всего +{stats.LevelBonus * 100f:0.#}%)  ·  выберите " + (options.Count > 4 ? "1 / 2 / 3 / 4 / 5" : options.Count > 3 ? "1 / 2 / 3 / 4" : "1 / 2 / 3");
         }
         levelUpPanel.SetActive(true);
     }
@@ -505,8 +522,7 @@ public class GameUI : MonoBehaviour
     {
         if (o.super > 0)
         {
-            var lv = GameManager.Instance != null && GameManager.Instance.LocalTruck != null ? GameManager.Instance.LocalTruck.State : null;
-            return lv != null && lv.super2Offered ? "Супер-карта (уровень 55)\nодин раз за игру" : "Супер-карта (уровень 25)\nодин раз за игру";
+            return o.super >= 4 ? "Супер-карта (уровень 55)\nодин раз за игру" : "Супер-карта (уровень 25)\nодин раз за игру";
         }
         int n = 0;
         float sum = 0f;
@@ -533,12 +549,11 @@ public class GameUI : MonoBehaviour
         deathText.text =
             $"<size=24>прожил {(int)time.TotalMinutes:00}:{time.Seconds:00}, убил муравьёв: {r.kills}</size>\n\n" +
             SovietUI.Rich.Bad("Потеряно:") + "\n" +
-            $"Уровень {r.level}\n" +
-            $"Карточки: {cards}\n" +
             $"Детали: {parts}\n" +
             $"Оружие на машине: {(r.weaponsLost.Count > 0 ? string.Join(", ", r.weaponsLost) : "только стартовое")}\n" +
             $"Биомасса в кузове: {r.cargo}\n\n" +
             SovietUI.Rich.Ok("Осталось:") + "\n" +
+            $"Уровень {r.level}, опыт и карточки: {cards}\n" +
             $"Оружие на складе: {(r.weaponsKept.Count > 0 ? string.Join(", ", r.weaponsKept) : "нет")}\n" +
             $"Биомасса на складе: {r.storage}";
         deathPanel.SetActive(true);
@@ -940,7 +955,7 @@ public class GameUI : MonoBehaviour
         levelUpHint = hint;
         UIFactory.Place(hint.rectTransform, Vector2.zero, new Vector2(1f, 0.42f), new Vector2(16f, 12f), new Vector2(-16f, 0f));
 
-        for (int i = 0; i < 4; i++)
+        for (int i = 0; i < 5; i++)
         {
             int index = i;
             float x = (i - 1) * 420f;   // re-centred for the card count in ShowLevelUp
@@ -961,14 +976,14 @@ public class GameUI : MonoBehaviour
             // Category · tier line on a dark strip under the title (readable on every tint).
             var strip = SovietUI.Inset("TierStrip", button.transform);
             UIFactory.Place(strip.rectTransform, new Vector2(0f, 1f), new Vector2(1f, 1f), new Vector2(14f, -90f), new Vector2(-14f, -60f));
-            var tier = SovietUI.Label("Tier", strip.transform, 20, TextAnchor.MiddleCenter, false);
+            var tier = SovietUI.Label("Tier", strip.transform, SovietUI.Size.Small, TextAnchor.MiddleCenter, false);
             UIFactory.Stretch(tier.rectTransform);
             choiceTiers.Add(tier);
             cBody.rectTransform.offsetMax = new Vector2(-22f, -98f);
             cBody.rectTransform.offsetMin = new Vector2(22f, 100f);
             // Long hand-written texts (super cards) shrink to fit the body area instead of overflowing.
             cBody.resizeTextForBestFit = true;
-            cBody.resizeTextMinSize = 12;
+            cBody.resizeTextMinSize = SovietUI.Size.Hint;
             cBody.resizeTextMaxSize = cBody.fontSize;
             cBody.horizontalOverflow = HorizontalWrapMode.Wrap;
             cBody.verticalOverflow = VerticalWrapMode.Truncate;
@@ -979,6 +994,7 @@ public class GameUI : MonoBehaviour
             UIFactory.PlaceCentered(cStamp.rectTransform, new Vector2(0.5f, 0f), new Vector2(20f, 52f), new Vector2(330f, 96f));   // two lines: count, then the numbers
             cStamp.resizeTextMinSize = SovietUI.Size.Hint;
             cKey.text = $"[{i + 1}]";
+            cKey.fontSize = SovietUI.Size.Small;
         }
         // Auto-pick switches, one per category: a ticked category is taken on the spot from later offers (and from this one).
         for (int c = 0; c < 3; c++)
@@ -1063,7 +1079,7 @@ public class GameUI : MonoBehaviour
         label.text = "Новый грузовик  (Enter)";
         UIFactory.PlaceCentered((RectTransform)button.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -290f), new Vector2(520f, 84f));
 
-        var cardsButton = SovietUI.Button("DeathCards", plate.transform, () => CardsPanel.Instance?.Show(deathCards, "КАРТОЧКИ УТРАЧЕНЫ", false), out deathCardsLabel, 28);
+        var cardsButton = SovietUI.Button("DeathCards", plate.transform, () => CardsPanel.Instance?.Show(deathCards, "КАРТОЧКИ СОХРАНЕНЫ", false), out deathCardsLabel, 28);
         UIFactory.PlaceCentered((RectTransform)cardsButton.transform, new Vector2(0.5f, 0.5f), new Vector2(0f, -208f), new Vector2(420f, 60f));
         var restart = SovietUI.Button("DeathNewGame", plate.transform, () => game.menu?.ConfirmNewGame(), out var restartLabel, 24);
         restartLabel.text = "Новая игра…";

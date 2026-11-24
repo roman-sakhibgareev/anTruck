@@ -47,6 +47,8 @@ public class CommandCenter : MonoBehaviour
     public float CooldownOf(WarheadKind k) => cooldown[(int)k];
     public float CooldownLeft => cooldown[(int)Selected];     // of the selected kind
     public bool Flying { get; private set; }
+    // Cluster carriers and bomblets remain in flight after the main missile opens.
+    public bool StrikeInProgress => Flying || carriers.Count > 0 || bomblets.Count > 0;
 
     // Missile in flight (not saved).
     Vector3 from, to;
@@ -289,7 +291,7 @@ public class CommandCenter : MonoBehaviour
         if (kb == null || !kb.kKey.wasPressedThisFrame || game.IsPaused || game.IsDefeated) return;
         if (game.garage != null && game.garage.IsOpen) return;
         // A missile in the air (or the camera still watching the blast): K toggles the missile camera.
-        if (Flying || NukeCam.Active) { NukeCam.Toggle(); return; }
+        if (StrikeInProgress || NukeCam.Active) { NukeCam.Toggle(); return; }
         RequestTargeting(game);
     }
 

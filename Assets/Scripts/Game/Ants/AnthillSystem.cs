@@ -167,6 +167,7 @@ public partial class AnthillSystem : MonoBehaviour
         ResetRing();
         ResetBands();
         ResetDirector();
+        ResetMega();
     }
 
     float Range(float min, float max) => min + (float)rng.NextDouble() * (max - min);
@@ -183,9 +184,10 @@ public partial class AnthillSystem : MonoBehaviour
     void SimTick(float t)
     {
         UpdateColonies();
+        // Existing hills still raid during extermination; their budget and recovery must keep updating.
+        UpdateDirector(t);
         if (!Extermination)   // "Kill them" quest: the colony no longer renews itself
         {
-            UpdateDirector(t);
             UpdateRing(t);
             UpdateBands(t);
             UpdateMega(t);
@@ -644,7 +646,7 @@ public partial class AnthillSystem : MonoBehaviour
         if (h.abomination) return;
         if (h.level < settings.MaxLevel)
         {
-            h.levelProgress += amount;
+            h.levelProgress += amount * 0.5f;
             while (h.level < settings.MaxLevel && h.levelProgress >= settings.GetLevel(h.level).levelUpSupplies)
             {
                 // Levels above the planned size only grow where there is room (the bar waits full).
@@ -675,22 +677,28 @@ public partial class AnthillSystem : MonoBehaviour
     public readonly int[] raidSkip = new int[13];
     void Skip(int g) { raidSkip[g]++; }
 
-    void TryLaunchRaid(Anthill h)
+    void TryLaunchRaid(Anthill h, RaidMuster reinforcement = null)
     {
         if (!MayRaid(h)) { Skip(1); return; }
         // Giants never raid alone: they join ordinary musters as leaders (JoinGiantLeaders in AnthillSystem.Musters.cs).
         if (!settings.legacyRaids && IsGiantHill(h)) { Skip(2); return; }
-        if (Difficulty.Directed && !h.abomination && !h.giants && FlatDistance(h.position, BaseCenter) > DirRaidRange) { Skip(3); return; }
-        if (BandsOn && !BandRaidRoll(h)) { Skip(4); return; }
+        if (reinforcement == null && BandsOn && !BandRaidRoll(h)) { Skip(4); return; }
         var level = LevelOf(h);
         int raidSoldiers = NightMods.RaidSoldiers(settings, level.raidSoldiers);   // night: smaller raids, sooner
         if (SpareSoldiers(h) < raidSoldiers || h.Workers < level.raidWorkers) { Skip(5); return; }
         // Performance: only so many giant raids walk the map at once.
         if (h.abomination && settings.maxGiantRaids > 0 && GiantRaidCount() >= settings.maxGiantRaids) { Skip(6); return; }
         // Standard / Very easy: the director decides (relax phase, attack budget; ANT_DIRECTOR.md).
-        if (Difficulty.Directed && !DirectorAllowsRaid(raidSoldiers + level.raidWorkers)) { Skip(dirRelaxing ? 7 : GameTime < dirWaveGapUntil && musters.Count == 0 ? 8 : 9); return; }
-        if (!settings.legacyRaids && !IsGiantHill(h) && TryMusterRaid(h, raidSoldiers, level.raidWorkers)) return;
+        if (Difficulty.Directed && !DirectorAllowsRaid(raidSoldiers + level.raidWorkers))
+        {
+            RecordBlockedRaid(raidSoldiers + level.raidWorkers);
+            Skip(dirRelaxing ? 7 : GameTime < dirWaveGapUntil && musters.Count == 0 ? 8 : 9);
+            return;
+        }
+        if (!settings.legacyRaids && !IsGiantHill(h) && TryMusterRaid(h, raidSoldiers, level.raidWorkers, reinforcement)) return;
+        var creature = BossSystem.Instance != null ? BossSystem.Instance.ReserveRaid(h, ref raidSoldiers) : null;
         var r = CreateRaid(h.position + RandomOffset(h.radius + 10f), raidSoldiers, level.raidWorkers, h.id);
+        BossSystem.Instance?.JoinRaid(creature, r);
         h.counts[(int)AntRoleType.Soldier] -= raidSoldiers;
         h.counts[(int)AntRoleType.Worker] -= level.raidWorkers;
         MoveExcess(h, r);
@@ -841,13 +849,22 @@ public partial class AnthillSystem : MonoBehaviour
     // Returns true when the target is reached.
     bool MoveTowards(AntGroup g, Vector3 target, float step)
     {
+        Vector3 destination = target;
+        if (Defense != null && Defense.Route(g.position, target, 1f, out Vector3 routed)) target = routed;
         Vector3 to = target - g.position;
         to.y = 0f;
         float dist = to.magnitude;
         bool arrived = dist <= step;
-        g.position = arrived ? new Vector3(target.x, g.position.y, target.z) : g.position + to / Mathf.Max(dist, 1e-4f) * step;
+        Vector3 next = arrived ? new Vector3(target.x, g.position.y, target.z) : g.position + to / Mathf.Max(dist, 1e-4f) * step;
+        // Abstract groups obey the same intact perimeter as their materialized ants.
+        if (Defense != null && Defense.CrossesWall(g.position, next, out float wallHit))
+        {
+            next = Vector3.Lerp(g.position, next, Mathf.Max(0f, wallHit - 0.5f / Mathf.Max(step, 0.5f)));
+            arrived = false;
+        }
+        g.position = next;
         g.position.y = ants.GroundHeight(g.position);
-        return arrived;
+        return arrived && FlatDistance(g.position, destination) <= step;
     }
 
     BaseDefense Defense => BaseDefense.Instance;
@@ -989,6 +1006,9 @@ public partial class AnthillSystem : MonoBehaviour
                 // Roaming and chasing raids join up (a roaming raid next to an attack joins it); storming only with storming.
                 bool stateOk = b.state == a.state || (a.state != RaidState.Siege && b.state != RaidState.Siege);
                 if (!stateOk || b.destination != null || b.hunter || b.muster != null || b.giants != a.giants || b.allGiants != a.allGiants
+                    || a.openingQuestRaid || b.openingQuestRaid
+                    || a.stand != b.stand || a.eliteBrood != b.eliteBrood || a.retaliation != b.retaliation
+                    || (a.retaliation && a.sourceId != b.sourceId)
                     || (a.tactic == AntTactic.Retreat) != (b.tactic == AntTactic.Retreat)
                     || FlatDistance(a.position, b.position) > settings.raidMergeRadius) continue;
                 if (a.giants && settings.giantRaidMax > 0 && a.Population + b.Population > settings.giantRaidMax) continue;
@@ -1022,6 +1042,7 @@ public partial class AnthillSystem : MonoBehaviour
         }
         into.enraged |= from.enraged;
         into.shields += from.shields;
+        BossSystem.Instance?.TransferRaid(from, into);
         for (int i = from.ants.Count - 1; i >= 0; i--) ants.AssignGroup(from.ants[i], into, RandomOffset(settings.formationRadius));
         RemoveGroup(from);
     }
@@ -1235,6 +1256,9 @@ public partial class AnthillSystem : MonoBehaviour
             h.aggro = true;
             h.targetTruckId = source.Id;
             h.lastHillHit = h.lastHurt = Time.time;
+            if (FlatDistance(h.position, source.transform.position) > settings.materializeRadius
+                || !InLeash(h, source.transform.position))
+                RespondToHillAttack(h, source);
         }
         if (h.health <= 0f) DestroyAnthill(h, sourceId);
         else
@@ -1400,6 +1424,7 @@ public partial class AnthillSystem : MonoBehaviour
             {
                 id = r.id, position = r.position, waypoint = r.waypoint, state = (int)r.state, hunter = r.hunter,
                 workers = r.Workers, soldiers = r.Soldiers, sourceId = r.sourceId, enraged = r.enraged,
+                openingQuestRaid = r.openingQuestRaid, stand = r.stand, eliteBrood = r.eliteBrood, retaliation = r.retaliation, retaliationRange = r.retaliationRange,
                 insideBase = r.insideBase, siegeTarget = r.siegeTarget,
                 destinationId = r.destination != null && !r.destination.removed ? r.destination.id : 0,
             });
@@ -1515,6 +1540,11 @@ public partial class AnthillSystem : MonoBehaviour
             r.state = (RaidState)rs.state == RaidState.Chase ? RaidState.Roam : (RaidState)rs.state;
             r.enraged = rs.enraged;
             r.hunter = rs.hunter;
+            r.openingQuestRaid = rs.openingQuestRaid;
+            r.stand = rs.stand;
+            r.eliteBrood = rs.eliteBrood;
+            r.retaliation = rs.retaliation;
+            r.retaliationRange = rs.retaliationRange;
             r.insideBase = rs.insideBase;
             r.siegeTarget = rs.siegeTarget;
             if (rs.destinationId != 0) r.destination = expeditions.Find(x => x.id == rs.destinationId);

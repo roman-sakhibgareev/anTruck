@@ -36,7 +36,7 @@ User decisions so far: ideas 2-9 of the 2026-11-02 brainstorm accepted; **no loo
 - Event, mostly at night: a flare/signal on a rooftop of a non-infested POI, shown on the map. Drive in, stop near the building, hold E / wait 20-30 s while ants converge (a Director-paid wave), survivors board the truck (no towing), drive them home.
 - Truck death or the event timer running out = lost. Delivered survivors give a base perk, one per rescue, stacking slowly (decided 2026-11-03):
   - Tower crew: faster base tower reload.
-  - Mechanic: passive truck repair, 1% max HP per 10 s, anywhere (a stack adds to it).
+  - Mechanic: passive truck repair, 1 HP per 10 s per stack, anywhere (up to 3 stacks).
   - Quartermaster: cheaper ammo for base towers.
   - Scout: bigger fog reveal.
 - Blender: survivor figure (placeholder capsule), flare FX (particles).
@@ -54,8 +54,14 @@ User decisions so far: ideas 2-9 of the 2026-11-02 brainstorm accepted; **no loo
 - Razed POI: the cache is not lost for good; it drops in the rubble (otherwise a nuke could softlock a weapon).
 - Shown as "?" on the map once the POI is revealed.
 
+## PoI contracts and unlocks
+
+Permanent ruins retain weapon blueprints and can host roadside rescue signals, surveys, and recorder recovery. Rooftop signals retain their original shelter and end if it collapses. A delivered group gives one result from a saved rotating pool of twelve specialist and supply rewards. Legacy bonuses keep their original strength.
+
+HQ defense contracts launch an actual raid when the truck approaches. Salvage and survey objectives advance from perimeter stops to HQ and pay once per site. A burnt vehicle marks the recorder pickup. Perimeter stops favor gate approaches and require flat, clear stopping space. Advanced weapon purchases share blueprint IDs across the shops that sell them. Mk2 HQ research requires a far-site blueprint. The campaign seed shuffles hiding spots beside named buildings and landmark props. Every unclaimed crate at a site is present simultaneously. Recovery contracts and revealed-site purchase hints name the relevant landmark.
+
 ## Phase 7: missions board (idea 7)
-- At HQ (Штаб, `CommandCenter`): 3 contracts at a time, built from live POI states: clear an infested POI, rescue survivors, recover a prototype, hold an outpost against a raid, raze a POI (rewarded scorched earth).
+- At HQ (Штаб, `CommandCenter`): 3 contracts at a time, built from live POI states: clear an infested POI, rescue survivors, recover a prototype, and hold an outpost. HQ withdraws demolition contracts on load. Clearance requires the settlement to remain below the ruin threshold.
 - Generic `Quests/Mission*.cs` (type, target site, goal, reward, expiry) reusing the StartQuest HUD style; StartQuest stays as is.
 - Last, because it needs phases 1-6 to have things to ask for.
 
@@ -99,13 +105,18 @@ None right now.
 | Ambush | Arms on entry, springs 6 s later; 3 doors 25-90 m away, 2 + kind/2 soldiers each, + nearby groups roused; 300 s cooldown | Play test: instant spawn at 10 m killed a fresh truck in 2 s |
 | Sight | Buildings block ant sight in POIs past 18 m (raycast on Scenery, cached 0.4 s) | |
 | Pumps | Town/factory, in front of a garage block; 200 L/day; shootable, explodes (14 m, 260 dmg) | |
-| Caches | Part ids `weapon_*`, cheapest weapon at the POI nearest to base; building stage 2+ opens it; never in the pump building | Twins locked through `upgradeOf` |
+| Caches | Weapon, truck-part and research blueprints share village slots as evenly as valid landmarks allow. Common blueprints are placed nearer the base and rarer ones farther out. Other sites take overflow only when village anchors run out. Break the wooden crate and collect the blueprint to unlock purchases. Outer crates cycle through six seeded designs shared by both loot categories. The revealed toolbox or military case uses card rarity colors based on the blueprint’s base price within its category. Mk2 research uses gold. | The first paid truck-part tier and already installed parts remain available. |
 | Lost outpost | Becomes Cleared (not Infested), rebuild 400 vs 800 bio | Ants on the spot then settle normally |
 | Outposts | Also on Neutral sites; tier 2 (second tower, +600 HP) bought in the base window | |
 | Outpost siege | Raids from hills within 2200 m every 360-600 s; drain 1.5 HP/s per ant within 22 m; off-screen tower kills 1 ant / 6 s / tower within 40 m; real tower 12 dmg / 0.4 s | Play test: with 70 m off-screen kills nothing reached it; with drain 3, 14 ants took it in 30 s |
 | Ammo at outposts | Garage in ammo-only mode (no hangar, no other pages, no part markers) | Reuses the belt shop |
-| Missions | Accept buttons in the base window (max 2 accepted, 3 offers), reward paid wherever the truck is | No board object needed |
-| Survivors | Signal every 1500-2400 s (first at 900 s), waits up to 300 s for night; stand 25 s within 22 m below 3 m/s; rescue rouses ants + a raid; lost on truck death | |
+| Missions | Accept buttons in base/Journal (max 2 accepted HQ contracts, 3 offers); survivor signals are automatic tasks outside that quota | Reward paid wherever the truck is |
+| Survivors | Signal every 1500-2400 s (first at 900 s), waits up to 300 s for night; stand 25 s within 22 m below 3 m/s; rescue rouses ants + a raid; lost on truck death | Automatic accepted rescue; expiry/death ends the task |
+
+## Rescue navigation
+- Survivor signals are accepted automatically and appear once in the Journal without consuming either HQ contract slot; restored legacy offers migrate to accepted. Orphaned saved rescue tasks are removed before the active signal task is restored. The pickup task timer matches the 10-minute signal; boarding starts a separate 15-minute delivery window.
+- Journal/map targets use the exact pickup point at the building, then the base after boarding. Within 250 m, the contextual hint shows distance and compass direction.
+- The selected roof stays lit red for the whole event, and its sky flare repeats every 45 s. Stop within 22 m of the pickup point below 3 m/s for 25 s.
 
 ## Known gaps
 - All props are primitives (pump, crate, flare, sandbags, tower, mounds); Blender rows 38-42.
@@ -116,6 +127,8 @@ None right now.
 Rows 38-42 in Docs/Blender/REQUESTS.md: infested dressing, fuel pump (+ wreck), weapon cache crate, survivor flare + figures, outpost kit (sandbags, watchtower with gun, flag, lamp). All placeholders now.
 
 ## Implementation log
+- 2026-11-15: `TownSystem.Begin` resolves plain village names through `MapNames.Village` in baked village order, matching `MapIntel.EnsurePlaces`. Notifications, missions and outpost labels now use the existing map names; site indices and saves are unchanged. Compiled; read-only Editor check confirmed matching order for all 63 villages and the name formatter. No new console errors; no Play Mode or save access.
+- 2026-11-15: `TownSystem.Missions.cs` excludes survivor offers from generic stale-offer refresh (their lifetime differs from normal contracts) and reconstructs a missing offer for a restored live signal. Compiled; isolated Editor checks passed for restore, refresh, acceptance, HUD task data, and tracking aboard. No Play Mode/UI test.
 - 2026-11-03: plan written.
 - 2026-11-03: user answers recorded (rocket caches instead of new items, perks, outpost services, retake yes, Hardcore parked).
 - 2026-11-03: phases 0-7 built (Towns/*.cs, hooks listed above). Offline Roslyn compile, then play-tested in slot 3: 10 sites, pumps refuel, cache unlocks buying (ids fixed to `weapon_*`), outpost repair/refuel/ammo shop, a raid takes an outpost, survivors rescued + delivered (Mechanic heals 1%/10 s), Recover mission pays, clearing pays, base tabs render. Fixes from the test: ambush delay/distance, outpost drain/tower tuning, cache never shares the pump building, ammo-only garage hides other pages, debug clear overkills hills.
@@ -147,3 +160,5 @@ Rows 38-42 in Docs/Blender/REQUESTS.md: infested dressing, fuel pump (+ wreck), 
 - 2026-11-10: delivering a group of N survivors now gives N perks (the group's perk plus N-1 random) with N toasts in turn (`GameUI.ShowToastQueue`, 7 s each); was one perk per group. Not play-tested.
 
 - 2026-11-13: wild larva brood (`Raid.stand`) never retreats and engages the nearest truck within the raid leash (was 120 m, no Engage), so hatched ants no longer idle/flee.
+
+- Verification 2026-11-16: Editor compilation and focused edit-mode checks passed for wrong-site rescue restoration, pickup expiry, duplicate registration, delivery deadline, expired signals and orphan tasks. End-to-end rooftop pickup was not play-tested.

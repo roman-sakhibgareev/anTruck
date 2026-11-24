@@ -9,11 +9,11 @@ public enum PauseReason { None = 0, LevelUp = 1, Menu = 2, Escape = 4, Defeat = 
 
 // Game flow: main menu → start (new or loaded) → play → truck death → new truck at the base.
 // The world (anthills, base storage, game time) is shared and keeps going across truck deaths;
-// everything on a truck (parts, cards, level, cargo) is lost with it. Players are a list
+// equipment and cargo are lost with a truck; earned level, XP and cards survive. Players are a list
 // (one local player for now, no networking); each owns a truck. Trucks act through their
 // TruckCommands / TruckActions, kills reward the truck that made them. Autosaves on entering
 // the base, after garage purchases, after death, every 5 minutes of play and on quit.
-public class GameManager : MonoBehaviour
+public partial class GameManager : MonoBehaviour
 {
     // What the player lost with the truck, for the death screen.
     public class DeathReport
@@ -240,6 +240,12 @@ public class GameManager : MonoBehaviour
         if (actions == TruckActions.None) return;
         if ((actions & TruckActions.Respawn) != 0 && truck.Health.IsDead) RespawnTruck(truck);
         if (!truck.IsAlive) return;
+        if (truck.State.convoyEscaping)
+        {
+            if ((actions & TruckActions.Flip) != 0) FlipTruck(truck);
+            if ((actions & TruckActions.Interact) != 0) baseController.TryOpenGate(truck);
+            return;
+        }
         if ((actions & TruckActions.Flip) != 0) FlipTruck(truck);
         if ((actions & TruckActions.Board) != 0 && truck == localTruck && hiddenTrucks != null) hiddenTrucks.HandleBoard(truck);   // wild trucks: Q climbs in (HIDDEN_TRUCKS.md)
         if ((actions & TruckActions.Interact) != 0 && truck == localTruck)
@@ -285,6 +291,7 @@ public class GameManager : MonoBehaviour
         if (GameTime < nextSnap) return;
         nextSnap = GameTime + SessionLog.SnapInterval;
         var tr = localTruck;
+        SessionLog.Tick(tr);
         if (tr == null || !tr.IsAlive || anthills == null) return;
         SessionLog.Event("snap", SessionLog.At(tr.transform.position,
             "spd", tr.Speed, "hp", tr.Health.Current, "level", tr.Experience != null ? tr.Experience.Level : 0,
@@ -355,7 +362,9 @@ public class GameManager : MonoBehaviour
             SceneManager.LoadScene(SceneManager.GetActiveScene().name);
             return;
         }
-        NewGame();
+        // The slot picker is explicit: replacing an autosave must keep the selected slot.
+        SaveSystem.Delete();
+        StartGame(false);
     }
 
     public void ContinueGame(int slot)
@@ -395,11 +404,7 @@ public class GameManager : MonoBehaviour
             loaded = true;
             savedSpots = data.hiddenTrucks;
             ApplySave(data);
-            MapDestructibles.ResetWorld(data.destroyedProps);
-            TruckWreck.ResetWorld(data.wrecks, localTruck.Chassis);
-            PoiSystem.ResetWorld(data.poiBuildings);
-            SecretSites.ResetWorld(data.secretPopped ?? new int[0]);
-            towns.Begin(data.towns);
+            RestoreSavedWorld(data);
         }
         else
         {
@@ -415,6 +420,7 @@ public class GameManager : MonoBehaviour
             baseController.SetState(new BaseState());
             Defense.ResetAll();
             Stats = new WorldStats();
+            BossSystem.Instance?.Restore(null);
             localTruck.SetState(new TruckState());
             localTruck.SetId(EntityIds.Next());
             LocalPlayer = new PlayerState { id = EntityIds.Next(), name = localPlayerName, isLocal = true, truck = localTruck.State };
@@ -432,7 +438,15 @@ public class GameManager : MonoBehaviour
         biomass.SetSeed(Seed);
         upgrades.SetSeed(Seed);
         PlaceTruckAtBase(localTruck);
+        if (localTruck.State.convoyEscaping)
+        {
+            localTruck.transform.SetPositionAndRotation(localTruck.State.convoyPosition, localTruck.State.convoyRotation);
+            localTruck.Body.position = localTruck.State.convoyPosition;
+            localTruck.Body.rotation = localTruck.State.convoyRotation;
+        }
         SetTruckActive(localTruck, true);
+        if (localTruck.State.convoyEscaping) localTruck.Weapons.SetFiring(false);
+        upgrades.QueueUnclaimedSuperCards();
         if (hiddenTrucks != null) hiddenTrucks.Arrange(savedSpots);
         if (!loaded && hiddenTrucks != null) Save(true);   // the first save above ran before the spots were rolled
         if (cameraFollow != null) cameraFollow.target = localTruck.transform;
@@ -443,18 +457,15 @@ public class GameManager : MonoBehaviour
         SetPause(PauseReason.Menu, false);
     }
 
-    BaseState CaptureBase()
-    {
-        Defense.Capture(baseController.State);
-        return baseController.State;
-    }
+    // Save capture/restore mappings: GameManager.Persistence.cs.
 
     // Automatic saves (timer, quit, base entry...) take the first free slots in the list (two at most, then the older one is rewritten).
     // toCurrentSlot = true writes the current manual slot instead (the first save of a new game, debug).
     public bool Save(bool toCurrentSlot = false)
     {
+        // Preserve pre-death saves, including when quitting from the death screen.
         // A lost game is not saved (its file was deleted at the defeat).
-        if (!IsStarted || IsDefeated) return false;
+        if (!IsStarted || IsDefeated || IsTruckDead) return false;
         // A garage preview is never saved: put the bought loadout back first.
         if (garage != null) garage.CancelPreview();
         bool asAuto = false;
@@ -483,112 +494,6 @@ public class GameManager : MonoBehaviour
 #else
         Application.Quit();
 #endif
-    }
-
-    SaveData CreateSaveData()
-    {
-        var data = new SaveData
-        {
-            version = SaveSystem.Version,
-            seed = Seed,
-            gameTime = GameTime,
-            clockOffsetHours = DayNightCycle.Instance != null ? DayNightCycle.Instance.debugOffsetHours : 0f,
-            forcedWeather = WeatherSystem.Instance != null && WeatherSystem.Instance.forced.HasValue ? (int)WeatherSystem.Instance.forced.Value : -1,
-            level = localTruck.Experience != null ? localTruck.Experience.Level : 1,
-            difficulty = (int)Difficulty.Current,
-            nextEntityId = EntityIds.Peek,
-            playerBase = CaptureBase(),
-            bosses = BossSystem.Instance != null ? BossSystem.Instance.Capture() : null,
-            stats = Stats,
-            world = anthills.CaptureState(),
-            fog = FogOfWar.Encode(),
-            mapIntel = MapIntel.Encode(),
-            quest = StartQuest.Capture(),
-            destroyedProps = MapDestructibles.CaptureDestroyed(),
-            wrecks = TruckWreck.Capture(),
-            poiBuildings = PoiSystem.Capture(),
-            secretPopped = SecretSites.CapturePopped(),
-            towns = towns != null ? towns.Capture() : null,
-            hiddenTrucks = hiddenTrucks != null ? hiddenTrucks.CaptureSpots() : null,
-        };
-        foreach (var p in players)
-        {
-            // A dead truck is saved as the fresh one that will replace it.
-            var truck = TruckOfPlayer(p.id);
-            var copy = JsonUtility.FromJson<TruckState>(JsonUtility.ToJson(p.truck));
-            if (copy.dead && truck != null)
-            {
-                copy.dead = false;
-                copy.health = truck.Stats.MaxHealth;
-            }
-            data.players.Add(new PlayerState { id = p.id, name = p.name, truck = copy });
-        }
-        return data;
-    }
-
-    void ApplySave(SaveData data)
-    {
-        TargetModes.Current = TargetMode.Closest;
-        Seed = data.seed;
-        Difficulty.Current = Difficulty.Sanitize(data.difficulty);
-        GameTime = data.gameTime;
-        if (DayNightCycle.Instance != null) DayNightCycle.Instance.debugOffsetHours = data.clockOffsetHours;
-        if (WeatherSystem.Instance != null)
-        {
-            WeatherSystem.Instance.forced = data.forcedWeather >= 0 ? (WeatherType)data.forcedWeather : (WeatherType?)null;
-            WeatherSystem.Instance.Snap();
-        }
-        EntityIds.Restore(data.nextEntityId);
-        if (BossSystem.Instance != null) BossSystem.Instance.Restore(data.bosses);
-        baseController.SetState(data.playerBase);
-        Defense.Restore(baseController.State);
-        Stats = data.stats ?? new WorldStats();
-        anthills.RestoreState(data.world, data.seed);
-        FogOfWar.Restore(data.fog);
-        MapIntel.Restore(data.mapIntel);
-        StartQuest.Restore(data.quest, anthills);
-
-        players.Clear();
-        players.AddRange(data.players);
-        if (players.Count == 0) players.Add(new PlayerState { id = EntityIds.Next(), name = localPlayerName });
-        // Single local player for now: the first saved player is this client.
-        LocalPlayer = players[0];
-        LocalPlayer.isLocal = true;
-        localTruck.PlayerId = LocalPlayer.id;
-        RestoreTruck(localTruck, LocalPlayer.truck);
-    }
-
-    void RestoreTruck(TruckEntity truck, TruckState state)
-    {
-        truck.SetId(state.truckId != 0 ? state.truckId : EntityIds.Next());
-        truck.SetState(state);
-        // Selecting the chassis refits the mounts and syncs the (still empty, right after a scene
-        // load) loadout into the state: take what was saved first.
-        var parts = state.parts;
-        // Old global Optics slot (before per-weapon optics): refund the bought tier into the base storage and drop it.
-        int opticsAt = (int)PartSlot.Optics;
-        if (parts != null && opticsAt < parts.Length && !string.IsNullOrEmpty(parts[opticsAt]))
-        {
-            int refund = WeaponOptics.LegacyRefund(parts[opticsAt]);
-            if (refund > 0) baseController.Storage += refund;
-            parts[opticsAt] = null;
-        }
-        var weaponIds = state.weapons;
-        int mountSet = state.mountSet, ownedSets = state.ownedMountSets;
-        var stockIds = state.weaponStockIds;
-        var stockCounts = state.weaponStockCounts;
-        int trailerCount = state.trailers;
-        var trailerIds = state.trailerWeapons;
-        var trailerHealth = state.trailerHealth;
-        var trailerArmor = state.trailerArmor;
-        var trailerArmorHits = state.trailerArmorHits;
-        float armorHits = state.armorHits;   // a chassis switch below would unpark another value
-        if (truck.Chassis != null) truck.Loadout.SelectChassisForRestore(truck.Chassis, state.modelId);   // keeps the parked trucks as saved
-        truck.Loadout.Restore(parts, weaponIds, mountSet, ownedSets, stockIds, stockCounts, trailerCount, trailerIds, trailerHealth, trailerArmor, trailerArmorHits);
-        state.armorHits = armorHits;
-        truck.Stats.RefreshCards();
-        truck.Health.Restore(state.health);
-        if (truck.Ammo != null) truck.Ammo.MigrateIfNeeded();   // old ammo packs -> belts (AMMO_BELT.md)
     }
 
     public void QuitToMenu()
@@ -632,7 +537,7 @@ public class GameManager : MonoBehaviour
         Sfx.Play(Sfx.Id.TruckDeath, truck.transform.position);
         StructureViews.Burst(truck.transform.position + Vector3.up, 2.5f, FirstMaterial(truck), 25);
         // A burnt copy stays where it died (TRUCK_WRECKS.md); built before the truck's renderers are hidden.
-        TruckWreck.SpawnFrom(truck);
+        var wreck = TruckWreck.SpawnFrom(truck);
 
         // A truck nobody drives (debug dummy) just disappears.
         if (truck.PlayerId == 0)
@@ -642,6 +547,7 @@ public class GameManager : MonoBehaviour
         }
 
         bool local = truck == localTruck;
+        if (TryStartLastConvoy(truck, wreck)) return;
         if (local) Streak.Reset();
         Stats.deaths++;
         Stats.longestLife = Mathf.Max(Stats.longestLife, truck.State.lifetime);
@@ -667,14 +573,18 @@ public class GameManager : MonoBehaviour
         }
         SetTruckActive(truck, false);
 
-        // Everything on the truck is gone right away, so quitting on the death screen is safe.
+        // Reset the lost loadout in memory; pre-death saves remain available until play resumes.
         // Installed weapons go with it; weapons in storage stay owned (GARAGE_WEAPONS.md).
         truck.Loadout.LoseInstalledWeapons(report.weaponsLost, report.weaponsKept);
         if (truck.Ammo != null) truck.Ammo.OnDeath();   // bought belt slots stay only for weapon types still in storage
         WeaponOptics.OnDeath(truck.State, truck.Loadout);
+        truck.State.superCard = truck.State.superMore = truck.State.superPierce = truck.State.superBreath = 0;
+        truck.State.superOffered = truck.State.super2Offered = truck.State.slotDiscount = false;
+        truck.State.supa55 = 0;
+        truck.State.convoyUsed = false;
+        truck.State.falseConvoyCooldown = 0f;
         ResetTruck(truck);
         report.storage = baseController.Storage;
-        Save();
         if (local) ui.ShowDeath(report);
     }
 
@@ -696,12 +606,19 @@ public class GameManager : MonoBehaviour
         truck.State.lifetime = 0f;
         PlaceTruckAtBase(truck);
         SetTruckActive(truck, true);
-        if (truck == localTruck) ui.HideDeath();
+        if (truck == localTruck)
+        {
+            ui.HideDeath();
+            upgrades.QueueUnclaimedSuperCards();
+        }
     }
 
-    // Fresh truck state (the truck may still be dead; Revive happens on respawn).
+    // Fresh equipment and progression after death (Revive happens on respawn).
     void ResetTruck(TruckEntity truck)
     {
+        truck.GetComponent<TruckSupaCards>()?.ClearTransient();
+        truck.State.convoyEscaping = false;
+        truck.State.scrapShield = 0f;
         truck.Stats.SetCardLevels(null);
         if (truck.Chassis != null) truck.Chassis.Select(null);
         truck.State.parkedTrucks = null;   // the other trucks' upgrades are lost too (WEAPON_PLATFORMS.md)
@@ -789,10 +706,11 @@ public class GameManager : MonoBehaviour
         float reward = 1f;
         if (ant.affixes != EliteAffix.None)
             reward += (anthills != null ? anthills.settings.eliteRewardPerAffix : 0.75f) * Elites.Count(ant.affixes);
-        reward *= Evolution.RewardMult(ant.tier);   // green x1.1, blue x1.2, red x1.3, black x1.5
+        float xpReward = reward * Evolution.XpMult(ant.tier);
+        reward *= Evolution.RewardMult(ant.tier);   // biomass scales separately from endgame XP
         // One bio orb (kill reward + any loot the thief carried) and one XP orb per ant.
         int bioDrop = Mathf.RoundToInt(ant.role.biomass * reward * biomass.economy.biomassDropMultiplier) + Mathf.Max(0, ant.stolen);
-        int xpDrop = Mathf.RoundToInt(ant.role.xp * reward * xpBonus * biomass.economy.xpDropMultiplier);
+        int xpDrop = Mathf.RoundToInt(ant.role.xp * xpReward * xpBonus * biomass.economy.xpDropMultiplier);
         bool wasManual = BiomassSystem.ManualDrops;
         if (ant.manualLoot) BiomassSystem.ManualDrops = true;
         SessionLog.DropSource = "kill";
@@ -801,6 +719,8 @@ public class GameManager : MonoBehaviour
         biomass.DropXp(ant.position, xpDrop);
         BiomassSystem.ManualDrops = wasManual;
         SessionLog.Event("kill", SessionLog.At(ant.position, "role", ant.Role.ToString(), "tier", ant.tier, "elite", ant.affixes != EliteAffix.None,
+            "group", ant.logGroup, "groupId", ant.logGroupId, "home", ant.logHome, "groupState", ant.logGroupState,
+            "hpMax", ant.maxHealth, "sourceKind", SessionLog.SourceKind ?? "other", "source", SessionLog.SourceId ?? "unknown",
             "killer", killerId, "mine", killer != null && killer == localTruck, "bio", bioDrop, "xp", xpDrop));
     }
 
@@ -854,7 +774,11 @@ public class GameManager : MonoBehaviour
     void OnEvolved(int tier)
     {
         if (!IsStarted) return;
-        ui.ShowToast($"Муравьи эволюционировали: {Evolution.Name(tier)}!");
+        string message = $"Муравьи эволюционировали: {Evolution.Name(tier)}!";
+        SessionLog.Event("evolution", "tier", tier, "name", Evolution.Name(tier), "message", message,
+            "rawKills", Evolution.Kills, "effectiveKills", Evolution.EffectiveKills, "hillKills", Evolution.HillKills,
+            "held", Evolution.Held);
+        ui.ShowToast(message);
         Sfx.Play2D(Sfx.Id.Evolve);
     }
 

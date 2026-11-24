@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_zu23
   slot: 1
   displayName: "\u0417\u0423-23 23 \u043C\u043C + \u041F\u041A\u0422"
-  basePrice: 600
+  basePrice: 700
   isDefault: 0
   secretOnly: 0
   visual: 0

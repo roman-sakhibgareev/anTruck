@@ -39,6 +39,8 @@ public class BaseMines : MonoBehaviour
         var f = go.AddComponent<MeshFilter>();
         var r = go.AddComponent<MeshRenderer>();
         r.sharedMaterial = defense.wallMaterial;
+        // Runtime mine meshes need the same matte material conversion as walls and thorns.
+        Ps1Style.ConvertHierarchy(go);
         r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         var b = new MaterialPropertyBlock();
         b.SetColor(BaseColorId, color);

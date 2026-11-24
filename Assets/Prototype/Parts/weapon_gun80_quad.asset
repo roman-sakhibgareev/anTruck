@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_gun80_quad
   slot: 1
   displayName: "\u041E\u0440\u0443\u0434\u0438\u0435 80 \u043C\u043C \u0441\u0447\u0435\u0442\u0432\u0435\u0440\u0451\u043D\u043D\u044B\u0439"
-  basePrice: 3900
+  basePrice: 4350
   isDefault: 0
   secretOnly: 0
   visual: 0

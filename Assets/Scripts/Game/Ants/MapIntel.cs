@@ -123,12 +123,12 @@ public static class MapIntel
         for (int i = 0; i < Memory.Count; i++)
         {
             var s = Memory[i];
-            if (!FogOfWar.VisibleRaw(s.cell)) Memory[w++] = s;
+            if (!IsRaidMarker(s) && !FogOfWar.VisibleRaw(s.cell)) Memory[w++] = s;
         }
         if (w < Memory.Count) Memory.RemoveRange(w, Memory.Count - w);
         bool seed = seedPending && anthills != null && anthills.Active;
         foreach (var s in Live)
-            if (FogOfWar.VisibleRaw(s.cell) || (seed && FogOfWar.GetIndex(s.cell))) Memory.Add(s);
+            if (FogOfWar.VisibleRaw(s.cell) || (seed && !IsRaidMarker(s) && FogOfWar.GetIndex(s.cell))) Memory.Add(s);
         if (seed) seedPending = false;
         if (Memory.Count > MaxMemory) Memory.RemoveRange(0, Memory.Count - MaxMemory);
 
@@ -164,6 +164,9 @@ public static class MapIntel
         FogOfWar.EndVision();
     }
 
+    static bool IsRaidMarker(Snap snap) =>
+        (snap.icon == MapIcon.Swarm && snap.order == 2) || (snap.icon == MapIcon.Dot && snap.order == 0);
+
     static void Add(List<Snap> list, Vector3 pos, float px, Color color, MapIcon icon, byte order = 1, float metres = 0f, float metresY = 0f, float pxY = -1f)
     {
         int cell = FogOfWar.CellOf(pos);
@@ -194,12 +197,14 @@ public static class MapIntel
             }
             BossSystem.CollectMapMarks((pos, px, col, icon) => Add(Always, pos, px, col, icon, 2));
             foreach (var f in anthills.Foragers)
-                Add(Live, f.position, 10f, f.carrying ? ForagerLoadedColor : ForagerColor, MapIcon.Swarm);
+                Add(Live, f.position, 10f, f.carrying ? ForagerLoadedColor : ForagerColor, MapIcon.Dot);
             foreach (var r in anthills.Raids)
             {
+                if (r.removed || r.Population <= 0 || !r.IsRaidSquad) continue;
+                Vector3 point = r.MapPosition;
                 float px = 10f + Mathf.Sqrt(r.Population * (r.giants ? 10f : 1f)) * 1.2f + (r.giants ? 3f * Mathf.Clamp(r.giantKind, 0, 2) : 0f);
-                if (r.Storming) Add(Live, r.position, px * 1.7f, new Color(1f, 0.1f, 0.1f, 0.35f * pulse), MapIcon.Dot, 0);
-                Add(Live, r.position, px, r.giants ? GiantColor(r.giantKind) : r.Storming ? SiegeColor : RaidColor, MapIcon.Swarm, 2);
+                if (r.Storming) Add(Live, point, px * 1.7f, new Color(1f, 0.1f, 0.1f, 0.35f * pulse), MapIcon.Dot, 0);
+                Add(Live, point, px, r.giants ? GiantColor(r.giantKind) : r.Storming ? SiegeColor : RaidColor, MapIcon.Swarm, 2);
             }
         }
 
@@ -207,9 +212,12 @@ public static class MapIntel
         if (radar != null && radar.Tier > 0)
             foreach (var a in radar.Alerts)
             {
-                float px = 14f + Mathf.Sqrt(a.ants) * 1.2f;
-                Add(Always, a.pos, px * 2.2f, new Color(1f, 0.1f, 0.1f, 0.6f * pulse), MapIcon.Ring, 0);
-                Add(Always, a.pos, px, a.moving ? SiegeColor : RaidColor, MapIcon.Swarm, 2);
+                var raid = a.raid;
+                if (raid == null || raid.removed || raid.Population <= 0 || !raid.IsRaidSquad || raid.muster == null || raid.muster.phase >= 2) continue;
+                Vector3 point = raid.MapPosition;
+                float px = 14f + Mathf.Sqrt(raid.Population) * 1.2f;
+                Add(Always, point, px * 2.2f, new Color(1f, 0.1f, 0.1f, 0.6f * pulse), MapIcon.Ring, 0);
+                Add(Always, point, px, a.moving ? SiegeColor : RaidColor, MapIcon.Swarm, 2);
             }
 
         var towns = TownSystem.Instance;
@@ -302,7 +310,7 @@ public static class MapIntel
                     s.icon = (MapIcon)br.ReadByte(); s.order = br.ReadByte();
                     if ((int)s.icon >= (int)MapIcon.Count) s.icon = MapIcon.Dot;
                     s.cell = FogOfWar.CellOf(s.pos);
-                    if (s.cell >= 0) Memory.Add(s);
+                    if (s.cell >= 0 && !IsRaidMarker(s)) Memory.Add(s);
                 }
             }
         }

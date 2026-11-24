@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_atgm_fagot
   slot: 1
   displayName: "9\u041A111 \xAB\u0424\u0430\u0433\u043E\u0442\xBB"
-  basePrice: 2000
+  basePrice: 2600
   isDefault: 0
   secretOnly: 0
   visual: 0

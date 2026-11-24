@@ -15,7 +15,7 @@ MonoBehaviour:
   id: weapon_rpg_single_quad
   slot: 1
   displayName: "\u0420\u041F\u0413-7 \u0441\u0447\u0435\u0442\u0432\u0435\u0440\u0451\u043D\u043D\u044B\u0439"
-  basePrice: 2150
+  basePrice: 3450
   isDefault: 0
   secretOnly: 0
   visual: 0

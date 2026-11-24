@@ -20,8 +20,8 @@ MonoBehaviour:
   barrelReach: 1
   damage: 14
   pellets: 1
-  fireRate: 32
-  range: 60
+  fireRate: 8
+  range: 67.5
   opticsBonus: {x: 0, y: 0, z: 0}
   spread: 6.5
   turnSpeedMultiplier: 0.64000005

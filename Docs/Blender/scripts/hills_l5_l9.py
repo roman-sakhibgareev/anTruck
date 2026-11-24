@@ -164,8 +164,15 @@ def rock(bm, C, size, rng, mat=STONE, flat=False):
 
 def crater_hole(bm, P, nrm, wi, rng, open_=True):
     """Round hole like on H01-H04: raised dirt rim, funnel down into a dark pit. P on the surface."""
-    mark = len(bm.faces)
     x, y, z = frame(nrm)
+    # Remove only the surface below this rim; the funnel closes at its dark bottom.
+    cut = []
+    for face in bm.faces:
+        delta = face.calc_center_median() - P
+        if abs(delta.dot(z)) < wi * 2 and (delta.dot(x) ** 2 + delta.dot(y) ** 2) < (wi * 1.3) ** 2:
+            cut.append(face)
+    if cut:
+        bmesh.ops.delete(bm, geom=cut, context='FACES')
     n = 10
     # (radius factor, height along the normal in units of wi, material)
     ringsdef = [(2.1, -0.5, SOIL), (1.55, 0.3, SOIL), (1.15, 0.38, SOIL), (1.0, 0.1, SOIL)]

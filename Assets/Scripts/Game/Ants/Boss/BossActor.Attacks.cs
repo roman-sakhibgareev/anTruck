@@ -62,7 +62,7 @@ public partial class BossActor
         if (!attackActive)
         {
             if (recoverT > 0f) { recoverT -= dt; return true; }
-            if (!ArenaActive || target == null || globalGap > 0f) return false;
+            if (!(WorldCreature ? CombatReady : ArenaActive) || target == null || globalGap > 0f) return false;
             ChooseAttack();
             return attackActive;
         }
@@ -541,6 +541,7 @@ public partial class BossActor
                     Vector3 off = Flat(np - ArenaCenter);
                     if (off.magnitude > ArenaRadius - def.collisionRadius - 3f) np = ArenaCenter + off.normalized * (ArenaRadius - def.collisionRadius - 3f);
                 }
+                np = ConstrainWorldPosition(np);
                 TeleportTo(np);
                 atkDir = Flat(target.transform.position - np).normalized;
                 heading = atkDir;

@@ -146,7 +146,7 @@ public class JournalPanel : MonoBehaviour
         Vector3 pos = game != null && game.LocalTruck != null ? game.LocalTruck.transform.position : Vector3.zero;
         var tasks = new List<Task>();
         // The opening quest has its own HUD board (J); it is listed here too.
-        if (StartQuest.Active && !StartQuest.Completed) tasks.Add(new Task { title = "Расчистить подступы", detail = "Разрушьте гнездо и отбейте отряды захвата и сборщиков (доска на HUD, J)", mission = -1 });
+        if (StartQuest.Active && !StartQuest.Completed) tasks.Add(new Task { title = "Расчистить подступы", detail = (StartQuest.HillDone ? "Гнездо уничтожено" : "Разрушьте гнездо: " + TownSystem.LocationText(pos, StartQuest.TargetPosition)) + " · отбейте отряды захвата и сборщиков (HUD, J)", mission = -1 });
         else if (StartQuest.Active && StartQuest.FollowUpsOpen) tasks.Add(new Task { title = "Цепочка заданий", detail = "Текущее задание на доске HUD (J)", mission = -1 });
         if (towns != null)
         {
@@ -158,7 +158,8 @@ public class JournalPanel : MonoBehaviour
             {
                 if (offers[i].accepted) continue;
                 int mins = Mathf.Max(0, Mathf.CeilToInt(towns.MissionTimeLeft(offers[i]) / 60f));
-                tasks.Add(new Task { title = towns.MissionTitle(offers[i]), detail = towns.MissionText(offers[i]) + $" · +{offers[i].rewardBio} био, +{offers[i].rewardXp} опыта · {mins} мин", mission = i, offer = true });
+                string location = towns.MissionPoint(i, out var point) ? TownSystem.LocationText(pos, point) + " · " : "";
+                tasks.Add(new Task { title = towns.MissionTitle(offers[i]), detail = location + towns.MissionText(offers[i]) + $" · +{offers[i].rewardBio} био, +{offers[i].rewardXp} опыта · {mins} мин", mission = i, offer = true });
             }
         }
         var done = new List<(bool ok, string title, string detail)>();

@@ -218,8 +218,8 @@ public static class Cards
         }
     }
 
-    // Auto-repair rate as shown on cards: "0,53 HP за 30 с".
-    public static string RegenRate(float perSecond) => (perSecond * 2000f).ToString("0.0").Replace('.', ',') + "% макс. HP за 20 с";
+    // Auto-repair rate in absolute HP, shared by offers and the owned-card viewer.
+    public static string RegenRate(float perSecond) => (perSecond * 20f).ToString("0.00").Replace('.', ',') + " HP за 20 с";
 
     static string Pct(float v) => (v * 100f).ToString("0.#");
 

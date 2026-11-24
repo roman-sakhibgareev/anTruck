@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 
 // Plain game-state data, kept apart from GameObjects and visuals. Logic components change it,
 // UI only reads it, the save file stores it as is.
@@ -48,6 +48,7 @@ public class TruckState
     public int[] ammoOwnPacked;             // ... 3 bits per AmmoType = how many belt slots of that kind may be used (0..4)
     public string[] opticsKeys;             // weapon type key (WeaponOptics.Key): per-weapon optics Mk level ...
     public int[] opticsLevels;              // ... 0..3 (WEAPON_RANGES.md); null in old saves = none
+    public RescueState rescue;
     public int skillsOwned;                 // bit mask of bought SkillType (TruckSkills); old saves: 0
     public float[] skillCooldowns = new float[0];// seconds left per SkillType
     public int repairLevel;                 // Repair skill level 1..4 (always available); 0 = old save = level 1
@@ -55,13 +56,19 @@ public class TruckState
     public int[] engineStages;              // stages bought per engine (TruckEngine); null in old saves = none
     public int superCard;                   // level-25 super card taken: 0 none, 1 extra breath, 2 extra card pick per level-up, 3 bullets pierce +1 (SPECIAL_CARDS.md)
     public bool superOffered;               // the level-25 choice was shown already
-    public bool super2Offered;              // the level-55 repeat of the choice was shown already
+    public bool super2Offered;              // level-55 reward claimed (also preserves legacy repeat choices)
     public int superMore, superPierce;      // extra picks of super cards 2 / 3 taken at level 55 (the level-25 pick is superCard)
     public bool slotDiscount;               // level-55 fourth card: slot machine spins cost 25% less
     public int MoreCards => (superCard == 2 ? 1 : 0) + superMore;
     public int ExtraPierce => (superCard == 3 ? 1 : 0) + superPierce;
     public int superBreath;                 // one-time extra survive-death charge of super card 1, used after the bought charges
-    public int reviveCharges;               // survive-death charges left (GARAGE_EQUIPMENT.md), refilled in the hangar; old saves: 0
+    public int reviveCharges;               // purchased consumable survive-death charges; never refilled in the hangar
+    public int supa55;                      // 0 none, 4 slot discount, 5 Last Convoy, 6 Scrap Armour, 7 False Convoy; old rewards stay intact
+    public bool convoyEscaping, convoyUsed; // escape survives saving; one activation between successful hangar returns
+    public UnityEngine.Vector3 convoyPosition;
+    public UnityEngine.Quaternion convoyRotation;
+    public float scrapShield;              // temporary outer protection; independent of purchased plates
+    public float falseConvoyCooldown;      // game seconds, saved so loading cannot bypass the cooldown
     public ParkedTruck[] parkedTrucks;      // upgrades bought for the other trucks, kept while parked (WEAPON_PLATFORMS.md); null in old saves
 }
 
@@ -165,3 +172,4 @@ public class WorldStats
         if (role >= 0 && role < killsByRole.Length) killsByRole[role]++;
     }
 }
+

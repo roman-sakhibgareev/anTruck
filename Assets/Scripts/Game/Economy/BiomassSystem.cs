@@ -82,7 +82,7 @@ public class BiomassSystem : MonoBehaviour
     public void SetSeed(int seed) => rng = new System.Random(seed ^ 0x1B10);
 
     static bool CanCollect(TruckEntity t, bool xp) =>
-        t.IsAlive && (xp ? t.Experience != null && t.PlayerId != 0 : t.Cargo != null && !t.Cargo.IsFull);
+        t.IsAlive && !t.State.convoyEscaping && (xp ? t.Experience != null && t.PlayerId != 0 : t.Cargo != null && !t.Cargo.IsFull);
 
     // Nearest truck that can take this pickup and has it inside its (card-boosted) radius.
     TruckEntity FindCollector(Vector3 pos, bool xp, bool manual, bool magnet = false)
@@ -93,9 +93,10 @@ public class BiomassSystem : MonoBehaviour
         for (int i = 0; i < all.Count; i++)
         {
             var t = all[i];
+            if (t.State.convoyEscaping) continue;
             if (!CanCollect(t, xp)) continue;
             float radius = magnet && t.PlayerId != 0 ? 100000f : manual ? ManualPickupRadius : economy.pickupRadius * (t.Stats != null ? t.Stats.OrbPickupRadiusMultiplier : 1f);
-            if (t.Skills != null && t.Skills.MagnetActive) radius = Mathf.Max(radius, SkillInfo.MagnetRadius);   // magnet pull skill
+            if (t.Skills != null && t.Skills.MagnetActive) radius = Mathf.Max(radius, t.Skills.MagnetRadius);   // magnet pull skill
             Vector3 d = t.transform.position - pos;
             float sq = d.x * d.x + d.z * d.z;
             if (sq < radius * radius && sq < bestSq)

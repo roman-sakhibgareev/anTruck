@@ -3,7 +3,7 @@
 Status: IN PROGRESS (2026-11-01). Grass renders (scatter-mode fix), "Трава" option, 7 foliage kinds, foliage shader (distance fade + wind), crop lanes, straw ground under wheat: hedgerow shrubs and dry bushes: verified in Play Mode and benchmarked. Player builds up to 0.2.2 drew NO foliage (runtime mesh prototypes are Editor-only); fixed by baking prototype prefabs (FoliageBaker). Next: weather-driven wind.
 
 ## Where the code is
-- `Game/Map/MapGrass.cs`: runtime terrain details (tufts, dry grass, pebbles), built from `Surfaces` at scene start.
+- `Game/Map/MapGrass.cs`: runtime terrain details (tufts, dry grass, pebbles), built from `Surfaces` at scene start; base-yard exclusion snapshots the actual `BaseDefense` transform and outer wall half-extents before worker generation.
 - `Game/PerfTest.cs` `RunScenery()`: scenery benchmark (`-sceneryperf` in a player build, F1 button "Замер пейзажа (трава)"). Carries the truck kinematically along a fixed route at 40 m/s, no ants, grass off/30/50/80/120 m, moving and parked. Writes `perf_scenery.txt`.
 - `Game/Ps1WorldApplier.cs`: PS1 mode clamps detail distance to 65 m, density x0.85, and repaints wheat/sunflower fields with grass textures.
 
@@ -81,3 +81,4 @@ User: are trees, bushes and flowers Soviet-like? Make it so; everything stays de
 - 2026-11-09: Soviet colour grade for props and villages (`CountrysideProps.SovietGrade`/`SovietOverride`, muted `CountrysideBuilder.Palette`): red/orange maples, purple lilac, pink cherry, bright blue walls were candy colours. Scenery materials also double sided (single-sided FBX houses read as holes). Rebuilt and checked in Play Mode.
 
 - 2026-11-09: roads were in the terrain data and connected (audit: 61 of 63 villages reach the gate road network, Васильевка included) but the PS1 gravel tile read as grass/dirt at play time; Ps1WorldApplier.CloneLayers now brightens the Road layer (diffuseRemapMax 1.7/1.6/1.25) so roads show. Audit of Выселки and Белый Колодезь (roads nearby, not joined to the gate network) is open.
+- 2026-11-15: Removed the hardcoded +/-100 m foliage keep-out square that left a bald strip outside the 128x128 m base. Runtime generation now snapshots the real base transform and OuterHalfX/Z on the main thread and excludes only that footprint; road layers still remain bare. No scene rebuild required. Compiled; isolated muted Play Mode sampled 4330 grass tufts (4624 total details) in the formerly empty strip, zero details inside the yard and zero on roads. Terrain appearance was not visually inspected.

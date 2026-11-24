@@ -38,15 +38,18 @@ public class Experience : MonoBehaviour
 
     public void Add(int amount)
     {
+        if (State.convoyEscaping) return;
         var stats = entity != null ? entity.Stats : GetComponent<TruckStats>();
         float gained = amount * globalXpGainMultiplier * (stats != null ? stats.XpGainMultiplier : 1f) + xpRemainder;
         int whole = Mathf.FloorToInt(gained);
         xpRemainder = gained - whole;
+        SessionLog.XpGain(State.truckId, amount, whole);
         State.xp += whole;
         while (State.xp >= XpToNext)
         {
             State.xp -= XpToNext;
             State.level++;
+            SessionLog.Event("level", "truck", State.truckId, "level", State.level, "xp", State.xp, "nextXp", XpToNext);
             LeveledUp?.Invoke();
         }
     }

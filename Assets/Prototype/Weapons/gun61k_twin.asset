@@ -40,7 +40,7 @@ MonoBehaviour:
   guideTurnRate: 90
   guideCone: 35
   magazine: 20
-  reloadTime: 2.875
+  reloadTime: 2.5
   spinSpeed: 0
   coaxCount: 0
   salvo: 1

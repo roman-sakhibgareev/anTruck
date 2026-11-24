@@ -13,7 +13,7 @@ public class UpgradeSystem : MonoBehaviour
         public CardTier tier;
         public float value;
         public bool night;
-        public int super;   // 1..3 = a level-25 super card (title/description set by hand), 0 = ordinary card
+        public int super;   // saved ids: 1..3 level 25, 4..7 level 55; 0 ordinary card
         public string title;
         public string description;
 
@@ -26,6 +26,7 @@ public class UpgradeSystem : MonoBehaviour
     int pending;
     bool superPending;
     bool showing;
+    int loggedOffer;
     readonly List<Option> choices = new List<Option>();
     System.Random rng = new System.Random(5);
 
@@ -35,13 +36,19 @@ public class UpgradeSystem : MonoBehaviour
 
     static Option SuperOption(int k, string title, string text) => new Option { super = k, category = CardCategory.Firepower, tier = CardTier.Legendary, title = title, description = text };
 
-    // Level 55: the same three choices again (they stack); with 'Больше выбора' taken earlier a fourth card joins them.
+    // Separate queues keep a multi-level XP grant from replacing the level-25 offer with level 55.
     List<Option> SuperOffer()
     {
-        var list = SuperOfferBase();
-        if (Truck.State.super2Offered && Truck.State.MoreCards > 0)
-            list.Add(SuperOption(4, "Скидка на автомат", "Прокрутка игрового автомата на базе дешевле на 25% до конца игры."));
-        return list;
+        if (superPending) return SuperOfferBase();
+        var offer = new List<Option>
+        {
+            SuperOption(5, "Последний конвой", "После гибели — побег на аварийной машине. Доберитесь до ангара: опыт, карты и груз сохранятся. Грузовик и оснащение потеряны."),
+            SuperOption(6, "Броня из обломков", "Разрушенные рядом объекты дают внешний щит до 10% макс. HP. Щит защищает бронеплиты и виден на кузове. Здоровье и плиты не чинит."),
+            SuperOption(7, "Ложный конвой", "Серия сильных попаданий сбрасывает приманку на 6 с. До 12 обычных муравьёв отвлекаются. Элита и боссы невосприимчивы. Перезарядка 90 с."),
+        };
+        if (Truck.State.MoreCards > 0)
+            offer.Add(SuperOption(4, "Скидка на автомат", "Прокрутка игрового автомата на базе дешевле на 25% до конца игры."));
+        return offer;
     }
 
     static List<Option> SuperOfferBase() => new List<Option>
@@ -69,9 +76,18 @@ public class UpgradeSystem : MonoBehaviour
     {
         if (DebugOptions.NoLevelUps || GameManager.Instance.IsTruckDead) return;
         pending++;
-        if (Truck.Experience.Level >= SuperLevel && !Truck.State.superOffered) { Truck.State.superOffered = true; superPending = true; }
-        else if (Truck.Experience.Level >= SuperLevel2 && !Truck.State.super2Offered) { Truck.State.super2Offered = true; superPending = true; }
+        if (Truck.Experience.Level >= SuperLevel && !Truck.State.superOffered) superPending = true;
+        if (Truck.Experience.Level >= SuperLevel2 && !Truck.State.super2Offered) super2Pending = true;
         if (!showing) ShowNext();
+    }
+
+    public void QueueUnclaimedSuperCards()
+    {
+        superPending = Truck.Experience.Level >= SuperLevel && !Truck.State.superOffered;
+        super2Pending = Truck.Experience.Level >= SuperLevel2 && !Truck.State.super2Offered;
+        if (!superPending && !super2Pending) return;
+        pending = Mathf.Max(1, pending);
+        ShowNext();
     }
 
     public static string Title(UpgradeType type) => Cards.Title(type);
@@ -81,6 +97,7 @@ public class UpgradeSystem : MonoBehaviour
     {
         pending = 0;
         superPending = false;
+        super2Pending = false;
         showing = false;
         ui.HideLevelUp();
         GameManager.Instance.SetPause(PauseReason.LevelUp, false);
@@ -101,6 +118,8 @@ public class UpgradeSystem : MonoBehaviour
     public static List<UpgradeType> Pool(TruckEntity truck)
     {
         var pool = new List<UpgradeType>(AllKinds);
+        // Crit damage needs a crit build; otherwise it is a dead choice in an early offer.
+        if (truck != null && truck.Stats != null && truck.Stats.CritChance <= 0f) pool.Remove(UpgradeType.CritDamage);
         // Ammo cards need the matching ammo kind bought for some weapon (AMMO_BELT.md).
         var ammo = truck != null ? truck.Ammo : null;
         if (ammo != null && ammo.OwnsAny(AmmoType.Explosive)) pool.Add(UpgradeType.BlastRadius);
@@ -199,10 +218,11 @@ public class UpgradeSystem : MonoBehaviour
     void ShowNext()
     {
         // Offers with a card of an auto-picked category are taken on the spot, without pausing.
-        if (superPending && pending > 0)
+        if ((superPending || super2Pending) && pending > 0)
         {
             choices.Clear();
             choices.AddRange(SuperOffer());
+            loggedOffer = SessionLog.CardOffer(choices, Truck);
             showing = true;
             GameManager.Instance.SetPause(PauseReason.LevelUp, true);
             ui.ShowLevelUp(choices, Choose, pending);
@@ -212,9 +232,11 @@ public class UpgradeSystem : MonoBehaviour
         {
             choices.Clear();
             choices.AddRange(RollOffer(3 + Truck.State.MoreCards));   // super card 2: a fourth card at every level-up
+            loggedOffer = SessionLog.CardOffer(choices, Truck);
             int auto = AutoPickIndex(choices, GameSettings.CardAutoPickMask);
             if (auto < 0) break;
             var o = choices[auto];
+            SessionLog.CardChoice(loggedOffer, auto, true);
             Truck.Stats.ApplyPick(o.Pick);
             pending--;
             ui.ShowToast($"Автовыбор: {o.title} ({Cards.TierName(o.tier)})");
@@ -235,16 +257,23 @@ public class UpgradeSystem : MonoBehaviour
     {
         if (!showing || GameManager.Instance.IsTruckDead || index < 0 || index >= choices.Count) return;
         var picked = choices[index];
+        SessionLog.CardChoice(loggedOffer, index, false);
         if (picked.super > 0)
         {
-            // Level 25 sets superCard (old saves keep working); the level-55 repeat adds on top.
-            bool second = Truck.State.super2Offered;
-            if (picked.super == 4) Truck.State.slotDiscount = true;
-            else if (!second) Truck.State.superCard = picked.super;
-            else if (picked.super == 2) Truck.State.superMore++;
-            else if (picked.super == 3) Truck.State.superPierce++;
-            if (picked.super == 1) Truck.State.superBreath++;
-            superPending = false;
+            if (picked.super >= 4)
+            {
+                Truck.State.supa55 = picked.super;
+                if (picked.super == 4) Truck.State.slotDiscount = true;
+                Truck.State.super2Offered = true;
+                super2Pending = false;
+            }
+            else
+            {
+                Truck.State.superCard = picked.super;
+                Truck.State.superOffered = true;
+                if (picked.super == 1) Truck.State.superBreath++;
+                superPending = false;
+            }
             ShowNext();
             return;
         }

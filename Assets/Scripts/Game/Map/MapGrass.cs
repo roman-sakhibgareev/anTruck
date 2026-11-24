@@ -112,6 +112,11 @@ public class MapGrass : MonoBehaviour
         var rng = new System.Random(5);
         const int slice = 128;
         Vector3 origin = terrain.transform.position, size = data.size;
+        // Snapshot Unity objects on the main thread; density slices run on a worker.
+        // The old +/-100 m exclusion left a broad bald strip outside the 128 m base.
+        var defense = BaseDefense.Instance;
+        Matrix4x4 worldToBase = defense != null ? defense.transform.worldToLocalMatrix : Matrix4x4.identity;
+        Vector2 baseHalf = defense != null ? new Vector2(defense.OuterHalfX, defense.OuterHalfZ) : Vector2.zero;
         int[][,] Compute(int z0)
         {
             int rows = Mathf.Min(slice, res - z0);
@@ -121,7 +126,8 @@ public class MapGrass : MonoBehaviour
             for (int x = 0; x < res; x++)
             {
                 var w = new Vector3(origin.x + x / (float)(res - 1) * size.x, 0f, origin.z + (z0 + z) / (float)(res - 1) * size.z);
-                if (Mathf.Abs(w.x) < 100f && Mathf.Abs(w.z) < 100f) continue;   // the base
+                Vector3 local = worldToBase.MultiplyPoint3x4(w);
+                if (Mathf.Abs(local.x) < baseHalf.x && Mathf.Abs(local.z) < baseHalf.y) continue;
                 Fill(L, z, x, Surfaces.RawLayer(x, z0 + z), w, rng);
                 Bushes(L, z, x, z0 + z, w, rng);
             }

@@ -5,7 +5,8 @@ Status: implemented and play-tested 2026-11-03 (launch, siren, missile camera, b
 ## Where the code is
 - `Base/CommandCenter.cs`: state, placeholder building (bunker, radar dish, antenna, silo hatch), launch, flight, blast, debug helpers.
 - `Base/NukeFx.cs`: flash, shockwave, mushroom cloud, fire/smoke, scorch mesh, siren, trail.
-- `Base/NukeCam.cs`: missile follow camera (K in flight); `CameraFollow.LateUpdate` hands the camera to it while active.
+- `Base/NukeCam.cs`: missile follow camera (K in flight); `CameraFollow.LateUpdate` hands the camera to it while active. `CommandCenter.StrikeInProgress` includes cluster carriers and bomblets.
+- Nuclear shockwave building damage: `NukeFx.StepBlast` tracks buildings hit per blast; `PoiSystem.Shockwave` checks the expanding front against footprints; `PoiBuilding.Shockwave.cs` advances standing sections one stage through the normal effects and HP save path.
 - Siren clip: `Resources/Sfx/nuke_siren.ogg` (public domain, see SFX_AND_LICENSES.md); the old synthesized siren stays as fallback.
 - `Ants/AnthillSystem.Nuke.cs`: hill and ant group damage in radius.
 - `Base/BaseUpgrades.cs`: constants (prices, cooldown, radius). `Core/WorldActions.cs`: `TryBuildCommandCenter`, `TryBuyWarhead`, `TryLaunchNuke`.
@@ -37,6 +38,8 @@ Status: implemented and play-tested 2026-11-03 (launch, siren, missile camera, b
 - Base is never in radius, so no base damage.
 
 ## Implementation log
+
+- 2026-11-15: Cluster camera now survives the Mk2 split, allows toggling during carrier/bomblet flight, and waits 14 seconds after the final impact before returning. Nuclear (Mk1/Mk2) shockwaves hit each POI building once as the visible front passes, advancing every standing section exactly one destruction stage; immediate blast damage remains separate. The final rim is included on slow frames. Implemented and compiled; not play-tested.
 - 2026-10-28: first implementation (uncompiled).
 - 2026-11-03: play-tested. Siren replaced with a recorded public-domain siren; missile camera (K in flight, NukeCam.cs); cooldown rush for bio (Штаб tab). Tested: siren plays and fades, camera follows, parks ~740 m away at ~350 m height and frames the mushroom, returns to the truck; rush at 450 s left cost 675 bio and zeroed the cooldown. UiAudit: the rush card has only the findings every BaseWindow card has (card helper sizes 26/23/<size=21>, pre-UI-rules).
 

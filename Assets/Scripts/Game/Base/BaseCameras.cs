@@ -11,6 +11,18 @@ public class BaseCameras : MonoBehaviour
     public static BaseCameras Instance { get; private set; }
     public static bool Active { get; private set; }
 
+    public static bool TryGetViewpoint(out Vector3 position)
+    {
+        var self = Instance;
+        if (Active && self != null && self.Count > 0)
+        {
+            position = self.EyePosition(self.Installed(index));
+            return true;
+        }
+        position = default;
+        return false;
+    }
+
     struct Mount
     {
         public string name;
@@ -19,8 +31,10 @@ public class BaseCameras : MonoBehaviour
         public float yaw;           // degrees, 0 = north (+z), clockwise
     }
 
-    const float PoleHeight = 9f;
-    const float Inset = 6f;         // metres inside the inner wall face
+    const float PoleHeight = 16f;
+    const float Inset = 1f;         // metres inside the inner wall face
+
+    const float MountPitch = 40f;   // look down at attackers along the wall foot
 
     // Cycle order runs round the base. Tier 1 = the four corners, tier 2 adds the gates and the middle of the long sides.
     Mount[] mounts;
@@ -158,7 +172,7 @@ public class BaseCameras : MonoBehaviour
         var m = self.Installed(index);
         Vector3 p = self.EyePosition(m);
         t.position = p;
-        t.rotation = Quaternion.Euler(14f + panPitch, self.WorldYaw(m) + panYaw, 0f);
+        t.rotation = Quaternion.Euler(MountPitch + panPitch, self.WorldYaw(m) + panYaw, 0f);
         return true;
     }
 
@@ -232,7 +246,7 @@ public class BaseCameras : MonoBehaviour
             var head = new GameObject("Head").transform;
             head.SetParent(post, false);
             head.localPosition = new Vector3(0f, PoleHeight + 0.4f, 0f);
-            head.localRotation = Quaternion.Euler(14f, 0f, 0f);
+            head.localRotation = Quaternion.Euler(MountPitch, 0f, 0f);
             headList.Add(head);
             Prim(PrimitiveType.Cube, "Body", head, new Vector3(0f, 0f, 0.1f), new Vector3(0.55f, 0.5f, 1.1f), steel);
             Prim(PrimitiveType.Cylinder, "Lens", head, new Vector3(0f, 0f, 0.72f), new Vector3(0.36f, 0.08f, 0.36f), dark).transform.localRotation = Quaternion.Euler(90f, 0f, 0f);

@@ -1,13 +1,10 @@
-using System.Collections.Generic;
-using System.Reflection;
 using UnityEngine;
 using UnityEngine.Rendering;
 using UnityEngine.Rendering.RenderGraphModule;
 using UnityEngine.Rendering.RenderGraphModule.Util;
 using UnityEngine.Rendering.Universal;
 
-// PS1 full-screen post (stage 4). A ScriptableRendererFeature injected into every renderer of the active URP
-// asset at runtime (reflection on ScriptableRendererData), so PC_RPAsset / PC_Renderer files stay untouched.
+// PS1 full-screen post (stage 4). Stored as a persistent renderer subasset by Ps1PostFeatureSetup.
 // Runs after URP post-processing on game + menu cameras; screen-space overlay UI is drawn later and stays clean.
 // Values live in Ps1Style (PostIntensity etc.). Plan: Docs/Design/PS1_STYLE.md
 public class Ps1PostFeature : ScriptableRendererFeature
@@ -17,6 +14,10 @@ public class Ps1PostFeature : ScriptableRendererFeature
 
     public override void Create()
     {
+        // URP can call Create again after validation or a renderer rebuild.
+        CoreUtils.Destroy(mat);
+        CoreUtils.Destroy(nvgMat);
+        mat = nvgMat = null;
         var sh = Shader.Find("Ps1/Post");
         if (sh != null) mat = CoreUtils.CreateEngineMaterial(sh);
         pass = new Pass { renderPassEvent = RenderPassEvent.AfterRenderingPostProcessing };
@@ -61,30 +62,4 @@ public class Ps1PostFeature : ScriptableRendererFeature
         }
     }
 
-    // ---- runtime injection ----
-    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-    static void Inject()
-    {
-        var asset = GraphicsSettings.currentRenderPipeline as UniversalRenderPipelineAsset;
-        if (asset == null) return;
-        var flags = BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public;
-        var listF = typeof(UniversalRenderPipelineAsset).GetField("m_RendererDataList", flags);
-        var datas = listF?.GetValue(asset) as ScriptableRendererData[];
-        if (datas == null) return;
-        var featF = typeof(ScriptableRendererData).GetField("m_RendererFeatures", flags);
-        var mapF = typeof(ScriptableRendererData).GetField("m_RendererFeatureMap", flags);
-        var dirty = typeof(ScriptableRendererData).GetMethod("SetDirty", flags);
-        foreach (var d in datas)
-        {
-            if (d == null || featF == null) continue;
-            var feats = featF.GetValue(d) as List<ScriptableRendererFeature>;
-            if (feats == null || feats.Exists(f => f is Ps1PostFeature)) continue;
-            var nf = CreateInstance<Ps1PostFeature>();
-            nf.name = "Ps1Post";
-            nf.Create();
-            feats.Add(nf);
-            (mapF?.GetValue(d) as List<long>)?.Add(0L);
-            dirty?.Invoke(d, null);
-        }
-    }
 }

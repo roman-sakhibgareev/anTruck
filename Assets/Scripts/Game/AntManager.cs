@@ -47,7 +47,9 @@ public partial class AntManager : MonoBehaviour
         public float queenSpawnTimer;   // queen: until she next lays defenders
         public float actionTimer;       // attack animation playing: the ant stands still
         public float flashTimer;
-        public float pendingDt;         // time of the think frames this ant skipped (far-ant think throttle)
+        public float pendingDt;         // elapsed time since the last behaviour decision
+        internal Intent cachedIntent;
+        internal int cachedIntentFrame = -1;
         public float rammedTimer;
         public Vector3 shove;           // thrown aside by a dozer blade (DOZER.md), m/s, decays
         public float emergeTimer;      // coming out of an anthill entrance
@@ -57,6 +59,8 @@ public partial class AntManager : MonoBehaviour
         public bool queenGuard;         // laid by the queen on the field: guards her to the death (QueenGuardIntent)
         public bool alive;
         public bool dummy;   // test dummy: stands still, takes hits (numbers, status effects) but never loses health
+        public double dummyDamageReceived; // Post-defense damage, retained without subtracting dummy health.
+        public int dummyHitsReceived;
         public BossActor boss;   // set on a boss puppet (BOSSES.md): driven by BossActor, not by the ant AI
         public bool escort;      // boss escort: keeps fighting while the rest of the world is frozen
         public BossGuardDef guard;       // boss guard kind (themed look + name), null for normal ants
@@ -64,6 +68,9 @@ public partial class AntManager : MonoBehaviour
         public bool frozen;      // frozen by a boss fight (skips its update)
         public int index;
         public AntGroup group;
+        // Captured before death detaches the group (including queen/group callbacks).
+        public string logGroup, logGroupState;
+        public int logGroupId, logHome;
         // Animation
         public int animState = -1;
         public float corpseAge;
@@ -121,6 +128,7 @@ public partial class AntManager : MonoBehaviour
         public int poisonStacks, fireStacks;
         public float poisonUntil, fireUntil, dotTick;
         public int dotSource;
+        public string fireLogKind, fireLogId, poisonLogKind, poisonLogId;
         public float stunUntil, slowUntil;      // electric stun / frozen slow end times
         public int chatterSound = -1;           // Sfx.PlayStoppable handle; cut off when the ant dies
         public float bleedUntil, dazeUntil, bleedTick;   // truck skills (SKILLS.md): bleeding DoT, dazed (slowed)
@@ -202,7 +210,7 @@ public partial class AntManager : MonoBehaviour
     [Tooltip("Turn rate while walking / running, as a multiple of the role's turn speed.")]
     public float movingTurnFactor = 2f;
     public float acceleration = 12f;
-    [Tooltip("How hard overlapping ants push each other apart (1/s).")]
+    [Tooltip("How strongly ants steer away from crowded neighbours (1/s).")]
     public float separationStrength = 4f;
     [Tooltip("Ants of one marching / fighting group keep this many times their body size apart (1 = only no overlap).")]
     public float groupSpacing = 3f;
@@ -535,10 +543,7 @@ public partial class AntManager : MonoBehaviour
                     continue;
                 }
                 if (ant.frozen && BossFreeze) continue;
-                if (SkipThink(ant)) { ant.pendingDt += dt; Coast(ant, dt); continue; }
-                float step = dt + ant.pendingDt;
-                ant.pendingDt = 0f;
-                UpdateAnt(ant, step);
+                UpdateAnt(ant, dt);
             }
         using (MkRest.Auto())
         {
@@ -548,42 +553,6 @@ public partial class AntManager : MonoBehaviour
             UpdateCorpses(dt);
             UpdateLootPiles();
         }
-    }
-
-    // ---------- Far-ant think throttle ----------
-    // Calm ants far from every truck and from the base think every second frame (alternating by id) with the time of both frames;
-    // on the skipped frame they just keep drifting along their last velocity. Anything busy (fighting, hurt, jumping, elite,
-    // giant, queen, status effects) always thinks every frame.
-    public static bool ThinkThrottle = true;
-    const float ThrottleTruckDist = 60f, ThrottleBaseDist = 100f;
-    readonly List<Vector3> throttleTrucks = new List<Vector3>();
-
-    void PrepareThinkThrottle()
-    {
-        throttleTrucks.Clear();
-        if (!ThinkThrottle) return;
-        for (int i = 0; i < contacts.Count; i++) if (contacts[i] != null) throttleTrucks.Add(contacts[i].transform.position);
-        for (int i = 0; i < targets.Count; i++) if (targets[i] != null) throttleTrucks.Add(targets[i].transform.position);
-    }
-
-    bool SkipThink(Ant a)
-    {
-        if (throttleTrucks.Count == 0 || ((frame + a.id) & 1) == 0) return false;
-        if (a.affixes != EliteAffix.None || a.condition != 0 || a.emergeTimer > 0f || a.jumpPhase != 0 || a.shieldPhase != 0 || a.inside
-            || a.stolen != 0 || a.burrow != 0 || a.actionTimer > 0f || a.rammedTimer > 0f || a.poisonStacks > 0 || a.fireStacks > 0 || a.bleedUntil > 0f
-            || a.role.IsGiant || a.Radius > CellSize || a.Role == AntRoleType.Queen || a.role.type == AntRoleType.Exploder || a.role.type == AntRoleType.Spitter) return false;
-        float limit = ThrottleTruckDist * ThrottleTruckDist;
-        for (int i = 0; i < throttleTrucks.Count; i++) if (FlatDistanceSq(a.position, throttleTrucks[i]) < limit) return false;
-        if (defense != null && FlatDistanceSq(a.position, defense.Center) < ThrottleBaseDist * ThrottleBaseDist) return false;
-        return true;
-    }
-
-    // A skipped think frame: slide the visual on along the last velocity so far ants do not stutter.
-    void Coast(Ant a, float dt)
-    {
-        Vector3 step = new Vector3(a.velocity.x * dt, 0f, a.velocity.z * dt);
-        a.position += step;
-        if (a.transform != null) a.transform.position += step;
     }
 
     static readonly Unity.Profiling.ProfilerMarker MkIntent = new Unity.Profiling.ProfilerMarker("Ant.U.Intent"), MkNearest = new Unity.Profiling.ProfilerMarker("Ant.U.Nearest"),
@@ -614,10 +583,12 @@ public partial class AntManager : MonoBehaviour
         return best;
     }
 
-    // Distance from 'from' to the nearest truck of a player (materialization anchors).
+    // Distance to the nearest player truck or remote viewing anchor.
     public static float DistanceToPlayers(Vector3 from)
     {
         TruckEntity.Nearest(from, t => t.PlayerId != 0, out float d);
+        if (BaseCameras.TryGetViewpoint(out Vector3 cameraPoint))
+            d = Mathf.Min(d, Mathf.Sqrt(FlatDistanceSq(from, cameraPoint)));
         // A strike target counts as a viewpoint: the ants around it are loaded so the missile camera sees them (COMMAND_CENTER_NUKE.md).
         if (RevealActive)
         {
@@ -645,7 +616,7 @@ public partial class AntManager : MonoBehaviour
     }
 
     // What the behaviour wants this frame.
-    struct Intent
+    internal struct Intent
     {
         public Vector3 move;            // desired velocity (flat)
         public TruckEntity attack;      // bite this truck when in reach
@@ -728,26 +699,39 @@ public partial class AntManager : MonoBehaviour
         if ((a.affixes & EliteAffix.Neo) != 0) UpdateNeo(a);
 
         Intent intent;
-        if (a.group != null)
+        if (a.cachedIntentFrame == frame - 1 && SkipThink(a))
         {
-            using (MkIntent.Auto()) intent = GroupIntent(a, dt, target, targetDistSq);
-        }
-        else if (a.feral)
-        {
-            float despawn = settings.materializeRadius + settings.dematerializeHysteresis;
-            if (DistanceToPlayers(a.position) > despawn)
-            {
-                Kill(a, false, 0);
-                return;
-            }
-            using (MkWander.Auto()) intent = target == null || Time.time < a.giveUpUntil ? new Intent { move = Wander(a, dt, a.position, 15f) } : Chase(a, target);
+            a.pendingDt += dt;
+            intent = a.cachedIntent;
         }
         else
         {
-            using (MkWander.Auto()) intent = a.dummy ? default : new Intent { move = Wander(a, dt, a.position, 15f) };
+            float intentDt = dt + a.pendingDt;
+            a.pendingDt = 0f;
+            if (a.group != null)
+            {
+                using (MkIntent.Auto()) intent = GroupIntent(a, intentDt, target, targetDistSq);
+            }
+            else if (a.feral)
+            {
+                float despawn = settings.materializeRadius + settings.dematerializeHysteresis;
+                if (DistanceToPlayers(a.position) > despawn)
+                {
+                    Kill(a, false, 0);
+                    return;
+                }
+                using (MkWander.Auto()) intent = target == null || Time.time < a.giveUpUntil ? new Intent { move = Wander(a, intentDt, a.position, 15f) } : Chase(a, target);
+            }
+            else
+            {
+                using (MkWander.Auto()) intent = a.dummy ? default : new Intent { move = Wander(a, intentDt, a.position, 15f) };
+            }
+            a.cachedIntent = intent;
+            a.cachedIntentFrame = frame;
         }
 
-        if ((a.affixes != EliteAffix.None || a.role.type == AntRoleType.Exploder || a.role.type == AntRoleType.Spitter || a.stolen > 0) && EliteBehaviour(a, ref intent, target, targetDistSq, dt)) return;
+        bool supaDecoy = SupaDecoyIntent(a, ref intent);
+        if (!supaDecoy && (a.affixes != EliteAffix.None || a.role.type == AntRoleType.Exploder || a.role.type == AntRoleType.Spitter || a.stolen > 0) && EliteBehaviour(a, ref intent, target, targetDistSq, dt)) return;
         if (a.role.type == AntRoleType.Hopper)
         {
             // Hoppers never walk: a leap at the truck, else hops along the wanted way.
@@ -761,31 +745,36 @@ public partial class AntManager : MonoBehaviour
         }
         using (MkCarry.Auto()) UpdateCarry(a, dt);
 
+        float contactDistSq;
+        using (MkContact.Auto()) Nearest(contacts, a.position, out contactDistSq);
+        if ((contactDistSq < 100f * 100f || a.Radius > CellSize) && !Legless(a) && !a.dummy)
+            using (MkSep.Auto()) SteerAroundAnts(a, ref intent);
+
         // Walk around the round obstacles instead of pushing into them (not an ant storming the
         // base or already inside it).
         bool storming = a.group is Raid sr && sr.Storming;
         using (MkAvoid.Auto())
         {
-        if (defense != null && !storming && !defense.IsInside(a.position) && !TestPolygon.Contains(a.position))
-            AvoidCircle(a, ref intent.move, defense.Center, defense.FarHalf * 1.42f + a.Radius);
+        if (defense != null && !storming && intent.attack == null
+            && !defense.IsInside(a.position) && !TestPolygon.Contains(a.position))
+        {
+            Vector3 fromBase = Flat(a.position - defense.Center).normalized;
+            float edgeX = defense.FarHalfX / Mathf.Max(0.0001f, Mathf.Abs(fromBase.x));
+            float edgeZ = defense.FarHalfZ / Mathf.Max(0.0001f, Mathf.Abs(fromBase.z));
+            AvoidCircle(a, ref intent.move, defense.Center, Mathf.Min(edgeX, edgeZ) + a.Radius);
+        }
         if (a.group != null && a.group.HillRadius > 0f) AvoidCircle(a, ref intent.move, a.group.position, a.group.HillRadius + a.Radius * 0.5f);
         }
 
         Vector3 previous = a.position;
         using (MkSteer.Auto()) Steer(a, intent, dt);
 
-        float contactDistSq;
-        using (MkContact.Auto()) Nearest(contacts, a.position, out contactDistSq);
-        // Giants always keep apart (also far from any truck, e.g. under the strike camera) and faster: they are huge and slow to turn.
-        bool bigAnt = a.Radius > CellSize;
-        if ((contactDistSq < 100f * 100f || bigAnt) && !Legless(a))
-            using (MkSep.Auto()) a.position += Separation(a) * (separationStrength * (bigAnt ? GiantSeparationBoost : 1f) * dt);
         if (contactDistSq < 20f * 20f)
         {
             for (int i = 0; i < contacts.Count; i++)
             {
                 Vector3 d = contacts[i].transform.position - a.position;
-                if (d.x * d.x + d.z * d.z < 20f * 20f && HandleTruckContact(a, contacts[i], intent.attack != null ? intent.attack : OpportunistBiteTarget(a, contacts[i]), dt)) return;
+                if (d.x * d.x + d.z * d.z < 20f * 20f && HandleTruckContact(a, contacts[i], supaDecoy ? null : intent.attack != null ? intent.attack : OpportunistBiteTarget(a, contacts[i]), dt)) return;
             }
         }
 
@@ -1113,14 +1102,15 @@ public partial class AntManager : MonoBehaviour
     Intent GroupIntent(Ant a, float dt, TruckEntity nearest, float nearestDistSq)
     {
         AntGroup g = a.group;
-        float aggro = NightMods.Sight(settings, false);
+        float aggro = g.system.PassiveSight(g);
         if (!g.aggro && g.tactic != AntTactic.Retreat && nearest != null && nearestDistSq < aggro * aggro
             && g.system.InLeash(g, nearest.transform.position)
-            && (Time.time - g.lastHurt < 4f || InFieldOfView(a.heading, a.position, nearest.transform.position, nearestDistSq, aggro, nearest.Speed))
+            && (Time.time < g.searchUntil || Time.time - g.lastHurt < 4f || InFieldOfView(a.heading, a.position, nearest.transform.position, nearestDistSq, aggro, nearest.Speed))
             && TownSystem.Sees(g, a.position, nearest))   // POI buildings block sight (TOWNS.md)
         {
             g.aggro = true;
             g.targetTruckId = nearest.Id;
+            g.searchUntil = 0f;
         }
         if (!g.aggro) g.aggroSince = -1f;
         else if (g.aggroSince < 0f) g.aggroSince = Time.time;
@@ -1160,12 +1150,11 @@ public partial class AntManager : MonoBehaviour
         }
 
         // The truck slipped out of the leash: the fighters go and look where it was, then spread out and sniff around.
-        if (!g.aggro && g.tactic != AntTactic.Retreat && Time.time < g.searchUntil
-            && (a.Role == AntRoleType.Soldier || a.Role == AntRoleType.Light) && !(g is Raid sr && sr.Storming))
+        if (!g.aggro && g.tactic != AntTactic.Retreat && Time.time < g.searchUntil)
         {
-            // Not blind: the guess is where the truck was heading (its last velocity x ~4 s, up to 40 m), and the sniffing
+            // Search ahead of the last sighting (two seconds, capped at 40 m); sniffing
             // around happens there, not at the spot it was lost.
-            Vector3 guess = g.lastSeenPos + g.lastSeenVel * 4f;
+            Vector3 guess = g.lastSeenPos + Vector3.ClampMagnitude(g.lastSeenVel * 2f, 40f);
             Vector3 spot = guess + Vector3.ClampMagnitude(a.offset, 8f);
             Vector3 toSpot = Flat(spot - a.position);
             if (toSpot.sqrMagnitude > 9f)
@@ -1182,6 +1171,8 @@ public partial class AntManager : MonoBehaviour
             // Forager columns walk in a line behind the anchor (workers in the middle, soldiers
             // on the flanks); other groups in a loose crowd.
             Vector3 toSlot = g is Forager column ? Flat(ColumnSlot(a, column) - a.position) : toAnchor + FormationSlot(a, g);
+            if (defense != null && defense.Route(a.position, a.position + toSlot, WallRadius(a), out Vector3 travelNext))
+                toSlot = Flat(travelNext - a.position);
             if (!g.aggro && g.tactic != AntTactic.Retreat) toSlot += WaveOffset(a, g, g is Forager);
             float dist = toSlot.magnitude;
             if (dist < 1f) return default;
@@ -1197,6 +1188,8 @@ public partial class AntManager : MonoBehaviour
         if (toAnchor.sqrMagnitude > guard * guard * 1.3f)
         {
             a.wanderTimer = 0f;
+            if (defense != null && defense.Route(a.position, g.position, WallRadius(a), out Vector3 homeNext))
+                toAnchor = Flat(homeNext - a.position);
             return new Intent { move = toAnchor.normalized * role.RunSpeed };
         }
         return new Intent { move = Wander(a, dt, g.position, guard) };
@@ -1209,8 +1202,10 @@ public partial class AntManager : MonoBehaviour
     bool Fights(Ant a, AntGroup g, TruckEntity target)
     {
         if (a.Role == AntRoleType.Soldier || g.Enraged) return true;
-        // Committed: a worker that went for the truck keeps going for a few seconds even if the reason lapses (soldier contact
-        // timed out, truck left the hill's door), so it no longer turns round half-way and walks off.
+        // Keep a committed worker on the same truck while it is still actively chasing it.
+        // Group disengagement, healing and futile-chase rules still end the pursuit.
+        if (a.chaseTruck == target && Time.time - a.lastChase < 2.5f && a.workerCommitUntil > 0f)
+            a.workerCommitUntil = Time.time + WorkerCommitTime;
         if (Time.time < a.workerCommitUntil) return true;
         bool fight = FightsDecision(a, g, target);
         if (fight) a.workerCommitUntil = Time.time + WorkerCommitTime;
@@ -1363,6 +1358,11 @@ public partial class AntManager : MonoBehaviour
         Vector3 step = a.position - previous;
         step.y = 0f;
         float len = step.magnitude;
+        if (defense.CrossesWall(previous, a.position, out float wallHit))
+            a.position = Vector3.Lerp(previous, a.position, Mathf.Max(0f, wallHit - 0.01f / Mathf.Max(len, 0.01f)));
+        step = a.position - previous;
+        step.y = 0f;
+        len = step.magnitude;
         if (len > radius * 0.8f && defense.NearBase(a.position, radius + len + 6f))
         {
             int n = Mathf.Min(16, Mathf.CeilToInt(len / (radius * 0.8f)));
@@ -1381,13 +1381,15 @@ public partial class AntManager : MonoBehaviour
     bool TryChase(Ant a, TruckEntity truck, out Intent intent)
     {
         intent = default;
-        if (Time.time < a.giveUpUntil) return false;
+        if (Time.time < a.giveUpUntil && truck.Speed > 1.5f) return false;
         if (defense != null)
         {
             Vector3 hull = truck.ClosestHullPoint(a.position);
             if (!defense.Route(a.position, hull, WallRadius(a), out Vector3 next)) return false;
-            if (defense.IsInside(a.position) != defense.IsInside(hull))
+            if (defense.IsInside(a.position) != defense.IsInside(hull) || FlatDistanceSq(next, hull) > 0.01f)
             {
+                NoteChase(a, truck);
+                intent.attack = truck;
                 intent.move = Flat(next - a.position).normalized * a.role.RunSpeed;
                 return true;
             }
@@ -1450,58 +1452,20 @@ public partial class AntManager : MonoBehaviour
         }
     }
 
-    // Oriented march formation for raids / expeditions / walking foragers. The ant's stored random
-    // disc offset (radius formationRadius) only picks its place: soldiers fan out as a V-shaped
-    // vanguard (centre ant leads, outer ants trail), workers fill a block behind them, packed
-    // tighter towards the middle. Turns with the travel direction and grows with the head count.
+    // Refresh group state here; the formation calculations themselves have explicit inputs.
     Vector3 FormationSlot(Ant a, AntGroup g)
     {
         g.UpdateTravelDir();
-        Vector3 fwd = g.travelDir;
-        Vector3 right = new Vector3(fwd.z, 0f, -fwd.x);
-        float r0 = Mathf.Max(0.5f, settings.formationRadius);
-        float u = Mathf.Clamp(a.offset.x / r0, -1f, 1f);   // sideways -1..1
-        float v = Mathf.Clamp(a.offset.z / r0, -1f, 1f);   // depth -1..1
-        float size = r0 * Mathf.Clamp(Mathf.Sqrt(g.ants.Count / 10f), 0.8f, 2.4f);
-        float side, ahead;
-        if (a.Role == AntRoleType.Soldier)
-        {
-            side = u * size * 1.5f;
-            ahead = size * (0.9f - Mathf.Abs(u) * 1.3f) + v * size * 0.15f;
-        }
-        else
-        {
-            side = u * Mathf.Abs(u) * size * 1.1f;
-            ahead = -size * (0.5f + (v * 0.5f + 0.5f) * 1.3f);
-        }
-        return fwd * ahead + right * side;
+        return AntFormationMath.Slot(a.offset, g.travelDir, settings.formationRadius, g.ants.Count, a.Role == AntRoleType.Soldier);
     }
 
-    // Wavy march: the whole group snakes across its travel line, and each ant's slot breathes and
-    // wobbles so the formation never stays fixed. Added to the slot, so pathing is untouched.
     Vector3 WaveOffset(Ant a, AntGroup g, bool column)
     {
         g.UpdateTravelDir();
-        Vector3 dir = g.travelDir;
-        Vector3 perp = new Vector3(-dir.z, 0f, dir.x);
-        float t = Time.time;
-        float amp = waveAmp * (column ? 0.5f : 1f);
-        Vector3 wave = perp * (Mathf.Sin(t * waveFreq + g.wavePhase) * amp);
-        float ph = AntPhase(a);
-        float breathe = 1f + Mathf.Sin(t * 0.4f + ph) * slotDrift;
-        Vector3 slot = a.offset * (breathe - 1f);
-        Vector3 wobble = perp * (Mathf.Sin(t * 1.3f + ph * 1.7f) * slotDrift * 3f)
-                       + dir * (Mathf.Sin(t * 0.9f + ph * 2.3f) * slotDrift * 3f);
-        return wave + slot + wobble;
+        return AntFormationMath.Wave(a.offset, g.travelDir, Time.time, g.wavePhase, a.id, column, waveAmp, waveFreq, slotDrift);
     }
 
-    // 0..2pi, fixed for the ant.
-    static float AntPhase(Ant a)
-    {
-        uint h = (uint)a.id * 2246822519u;
-        h ^= h >> 15;
-        return (h % 6283u) * 0.001f;
-    }
+    static float AntPhase(Ant a) => AntFormationMath.Phase(a.id);
 
     // Run at the truck; stop and bite when it is within reach.
     Intent Chase(Ant a, TruckEntity truck)
@@ -1850,7 +1814,7 @@ public partial class AntManager : MonoBehaviour
         float inward = -Vector3.Dot(move, outward);
         if (inward <= 0f) return;
         Vector3 tangent = Vector3.Cross(Vector3.up, outward);
-        if (Vector3.Dot(tangent, move) < 0f) tangent = -tangent;
+        if (Vector3.Dot(tangent, a.heading) < 0f) tangent = -tangent;
         float speed = move.magnitude;
         // Closer to the edge → more of the move goes around.
         float k = Mathf.Clamp01((radius + margin - dist) / margin);
@@ -1867,337 +1831,22 @@ public partial class AntManager : MonoBehaviour
         a.wanderTimer = 0f;
     }
 
-    // Overlap with neighbours (their radii summed), each pushes half.
-    // Giants (radius > one grid cell) are too big for the 3x3 cell lookup (two giants 20 m apart never saw each other and clipped):
-    // they live in 'bigAnts' and every ant checks that short list as well. A giant ignores small ants (it plows through them,
-    // the small ones give way fully); two giants share the push.
-    const float GiantSeparationBoost = 3f;
-    readonly List<Ant> bigAnts = new List<Ant>();
-
-    Vector3 Separation(Ant a)
-    {
-        int cx = Cell(a.position.x), cz = Cell(a.position.z);
-        Vector3 push = Vector3.zero;
-        bool aBig = a.Radius > CellSize;
-        if (!aBig)
-        {
-            for (int dx = -1; dx <= 1; dx++)
-            for (int dz = -1; dz <= 1; dz++)
-            {
-                if (!grid.TryGetValue(Key(cx + dx, cz + dz), out var list)) continue;
-                for (int i = 0; i < list.Count; i++)
-                {
-                    Ant o = list[i];
-                    if (o == a || !o.alive || o.Radius > CellSize) continue;   // big ones come from bigAnts
-                    push += OverlapPush(a, o, 0.5f);
-                }
-            }
-        }
-        for (int i = 0; i < bigAnts.Count; i++)
-        {
-            Ant o = bigAnts[i];
-            if (o == a || !o.alive || o.Hidden) continue;
-            push += OverlapPush(a, o, aBig ? 0.5f : 1f);
-        }
-        return push;
-    }
-
-    Vector3 OverlapPush(Ant a, Ant o, float share)
-    {
-        float minDist = a.Radius + o.Radius;
-        // Ants of one marching / fighting group keep their distance so one rocket does not take the whole pack.
-        AntGroup ag = a.group;
-        if (ag != null && ag == o.group && (ag.aggro || ag.IsTraveling) && a.Radius <= CellSize && o.Radius <= CellSize)
-        {
-            // Wide spacing only while the ant is still on its way. Near the truck it fades to normal body spacing: the wide push
-            // shoved the ants out of bite range, they walked back in, got pushed out again (stumbling, turning on the spot).
-            float k = 1f;
-            if (Time.time - a.lastChase < 0.5f) k = Mathf.Clamp01((a.chaseDist - 8f) / 14f);
-            minDist *= Mathf.Lerp(1f, groupSpacing, k);
-        }
-        Vector3 d = Flat(a.position - o.position);
-        float sq = d.sqrMagnitude;
-        if (sq >= minDist * minDist) return Vector3.zero;
-        if (sq < 0.0001f)
-        {
-            d = new Vector3(Range(-1f, 1f), 0f, Range(-1f, 1f));
-            sq = Mathf.Max(d.sqrMagnitude, 0.0001f);
-        }
-        float dist = Mathf.Sqrt(sq);
-        return d / dist * ((minDist - dist) * share);
-    }
-
-    // ---------- Visuals and animation ----------
-
-    void PlaceVisual(Ant a, float dt)
-    {
-        Vector3 n = GroundNormal(a.position);
-        Vector3 flatHead = Vector3.ProjectOnPlane(a.heading, Vector3.up);
-        if (a.lifted && flatHead.sqrMagnitude > 1e-4f)
-        {
-            // Climbing over an obstacle: pitch the body along the real path (nose up going up, nose down coming off), up to a
-            // near-vertical wall climb; the slerp below blends it in and out so level -> vertical is never a snap.
-            flatHead.Normalize();
-            float vy = a.velocity.y, h = Mathf.Max(Mathf.Sqrt(a.velocity.x * a.velocity.x + a.velocity.z * a.velocity.z), 1.5f);
-            float pitch = Mathf.Clamp(Mathf.Atan2(vy, h) * Mathf.Rad2Deg, -75f, 75f);
-            n = Quaternion.AngleAxis(-pitch, Vector3.Cross(Vector3.up, flatHead)) * Vector3.up;
-        }
-        a.up = Vector3.Slerp(a.up, n, Mathf.Min(1f, 10f * dt));
-        Vector3 fwd = Vector3.ProjectOnPlane(a.heading, a.up);
-        if (fwd.sqrMagnitude < 1e-4f) fwd = a.heading;
-        a.transform.SetPositionAndRotation(a.position + Vector3.up * a.yOffset, Quaternion.LookRotation(fwd, a.up));
-    }
-
-    // Locomotion blend by the real speed so the feet don't slide: Gait 0 idle, 1 walk, 2 run,
-    // 3 sprint (if the model has one); MoveSpeed plays the clip faster / slower between and
-    // beyond the native speeds. Turning
-    // on the spot plays Turn_L / Turn_R at the real angular speed. Hurt / dying ants crawl
-    // (Gait 0 idle, 1 crawl, clips built for Walk x 0.7 / x 0.4); a worker with loot uses the
-    // Carry set.
-    void Animate(Ant a, float dt)
-    {
-        if (a.animator == null) return;
-        UpdateAnimatorRate(a, dt);
-        if (a.actionTimer > 0f) return;
-        var role = a.role;
-        float v = a.speed;
-        float w = a.angularSpeed;
-        bool turning = v < 0.1f && Mathf.Abs(w) > 4f;
-        bool carry = a.carryReady && a.condition == 0;
-        if (turning && a.condition == 0 && !carry)
-        {
-            SetState(a, w > 0f ? StateTurnR : StateTurnL);
-            a.animator.SetFloat(TurnSpeedParam, Mathf.Abs(w) / role.nativeTurnSpeed);
-            return;
-        }
-        SetState(a, StateLoco);
-        float walk = role.NativeWalk, run = role.NativeRun;
-        float sprint = a.condition == 0 ? role.NativeSprint : 0f;
-        if (a.condition > 0) walk = run = NativeCrawl(a);
-        float gait, mul;
-        if (turning) { gait = 1f; mul = 0.5f; }              // hurt / carrying: shuffle on the spot
-        else if (v < 0.05f) { gait = 0f; mul = 1f; }
-        else if (v < walk * 0.3f) { gait = v / (walk * 0.3f); mul = 0.3f; }
-        else if (v <= walk) { gait = 1f; mul = v / walk; }
-        else if (v < run) { gait = 1f + (v - walk) / (run - walk); mul = 1f; }
-        else if (sprint <= run) { gait = a.condition > 0 ? 1f : 2f; mul = v / run; }
-        else if (v < sprint) { gait = 2f + (v - run) / (sprint - run); mul = 1f; }
-        else { gait = 3f; mul = v / sprint; }
-        // The animator parameters are only pushed when they really changed (each call crosses into native code).
-        if (Mathf.Abs(gait - a.lastGait) > 0.01f) { a.lastGait = gait; a.animator.SetFloat(GaitParam, gait); }
-        if (Mathf.Abs(mul - a.lastMoveSpeed) > 0.02f) { a.lastMoveSpeed = mul; a.animator.SetFloat(MoveSpeedParam, mul); }
-    }
-
-    // Near ants: the Animator updates itself (and skips itself off screen, CullCompletely).
-    // Far ants (LOD2 range): the Animator is disabled and advanced by hand every few frames
-    // with the accumulated time, staggered by id; not at all while off screen.
+    // Visual and animation methods: AntManager.Animation.cs.
+    // Keep fields in their original initialization order and gameplay speed/bite helpers in this file.
     int animCamFrame = -1;
     Vector3 animCamPos;
-
-    void UpdateAnimatorRate(Ant a, float dt)
-    {
-        bool far = false;
-        Vector3 camPos = default;
-        float dist = 0f;
-        if (viewCamera != null && farAnimationInterval > 1)
-        {
-            if (animCamFrame != Time.frameCount) { animCamFrame = Time.frameCount; animCamPos = viewCamera.transform.position; }   // one native read per frame, not per ant
-            camPos = animCamPos;
-            dist = Vector3.Distance(camPos, a.position);
-            far = a.role.Length * screenHeightFactor / Mathf.Max(dist, 0.1f) < farAnimationScreenHeight;
-        }
-        if (far != a.animFar)
-        {
-            a.animFar = far;
-            // CullCompletely also vetoes the manual Update(dt) of a disabled Animator (renderers
-            // of a LOD-swapped ant count as hidden): far ants froze in their first pose and slid.
-            // Far ants are gated by the isVisible check below instead.
-            a.animator.cullingMode = far ? AnimatorCullingMode.AlwaysAnimate : AnimatorCullingMode.CullCompletely;
-            a.animator.enabled = !far;
-            a.animPending = 0f;
-        }
-        if (!far) return;
-        a.animPending += dt;
-        // The farther the ant, the rarer its manual animation step (a few pixels tall at 150 m+).
-        int interval = Mathf.Min(farAnimationMaxInterval, farAnimationInterval + (int)(dist * farAnimationDistanceStep));
-        if ((frame + a.id) % interval != 0) return;
-        bool visible = false;
-        for (int i = 0; i < a.renderers.Length && !visible; i++) visible = a.renderers[i].isVisible;
-        if (visible) a.animator.Update(a.animPending);
-        a.animPending = 0f;
-    }
-
-    // Speed of the hurt / dying clips (no sliding feet at it): a cripple walk, or Walk x factor.
-    static float NativeCrawl(Ant a)
-    {
-        if (a.condition == 1 && a.cripple > 0) return a.role.NativeCripple;
-        return a.role.NativeWalk * (a.condition == 1 ? HurtSpeedFactor : DyingSpeedFactor);
-    }
 
     // How fast a hurt / dying ant may move: its walk slowed as much as the crawl clip is.
     static float CrawlSpeed(Ant a) => a.role.WalkSpeed * NativeCrawl(a) / Mathf.Max(0.01f, a.role.NativeWalk);
 
-    // Locomotion / attack come in sets: 0 whole, 1 hurt, 2 dying, 3 carrying (locomotion only),
-    // 4.. hurt with a cripple walk (the attack is Attack_Hurt).
-    int LocoKind(Ant a) => a.condition == 1 && a.cripple > 0 ? 3 + a.cripple : a.condition > 0 ? a.condition : a.carryReady ? 3 : 0;
-
-    int StateKey(Ant a, int state) => state == StateLoco || state == StateAttack ? state | (LocoKind(a) << 8) : state;
-
-    void SetState(Ant a, int state)
-    {
-        int key = StateKey(a, state);
-        if (a.animState == key) return;
-        a.animState = key;
-        if (a.animator == null) return;
-        int kind = LocoKind(a);
-        int hash;
-        switch (state)
-        {
-            case StateTurnL: hash = TurnLHash; break;
-            case StateTurnR: hash = TurnRHash; break;
-            case StateAttack: hash = a.condition == 0 ? AttackHash : a.condition == 1 ? AttackHurtHash : AttackDyingHash; break;
-            case StateDeath: hash = DeathHash; break;
-            case StateGrab: hash = GrabHash; break;
-            case StateDrop: hash = DropHash; break;
-            case StateJumpWindup: hash = JumpWindupHash; break;
-            case StateJumpAir: hash = JumpAirHash; break;
-            case StateJumpLand: hash = JumpLandHash; break;
-            case StateAlert: hash = AlertHash; break;
-            case StateShieldRaise: hash = ShieldRaiseHash; break;
-            case StateHoldLow: hash = HoldLowHash; break;
-            case StateHoldHigh: hash = HoldHighHash; break;
-            case StateShieldLower: hash = ShieldLowerHash; break;
-            case StateClimbUp: hash = ClimbUpHash; break;
-            case StateClimbDown: hash = ClimbDownHash; break;
-            case StateShieldBreak: hash = ShieldBreakHash; break;
-            default: hash = kind == 0 ? LocomotionHash : kind == 1 ? HurtHash : kind == 2 ? DyingHash : kind == 3 ? CarryHash : CrippleHashes[kind - 4]; break;
-        }
-        a.animator.speed = state == StateAttack ? 1f / GiantAttackAnimSlow(a.role) : 1f;   // giants swing slower the bigger they are
-        a.animator.CrossFadeInFixedTime(hash, crossFade, 0);
-    }
-
-    // Giants: Brute / Titan / Horror wait longer between bites and play the attack clip slower (bigger = slower).
-    static float GiantAttackAnimSlow(AntRole r) => r.type == AntRoleType.Giant ? 1.4f : r.type == AntRoleType.GiantTitan ? 1.9f : r.type == AntRoleType.GiantHorror ? 2.5f : 1f;
     static float GiantBiteSlow(AntRole r) => r.type == AntRoleType.Giant ? 1.6f : r.type == AntRoleType.GiantTitan ? 2.3f : r.type == AntRoleType.GiantHorror ? 3.2f : 1f;
     static float BiteInterval(Ant a) => a.role.biteInterval * GiantBiteSlow(a.role);
-
-    void PlayAttack(Ant a)
-    {
-        // Fighting drops the loot.
-        if (a.carrying)
-        {
-            DropLootNow(a);
-            a.carryLock = 6f;
-        }
-        a.actionTimer = (a.condition == 0 ? AttackClipLength : HurtAttackClipLength) * GiantAttackAnimSlow(a.role);
-        a.moveSpeed = 0f;
-        a.animState = -1;
-        SetState(a, StateAttack);
-        // Attack returns to Locomotion by itself: remember that (Attack_Hurt goes back to
-        // Locomotion_Hurt: a cripple crossfades to its own walk afterwards).
-        a.animState = a.condition == 1 && a.cripple > 0 ? -1 : StateKey(a, StateLoco);
-        if (a.animator != null) { a.animator.SetFloat(GaitParam, 0f); a.lastGait = -1f; }
-    }
-
-    // A group noticed a truck (or was called in to help): the ant nearest to it and a couple of
-    // others rear up and sound the alarm (Alert clip, on the spot, facing the truck) before
-    // they run in.
-    public void AlertGroup(AntGroup g, Vector3 towards)
-    {
-        Ant first = null;
-        float best = float.MaxValue;
-        for (int i = 0; i < g.ants.Count; i++)
-        {
-            Ant a = g.ants[i];
-            if (!CanAlert(a)) continue;
-            float d = FlatDistanceSq(a.position, towards);
-            if (d < best)
-            {
-                best = d;
-                first = a;
-            }
-        }
-        if (first == null) return;
-        PlayAlert(first);
-        int extra = Mathf.Min(2, g.ants.Count / 6);
-        for (int k = 0; k < extra; k++)
-        {
-            Ant o = g.ants[rng.Next(g.ants.Count)];
-            if (CanAlert(o)) PlayAlert(o);
-        }
-    }
-
-    static bool CanAlert(Ant a) => a.alive && a.animator != null && a.role.alertLength > 0f && a.condition == 0
-        && a.emergeTimer <= 0f && a.jumpPhase == 0 && a.actionTimer <= 0f && !a.carrying;
-
-    void PlayAlert(Ant a)
-    {
-        a.actionTimer = a.role.alertLength;
-        a.moveSpeed = 0f;
-        a.animState = -1;
-        SetState(a, StateAlert);
-        // Alert returns to Locomotion by itself: remember that.
-        a.animState = StateKey(a, StateLoco);
-        a.animator.SetFloat(GaitParam, 0f); a.lastGait = -1f;
-    }
 
     // Hit flash (white/red tint for 0.08 s when an ant is shot) is off: it read as blinking. The exploder's
     // fuse blink uses SetFlash directly and is unaffected.
     public static bool HitFlashEnabled = false;
 
-    void SetFlash(Ant a, bool on)
-    {
-        if (a.cube)
-        {
-            a.renderers[0].sharedMaterial = on ? cubeHitMaterial : cubeMaterials[(int)a.Role];
-            if (!on) ApplyTint(a);
-            return;
-        }
-        ApplyTint(a, on);
-    }
-
-    // Evolution colour (or the white hit flash) on the model.
-    void ApplyTint(Ant a, bool flash = false)
-    {
-        if (a.renderers == null) return;
-        if (a.cube)
-        {
-            if (a.tier > 0 && !flash) a.renderers[0].SetPropertyBlock(TierBlock(a));
-            else a.renderers[0].SetPropertyBlock(null);
-            return;
-        }
-        // Stripes are baked into per-tier textures (AntStripes): a material swap, the block only carries colour tints.
-        if (!flash) AntStripes.Apply(a.renderers, a.tier, (a.GetHashCode() & 0x7fffffff) % StripeVariants);
-        if (a.guard != null) { BossGuardLook.ApplyBody(a, a.eliteBlock, flash ? flashBlock : null); return; }
-        var block = flash ? flashBlock : a.eliteBlock;
-        foreach (var r in a.renderers) r.SetPropertyBlock(block);
-    }
-
-    // Exploder / leafcutter / burrower / spitter paint the whole model with a role colour (shared block); an evolved one
-    // needs its tier stripes on top of that, so a (role block, tier, variant) copy is cached.
     readonly Dictionary<long, MaterialPropertyBlock> roleStripeBlocks = new Dictionary<long, MaterialPropertyBlock>();
-
-    MaterialPropertyBlock RoleStripeBlock(Ant a)
-    {
-        var src = a.eliteBlock;
-        if (a.tier <= 0 || a.cube) return src;
-        Color baseCol;
-        if (src == exploderBlock) baseCol = new Color(1f, 0.6f, 0.2f);
-        else if (src == leafBlock) baseCol = new Color(0.6f, 0.95f, 0.45f);
-        else if (src == burrowerBlock) baseCol = new Color(0.8f, 0.6f, 0.4f);
-        else if (src == spitterBlock) baseCol = new Color(0.75f, 1f, 0.3f);
-        else return src;   // elite blocks already carry their stripes
-        int variant = (a.GetHashCode() & 0x7fffffff) % StripeVariants;
-        long key = ((long)(int)a.Role * 16 + a.tier) * 16 + variant;
-        if (!roleStripeBlocks.TryGetValue(key, out var b))
-        {
-            b = new MaterialPropertyBlock();
-            b.SetColor(BaseColorId, baseCol);
-            SetStripes(b, a.tier, variant);
-            roleStripeBlocks[key] = b;
-        }
-        return b;
-    }
 
     // ---------- Elites ----------
 
@@ -2517,8 +2166,11 @@ public partial class AntManager : MonoBehaviour
     {
         var cargo = truck.Cargo;
         if (cargo == null || cargo.Amount <= 0) return false;
-        float share = a.role.type == AntRoleType.Leafcutter ? settings.leafcutterCarry : settings.thiefShare;
-        int got = cargo.Take(Mathf.Clamp(Mathf.CeilToInt(cargo.Amount * share), 1, settings.thiefMax));
+        bool thiefAffix = (a.affixes & EliteAffix.Thief) != 0;
+        float share = thiefAffix ? settings.thiefShare : settings.leafcutterCarry;
+        int amount = Mathf.Clamp(Mathf.CeilToInt(cargo.Amount * Mathf.Clamp01(share)), 1, cargo.Amount);
+        if (!thiefAffix) amount = Mathf.Min(amount, Mathf.Max(1, settings.thiefMax));
+        int got = cargo.Take(amount);
         if (got <= 0) return false;
         a.stolen = got;
         if (!a.cube && a.limbs != null && a.limbs.CarrySocket != null && lootPrefabs.Length > 0)
@@ -2924,583 +2576,24 @@ public partial class AntManager : MonoBehaviour
         }
     }
 
-    // ---------- Loot in the jaws ----------
-
+    // Loot methods: AntManager.Loot.cs. Fields and tuning stay here in their original order.
     readonly Dictionary<int, Stack<GameObject>> lootPool = new Dictionary<int, Stack<GameObject>>();
     readonly Dictionary<int, GameObject[]> lootPiles = new Dictionary<int, GameObject[]>();
     readonly List<int> staleScratch = new List<int>();
     readonly HashSet<int> pilesSeen = new HashSet<int>();
     Transform lootRoot;
 
-    // What a forager column found: a fixed item for the column, the three fun ones rarer.
-    public int LootKindOf(int groupId)
-    {
-        int n = lootPrefabs.Length;
-        if (n == 0) return -1;
-        uint h = (uint)groupId * 2654435761u;
-        h ^= h >> 15;
-        int fun = Mathf.Min(3, n);
-        if (h % 100 < 14) return n - fun + (int)((h / 100) % fun);
-        return (int)((h / 100) % (uint)Mathf.Max(1, n - fun));
-    }
-
-    GameObject GetLoot(int kind)
-    {
-        if (kind < 0 || kind >= lootPrefabs.Length || lootPrefabs[kind] == null) return null;
-        GameObject go = null;
-        if (lootPool.TryGetValue(kind, out var stack) && stack.Count > 0) go = stack.Pop();
-        if (go == null)
-        {
-            if (lootRoot == null) lootRoot = new GameObject("Loot").transform;
-            go = Instantiate(lootPrefabs[kind], lootRoot);
-            go.name = lootPrefabs[kind].name;
-            foreach (var c in go.GetComponentsInChildren<Collider>()) Destroy(c);
-        }
-        go.SetActive(true);
-        go.transform.localScale = lootPrefabs[kind].transform.localScale;
-        return go;
-    }
-
-    void ReturnLoot(int kind, GameObject go)
-    {
-        if (go == null) return;
-        go.SetActive(false);
-        go.transform.SetParent(lootRoot, false);
-        if (!lootPool.TryGetValue(kind, out var stack)) lootPool[kind] = stack = new Stack<GameObject>();
-        stack.Push(go);
-    }
-
-    // A forager worker walking home with the column's find: grab it at the spot (standing
-    // Grab clip, attached at the middle of it), carry it, drop it at home (released early in
-    // the Drop clip and gone into the hill).
     const float CargoScale = 3f, CargoBob = 0.03f, CargoSway = 0.04f;   // carried find: 3x size, bob / sway (local units)
 
-    void UpdateCarry(Ant a, float dt)
-    {
-        if (a.animator == null || a.cube) return;
-        bool want = a.Role == AntRoleType.Worker && a.condition == 0 && a.carryLock <= 0f && a.group is Forager f
-            && f.state == ForagerState.Return && f.carrying && lootPrefabs.Length > 0 && a.limbs != null && a.limbs.CarrySocket != null;
-        if (want && a.carryStep == 0)
-        {
-            a.carrying = true;
-            a.carryStep = 1;
-            a.lootKind = LootKindOf(a.group.id);
-            a.carryTimer = GrabLength;
-            a.actionTimer = GrabLength;
-            a.moveSpeed = 0f;
-            a.animState = -1;
-            SetState(a, StateGrab);
-        }
-        else if (!want && (a.carryStep == 1 || a.carryStep == 2))
-        {
-            if (a.carryStep == 2 && a.condition == 0)
-            {
-                a.carryStep = 3;
-                a.carryTimer = DropLength;
-                a.actionTimer = DropLength;
-                a.moveSpeed = 0f;
-                a.carryReady = false;
-                a.animState = -1;
-                SetState(a, StateDrop);
-            }
-            else DropLootNow(a);
-        }
-
-        if (a.carryStep == 1)
-        {
-            a.carryTimer -= dt;
-            if (a.loot == null && a.carryTimer <= GrabLength - GrabAttachAt)
-            {
-                a.loot = GetLoot(a.lootKind);
-                if (a.loot != null)
-                {
-                    a.loot.transform.SetParent(a.limbs.CarrySocket, false);
-                    a.loot.transform.localPosition = Vector3.zero;
-                    a.loot.transform.localRotation = Quaternion.identity;
-                    a.loot.transform.localScale *= CargoScale;
-                }
-            }
-            if (a.carryTimer <= 0f)
-            {
-                a.carryStep = 2;
-                a.carryReady = a.loot != null;
-                a.animState = -1;
-            }
-        }
-        else if (a.carryStep == 2 && a.loot != null)
-        {
-            // The heavy find bobs with the steps and sways a little.
-            float ph = Time.time * 7f + a.id * 1.7f;
-            a.loot.transform.localPosition = new Vector3(Mathf.Sin(ph * 0.5f) * CargoSway * 0.5f, Mathf.Abs(Mathf.Sin(ph)) * CargoBob, 0f);
-            a.loot.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Sin(ph * 0.5f) * 6f);
-        }
-        else if (a.carryStep == 3)
-        {
-            a.carryTimer -= dt;
-            if (a.loot != null && a.carryTimer <= DropLength - DropReleaseAt)
-            {
-                // Falls onto the ground at the mouth and is carried off into the hill (shrinks away).
-                var go = a.loot;
-                a.loot = null;
-                go.transform.SetParent(null, true);
-                StartCoroutine(StoreLoot(a.lootKind, go));
-            }
-            if (a.carryTimer <= 0f)
-            {
-                a.carryStep = 0;
-                a.carrying = false;
-                a.animState = -1;
-            }
-        }
-    }
-
-    System.Collections.IEnumerator StoreLoot(int kind, GameObject go)
-    {
-        Vector3 scale = go.transform.localScale;
-        Vector3 start = go.transform.position;
-        float ground = GroundHeight(start);
-        float t = 0f;
-        while (t < 1.2f && go != null)
-        {
-            t += Time.deltaTime;
-            Vector3 p = go.transform.position;
-            p.y = Mathf.MoveTowards(p.y, ground + 0.15f, 6f * Time.deltaTime);
-            go.transform.position = p;
-            if (t > 0.5f) go.transform.localScale = scale * Mathf.Clamp01(1f - (t - 0.5f) / 0.7f);
-            yield return null;
-        }
-        if (go != null)
-        {
-            go.transform.localScale = scale;
-            ReturnLoot(kind, go);
-        }
-    }
-
-    // The loot disappears at once (a fight, death, the visual went back to the pool).
-    void DropLootNow(Ant a)
-    {
-        if (a.loot != null)
-        {
-            ReturnLoot(a.lootKind, a.loot);
-            a.loot = null;
-        }
-        a.carrying = false;
-        a.carryReady = false;
-        a.carryStep = 0;
-        a.animState = -1;
-    }
-
-    // The find of a column that is gathering shows on the ground at the spot; it is gone when
-    // the column picks it up (and when the column is).
-    void UpdateLootPiles()
-    {
-        if (lootPrefabs.Length == 0 || AnthillSystemRef == null) return;
-        pilesSeen.Clear();
-        foreach (var f in AnthillSystemRef.Foragers)
-        {
-            if (f.state == ForagerState.Return || f.Workers <= 0) continue;
-            if (!lootPiles.ContainsKey(f.id))
-            {
-                if (AntManager.DistanceToPlayers(f.target) > settings.materializeRadius + 60f) continue;
-                int kind = LootKindOf(f.id);
-                var items = new GameObject[3];
-                for (int i = 0; i < items.Length; i++)
-                {
-                    items[i] = GetLoot(kind);
-                    if (items[i] == null) continue;
-                    Vector2 r = i == 0 ? Vector2.zero : InsideUnitCircle() * 1.6f;
-                    Vector3 pos = f.target + new Vector3(r.x, 0f, r.y);
-                    pos.y = GroundHeight(pos);
-                    items[i].transform.SetParent(lootRoot, false);
-                    items[i].transform.SetPositionAndRotation(pos + Vector3.up * 0.25f, Quaternion.Euler(0f, Range(0f, 360f), 0f));
-                    items[i].transform.localScale = Vector3.one * (i == 0 ? 1f : 0.85f);
-                }
-                lootPiles[f.id] = items;
-            }
-            pilesSeen.Add(f.id);
-        }
-        staleScratch.Clear();
-        foreach (var kv in lootPiles) if (!pilesSeen.Contains(kv.Key)) staleScratch.Add(kv.Key);
-        foreach (int id in staleScratch)
-        {
-            var items = lootPiles[id];
-            int kind = LootKindOf(id);
-            foreach (var go in items) ReturnLoot(kind, go);
-            lootPiles.Remove(id);
-        }
-    }
-
-    void ClearLootPiles()
-    {
-        foreach (var kv in lootPiles)
-        {
-            int kind = LootKindOf(kv.Key);
-            foreach (var go in kv.Value) ReturnLoot(kind, go);
-        }
-        lootPiles.Clear();
-    }
-
-    AnthillSystem AnthillSystemRef => anthillSystem != null ? anthillSystem : (anthillSystem = FindAnyObjectByType<AnthillSystem>());
     AnthillSystem anthillSystem;
 
-    // ---------- Corpses ----------
+    // Corpse lifecycle methods: AntManager.Corpses.cs. Fields and tuning remain above.
 
-    void UpdateCorpses(float dt)
-    {
-        for (int i = corpses.Count - 1; i >= 0; i--)
-        {
-            Ant c = corpses[i];
-            c.corpseAge += dt;
-            float rest = c.role.DeathRestHeight;
-            // Lower the body onto the ground while the Death clip ends (README: legs up)…
-            c.yOffset = -rest * Mathf.Clamp01(c.corpseAge / 1.5f);
-            // …then sink it.
-            float sink = (c.corpseAge - corpseLifetime) / corpseSinkTime;
-            if (sink > 0f) c.yOffset -= c.role.Height * Mathf.Clamp01(sink);
-            c.transform.position = c.position + Vector3.up * c.yOffset;
-            if (sink >= 1f) ReleaseCorpse(i);
-        }
-    }
+    // Weapon queries: AntManager.Queries.cs.
 
-    void ReleaseCorpse(int i)
-    {
-        Ant c = corpses[i];
-        corpses[i] = corpses[corpses.Count - 1];
-        corpses.RemoveAt(corpses.Count - 1);
-        ReleaseVisual(c);
-        pool.Push(c);
-    }
-
-    void AddCorpse(Ant a)
-    {
-        if (a.carrying) DropLootNow(a);
-        if (a.flashTimer > 0f) SetFlash(a, false);
-        a.corpseAge = 0f;
-        a.yOffset = 0f;
-        a.animState = -1;
-        if (a.animator != null && a.animFar)
-        {
-            a.animFar = false;
-            a.animator.cullingMode = AnimatorCullingMode.CullCompletely;
-            a.animator.enabled = true;
-        }
-        SetState(a, StateDeath);
-        corpses.Add(a);
-        // Over the limit: the oldest corpses start sinking now.
-        int excess = corpses.Count - maxCorpses;
-        for (int i = 0; i < corpses.Count && excess > 0; i++)
-        {
-            if (corpses[i].corpseAge >= corpseLifetime) continue;
-            corpses[i].corpseAge = corpseLifetime;
-            excess--;
-        }
-    }
-
-    // ---------- Queries used by weapons ----------
-
-    public Ant FindNearest(Vector3 from, float range) => FindNearest(from, range, null);
-
-    // Nearest ant within 'range' (flat distance) that passes 'filter'.
-    public Ant FindNearest(Vector3 from, float range, Func<Ant, bool> filter)
-    {
-        Ant best = null;
-        float bestEdge = range;
-        for (int i = 0; i < alive.Count; i++)
-        {
-            // Giants count to the body edge (their centre can be far off while the body is already in range).
-            float edge = Flat(alive[i].position - from).magnitude - (alive[i].role.IsGiant ? alive[i].Radius : 0f);
-            if (edge < bestEdge && !alive[i].Hidden && (filter == null || filter(alive[i])))
-            {
-                bestEdge = edge;
-                best = alive[i];
-            }
-        }
-        return best;
-    }
-
-    // Ant with the highest (or lowest) current health within 'range' that passes 'filter'; ties go to the nearer one.
-    public Ant FindByHealth(Vector3 from, float range, Func<Ant, bool> filter, bool highest)
-    {
-        Ant best = null;
-        float bestSq = 0f;
-        float rangeSq = range * range;
-        for (int i = 0; i < alive.Count; i++)
-        {
-            var a = alive[i];
-            float sq = Flat(a.position - from).sqrMagnitude;
-            float reachR = range + (a.role.IsGiant ? a.Radius : 0f);
-            if (sq >= reachR * reachR || a.Hidden || (filter != null && !filter(a))) continue;
-            bool better = best == null
-                || (highest ? a.health > best.health : a.health < best.health)
-                || (a.health == best.health && sq < bestSq);
-            if (better) { best = a; bestSq = sq; }
-        }
-        return best;
-    }
-
-    // Visible live ants within 'range' (flat distance) that pass 'filter', nearest first (target switch).
-    public void CollectNearest(Vector3 from, float range, Func<Ant, bool> filter, List<Ant> results)
-    {
-        results.Clear();
-        float rangeSq = range * range;
-        for (int i = 0; i < alive.Count; i++)
-        {
-            var a = alive[i];
-            float reachR = range + (a.role.IsGiant ? a.Radius : 0f);
-            if (a.Hidden || Flat(a.position - from).sqrMagnitude > reachR * reachR || (filter != null && !filter(a))) continue;
-            results.Add(a);
-        }
-        results.Sort((p, q) => Flat(p.position - from).sqrMagnitude.CompareTo(Flat(q.position - from).sqrMagnitude));
-    }
-
-    // Ants whose body capsule is within 'radius' of 'center' (splash damage).
-    public void QueryRadius(Vector3 center, float radius, List<Ant> results)
-    {
-        float reach = radius + maxHitReach;
-        int x0 = Cell(center.x - reach), x1 = Cell(center.x + reach);
-        int z0 = Cell(center.z - reach), z1 = Cell(center.z + reach);
-        for (int x = x0; x <= x1; x++)
-        for (int z = z0; z <= z1; z++)
-        {
-            if (!grid.TryGetValue(Key(x, z), out var list)) continue;
-            for (int i = 0; i < list.Count; i++)
-            {
-                Ant o = list[i];
-                if (!o.alive) continue;
-                o.HitCapsule(out Vector3 a, out Vector3 b, out float r);
-                float d = Vector3.Distance(center, ClosestOnSegment(a, b, center));
-                if (d <= radius + r) results.Add(o);
-            }
-        }
-    }
-
-    // First ant whose body is touched by a sphere of the given radius moving from 'from' to 'to'.
-    public Ant SweepTest(Vector3 from, Vector3 to, float radius)
-    {
-        float reach = radius + maxHitReach;
-        int x0 = Cell(Mathf.Min(from.x, to.x) - reach), x1 = Cell(Mathf.Max(from.x, to.x) + reach);
-        int z0 = Cell(Mathf.Min(from.z, to.z) - reach), z1 = Cell(Mathf.Max(from.z, to.z) + reach);
-
-        Ant best = null;
-        float bestT = float.MaxValue;
-        for (int x = x0; x <= x1; x++)
-        for (int z = z0; z <= z1; z++)
-        {
-            if (!grid.TryGetValue(Key(x, z), out var list)) continue;
-            for (int i = 0; i < list.Count; i++)
-            {
-                Ant o = list[i];
-                if (!o.alive) continue;
-                o.HitCapsule(out Vector3 a, out Vector3 b, out float r);
-                float dist = SegmentDistance(from, to, a, b, out float t);
-                if (dist <= radius + r && t < bestT)
-                {
-                    best = o;
-                    bestT = t;
-                }
-            }
-        }
-        return best;
-    }
-
-    // Closest distance between segments p0-p1 and q0-q1; t = parameter on the first one.
-    static float SegmentDistance(Vector3 p0, Vector3 p1, Vector3 q0, Vector3 q1, out float t)
-    {
-        Vector3 d1 = p1 - p0, d2 = q1 - q0, r = p0 - q0;
-        float a = Vector3.Dot(d1, d1), e = Vector3.Dot(d2, d2), f = Vector3.Dot(d2, r);
-        float s;
-        if (a <= 1e-8f && e <= 1e-8f) { t = 0f; return r.magnitude; }
-        if (a <= 1e-8f)
-        {
-            t = 0f;
-            s = Mathf.Clamp01(f / e);
-        }
-        else
-        {
-            float c = Vector3.Dot(d1, r);
-            if (e <= 1e-8f)
-            {
-                s = 0f;
-                t = Mathf.Clamp01(-c / a);
-            }
-            else
-            {
-                float b = Vector3.Dot(d1, d2);
-                float denom = a * e - b * b;
-                t = denom > 1e-8f ? Mathf.Clamp01((b * f - c * e) / denom) : 0f;
-                s = (b * t + f) / e;
-                if (s < 0f) { s = 0f; t = Mathf.Clamp01(-c / a); }
-                else if (s > 1f) { s = 1f; t = Mathf.Clamp01((b - c) / a); }
-            }
-        }
-        return Vector3.Distance(p0 + d1 * t, q0 + d2 * s);
-    }
-
-    static Vector3 ClosestOnSegment(Vector3 a, Vector3 b, Vector3 p)
-    {
-        Vector3 ab = b - a;
-        float len = ab.sqrMagnitude;
-        float t = len > 0f ? Mathf.Clamp01(Vector3.Dot(p - a, ab) / len) : 0f;
-        return a + ab * t;
-    }
-
-    // Poison / fire ammo: +1 stack (max AmmoInfo.MaxStacks), the duration restarts.
-    public void ApplyStatus(Ant a, AmmoType type, int sourceId, float hitDamage = 0f)
-    {
-        if (!a.alive) return;
-        a.dotSource = sourceId;
-        // Damage per stack = a flat base + a share of the hit that applied it (hitDamage already includes the weapon's
-        // damage cards / level bonus); the difficulty bonus is applied per tick inside Damage(). The duration multiplier
-        // is the hook for the future "DoT duration" card.
-        float seconds = ShooterDotDuration(sourceId);
-        if (type == AmmoType.Poison)
-        {
-            a.poisonStacks = Mathf.Min(AmmoInfo.MaxStacks, a.poisonStacks + 1);
-            a.poisonUntil = Time.time + AmmoInfo.PoisonSeconds * seconds;
-            a.poisonStackDps = Mathf.Max(a.poisonStackDps, AmmoInfo.PoisonDps + AmmoInfo.PoisonWeaponShare * hitDamage);
-        }
-        else if (type == AmmoType.Fire)
-        {
-            a.fireStacks = Mathf.Min(AmmoInfo.MaxStacks, a.fireStacks + 1);
-            a.fireUntil = Time.time + AmmoInfo.FireSeconds * seconds;
-            a.fireStackDps = Mathf.Max(a.fireStackDps, AmmoInfo.FireDps + AmmoInfo.FireWeaponShare * hitDamage);
-            AmmoVfx.Burn(a);
-        }
-        else if (type == AmmoType.Frozen) { a.slowUntil = Time.time + AmmoInfo.FrozenSeconds; AmmoVfx.Chill(a); return; }
-        else return;
-        // The first tick lands on the next frame (poison and fire alike), later hits just feed the running tick.
-        if (a.dotTick <= 0f) a.dotTick = 0.0001f;
-    }
-
-    static float ShooterDotDuration(int sourceId)
-    {
-        var truck = sourceId != 0 ? TruckEntity.Find(sourceId) : null;
-        return truck != null && truck.Ammo != null ? truck.Ammo.DotDurationMultiplier : 1f;
-    }
-
-    // Truck skills (SkillSystem): bleeding damage over time, stun, daze and frost slow. Each only ever extends.
-    public void ApplyBleed(Ant a, float seconds, int sourceId)
-    {
-        if (!a.alive) return;
-        a.bleedSource = sourceId;
-        a.bleedUntil = Mathf.Max(a.bleedUntil, Time.time + seconds);
-    }
-
-    // Fire nova: one burning stack (the fire-ammo DoT) for 'seconds', damage times 'scale'.
-    public void ApplyBurn(Ant a, float seconds, float scale, int sourceId)
-    {
-        if (!a.alive) return;
-        a.dotSource = sourceId;
-        a.fireStacks = Mathf.Max(a.fireStacks, 1);
-        a.fireUntil = Mathf.Max(a.fireUntil, Time.time + seconds);
-        a.fireStackDps = Mathf.Max(a.fireStackDps, AmmoInfo.FireDps * scale);
-        AmmoVfx.Burn(a);
-        if (a.dotTick <= 0f) a.dotTick = 0.0001f;
-    }
-
-    public void ApplyStun(Ant a, float seconds)
-    {
-        if (!a.alive || a.role.type == AntRoleType.Shield) return;
-        a.stunUntil = Mathf.Max(a.stunUntil, Time.time + seconds);
-        a.moveSpeed = 0f;
-        if (a.actionTimer > 0f) a.actionTimer = 0f;
-    }
-
-    public void ApplyDaze(Ant a, float seconds)
-    {
-        if (a.alive) a.dazeUntil = Mathf.Max(a.dazeUntil, Time.time + seconds);
-    }
-
-    public void ApplySlow(Ant a, float seconds)
-    {
-        if (a.alive) a.slowUntil = Mathf.Max(a.slowUntil, Time.time + seconds);
-    }
-
-    // Electric ammo: the hit ant already took the round as electric damage; from it the charge jumps to the nearest ant
-    // not yet hit, up to ElectricArcTargets times, each jump ElectricArcFactor of the previous one (chain lightning).
-    public void Shock(Ant a, float damage, int sourceId)
-    {
-        if (!a.alive) return;
-        AmmoVfx.Spark(a.AimPoint, 8);
-        // Shared scratch lists (a nested Shock from inside Damage gets its own), no closures: this runs per electric hit.
-        bool outer = !shocking;
-        var near = outer ? shockScratch : new List<Ant>();
-        var visited = outer ? shockVisited : new List<Ant>();
-        visited.Clear();
-        visited.Add(a);
-        Ant from = a;
-        float dmg = damage;
-        shocking = true;
-        try
-        {
-            for (int jump = 0; jump < AmmoInfo.ElectricArcTargets; jump++)
-            {
-                near.Clear();
-                QueryRadius(from.position, AmmoInfo.ElectricArcRadius, near);
-                Ant best = null;
-                float bestSqr = float.MaxValue;
-                for (int i = 0; i < near.Count; i++)
-                {
-                    var c = near[i];
-                    if (!c.alive || visited.Contains(c)) continue;
-                    float d = (c.position - from.position).sqrMagnitude;
-                    if (d < bestSqr) { bestSqr = d; best = c; }
-                }
-                if (best == null) break;
-                dmg *= AmmoInfo.ElectricArcFactor;
-                AmmoVfx.Arc(from.AimPoint, best.AimPoint);
-                DamageNumbersFx.Context = DamageNumbersFx.Kind.Electric;
-                Damage(best, dmg, sourceId);
-                DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;
-                visited.Add(best);
-                from = best;
-            }
-        }
-        finally { if (outer) { shocking = false; near.Clear(); visited.Clear(); } }
-    }
-
+    // Status effects: AntManager.StatusEffects.cs. Keep scratch fields here to preserve initialization order.
     static readonly List<Ant> shockScratch = new List<Ant>(), shockVisited = new List<Ant>();
     static bool shocking;
-
-    // Damage over time every AmmoInfo.DotTick seconds (not every frame: each hit flashes the ant and can cut limbs).
-    void UpdateStatus(Ant a, float dt)
-    {
-        if (a.poisonStacks > 0 && Time.time >= a.poisonUntil) { a.poisonStacks = 0; a.poisonStackDps = AmmoInfo.PoisonDps; }
-        if (a.fireStacks > 0 && Time.time >= a.fireUntil) { a.fireStacks = 0; a.fireStackDps = AmmoInfo.FireDps; }
-        if (a.bleedUntil > 0f)
-        {
-            if (Time.time >= a.bleedUntil) a.bleedUntil = 0f;
-            else
-            {
-                a.bleedTick -= dt;
-                if (a.bleedTick <= 0f)
-                {
-                    a.bleedTick = AmmoInfo.DotTick;
-                    DamageNumbersFx.Context = DamageNumbersFx.Kind.Fire;
-                    BypassDisc = true;
-                    Damage(a, SkillInfo.BleedDps * AmmoInfo.DotTick, a.bleedSource);
-                    BypassDisc = false;
-                    DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;
-                    if (!a.alive) return;
-                }
-            }
-        }
-        if (a.poisonStacks == 0 && a.fireStacks == 0) { a.dotTick = 0f; return; }
-        a.dotTick -= dt;
-        if (a.dotTick > 0f) return;
-        a.dotTick = AmmoInfo.DotTick;
-        float poisonDps = a.poisonStacks * a.poisonStackDps, fireDps = a.fireStacks * a.fireStackDps;
-        float dps = poisonDps + fireDps;
-        DamageNumbersFx.Context = fireDps >= poisonDps ? DamageNumbersFx.Kind.Fire : DamageNumbersFx.Kind.Poison;
-        BypassDisc = true;      // fire and poison burn the body through a shield ant's disc at full strength
-        // Poison ignores the Armored reduction: scale its share up so the reduction cancels out.
-        float dotDamage = dps * AmmoInfo.DotTick;
-        if ((a.affixes & EliteAffix.Armored) != 0 && settings.armoredFactor > 0.01f)
-            dotDamage += poisonDps * AmmoInfo.DotTick * (1f / settings.armoredFactor - 1f);
-        Damage(a, dotDamage, a.dotSource);
-        BypassDisc = false;
-        DamageNumbersFx.Context = DamageNumbersFx.Kind.Normal;
-    }
 
     // Use WorldActions.ApplyDamage(ant.id, ...) from gameplay code.
     public void Damage(Ant a, float amount, int sourceId)
@@ -3522,20 +2615,29 @@ public partial class AntManager : MonoBehaviour
         a.lastDamaged = Time.time;
         if (amount > 0f)
             DamageNumbersFx.Show(a.id, a.AimPoint + Vector3.up * (a.role.Height * 0.5f), amount, DamageNumbersFx.Context, DamageNumbersFx.CritContext);
+        float telemetryShell = 0f;
         if (a.shellHp > 0f && amount > 0f)
         {
             // The shell takes the hit first; a broken shell lets the rest through.
             float absorbed = Mathf.Min(a.shellHp, amount);
+            telemetryShell = absorbed;
             a.shellHp -= absorbed;
             amount -= absorbed;
             if (a.shellHp <= 0f) BreakShell(a);
             if (amount <= 0f)
             {
+                SessionLog.AntDamage(a, 0f, telemetryShell, sourceId, ramKill);
                 if (HitFlashEnabled) { a.flashTimer = 0.08f; SetFlash(a, true); }
                 return;
             }
         }
-        if (a.dummy) { if (HitFlashEnabled) HitFlash(a); return; }
+        if (a.dummy)
+        {
+            if (amount > 0f) { a.dummyDamageReceived += amount; a.dummyHitsReceived++; }
+            if (HitFlashEnabled) HitFlash(a);
+            return;
+        }
+        SessionLog.AntDamage(a, amount, telemetryShell, sourceId, ramKill);
         a.health -= amount;
         // A hit queen spills her dark blue blood on the ground (at most twice a second).
         if (amount > 0f && a.role.type == AntRoleType.Queen && Time.time - a.lastQueenSpill > a.queenSpillGap)
@@ -3730,6 +2832,15 @@ public partial class AntManager : MonoBehaviour
         if (role != AntRoleType.Queen) SetTier(a, group.tier);
         AssignGroup(a, group, offset);
         ApplyElite(a, group);
+        var brood = BossSystem.BroodFor(a, group);
+        if (brood != null) ApplyGuard(a, brood);
+        // A formation offset must not materialize an ant through an intact wall.
+        if (defense != null && !(group is Anthill))
+        {
+            BlockAgainstBase(a, group.position);
+            a.position.y = GroundHeight(a.position);
+            PlaceVisual(a, 1f);
+        }
         return a;
     }
 
@@ -3809,6 +2920,9 @@ public partial class AntManager : MonoBehaviour
         a.up = GroundNormal(pos);
         a.speed = 0f;
         a.moveSpeed = 0f;
+        a.pendingDt = 0f;
+        a.cachedIntent = default;
+        a.cachedIntentFrame = -1;
         a.angularSpeed = 0f;
         a.wanderTarget = pos;
         a.wanderTimer = Range(0f, 3f);
@@ -3824,6 +2938,8 @@ public partial class AntManager : MonoBehaviour
         a.feral = false;
         a.queenGuard = false;
         a.dummy = false;
+        a.dummyDamageReceived = 0;
+        a.dummyHitsReceived = 0;
         a.boss = null;
         a.escort = false;
         a.guard = null;
@@ -3849,6 +2965,7 @@ public partial class AntManager : MonoBehaviour
         a.poisonStacks = a.fireStacks = 0;
         a.poisonUntil = a.fireUntil = a.dotTick = 0f;
         a.dotSource = 0;
+        a.fireLogKind = a.fireLogId = a.poisonLogKind = a.poisonLogId = null;
         a.stunUntil = a.slowUntil = 0f;
         a.shove = Vector3.zero;
         a.bleedUntil = a.dazeUntil = a.bleedTick = 0f;
@@ -3935,6 +3052,7 @@ public partial class AntManager : MonoBehaviour
         moved.index = a.index;
         alive.RemoveAt(last);
 
+        if (killed) SessionLog.CaptureKillGroup(a);
         if (a.group != null)
         {
             var g = a.group;
@@ -4144,30 +3262,5 @@ public partial class AntManager : MonoBehaviour
         ClearLootPiles();
     }
 
-    // ---------- Spatial grid ----------
-
-    void RebuildGrid()
-    {
-        for (int i = 0; i < usedCells.Count; i++) grid[usedCells[i]].Clear();
-        usedCells.Clear();
-        bigAnts.Clear();
-
-        for (int i = 0; i < alive.Count; i++)
-        {
-            Ant a = alive[i];
-            if (a.Hidden) continue;
-            if (a.Radius > CellSize) bigAnts.Add(a);
-            long key = Key(Cell(a.position.x), Cell(a.position.z));
-            if (!grid.TryGetValue(key, out var list))
-            {
-                list = new List<Ant>(4);
-                grid.Add(key, list);
-            }
-            if (list.Count == 0) usedCells.Add(key);
-            list.Add(a);
-        }
-    }
-
-    static int Cell(float v) => Mathf.FloorToInt(v / CellSize);
-    static long Key(int x, int z) => ((long)x << 32) | (uint)z;
+    // Spatial-grid implementation: AntManager.Queries.cs.
 }

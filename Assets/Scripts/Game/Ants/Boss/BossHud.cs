@@ -72,7 +72,7 @@ public class BossHud : MonoBehaviour
         }
         hpLabel = SovietUI.Body("Hp", back.transform, SovietUI.Size.Small, TextAnchor.MiddleCenter);
         UIFactory.Stretch(hpLabel.rectTransform);
-        phaseLabel = SovietUI.Body("Phase", root.transform, SovietUI.Size.Hint, TextAnchor.MiddleRight, SovietUI.Muted);
+        phaseLabel = SovietUI.Body("Phase", root.transform, SovietUI.Size.Body, TextAnchor.MiddleRight, SovietUI.Muted);
         UIFactory.Place(phaseLabel.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(20f, 4f), new Vector2(-24f, 28f));
         warnLabel = SovietUI.Label("Warn", canvas, SovietUI.Size.Title, TextAnchor.MiddleCenter, true, SovietUI.Amber);
         UIFactory.PlaceCentered(warnLabel.rectTransform, new Vector2(0.5f, 0.75f), Vector2.zero, new Vector2(1400f, 80f));
@@ -123,7 +123,7 @@ public class BossHud : MonoBehaviour
         bool warn = Time.time < boss.WarningUntil && !string.IsNullOrEmpty(boss.CurrentWarning);
         if (warnLabel.gameObject.activeSelf != warn) warnLabel.gameObject.SetActive(warn);
         if (warn) warnLabel.text = boss.CurrentWarning;
-        bool show = !boss.Dead && boss.puppet != null && boss.ArenaActive;
+        bool show = !boss.Dead && boss.puppet != null && boss.ShowHealthBar;
         if (root.activeSelf != show) root.SetActive(show);
         if (!show) return;
         float f = Mathf.Clamp01(boss.CoreHp / boss.CoreMax);
@@ -133,7 +133,7 @@ public class BossHud : MonoBehaviour
         coreFill.color = boss.Transitioning ? new Color(0.9f, 0.9f, 0.9f) : new Color(0.8f, 0.15f, 0.1f);
         nameLabel.text = boss.def.nameRu.ToUpper() + "  <size=18>" + boss.def.title + "</size>";
         hpLabel.text = Mathf.CeilToInt(boss.CoreHp) + " / " + Mathf.CeilToInt(boss.CoreMax);
-        phaseLabel.text = "ФАЗА " + (boss.Phase + 1) + " / " + (boss.def.phaseAt.Length + 1) + (boss.Transitioning ? "  НЕУЯЗВИМ" : "");
+        phaseLabel.text = "ФАЗА " + (boss.Phase + 1) + " / " + (boss.def.phaseAt.Length + 1) + (boss.Transitioning && !boss.WorldCreature ? "  НЕУЯЗВИМ" : "");
         for (int i = 0; i < chips.Count && i < boss.modules.Count; i++)
         {
             var m = boss.modules[i];

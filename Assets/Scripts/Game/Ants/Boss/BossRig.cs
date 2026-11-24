@@ -80,7 +80,8 @@ public class BossRig
             else if (n == "Tongue") tongue = MakePart(t);
             else if (n.StartsWith("Neck")) necks.Add(MakePart(t));
             else if (n.StartsWith("Mandible_") || n.StartsWith("Fang_") || n.StartsWith("Mod_Fang")) jaws.Add(MakePart(t, t.localPosition.x >= 0f ? 1f : -1f));
-            else if ((n.StartsWith("Arm_") || n.StartsWith("Blade_") || n.StartsWith("Mod_Blade")) && !n.EndsWith("_Low"))
+            else if ((n.StartsWith("Arm_") || n.StartsWith("Blade_") || n.StartsWith("Mod_Blade")) && !n.EndsWith("_Low")
+                && (t.parent == null || !t.parent.name.EndsWith("_Low")))
             {
                 var a = MakePart(t, t.localPosition.x >= 0f ? 1f : -1f);
                 foreach (Transform c in t) if (c.name == n + "_Low") a.low = MakePart(c);

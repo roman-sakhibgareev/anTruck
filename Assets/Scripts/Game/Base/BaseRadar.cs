@@ -52,7 +52,7 @@ public class BaseRadar : MonoBehaviour
     // Raid early warning: base raids gather at the hills (muster phase 0), then move out to stage around the base
     // (phase 1) before storming. Tier 2 reports a gathering raid within its scan reach; tier 1 only reports it once
     // it is on the move and inside its reach. Reported raids get a pulsing marker on the maps (MapIntel.Gather).
-    public struct Alert { public Vector3 pos; public int ants; public bool moving; }
+    public struct Alert { public Raid raid; public bool moving; }
     public readonly System.Collections.Generic.List<Alert> Alerts = new System.Collections.Generic.List<Alert>();
     float alertTimer;
     public int AlertsSent { get; private set; }
@@ -112,18 +112,23 @@ public class BaseRadar : MonoBehaviour
             if (m.phase >= 2) continue;
             bool moving = m.phase == 1;
             Vector3 p = m.anchor;
-            if (moving && m.members.Count > 0)
+            int detected = 0;
+            for (int j = 0; j < m.members.Count; j++)
             {
-                p = Vector3.zero;
-                for (int j = 0; j < m.members.Count; j++) p += m.members[j].position;
-                p /= m.members.Count;
+                var raid = m.members[j];
+                if (raid.removed || raid.Population <= 0) continue;
+                Vector3 point = raid.MapPosition;
+                if (Vector2.Distance(new Vector2(point.x, point.z), new Vector2(c.x, c.z)) > reach) continue;
+                if (!moving && Tier < 2) continue;
+                Alerts.Add(new Alert { raid = raid, moving = moving });
+                if (detected++ == 0) p = point;
             }
+            if (detected == 0) continue;
             float d = Vector2.Distance(new Vector2(p.x, p.z), new Vector2(c.x, c.z));
             if (d > reach) continue;
             if (!moving && Tier < 2) continue;              // P-12 cannot tell a gathering from a normal hill
             int ants = AnthillSystem.Committed(m);
             if (!moving || ants <= 0) ants = Mathf.Max(ants, Mathf.RoundToInt(m.target));
-            Alerts.Add(new Alert { pos = p, ants = ants, moving = moving });
             int level = moving ? 2 : 1;
             if (m.radarWarned >= level) continue;
             m.radarWarned = level;

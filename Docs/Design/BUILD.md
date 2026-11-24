@@ -1,4 +1,12 @@
+## Current product name
+
+The game is named untruck. New Windows builds use Builds/untruck/untruck.exe and release archives use Builds/untruck_v<version>.zip. On Windows, save and settings migration checks anTruck first and then My project. It skips save migration when the destination already contains saves and skips settings migration when the destination already contains preferences.
+
 # Windows player build
+
+**v0.6.3 (2026-11-17):** patch bump from 0.6.2; fresh Windows player build succeeded (1147 MB, 0 errors). `Builds/anTruck_v0.6.3.zip` (400 MiB) includes `README_TEST.txt`; backup folders, DoNotShip and SessionLogs excluded. 7-Zip integrity test passed; archived player version verified as 0.6.3. Built from the current working tree. Not smoke-tested.
+
+**v0.6.1 (2026-11-16):** patch bump from 0.6.0; fresh Windows player build succeeded (1147 MB, 0 errors). `Builds/anTruck_v0.6.1.zip` (399.9 MiB, 196 files) includes `README_TEST.txt`; backup folders, DoNotShip and SessionLogs excluded. 7-Zip integrity test passed; embedded player version verified as 0.6.1. Built from the current working tree. Not smoke-tested.
 
 **Rename (2026-10-17): the game is now "anTruck".** New builds go to `Builds/anTruck/anTruck.exe`, zips are `Builds/anTruck_v<version>.zip` (`README_TEST.txt` is hand-written before zipping, use the new name in it). Older entries below keep the old `TruckAnts` names on purpose (history). Not built or run yet after the rename; compile and menu title unchecked.
 
@@ -29,11 +37,11 @@
 - Second fix: `Hangar.fbx.meta` had `isReadable: 0`, so the hangar floor/turntable MeshColliders could not be cooked in the player ("mesh marked as non-accessible"). Set to 1 (the postprocessor already asks for it; the meta was stale).
 
 ## Where the code is
-- `Assets/Editor/BuildGame.cs`: menu `Tools/Truck Prototype/Build Windows Player`; forces Mono2x, scenes from Build Settings, output `Builds/TruckAnts/TruckAnts.exe`; exits with code when run in batchmode.
+- `Assets/Scripts/Editor/PlayerBuild.cs`: menu `Tools/Truck Prototype/Build Windows Player`; uses enabled Build Settings scenes, bakes foliage prototypes and includes runtime shaders, output `Builds/untruck/untruck.exe`; logs `[PlayerBuild] Succeeded` with size, error count and build duration.
 - `Assets/Settings/PC_Renderer.asset`, `Assets/Models/Base/Hangar/Hangar.fbx.meta`.
 
 ## How to rebuild
-Editor open on the project: `unity command menu --path "Tools/Truck Prototype/Build Windows Player" --detach` (not while compiling), then poll `unity command console` for `[BuildGame] Succeeded`. About 2-3 min incremental. Test: run the exe with `-logFile <path> -screen-fullscreen 0` and grep the log for Exception.
+Editor open on the project: `unity command --project-path "F:/unity/My project" menu --path "Tools/Truck Prototype/Build Windows Player" --detach` (not while compiling), then poll the returned job with `unity job status <id> --project-path "F:/unity/My project"` and confirm `[PlayerBuild] Succeeded` in the console. About 2-3 min incremental. Package with 7-Zip, excluding DoNotShip, BackUpThisFolder and SessionLogs; verify ZIP integrity and embedded version. Player smoke testing is separate and only needed when requested or justified by the changed scope.
 
 ## Decisions and deviations
 | Choice | Why |
@@ -98,7 +106,7 @@ Known gaps: migration and menu title not run yet; Quest/other UI texts mentionin
 - Duplicate menu item path (BuildGame vs PlayerBuild) should be merged by someone.
 - Nothing pushed; no other PC tested; new features unverified in the player.
 - 2026-10-17: renamed game to anTruck (settings, menu title, build paths, save migration); not compiled or built.
-- 2026-11-01: F1 debug overlay no longer stubbed out in release builds (`DebugOverlay.cs` gate removed), so friend builds have it. Rule added to CLAUDE.md: bump `bundleVersion` before every zip.
+- 2026-11-01: F1 debug overlay no longer stubbed out in release builds (`DebugOverlay.cs` gate removed), so friend builds have it. Rule added to AGENTS.md: bump `bundleVersion` before every zip.
 - 2026-11-04: v0.2.7 friend build (`Builds/anTruck_v0.2.7.zip`, 345.6 MB): Build Scene + `BuildGame` succeeded (1177 MB, 0 errors); includes outposts, crit cards, calm night music. Not smoke-tested. Built from the working tree.
 - 2026-11-02: v0.2.6 friend build (`Builds/anTruck_v0.2.6.zip`, 341.3 MB, 214 entries): v0.2.5 + ants x1.5 angrier (6ebf75f). Build Scene + `BuildGame` succeeded (0 errors). Not smoke-tested. Built from the working tree.
 - 2026-11-02: v0.2.5 friend build (`Builds/anTruck_v0.2.5.zip`, 341.3 MB, 214 entries, README_TEST.txt kept): Build Scene + `BuildGame` succeeded (1162 MB, 0 errors), includes tyre tracks/gibs/blood + quests (85f9eda), per-truck guns (2737300), legs under 10% HP + queen flight (c95baea). Not smoke-tested. Built from the working tree.
@@ -149,3 +157,22 @@ Known gaps: migration and menu title not run yet; Quest/other UI texts mentionin
 **v0.5.0 (2026-11-12):** `make_build.ps1` build, `Builds\anTruck_v0.5.0.zip` (343.4 MB). Not smoke-tested. Built from the working tree.
 
 **v0.5.1 (2026-11-14):** `make_build.ps1` build, `Builds\anTruck_v0.5.1.zip` (405.9 MB). Not smoke-tested. Built from the working tree.
+
+**v0.5.2 (2026-11-15):** `make_build.ps1` build, `Builds\anTruck_v0.5.2.zip` (405.9 MB). Not smoke-tested. Built from the working tree.
+- 2026-11-15: v0.5.2 release changelog finalized (10 released entries retained); compilation and PlayerBuild succeeded with 0 errors. ZIP inspected: executable, UnityPlayer.dll, data and updated README present; built globalgamemanagers contains 0.5.2; DoNotShip/BackUpThisFolder/SessionLogs excluded. Used existing saved scene and already-applied balance assets; no scene rebuild, Play Mode or smoke test.
+
+**v0.5.3 (2026-11-15):** `make_build.ps1` build, `Builds\anTruck_v0.5.3.zip` (405.9 MB). Not smoke-tested. Built from the working tree.
+
+- 2026-11-15: v0.5.3 release changelog finalized (ten released entries retained). PlayerBuild succeeded with zero errors; ZIP contents and embedded version verified, README updated; DoNotShip/BackUpThisFolder/SessionLogs excluded. Includes rocket pod end-face and S-68 x4 cradle fixes. Used saved scene and updated assets; no scene rebuild, Play Mode or smoke test.
+
+- 2026-11-15: v0.5.4 release: PlayerSettings version 0.5.3 -> 0.5.4; finalized the Russian changelog and retained ten released entries. PlayerBuild succeeded (1146 MB, zero errors). Packaged Builds/anTruck_v0.5.4.zip with 7-Zip: 419102698 bytes (399.7 MiB), 214 entries. ZIP integrity, required runtime files, README and embedded version 0.5.4 verified; DoNotShip/BackUpThisFolder/SessionLogs excluded. Includes cluster camera lifetime, one-stage nuclear shockwave building damage, fractional per-magazine ammo capacity, matte spike/wire materials and corrected near-base grass exclusion. Used saved scene/current assets without a scene rebuild; no standalone smoke test or player-save access.
+
+- 2026-11-15: v0.6.0 release: finalized Russian changelog (ten released entries retained) and updated README. PlayerBuild succeeded (1147 MB, zero errors, 36.8 seconds). Packaged Builds/anTruck_v0.6.0.zip with 7-Zip: 419306970 bytes (399.9 MiB). ZIP integrity, required runtime files, README and embedded version 0.6.0 verified; DoNotShip/BackUpThisFolder/SessionLogs excluded. Built from the current working tree and saved scene without a scene rebuild. No Play Mode, standalone smoke test or player-save access.
+
+- 2026-11-16: v0.6.2 release attempt blocked: version set to 0.6.2 and changelog/README prepared, but the detached build returned no result and subsequent editor_status/console commands timed out. Packaging coordinator stopped; no v0.6.2 ZIP created. Unity left running; build completion unconfirmed.
+
+- 2026-11-16: v0.6.2 release completed after saving SampleScene to dismiss the blocking dialog. PlayerBuild succeeded (1147 MB, zero errors). Builds/anTruck_v0.6.2.zip (400 MiB, 214 entries) packaged with 7-Zip; archive integrity, required runtime files, README and embedded player version 0.6.2 verified. DoNotShip/BackUpThisFolder/SessionLogs excluded. Changelog finalized with ten released entries retained. Built from the working tree; no Play Mode, standalone smoke test or player-save access.
+
+**v0.6.4 (2026-11-24):** `make_build.ps1` build, `Builds\anTruck_v0.6.4.zip` (414.1 MB). Windows build succeeded (1169 MB, 0 errors). 7-Zip integrity test passed and embedded player version verified as 0.6.4. Not smoke-tested. Built from the working tree.
+
+**v0.6.5 (2026-11-24):** Windows player build succeeded with zero errors. `Builds/anTruck_v0.6.5.zip` (414.1 MiB, 214 entries) includes `README_TEST.txt`. ZIP integrity, embedded version, and release exclusions verified. Built from the working tree. No gameplay smoke test.

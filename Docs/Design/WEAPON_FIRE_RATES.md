@@ -1,10 +1,61 @@
 # Weapon fire rates
 
-**Status:** built, not play-tested. Rates raised to near-real values; per-hit damage lowered so DPS is unchanged.
+**Status:** full-roster dummy audit completed on 2026-11-16. All 85 shop weapons passed cadence and shop-formula checks; measured evidence corrected two price outliers. Normal moving-target/overkill balance remains distinct from these controlled tests.
+
+## Current variant contract (2026-11-16)
+
+`fireRate` is shots per second per firing unit. `WeaponDefinition.FiringUnitCount` counts barrels for salvo guns and pods/launchers for rockets; ordinary single guns count as one. All family tiers share the tuned base's damage per projectile, per-unit rate, range, pellet count, bullet falloff and reload duration. Total rate and magazine capacity scale with firing units. Maxim starts with two units (250 rounds total); its four-unit upgrade has 500 rounds and twice the output.
+
+Units fire in a fixed sequence with no cadence jitter. The combined magazine triggers one shared reload, including manual reload; fractional capacity carry is retained. Coaxial PKTs retain their separate ammunition type and reload cycle, shared across the PKT units. Spread, turning and weight penalties remain unchanged. Rockets retain zero travel-distance damage loss and their existing explosion-distance falloff.
+
+Base prices are recorded in `GunFamilyCatalog` and the builder weapon ladder, with matching live part assets. Other than the free Maxim / 500 upgrade, x2 total acquisition is 2.1 times base and x4 is 4.4 times base, rounded to the nearest 25 biomass with halves upward. Each part stores the difference from the preceding tier. Ammo and optics retain their existing formulas and follow the new root prices. Existing equipment and unlocks incur no retroactive charges.
+
+The older entries below describe historical tuning; this contract supersedes their salvo, multiplied-rate and independent-reload descriptions. Theoretical output ratios are targets, not measured combat balance.
+
+## Full-roster dummy audit and price corrections (2026-11-16)
+
+Measured results: [WEAPON_DUMMY_RESULTS.csv](WEAPON_DUMMY_RESULTS.csv), 374 cases with before/after total acquisition prices. These measurements supersede the initial limited probes below for roster coverage.
+
+- 269 cases: near single-target and five-target line tests for all 85 variants; far-range (85% of range), Armored and modified-stat tests for all 33 base mounts. Each used at least two main-magazine cycles and an eight-second projectile drain. All cadence checks passed within the recorded frame/initial-shot allowance. Fractional capacity can change individual reload sizes.
+- 85 actual-card cases: real truck owner, damage/rate/capacity/reload cards, 100% critical chance and +40% critical damage, real `RollCrit`, and the actual private shop `FiringDps` calculation. All 85 shop calculations matched. All 50 nonrocket direct-hit damage totals matched expected emitted-shot damage (maximum relative error 0.000000053, well under 0.001%). All 35 rocket totals were positive and no greater than the full-hit bound; blast losses are not a direct-hit formula failure.
+- 16 specialty cases: all 15 rocket base weapons against 25 dummies, plus the ship cannon against eight dummies in a line. The ship cannon measured about 381 HP/s in the line versus 65 HP/s on one target; Smerch measured about 5,444 HP/s against 25 versus S-8 at 1,107 HP/s. These are target-formation-dependent observations, not universal DPS multipliers.
+- Four 55-second cases compared Burya and all three ZU-23 tiers and observed the PKT reloads. All cadence checks passed. Burya measured 393 HP/s versus quad ZU-23 at 349 HP/s in that finite window, despite costing 56% more before correction; steady-state estimates are 360 and 334 HP/s respectively.
+
+The existing invulnerable ant dummies were used throughout. `AntManager.Ant.dummyDamageReceived`/`dummyHitsReceived` count damage after defenses at the existing dummy return and reset on pooled spawn; health is never subtracted. Tests used unobstructed temporary controllers on the polygon, real weapon assets/projectiles/spread/falloff/guidance and isolated fresh Temp saves. They verify firing and damage math rather than model sockets or truck clearance. Finite-window HP/s includes initial magazines, partial final cycles and actual hits, so it need not equal steady-state theoretical DPS. Armor uses the existing normal/explosive multipliers, not a caliber penetration bonus. Main fire-rate cards do not accelerate the separate coax timer; the shop agrees with that runtime rule.
+
+| Corrected base mount | Previous price | New price | Evidence / retained tradeoff |
+|---|---:|---:|---|
+| 61-K | 850 | 550 | About 57 versus ZU-23's 91 observed near HP/s; theoretical sustained 54.4 versus 83.4. Its 44 m range and tighter spread retain a role versus ZU-23's 33 m, but do not justify the old higher price. |
+| Burya-6 | 4,800 | 3,500 | Similar sustained output to quad ZU-23, shorter range, wider spread and greater weight; longer continuous burst and slightly faster turning retain a modest premium. |
+
+61-K cumulative acquisition is now 550 / 1,150 / 2,425 (stored upgrade increments 600 / 1,275). Live parts and generation definitions match. Existing ownership/unlocks remain unchanged; ammo/optics retain their formulas and follow the lower root prices. Other prices were retained rather than inferred from raw DPS alone; very large blasts, piercing, range, handling, per-hit damage and burst windows have distinct uses.
+
+Final compilation passed with no new console errors. All 85 cumulative price chains and family-shared ammo/optics quotes passed 935 assertions. The updated-price shop audit at 0.6/0.8/1.2 retained the same 157 existing findings as the initial shop audit, with no increase. Fresh test saves and transient probes were removed after stopping; audio, input, speed and captured preferences were restored. No player save was loaded.
+
+## Initial focused verification (2026-11-16)
+
+Compilation passed with no new console errors. Audited all 85 shop weapons (52 variants): normalized projectile stats, firing units, capacity, base/upgraded firing and full-cycle sustained ratios, cumulative acquisition prices and shared ammo/optics quotes; 9,475 assertions passed. All 33 base seeds and all 85 incremental generator/live prices matched. Fractional capacities passed 24 cases of 300 refills.
+
+Controlled calls to the actual magazine/scheduling methods produced 52/104/208 shots for one/two/four units over 20 seconds at 5, 15, 30, 60, 144 and 240 FPS, including rate/capacity/reload upgrades. Each completed 13 shared reloads; completion times differed by less than one simulation frame. Empty/manual reload, fixed order and rocket-stub hide/refill checks passed. This controlled method check does not simulate aiming or projectile collisions.
+
+Measured combat below used fresh isolated Temp saves, muted audio and disabled player input. Each approximately 10-second probe used stationary stunned workers, actual spread/projectiles, no cards or special ammo, and a temporary unobstructed controller. Endpoint damage excludes projectiles still in flight; arbitrary partial cycles and accuracy mean these are observations, not the theoretical complete-cycle ratios.
+
+| Weapon | Targets | Observed main shots | Observed HP/s |
+|---|---:|---:|---:|
+| Pump shotgun | 1 | 10 | 11.1 |
+| Pump shotgun x4 | 1 | 37 | 29.4 |
+| ZU-23 + PKT | 5 | 54 | 84.9 |
+| ZU-23 + PKT x4 | 5 | 214 | 339.2 |
+| S-8 | 1 | 24 | 81.5 |
+| S-8 x4 | 1 | 93 | 289.4 |
+| S-8 | 5 | 24 | 351.2 |
+| S-8 x4 | 5 | 93 | 1,346.6 |
+
+Shop mount and ammo UI audits ran at 0.6/0.8/1.2 (2177×1225). They retained 157/141 existing typography/layout findings across the garage and HUD, including unchanged Maxim details; these are not clean UI-audit results. No new layout was introduced. Play Mode stopped, only agent-owned saves were removed, and input/audio/preferences restored. No player save was loaded; no further prices were changed from this limited combat evidence.
 
 ## Where the code is
 - `Assets/Prototype/Weapons/*.asset` (`fireRate`, `damage`), seeded in `PrototypeSceneBuilder.BuildWeapons` (assets are only seeded on creation, so both were edited).
-- Cooldown = 1/fireRate in `WeaponController.cs`. Ammo pack size: `AmmoInfo.PackRounds` (`AmmoType.cs`).
+- Shot gap = 1 / (per-unit fireRate × FiringUnitCount), with shared magazine/reload scheduling in `WeaponController.Magazines.cs`. Ammo pack size: `AmmoInfo.PackRounds` (`AmmoType.cs`).
 
 ## Decisions and deviations
 | Choice | Why |

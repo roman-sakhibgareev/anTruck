@@ -8,7 +8,7 @@ using UnityEngine;
 public enum TownOwner { Neutral = 0, Infested = 1, Cleared = 2, Outpost = 3, Razed = 4 }
 
 // Survivor perks (base bonuses), append-only: index into BaseState-independent TownSave.perks.
-public enum TownPerk { TowerCrew = 0, Mechanic = 1, Quartermaster = 2, Scout = 3 }
+public enum TownPerk { TowerCrew = 0, Mechanic = 1, Quartermaster = 2, Scout = 3, FuelTechnician = 4 }
 
 [Serializable]
 public class TownSiteSave
@@ -20,6 +20,8 @@ public class TownSiteSave
     public float pumpLitres = -1f;  // litres left today (-1 = full)
     public bool pumpDestroyed;
     public bool cacheTaken;
+    public bool recorderDelivered;
+    public bool surveyDelivered;
     public bool rewarded;           // clearing reward paid for the current infestation
     public bool outpostLost;        // an outpost stood here and was overrun (rebuild is cheaper)
     public float outpostHp;
@@ -33,13 +35,19 @@ public class TownSave
 {
     public TownSiteSave[] sites;
     public long[] villageLarvae;    // popped-larva masks of the plain villages (index in AnthillSettings.villages)
+    public int[] legacyPerks;
     public int[] perks;             // TownPerk counts
     public string[] unlockedWeapons;// rocket caches found (unlock buying)
     public float survivorNextAt;    // game time of the next survivor signal
     public int survivorSite = -1;   // active signal (-1 = none)
     public float survivorEndsAt;
     public int survivorsAboard;     // survivors in the truck (0 = none)
-    public int survivorPerk;        // perk the current group brings
+    public int survivorPerk;
+    public bool roadsideRescue;
+    public int rescueShelter;
+    public float rescueDeliveryDeadline;
+    public int rescueRewardsUsed;
+    public int lastRescueReward;        // perk the current group brings
     public TownMissionSave[] missions;
     public float missionsRefreshAt;
     public TownJournalSave[] journal;
@@ -55,7 +63,9 @@ public class TownMissionSave
     public int rewardXp;
     public bool accepted;
     public bool done;
+    public string blueprintId;
     public int progress;            // kind-specific
+    [NonSerialized] public int stopSeconds;
     public bool hidden;             // not shown in the HUD tracker (journal toggle)
 }
 
@@ -70,4 +80,4 @@ public class TownJournalSave
     public float at;                // game time
 }
 
-public enum TownMissionKind { Clear = 0, Rescue = 1, Recover = 2, Hold = 3, Raze = 4 }
+public enum TownMissionKind { Clear = 0, Rescue = 1, Recover = 2, Hold = 3, Raze = 4, Recorder = 5, Survey = 6 }

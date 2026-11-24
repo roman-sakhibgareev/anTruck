@@ -182,6 +182,7 @@ public static class TruckSpecs
 
     public static TruckSpec Get(string id)
     {
+        if (id == SupaCardModels.EscapeId) return SupaCardModels.EscapeSpec;
         if (!string.IsNullOrEmpty(id))
         {
             foreach (var s in All)

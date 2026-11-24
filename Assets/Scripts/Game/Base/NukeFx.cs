@@ -40,6 +40,7 @@ public class NukeFx : MonoBehaviour
         public Style style;
         // Shock front: grows to waveMax, damaging scenery slice by slice (MapDestructibles.Wave).
         public float waveMax, prevFront, waveTick, wavePeak;
+        public HashSet<PoiBuilding> waveBuildings;
         // The blast reaches the camera at the speed of sound: flash first, then the thump and shake.
         public float camDist, arriveAt;
         public bool arrived;
@@ -442,6 +443,7 @@ public class NukeFx : MonoBehaviour
                 b.waveMax = b.radius * (nuke ? 2.3f : 2f);
                 b.wavePeak = nuke ? 2600f : 900f;
                 b.prevFront = b.radius * 0.2f;
+                if (nuke) b.waveBuildings = new HashSet<PoiBuilding>();
             }
             if (b.style != Style.Bomblet)
             {
@@ -471,7 +473,12 @@ public class NukeFx : MonoBehaviour
             float ringTime = b.style == Style.Nuke ? 7.5f : 2.2f;
             float rt = b.ringAge / ringTime;
             float frontMax = b.waveMax > 0f ? b.waveMax : b.radius * 1.5f;
-            if (rt >= 1f) { Destroy(b.ring.gameObject); b.ring = null; }
+            if (rt >= 1f)
+            {
+                // Include the final rim even when a slow frame skips the last wave tick.
+                if (b.waveBuildings != null) PoiSystem.Shockwave(b.center, frontMax, b.waveBuildings);
+                Destroy(b.ring.gameObject); b.ring = null;
+            }
             else
             {
                 float front = Mathf.Lerp(10f, frontMax, 1f - (1f - rt) * (1f - rt));
@@ -494,6 +501,7 @@ public class NukeFx : MonoBehaviour
                     {
                         b.waveTick = 0f;
                         MapDestructibles.Wave(b.center, b.prevFront, front, b.waveMax, b.wavePeak);
+                        if (b.waveBuildings != null) PoiSystem.Shockwave(b.center, front, b.waveBuildings);
                         b.prevFront = front;
                     }
                 }

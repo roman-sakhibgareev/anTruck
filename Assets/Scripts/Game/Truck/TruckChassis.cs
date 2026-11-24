@@ -29,7 +29,11 @@ public class TruckChassis : MonoBehaviour
     public string Current { get; private set; }
 
     // Secret vehicles are built into the variant list at runtime (no scene rebuild).
-    void Awake() => SecretVehicles.AppendVariants(this);
+    void Awake()
+    {
+        SecretVehicles.AppendVariants(this);
+        SupaCardModels.AppendEscapeVariant(this);
+    }
 
     // Marker empties in the truck FBX (<Truck>_ExhaustTip, <Truck>_Gear_FrameBottom, ... see Docs/Design/TRUCK_UNDERSIDE.md),
     // looked up in the active variant's model by name suffix; null when the model has none.
@@ -124,7 +128,7 @@ public class TruckChassis : MonoBehaviour
         }
         // In play the FBX racks are replaced by the generated platforms (TruckPlatforms, WEAPON_PLATFORMS.md).
         var sets = chosen.mountSets;
-        if (Application.isPlaying)
+        if (Application.isPlaying && chosen.id != SupaCardModels.EscapeId)
         {
             var platforms = GetComponent<TruckPlatforms>();
             if (platforms == null) platforms = gameObject.AddComponent<TruckPlatforms>();

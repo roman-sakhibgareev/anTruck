@@ -31,7 +31,7 @@ public class BaseWeaponStats : IWeaponStats
 // yaw and pitch pivots at the weapon's turn speed within the elevation limits, fires real
 // projectiles inside the spread cone once aimed, and with no target for idleReturnDelay
 // slowly returns to the rest pose (barrel forward along the mount).
-public class WeaponController : MonoBehaviour
+public partial class WeaponController : MonoBehaviour
 {
     public WeaponDefinition weapon;
     public Transform yawPivot;
@@ -43,94 +43,8 @@ public class WeaponController : MonoBehaviour
     WeaponDefinition coaxDef;
     float coaxAcc, coaxReloadUntil, coaxReloadStart, coaxRange;
     bool coaxWants;
-    int lastSalvo = 1;
     int coaxLeft = -1, coaxNext;
     public bool HasCoax => weapon != null && weapon.coaxCount > 0 && coaxMuzzles != null && coaxMuzzles.Length > 0;
-    // Per-barrel ammo for the HUD: x2 / x4 guns draw one shared magazine round-robin, so every barrel owns an equal share.
-    public int BarrelCount => UnitMode ? Units : weapon != null && weapon.salvo && muzzles != null && muzzles.Length > 1 ? muzzles.Length : 1;
-    public int BarrelLeft(int k)
-    {
-        if (UnitMode) { EnsureUnits(); return unitLeft[Mathf.Clamp(k, 0, Units - 1)]; }
-        int n = BarrelCount; return magLeft / n + (k < magLeft % n ? 1 : 0);
-    }
-    public int BarrelSize => UnitMode ? UnitSize : Mathf.CeilToInt(MagazineSize / (float)BarrelCount);
-    // Reload progress of one pod / launcher (rocket x2 / x4), -1 when it is not reloading.
-    public float BarrelReload(int k)
-    {
-        if (!UnitMode) return ReloadProgress;
-        EnsureUnits(); k = Mathf.Clamp(k, 0, Units - 1);
-        return unitReloadEnd[k] >= 0f && Time.time < unitReloadEnd[k] ? 1f - (unitReloadEnd[k] - Time.time) / Mathf.Max(0.1f, unitReloadLen) : -1f;
-    }
-
-    // Rocket x2 / x4 (pods or launchers) work like the Maxim barrels: every unit has its own magazine and reload and they
-    // fire one at a time, in turn with a little randomness. Muzzles / stubs are laid out unit after unit.
-    int Units => weapon != null ? weapon.RocketUnits : 1;
-    bool UnitMode => weapon != null && weapon.magazine > 0 && Units > 1 && muzzles != null && muzzles.Length >= Units && muzzles.Length % Units == 0;
-    int UnitSize => Mathf.Max(1, Mathf.CeilToInt(MagazineSize / (float)Units));
-    int[] unitLeft;
-    float[] unitReloadEnd;
-    float unitReloadLen = 1f;
-    int lastUnit = -1, unitTurn;
-
-    void EnsureUnits()
-    {
-        if (unitLeft != null && unitLeft.Length == Units) return;
-        unitLeft = new int[Units]; unitReloadEnd = new float[Units];
-        for (int u = 0; u < Units; u++) { unitLeft[u] = UnitSize; unitReloadEnd[u] = -1f; }
-    }
-
-    // Finished reloads: the unit is full again and its tubes show rockets.
-    void RefillUnits()
-    {
-        EnsureUnits();
-        for (int u = 0; u < Units; u++)
-            if (unitReloadEnd[u] >= 0f && Time.time >= unitReloadEnd[u])
-            {
-                unitReloadEnd[u] = -1f; unitLeft[u] = UnitSize;
-                ShowUnitStubs(u, 1f);
-            }
-        int sum = 0; for (int u = 0; u < Units; u++) sum += unitLeft[u];
-        magLeft = sum;
-    }
-
-    void ShowUnitStubs(int u, float f)
-    {
-        if (rocketStubs == null) return;
-        int per = muzzles.Length / Units;
-        int shown = Mathf.FloorToInt(f * per + 0.001f);
-        for (int i = 0; i < per; i++)
-        {
-            int idx = u * per + i;
-            if (idx < rocketStubs.Length && rocketStubs[idx] != null) rocketStubs[idx].gameObject.SetActive(i < shown);
-        }
-    }
-
-    void StartUnitReload(int u)
-    {
-        float reload = Mathf.Max(0.1f, weapon.reloadTime / Mathf.Max(0.1f, Stats.ReloadSpeed));
-        unitReloadLen = reload;
-        unitReloadEnd[u] = Time.time + reload;
-    }
-
-    // Ready unit to fire: next in turn, now and then another ready one (never the one that just shot); -1 when all are empty.
-    int PickUnit()
-    {
-        RefillUnits();
-        int n = Units, first = -1;
-        for (int i = 0; i < n; i++)
-        {
-            int u = (unitTurn + i) % n;
-            if (unitLeft[u] > 0 && unitReloadEnd[u] < 0f) { first = u; break; }
-        }
-        if (first < 0) return -1;
-        if (rng.NextDouble() < 0.25)
-        {
-            int pick = rng.Next(n);
-            if (pick != lastUnit && unitLeft[pick] > 0 && unitReloadEnd[pick] < 0f) first = pick;
-        }
-        unitTurn = (first + 1) % n;
-        return first;
-    }
     public int CoaxGuns => weapon != null ? Mathf.Max(1, Mathf.Min(weapon.coaxCount, coaxMuzzles != null ? coaxMuzzles.Length : 1)) : 1;
     public int CoaxLeftOf(int k) { int n = CoaxGuns, left = CoaxLeft; return left / n + (k < left % n ? 1 : 0); }
     public int CoaxSizeOf => Mathf.CeilToInt(CoaxSize / (float)CoaxGuns);
@@ -233,7 +147,7 @@ public class WeaponController : MonoBehaviour
         pitchRest = pitch.localPosition;
         rng = new System.Random(seed);
         if (Stats == null) Stats = new BaseWeaponStats(def);
-        magLeft = MagazineSize;
+        InitializeMagazines();
     }
 
     float MinElevation(float yaw) => Mathf.Max(weapon.minElevation, MinElevationAt != null ? MinElevationAt(yaw) : weapon.minElevation);
@@ -315,9 +229,8 @@ public class WeaponController : MonoBehaviour
         }
 
         float turn = Stats.TurnSpeed;
-        // Sequential barrels shoot faster than the frame rate can carry (x2 / x4 of a fast gun): keep a short debt and
-        // fire the missed shots in the same frame.
-        cooldown = Mathf.Max(Sequential ? -0.05f : 0f, cooldown - dt);
+        // Preserve fractional firing deadlines and catch up every missed shot in this frame.
+        cooldown = Mathf.Max(0f, cooldown) - dt;
 
         if (manual)
         {
@@ -335,9 +248,7 @@ public class WeaponController : MonoBehaviour
             coaxRange = reach;
             if (cooldown <= 0f && trigger)
             {
-                Fire(reach);
-                AfterShot();
-                for (int extra = 0; Sequential && extra < 3 && cooldown <= 0f; extra++) { Fire(reach); AfterShot(); }
+                FireReady(reach);
             }
         }
         else if (HasTarget)
@@ -357,9 +268,7 @@ public class WeaponController : MonoBehaviour
             coaxRange = range;
             if (cooldown <= 0f && canFire)
             {
-                Fire(range);
-                AfterShot();
-                for (int extra = 0; Sequential && extra < 3 && cooldown <= 0f; extra++) { Fire(range); AfterShot(); }
+                FireReady(range);
             }
         }
         else
@@ -406,110 +315,20 @@ public class WeaponController : MonoBehaviour
         return preAim;
     }
 
-    // Rocket pods and other magazine weapons: rounds in the magazine, its size and the reload progress (0..1, -1 when not reloading).
-    public bool HasMagazine => weapon != null && weapon.magazine > 0;
-    public int MagazineLeft => magLeft;
-    // Ammo capacity cards scale it (rounded, never below the base size).
-    public int MagazineSize => weapon != null && weapon.magazine > 0
-        ? Mathf.Max(weapon.magazine, Mathf.RoundToInt(weapon.magazine * (Stats != null ? Stats.MagazineFactor : 1f))) : 0;
-    public float ReloadProgress
-    {
-        get
-        {
-            if (UnitMode)
-            {
-                // Whole weapon "reloading" = no unit can shoot: show the unit that finishes first.
-                EnsureUnits();
-                float best = -1f;
-                for (int u = 0; u < Units; u++)
-                {
-                    if (unitLeft[u] > 0 && unitReloadEnd[u] < 0f) return -1f;
-                    float p = BarrelReload(u);
-                    if (p > best) best = p;
-                }
-                return best;
-            }
-            return reloadStart >= 0f && Time.time - reloadStart < reloadLength ? (Time.time - reloadStart) / reloadLength : -1f;
-        }
-    }
-
-    // Early reload (R): refill a partly spent magazine, paying the usual reload pause. No-op if full or already reloading.
-    public bool ReloadNow()
-    {
-        if (UnitMode)
-        {
-            RefillUnits();
-            bool any = false;
-            for (int u = 0; u < Units; u++)
-                if (unitReloadEnd[u] < 0f && unitLeft[u] < UnitSize) { StartUnitReload(u); ShowUnitStubs(u, 0f); any = true; }
-            return any;
-        }
-        if (weapon == null || weapon.magazine <= 0 || ReloadProgress >= 0f || magLeft >= MagazineSize) return false;
-        magLeft = MagazineSize;
-        float reload = weapon.reloadTime / Mathf.Max(0.1f, Stats.ReloadSpeed);
-        cooldown = Mathf.Max(cooldown, 0f) + reload;
-        reloadStart = Time.time;
-        reloadLength = Mathf.Max(0.1f, reload);
-        nextMuzzle = 0;
-        return true;
-    }
-
-    // Next shot delay; an empty magazine (tubes) adds the reload pause.
-    void AfterShot()
-    {
-        float gap = 1f / Mathf.Max(0.01f, Stats.FireRate);
-        if (UnitMode)
-        {
-            if (lastUnit < 0)
-            {
-                // Nothing was ready: wait for the first unit to finish reloading.
-                float soon = 0.5f;
-                for (int u = 0; u < Units; u++) if (unitReloadEnd[u] >= 0f) soon = Mathf.Min(soon, Mathf.Max(0.02f, unitReloadEnd[u] - Time.time));
-                cooldown = Mathf.Max(cooldown, 0f) + soon;
-                return;
-            }
-            // Salvo launchers keep the rate of one volley (all units); pods already carry the x2 / x4 rate.
-            if (weapon.salvo) gap /= Units;
-            cooldown += gap * (0.7f + 0.6f * (float)rng.NextDouble());
-            lastShotTime = Time.time;
-            unitLeft[lastUnit] = Mathf.Max(0, unitLeft[lastUnit] - 1);
-            if (unitLeft[lastUnit] == 0) { StartUnitReload(lastUnit); ShowUnitStubs(lastUnit, 0f); }
-            int sum = 0; for (int u = 0; u < Units; u++) sum += unitLeft[u];
-            magLeft = sum;
-            return;
-        }
-        // Sequential barrels: each shot waits 1/n of the volley gap, jittered +-30% (the average stays the same).
-        if (Sequential) gap = gap / muzzles.Length * (0.7f + 0.6f * (float)rng.NextDouble());
-        cooldown += gap;
-        lastShotTime = Time.time;
-        if (weapon.magazine <= 0) return;
-        magLeft = Mathf.Max(0, magLeft - lastSalvo);
-        lastSalvo = 1;
-        if (magLeft > 0) return;
-        magLeft = MagazineSize;
-        float reload = weapon.reloadTime / Mathf.Max(0.1f, Stats.ReloadSpeed);
-        cooldown += reload;
-        reloadStart = Time.time;
-        reloadLength = Mathf.Max(0.1f, reload);
-        nextMuzzle = 0;
-    }
-
     // Tubes empty as rockets leave and refill one by one during the reload; the barrel cluster spins while firing.
     void UpdateRocketVisuals(float dt)
     {
-        if (UnitMode)
-        {
-            RefillUnits();
-            for (int u = 0; u < Units; u++)
-                if (unitReloadEnd[u] >= 0f) ShowUnitStubs(u, BarrelReload(u));   // tubes refill one by one
-        }
-        else if (reloadStart >= 0f && rocketStubs != null && rocketStubs.Length > 0)
+        if (reloading)
         {
             float f = Mathf.Clamp01((Time.time - reloadStart) / reloadLength);
-            int shown = Mathf.FloorToInt(f * rocketStubs.Length + 0.001f);
-            for (int i = 0; i < rocketStubs.Length; i++)
-                if (rocketStubs[i] != null) rocketStubs[i].gameObject.SetActive(i < shown);
-            if (f >= 1f) reloadStart = -1f;
+            if (rocketStubs != null)
+            {
+                int per = Mathf.Max(1, rocketStubs.Length / Units);
+                int shown = Mathf.FloorToInt(f * per + 0.001f);
+                for (int i = 0; i < rocketStubs.Length; i++)
+                    if (rocketStubs[i] != null) rocketStubs[i].gameObject.SetActive(i % per < shown);
+            }
+            if (Time.time >= reloadStart + reloadLength) FillMagazines();
         }
         if (spinNode != null && weapon.spinSpeed > 0f)
         {
@@ -815,14 +634,6 @@ public class WeaponController : MonoBehaviour
         pitchPivot.localRotation = Quaternion.Euler(-Elevation, 0f, 0f);
     }
 
-    // Rounds one trigger pull uses: every barrel of a salvo gun, else one.
-    // x2 / x4 guns (not rocket volleys) fire one barrel at a time, in turn with a little randomness: the same damage per
-    // second as the old all-barrels-at-once volley, but a rattle instead of a shotgun blast.
-    bool Sequential => weapon.salvo && !weapon.rocket && muzzles != null && muzzles.Length > 1;
-    int lastMuzzle = -1;
-
-    int SalvoSize => Sequential || UnitMode ? 1 : weapon.salvo && muzzles.Length > 1 ? (weapon.magazine > 0 ? Mathf.Clamp(magLeft, 1, muzzles.Length) : muzzles.Length) : 1;
-
     void Fire(float range)
     {
         lastUnit = -1;
@@ -832,9 +643,9 @@ public class WeaponController : MonoBehaviour
         if (UnitMode)
         {
             lastUnit = PickUnit();
-            if (lastUnit < 0) return;   // every pod is reloading: AfterShot waits for the first one
-            int per = muzzles.Length / Units;
-            unitMuzzle = lastUnit * per + (UnitSize - unitLeft[lastUnit]) % per;
+            if (lastUnit < 0) return;
+            int per = muzzles != null ? muzzles.Length / Units : 0;
+            if (per > 0) unitMuzzle = lastUnit * per + (unitCycles[lastUnit].Capacity - unitLeft[lastUnit]) % per;
         }
         int pellets = Mathf.Max(1, weapon.pellets);
         // Truck weapons fire the kind picked for this mount (one round per trigger pull); towers always standard.
@@ -848,19 +659,11 @@ public class WeaponController : MonoBehaviour
         }
         float damage = Stats.Damage;
         Vector3 forward = pitchPivot.forward;
-        int barrels = SalvoSize;
-        lastSalvo = barrels;
+        int barrels = 1;
         Transform muzzle = pitchPivot;
         for (int k = 0; k < barrels; k++)
         {
-            int muzzleIndex = unitMuzzle >= 0 ? unitMuzzle : muzzles.Length > 0 ? (barrels > 1 ? k : nextMuzzle++ % muzzles.Length) : -1;
-            if (Sequential && muzzleIndex >= 0 && rng.NextDouble() < 0.3)
-            {
-                // Now and then a barrel jumps the queue (never the one that just fired).
-                int pick = rng.Next(muzzles.Length);
-                if (pick != lastMuzzle) muzzleIndex = pick;
-            }
-            lastMuzzle = muzzleIndex;
+            int muzzleIndex = unitMuzzle >= 0 ? unitMuzzle : muzzles != null && muzzles.Length > 0 ? nextMuzzle++ % muzzles.Length : -1;
             muzzle = muzzleIndex >= 0 ? muzzles[muzzleIndex] : pitchPivot;
             if (rocketStubs != null && muzzleIndex >= 0 && muzzleIndex < rocketStubs.Length && rocketStubs[muzzleIndex] != null)
                 rocketStubs[muzzleIndex].gameObject.SetActive(false);

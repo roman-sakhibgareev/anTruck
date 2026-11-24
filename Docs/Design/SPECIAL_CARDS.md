@@ -1,6 +1,6 @@
 # SPECIAL CARDS (ammo upgrade cards)
 
-**Status:** design only, NOT implemented. These are future level-up cards (see LEVEL_UP_CARDS.md) that change how a special ammo kind works. Each should only be offered when the truck owns that ammo (same rule as BlastRadius in `UpgradeSystem`).
+**Status:** The ammo cards listed below are design only, NOT implemented. Level-25 super cards are implemented; the new level-55 set is described in [SUPA_CARDS_55.md](SUPA_CARDS_55.md). These future ammo cards should only be offered when the truck owns that ammo (same rule as BlastRadius in `UpgradeSystem`).
 
 ## Cards
 
@@ -19,6 +19,7 @@ Open ideas (not agreed): explosive radius is already the `BlastRadius` card; fro
 - Add the card to the pool in `UpgradeSystem` and `CardDefs`, update `Docs/PROJECT_MAP.md` (cards section) and the Director's ammo rating (`AnthillSystem.Director.cs AmmoFactor`).
 
 ## Implementation log
+- 2026-11-15: Level 55 offers Last Convoy / Scrap Armour / False Convoy instead of repeating level 25; owning More Choice adds a fourth option for 25% cheaper slot-machine spins. Already-earned legacy rewards remain. See SUPA_CARDS_55.md for implementation and verification limits.
 - 2026-11-08: doc created (cards requested by the player, nothing built yet).
 - 2026-11-08: Level-25 super card (ROADMAP_2026_11 item 30) is implemented: UpgradeSystem.SuperOffer; superCard 1 = extra breath (TruckState.superBreath, spent after bought charges), 2 = one more pick per level-up, 3 = bullets pierce +1 (ProjectileSystem.Fire; explosive bursts on the last target).
 - 2026-11-09: dummy test of the +1 pierce super card: every ammo hits one more target (hit counts +1). Poison/fire stack up to 3 per ant and the DoT ticks (real 100k-HP soldier: 3 poison stacks ~20 HP/s, 3 fire stacks ~60 HP/s, expire ~5 s after the last hit); no application bug found, poison is just weak.

@@ -84,7 +84,7 @@ public class TruckLights : MonoBehaviour
         {
             var r = rig.tails[i];
             if (r == null || !r.enabled) continue;
-            if ((transform.InverseTransformPoint(r.bounds.center) - truckLocal).sqrMagnitude > 0.5f * 0.5f) continue;
+            if ((transform.InverseTransformPoint(r.bounds.center).x < 0f) != (truckLocal.x < 0f)) continue;
             r.enabled = false;
             tailsLost.Add(r);
             // the reverse lamp of that side shares the broken rear lamp unit: it goes dark too

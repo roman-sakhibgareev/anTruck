@@ -17,3 +17,5 @@ UiAudit still reports old garage findings (hotspot labels, option rows); only th
 
 ## Implementation log
 - 2026-11-09: first version.
+
+- 2026-11-16: Moved 132 unchanged lines of passport/engine presentation to GarageView.Engine.cs; main script/meta, serialized fields, preview state and purchases remain in GarageView.cs. This partial depends on the existing Truck, sb, previewing and beforePerf view state. Structural validation is recorded in ARCHITECTURE_MAINTENANCE.md.

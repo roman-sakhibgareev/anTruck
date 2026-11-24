@@ -119,7 +119,9 @@ def build(prefix, p, n):
     bh_total = bh * (1.0 if colh == 1 else 1.6)
     if n >= 2:
         span = sx * 2 + pitch_w
-        mb.box(0, 0, -rl * 0.5, span, sz * 2 * (1 if n == 4 else 0) + rh * 0.55, rl * 0.6, 1)   # shared cradle block between the columns
+        # Inset the S-68 quad cradle sides inside the receivers to avoid coplanar faces.
+        cradle_span = span - 0.04 if prefix == "G08_S68" and n == 4 else span
+        mb.box(0, 0, -rl * 0.5, cradle_span, sz * 2 * (1 if n == 4 else 0) + rh * 0.55, rl * 0.6, 1)   # shared cradle block between the columns
         mb.box(0, 0, -rl - 0.12, span * 0.7, max(rh, sz * 2 + rh * 0.6), 0.1, 1)                # rear yoke
     for x in cols:                                              # ammo box outside each column (one box for a single gun, on the left)
         if n == 1 and x != 0: continue

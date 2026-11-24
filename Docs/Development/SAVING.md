@@ -1,0 +1,24 @@
+# Ids and saving
+
+Code paths are relative to `Assets/Scripts/Game/` unless stated otherwise. Search the relevant symbol before editing.
+
+- Level-55 supa cards: `Truck/TruckSupaCards.cs`, `GameManager.SupaCards.cs`, `AntManager.SupaCards.cs`, models/escape chassis in `Truck/SupaCardModels.cs`; offer ids 5/6/7 in `UpgradeSystem`, plus id 4 (25% slot-machine discount) when More Choice is owned; level-25 ids unchanged. `TruckState.supa55` (including 4 for the discount), `convoyEscaping/convoyUsed`, `convoyPosition/convoyRotation`, `scrapShield`, `falseConvoyCooldown` are saved directly. Existing repeated rewards remain supported. See [SUPA_CARDS_55](../Design/SUPA_CARDS_55.md).
+- Editor test saves: `Save/SaveSystem.SetTestDirectory` confines fresh agent-owned runs to project Temp; `Tools/GameSmokeChecks` uses it. Never load player saves for tests.
+- Content ids: strings on ScriptableObjects (`TruckPart.id`, `WeaponDefinition.id`) and hardcoded in `TruckSpecs`. Kinds: int-backed enums (`AntRoleType`, `UpgradeType`, `AmmoType`, `SkillType`) and bit masks: **append only, never reorder**. Runtime entities: `Core/EntityIds` (saved `nextEntityId`), via `WorldActions.Register/Find`.
+- Save: `Save/SaveData.cs` (JsonUtility: public fields, no dictionaries), state classes in `Core/GameState.cs` (`TruckState`, `BaseState`, `WorldStats`, `PlayerState`), `Save/SaveSystem.cs` (slots 1-10, autosaves are slots flagged `SaveData.auto` (max 2, first free slots), `.bak`; `SaveData.name`/`gameVersion`, see MAIN_MENU_AND_SAVES.md). Built in `GameManager.CreateSaveData`, applied in `GameManager.ApplySave` (mappings in GameManager.Persistence.cs; [field ownership and phase order](../Design/SAVE_OWNERSHIP.md)); ants via `AnthillSystem.CaptureState/RestoreState`.
+- Trailers (TRAILERS.md): `TruckState.trailers` is a layout code (0..2 small, 3 = heavy), `trailerWeapons`, `trailerHealth`, `trailerArmor`, `trailerArmorHits` (also in `ParkedTruck`).
+- Armor plates (ARMOR_PLATES.md): `TruckState.armorHits` / `ParkedTruck.armorHits` (negative = full); tier values in `TruckArmor.ReductionInc` / `HitsInc`, not in the part assets.
+- Recent fields: `TruckState.parkedTrucks` (`ParkedTruck`: truck-bound upgrades and guns (`weapons`, `trailerWeapons`) of the trucks not driven, WEAPON_PLATFORMS.md; a new truck-bound slot goes in `TruckLoadout.TruckBoundSlots`). `TruckState.reviveCharges` (survive-death charges left, refilled in the hangar). `AnthillSave.food` + `foodSaved` (hill food store; old saves get `startFood`, see [ANT_FOOD_ECONOMY](../Design/ANT_FOOD_ECONOMY.md)). `TruckState.parts` is indexed by `PartSlot` (append only).
+- Ant Director (ANT_DIRECTOR.md): `AntWorldSave.directorProvoked`, `directorPeakRating`, `adaptation[]` / `adaptTotals[]` (indexed by `AntAdaptation.DamageKind`, append only; null on old saves = no adaptation).
+- Quests (START_QUEST.md): `SaveData.quest` (`StartQuestSave`, `Quests/StartQuest.cs`); follow-up counters `defend`, `hills`, `paid` bits 0-4.
+- Secret sites (SECRET_SITES.md): `SaveData.secretPopped` (int[] of `siteIndex*1000+eggId`), `Map/Secret/SecretSites.cs`.
+- Secret vehicles (SECRET_VEHICLES.md): chassis ids `Killdozer`/`BMP2` in `TruckSpecs.Secret` (saved via `unlockedTrucks`), `Map/Secret/SecretVehicles.cs`.
+- Truck wrecks (TRUCK_WRECKS.md): `SaveData.wrecks` (`WreckSave`: chassis id, pose, hp, look seed), `Truck/TruckWreck.cs`.
+- POIs (MAP_POI.md): `SaveData.poiBuildings` (`PoiBuildingSave`: site index, building index, hp, sec = per-section hp of long buildings; only damaged ones). Site/building indices come from the deterministic plan, so a scene rebuild with a new seed invalidates them.
+- POI gameplay (TOWNS.md): `SaveData.towns` (`TownSave`: per-site `TownSiteSave` owner/pump/cache/outpost, `perks[]` by `TownPerk`, `unlockedWeapons` part ids, survivor signal state, `TownMissionSave[]`), `Towns/TownTypes.cs`. Enums append only.
+- Map intel (MAP_INTEL.md): `SaveData.fog` (explored bits), `SaveData.mapIntel` (last-seen objects, `MapIntel.Encode`; icons are the append-only `MapIcon` enum), `BaseState.radarTier`.
+- Base cameras (BASE_CAMERAS.md): `BaseState.cameraTier`, `BaseCameras` (P key, main-camera switch), `BaseUpgrades.CameraPrice`.
+- Changelog: data in `UI/Changelog.cs` (top "next" entry + latest 10 releases, rule in AGENTS.md), page `UI/ChangelogScreen.cs`, main menu button "Список изменений" (MenuUI).
+- Bestiary (BESTIARY.md): discovery flags in PlayerPrefs `bestiary.*` (not the save), `UI/Bestiary.cs`; new ant type -> add its text to `BestiaryScreen.AntInfo`.
+- New field: add to the state class with a safe default, handle null/0 for old saves, capture + restore it. Do NOT bump `SaveSystem.Version` unless intended (marks all old saves Incompatible).
+- Options live outside the save: `GameSettings.cs` (PlayerPrefs).

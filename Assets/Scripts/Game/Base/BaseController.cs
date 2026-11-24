@@ -139,7 +139,7 @@ public class BaseController : MonoBehaviour
     {
         if (truck.Damage != null && !Invaded) truck.Damage.RepairStep(dt / Mathf.Max(0.5f, dentRepairSeconds));
         if (truck.Fuel == null) return;
-        float want = Mathf.Min(truck.Fuel.Capacity / Mathf.Max(0.5f, refuelSeconds) * dt, truck.Fuel.Capacity - truck.Fuel.Amount);
+        float want = Mathf.Min(truck.Fuel.Capacity / Mathf.Max(0.5f, refuelSeconds) * TownSystem.RefuelSpeedMul * dt, truck.Fuel.Capacity - truck.Fuel.Amount);
         if (want > 0f) WorldActions.Refuel(truck.Id, want);
     }
 
@@ -267,12 +267,12 @@ public class BaseController : MonoBehaviour
     // Boss rewards (BossRewards): while set, upgrades cost nothing.
     public static bool FreeUpgrade;
 
-    public bool TrySpend(int amount, [System.Runtime.CompilerServices.CallerMemberName] string what = "")
+    public bool TrySpend(int amount, [System.Runtime.CompilerServices.CallerMemberName] string what = "", string item = null)
     {
-        if (FreeUpgrade) return true;
+        if (FreeUpgrade) { SessionLog.Event("buy", "what", what, "item", item, "price", 0, "listedPrice", amount, "left", Storage, "free", true); return true; }
         if (Storage < amount) return false;
         Storage -= amount;
-        if (amount > 0) SessionLog.Event("buy", "what", what, "price", amount, "left", Storage);
+        if (amount > 0) SessionLog.Event("buy", "what", what, "item", item, "price", amount, "left", Storage);
         return true;
     }
 

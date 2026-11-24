@@ -1,9 +1,10 @@
 using UnityEngine;
 
 // "Kill them" quest support (StartQuest stage 5): while Extermination is on, the colony cannot renew itself - no new
-// raid waves from the director, no ring/band/mega growth, no elite hunters, no young-queen expeditions - so that
+// ring/band/mega growth, no elite hunters, no young-queen expeditions - so that
 // destroying the last hill and then the last ants is actually possible. Not saved: StartQuest switches it on again
 // from its own saved flags once a second.
+// Existing hills can still send their soldiers on raids; the director stays active to budget those attacks.
 public partial class AnthillSystem
 {
     public bool Extermination;

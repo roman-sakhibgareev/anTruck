@@ -5,7 +5,7 @@ using UnityEditor.Build.Reporting;
 using UnityEngine;
 
 // Windows standalone release build: Tools > Truck Prototype > Build Windows Player.
-// Output: Builds/anTruck/anTruck.exe. See Docs/Design/BUILD.md.
+// Output: Builds/untruck/untruck.exe. See Docs/Design/BUILD.md.
 public static class PlayerBuild
 {
     // Shaders that code creates via Shader.Find: they are not referenced by any asset, so a player
@@ -20,8 +20,8 @@ public static class PlayerBuild
     [MenuItem("Tools/Truck Prototype/Build Windows Player")]
     public static void Build() => Run();
 
-    // Development build for measuring (profiler-capable, runs RocketStressAuto with -rocketstress): Builds/perf/anTruck.exe, never zipped.
-    // Same with the IL2CPP scripting backend (project setting is restored afterwards): Builds/perf_il2cpp/anTruck.exe.
+    // Development build for measuring (profiler-capable, runs RocketStressAuto with -rocketstress): Builds/perf/untruck.exe, never zipped.
+    // Same with the IL2CPP scripting backend (project setting is restored afterwards): Builds/perf_il2cpp/untruck.exe.
     public static string RunPerfIl2cpp()
     {
         var target = UnityEditor.Build.NamedBuildTarget.Standalone;
@@ -29,14 +29,14 @@ public static class PlayerBuild
         try
         {
             PlayerSettings.SetScriptingBackend(target, ScriptingImplementation.IL2CPP);
-            return Run("Builds/perf_il2cpp/anTruck.exe", BuildOptions.Development);
+            return Run("Builds/perf_il2cpp/untruck.exe", BuildOptions.Development);
         }
         finally { PlayerSettings.SetScriptingBackend(target, old); }
     }
 
-    public static string RunPerf() => Run("Builds/perf/anTruck.exe", BuildOptions.Development);
+    public static string RunPerf() => Run("Builds/perf/untruck.exe", BuildOptions.Development);
 
-    public static string Run(string path = "Builds/anTruck/anTruck.exe", BuildOptions buildOptions = BuildOptions.None)
+    public static string Run(string path = "Builds/untruck/untruck.exe", BuildOptions buildOptions = BuildOptions.None)
     {
         EnsureAlwaysIncludedShaders();
         // Grass needs prefab-asset detail prototypes on the terrain (runtime ones draw nothing in a player).

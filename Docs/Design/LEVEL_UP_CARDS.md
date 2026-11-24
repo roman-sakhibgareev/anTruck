@@ -8,9 +8,12 @@
 - `Assets/Scripts/Game/UpgradeSystem.cs` — `RollOffer`: 3 different kinds drawn from all 21 (any category mix), each rolled for tier and value.
 - `Assets/Scripts/Game/UI/CardsPanel.cs` — viewer; `GameUI.cs` (level-up cards, death button), `MenuUI.cs` (pause button, Help page).
 - Effects: `Weapons/WeaponController.cs` (crit, double shot), `CarController.cs` + `Truck/Drivetrain.cs` (torque, top speed, shift speed), `TruckHealth.cs` (regen, plating), `AntManager.cs` (ram), `Truck/TruckFuel.cs` (fuel efficiency).
+- Magazine capacity and reloads: `Weapons/WeaponController.Magazines.cs` (`CapacityCycle`, independent barrel/pod magazines, stable HUD capacities, garage capacity-range preview).
 - Save: `TruckState.cards` (`CardPick[]`) next to the old `cardLevels` (per-kind counts).
 
 ## Cards
+
+Death preserves earned level, XP, ordinary card picks (including their exact rolled values), and super-card choices. Equipment and carried biomass still follow the normal truck-loss rules. New games reset progression. Unclaimed super-card choices are queued again on respawn; consumed one-use charges are not replenished.
 | Category (colour) | Kinds |
 |---|---|
 | Firepower (red) | Range, Damage, FireRate, TurnSpeed, Accuracy, Double shot, Crit chance, Crit damage |
@@ -81,13 +84,15 @@ Tiers (since 2026-10-28; value range, real drop chance, odds). The bonus is unif
 - Banner/header checked only at 1280x720 (UI scale 1) and with Common cards; other window sizes/UI scales and the skill-card (Fire/Thunder/Frost) headers were not looked at, but they use the same category lookup.
 - Header plate is a flat colour; the baked red header's grain is hidden under it.
 - Caltrops bleed DoT (`AntManager` bleed tick, `SkillInfo.BleedDps`) is not scaled by the damage card; only the caltrops contact damage, thunder and fire nova are. Ammo DoT already uses `ShooterDamageScale`.
-- Regen stays weak even with the visible rate; magnitude not retuned (user's rule: later cards add their % to 0.5 HP/30 s).
+- Auto-repair balance feel after the 2026-11-16 fixed-HP rebalance is not play-tested.
 
 ## Process notes
 - No scene rebuild needed (UI is built at runtime). Reset cards via F1 → "Сбросить карточки"; the F1 menu has a tier selector for added cards.
 - The test run used `NewGame()` and overwrote save slot 1 (see the work summary).
 
 ## Implementation log
+- 2026-11-15: More Choice adds the fourth level-55 option (25% cheaper slot-machine spins); choosing it preserves the level-25 reward and claims level 55. Other players see the three new cards.
+- 2026-11-15: Replaced new level-55 special offers with Last Convoy / Scrap Armour / False Convoy; level 25 unchanged. Separate pending flags handle crossing both milestones together; unclaimed offers survive loading. Legacy repeated More Choice now has a visible fifth option and key 5. See SUPA_CARDS_55.md.
 - 2026-10-09: replaced flat +50% test bonuses with a common-tier table (2–5 %).
 - 2026-10-10: XP bonus card, faster XP curve, card mass removed.
 - 2026-10-11: XP curve changed to a power curve (see decisions); not compiled/play-tested.
@@ -111,7 +116,7 @@ Tiers (since 2026-10-28; value range, real drop chance, odds). The bonus is unif
 - 2026-10-28: night card bonus +4 -> +2 points (Cards.NightBonus). Hopper attack leaps scatter (HopperAimError 0.1 of range). Ants chasing a moving truck keep running speed inside 2x reach (was walk, so fast ants trailed behind and never bit).
 
 - 2026-10-28: new Firepower card "Быстрая перезарядка" (UpgradeType.ReloadSpeed, +% reload speed, same tier ranges as the others); reload time = weapon.reloadTime / TruckStats.ReloadSpeed.
-- 2026-10-30: new Firepower card "Ёмкость боекомплекта" (UpgradeType.AmmoCapacity, +% magazine size, standard tier ranges). Every truck weapon has a magazine (`WeaponDefinition.magazine`: minigun 300, HMG 100, 20 mm 80, howitzers 5-8, RPG/ATGM 1-2...; only base tower guns have 0); offered while one is installed (`TruckWeapons.HasMagazineWeapon`, listed in `Cards.SkillFirepower`). Size = max(base, round(base x TruckStats.MagazineFactor)) in `WeaponController.MagazineSize` and the garage readout; 1-5 round magazines need ~10-50 % summed before they gain a round. Rocket weapons: extra rounds fire from the already-empty tubes. Correction: the first version of this entry (and the card text) said only rocket weapons have magazines; wrong. Compiled, not play-tested.
+- 2026-10-30: new Firepower card "Ёмкость боекомплекта" (UpgradeType.AmmoCapacity, +% magazine size, standard tier ranges). Every truck weapon has a magazine (`WeaponDefinition.magazine`: minigun 300, HMG 100, 20 mm 80, howitzers 5-8, RPG/ATGM 1-2...; only base tower guns have 0); offered while one is installed (`TruckWeapons.HasMagazineWeapon`, listed in `Cards.SkillFirepower`). Originally rounded base x TruckStats.MagazineFactor; superseded by fractional per-magazine carry on 2026-11-15 below. Rocket weapons: extra rounds fire from the already-empty tubes. Correction: the first version of this entry (and the card text) said only rocket weapons have magazines; wrong. Compiled, not play-tested.
 - 2026-10-30: auto-pick by category. Three toggles on the level-up panel ("автовыбор · <category>", one per Firepower/Mobility/Defence) stored as a bit mask in PlayerPrefs `cards.autoPick` (`GameSettings.CardAutoPickMask`). For each pending level, `UpgradeSystem.ShowNext` rolls the offer; if a card of an enabled category is offered, it applies it at once (`AutoPickIndex`: highest tier, then night, then value) with a toast, and only opens the panel when nothing matches. Turning a toggle on while the panel is open picks right away. Compiled, not play-tested.
 - 2026-11-01: "Таран" (Ram) card no longer offered (`Cards.Disabled`), replaced by the garage dozer (DOZER.md); old picks still count.
 - 2026-11-04: 3 crit levels. Crit chance Σ is capped at 300 %: 0-100 % rolls x1.5; above 100 % every hit crits x1.5 and the extra fraction rolls x2; above 200 % every hit crits x2 and the extra rolls x2.5. "Crit damage" cards still multiply the level base. `TruckStats.RollCrit`, used by `WeaponController`. Compiled offline only, not play-tested.
@@ -123,3 +128,10 @@ Tiers (since 2026-10-28; value range, real drop chance, odds). The bonus is unif
 
 - 2026-11-12: Guaranteed tier floor by level (15 uncommon, 30 rare, 50 epic, 100 legendary) in UpgradeSystem.GuaranteedTier; new card PlateDurability (armor plate hits, needs armor upgrade).
 - 2026-11-12: the tier floor is a one-time guarantee: the first offer after reaching level 15/30/50/100 gets that tier (`UpgradeSystem.TakeMilestoneFloor`), later offers roll normally. Was wrongly applied to every offer from that level on.
+
+- 2026-11-15: Crit-damage cards require positive crit chance in the shared offer pool. Rarity odds, Luck/XP stacking and Regen preserved; damage skills gain extra level scaling. See ENDGAME_BALANCE.md.
+- 2026-11-15: AmmoCapacity now scales each original barrel/pod magazine independently. Floor the exact capacity on each refill and carry the fraction to later refills (RPG +50% alternates 1/2, +150% alternates 2/3; S-13 +63% averages 8.15 per pod). Gun barrels now use the same independent magazine/reload path as pods. No change to stored card values or save schema; magazine carry is transient like loaded ammo and resets when a controller is rebuilt. Current magazines keep their capacity until refilled. Garage shows the possible range per barrel/pod; HUD shows actual rolled capacity. Compiled; focused preview-scene checks passed for averages, per-pod independence, query stability, manual reloads, card changes and reinitialization; isolated muted Play Mode confirmed S-13 x4 = 4x8 initially and range 8-9 x4. UiAudit at 0.6/0.8/1.2: garage 110 findings before/after (no additions), HUD 88 existing findings. Sustained firing/balance feel remains unverified.
+
+- 2026-11-16: Auto-repair now heals a fixed 2 HP per 20 s on trucks and each surviving trailer; maximum HP no longer multiplies healing. The first card unlocks this rate and subsequent rolls retain x5 scaling. Offers/viewer show absolute HP. Saved picks and ids are unchanged. This supersedes the 2026-11-04 percentage rate and the prior endgame pass's Regen-preservation decision; balance feel remains unverified.
+
+- Verification 2026-11-16: Editor compilation passed. Fresh isolated muted Play Mode verified 0.1 to 0.225 HP/s stacking, independence from +200% max HP and actual flat healing. Offer/viewer UiAudit at all scales added no findings (82/130 existing findings). Balance feel remains unverified.

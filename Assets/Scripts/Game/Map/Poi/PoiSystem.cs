@@ -118,6 +118,23 @@ public class PoiSystem : MonoBehaviour
         return broke;
     }
 
+    // A blast owns the hit set: changing colliders after damage cannot make the next wave slice hit twice.
+    public static void Shockwave(Vector3 center, float radius, HashSet<PoiBuilding> hit)
+    {
+        foreach (var b in Buildings)
+        {
+            if (b == null || b.Ruined || hit.Contains(b)) continue;
+            Vector3 local = b.transform.InverseTransformPoint(center);
+            local.x = Mathf.Clamp(local.x, -b.Spec.width * 0.5f, b.Spec.width * 0.5f);
+            local.z = Mathf.Clamp(local.z, -b.Spec.depth * 0.5f, b.Spec.depth * 0.5f);
+            Vector3 nearest = b.transform.TransformPoint(local);
+            Vector3 gap = nearest - center; gap.y = 0f;
+            if (gap.sqrMagnitude > radius * radius) continue;
+            hit.Add(b);
+            b.ShockwaveHit(center);
+        }
+    }
+
     public static PoiBuilding Nearest(Vector3 pos, bool aliveOnly = true)
     {
         PoiBuilding best = null;

@@ -24,7 +24,7 @@ Status: built and play-tested 2026-11-04 (spawn, forest, eggs, brood, half-poppe
 | Ants | Blocked (radius + 70 m) while closed. Open when half the eggs are popped; 90 s later 2 L1 hills are founded in the site. |
 
 ## Known gaps
-- `eliteBrood` is not saved (a brood alive during save reloads as normal ants).
+- `RaidSave.eliteBrood` and `stand` preserve secret egg and wild larva brood identities across reload. `Raid.IsRaidSquad` excludes these hatchlings, hunters and enraged remnants from raid quest counters; a squad returning to an anthill still counts. Unlike groups do not merge. Old snapshots without these fields retain their previous ordinary-ant interpretation.
 - Only popped egg ids are saved; claimed hills persist as ordinary hills.
 - Barracks, labs, garages are procedural boxes; real models still wanted (REQUESTS row 50).
 - The larva FBX should get bones in the prefab (or a static variant) if it is ever animated.

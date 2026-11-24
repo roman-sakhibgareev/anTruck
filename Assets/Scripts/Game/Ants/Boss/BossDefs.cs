@@ -167,7 +167,7 @@ public static class BossDefs
 
     // A copy of the boss tuned for the evolution tier it is born at. Numbers in the definitions are for the boss's native tier;
     // HP / damage follow the ant multipliers of Evolution, cast times and speed shrink as the ants get faster (BOSSES.md).
-    public static BossDef Scaled(BossDef d, int tier)
+    public static BossDef Scaled(BossDef d, int tier, bool capTruckDamage = true)
     {
         tier = Mathf.Clamp(tier, 1, Evolution.MaxTier);
         int n = Mathf.Clamp(d.tier, 1, Evolution.MaxTier);
@@ -178,7 +178,8 @@ public static class BossDefs
         var c = d.Copy();
         c.tier = tier;
         c.coreHp = CoreHp(tier);
-        c.ramDamage = Mathf.Min(0.45f, d.ramDamage * dmg);
+        c.ramDamage = d.ramDamage * dmg;
+        if (capTruckDamage) c.ramDamage = Mathf.Min(0.45f, c.ramDamage);
         c.structureDamage = d.structureDamage * dmg;
         c.walkSpeed = d.walkSpeed * Mathf.Clamp(1f / spd, 0.85f, 1.25f);
         c.runSpeed = d.runSpeed * Mathf.Clamp(1f / spd, 0.85f, 1.25f);
@@ -189,7 +190,8 @@ public static class BossDefs
         for (int i = 0; i < c.attacks.Length; i++)
         {
             var a = d.attacks[i].Copy();
-            a.damage = Mathf.Min(0.45f, a.damage * dmg);
+            a.damage *= dmg;
+            if (capTruckDamage) a.damage = Mathf.Min(0.45f, a.damage);
             a.windup = Mathf.Clamp(a.windup * spd, a.windup * 0.65f, a.windup * 1.3f);
             a.cooldown *= Mathf.Clamp(spd, 0.6f, 1.4f);
             a.recover *= Mathf.Clamp(spd, 0.6f, 1.4f);

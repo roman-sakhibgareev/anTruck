@@ -129,6 +129,11 @@ public class ForagerSave
 [Serializable]
 public class RaidSave
 {
+    public bool stand;
+    public bool eliteBrood;
+    public bool openingQuestRaid;
+    public bool retaliation;
+    public float retaliationRange;
     public int id;
     public Vector3 position;
     public Vector3 waypoint;

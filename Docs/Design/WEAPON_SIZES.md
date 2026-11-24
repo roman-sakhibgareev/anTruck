@@ -20,7 +20,7 @@ All tiers of a gun share its group.
 | Mount | Takes |
 |---|---|
 | Main | any |
-| Cab ring | small |
+| Cab ring | small; medium on chassis with at least 6 t payload, up to 1.2 t per gun |
 | Tail pintles | small (medium on trucks with 6 t payload or more, same threshold as the old weight limit) |
 | Small trailer | small + medium, plus the Burya-6 (existing exception) |
 | Heavy trailer | any (weight limit as before) |
@@ -33,7 +33,7 @@ All tiers of a gun share its group.
 | Weight limits kept next to the size rule | Payload and mount weight caps are separate, unchanged mechanics |
 
 ## Known gaps
-- 72-K single (450 kg) used to fit the cab ring by weight; it is medium now and no longer does.
+- Cab-ring medium weapons require at least 6 t payload (Ural-4320, KamAZ-5320, KrAZ-255, Killdozer); lighter chassis keep small weapons only. Total payload and cradle-clearance checks still apply.
 - Not play-tested: garage headings with scrolling, fit messages, saved loadouts that now break a mount rule (a saved gun on a mount it no longer fits is dropped by the usual fit check on load).
 
 ## Implementation log

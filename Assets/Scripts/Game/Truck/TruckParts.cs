@@ -370,8 +370,12 @@ public class TruckParts : MonoBehaviour
         var src = p.mf.sharedMesh;
         var rest = dent.RestVertices(p.mf) ?? src.vertices;
         var nrm = src.normals;
+        var sourceUv = src.uv;
+        var sourceColors = src.colors;
         var map = new Dictionary<int, int>();
         var vs = new List<Vector3>(); var ns = new List<Vector3>();
+        var partUv = new List<Vector2>();
+        var partColors = new List<Color>();
         var idx = new List<int>[p.tris.Length];
         centre = p.centre;
         float lift = 0.004f / Mathf.Max(1e-4f, p.mf.transform.lossyScale.x);
@@ -386,6 +390,8 @@ public class TruckParts : MonoBehaviour
                     Vector3 n = i < nrm.Length ? nrm[i] : Vector3.up;
                     vs.Add(overlay ? rest[i] + n * lift : rest[i] - centre);
                     ns.Add(n);
+                    if (!overlay && sourceUv.Length == rest.Length) partUv.Add(sourceUv[i]);
+                    if (!overlay && sourceColors.Length == rest.Length) partColors.Add(sourceColors[i]);
                 }
                 idx[s].Add(j);
             }
@@ -413,6 +419,9 @@ public class TruckParts : MonoBehaviour
         }
         else
         {
+            // Hanging and detached panels keep the body's paint coordinates and vertex tint.
+            if (partUv.Count > 0) m.SetUVs(0, partUv);
+            if (partColors.Count > 0) m.SetColors(partColors);
             m.subMeshCount = idx.Length;
             for (int s = 0; s < idx.Length; s++) m.SetTriangles(idx[s], s);
         }

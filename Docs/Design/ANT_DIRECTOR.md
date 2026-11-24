@@ -8,6 +8,7 @@ User: "fucking timers is stupid.. enemies should react to what player does". On 
 
 ## Where the code is
 - `Assets/Scripts/Game/Ants/AnthillSystem.Director.cs`: the director (inputs, pressure, budget, relax, provocation, save, debug).
+- Extermination stops colony expansion and new hunters, while surviving hills still send normal raids. `SimTick` continues updating the director so its budget, attacker count, stress recovery and wave pauses remain live.
 - `Assets/Scripts/Game/Ants/DrivingStyle.cs`: recent damage / ram share for the style readings, `StyleFast` / `StyleStatic`, the style elite affix pick.
 - Hooks:
   - `AnthillSystem.SimTick` -> `UpdateDirector`
@@ -26,6 +27,8 @@ User: "fucking timers is stupid.. enemies should react to what player does". On 
 - Debug: the F1 overlay ant page shows the `director:` line. `AnthillSystem.DebugProvoke / DebugDirectorRelax / DebugDirectorStress`.
 
 ## How it works
+Raid eligibility has no base-distance cutoff. Awake bands can contribute from across the map; band wake/ramp, spare troops, provocation, stress recovery and the shared attack budget still apply (2026-11-17).
+
 | Input | Meaning | Decay (half-life) |
 |---|---|---|
 | truck damage / max HP | stress | 45 s |
@@ -106,3 +109,7 @@ Per-damage-type adaptation (resistance, toasts, adaptation-weighted counter affi
 - 2026-11-10: **Budget bug fixed.** Session logs of v0.4.6 (friend's two 90-min runs) showed 4-7 musters starting in the same tick at pressure ~0.9 (budget ~110-145) and launching 400-550 ants (3-5x the budget; e.g. 64.3 min: 104+80+112+112, 82.6 min: 7 hills ~550). Cause: `BudgetRoom` = budget - `dirAttackers`, and `dirAttackers` is only recounted in `UpdateDirector`, so every hill deciding in the same tick saw the same free room. `TryMusterRaid` now adds the sent ants to `dirAttackers` immediately. Not play-tested.
 
 - 2026-11-10: **Skill scaling** (`AnthillSystem.Director.cs`, `SkillScaling` flag, default on). At every wave end `ease = killedFrac x (1 - damage) x (breached ? 0.3 : 1)` (killedFrac = share of the launched ants dead; damage = max truck stress / base hurt seen while a muster was out); `dirPerf` = lerp(dirPerf, ease, 0.6) (not saved, reset on new game); effective perf = dirPerf + 0.2 x recent hill kills. Gap after a wave = lerp(300, 600 s, size) x lerp(1, 0.5, perf) x (1 + 0.3 x damage x (1 - perf)). Growth after a failed wave = lerp(1.1, 1.5, perf) (was a flat 1.2). Attack budget, relax and the stress pause unchanged (hard caps). Logged: `wave` event now has left / breached / dur / killedFrac / damage / ease / perf / gapMul / growth / gap; `dir` has `perf`. Analyzer WAVES prints them. Constants: PerfGapMulBest, PerfGapMulHurt, PerfGrowthMin/Max, PerfSmooth. Not play-tested.
+
+- 2026-11-15: TruckDps now includes crit expectation, reload-speed and magazine cards, and coax damage/crit scaling. Fire Nova rating uses its independent skill DPS. See ENDGAME_BALANCE.md for tuning and verification.
+
+- 2026-11-15: Fixed extermination freezing UpdateDirector while TryLaunchRaid kept running with a stale budget/attacker count. Director updates now continue; ring/band/mega growth, hunters and new expeditions remain restricted. Balance revision 2026-11-15-director-3. Compiled; focused preview-scene Edit Mode regression passed for budget growth, 40-ant eligibility, occupied capacity, recovery and wave pauses, blocked-size diagnostics and an empty world staying empty. No Play Mode or real base assault was tested.

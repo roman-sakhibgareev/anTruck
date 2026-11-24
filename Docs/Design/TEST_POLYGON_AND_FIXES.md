@@ -2,8 +2,11 @@
 
 **Status:** code written; compiles (2026-10-10). Anthill roots (Blender request #8) now in use; test polygon and footing not play-tested.
 
+Polygon relocation and slab shadow fix implemented and compiled on 2026-11-15; no new console errors after recompile. Relocated driving, ramps, stress mode and daytime appearance have not been play-tested.
+
 ## Where the code is
-- `Assets/Scripts/Game/TestPolygon.cs`: 800x800 m flat grid slab at y=600 (1 m lines, bold 10 m lines), built on first use; counts as Road for grip (`Surfaces.At`). F1 overlay button "→ полигон (плоская сетка)". `DebugOptions.TeleportTruck(pos, exactHeight)`.
+- `Assets/Scripts/Game/TestPolygon.cs`: 800x800 m flat grid slab centred at (2400, 600, 0), with shadow casting disabled (1 m lines, bold 10 m lines), built on first use; counts as Road for grip (`Surfaces.At`). F1 overlay button "→ полигон (плоская сетка)". `DebugOptions.TeleportTruck(pos, exactHeight)`.
+- `Assets/Scripts/Game/FpsStress.cs` and `Assets/Scripts/Game/RampTest.cs`: spawn bounds, ramps and driving starts use `TestPolygon.Centre`.
 - `CameraFollow.cs`: yaw wrapped with `Mathf.Repeat`.
 - `Drivetrain.Step`: rev limiter judged on road-speed revs.
 - `AnthillSystem.CreateAnthill`: view sunk to the lowest ground on an 8-point ring.
@@ -13,6 +16,7 @@
 |---|---|
 | Polygon is a raised slab teleported to, not a new start mode/terrain | No scene/start-flow changes; ants, GroundHeight, saves stay untouched. Plan said runtime Terrain + menu mode; simplified. |
 | Polygon at y=600 | Above all terrain so the terrain never pokes through. |
+| Polygon at x=2400; slab shadow casting off | Away from the base, within the map's ±3200 m bounds; cannot shade gameplay terrain at any sun angle. Receives shadows as before. |
 | Anthill: only the view sinks, logic position unchanged | Holes/spawn logic use the centre height. |
 | Footprint radius = 5*1.8^(level-1) m (hive 22) | Estimate from manifest sizes; level indexing assumed 1-based. |
 
@@ -37,3 +41,4 @@ No scene rebuild needed. Blender MCP failed to connect this session.
 - 2026-11-01: base and hangar area checks now have a height limit: the truck on the polygon is no longer InGarage/AtBase (guns refused ants outside the hangar footprint, cargo unloaded, free repair). See RELEASE_AUDIT.md.
 
 - 2026-11-04: F1 "+ Болванка-муравей (бессмертный)" spawns a standing soldier 15 m ahead that never loses health (`Ant.dummy`, `DebugOptions.SpawnDummyAnt`); "Убрать болванки" removes it too.
+- 2026-11-15: Moved the polygon centre from (0, 600, 0) to (2400, 600, 0), disabled slab shadow casting, and updated containment, FPS spawn bounds and ramp coordinates to follow the centre. Confirmed terrain bounds ±3200 m in the live Editor; compiled successfully with no new console errors. No scene rebuild needed; Play Mode and daytime appearance remain unverified.

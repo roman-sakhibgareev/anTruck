@@ -85,6 +85,16 @@ public class BaseTowers : MonoBehaviour
         return list;
     }
 
+    // Round each tower gun's half-price before crediting an installed ancestor.
+    public static int GunCost(TruckPart installed, TruckPart target)
+    {
+        int price = (target.FullPrice + 1) / 2;
+        var ancestor = target.upgradeOf;
+        for (int i = 0; i < 4 && ancestor != null; i++, ancestor = ancestor.upgradeOf)
+            if (ancestor == installed) return price - (ancestor.FullPrice + 1) / 2;
+        return price;
+    }
+
     PartCatalog Catalog
     {
         get
